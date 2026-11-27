@@ -198,6 +198,10 @@ type PlanReviewVerdict struct {
 	// plan: the Automaton stays in needs_review, lane fill does not approve
 	// it, and block mode refuses approval until a re-run replaces it.
 	Held bool `json:"held,omitempty"`
+	// Pending is true from the moment the plan is saved until its review
+	// finishes. Approval is refused while it is set, and a restart that
+	// interrupted the review runs it again.
+	Pending bool `json:"pending,omitempty"`
 }
 
 // PlanReviewFn is the daemon-side reviewer entry point (wired via
@@ -240,6 +244,12 @@ func (m *Manager) runPlanReview(prd *PRD, stories []Story, actor string) *PlanRe
 		return &verdict
 	}
 	verdict, err := m.planReview(context.Background(), req)
+	if m.stopping.Load() && (err != nil || verdict.ReviewerFailed) {
+		// The daemon's stop broke the review, not the reviewer. Recording an
+		// outage would let the unchecked plan be approved; the pending verdict
+		// stays and the next start reviews the plan.
+		return nil
+	}
 	if err != nil {
 		// Reviewer outage: record, do not block approval.
 		verdict = PlanReviewVerdict{

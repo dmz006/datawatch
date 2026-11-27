@@ -10,82 +10,70 @@ package autonomous
 import (
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
-// errReattachNoRetry is what the decompose-lint retry step returns on a
-// re-attached plan. A retry needs a fresh planner session, which a reader
-// cannot start, so the lint pass keeps the plan it was given.
-var errReattachNoRetry = errors.New("planner retry is not available after a re-attached planner session")
-
 // IngestPlannerOutput finishes the decompose of prdID from raw, the planner's
-// output JSON, exactly as the decompose path does once a planner returns: it
-// parses the plan, runs the decompose-lint pass, validates and stores the
-// stories, and moves the Automaton to needs_review. The planner session record
-// is cleared on every path. When the Automaton is no longer in planning (the
-// operator moved it on), nothing is stored and the call returns nil.
+// output JSON, in the planning loop itself: it parses the plan, runs the
+// decompose-lint pass, validates and stores the stories, and moves the
+// Automaton to needs_review. A check that asks for another planner round gets
+// one, as it would without the restart. The planner session record is cleared
+// when the run ends. When the Automaton is no longer in planning (the operator
+// moved it on), nothing is stored and the call returns nil.
 func (m *Manager) IngestPlannerOutput(prdID, raw string) error {
+	return m.ingestPlannerRound(prdID, plannerRound{raw: raw}, nil)
+}
+
+// ingestPlannerRound carries the planning run of prdID on from round.
+func (m *Manager) ingestPlannerRound(prdID string, round plannerRound, beforeRound func()) error {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return fmt.Errorf("prd %q not found", prdID)
 	}
-	defer m.ClearPlannerSession(prdID)
 	var status PRDStatus
 	m.store.WithLock(func() { status = prd.Status })
 	if status != PRDPlanning {
+		m.ClearPlannerSession(prdID)
 		return nil
 	}
-	title, raw, stories, err := m.parseAndLintDecompose(prd, raw,
-		func(string) (string, string, []Story, error) { return "", "", nil, errReattachNoRetry })
-	if err != nil {
-		// Classify the written-but-unparseable plan exactly as the
-		// decompose loops do: a content attempt — its budget consumed and
-		// the parse error (naming the failing field and task) recorded on
-		// LastDecomposeFailure as guidance for the next decompose run —
-		// not an invalid-response terminal. A reader can never spawn a
-		// fresh planner, so the attempt still fails and the Automaton
-		// leaves planning instead of sitting in it silently.
-		if !errors.Is(err, ErrDecomposeOutputUnparseable) {
-			m.retryDecomposeFailure(prd, "content", "decompose-parse", err.Error())
-		}
-		m.failDecomposeAttempt(prd, "decompose-parse", err)
-		return err
-	}
-	outcome, oerr := m.validateAndStorePlan(prd, prdID, stories)
-	switch outcome {
-	case decomposeAttemptStored:
-		_, err := m.finalizeDecomposedPlan(prd, prdID, prd.DecompositionProfile, "", raw, title, stories, nil)
-		return err
-	case decomposeAttemptRetry:
-		// The retry budget was spent, but there is no planner to run again.
-		// Fail the attempt here so the Automaton does not stay in planning.
-		oerr = fmt.Errorf("decompose plan needs a retry, which a re-attached planner cannot run")
-		m.failDecomposeAttempt(prd, "decompose-reattach", oerr)
-	}
-	return oerr
+	_, err := m.decomposePlan(prdID, &round, beforeRound)
+	return err
 }
 
-// FailPlanningReattach ends the decompose of prdID when its re-attached planner
-// produced no usable output (timeout, failed session, or no file). The
-// Automaton goes back to draft through the normal give-up path, and the planner
-// session record is cleared. It does nothing unless the Automaton is in planning.
+// FailPlanningReattach handles a re-attached planner that produced no usable
+// output. A session that ended without writing its plan is treated as the
+// planning loop treats it: a fresh session within the same limit. Any other
+// cause sends the Automaton back to draft through the normal give-up path. It
+// does nothing unless the Automaton is in planning.
 func (m *Manager) FailPlanningReattach(prdID string, cause error) {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return
 	}
-	defer m.ClearPlannerSession(prdID)
 	var status PRDStatus
 	m.store.WithLock(func() { status = prd.Status })
 	if status != PRDPlanning {
+		m.ClearPlannerSession(prdID)
 		return
 	}
 	if caller := operatorEndedBy(cause); caller != "" {
+		defer m.ClearPlannerSession(prdID)
 		m.stopForOperatorEndedPlanner(prd, caller)
 		return
 	}
+	if m.planningInterrupted(cause) {
+		return
+	}
+	if isOneShotNoOutput(cause) {
+		if err := m.ingestPlannerRound(prdID, plannerRound{err: cause}, nil); err != nil {
+			log.Printf("[autonomous] prd=%s re-attached planner: %v", prdID, err)
+		}
+		return
+	}
+	defer m.ClearPlannerSession(prdID)
 	if cause == nil {
 		cause = errors.New("planner session ended without output")
 	}

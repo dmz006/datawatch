@@ -2805,6 +2805,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	liveRestartSettings := func() restartPolicySettings { return restartSettingsFrom(cfg.Autonomous) }
 	// The stop path waits for running gates the same way a restart does.
 	stopDrain := func() {
+		// From here on a planning run that fails was interrupted by this stop.
+		if autonomousMgrRef != nil {
+			autonomousMgrRef.BeginShutdown()
+		}
 		drainGatesBeforeExit(context.Background(), liveRestartManager(), autonomouspkg.RealClock(), func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
 	}
 	stopGateDrain.Store(&stopDrain)

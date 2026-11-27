@@ -70,7 +70,7 @@ func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prom
 				if derr != nil {
 					// A record closed during planning gets no further planner,
 					// on this rung or the next.
-					if errors.Is(derr, errDecomposeCancelled) || m.closedToRecoveryID(prd.ID) {
+					if errors.Is(derr, errDecomposeCancelled) || m.closedToRecoveryID(prd.ID) || m.planningInterrupted(derr) {
 						fatal = derr
 						cancel()
 						return "", derr
