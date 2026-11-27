@@ -219,6 +219,13 @@ type PlanReviewFn func(ctx context.Context, req PlanReviewRequest) (PlanReviewVe
 // (e.g. "operator" / UI) when re-running via ReviewPlan; empty at
 // decompose time.
 func (m *Manager) runPlanReview(prd *PRD, stories []Story, actor string) *PlanReviewVerdict {
+	return m.runPlanReviewFor(prd, stories, actor, 0)
+}
+
+// runPlanReviewFor is runPlanReview for the planning run that saved the plan
+// (run). A review that belongs to no run (run 0: ReviewPlan, or a review a
+// restart resumes) saves only while its stored review is the one it began from.
+func (m *Manager) runPlanReviewFor(prd *PRD, stories []Story, actor string, run uint64) *PlanReviewVerdict {
 	if prd == nil {
 		return nil
 	}
@@ -226,6 +233,7 @@ func (m *Manager) runPlanReview(prd *PRD, stories []Story, actor string) *PlanRe
 	if mode == PlanReviewModeOff {
 		return nil
 	}
+	start := m.planReviewStartOf(prd.ID, run)
 	req := buildPlanReviewRequest(prd, stories)
 	if m.planReview == nil {
 		// Mode explicitly asked for a review but no reviewer is wired:
@@ -240,7 +248,7 @@ func (m *Manager) runPlanReview(prd *PRD, stories []Story, actor string) *PlanRe
 			ReviewerFailed: true,
 		}
 		log.Printf("[autonomous] plan-review: mode %q requested but no reviewer wired; skipping (prd %s)", mode, prd.ID)
-		m.savePlanReview(prd, &verdict, actor)
+		m.savePlanReview(prd, &verdict, actor, start)
 		return &verdict
 	}
 	verdict, err := m.planReview(context.Background(), req)
@@ -261,7 +269,7 @@ func (m *Manager) runPlanReview(prd *PRD, stories []Story, actor string) *PlanRe
 			ReviewerFailed: true,
 			PromptChars:    len(req.Spec),
 		}
-		m.savePlanReview(prd, &verdict, actor)
+		m.savePlanReview(prd, &verdict, actor, start)
 		return &verdict
 	}
 	// A zero / empty non-ok verdict is unparseable-by-construction:
@@ -278,22 +286,56 @@ func (m *Manager) runPlanReview(prd *PRD, stories []Story, actor string) *PlanRe
 			ReviewerFailed: true,
 			PromptChars:    len(req.Spec),
 		}
-		m.savePlanReview(prd, &verdict, actor)
+		m.savePlanReview(prd, &verdict, actor, start)
 		return &verdict
 	}
 	verdict.Mode = mode
 	if verdict.At.IsZero() {
 		verdict.At = time.Now()
 	}
-	m.savePlanReview(prd, &verdict, actor)
+	m.savePlanReview(prd, &verdict, actor, start)
 	return &verdict
+}
+
+// planReviewStart is the stored review a plan review began from, and the
+// planning run that saved the plan it reviews (0: none).
+type planReviewStart struct {
+	run uint64
+	has bool
+	at  time.Time
+}
+
+// planReviewStartOf reads the review stored on prdID under the store lock.
+func (m *Manager) planReviewStartOf(prdID string, run uint64) planReviewStart {
+	s := planReviewStart{run: run}
+	m.store.WithLock(func() {
+		if p := m.store.prds[prdID]; p != nil && p.PlanReview != nil {
+			s.has = true
+			s.at = p.PlanReview.At
+		}
+	})
+	return s
+}
+
+// matches reports whether v, the review stored now, is the one the review began
+// from. A plan saved since then, or a review saved since then, has a new time.
+func (s planReviewStart) matches(v *PlanReviewVerdict) bool {
+	if v == nil {
+		return !s.has
+	}
+	return s.has && v.At.Equal(s.at)
 }
 
 // savePlanReview persists the latest verdict on the PRD (+ one Decision
 // row of kind "plan_review") and notifies the UI. The verdict row is
 // always appended after the decompose row. actor, when non-empty, is
 // recorded at the head of the decision Note.
-func (m *Manager) savePlanReview(prd *PRD, verdict *PlanReviewVerdict, actor string) {
+//
+// The result is dropped, and logged, unless the Automaton still exists, the
+// review still belongs to the planning run that started it, and the stored
+// review is still the one it began from. The check and the write happen under
+// the store lock, so a delete or a newer plan cannot land between them.
+func (m *Manager) savePlanReview(prd *PRD, verdict *PlanReviewVerdict, actor string, start planReviewStart) {
 	note := verdict.Summary
 	if actor != "" {
 		note = actor + ": " + note
@@ -310,15 +352,24 @@ func (m *Manager) savePlanReview(prd *PRD, verdict *PlanReviewVerdict, actor str
 		VerdictOutcome: verdict.Outcome(),
 		Note:           note,
 	}
-	// Mutate the store-fresh PRD in place (the shared stored pointer, as
-	// Decompose/Approve do) and persist; SavePRD trims Decisions.
-	m.store.WithLock(func() {
-		prd.PlanReview = verdict
-		prd.Decisions = append(prd.Decisions, decision)
-		prd.UpdatedAt = time.Now()
+	saved := m.store.MutatePRD(prd.ID, func(p *PRD) bool {
+		if !start.matches(p.PlanReview) || (start.run != 0 && !m.planRunLatest(p.ID, start.run)) {
+			return false
+		}
+		p.PlanReview = verdict
+		// The fields SavePRD would have set on this write.
+		p.Decisions = trimDecisions(append(p.Decisions, decision))
+		p.Rev++
+		clearStaleBlockedReason(p)
+		p.NotifyEventsEffective = nil
+		return true
 	})
-	if err := m.store.SavePRD(prd); err != nil {
-		log.Printf("[autonomous] plan-review: save failed: %v", err)
+	if !saved {
+		log.Printf("[autonomous] plan-review: dropped the result for prd %s: the Automaton was deleted, or its plan or planning run changed while the review ran", prd.ID)
+		return
+	}
+	if cur, ok := m.store.GetPRD(prd.ID); ok {
+		prd = cur
 	}
 	m.emitPRDStatus(prd, prd.Status, &decision, nil)
 	// BL245 — SSE on the PRD channel so the UI re-fetches.

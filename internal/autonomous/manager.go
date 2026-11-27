@@ -3801,7 +3801,7 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 	// decision row lands right after the decompose row. Never fails
 	// Decompose — a reviewer outage is recorded as a verdict, not an
 	// error (see plan_review.go).
-	m.runPlanReview(prd, s, "")
+	m.runPlanReviewFor(prd, s, "", run)
 	m.emitPRDStatus(prd, reviewOld, lastDecision(prd, "decompose"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
