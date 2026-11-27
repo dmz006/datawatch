@@ -4,8 +4,12 @@
 package autonomous
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"log"
+	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -104,5 +108,34 @@ func TestRestartResumedPlanReviewStillSavesItsResult(t *testing.T) {
 	got := crSnapshot(t, m2, prd.ID)
 	if got.PlanReview == nil || got.PlanReview.Pending || got.PlanReview.Summary != "resumed review" {
 		t.Fatalf("plan review = %+v, want the resumed review's saved verdict", got.PlanReview)
+	}
+}
+
+// A review result that cannot be written to disk is logged, as the save was
+// before the write checked the stored review.
+func TestPlanReviewSaveFailureIsLogged(t *testing.T) {
+	m, prd, _ := rsReviewFixture(t)
+	records := m.store.recordsDir()
+	m.decompose = func(DecomposeRequest) (string, error) { return rsPlanNamed("PLAN"), nil }
+	m.SetPlanReview(func(ctx context.Context, r PlanReviewRequest) (PlanReviewVerdict, error) {
+		// The records folder becomes read-only while the review runs, so the
+		// write of the review result fails.
+		if err := os.Chmod(records, 0o500); err != nil { // #nosec G302 -- the test makes saving fail
+			t.Fatal(err)
+		}
+		return PlanReviewVerdict{Ok: true, Summary: "fine"}, nil
+	})
+	t.Cleanup(func() { _ = os.Chmod(records, 0o755) }) // #nosec G302 -- restore the test dir
+
+	var logs bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(old) })
+
+	if _, err := m.Decompose(prd.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "plan-review: save failed") {
+		t.Errorf("a review result that failed to save was not logged; log output:\n%s", logs.String())
 	}
 }
