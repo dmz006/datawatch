@@ -322,6 +322,9 @@ type PRD struct {
 	// the record. A restart uses the copy only while it is set, so a copy an
 	// earlier run left (older versions do not mark theirs) is never used.
 	PlannerRunOwnsCopy bool `json:"planner_run_owns_copy,omitempty"`
+	// PlannerRunOutputs names the planner output files of the run in flight.
+	// The round copy is used only when it came from one of them.
+	PlannerRunOutputs []string `json:"planner_run_outputs,omitempty"`
 	// PlanningRestartedOnce is set when a boot-resume restarted planning for
 	// this Automaton (planning_restart_policy restart, or a planner that left
 	// no usable output). It is never cleared, so a second restart cannot loop:

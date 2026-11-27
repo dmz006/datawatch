@@ -24,6 +24,9 @@ import (
 type plannerRound struct {
 	raw string
 	err error
+	// from, when set, is the planner session a re-attached reader read this
+	// round from. The round counts only while that session is the recorded one.
+	from string
 }
 
 // errPlanningContinues is what the boot-resume ingest returns when the recovered
@@ -40,18 +43,6 @@ func (m *Manager) BeginShutdown() { m.stopping.Store(true) }
 // result of the planning run.
 func (m *Manager) planningInterrupted(err error) bool {
 	return err != nil && (m.stopping.Load() || IsLaunchRefusedDraining(err))
-}
-
-// dropEarlierPlannerRun clears the planner record an earlier run left on prd,
-// its claim on the round copy and, when there was a record, the copy itself. A
-// copy with no record has no claim, so no restart uses it, and it is removed
-// before the next planner record is saved (RecordPlannerSession).
-func (m *Manager) dropEarlierPlannerRun(prd *PRD) {
-	left := false
-	m.store.WithLock(func() { left = clearPlannerFields(prd) })
-	if left {
-		m.removeRoundCopy(prd.ID)
-	}
 }
 
 // removeRoundCopy removes the planner output copy kept under the data folder
@@ -91,12 +82,14 @@ func (m *Manager) readPlannerRound(prd *PRD, outputFile string) []byte {
 		return nil
 	}
 	owned, judged := false, false
+	var outputs []string
 	m.store.WithLock(func() {
 		owned = prd.PlannerRunOwnsCopy
+		outputs = append(append(outputs, prd.PlannerRunOutputs...), filepath.Base(prd.PlannerOutputFile))
 		f := prd.LastDecomposeFailure
 		judged = f != nil && !f.OccurredAt.Before(info.ModTime())
 	})
-	if !owned || judged {
+	if !owned || judged || !roundCopyFromOneOf(dir, outputs) {
 		return nil
 	}
 	raw, err := os.ReadFile(path) // #nosec G304 -- contained path under the daemon's own data folder
@@ -104,6 +97,22 @@ func (m *Manager) readPlannerRound(prd *PRD, outputFile string) []byte {
 		return nil
 	}
 	return raw
+}
+
+// roundCopyFromOneOf reports whether the round copy in dir was moved there from
+// one of outputs, the planner output files of the run in flight. An earlier run
+// shares the folder, and its planner may deliver after the new run has claimed
+// the copy. A copy with no note of its source is taken as the run's own.
+func roundCopyFromOneOf(dir string, outputs []string) bool {
+	path, err := containedElement(dir, decomposeOutputSourceName)
+	if err != nil {
+		return false
+	}
+	source, err := os.ReadFile(path) // #nosec G304 -- contained path under the daemon's own data folder
+	if err != nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	return sessionIn(outputs, string(source))
 }
 
 // removePartialPlannerOutput deletes a planner output file that was cut off.

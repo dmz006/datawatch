@@ -286,6 +286,9 @@ type DecomposeRequest struct {
 	// never calls it. decomposeAdmitted wires it to RecordPlannerSession when
 	// the caller leaves it nil. Callers that do not spawn a planner ignore it.
 	OnPlannerSpawned func(sessionID, outputFile string)
+	// run is the planning run the request belongs to (planning_current_run.go);
+	// 0: none.
+	run uint64
 }
 
 // DecomposeFn is the indirection that lets tests inject a fake LLM

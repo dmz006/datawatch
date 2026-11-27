@@ -64,10 +64,10 @@ func reattachPlanningReader(amgr *autonomouspkg.Manager, cfg *config.Config, prd
 		timeout, sessionID, time.Now(), relocate)
 	if err != nil {
 		fmt.Printf("[%s] prd=%s re-attached planner produced no output: %v\n", decomposeSessionName, prdID, err)
-		amgr.FailPlanningReattach(prdID, err)
+		amgr.FailPlanningReattachFrom(prdID, sessionID, err)
 		return
 	}
-	if err := amgr.IngestPlannerOutput(prdID, content); err != nil {
+	if err := amgr.IngestPlannerOutputFrom(prdID, sessionID, content); err != nil {
 		fmt.Printf("[%s] prd=%s re-attached planner output was not ingested: %v\n", decomposeSessionName, prdID, err)
 		return
 	}

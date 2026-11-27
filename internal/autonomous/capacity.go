@@ -759,8 +759,9 @@ func (m *Manager) replaceStaleLease(ctx context.Context, prd *PRD, t *Task, back
 
 // waitPlannerUnpaused blocks while the Automaton's project is paused, showing
 // the pause as its wait reason. A cancelled Automaton ends the wait with
-// errDecomposeCancelled.
-func (m *Manager) waitPlannerUnpaused(prd *PRD) error {
+// errDecomposeCancelled, and so does a run that is no longer current (cancel,
+// reject, reset, delete or a later run), at once.
+func (m *Manager) waitPlannerUnpaused(prd *PRD, run uint64) error {
 	dir := m.planDirOf(prd.ID)
 	b, blocked := m.pauseBlock(dir)
 	if !blocked {
@@ -769,16 +770,26 @@ func (m *Manager) waitPlannerUnpaused(prd *PRD) error {
 	defer m.clearPRDWaitReason(prd.ID)
 	poll := m.pauseWaitPoll()
 	clock := m.spawnWaitClock()
+	var ended <-chan struct{}
+	if run != 0 {
+		_, ended = m.planRuns.latest(prd.ID)
+	}
 	shown := ""
 	for blocked {
 		if m.plannerCancelled(prd.ID) {
 			return errDecomposeCancelled
 		}
+		if !m.planRunCurrent(prd.ID, run) {
+			return errPlanRunEnded
+		}
 		if reason := b.Message(); reason != shown {
 			m.setPRDWaitReason(prd.ID, reason)
 			shown = reason
 		}
-		<-clock.After(poll)
+		select {
+		case <-ended:
+		case <-clock.After(poll):
+		}
 		b, blocked = m.pauseBlock(dir)
 	}
 	return nil
@@ -812,24 +823,43 @@ func (m *Manager) waitPlannerUnpaused(prd *PRD) error {
 // task path's taskCancelled) instead of holding its queue position until the
 // global capacity wait timeout. With capacity off the attempt runs unchanged.
 func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req DecomposeRequest) (string, error) {
+	out, err := m.decomposeLeased(prd, backend, model, req)
+	// Whatever the planner ended with, a run that is no longer current ends
+	// here: its answer is not checked, retried or saved.
+	if !m.planRunCurrent(prd.ID, req.run) {
+		return "", errPlanRunEnded
+	}
+	return out, err
+}
+
+// startPlanner runs the planner for req, unless its run is no longer current.
+func (m *Manager) startPlanner(req DecomposeRequest) (string, error) {
+	if !m.planRunCurrent(req.PRDID, req.run) {
+		return "", errPlanRunEnded
+	}
+	return m.decompose(req)
+}
+
+// decomposeLeased is decomposeAdmitted without the check of the answer.
+func (m *Manager) decomposeLeased(prd *PRD, backend, model string, req DecomposeRequest) (string, error) {
 	if req.OnPlannerSpawned == nil {
 		// Name the planner session on the PRD as soon as it is spawned, so a
 		// daemon restart can find it (see RecordPlannerSession).
-		prdID := prd.ID
+		prdID, run := prd.ID, req.run
 		req.OnPlannerSpawned = func(sessionID, outputFile string) {
-			m.RecordPlannerSession(prdID, sessionID, outputFile)
+			m.recordPlannerSession(prdID, sessionID, outputFile, run)
 		}
 	}
 	// A start the engine made waits for an operator pause before each planner
 	// session, retries included. An operator's own decompose does not.
 	engine := m.enginePlanning(prd.ID)
 	if engine {
-		if err := m.waitPlannerUnpaused(prd); err != nil {
+		if err := m.waitPlannerUnpaused(prd, req.run); err != nil {
 			return "", err
 		}
 	}
 	if !m.capacityOn() {
-		return m.decompose(req)
+		return m.startPlanner(req)
 	}
 	m.mu.Lock()
 	led, keysFn, choicesFn := m.capacity, m.capacityKeys, m.capacityChoices
@@ -838,7 +868,7 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 	pools := decomposePools(allPools)
 	choices := nodeChoicesFor(choicesFn, backend, model)
 	if len(pools) == 0 && len(choices) == 0 {
-		return m.decompose(req)
+		return m.startPlanner(req)
 	}
 	holder := "plan:" + prd.ID
 	lreq := capacity.Request{
@@ -869,7 +899,7 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 		fell = alt
 		return altReq, true
 	}
-	err := led.AcquireRechecking(context.Background(), lreq, m.capacityWait(), func() bool { return m.plannerCancelled(prd.ID) }, func(reason string) {
+	err := led.AcquireRechecking(context.Background(), lreq, m.capacityWait(), func() bool { return m.plannerCancelled(prd.ID) || !m.planRunCurrent(prd.ID, req.run) }, func(reason string) {
 		m.setPRDWaitReason(prd.ID, reason)
 	}, recheck)
 	if err != nil {
@@ -888,7 +918,7 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 		if _, blocked := m.pauseBlock(m.planDirOf(prd.ID)); blocked {
 			// Paused while queued: give the slot back and wait for the resume.
 			led.Release(holder)
-			return m.decomposeAdmitted(prd, backend, model, req)
+			return m.decomposeLeased(prd, backend, model, req)
 		}
 	}
 	defer led.Release(holder)
@@ -903,13 +933,13 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 			return true
 		})
 		req.Backend, req.Model = fell.Backend, fell.Model
-		return m.decompose(req)
+		return m.startPlanner(req)
 	}
 	// Planning requeue (planning_requeue.go): the PRD's decomposition pair
 	// can change while this admission was queued — the queue entry is
 	// retargeted onto this pool — so the execution must carry the pair the
 	// PRD holds NOW, not the one resolved before the capacity wait.
-	return m.decompose(m.planningRequestAtGrant(prd, req))
+	return m.startPlanner(m.planningRequestAtGrant(prd, req))
 }
 
 // decomposePools drops the "host" pool from a decompose lease. The

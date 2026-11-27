@@ -206,8 +206,11 @@ func (m *Manager) holdForPlanningLoop(prd *PRD, starts int) error {
 
 // waitPlanningUnpaused blocks until prd's project is no longer paused. It
 // reports false when ctx ends or the Automaton is gone or no longer waiting to
-// be planned, so the restart is dropped.
-func (m *Manager) waitPlanningUnpaused(ctx context.Context, prdID string) bool {
+// be planned, so the restart is dropped. run is the number the Automaton had
+// when the restart was queued (planRuns); ended is closed when it ends, by a
+// cancel, reject, reset, delete or a later planning run, and the restart is
+// dropped.
+func (m *Manager) waitPlanningUnpaused(ctx context.Context, prdID string, run uint64, ended <-chan struct{}) bool {
 	poll := m.pauseWaitPoll()
 	clock := m.spawnWaitClock()
 	for {
@@ -218,7 +221,7 @@ func (m *Manager) waitPlanningUnpaused(ctx context.Context, prdID string) bool {
 		var dir string
 		var status PRDStatus
 		m.store.WithLock(func() { dir, status = prd.ProjectDir, NormalizePRDStatus(prd.Status) })
-		if status != PRDPlanning && status != PRDDraft {
+		if (status != PRDPlanning && status != PRDDraft) || !m.planRunLatest(prdID, run) {
 			return false
 		}
 		if _, blocked := m.pauseBlock(dir); !blocked {
@@ -227,6 +230,7 @@ func (m *Manager) waitPlanningUnpaused(ctx context.Context, prdID string) bool {
 		select {
 		case <-ctx.Done():
 			return false
+		case <-ended:
 		case <-clock.After(poll):
 		}
 	}
@@ -244,6 +248,9 @@ func (a *API) startPlanningAfterPause(prdID string) {
 	}
 	a.runCancels[key] = cancel
 	a.runMu.Unlock()
+	// Taken before the wait starts: whatever moves the Automaton on from here
+	// ends it. Queuing the restart ends no run.
+	run, ended := a.M.planRuns.latest(prdID)
 	go func() {
 		defer a.execWG.Done()
 		defer func() {
@@ -252,7 +259,7 @@ func (a *API) startPlanningAfterPause(prdID string) {
 			delete(a.runCancels, key)
 			a.runMu.Unlock()
 		}()
-		if !a.M.waitPlanningUnpaused(ctx, prdID) {
+		if !a.M.waitPlanningUnpaused(ctx, prdID, run, ended) {
 			return
 		}
 		if _, err := a.M.DecomposeAutomatic(prdID); err != nil {

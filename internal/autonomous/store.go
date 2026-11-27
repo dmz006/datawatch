@@ -489,6 +489,12 @@ func (s *Store) storiesSnapshot(prdID string) []Story {
 
 // SetStories replaces a PRD's story list (post-decompose).
 func (s *Store) SetStories(prdID string, stories []Story) error {
+	return s.setStoriesIf(prdID, stories, nil)
+}
+
+// setStoriesIf is SetStories that stores nothing, and returns errPlanRunEnded,
+// unless allowed (nil: always) holds under the store lock.
+func (s *Store) setStoriesIf(prdID string, stories []Story, allowed func() bool) error {
 	carried, missing := planIDs(stories)
 	var left idLeftovers
 	if missing {
@@ -496,6 +502,9 @@ func (s *Store) SetStories(prdID string, stories []Story) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if allowed != nil && !allowed() {
+		return errPlanRunEnded
+	}
 	prd, ok := s.prds[prdID]
 	if !ok {
 		return fmt.Errorf("prd %q not found", prdID)

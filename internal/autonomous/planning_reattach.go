@@ -27,11 +27,44 @@ func (m *Manager) IngestPlannerOutput(prdID, raw string) error {
 	return m.ingestPlannerRound(prdID, plannerRound{raw: raw}, nil)
 }
 
+// IngestPlannerOutputFrom is IngestPlannerOutput for the reader re-attached to
+// planner session sessionID. It stores nothing, and returns an error, once that
+// session is no longer the recorded planner: the Automaton was cancelled, or a
+// later planning run took over.
+func (m *Manager) IngestPlannerOutputFrom(prdID, sessionID, raw string) error {
+	return m.ingestPlannerRound(prdID, plannerRound{raw: raw, from: sessionID}, nil)
+}
+
+// FailPlanningReattachFrom is FailPlanningReattach for the reader re-attached to
+// planner session sessionID. It does nothing once that session is no longer the
+// recorded planner.
+func (m *Manager) FailPlanningReattachFrom(prdID, sessionID string, cause error) {
+	if !m.recordedPlanner(prdID, sessionID) {
+		log.Printf("[autonomous] prd=%s re-attached planner %s is no longer the recorded planner; nothing is changed", prdID, sessionID)
+		return
+	}
+	m.failPlanningReattach(prdID, sessionID, cause)
+}
+
+// recordedPlanner reports whether sessionID is the planner recorded on prdID.
+func (m *Manager) recordedPlanner(prdID, sessionID string) bool {
+	prd, ok := m.store.GetPRD(prdID)
+	if !ok {
+		return false
+	}
+	same := false
+	m.store.WithLock(func() { same = prd.PlannerSessionID == sessionID })
+	return same
+}
+
 // ingestPlannerRound carries the planning run of prdID on from round.
 func (m *Manager) ingestPlannerRound(prdID string, round plannerRound, beforeRound func()) error {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return fmt.Errorf("prd %q not found", prdID)
+	}
+	if round.from != "" && !m.recordedPlanner(prdID, round.from) {
+		return errPlanRunEnded
 	}
 	var status PRDStatus
 	m.store.WithLock(func() { status = prd.Status })
@@ -55,6 +88,10 @@ func (m *Manager) ingestPlannerRound(prdID string, round plannerRound, beforeRou
 // cause sends the Automaton back to draft through the normal give-up path. It
 // does nothing unless the Automaton is in planning.
 func (m *Manager) FailPlanningReattach(prdID string, cause error) {
+	m.failPlanningReattach(prdID, "", cause)
+}
+
+func (m *Manager) failPlanningReattach(prdID, from string, cause error) {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return
@@ -74,7 +111,7 @@ func (m *Manager) FailPlanningReattach(prdID string, cause error) {
 		return
 	}
 	if isOneShotNoOutput(cause) {
-		if err := m.ingestPlannerRound(prdID, plannerRound{err: cause}, nil); err != nil {
+		if err := m.ingestPlannerRound(prdID, plannerRound{err: cause, from: from}, nil); err != nil {
 			log.Printf("[autonomous] prd=%s re-attached planner: %v", prdID, err)
 		}
 		return

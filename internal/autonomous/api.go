@@ -196,6 +196,11 @@ func (a *API) bootResumePlanningWith(prd *PRD, h planningResumeHooks) {
 				return
 			}
 			fmt.Printf("[autonomous] boot-resume: prd=%s: ingest of the recorded planner output failed: %v\n", prd.ID, err)
+			if errors.Is(err, errDecomposeCancelled) {
+				// The Automaton was moved on, or a later run is planning it:
+				// the scan leaves its planners and its record alone.
+				return
+			}
 		}
 	}
 	action, reason := ResolvePlannerResume(alive)
@@ -1314,6 +1319,7 @@ func (a *API) cancel(id string, in OutcomeInput) error {
 		prd.Status = PRDCancelled
 		prd.UpdatedAt = now
 		clearPlannerFields(prd) // cancel ends any planning in flight
+		a.M.endPlanRun(id)
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "cancel", Actor: "operator"})
 		if in.Outcome != "" || outcomeMode != ClosedOutcomeOff {
 			a.M.setOutcomeLocked(prd, in, "operator", now, outcomeMode)
