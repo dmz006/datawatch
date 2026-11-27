@@ -43,8 +43,10 @@ func tdrSaveWaiting(t *testing.T, mgr *Manager, id string) *Session {
 		FullID:      "testhost-" + id,
 		TmuxSession: "cs-" + id,
 		OneShot:     true,
-		State:       StateWaitingInput,
-		UpdatedAt:   time.Now(),
+		// the agent its name and comment say it is
+		BackendFamily: "claude-code",
+		State:         StateWaitingInput,
+		UpdatedAt:     time.Now(),
 	}
 	if err := mgr.SaveSession(sess); err != nil {
 		t.Fatalf("SaveSession: %v", err)

@@ -8114,7 +8114,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// external condition after its lease was re-admitted. The worker keeps
 			// its own context; it re-checks the condition and finishes the task.
 			amgr.SetSessionContinueFn(func(sessionID string) error {
-				line := "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the "+autonomouspkg.AwaitExternalMarker+" marker again and stop."
+				line := "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the " + autonomouspkg.AwaitExternalMarker + " marker again and stop."
 				return mgr.HoldIfBusy(sessionID, line, "automaton", func() error { return mgr.SendInput(sessionID, line, "automaton") })
 			})
 			// Resume of a task parked on a blocking worker question: the

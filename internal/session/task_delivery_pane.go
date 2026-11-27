@@ -202,7 +202,9 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 			// suggestion; the attributes on the live screen can.
 			snap := m.store.Snapshot(sess)
 			boxText = false
-			if err := m.inputBoxCheck(&snap); err != nil {
+			// An agent that has left is SendInput's refusal to word, and it
+			// types nothing either way.
+			if err := m.inputBoxCheck(&snap); err != nil && !errors.Is(m.refuseTypingWithoutAgent(&snap), ErrAgentLeft) {
 				why = InputWaitReason(err)
 				var held *inputBoxNotFree
 				boxText = errors.As(err, &held) && held.holdsText
