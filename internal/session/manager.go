@@ -464,6 +464,8 @@ type Manager struct {
 	// the one-shot reaper end a supervisor pass that has finished its turn, without
 	// relying on the model printing a completion marker. Guarded by mu.
 	hookStopAt map[string]time.Time
+	// completing holds the sessions one finisher is ending (claimCompletion).
+	completing sync.Map
 	// hookTurnOpen marks a session whose hooks showed a turn running that has
 	// not stopped yet, and finishedIdle holds the screens of finished sessions
 	// being timed (see finished_idle.go). Both guarded by mu.
@@ -1444,6 +1446,9 @@ func (m *Manager) emitSessionEnd(sess *Session) {
 	}
 	if m.sessionTempRelease != nil {
 		m.sessionTempRelease(sess)
+	}
+	if m.dataDir != "" && finishSignalOffered(sess) {
+		_ = os.Remove(m.FinishSignalPath(sess))
 	}
 	if m.traceIngest != nil {
 		m.traceIngest.SessionEnded(m.store.Snapshot(sess))
@@ -3348,6 +3353,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	// any config-dir override. Injecting a datawatch-scoped CLAUDE_CONFIG_DIR
 	// caused auth credential and first-run onboarding issues.
 	m.setSessionIdentityEnv(sess)
+	m.armFinishSignal(sess)
 
 	// Guarded sessions (autonomous task, or one-shot with validation
 	// commands): a worker git commit hits the guard hooks; the harness
@@ -3981,6 +3987,10 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 						}
 					}
 					if completionDetected {
+						release, claimed := m.claimCompletion(current.FullID)
+						if !claimed {
+							continue
+						}
 						if current.State == StateRunning || current.State == StateWaitingInput {
 							oldState := current.State
 							if !current.OneShot {
@@ -3993,6 +4003,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 								if m.onStateChange != nil {
 									m.onStateChange(current, oldState)
 								}
+								release()
 								return
 							}
 							projGit := NewProjectGit(current.ProjectDir)
@@ -4005,8 +4016,10 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 							}
 							m.emitSessionEnd(current)
 							m.triggerSummarize(current.FullID, 200)
+							release()
 							return
 						}
+						release()
 					}
 					// waiting→running flip is handled above (matchedLine == "" case)
 				}
@@ -5194,6 +5207,7 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	// A restart has a new pane: it needs the session's environment again.
 	m.setProfileEnv(sess, m.restartProfileEnv(sess))
 	m.setSessionIdentityEnv(sess)
+	m.armFinishSignal(sess)
 
 	// Pre-launch hook
 	if m.onPreLaunch != nil {
@@ -5738,6 +5752,9 @@ func (m *Manager) commitOnCompletion(current *Session, projGit *ProjectGit) {
 	summary := ""
 	if tail, err := m.TailOutput(current.FullID, 200); err == nil {
 		summary = ExtractCompletionSummary(tail)
+	}
+	if summary == "" {
+		summary = m.finishSignalText(current)
 	}
 
 	// Unscoped (empty-scope) commits stage only files this run changed:
@@ -8691,6 +8708,11 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 					if m.endIfLaunchFailed(sess.FullID) {
 						return
 					}
+					release, claimed := m.claimCompletion(sess.FullID)
+					if !claimed {
+						continue // the next tick sees how the other finisher left it
+					}
+					defer release()
 					current, ok := m.store.Get(sess.FullID)
 					if ok && (current.State == StateRunning || current.State == StateWaitingInput) {
 						oldState := current.State
@@ -8898,6 +8920,11 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 					m.debugf("processOutputLine: suppressing %q within 5s task-echo window for %s", pat, sess.FullID)
 					continue
 				}
+				release, claimed := m.claimCompletion(sess.FullID)
+				if !claimed {
+					return
+				}
+				defer release()
 				current, ok := m.store.Get(sess.FullID)
 				if ok && (current.State == StateRunning || current.State == StateWaitingInput) {
 					oldState := current.State
@@ -9136,6 +9163,11 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 				m.debugf("processOutputLine: suppressing %q within 5s task-echo window for %s", pat, sess.FullID)
 				continue
 			}
+			release, claimed := m.claimCompletion(sess.FullID)
+			if !claimed {
+				return
+			}
+			defer release()
 			current, ok := m.store.Get(sess.FullID)
 			if ok && (current.State == StateRunning || current.State == StateWaitingInput) {
 				oldState := current.State
