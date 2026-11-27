@@ -32,7 +32,8 @@ rm_unit_prop() { systemctl --user show -p "$2" --value "$1" 2>/dev/null; }
 
 rm_unit_limits() {
   printf '%s\n' -p MemoryMax=4G -p MemorySwapMax=0 -p CPUQuota=200% -p TasksMax=600 \
-    -p "RuntimeMaxSec=$RM_UNIT_RUNTIME_SEC" -p "InaccessiblePaths=-$RM_PROTECT_DIR"
+    -p "RuntimeMaxSec=$RM_UNIT_RUNTIME_SEC" -p "InaccessiblePaths=-$RM_PROTECT_DIR" \
+    -p IPAddressDeny=any -p IPAddressAllow=localhost
 }
 
 rm_unit_main_is_new() { # UNIT OLD_PID

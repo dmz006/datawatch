@@ -9,8 +9,8 @@
 #   planning-done-while-down  the planner writes its plan while no daemon runs
 #   planning-cut-off          the planner dies while no daemon runs and leaves a
 #                             half-written plan file
-#   planning-between-rounds   the plan checks asked for a second planner round,
-#                             which waits in the queue
+#   planning-between-rounds   a round the plan checks refuse needs another round,
+#                             recovered after a restart
 #   planning-repeated         four restarts, each of which loses the planner
 #   plan-review-running       the plan is saved and its review is still running
 #   random-moments            one Automaton from planning to completion, with the
@@ -156,12 +156,14 @@ state_planning_cut_off() {
   rm_state_end "$SC_BEFORE" "$SC_FINAL"
 }
 
-# A plan the lint refuses, a second round that has to wait, and a restart during
-# the wait: the failure seen on 2026-11-19. A usage back-off set while round 1
-# runs holds round 2 in the queue, where a full capacity pool held it then.
+# A finished planner round whose plan the lint refuses, recovered after a restart:
+# the next round must run, and the finished one must not run again. The failure
+# seen on 2026-11-19 is this with the daemon stopping while the next round waited
+# in its queue; that moment is held by a deterministic test
+# (TestRestartBetweenPlannerRoundsRunsOnlyTheNextRound).
 state_planning_between_rounds() {
-  local name=planning-between-rounds rounds_before
-  rm_state_begin "$name" "the plan checks asked for a second planner round, which waits in the queue"
+  local name=planning-between-rounds
+  rm_state_begin "$name" "a planner round the plan checks refuse is recovered after a restart and needs another round"
   export RM_LINT_ENFORCE=1
   sc_boot "$name"
   unset RM_LINT_ENFORCE
@@ -172,19 +174,15 @@ state_planning_between_rounds() {
   pl_watch_start "$SC_PRD"
   sc_plan_start
   rm_wait_until 90 sc_ctrl_at_least planner.starts 1 || { sc_abort_state "$name" "the planner session never started"; return; }
-  rm_api POST /api/usage-backoff '{"backend":"shell","minutes":30,"reason":"restart matrix: hold the second round"}' >/dev/null
-  rm_wait_until 60 sc_ctrl_at_least planner.done 1 || { sc_abort_state "$name" "round 1 never finished"; return; }
-  sleep 6 # the daemon reads round 1 and queues round 2
-  rounds_before="$(rm_ctrl_count planner.starts)"
-  rm_check "second_round_is_waiting" "$([[ "$rounds_before" == 1 && "$(rm_prd_status "$SC_PRD")" == planning ]] && echo 0 || echo 1)" "planner rounds started: $rounds_before; status: $(rm_prd_status "$SC_PRD")"
+  sleep 3 # the daemon records the planner just after it starts
 
+  # round 1 finishes while no daemon runs
+  RM_DOWNTIME=20 pl_restart "$name" || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
   echo 2 >"$RM_CTRL/planner_delay"
-  pl_restart "$name" || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
-  sleep 6
-  rm_api DELETE /api/usage-backoff '{"backend":"shell"}' >/dev/null
   rm_wait_until 180 pl_planned "$SC_PRD"
   pl_end "$name"
   rm_check "plan_completes_unaided" "$(pl_planned "$SC_PRD" && echo 0 || echo 1)" "PRD status: $(rm_prd_status "$SC_PRD")"
+  rm_check "round_one_finished" "$(sc_ctrl_at_least planner.done 1 && echo 0 || echo 1)" "planner rounds finished: $(rm_ctrl_count planner.done)"
   rm_check "finished_round_not_redone" "$([[ "$(rm_ctrl_count planner.starts)" == 2 ]] && echo 0 || echo 1)" "planner rounds: $(rm_ctrl_count planner.starts) (round 1 and round 2, once each)"
   rm_check "next_round_carries_findings" "$([[ "$(sed -n 2p "$RM_CTRL/planner.starts")" == *findings=1* ]] && echo 0 || echo 1)" "round after the restart: $(sed -n 2p "$RM_CTRL/planner.starts")"
   rm_check "refused_plan_not_saved" "$(rm_prd_json "$SC_PRD" | grep -q 'gh pr create after the checks' && echo 1 || echo 0)" "the stored plan is the checked one"
