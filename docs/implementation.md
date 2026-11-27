@@ -3851,3 +3851,11 @@ Package `internal/pause` holds the state (global plus per-project entries, saved
 - **Audit:** `acceptance_changed` (CEF signature 103): request id, change, item, claimed name, observed caller. Never the ask, a statement or spoken words.
 - **Design:** [plans/2026-11-26-done-when-acceptance.md](plans/2026-11-26-done-when-acceptance.md).
 
+## Delivery check: telling the operator, the outside timer and the web card
+
+`internal/delivery/notify.go`: `DueNotice` picks at most one message from the saved entries (never-told first, oldest first, else one daily digest of told and unacknowledged ones); closed, backlog, seen and currently accepted entries and entries inside a retry wait are left out, and a retry or last-send time far in the future (a clock set back) does not silence an entry. The message uses only each entry's key, reason code and count, restricted to identifier characters, with at most 20 lines and 1500 bytes. `Deliver` sends on all channels at once; `ApplySend` keeps 20 send results per entry and sets told and last-sent, or the next try (1 minute doubling to 1 hour). With no channel nothing is recorded. `internal/delivery/channels.go`: `CanTell` is an allow-list of backend names (a new backend does not count until added); a second channel of a backend is named `backend#2`. A send is bounded at 45 seconds, a channel with a send still running is not given another, a panic is a failed send, and a backend's error text is replaced by a code.
+
+`scripts/delivery-outside-timer.sh` reads only `<data dir>/delivery/heartbeat.json`. `delivery_timer_send_alert` is the one place a message route plugs in; none is built. `deploy/systemd/datawatch-delivery-timer.{service,timer}` are user units, not installed, with no dependency on the datawatch unit. The tests in `internal/delivery/timer_script_test.go` run the script on temp folders and replace the route.
+
+Web: the card is `deliveryPanelHtml` and its actions in `internal/server/web/app.js` (Settings → Automata), reading `GET /api/delivery` and posting to the delivery routes; at most 100 rows are drawn per group. The three `delivery.*` settings are the `delivery_check` section of `GENERAL_CONFIG_FIELDS`.
+
