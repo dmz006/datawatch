@@ -194,6 +194,13 @@ type Evidence struct {
 	Hash     string    `json:"hash,omitempty"`
 	Subject  string    `json:"subject,omitempty"`
 	At       time.Time `json:"at"`
+	// Cite, Line and Quote are a reviewer's evidence: the place it cites and
+	// the words it says are there. Cite is "work:<path>" (a file at the judged
+	// version) or "source:<id>" (a text datawatch saved and handed over). A
+	// "met" counts only after datawatch found the quote there itself.
+	Cite  string `json:"cite,omitempty"`
+	Line  int    `json:"line,omitempty"`
+	Quote string `json:"quote,omitempty"`
 }
 
 // Waiting says a result is not due yet or is held for usage. It spends no

@@ -63,6 +63,9 @@ type ReviewReply struct {
 	Value    ResultValue
 	Reason   string
 	Evidence []Evidence
+	// InputCut says the reviewer did not get everything it had to judge. Its
+	// answer then says nothing about the item.
+	InputCut bool
 }
 
 // Reviewer starts an independent reviewer run. datawatch only ever reads runs
@@ -861,9 +864,7 @@ func (e *evaluator) evalReview(ctx context.Context, l *List, it Item, st *ItemSt
 		e.store(st, key, r)
 		return r
 	}
-	if reply.Value == ResultMet && len(reply.Evidence) == 0 {
-		reply.Value, reply.Reason = ResultCannotTell, "the reviewer said met without evidence datawatch can open"
-	}
+	reply = e.checkReply(ctx, reply, sub, nil)
 	v := Verdict{TextHash: verdictTextHash(it), Subject: sub.Commit, Settings: settings, Value: reply.Value, Reason: reply.Reason, Evidence: reply.Evidence, At: e.now()}
 	e.verdicts[key] = v
 	return e.fromVerdict(v, key)
@@ -872,6 +873,10 @@ func (e *evaluator) evalReview(ctx context.Context, l *List, it Item, st *ItemSt
 func (e *evaluator) fromVerdict(v Verdict, key string) Result {
 	r := Result{Value: v.Value, Reason: v.Reason, Subject: v.Subject, RunKey: key, At: v.At, Evidence: v.Evidence}
 	if v.Value != ResultMet {
+		return r
+	}
+	if !quoted(v.Evidence) {
+		r.Value, r.Reason = ResultCannotTell, noOpenEvidence
 		return r
 	}
 	for _, other := range e.verdicts {
