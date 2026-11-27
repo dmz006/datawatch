@@ -37,13 +37,24 @@ plan check with retry budget left), that round runs, with the findings in its
 prompt. One case differs: a re-attached or recovered plan that cannot be parsed
 records a content failure and returns the Automaton to `draft`.
 
-A restart never counts a planning failure, and restarts do not count toward the
-limit on planning runs the engine starts by itself. A daemon that is stopping
-books nothing against a planning run and never saves a plan the lint refused.
+Only the finished round of the interrupted run is recovered from the data
+folder. A copy that an earlier run or an earlier version left there is not used;
+that run is planned again.
+
+A further planner round that a restart carries on, including the replacement of
+a re-attached planner that ended without a plan, is a start the engine makes: it
+waits while the operator pause is on and while the automatic capacity blocks
+apply.
+
+Restarts no longer use up the automatic planning limit. Repeated restarts can
+keep starting planners; no limit reliably stops this. On SIGTERM/SIGINT, a
+launch refused by the stop is not booked as a planning failure and does not save
+a plan the checks refused.
 
 **The plan review.** With `autonomous.plan_review_mode` on, the plan is saved
 with a review verdict marked `pending`. Approval is refused until the review
-finishes, in every mode. A restart that interrupts the review runs it again; the
+finishes, in every mode; as before, an unavailable reviewer does not block
+approval. A restart that interrupts the review runs it again; the
 planner does not run again.
 
 These rules are for planner sessions (Claude and pi). Planning on a direct model

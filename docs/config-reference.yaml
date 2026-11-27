@@ -4132,8 +4132,8 @@ autonomous:
   restart_policy: immediate
   # What a daemon restart does to an Automaton still in planning (decompose
   # running). Values: "reattach" (default), "restart", "draft". As built, all
-  # three behave as reattach: planning is carried on or started again, and a
-  # restart counts no failure. Unset or unrecognised reads as reattach.
+  # three behave as reattach: planning is carried on or started again. Unset or
+  # unrecognised reads as reattach.
   planning_restart_policy: reattach
   restart_quiet_timeout_seconds: 600   # wait_quiet only; 0 or unset => 600
   restart_on_timeout: proceed          # wait_quiet only: "proceed" or "abort"
