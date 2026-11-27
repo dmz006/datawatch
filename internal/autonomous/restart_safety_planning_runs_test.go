@@ -18,6 +18,21 @@ func rsPlanNamed(task string) string {
 	return strings.Replace(decomposeLintHookGoodPlanJSON, `"title":"Task"`, `"title":"`+task+`"`, 1)
 }
 
+// rsAwaitPlan waits for the background planning to end, then returns the saved
+// plan. The record is only copied once nothing is writing it. Call it only with
+// the pause off: WaitIdle ends the pause waits it can cancel.
+func rsAwaitPlan(t *testing.T, m *Manager, api *API, id string) *PRD {
+	t.Helper()
+	if err := api.WaitIdle(10 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := m.Store().SnapshotPRD(id)
+	if !ok || got.Status != PRDNeedsReview {
+		t.Fatalf("record = %+v, want it in needs_review", got)
+	}
+	return got
+}
+
 func rsFirstTask(p *PRD) string {
 	if p == nil || len(p.Story) == 0 || len(p.Story[0].Tasks) == 0 {
 		return ""
@@ -98,7 +113,12 @@ func TestRestartDuringANewRunNeverStoresTheEarlierPlan(t *testing.T) {
 
 			m2, api2 := rsBoot(t, killInReview, c, nil)
 			api2.resumeRunningPRDs()
-			pollUntil(t, 10*time.Second, "the resumed plan review", func() bool { return !m2.planReviewPending(prd.ID) })
+			if err := api2.WaitIdle(10 * time.Second); err != nil { // the resumed plan review
+				t.Fatal(err)
+			}
+			if m2.planReviewPending(prd.ID) {
+				t.Fatal("the resumed plan review did not finish")
+			}
 			if _, err := m2.ResetToDraft(prd.ID, "operator"); err != nil {
 				t.Fatal(err)
 			}
@@ -118,7 +138,7 @@ func TestRestartDuringANewRunNeverStoresTheEarlierPlan(t *testing.T) {
 			m3, api3 := rsBoot(t, killInRun2, c, planner.fn)
 			api3.resumeRunningPRDs()
 
-			got := rsWaitStatus(t, m3, prd.ID, PRDNeedsReview)
+			got := rsAwaitPlan(t, m3, api3, prd.ID)
 			if task := rsFirstTask(got); task != "NEW-PLAN" {
 				t.Fatalf("stored task = %q, want the new planner's plan: an earlier run's plan was stored for the changed spec", task)
 			}
@@ -246,10 +266,21 @@ func TestRoundCopyLeftByAnOlderVersionIsNeverRecovered(t *testing.T) {
 
 	api.resumeRunningPRDs()
 
-	got := rsWaitStatus(t, m, prd.ID, PRDNeedsReview)
+	got := rsAwaitPlan(t, m, api, prd.ID)
 	if task := rsFirstTask(got); task != "NEW-PLAN" || len(planner.calls()) != 1 {
 		t.Fatalf("stored task = %q planner calls = %d, want the plan of one new planner", task, len(planner.calls()))
 	}
+}
+
+// rsPlannerOrWait polls until a planner started or the Automaton shows that it
+// waits. It reads the one field under the lock.
+func rsPlannerOrWait(t *testing.T, m *Manager, prd *PRD, planner *rsPlanner) {
+	t.Helper()
+	pollUntil(t, 10*time.Second, "a planner or the pause wait", func() bool {
+		waiting := false
+		m.store.WithLock(func() { waiting = prd.WaitReason != "" })
+		return waiting || len(planner.calls()) > 0
+	})
 }
 
 func rsPaused(t *testing.T, m *Manager) *pause.Store {
@@ -299,22 +330,20 @@ func TestRestartStartsNoPlannerWhileThePauseIsOn(t *testing.T) {
 			defer func() { _, _ = ps.Resume("global", "", "operator", ""); wait() }()
 
 			// Either a planner starts (the defect) or the Automaton shows the wait.
-			pollUntil(t, 10*time.Second, "a planner or the pause wait", func() bool {
-				p, _ := m.Store().SnapshotPRD(prd.ID)
-				return len(planner.calls()) > 0 || p.WaitReason != ""
-			})
+			rsPlannerOrWait(t, m, prd, planner)
 			time.Sleep(50 * time.Millisecond) // many pause polls
 			if n := len(planner.calls()); n != 0 {
 				t.Fatalf("%d planner(s) started while the operator pause was on", n)
 			}
-			if st, _ := m.prdStatusOf(prd.ID); st != PRDPlanning {
-				t.Fatalf("status = %s while paused, want planning", st)
+			if p, _ := m.Store().SnapshotPRD(prd.ID); p.Status != PRDPlanning {
+				t.Fatalf("status = %s while paused, want planning", p.Status)
 			}
 
 			if _, err := ps.Resume("global", "", "operator", ""); err != nil {
 				t.Fatal(err)
 			}
-			got := rsWaitStatus(t, m, prd.ID, PRDNeedsReview)
+			wait()
+			got := rsAwaitPlan(t, m, api, prd.ID)
 			if n := len(planner.calls()); n != 1 {
 				t.Fatalf("planner calls after the resume = %d, want 1", n)
 			}
@@ -322,5 +351,31 @@ func TestRestartStartsNoPlannerWhileThePauseIsOn(t *testing.T) {
 				t.Fatalf("automatic planning starts = %d after an accepted plan", got.AutoPlanStarts)
 			}
 		})
+	}
+}
+
+// Cancelling while a recovered round waits for the pause ends the wait: no
+// planner starts, and the plan the checks refused is not stored.
+func TestCancelWhileARecoveredRoundWaitsForThePauseStoresNothing(t *testing.T) {
+	m, api, prd, planner := rsFixture(t, config.DecomposeLintModeEnforce)
+	ps := rsPaused(t, m)
+	defer func() { _, _ = ps.Resume("global", "", "operator", "") }()
+	rsInterrupted(t, m, prd, "", decomposeLintHookBadPlanJSON)
+	api.resumeRunningPRDs()
+	rsPlannerOrWait(t, m, prd, planner)
+
+	if err := api.Cancel(prd.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := api.WaitIdle(10 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := m.Store().SnapshotPRD(prd.ID)
+	if got.Status != PRDCancelled || len(got.Story) != 0 {
+		t.Fatalf("status = %s stories = %d, want cancelled with no plan", got.Status, len(got.Story))
+	}
+	if n := len(planner.calls()); n != 0 {
+		t.Fatalf("planner calls = %d, want 0", n)
 	}
 }

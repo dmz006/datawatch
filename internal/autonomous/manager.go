@@ -4127,15 +4127,18 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 			func(feedback string) (string, string, []Story, error) {
 				newRound()
 				title, raw, stories, rerr := m.retryDecomposeWithFeedback(prd, backend, planModel, effort, prompt+feedback)
-				if m.planningInterrupted(rerr) {
+				if m.planningInterrupted(rerr) || errors.Is(rerr, errDecomposeCancelled) {
 					stopped = rerr
 				}
 				return title, raw, stories, rerr
 			})
 		if stopped != nil {
 			// The lint keeps the last plan when its retry fails; a retry the
-			// stop ended must not turn a refused plan into the saved one.
-			interrupted, planRec = true, nil
+			// stop or a cancel ended must not turn a refused plan into the
+			// saved one. Only a stopped run keeps its record.
+			if !errors.Is(stopped, errDecomposeCancelled) {
+				interrupted, planRec = true, nil
+			}
 			return nil, stopped
 		}
 		if perr != nil {
@@ -4375,13 +4378,15 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 		t, r, s, perr := m.parseAndLintDecompose(prd, r,
 			func(feedback string) (string, string, []Story, error) {
 				title, raw, stories, rerr := m.retryDecomposeWithFeedback(prd, backend, planModel2, effort, prompt+feedback)
-				if m.planningInterrupted(rerr) {
+				if m.planningInterrupted(rerr) || errors.Is(rerr, errDecomposeCancelled) {
 					stopped = rerr
 				}
 				return title, raw, stories, rerr
 			})
 		if stopped != nil {
-			interrupted, planRec = true, nil
+			if !errors.Is(stopped, errDecomposeCancelled) {
+				interrupted, planRec = true, nil
+			}
 			return nil, stopped
 		}
 		if perr != nil {

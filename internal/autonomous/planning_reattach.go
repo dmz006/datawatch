@@ -39,6 +39,12 @@ func (m *Manager) ingestPlannerRound(prdID string, round plannerRound, beforeRou
 		m.ClearPlannerSession(prdID)
 		return nil
 	}
+	// The daemon carries this run on by itself, so a further planner is an
+	// engine start: it waits for an operator pause and for the automatic
+	// capacity blocks. It continues a run already counted, so it does not
+	// count against autoPlanStartLimit.
+	m.planOrigins.add(&m.planOrigins.engine, prdID, 1)
+	defer m.endEnginePlan(prdID)
 	_, err := m.decomposePlan(prdID, &round, beforeRound)
 	return err
 }
