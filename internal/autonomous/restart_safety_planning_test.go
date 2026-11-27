@@ -392,3 +392,36 @@ func TestAnEarlierRunsPlanIsNeverRecovered(t *testing.T) {
 		t.Fatalf("planner calls = %d, want 1: the new run's planner never delivered, so it is started again", n)
 	}
 }
+
+// The plan review is a judge session that outlives the daemon. Boot must adopt
+// it while the review is pending: ending it runs the review a second time.
+func TestRestartAdoptsTheRunningPlanReview(t *testing.T) {
+	m, _, prd, _ := rsFixture(t, config.DecomposeLintModeOff)
+	p, ok := m.store.GetPRD(prd.ID)
+	if !ok {
+		t.Fatal("no PRD")
+	}
+	p.Status = PRDNeedsReview
+	p.PlanReview = &PlanReviewVerdict{Pending: true, Mode: PlanReviewModeWarn, Summary: planReviewPendingSummary}
+	if err := m.store.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	unit := "plan-review-" + prd.ID
+
+	host := &fakeJudgeHost{live: []JudgeSession{{ID: "review-sess", UnitID: unit, Started: time.Now()}}}
+	acts := m.ReconcileJudges(host)
+	if len(acts) != 1 || acts[0].Kind != judgeActionAdopt {
+		t.Fatalf("a pending plan review must be adopted, got %+v", acts)
+	}
+
+	// With the review finished the same session is left over, and is ended.
+	p.PlanReview = &PlanReviewVerdict{Ok: true}
+	if err := m.store.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	host = &fakeJudgeHost{live: []JudgeSession{{ID: "review-sess", UnitID: unit, Started: time.Now()}}}
+	acts = m.ReconcileJudges(host)
+	if len(acts) != 1 || acts[0].Kind != judgeActionEnd {
+		t.Fatalf("a finished plan review's leftover session must be ended, got %+v", acts)
+	}
+}

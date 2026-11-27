@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -116,6 +117,10 @@ func PlanJudgeReconcile(sessions []JudgeSession, lookup func(unitID string) (Jud
 	return out
 }
 
+// PlanReviewUnitPrefix starts the judge unit id of a plan review; the
+// Automaton id follows it.
+const PlanReviewUnitPrefix = "plan-review-"
+
 // SetJudgeHost wires the host used by the startup guardrail-judge reconcile.
 // Nil (the default) skips the pass.
 func (m *Manager) SetJudgeHost(h JudgeHost) {
@@ -138,6 +143,17 @@ func (m *Manager) judgeUnitLookup() func(unitID string) (JudgeUnitInfo, bool) {
 	}
 	lookup := func(unitID string) (JudgeUnitInfo, bool) {
 		adopted := m.adoptedJudge(unitID)
+		// A plan review judges the saved plan before approval, so its unit
+		// is needed while the review is still pending.
+		if id, isReview := strings.CutPrefix(unitID, PlanReviewUnitPrefix); isReview {
+			if p, ok := prdSNAP(id); ok {
+				return JudgeUnitInfo{
+					PRDID:          p.ID,
+					NeedsJudge:     p.PlanReview != nil && p.PlanReview.Pending && closedRecordReason(p) == "",
+					JudgeSessionID: adopted,
+				}, true
+			}
+		}
 		// The unit may be a PRD itself: the guardrail judges that run at
 		// PRD completion (rules review, CI watch).
 		if p, ok := prdSNAP(unitID); ok {
