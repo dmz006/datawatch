@@ -296,3 +296,21 @@ func stableAgentStarted(fn func(string) bool) func(string) bool {
 		return false
 	}
 }
+
+// checkerNeverStartedReason is recorded on a checker session a restart ends
+// instead of adopting.
+const checkerNeverStartedReason = "left by the daemon restart and its agent never started: it is not adopted, a new checker is started"
+
+// StableAgentStarted is stableAgentStarted for the daemon's own lookup of a
+// checker session left by a restart.
+func StableAgentStarted(fn func(string) bool) func(string) bool { return stableAgentStarted(fn) }
+
+// checkerNeverStarted returns the test for a checker session (AI verifier or
+// guardrail judge) a restart must not adopt. With no start check wired,
+// nothing is classed as never started.
+func (m *Manager) checkerNeverStarted() func(sessionID string) bool {
+	m.mu.Lock()
+	started := stableAgentStarted(m.sessionAgentStartedFn)
+	m.mu.Unlock()
+	return func(sessionID string) bool { return started != nil && !started(sessionID) }
+}

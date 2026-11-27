@@ -209,8 +209,19 @@ func (m *Manager) ReconcileJudges(host JudgeHost) []JudgeAction {
 		return nil
 	}
 	lookup := m.judgeUnitLookup()
+	neverStarted := m.checkerNeverStarted()
+	var live []JudgeSession
+	var actions []JudgeAction
+	for _, s := range host.LiveJudges() {
+		if s.UnitID == "" || !neverStarted(s.ID) {
+			live = append(live, s)
+			continue
+		}
+		actions = append(actions, JudgeAction{Kind: judgeActionEnd, SessionID: s.ID, UnitID: s.UnitID,
+			Reason: checkerNeverStartedReason})
+	}
 	var done []JudgeAction
-	for _, a := range PlanJudgeReconcile(host.LiveJudges(), lookup) {
+	for _, a := range append(actions, PlanJudgeReconcile(live, lookup)...) {
 		if held, ok := lookup(a.UnitID); ok && m.prdIsHeld(held.PRDID) {
 			continue // a held Automaton's units and record are left exactly as they are
 		}
