@@ -908,21 +908,28 @@ func (s *Store) MutateTask(id string, f func(*Task)) bool {
 // concurrent reader is involved — e.g. setPRDWaitReason racing a status poll
 // during a run). Mirrors MutateTask at the PRD level.
 func (s *Store) MutatePRD(id string, f func(p *PRD) bool) bool {
+	ok, _ := s.MutatePRDErr(id, f)
+	return ok
+}
+
+// MutatePRDErr is MutatePRD that also returns the error of the write. The
+// change is made in memory whether or not the write succeeds, as with
+// MutatePRD; the error is nil when nothing changed.
+func (s *Store) MutatePRDErr(id string, f func(p *PRD) bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
 	if !ok {
-		return false
+		return false, nil
 	}
 	if !f(p) {
-		return false
+		return false, nil
 	}
 	p.UpdatedAt = time.Now()
 	if s.mutateSaveHook != nil {
 		s.mutateSaveHook(p)
 	}
-	_ = s.persistPRD(id)
-	return true
+	return true, s.persistPRD(id)
 }
 
 // reindexPRDLocked rebuilds the s.stories/s.tasks lookup maps for every

@@ -352,7 +352,7 @@ func (m *Manager) savePlanReview(prd *PRD, verdict *PlanReviewVerdict, actor str
 		VerdictOutcome: verdict.Outcome(),
 		Note:           note,
 	}
-	saved := m.store.MutatePRD(prd.ID, func(p *PRD) bool {
+	saved, err := m.store.MutatePRDErr(prd.ID, func(p *PRD) bool {
 		if !start.matches(p.PlanReview) || (start.run != 0 && !m.planRunLatest(p.ID, start.run)) {
 			return false
 		}
@@ -364,6 +364,9 @@ func (m *Manager) savePlanReview(prd *PRD, verdict *PlanReviewVerdict, actor str
 		p.NotifyEventsEffective = nil
 		return true
 	})
+	if err != nil {
+		log.Printf("[autonomous] plan-review: save failed: %v", err)
+	}
 	if !saved {
 		log.Printf("[autonomous] plan-review: dropped the result for prd %s: the Automaton was deleted, or its plan or planning run changed while the review ran", prd.ID)
 		return
