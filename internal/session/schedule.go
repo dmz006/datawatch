@@ -113,8 +113,8 @@ type ScheduledCommand struct {
 	// WaitingSince is when the current run of waits for capacity began; it
 	// bounds how long a one-time schedule waits. Cleared by a spawned fire.
 	WaitingSince time.Time `json:"waiting_since,omitempty"`
-	// RearmState is "", "retrying", "waiting_capacity", "gave_up" or
-	// "waiting_session".
+	// RearmState is "", "retrying", "waiting_capacity", "gave_up",
+	// "waiting_session" or "waiting_input_box".
 	RearmState string `json:"rearm_state,omitempty"`
 	// LastError is the reason of the last refused or failed start.
 	LastError string `json:"last_error,omitempty"`
@@ -127,6 +127,12 @@ type ScheduledCommand struct {
 	// cleared when the outcome is recorded. One found at daemon start means
 	// the daemon stopped in between (see schedule_claim.go).
 	FiringSince *time.Time `json:"firing_since,omitempty"`
+	// HeldSince is when the current wait for a free input box began, and
+	// HeldAlerted that the operator was told of it. HeldSource is who sent a
+	// message datawatch is holding (Kind held_input).
+	HeldSince   *time.Time `json:"held_since,omitempty"`
+	HeldAlerted bool       `json:"held_alerted,omitempty"`
+	HeldSource  string     `json:"held_source,omitempty"`
 }
 
 // ScheduleFire is one fire or start attempt of a schedule.
@@ -682,6 +688,7 @@ func (s *ScheduleStore) MarkDone(id string, failed bool) error {
 			sc.FiringSince = nil
 			if !failed {
 				sc.endNameWait()
+				sc.endHold()
 				sc.endInterruptedNote()
 				// A command that was typed ends a run of failed sends.
 				// Spawn schedules count their own in RecordFire.

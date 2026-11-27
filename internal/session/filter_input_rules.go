@@ -223,7 +223,8 @@ func (sc *ScheduledCommand) InputSource() string {
 // first, so one fire is typed at most once whichever passes see it: a pass that
 // comes too late gets ErrFireTaken, and one that finds another schedule being
 // typed into fullID gets ErrFireDeferred. A command held back by a prompt on
-// screen stays pending; one whose filter may no longer type is cancelled; a
+// screen or by an input box not known to be empty stays pending; one whose
+// filter may no longer type is cancelled; a
 // name schedule whose session can no longer take input stays pending
 // (ErrScheduleTargetGone); any other failure marks it failed. It reports
 // whether the command was typed.
@@ -244,7 +245,14 @@ func (m *Manager) typeClaimed(store *ScheduleStore, fullID string, sc *Scheduled
 	err := m.SendInput(fullID, sc.Command, sc.InputSource())
 	switch {
 	case err == nil:
+		if sc.HeldSource == heldTaskSource {
+			m.MarkTaskDelivered(fullID) // or an idle nudge would send it again
+		}
 		return true, store.MarkDone(sc.ID, false)
+	case errors.Is(err, ErrInputBoxNotFree):
+		// It stays due and is tried again by the next pass.
+		m.noteScheduleHeld(store, sc.ID, InputWaitReason(err))
+		return false, err
 	case errors.Is(err, ErrPromptOnScreen):
 		return false, err
 	case errors.Is(err, ErrFilterInputNotAllowed):

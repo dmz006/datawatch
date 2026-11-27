@@ -164,7 +164,7 @@ func TestPromptOnScreenSchedulesAndTypesNothing(t *testing.T) {
 		// The matching line itself is harmless: the pane is what holds it back.
 		e.ProcessLine(sess, "build finished")
 		// And a prompt line is never acted on.
-		f.Pane[sess.TmuxSession] = "❯ \n"
+		f.Pane[sess.TmuxSession] = idlePane
 		e.ProcessLine(sess, "build finished. Do you want to proceed?")
 		if got := sched.List(); len(got) != 0 {
 			t.Fatalf("%s: scheduled %+v", a, got)
@@ -194,7 +194,7 @@ func TestEngineUsesTheEditedPattern(t *testing.T) {
 }
 
 func TestOperatorInputFilterTextIsMarkedAndAudited(t *testing.T) {
-	mgr, f, sess := newPromptSession(t, "❯ \n")
+	mgr, f, sess := newPromptSession(t, idlePane)
 	tracker, err := NewTracker(t.TempDir(), sess)
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +236,7 @@ func TestOperatorInputFilterTextIsMarkedAndAudited(t *testing.T) {
 }
 
 func TestFilterInputWithoutGateOrSwitchTypesNothing(t *testing.T) {
-	mgr, f, sess := newPromptSession(t, "❯ \n")
+	mgr, f, sess := newPromptSession(t, idlePane)
 	if err := mgr.SendInput(sess.FullID, "x", FilterSource("zzzz")); !errors.Is(err, ErrFilterInputNotAllowed) {
 		t.Fatalf("no gate: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestFilterInputWithoutGateOrSwitchTypesNothing(t *testing.T) {
 }
 
 func TestQueuedFilterInputKeepsItsMarkAndItsGate(t *testing.T) {
-	mgr, f, sess := newPromptSession(t, "❯ \n")
+	mgr, f, sess := newPromptSession(t, idlePane)
 	fs, sched := newFilterStoreT(t), newSchedT(t)
 	id := enabledInputFilter(t, fs, FilterActionSchedule)
 	e := engineFor(mgr, fs, sched)
@@ -268,7 +268,7 @@ func TestQueuedFilterInputKeepsItsMarkAndItsGate(t *testing.T) {
 		t.Fatal("held command must stay pending and type nothing")
 	}
 	// Prompt answered: it is typed, marked.
-	f.Pane[sess.TmuxSession] = "❯ \n"
+	f.Pane[sess.TmuxSession] = idlePane
 	if sent, err := mgr.FireScheduled(sched, sess.FullID, q[0]); !sent || err != nil {
 		t.Fatalf("after prompt: sent=%v err=%v", sent, err)
 	}
@@ -353,7 +353,7 @@ func TestRateLimitAndMCPRetryNeverAnswerApprovalPrompt(t *testing.T) {
 		t.Fatalf("typed %+v", calls)
 	}
 	// Without the usage-limit menu on screen the "1" is not sent either.
-	f.Pane[sess.TmuxSession] = "❯ \n"
+	f.Pane[sess.TmuxSession] = idlePane
 	mgr.acceptRateLimitWait(sess)
 	if calls := typedCalls(f); len(calls) != 0 {
 		t.Fatalf("typed %+v", calls)
@@ -366,7 +366,7 @@ func TestRateLimitAndMCPRetryNeverAnswerApprovalPrompt(t *testing.T) {
 }
 
 func TestRawKeysDropControlCharacters(t *testing.T) {
-	mgr, f, sess := newPromptSession(t, "❯ \n")
+	mgr, f, sess := newPromptSession(t, idlePane)
 	mgr.lastRawInputAt = map[string]time.Time{}
 	if err := mgr.SendAutomatedRawKeys(sess.FullID, "echo 'a\rb\x1b'", "memory-wakeup"); err != nil {
 		t.Fatal(err)
@@ -377,7 +377,7 @@ func TestRawKeysDropControlCharacters(t *testing.T) {
 }
 
 func TestAutomatedSendRefusedWhenPaneUnreadable(t *testing.T) {
-	mgr, f, sess := newPromptSession(t, "❯ \n")
+	mgr, f, sess := newPromptSession(t, idlePane)
 	f.FailNext = []error{errors.New("no pane")}
 	if err := mgr.SendInput(sess.FullID, "x", "supervisor-wake"); !errors.Is(err, ErrPromptOnScreen) {
 		t.Fatalf("err = %v", err)
@@ -422,8 +422,8 @@ func TestPaneClassifiers(t *testing.T) {
 		"claude idle": "⏺ Done.\n\n╭────╮\n│ >  │\n╰────╯\n  ? for shortcuts\n",
 		"shell":       "user@host:~$ ",
 		"busy":        "✻ Thinking… (esc to interrupt)\n❯ \n",
-		"old prompt":  approvalPane + strings.Repeat("later output line\n", 30) + "❯ \n",
-		"quoted":      "The prompt says \"do you want to proceed\" before removal.\n" + strings.Repeat("more text\n", 8) + "❯ \n",
+		"old prompt":  approvalPane + strings.Repeat("later output line\n", 30) + idlePane,
+		"quoted":      "The prompt says \"do you want to proceed\" before removal.\n" + strings.Repeat("more text\n", 8) + idlePane,
 	}
 	for name, p := range idle {
 		if PaneShowsConfirmationPrompt(p) {

@@ -30,7 +30,7 @@ func newLoopSessionView(s *session.Session, mgr *session.Manager) loopSessionVie
 	return loopSessionView{
 		fullID: s.FullID,
 		input:  s.BackendFamily != "pi-prompt",
-		sendFn: func(text string) error { return mgr.SendInput(s.FullID, text, "loop-rescue") },
+		sendFn: func(text string) error { return mgr.HoldIfBusy(s.FullID, text, "loop-rescue", func() error { return mgr.SendInput(s.FullID, text, "loop-rescue") }) },
 		stopFn: func() error {
 			return mgr.EndSession(s.FullID, session.EndReason{Caller: endCallerLoopRescue, Reason: "worker loop detected; stopped for retry with a corrective hint"})
 		},

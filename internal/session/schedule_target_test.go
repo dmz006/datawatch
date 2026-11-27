@@ -11,7 +11,9 @@ import (
 	"time"
 )
 
-const idlePane = "❯ \n"
+// idlePane is claude's empty input box as recorded (testdata/unsent): framed by
+// two rules, with its own reverse-video cursor cell.
+const idlePane = "──────────\n❯\u00a0\x1b[7m \x1b[0m\n──────────\n"
 
 // addNamedHolder saves a session called name with its own pane.
 func addNamedHolder(t *testing.T, mgr *Manager, f *FakeTmux, id, name string, state State, pane string) *Session {

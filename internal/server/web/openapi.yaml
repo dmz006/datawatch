@@ -17469,8 +17469,8 @@ components:
           description: When the current run of waits for capacity began. A one-time schedule gives up `schedule.one_time_max_wait_hours` after it (rearm_state `gave_up`, reason in `last_error`). Cleared by a successful start.
         rearm_state:
           type: string
-          description: "Re-arm state: empty, `retrying` (after a failed start), `waiting_capacity` (refused for capacity; retries with backoff, never later than the next scheduled time), `gave_up` (the re-arm policy gave up; the schedule stays failed and an alert was raised) or `waiting_session` (a command schedule with a session_name and no live session of that name; it stays pending)"
-          enum: ["", retrying, waiting_capacity, gave_up, waiting_session]
+          description: "Re-arm state: empty, `retrying` (after a failed start), `waiting_capacity` (refused for capacity; retries with backoff, never later than the next scheduled time), `gave_up` (the re-arm policy gave up; the schedule stays failed and an alert was raised) `waiting_session` (a command schedule with a session_name and no live session of that name; it stays pending) or `waiting_input_box` (not typed because the session's input box holds unsent text or datawatch cannot tell that it is empty; the reason is in `last_error`, it stays pending and is typed once the box is free)"
+          enum: ["", retrying, waiting_capacity, gave_up, waiting_session, waiting_input_box]
         firing_since:
           type: string
           format: date-time

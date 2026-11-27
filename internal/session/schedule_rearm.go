@@ -308,6 +308,9 @@ type ScheduleAlert struct {
 	// SendFailed: a recurring command could not be typed this time; it stays
 	// scheduled.
 	SendFailed bool
+	// InputBox: the command waits for the session's input box;
+	// Schedule.LastError says why.
+	InputBox bool
 }
 
 // SetScheduleAlertHook sets the function that raises the operator alert for a

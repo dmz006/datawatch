@@ -131,6 +131,14 @@ for a session the schedule has moved to.
 
 Schedules that had already failed or been cancelled stay that way. Create them again.
 
+A scheduled command is also **never typed over unsent text**. It stays pending,
+shows `waiting_input_box` with the reason in `last_error`, raises one warn alert for
+the wait, and is typed once the input box is known to be empty. A recurring command
+that waited is typed **once**, then moves to its next fire: missed fires are not
+replayed. There is no time limit; it ends with its session, or when you cancel it.
+For which agents datawatch can tell, see
+[Unsent text](sessions-deep-dive.md#unsent-text-when-datawatch-holds-a-message).
+
 ## When a command schedule does not run
 
 datawatch tells you with a **warn** alert whenever it ends a schedule that was not

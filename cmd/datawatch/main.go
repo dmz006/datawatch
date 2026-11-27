@@ -2691,7 +2691,14 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	filterEngine := session.NewFilterEngine(filterStore, deliveryWire.wrapFilterHandlers(session.ActionHandlers{
 		MayType: mgr.FilterMayType,
 		SendInput: func(sessID, filterID, text string) error {
-			return mgr.SendInput(sessID, text, session.FilterSource(filterID))
+			// A held line is delivered later; it did not fail.
+			err := mgr.HoldIfBusy(sessID, text, session.FilterSource(filterID), func() error {
+				return mgr.SendInput(sessID, text, session.FilterSource(filterID))
+			})
+			if !errors.Is(err, session.ErrInputHeld) {
+				return err
+			}
+			return nil
 		},
 		AddAlert: func(sessID, title, body string) {
 			alertStore.Add(alertspkg.LevelInfo, title, body, sessID)
@@ -7650,6 +7657,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// DefaultBridgePost (5s timeout, falls to SendInput on
 					// any error).
 					SendInput: mgr.SendInput, // source tag "lifecycle-sub" is set by the engine
+					HoldInput: mgr.HoldIfBusy,
 					Comm:      autonomouspkg.CommSinkConfig{Send: lifeSubCommSend, Window: 5 * time.Second},
 					RecordAlert: func(level, title, body string) {
 						lv := alertspkg.LevelInfo
@@ -7777,7 +7785,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// line in this log, and the answer stays in the store.
 					httpServer.SetQuestionAnswerReturnPath(autonomouspkg.NewQuestionAnswerReturnPath(
 						func(sessionID, line string) error {
-							return mgr.SendInput(sessionID, line, "questions-answer")
+							return mgr.HoldIfBusy(sessionID, line, "questions-answer", func() error { return mgr.SendInput(sessionID, line, "questions-answer") })
 						},
 						log.Printf,
 					))
@@ -8106,7 +8114,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// external condition after its lease was re-admitted. The worker keeps
 			// its own context; it re-checks the condition and finishes the task.
 			amgr.SetSessionContinueFn(func(sessionID string) error {
-				return mgr.SendInput(sessionID, "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the "+autonomouspkg.AwaitExternalMarker+" marker again and stop.", "automaton")
+				line := "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the "+autonomouspkg.AwaitExternalMarker+" marker again and stop."
+				return mgr.HoldIfBusy(sessionID, line, "automaton", func() error { return mgr.SendInput(sessionID, line, "automaton") })
 			})
 			// Resume of a task parked on a blocking worker question: the
 			// coordinator tick prompts the session with one line that carries the
@@ -10572,7 +10581,11 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// (the task text with DATAWATCH_COMPLETE: placeholder is visible
 					// in the input field between send-keys -l and the Enter keystroke).
 					mgr.MarkTaskDelivered(sessID)
-					if err := mgr.SendInput(sessID, task, "channel-task"); err != nil {
+					err := mgr.HoldIfBusy(sessID, task, "channel-task", func() error { return mgr.SendInput(sessID, task, "channel-task") })
+					if errors.Is(err, session.ErrInputHeld) {
+						// The held copy is what delivers it now.
+						fmt.Printf("[tui-task] task for %s (%s) held: %v\n", sessID, backendFamily, err)
+					} else if err != nil {
 						fmt.Printf("[tui-task] send_input failed for %s (%s): %v\n", sessID, backendFamily, err)
 						tuiTaskDelivered.Delete(sessID)
 					} else {
@@ -14249,16 +14262,27 @@ func runSessionStatus(cfg *config.Config, id string) error {
 func runSessionSend(cfg *config.Config, id, text string) error {
 	// Try dedicated send endpoint first (v8.12.9+) — bypasses text command parsing,
 	// uses scheduleSettleMs settle time, returns structured JSON error.
-	sendBody, _ := json.Marshal(map[string]string{"session_id": id, "text": text, "source": "cli"})
+	source := cliSendSource()
+	sendBody, _ := json.Marshal(map[string]string{"session_id": id, "text": text, "source": source})
 	sendURL := strings.TrimSuffix(daemonAPIURL(cfg), "/api/command") + "/api/sessions/send"
-	reached, err := tryDaemonRequest(cfg, sendURL, sendBody)
+	reached, held, err := trySessionSend(cfg, sendURL, sendBody)
 	if err != nil {
 		return err
+	}
+	if held != "" {
+		fmt.Printf("Held, not yet typed into session %s. Do not send it again: %s\n", id, held)
+		return nil
 	}
 	if reached {
 		fmt.Printf("Input sent to session %s\n", id)
 		return nil
 	}
+	// The routes below type without looking at the input box, so one session
+	// may not use them on another.
+	if source == session.SessionCLIInputSource {
+		return fmt.Errorf("not sent: the daemon could not be reached, and a send from inside a session needs it to check the input box")
+	}
+
 	// Fall back to /api/command text format (pre-v8.12.9 daemons).
 	reached, err = tryDaemonCommand(cfg, fmt.Sprintf("send %s: %s", id, text))
 	if err != nil {
@@ -15125,7 +15149,7 @@ func fireInputSchedules(store *session.ScheduleStore, mgr *session.Manager, sess
 // Manager.FireChained for what happens to a chained one that is not typed.
 func fireQueuedCommand(store *session.ScheduleStore, mgr *session.Manager, sess *session.Session, sc *session.ScheduledCommand) {
 	if sent, err := mgr.FireScheduled(store, sess.FullID, sc); !sent {
-		if !errors.Is(err, session.ErrPromptOnScreen) && !errors.Is(err, session.ErrFireTaken) {
+		if !errors.Is(err, session.ErrPromptOnScreen) && !errors.Is(err, session.ErrFireTaken) && !errors.Is(err, session.ErrInputBoxNotFree) {
 			fmt.Printf("[scheduler] failed to send input for [%s]: %v\n", sc.ID, err)
 		}
 		return
@@ -20012,7 +20036,7 @@ func runExitHookNotify(mgr *session.Manager, sess *session.Session, hook *sessio
 	if msg == "" {
 		msg = fmt.Sprintf("[exit-hook] session %q exited unexpectedly", sess.Name)
 	}
-	if err := mgr.SendInput(target.FullID, msg, "exit-hook"); err != nil {
+	if err := mgr.HoldIfBusy(target.FullID, msg, "exit-hook", func() error { return mgr.SendInput(target.FullID, msg, "exit-hook") }); err != nil {
 		fmt.Printf("[exit-hook] notify failed: %v\n", err)
 	}
 }

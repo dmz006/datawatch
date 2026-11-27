@@ -1190,3 +1190,50 @@ operator]`. To stop it, use `filter disable <id>` in chat, or turn the switch of
 what it had queued is then cancelled instead of typed. Full rules:
 [Output filters that type into sessions](../datawatch-definitions.md#output-filters-that-type-into-sessions).
 
+## Unsent text: when datawatch holds a message
+
+Before datawatch, or another session, types into a terminal session, the agent's
+input box must be **known to be empty**. If it holds text that has not been sent,
+or datawatch cannot tell, nothing is typed. A person is never held: typing in your
+own terminal or the web terminal, and messages you send from the web input, chat or
+`datawatch session send` in your own shell, go through as before.
+
+**Which sends are checked:** scheduled commands, output-filter input, automation
+messages and nudges, task delivery, question answers, supervisor wake-ups,
+exit-hook, subscription and rate-limit resume lines, the MCP server retry, the MCP
+tools `send_input`, `send_saved_command` and `reply_to_parent`, discussion pushes,
+and `datawatch session send` run inside a datawatch session.
+
+| Agent | Can datawatch tell? |
+|---|---|
+| `claude-code` | Yes, from the input box on screen. A bare cursor is empty. A dim suggestion is empty. datawatch starts Claude Code with `NO_COLOR=1`, which removes the dimming, so there only the CLI's own placeholders (`Try "…"` examples and the queued-message hints) count as empty. Any other grey suggestion looks exactly like typed text and **holds** the message. |
+| `pi` | Yes, from the input box on screen: empty is the cursor alone. |
+| `pi-prompt` and other `-prompt` adapters, one-command sessions | No input box: always held. |
+| Every other agent (`shell`, `opencode`, `goose`, `aider`, `gemini`, `ollama`, …) in a terminal | Cannot tell: always held. |
+| Chat-mode sessions and agents fed over their own API | Nothing is typed into a terminal, so nothing is checked. |
+
+datawatch also holds when no input box is on screen (a menu, a dialog, shell mode
+`!`, an unrecognised screen) or the screen cannot be read.
+
+**What happens to a held message.** It is a pending schedule with the state
+`waiting_input_box` and the reason in `last_error`, listed by `schedule list`, the
+MCP `schedule_list` tool, `GET /api/schedules`, the chat `schedule list` command and
+the web schedule list. A message sent once (not already a schedule) becomes one; the
+same text waiting for the same session is kept only once, and a later message waits
+behind it. datawatch tries every few seconds, types it once when the box is free,
+keeps it across a restart, and raises one warn alert for each wait. The sender is
+told: MCP tools answer that the message is held, `POST /api/sessions/send` answers
+`202` with `held` and `schedule_id`, and the command line prints it. Cancel it with
+the schedule commands. It also ends when its session ends. **For an agent datawatch
+cannot read, a held message waits until you cancel it**: send the text yourself.
+
+Some lines are not kept, because a later one replaces them: an idle nudge is sent at
+a later look (and no stall is counted from a nudge that was never typed), and the
+MCP server retry runs again on the next failure report. Supervisor wake-ups,
+Automaton decision lines and one-time subscription messages keep their own retry.
+Task delivery waits as long as the box holds text, and does not end the session.
+
+If other text appears in the box while datawatch is typing, Enter is not pressed:
+nothing is submitted, the text stays in the box, and the send is reported as failed.
+A key pressed in the instant between that last look and Enter cannot be seen.
+

@@ -182,6 +182,10 @@ func (m *Manager) recoverUnverifiedDeliveries(ctx context.Context) {
 			continue
 		}
 		fullID := sess.FullID
+		// A task that is held is typed by its schedule, not typed again here.
+		if m.schedStore.taskIsHeld(fullID) {
+			continue
+		}
 		kind, _, why := m.readTaskClaim(fullID)
 		if !m.settleTaskClaim(fullID, kind, why) {
 			continue
