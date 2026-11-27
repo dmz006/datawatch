@@ -103,6 +103,28 @@ func TestGateTryAdmit_VerifierPoolSkipsBlocked(t *testing.T) {
 	}
 }
 
+// The judge's non-blocking probe: a blocked backend answers false without the
+// probe being called; an allowed backend calls it and returns its answer.
+func TestGateJudgeProbe(t *testing.T) {
+	for _, c := range []struct {
+		name, backend string
+		wantCalls     int
+	}{
+		{"blocked backend", "ollama", 0},
+		{"allowed backend", "claude-code", 1},
+	} {
+		calls := 0
+		probe := gateJudgeProbe(useTestRegistry(t), func(context.Context, string, string, string, string) bool {
+			calls++
+			return true
+		})
+		got := probe(context.Background(), c.backend, "model", "unit", "prd")
+		if calls != c.wantCalls || got != (c.wantCalls == 1) {
+			t.Errorf("%s: got=%v probe calls=%d, want calls=%d", c.name, got, calls, c.wantCalls)
+		}
+	}
+}
+
 func TestCheckRefusalVerdicts(t *testing.T) {
 	reg := useTestRegistry(t)
 	if verifierUseRefusal(reg, "claude-code") != nil || guardrailUseRefusal(reg, "rules", "pi-prompt") != nil {
