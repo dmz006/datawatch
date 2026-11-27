@@ -1297,6 +1297,17 @@ profiles:
 # planning with independent verification. Disabled by default.
 # See docs/api/autonomous.md for the full contract.
 # LLM registry entries (the `llms:` list; manage with `datawatch llm ...`).
+# uses: the automated work an entry may be picked for, any of plan, task,
+#   check, helper. Empty or absent = the default for its kind:
+#   claude-code, pi, pi-prompt -> plan, task, check; ollama -> helper;
+#   every other kind -> nothing. A refused pick stops with "model use
+#   refused: ...". Your own session starts are not limited. Set it with
+#   `datawatch llm update <name> --uses plan,task` (`--uses=` restores the
+#   default), MCP llm_update, comm `llm update <name> uses=plan,task`, PUT on
+#   the LLM entry, or Allowed uses in the web app LLM settings.
+#   llms:
+#     - name: <llm-name>
+#       uses: [plan, task, check]
 # Each entry may carry a per-LLM verification_mode key and a
 # fallthrough_target key:
 #   llms:

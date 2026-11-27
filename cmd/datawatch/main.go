@@ -5223,6 +5223,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 			return ans.Answer, nil
 		}
+		// Allowed uses: every model pick for automated work reads this.
+		modelRegistry := func() *inference.Registry { return autonomousInferenceReg }
+		decomposeFn = gatePlannerUse(modelRegistry, func() string { return liveAutonomousConfig().PlanningBackend }, decomposeFn)
 		// v4.0.1 — SpawnFn: POST /api/sessions/start loopback. Each
 		// autonomous Task becomes a real session.Manager session, so
 		// the existing F10 / session.Session / pipeline.Executor path
@@ -5430,6 +5433,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// The manager admitted this task before spawning: the daemon's own
 			// marker tells the handler, which ignores the body's one_shot.
 			httpReq.Header.Set(server.InternalLaunchHeader, server.InternalLaunchValue(capacity.ClassWorker))
+			// Session start checks the entry it resolves to allows task work.
+			httpReq.Header.Set(server.InternalModelUseHeader, string(inference.UseTask))
 			if cfg.Server.Token != "" {
 				httpReq.Header.Set("Authorization", "Bearer "+cfg.Server.Token)
 			}
@@ -6650,6 +6655,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					return verifierCapacityTryAdmit(ctx, backend, model, task.ID, prd.ID, task.SessionID)
 				}
 			}
+			// A pool or policy candidate that may not check work takes no slot.
+			verifierTryAdmit = gateTryAdmit(modelRegistry, inference.UseCheck, verifierTryAdmit)
 			// BL-stale-config tests (live_autonomous_config_test.go) pin
 			// this exact projection: pool / global backend / global model
 			// always come from the live snapshot, never a captured value.
@@ -6689,6 +6696,15 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				} else {
 					verifyModel = m
 				}
+			}
+			// The picked verifier must be allowed to check work. Checked before
+			// any capacity wait.
+			if refused := verifierUseRefusal(modelRegistry, vbackend); refused != nil {
+				if vsel.Release != nil {
+					vsel.Release()
+				}
+				vsel.stamp(refused)
+				return *refused, nil
 			}
 			release := vsel.Release
 			// vnode is the compute node the verifier's lease holds ("" for a
@@ -6794,6 +6810,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							withSessionProfile(autonomousMgrRef, launchTagsForVerify(prd.ID, task.StoryID), "verifier", prd, task))
 					},
 					func(backend string) (string, bool) {
+						if inference.CheckUse(modelRegistry(), backend, inference.UseCheck) != nil {
+							return "", false
+						}
 						if resolveAskBackend == nil {
 							return "", true
 						}
@@ -6930,6 +6949,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				req.GuardrailModel = ""
 			}
 			gkind, gmodel, _ := resolveAskBackend(gbackend)
+			if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, gbackend); refused != nil {
+				return *refused, nil
+			}
 
 			// Capacity admission: the guardrail judge acquires the backend+node
 			// pools as soon as backend and model are decided — before it
@@ -7042,6 +7064,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							parsed.Category = judgedGuardrailCategory(parsed.Category)
 							parsed.VerdictAt = time.Now()
 							return judgeVerdictWithSession(parsed, judgeID, outputFile), nil
+						}
+						// No project directory: the judge would move to Ollama.
+						if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, string(inference.KindOllama)); refused != nil {
+							return *refused, nil
 						}
 						gkind = "ollama"
 					}
@@ -7274,6 +7300,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// judge entry whose verification_mode is classify.
 			amgr.SetGuardrailClassify(verificationModeLookup(autonomousInferenceReg),
 				func(ctx context.Context, backend, model, prompt string) autonomouspkg.VerificationResult {
+					if refused := verifierUseRefusal(modelRegistry, backend); refused != nil {
+						return *refused
+					}
 					return runClassifyVerification(ctx, "", backend, model, prompt,
 						autonomouspkg.RecordScoresEnabled(cfg.Autonomous.VerificationRecordScores))
 				})
@@ -8303,7 +8332,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// wait until the server is accepting connections before spawning
 			// executor sessions (prevents "connection refused" on daemon restart).
 			aAPI.SetServerReadyCh(httpServer.ReadyCh())
-			aAPI.SetExecutors(autonomousSpawn, autonomousVerify)
+			aAPI.SetExecutors(gateSpawnUse(modelRegistry, func() string { return cfg.Session.LLMBackend }, autonomousSpawn), autonomousVerify)
 			// B165 — boot-resume gate: alert the operator when a PRD is
 			// parked (stale work or removed project dir) instead of resumed.
 			amgr.SetAlertFn(func(title, body string) {
@@ -8436,6 +8465,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				backend := liveAutonomousConfig().PlanningBackend
 				if backend == "" {
 					backend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), backend, inference.UseCheck); err != nil {
+					return "", err
 				}
 				body, _ := json.Marshal(map[string]any{"question": prompt, "backend": backend})
 				httpReq, err := http.NewRequest(http.MethodPost,
@@ -8867,6 +8899,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				gbackend := ocfg.GuardrailBackend
 				if !askCompatible(gbackend) {
 					gbackend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), gbackend, inference.UseCheck); err != nil {
+					return orchestratorpkg.Verdict{
+						Outcome: "block", Severity: "high",
+						Summary: "guardrail " + req.Guardrail + " could not run: " + err.Error(),
+					}, nil
 				}
 				askBody := map[string]any{
 					"question": prompt,

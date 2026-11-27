@@ -25,6 +25,7 @@ import (
 	"github.com/dmz006/datawatch/internal/autonomous/scan"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/git"
+	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/metrics"
 	"github.com/dmz006/datawatch/internal/pipeline"
 	"github.com/dmz006/datawatch/internal/resources"
@@ -4022,7 +4023,7 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 				}
 				continue
 			}
-			if m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
+			if !inference.IsUseRefused(derr) && m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)
@@ -4242,7 +4243,7 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 				}
 				continue
 			}
-			if m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
+			if !inference.IsUseRefused(derr) && m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)

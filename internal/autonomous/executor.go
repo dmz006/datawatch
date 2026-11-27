@@ -23,6 +23,7 @@ import (
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/gitguard"
+	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/metrics"
 	"github.com/dmz006/datawatch/internal/pipeline"
 	"github.com/dmz006/datawatch/internal/session"
@@ -2120,7 +2121,8 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				// the error returned when it is not retried keeps its own text. A
 				// capacity, workspace-lock or cooldown refusal is a wait, not a
 				// fault, and is never wrapped.
-				if !isSpawnWaitError(err) {
+				// A model refused for this use is a setting, not a fault: no retry.
+				if !isSpawnWaitError(err) && !inference.IsUseRefused(err) {
 					spawnErr := &InfraSpawnError{Cause: err}
 					act, ierr := m.handleInfraFailure(ctx, prd, t, run, spawnErr)
 					switch act {

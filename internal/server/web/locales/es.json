@@ -2392,6 +2392,8 @@
   "llm_field_max_inflight": "Max in-flight autonomous sessions (0 = unlimited)",
   "llm_field_fallthrough_target": "Allowed fall-through target",
   "llm_fallthrough_target_hint": "When capacity fall-through is on and a worker's requested pool is full, the daemon may run it on this LLM instead.",
+  "llm_field_uses": "Usos permitidos (plan, task, check, helper; vacío = valor por defecto del tipo)",
+  "llm_uses_hint": "Trabajo automatizado para el que datawatch puede elegir esta entrada; lo demás se rechaza. Tus propias sesiones no se limitan.",
   "stats_gpu_error_title": "GPU probe failed",
   "settings_web_search_cache_enabled": "Internal result cache (reduces paid-API usage)",
   "settings_web_search_cache_ttl": "Default cache TTL (seconds)",

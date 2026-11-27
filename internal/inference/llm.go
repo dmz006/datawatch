@@ -284,6 +284,11 @@ type LLM struct {
 	// is full, the daemon may admit the worker on this entry instead. Default
 	// false, so no entry is a target until the operator marks it.
 	FallthroughTarget bool `yaml:"fallthrough_target,omitempty" json:"fallthrough_target,omitempty"`
+
+	// Uses lists the automated work this entry may be picked for: plan, task,
+	// check, helper, or none alone. Empty means the default for its kind (see
+	// DefaultUses). An operator's own session start is not limited by it.
+	Uses []string `yaml:"uses,omitempty" json:"uses,omitempty"`
 }
 
 // EffectiveVerificationMode returns the entry's verification mode, with an
@@ -451,6 +456,11 @@ func (l *LLM) Validate() error {
 		return fmt.Errorf("llm: %w", err)
 	}
 	l.Roles = roles
+	uses, err := normalizeUses(l.Uses)
+	if err != nil {
+		return fmt.Errorf("llm: %w", err)
+	}
+	l.Uses = uses
 	// BillingGroup: trim on save, then check shape. Empty stays valid and
 	// means "no group".
 	l.BillingGroup = strings.TrimSpace(l.BillingGroup)

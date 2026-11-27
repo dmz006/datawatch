@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/inference"
 )
 
 // routedPlan is the planner resolution both decompose twins share (see
@@ -83,7 +84,7 @@ func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prom
 						}
 						continue
 					}
-					if m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
+					if !inference.IsUseRefused(derr) && m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
 						continue
 					}
 					// Budget spent for this planner: let the ladder escalate.
