@@ -126,6 +126,28 @@ func TestRestartMatrixHonoursSmokeOnly(t *testing.T) {
 	}
 }
 
+// TestRestartMatrixUsesShippedKillMode checks that the restart release check
+// restarts its daemon the way the shipped service unit does.
+func TestRestartMatrixUsesShippedKillMode(t *testing.T) {
+	unit, err := os.ReadFile(filepath.Join(pwaRepoRoot(t), "install", "systemd", "datawatch.service"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shipped := regexp.MustCompile(`(?m)^KillMode=(\S+)`).FindStringSubmatch(string(unit))
+	if shipped == nil {
+		t.Fatal("the shipped unit sets no KillMode")
+	}
+	used := regexp.MustCompile(`RM_KILL_MODE=(\S+)`).FindAllStringSubmatch(usageSmokeScript(t), -1)
+	if len(used) == 0 {
+		t.Fatal("the restart matrix block sets no RM_KILL_MODE")
+	}
+	for _, u := range used {
+		if u[1] != shipped[1] {
+			t.Errorf("the restart release check uses KillMode=%s; the shipped unit uses %s", u[1], shipped[1])
+		}
+	}
+}
+
 // TestSmokeSectionCountDocMatches keeps the section count in docs/testing.md in
 // step with the number of top-level numbered section headers in the script.
 func TestSmokeSectionCountDocMatches(t *testing.T) {

@@ -5089,7 +5089,9 @@ rm -rf "$PSRC_EVD"
 H "80. Daemon restart matrix - in-flight work survives a restart (strict)"
 # Runs scripts/restart-matrix.sh --strict, one state at a time, for EVERY state
 # the matrix lists, with a clean stop (TERM) and again with a hard kill (KILL).
-# No state is skipped: a state that does not survive fails this section. The
+# No state is skipped: a state that does not survive fails this section. Each
+# restart ends what the shipped service unit ends (KillMode=process, see
+# install/systemd/datawatch.service): the daemon, not what it started. The
 # matrix starts its own throwaway daemons (own config, data dir, free ports, TLS
 # off, own multiplexer socket dir) and refuses to start when a target matches the
 # production daemon, so this section never touches this smoke's daemon or
@@ -5121,7 +5123,7 @@ else
   for RM_SIG in ${SMOKE_RESTART_SIGNALS:-TERM KILL}; do
     for RM_S in "${RM_STATES[@]}"; do
       RM_OUT="$RM_BASE/$RM_S.$RM_SIG.out"
-      env -u TMUX -u TMUX_TMPDIR DATAWATCH_BIN="$_DW_BIN" RM_TMP_BASE="$RM_BASE" RM_KILL_MODE=control-group RM_STOP_SIGNAL="$RM_SIG" \
+      env -u TMUX -u TMUX_TMPDIR DATAWATCH_BIN="$_DW_BIN" RM_TMP_BASE="$RM_BASE" RM_KILL_MODE=process RM_STOP_SIGNAL="$RM_SIG" \
         "${RM_BOUND[@]}" bash "$SMOKE_DIR/restart-matrix.sh" --strict --only "$RM_S" >"$RM_OUT" 2>&1
       RM_RC=$?
       RM_RESULT="$(grep -E '^  -> ' "$RM_OUT" | tail -1 | sed -E 's/^  -> //; s/, record:.*//')"
