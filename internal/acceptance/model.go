@@ -382,6 +382,15 @@ type List struct {
 	Reviewer        string    `json:"reviewer_settings,omitempty"`
 	// Coverage is a person's confirmation that the list covers the whole ask.
 	Coverage *Confirmation `json:"coverage,omitempty"`
+	// ListChecks are the reviewer's checks of the list against the ask, and
+	// ChangeChecks its reviews of a changed list. ChangesSeen is a person's
+	// review of the changes.
+	ListChecks   []ListCheck   `json:"list_checks,omitempty"`
+	ChangeChecks []ChangeCheck `json:"change_checks,omitempty"`
+	ChangesSeen  *Confirmation `json:"changes_seen,omitempty"`
+	// DraftedAsk is the ask hash a drafter has already worked on.
+	DraftedAsk string `json:"drafted_ask,omitempty"`
+	DraftTries int    `json:"draft_tries,omitempty"`
 	// ReviewedHash is the list hash an independent reviewer found complete.
 	ReviewedHash      string `json:"reviewed_hash,omitempty"`
 	ReworkRounds      int    `json:"rework_rounds,omitempty"`
