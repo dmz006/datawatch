@@ -98,6 +98,7 @@ func rsInterrupted(t *testing.T, m *Manager, prd *PRD, projectOutput, consumed s
 		p.Status = PRDPlanning
 		p.PlannerSessionID = "gone"
 		p.PlannerOutputFile = out
+		p.PlannerRunOwnsCopy = true // set with the first planner record of a run of this version
 		return true
 	})
 	return out

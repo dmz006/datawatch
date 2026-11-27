@@ -2618,22 +2618,22 @@ func (m *Manager) RecordPlannerSession(prdID, sessionID, outputFile string) {
 	if m == nil || m.store == nil || prdID == "" {
 		return
 	}
-	first := false
 	m.store.MutatePRD(prdID, func(p *PRD) bool {
-		first = p.PlannerSessionID == ""
+		// The first planner of a run: a round copy left by an earlier run
+		// is removed before the new record is saved, so a kill in between
+		// never leaves the record beside it.
+		// Only from here may a restart use the copy (PlannerRunOwnsCopy).
+		if p.PlannerSessionID == "" {
+			p.PlannerRunOwnsCopy = m.removeRoundCopy(prdID)
+		}
 		p.PlannerSessionID = sessionID
 		p.PlannerOutputFile = plannerOutputPath(p.ProjectDir, outputFile)
 		return true
 	})
-	if first {
-		// The first planner of a run: a round copy left by an earlier run
-		// must not be taken for this one's after a restart.
-		RemoveDecomposeOutputArtifact(m.dataDir, prdID)
-	}
 }
 
 // ClearPlannerSession empties the planner session and output file recorded on
-// prdID. It runs wherever planning ends (success, failure or cancel). Unknown
+// prdID, and with them the run's claim on the round copy. It runs wherever planning ends (success, failure or cancel). Unknown
 // PRD ids and PRDs with nothing recorded are left untouched.
 func (m *Manager) ClearPlannerSession(prdID string) {
 	if m == nil || m.store == nil || prdID == "" {
@@ -2645,11 +2645,12 @@ func (m *Manager) ClearPlannerSession(prdID string) {
 // clearPlannerFields empties the planner fields on p. The caller must hold the
 // store lock, or be inside Store.MutatePRD. It reports whether anything changed.
 func clearPlannerFields(p *PRD) bool {
-	if p.PlannerSessionID == "" && p.PlannerOutputFile == "" {
+	if p.PlannerSessionID == "" && p.PlannerOutputFile == "" && !p.PlannerRunOwnsCopy {
 		return false
 	}
 	p.PlannerSessionID = ""
 	p.PlannerOutputFile = ""
+	p.PlannerRunOwnsCopy = false
 	return true
 }
 
@@ -3714,6 +3715,9 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		ApplySmokeVerificationOverrides(prd, m.cfg.SmokeVerificationBackend, m.cfg.SmokeVerificationModel)
 		reviewOld = prd.Status
 		prd.Status = PRDNeedsReview
+		// The run ends with this save: its planner record goes in the same
+		// write as the plan, so no restart can take the plan for unfinished.
+		clearPlannerFields(prd)
 		if reviewMode != PlanReviewModeOff {
 			// Saved with the plan, so a restart during the review never
 			// leaves a plan that looks ready to approve, and the review of an
@@ -3747,13 +3751,14 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		m.failDecomposeAttempt(prd, "decompose-persist", perr)
 		return nil, perr
 	}
+	// Removed before the review, which can outlive the daemon.
+	RemoveDecomposeOutputArtifact(m.dataDir, prdID)
 	// Plan review (2026-10-17 gate): pre-approval judgment over the
 	// just-decomposed plan. Runs before the status emit so the verdict
 	// decision row lands right after the decompose row. Never fails
 	// Decompose — a reviewer outage is recorded as a verdict, not an
 	// error (see plan_review.go).
 	m.runPlanReview(prd, s, "")
-	RemoveDecomposeOutputArtifact(m.dataDir, prdID)
 	m.emitPRDStatus(prd, reviewOld, lastDecision(prd, "decompose"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
@@ -3981,6 +3986,11 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 	// persist's JSON encoding (see Store.WithLock); the prior value is captured in
 	// the same critical section. SavePRD below keeps its Rev bump, test hooks and
 	// decision trims unchanged.
+	// A new run carries nothing over from an earlier one. A resumed run keeps
+	// its record and round copy.
+	if !resumed {
+		m.dropEarlierPlannerRun(prd)
+	}
 	var planOld PRDStatus
 	m.store.WithLock(func() {
 		planOld = prd.Status
@@ -4246,6 +4256,7 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 	// Mark in-flight. Also persists the worktree assignment above.
 	// Same lock-ordered status bump as Decompose() (see Store.WithLock); the
 	// prior value is captured in the same critical section.
+	m.dropEarlierPlannerRun(prd)
 	var planOld PRDStatus
 	m.store.WithLock(func() {
 		planOld = prd.Status

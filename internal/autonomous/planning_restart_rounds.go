@@ -42,11 +42,38 @@ func (m *Manager) planningInterrupted(err error) bool {
 	return err != nil && (m.stopping.Load() || IsLaunchRefusedDraining(err))
 }
 
+// dropEarlierPlannerRun clears the planner record an earlier run left on prd,
+// its claim on the round copy and, when there was a record, the copy itself. A
+// copy with no record has no claim, so no restart uses it, and it is removed
+// before the next planner record is saved (RecordPlannerSession).
+func (m *Manager) dropEarlierPlannerRun(prd *PRD) {
+	left := false
+	m.store.WithLock(func() { left = clearPlannerFields(prd) })
+	if left {
+		m.removeRoundCopy(prd.ID)
+	}
+}
+
+// removeRoundCopy removes the planner output copy kept under the data folder
+// for prdID. It reports whether none is left.
+func (m *Manager) removeRoundCopy(prdID string) bool {
+	RemoveDecomposeOutputArtifact(m.dataDir, prdID)
+	dir, err := scratchPRDDir(m.dataDir, prdID)
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(dir, decomposeOutputName))
+	return errors.Is(err, os.ErrNotExist)
+}
+
 // readPlannerRound returns what the planner recorded on prd left behind: its
 // output file in the project folder or, when the daemon had already read that
-// file and moved it away, the copy kept under the data folder. The copy is not
-// returned when a failure was recorded after it was written: that round was
-// judged, and judging it again would use the retry budget a second time.
+// file and moved it away, the copy kept under the data folder. The copy is
+// returned only while prd says it belongs to the run in flight
+// (PlannerRunOwnsCopy), so a copy an earlier run left, in this version or an
+// older one, is never used. Nor is it returned when a failure was recorded
+// after it was written: that round was judged, and judging it again would use
+// the retry budget a second time.
 func (m *Manager) readPlannerRound(prd *PRD, outputFile string) []byte {
 	if raw := readPlannerOutput(prd, outputFile); raw != nil {
 		return raw
@@ -63,12 +90,13 @@ func (m *Manager) readPlannerRound(prd *PRD, outputFile string) []byte {
 	if err != nil {
 		return nil
 	}
-	judged := false
+	owned, judged := false, false
 	m.store.WithLock(func() {
+		owned = prd.PlannerRunOwnsCopy
 		f := prd.LastDecomposeFailure
 		judged = f != nil && !f.OccurredAt.Before(info.ModTime())
 	})
-	if judged {
+	if !owned || judged {
 		return nil
 	}
 	raw, err := os.ReadFile(path) // #nosec G304 -- contained path under the daemon's own data folder

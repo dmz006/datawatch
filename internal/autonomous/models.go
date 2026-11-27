@@ -316,6 +316,12 @@ type PRD struct {
 	// under it, and otherwise the path as recorded. A restart reads it to
 	// re-attach to the plan the session is producing.
 	PlannerOutputFile string `json:"planner_output_file,omitempty"`
+	// PlannerRunOwnsCopy says the planner output copy kept under the data
+	// folder belongs to the planning run in flight: it is set with the run's
+	// first planner record, once any earlier copy was removed, and cleared with
+	// the record. A restart uses the copy only while it is set, so a copy an
+	// earlier run left (older versions do not mark theirs) is never used.
+	PlannerRunOwnsCopy bool `json:"planner_run_owns_copy,omitempty"`
 	// PlanningRestartedOnce is set when a boot-resume restarted planning for
 	// this Automaton (planning_restart_policy restart, or a planner that left
 	// no usable output). It is never cleared, so a second restart cannot loop:
