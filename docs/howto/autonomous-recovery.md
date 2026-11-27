@@ -528,7 +528,10 @@ order, stopping at the first hit:
 - **The verifier session is still alive** → the daemon re-attaches to it:
   a new waiter reads the session and its verdict file, and the verdict that
   lands completes or fails the task as if the daemon had never restarted. The
-  verifier is not started a second time and the worker is not reset.
+  verifier is not started a second time and the worker is not reset. (If a hard
+  kill landed while that session was still starting, the verifier may never
+  have started in it; the task then stays `verifying` until the verifier time
+  limit runs out.)
 - **The verifier session ended while the daemon was down, but its verdict is
   on disk** → that verdict is used as the outcome. A pass completes the
   task; a fail goes through the normal retry path. No new verification, no
@@ -560,11 +563,8 @@ What you see: no extra verifier or judge session in the session list, the
 task's `session_id` still points at the original worker, and an undelivered
 run record of the same script does not cause a second run — a run left
 behind by an earlier attempt is retired before a fresh one starts, so its
-verdict is never consumed. The live verifier/judge adoption and the
-script-run pickup are the parts of this story still owed a live restart check
-on the build in use; the restart matrix covers them on sandbox daemons.
-See the *Still to review
-(operator)* notes in [operations.md](../operations.md) and
+verdict is never consumed. The restart matrix (release check 80) covers live verifier
+adoption and the script-run pickup on sandbox daemons. See
 [restart-with-work-running.md](restart-with-work-running.md#verifying-judging-and-verification-scripts).
 
 ### A launch that was held at restart

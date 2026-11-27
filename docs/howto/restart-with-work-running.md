@@ -250,18 +250,16 @@ by an older daemon has no saved picture.
 
 Release check 80 restarts a sandbox daemon in every matrix state, with a clean
 stop and with a hard kill, ending what the shipped unit (`KillMode=process`)
-ends.
+ends. No state is skipped. The older
+[`restart-matrix-findings.md`](../plans/restart-matrix-findings.md) report,
+which has scripts rerun from scratch and a live verifier session not adopted,
+describes the daemon as it was when that report was measured.
 
-What changed versus the recorded audit: the restart-matrix findings
-([`restart-matrix-findings.md`](../plans/restart-matrix-findings.md)) report
-verification scripts and final-gate scripts as "daemon children, rerun from
-scratch, OPERATOR PICK" and the live verifier session as "not adopted; the
-verifier runs once more". That report measures the daemon as it was at the
-time. The daemon in this tree no longer behaves that way; the matrix states
-and the release-smoke skip text still describe the old behaviour (the smoke
-list still names those five states and their old skips), so re-run the matrix
-and review before relying on them (the *Still to review (operator)* notes in
-[operations.md](../operations.md)).
+One case is still open. After a hard kill (a crash or an out-of-memory kill)
+while a verifier session is starting, the new daemon can take over that session
+although the verifier never started in it. The task stays `verifying`, not
+complete, until the verifier time limit
+(`autonomous.verification_timeout_seconds`, 30 minutes by default) runs out.
 
 The read-only report is `GET /api/autonomous/restart-interruptions` (also the `restart_interruptions` MCP tool, `datawatch autonomous restart-interruptions`, and the chat verb `autonomous restart-interruptions`): the same lists it names in the refusal, plus `needs_force`, which is set while any of them is in flight. A non-forced restart is refused while `needs_force` is set, and every refusal below reuses the report as is.
 
