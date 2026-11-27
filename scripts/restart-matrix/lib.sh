@@ -150,9 +150,22 @@ rm_sandbox_new() {
   fi
   rm_guard_not_production "$RM_PORT" "$RM_TLS_PORT" "$RM_DATA"
   export RM_SB RM_DATA RM_TMUX RM_CTRL RM_PROJECT RM_CONFIG RM_DAEMON_LOG RM_PIDFILE RM_PORT RM_TLS_PORT RM_BASE
+  rm_write_channel_stub
   rm_write_fake_backend
   rm_write_config
   rm_init_project
+}
+
+# rm_write_channel_stub — a stand-in for the Claude channel bridge. Without one a
+# daemon on a fresh data folder runs `npm install` at startup, which needs the
+# network and can take longer than the harness waits for health. No fake role
+# uses the channel.
+rm_write_channel_stub() {
+  RM_CHANNEL_STUB="$RM_SB/stub/datawatch-channel"
+  mkdir -p "${RM_CHANNEL_STUB%/*}"
+  printf '%s\n' '#!/usr/bin/env bash' 'exit 0' >"$RM_CHANNEL_STUB"
+  chmod +x "$RM_CHANNEL_STUB"
+  export RM_CHANNEL_STUB
 }
 
 rm_find_binary() {
@@ -181,7 +194,13 @@ rm_find_binary() {
 #                                                   holds before its agent starts
 #                                                   (a bare shell); launch.release
 #                                                   ends the hold early
+#   guardrail_delay                                 seconds a judge (the plan
+#                                                   review too) takes to answer
 #   plan.json                                       the plan the planner returns
+#   plan.unchecked.json                             when present, the plan a
+#                                                   planner returns for a prompt
+#                                                   that carries no findings from
+#                                                   the plan checks
 # Every role appends a line "<epoch> pid=<pid>" to <role>.starts so a scenario
 # can count how many times a role ran and probe whether that process survived.
 
@@ -216,11 +235,17 @@ if [[ "\$role" == worker ]]; then
     done
   fi
 fi
-echo "\$(date +%s) pid=\$\$" >>"\$ctrl/\$role.starts"
+# findings=1: the prompt carries what the plan checks found in an earlier round
+findings=0
+case "\$task" in *"Plan check findings from the previous plan"*) findings=1 ;; esac
+echo "\$(date +%s) pid=\$\$ findings=\$findings" >>"\$ctrl/\$role.starts"
 case "\$role" in
   planner)
     sleep "\$(num planner_delay 0)"
-    [[ -n "\$out" ]] && cp "\$ctrl/plan.json" "\$out"
+    plan="\$ctrl/plan.json"
+    if ((!findings)) && [[ -f "\$ctrl/plan.unchecked.json" ]]; then plan="\$ctrl/plan.unchecked.json"; fi
+    [[ -n "\$out" ]] && cp "\$plan" "\$out"
+    echo "\$(date +%s) done" >>"\$ctrl/planner.done"
     ;;
   verifier)
     sleep "\$(num verifier_delay 0)"
@@ -228,6 +253,7 @@ case "\$role" in
     echo "\$(date +%s) done" >>"\$ctrl/verifier.done"
     ;;
   guardrail)
+    sleep "\$(num guardrail_delay 0)"
     [[ -n "\$out" ]] && printf '%s\n' '{"guardrail":"rules","outcome":"pass","summary":"fake guardrail accepts"}' >"\$out"
     ;;
   worker)
@@ -309,6 +335,13 @@ autonomous:
   task_templates:
     enabled: false
 EOF
+  # Opt-in: the plan checks that cost a further planner round, and the plan review.
+  if [[ "${RM_LINT_ENFORCE:-0}" == 1 ]]; then
+    printf '  decompose_lint:\n    mode: enforce\n    max_retries: 2\n' >>"$RM_CONFIG"
+  fi
+  if [[ "${RM_PLAN_REVIEW:-0}" == 1 ]]; then
+    printf '  plan_review_mode: warn\n  plan_review_backend: shell\n  plan_review_model: matrix-fake\n' >>"$RM_CONFIG"
+  fi
   # Opt-in only: the pi backends are added only for states that set RM_PI_NODES.
   [[ "${RM_PI_NODES:-0}" == 1 ]] && rm_write_config_pi
   return 0
@@ -406,7 +439,7 @@ rm_wait_until() {
 rm_launch_daemon() {
   local bin
   bin="$(rm_find_binary)"
-  env -u TMUX TMUX_TMPDIR="$RM_TMUX" ${RM_DAEMON_ENV[@]+"${RM_DAEMON_ENV[@]}"} "$bin" --config "$RM_CONFIG" start --foreground \
+  env -u TMUX TMUX_TMPDIR="$RM_TMUX" DATAWATCH_CHANNEL_BIN="$RM_CHANNEL_STUB" ${RM_DAEMON_ENV[@]+"${RM_DAEMON_ENV[@]}"} "$bin" --config "$RM_CONFIG" start --foreground \
     >>"$RM_DAEMON_LOG" 2>&1 &
   RM_DAEMON_PID=$!
   echo "$RM_DAEMON_PID" >"$RM_PIDFILE"
@@ -465,7 +498,15 @@ rm_direct_children() {
 # it would be, unless it runs in its own unit as the production setup does.
 RM_KILL_MODE="${RM_KILL_MODE:-control-group}"
 
-# rm_daemon_restart — TERM to the recorded pid (plus its direct children in
+# RM_STOP_SIGNAL chooses how the daemon is ended:
+#   TERM (default)  a clean stop: the daemon runs its shutdown path
+#   KILL            a hard kill, as a crash or the out-of-memory killer ends it:
+#                   nothing in the daemon runs. With RM_KILL_MODE=process only the
+#                   daemon dies, which is what an out-of-memory kill of one process
+#                   does. A host reboot is not covered: it ends the sessions too.
+RM_STOP_SIGNAL="${RM_STOP_SIGNAL:-TERM}"
+
+# rm_daemon_restart — RM_STOP_SIGNAL (TERM by default) to the recorded pid (plus its direct children in
 # control-group mode), wait for the daemon to exit, then relaunch from the same
 # config. Sets RM_RESTART_* for the record.
 rm_daemon_restart() {
@@ -481,9 +522,10 @@ rm_daemon_restart() {
     *) rm_die "RM_KILL_MODE must be control-group or process (got '$RM_KILL_MODE')" ;;
   esac
   RM_RESTART_CHILDREN="${kids[*]:-}"
-  kill -TERM "$pid"
+  [[ "$RM_STOP_SIGNAL" == TERM || "$RM_STOP_SIGNAL" == KILL ]] || rm_die "RM_STOP_SIGNAL must be TERM or KILL (got '$RM_STOP_SIGNAL')"
+  kill "-$RM_STOP_SIGNAL" "$pid"
   # the pids were read as this daemon's direct children an instant ago
-  for child in "${kids[@]}"; do kill -TERM "$child" 2>/dev/null || true; done
+  for child in "${kids[@]}"; do kill "-$RM_STOP_SIGNAL" "$child" 2>/dev/null || true; done
   RM_RESTART_TERM_CLEAN=true
   if ! rm_wait_until 90 bash -c "! kill -0 $pid 2>/dev/null"; then
     # Still alive after a long grace: this pid is the sandbox daemon recorded
@@ -496,6 +538,8 @@ rm_daemon_restart() {
   # RM_DOWNTIME keeps the daemon down that many seconds before relaunch, so a
   # scenario can put a scheduled job due while the daemon is down.
   [[ -n "${RM_DOWNTIME:-}" ]] && sleep "$RM_DOWNTIME"
+  # RM_WHILE_DOWN names a function that changes the world while no daemon runs.
+  [[ -n "${RM_WHILE_DOWN:-}" ]] && "$RM_WHILE_DOWN"
   RM_RESTART_DOWN_SECONDS=$((SECONDS - t0))
   rm_launch_daemon || return 1
   RM_RESTART_NEW_PID="$RM_DAEMON_PID"
@@ -763,15 +807,19 @@ rm_snapshot() {
   done < <(printf '%s' "$sess_rows" | jq -r '.[]? | [(.full_id // .id // "unknown"), (.log_file // "")] | @tsv')
   local prd_info
   prd_info="$(rm_prd_json "$prd" | jq -c '(.prd // .) | {blocked_reason, failure_reason, rejection_reason}' 2>/dev/null || echo '{}')"
+  # The task and the session list go through files: after several restarts they
+  # are too long for a command line.
+  printf '%s' "$task" >"$copydir/task.json"
+  printf '%s' "$sess_rows" >"$copydir/sessions.json"
   jq -n \
     --arg label "$label" \
     --arg at "$(date -u +%FT%TZ)" \
     --arg daemon_pid "${RM_DAEMON_PID:-}" \
     --arg uptime "$(rm_uptime)" \
     --arg prd_status "$(rm_prd_status "$prd")" \
-    --argjson task "$task" \
+    --slurpfile task_doc "$copydir/task.json" \
     --argjson prd_info "$prd_info" \
-    --argjson sessions "$sess_rows" \
+    --slurpfile sessions_doc "$copydir/sessions.json" \
     --argjson panes "$pane_pids" \
     --arg copydir "$copydir" \
     --argjson planner_starts "$(rm_ctrl_count planner.starts)" \
@@ -782,7 +830,7 @@ rm_snapshot() {
     --argjson script_starts "$(rm_ctrl_count script.starts)" \
     --argjson script_finished "$(rm_ctrl_count script.finished)" \
     --argjson counter_bytes "$( [[ -f "$RM_PROJECT/worker-counter.txt" ]] && stat -c%s "$RM_PROJECT/worker-counter.txt" || echo 0)" \
-    '{
+    '($task_doc[0]) as $task | ($sessions_doc[0]) as $sessions | {
       label: $label, at: $at,
       daemon: {pid: $daemon_pid, uptime_seconds: ($uptime | tonumber? // null)},
       prd_status: $prd_status,
@@ -920,13 +968,13 @@ rm_state_end() {
     --slurpfile criteria "$RM_CRITERIA_FILE" \
     --arg old_pid "${RM_RESTART_OLD_PID:-}" --arg new_pid "${RM_RESTART_NEW_PID:-}" \
     --arg term_clean "${RM_RESTART_TERM_CLEAN:-}" --arg down "${RM_RESTART_DOWN_SECONDS:-}" \
-    --arg kill_mode "$RM_KILL_MODE" --arg children "${RM_RESTART_CHILDREN:-}" \
+    --arg kill_mode "$RM_KILL_MODE" --arg stop_signal "$RM_STOP_SIGNAL" --arg children "${RM_RESTART_CHILDREN:-}" \
     --argjson pass "$RM_STATE_PASS" --argjson fail "$RM_STATE_FAIL" \
     --arg lost "${RM_DERIVED_LOST_BYTES:-0}" --arg dup "${RM_DERIVED_DUPLICATES:-0}" \
     --arg redone "${RM_DERIVED_REDONE:-false}" \
     '{
       state: $state, description: $desc, result: $result, note: $note,
-      restart: {old_pid: $old_pid, new_pid: $new_pid, term_clean: ($term_clean == "true"), down_seconds: ($down | tonumber? // null), kill_mode: $kill_mode, children_terminated: ($children | split(" ") | map(select(. != "")))},
+      restart: {old_pid: $old_pid, new_pid: $new_pid, term_clean: ($term_clean == "true"), down_seconds: ($down | tonumber? // null), kill_mode: $kill_mode, stop_signal: $stop_signal, children_terminated: ($children | split(" ") | map(select(. != "")))},
       derived: {
         task_status_before: ($before.task.status // null), task_status_after: ($after.task.status // null),
         session_ids_before: ($before.session_ids // []), session_ids_after: ($after.session_ids // []),
@@ -994,3 +1042,9 @@ rm_install_traps() {
   trap 'rm_sandbox_finish; trap - EXIT INT TERM HUP; exit 143' TERM
   trap 'rm_sandbox_finish; trap - EXIT INT TERM HUP; exit 129' HUP
 }
+
+# The real service layout replaces how the sandbox daemon is run and restarted.
+if [[ "${RM_LAYOUT:-direct}" == service ]]; then
+  # shellcheck source=lib-service.sh
+  . "$RM_LIB_DIR/lib-service.sh"
+fi
