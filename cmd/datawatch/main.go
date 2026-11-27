@@ -6311,16 +6311,14 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				for _, f := range task.PreTaskUntrackedFiles {
 					preUntracked[f] = struct{}{}
 				}
+				// The checker's own .verify-output-*.json is left out (see
+				// verifierNewUntrackedFiles): a checker that finished around a
+				// restart leaves it behind, and it must not change this list.
 				var newUntrackedFiles []string
 				if curOut, err := exec.CommandContext(ctx, "git", "-C", taskDir,
 					"ls-files", "--others", "--exclude-standard").Output(); err == nil {
-					for _, f := range strings.Split(strings.TrimSpace(string(curOut)), "\n") {
-						if f != "" {
-							if _, existed := preUntracked[f]; !existed {
-								newUntrackedFiles = append(newUntrackedFiles, f)
-							}
-						}
-					}
+					newUntrackedFiles = verifierNewUntrackedFiles(
+						strings.Split(strings.TrimSpace(string(curOut)), "\n"), task.PreTaskUntrackedFiles)
 				}
 				// B87 — detect pre-existing untracked files that the task may have
 				// overwritten. Such files appear in neither git diff (not tracked) nor

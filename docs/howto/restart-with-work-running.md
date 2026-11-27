@@ -169,11 +169,15 @@ the restart and its agent had started, the daemon re-attaches to it — a new wa
 its verdict file, and the verdict that lands completes or fails the task. The
 verifier is not started a second time, the worker is not reset, and no retry
 is counted. A verdict left by a verifier that ended while the daemon was down
-is used again only when git ignores `.verify-output-*.json` in the project.
-Otherwise the new daemon lists that file among the task's new files, so it asks
-under a different result file name: the verifier runs a second time and the
-second verdict decides. The first one, pass or fail, is not used. The worker is
-not run again and no retry is counted.
+is used again; the project does not need to ignore `.verify-output-*.json`.
+If the project's files changed in between, the verifier can instead be asked
+under a different result file name: it runs a second time and the second
+verdict decides. The worker is not run again and no retry is counted.
+
+**A worker that finished while the daemon was down** is not run again. Its task
+goes to its checks when its output holds its completion line, also when a
+`pi-prompt` worker left its shell open. The completion line never completes the
+task by itself.
 
 Only when nothing usable survives (no live session, no verdict on disk) does
 the daemon fall back to the old behaviour: a finished worker is re-verified

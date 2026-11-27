@@ -206,5 +206,22 @@ func readSessionFile(dir string) (*Session, error) {
 	if sess.FullID == "" {
 		return nil, fmt.Errorf("session.json in %s is missing full_id", dir)
 	}
+	fillOutputPaths(&sess, dir)
 	return &sess, nil
+}
+
+// fillOutputPaths names the session folder and its output.log on a record read
+// back from dir's session.json. That file is first written before the session
+// has them, and a hard kill can leave it as the only copy of the record.
+// Without them the output is neither piped again nor readable.
+func fillOutputPaths(sess *Session, dir string) {
+	if sess.TrackingDir == "" {
+		sess.TrackingDir = dir
+	}
+	if sess.LogFile == "" {
+		logFile := filepath.Join(dir, "output.log")
+		if _, err := os.Stat(logFile); err == nil {
+			sess.LogFile = logFile
+		}
+	}
 }

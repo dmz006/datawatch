@@ -1870,6 +1870,13 @@ type Manager struct {
 	// the numbers that path measured. The daemon records both on the session.
 	sessionKillerFn func(sessionID, caller, reason string) error
 
+	// bootPassMu lets one of the two boot passes (reconcileStuckTasks and the
+	// resume pass) act at a time. bootResumed, guarded by it, holds the Automata
+	// the resume pass took: reconcileStuckTasks leaves those to it, so it never
+	// writes over an attempt their executor has started.
+	bootPassMu  sync.Mutex
+	bootResumed map[string]bool
+
 	// sessionAliveFn — when set, reconcileStuckTasks uses it to skip
 	// tasks whose session is still running (B90). Nil = conservative:
 	// all stuck tasks are failed regardless of session state.
@@ -3016,6 +3023,12 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 	if prd == nil {
 		return
 	}
+	m.bootPassMu.Lock()
+	defer m.bootPassMu.Unlock()
+	if m.bootResumed == nil {
+		m.bootResumed = map[string]bool{}
+	}
+	m.bootResumed[prd.ID] = true
 	var reset []pendingTaskEvent
 	completedCount, requeuedCount := 0, 0
 	// Parked workers come last: every running worker is counted first.
@@ -7956,8 +7969,13 @@ func (m *Manager) reconcileStuckTasks() {
 	outputFn := m.sessionOutputFn
 	m.mu.Unlock()
 
+	m.bootPassMu.Lock()
+	defer m.bootPassMu.Unlock()
 	prds := m.store.ListPRDs()
 	for _, prd := range prds {
+		if m.bootResumed[prd.ID] {
+			continue // the resume pass has it, and may be running it already
+		}
 		if prd.Status != PRDRunning && prd.Status != PRDActive {
 			continue
 		}
@@ -8029,6 +8047,18 @@ func (m *Manager) reconcileStuckTasks() {
 					}
 				} else if aliveFn != nil && t.SessionID != "" && aliveFn(t.SessionID) {
 					continue // session still live; leave it (TaskInProgress)
+				} else if !attemptRejected(t) && decideInProgressResume(aliveFn, nil, outputFn, t.SessionID) == resumeFinished {
+					// Finished while the daemon was down: to its checks, not run again.
+					m.adoptCapacity(prd, t)
+					oldStatus := t.Status
+					m.store.WithLock(func() {
+						t.Status = TaskVerifying
+						t.UpdatedAt = time.Now()
+					})
+					reset = append(reset, pendingTaskEvent{t: t, oldStatus: oldStatus, oldSession: t.SessionID})
+					adoptedAny = true
+					log.Printf("[autonomous] boot-reconcile: prd=%s task=%s (in_progress) finished while daemon was down (session %s), moved to verifying", prd.ID, t.ID, t.SessionID)
+					continue
 				}
 				// A live session may belong to this task even though its link is
 				// empty or dead (created just before the restart): adopt it

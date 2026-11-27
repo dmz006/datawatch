@@ -861,6 +861,7 @@ func (s *Store) mergeFromSessionDirs(dataDir string) int {
 		if sess.FullID == "" {
 			sess.FullID = fullID
 		}
+		fillOutputPaths(&sess, filepath.Join(sessRoot, fullID))
 		s.sessions[sess.FullID] = &sess
 		added++
 	}

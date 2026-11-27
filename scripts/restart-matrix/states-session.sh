@@ -15,6 +15,11 @@
 #   restart-during-launch  the first worker launch is held in the fake backend's
 #                     launch step: the pane holds only a bare shell, no agent.
 #                     The restart must end that shell at boot, not adopt it.
+#   finished-while-down
+#                     a pi-prompt worker (the daemon's own launch command, a
+#                     stand-in pi binary) finishes while no daemon runs, which
+#                     leaves its shell alive. The new daemon must send the task to
+#                     its checks, not run the worker again.
 #
 # Usage:
 #   scripts/restart-matrix/states-session.sh [--strict] [--only NAME[,NAME]] [--list] [--keep]
@@ -33,7 +38,7 @@ SC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$SC_DIR/lib.sh"
 
-SC_ALL_STATES=(planning worker-running verify-session verify-script verify-script-mid restart-during-launch)
+SC_ALL_STATES=(planning worker-running verify-session verify-script verify-script-mid restart-during-launch finished-while-down)
 
 sc_usage() {
   sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -E 's/^# ?//'
@@ -383,6 +388,87 @@ state_restart_during_launch() {
   rm_check "task_not_left_in_progress" "$(sc_task_status_in "$SC_PRD" completed && echo 0 || echo 1)" "task status: $(rm_task_field "$SC_PRD" status)"
   rm_check "prd_completes_unaided" "$(sc_prd_status_in "$SC_PRD" completed && echo 0 || echo 1)" "PRD status: $(rm_prd_status "$SC_PRD")"
   rm_state_end "$SC_BEFORE" "$SC_FINAL"
+}
+
+# sc_standin_pi — replaces the sandbox's fake pi with one that finishes like a
+# real worker: it waits for <ctrl>/pi.release, writes the result file in its
+# working directory and exits 0 with output.
+sc_standin_pi() {
+  cat >"$RM_SB/bin/pi" <<EOF
+#!/usr/bin/env bash
+ctrl="$RM_CTRL"
+[[ "\${1:-}" == --version ]] && { echo "fake-pi 0.0.0"; exit 0; }
+echo "\$(date +%s) pid=\$\$" >>"\$ctrl/pi.starts"
+echo "stand-in pi working"
+end=\$((SECONDS + 300))
+while [[ ! -e "\$ctrl/pi.release" ]] && ((SECONDS < end)); do sleep 0.2; done
+echo "work for this task" >worker-result.txt
+echo "\$(date +%s) done" >>"\$ctrl/pi.done"
+echo "stand-in pi finished the work"
+EOF
+  chmod +x "$RM_SB/bin/pi"
+}
+
+# sc_worker_reported LOG — the launch command's own completion line, not the
+# typed command's echo of it.
+sc_worker_reported() { tr '\r' '\n' <"$1" 2>/dev/null | grep -aqE '^DATAWATCH_COMPLETE: pi done[[:space:]]*$'; }
+
+# Runs while no daemon does: the worker finishes, and what it leaves behind is
+# recorded (its completion line, and what runs in its pane).
+sc_finish_worker_while_down() {
+  : >"$RM_CTRL/pi.release"
+  rm_wait_until 30 sc_worker_reported "$SC_WORKER_LOG" && SC_REPORTED=0
+  sleep 2
+  SC_PANE_CMD="$(rm_tmux list-panes -t "=$SC_WORKER_TMUX" -F '#{pane_current_command}' 2>/dev/null | head -n 1)"
+}
+
+# The body of finished-while-down; a return leaves the daemon environment to
+# the caller to clear.
+sc_finished_while_down() {
+  local name="$1" session shell=1
+  sc_standin_pi
+  if ! rm_daemon_start || ! rm_pi_nodes_register; then
+    sc_abort_state "$name" "sandbox daemon, compute nodes or LLM entries did not come up"
+    return
+  fi
+  echo 1 >"$RM_CTRL/planner_delay"
+  rm_write_plan ""
+  SC_PRD="$(rm_prd_post "$(jq -n --arg dir "$RM_PROJECT" --arg model "$RM_PI_MODEL" '{spec: "Restart matrix probe: write a result file.", project_dir: $dir, backend: "pi-prompt", model: $model}')")"
+  [[ -n "$SC_PRD" ]] || { sc_abort_state "$name" "could not create the PRD"; return; }
+  sc_plan_start
+  if ! sc_approve_and_run || ! rm_wait_until 120 sc_ctrl_at_least pi.starts 1; then
+    sc_abort_state "$name" "the pi-prompt worker never started (PRD status: $(rm_prd_status "$SC_PRD"), task status: $(rm_task_field "$SC_PRD" status))"
+    return
+  fi
+  sleep 3 # the worker's session record is on disk and the daemon waits on it
+  session="$(rm_task_field "$SC_PRD" session_id)"
+  SC_WORKER_TMUX="$(rm_session_rows | jq -r --arg id "$session" '[.[]? | select(.id == $id or .full_id == $id) | .tmux_session][0] // empty')"
+  SC_WORKER_LOG="$(ls "$RM_DATA"/sessions/*"$session"/output.log 2>/dev/null | head -n 1)"
+  SC_REPORTED=1 SC_PANE_CMD=""
+  RM_WHILE_DOWN=sc_finish_worker_while_down sc_restart_with_snapshots "$name" || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sc_wait_settled "$SC_PRD" verifier.done 180
+  sc_finish "$name"
+
+  sc_common_criteria "$SC_BEFORE" "$SC_AFTER_RESTART" "$SC_FINAL"
+  rm_check "finished_while_down" "$SC_REPORTED" "worker's completion line recorded before the new daemon started: $([[ $SC_REPORTED == 0 ]] && echo yes || echo no)"
+  case "$SC_PANE_CMD" in bash | sh | zsh | dash | fish | ksh) shell=0 ;; esac
+  rm_check "worker_shell_left_alive" "$shell" "pane ${SC_WORKER_TMUX:-?} ran '${SC_PANE_CMD:-nothing}' while the daemon was down"
+  rm_check "worker_not_redone" "$([[ "$(rm_ctrl_count pi.starts)" == 1 ]] && echo 0 || echo 1)" "stand-in pi starts: $(rm_ctrl_count pi.starts)"
+  rm_check "session_id_stable" "$(sc_task_session_stable "$SC_BEFORE" "$SC_FINAL" && echo 0 || echo 1)" "task session $(sc_json_get "$SC_BEFORE" .task.session_id) -> $(sc_json_get "$SC_FINAL" .task.session_id)"
+  rm_check "sent_to_its_checks_once" "$([[ "$(sc_json_get "$SC_FINAL" .counts.verifier_starts)" == 1 ]] && echo 0 || echo 1)" "verifier starts: $(sc_json_get "$SC_FINAL" .counts.verifier_starts)"
+  rm_check "task_completes" "$(sc_task_status_in "$SC_PRD" completed && echo 0 || echo 1)" "task status: $(rm_task_field "$SC_PRD" status)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL"
+}
+
+state_finished_while_down() {
+  local name=finished-while-down
+  rm_state_begin "$name" "a pi-prompt worker finishes while the daemon is down and leaves its shell alive"
+  RM_PI_NODES=1
+  rm_sandbox_new "$name"
+  unset RM_PI_NODES
+  rm_pi_nodes_setup
+  sc_finished_while_down "$name"
+  RM_DAEMON_ENV=() # the stand-in pi's path stays with this state
 }
 
 # --------------------------------------------------------------------- main ----

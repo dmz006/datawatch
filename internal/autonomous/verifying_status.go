@@ -81,7 +81,8 @@ func verifyingSessionNeverStarted(alive, agentStarted func(sessionID string) boo
 
 // ResolveVerifyingResume decides what boot-resume does with a verifying task.
 // It is pure: no I/O, no manager access. A live bare-shell worker that never
-// started its agent is a start failure; a live session is kept; a recorded
+// started its agent, and whose output does not show finished work, is a start
+// failure; a live session is kept; a recorded
 // ok verdict completes; a live adopted verifier session is re-attached to
 // (waiter attached, no verifier spawn, no retry counted); a parseable
 // verdict result file is consumed as the outcome (pass completes, fail is
@@ -92,7 +93,9 @@ func verifyingSessionNeverStarted(alive, agentStarted func(sessionID string) boo
 // recorded failed verdict, resets. A nil agentStarted skips the start check
 // and a nil verdictFile means "no persisted verdict to consume".
 func ResolveVerifyingResume(alive, agentStarted func(sessionID string) bool, output func(sessionID string) (string, bool), verdictFile func() (*VerificationResult, bool), t *Task) VerifyingResume {
-	if verifyingSessionNeverStarted(alive, agentStarted, t) {
+	// The completion line is read first: a worker that finished while the daemon
+	// was down may leave a live shell with no agent in it.
+	if !finishedInShell(output, t.SessionID) && verifyingSessionNeverStarted(alive, agentStarted, t) {
 		return VerifyingResumeStartFailed
 	}
 	// An attempt already booked as failed is replaced, never completed from

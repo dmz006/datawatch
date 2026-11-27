@@ -482,13 +482,16 @@ with a live worker session. On boot, the resumed run looks at each
   id, keeps holding its capacity slot, and the resumed run simply waits for
   the worker to finish and then verifies its result. No second worker is
   spawned and no duplicate session appears for the same task.
-- **Sends the task straight to verification** when the worker session is
-  gone but its output already recorded a completion marker — the work
-  finished in the shutdown window, so verifying the existing output is
-  faster than re-running it.
-- **Resets the task to `pending`** only when the session is dead *and* no
-  completion marker exists, or when the live session is a bare shell whose
-  agent never started (see the next section). The old behavior was to reset unconditionally
+- **Sends the task straight to verification** when the worker finished while
+  the daemon was down: its output holds its completion line, and its session
+  is gone or only the pane's shell is left (a `pi-prompt` worker leaves its
+  shell open). The worker is not run again. The completion line never
+  completes the task by itself: the task still has to pass its checks. The typed launch command and the instruction template do
+  not count. When only the shell is left and the agent never started, the line
+  Claude Code's launch command prints as it leaves does not count either.
+- **Resets the task to `pending`** only when no completion line counts and
+  the session is dead, or is a bare shell whose agent never started (see the
+  next section). The old behavior was to reset unconditionally
   and kill the worker; that is no longer the case.
 
 This applies to every worker backend (`claude-code`, `opencode` and
@@ -533,11 +536,11 @@ order, stopping at the first hit:
   whose agent never started (a hard kill while it was starting) is ended and
   a new verifier is started. Guardrail judge sessions follow the same rule.
 - **The verifier session ended while the daemon was down, but its verdict is
-  on disk** → the verdict is used only when git ignores
-  `.verify-output-*.json` in the project: a pass completes the task and a fail
-  goes through the normal retry path, with no new verification. Otherwise the
-  verifier runs again, under a different result file name, and the second
-  verdict decides. The worker is not re-run either way.
+  on disk** → the verdict is used: a pass completes the task and a fail goes
+  through the normal retry path, with no new verification. If the project's
+  files changed in between, the verifier can instead run again under a
+  different result file name, and the second verdict decides. The worker is
+  not re-run either way.
 - **The verification or final gate script is still running** (the run record
   shows a live process) → the daemon waits on it and takes its result when
   it ends. The script's timeout keeps being enforced from its recorded start
