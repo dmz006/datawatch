@@ -72,10 +72,10 @@ a plan the checks refused.
 with a review verdict marked `pending`. Approval is refused until the review
 finishes, in every mode; as before, an unavailable reviewer does not block
 approval. A restart that interrupts the review runs it again; the
-planner does not run again. One limit: if the Automaton is reset and planned
-again while the earlier plan's review is still running, that review's verdict
-can replace the new plan's `pending` one. Run the plan review again before
-approving such a plan.
+planner does not run again. A review result is saved only for the plan it
+was started for: if the Automaton is reset or deleted, or planned again, while
+a review is still running, that review's result is dropped and logged, and the
+new plan keeps its own `pending` review.
 
 These rules are for planner sessions (Claude and pi). Planning on a direct model
 backend is a request held inside the daemon and is not an approved way to plan.
