@@ -3086,6 +3086,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					continue
 				}
 			case TaskInProgress:
+				if attemptRejected(t) {
+					break // the session is the rejected attempt's: requeue below
+				}
 				switch decideInProgressResume(aliveFn, agentStartedFn, outputFn, t.SessionID) {
 				case resumeAdopt:
 					// The worker's session outlived the daemon: keep it. Re-take
@@ -3130,6 +3133,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					continue
 				}
 				switch resume {
+				case VerifyingResumeFinishChecks:
+					log.Printf("[autonomous] boot-resume: prd=%s task %s kept verifying (was %s): verdict saved, the checks after it have not finished", prd.ID, t.ID, prevStatus)
+					continue
 				case VerifyingResumeStartFailed:
 					// Live bare shell: the worker's agent never launched, so the session is a
 					// boot-time launch failure. End it and requeue the task with the
@@ -3213,6 +3219,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 			oldSession := t.SessionID
 			m.releaseCapacity(t.ID)
 			m.store.WithLock(func() {
+				dropRejectedAttempt(t)
 				t.SessionID = ""
 				t.Status = TaskPending
 				t.Error = ""
@@ -7969,6 +7976,9 @@ func (m *Manager) reconcileStuckTasks() {
 				startFailed := false
 				if t.Status == TaskVerifying || t.Status == TaskRunningTests {
 					switch ResolveVerifyingResume(aliveFn, stableAgentStarted(agentStartedFn), outputFn, func() (*VerificationResult, bool) { return m.verifierVerdict(prd.ID, t.ID) }, t) {
+					case VerifyingResumeFinishChecks:
+						log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying (verdict saved, the checks after it have not finished)", prd.ID, t.ID)
+						continue
 					case VerifyingResumeStartFailed:
 						// Live bare shell whose agent never started: never adopted. The reset
 						// below ends the session and requeues the task.
@@ -8070,6 +8080,7 @@ func (m *Manager) reconcileStuckTasks() {
 					m.releaseCapacity(t.ID)
 					m.store.WithLock(func() {
 						reset = append(reset, pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID})
+						dropRejectedAttempt(t)
 						t.Status = TaskPending
 						t.Error = ""
 						t.SessionID = ""

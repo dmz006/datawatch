@@ -52,6 +52,10 @@ const (
 	// requeued for the normal retry path. No new verification is spawned and
 	// the worker is not re-run.
 	VerifyingResumeConsume
+	// VerifyingResumeFinishChecks: the verdict is saved but the checks that
+	// follow it have not finished. The task stays verifying; executeOne runs
+	// those checks on the saved verdict, with no worker or verifier run.
+	VerifyingResumeFinishChecks
 )
 
 // taskHasWorkerResult reports whether the task carries a recorded worker
@@ -90,6 +94,15 @@ func verifyingSessionNeverStarted(alive, agentStarted func(sessionID string) boo
 func ResolveVerifyingResume(alive, agentStarted func(sessionID string) bool, output func(sessionID string) (string, bool), verdictFile func() (*VerificationResult, bool), t *Task) VerifyingResume {
 	if verifyingSessionNeverStarted(alive, agentStarted, t) {
 		return VerifyingResumeStartFailed
+	}
+	// An attempt already booked as failed is replaced, never completed from
+	// its verdict; a verdict whose checks are still owed does not complete the
+	// task either.
+	if attemptRejected(t) {
+		return VerifyingResumeReset
+	}
+	if t.PostVerify != nil && t.Verification != nil {
+		return VerifyingResumeFinishChecks
 	}
 	switch ResolveVerifyingTask(alive, t) {
 	case TaskVerifying:

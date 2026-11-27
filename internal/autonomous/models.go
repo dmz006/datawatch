@@ -1315,6 +1315,9 @@ type Task struct {
 	CompletedAt   *time.Time           `json:"completed_at,omitempty"`
 	Error         string               `json:"error,omitempty"`
 	Verification  *VerificationResult  `json:"verification,omitempty"`
+	// PostVerify is the daemon's record of the checks still owed after
+	// Verification was saved. See PostVerify.
+	PostVerify *PostVerify `json:"post_verify,omitempty"`
 	RetryCount    int                  `json:"retry_count,omitempty"`
 	// PriorAttemptCount (v9.2.1) — how many times this task has been reset
 	// and re-queued (ResetTask) for a fresh attempt. Unlike RetryCount

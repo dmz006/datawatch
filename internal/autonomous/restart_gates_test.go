@@ -464,45 +464,41 @@ func TestRestartGates_QualityGateIsNotSkipped(t *testing.T) {
 	cfg.GateDisagreement = "block"
 	cfg.DefaultQualityGates = pipeline.QualityGateConfig{Enabled: true, TestCommand: "run-tests"}
 	r := newGatesRig(t, cfg, t.TempDir())
-	var first *Manager
+	// The confirming run executes only under an allowed project root.
+	r.wire = func(m *Manager) { m.SetProjectRoots(func() []string { return []string{filepath.Dir(r.project)} }) }
+	clean := pipeline.TestResult{PassCount: 2, TestsFound: 2}
+	red := pipeline.TestResult{PassCount: 1, FailCount: 1, TestsFound: 2, ExitCode: 1, FailedTests: []string{"TestX"},
+		// The command the gate runs again to confirm the failure.
+		Command: `printf -- '--- FAIL: TestX (0.00s)\n'; exit 1`}
 	var gateMu sync.Mutex
-	broken := false
+	var first *Manager
+	var next []pipeline.TestResult // answers before the tree turns red
 	old := runQualityGateTests
 	t.Cleanup(func() { runQualityGateTests = old })
 	runQualityGateTests = func(string, string, int, []string) pipeline.TestResult {
 		gateMu.Lock()
 		defer gateMu.Unlock()
-		if !broken {
-			return pipeline.TestResult{PassCount: 5}
+		if len(next) > 0 {
+			res := next[0]
+			next = next[1:]
+			return res
 		}
 		if first != nil {
 			siblingSaveAndKill(r, first)
 			first = nil
 		}
-		return pipeline.TestResult{PassCount: 3, FailCount: 2, ExitCode: 1, Output: "--- FAIL: TestX\nFAIL\n"}
+		return red
 	}
-	r.onSpawn = func(int) {
-		gateMu.Lock()
-		broken = true
-		gateMu.Unlock()
-	}
+	next = []pipeline.TestResult{clean} // the first daemon's baseline
 	r.run(func(m *Manager, _ *PRD) {
 		gateMu.Lock()
 		first = m
 		gateMu.Unlock()
 	})
-	// The restarted daemon takes its baseline before the gate; give it the
-	// same clean baseline, then the broken tree.
-	calls := 0
-	runQualityGateTests = func(string, string, int, []string) pipeline.TestResult {
-		gateMu.Lock()
-		defer gateMu.Unlock()
-		calls++
-		if calls == 1 {
-			return pipeline.TestResult{PassCount: 5}
-		}
-		return pipeline.TestResult{PassCount: 3, FailCount: 2, ExitCode: 1, Output: "--- FAIL: TestX\nFAIL\n"}
-	}
+	// The restarted daemon gets the same clean baseline, then the red tree.
+	gateMu.Lock()
+	next = []pipeline.TestResult{clean}
+	gateMu.Unlock()
 	tk := r.restart()
 	if tk.Status != TaskFailed || !strings.HasPrefix(tk.Error, "gate_disagreement: ") {
 		t.Errorf("task = %s %q, want failed by the quality gate", tk.Status, tk.Error)
@@ -533,4 +529,33 @@ func TestRestartGates_UncommittedWorkCheckIsNotSkipped(t *testing.T) {
 		t.Errorf("no uncommitted-work hold recorded: status=%s error=%q", tk.Status, tk.Error)
 	}
 	r.counts(t, 0, 0, nil)
+}
+
+// An attempt booked as failed, found still verifying (or already in progress
+// again on its old session), is requeued with its findings by both boot passes.
+// Its passing verdict completes nothing.
+func TestRestartGates_RejectedAttemptIsRequeuedWithItsFindings(t *testing.T) {
+	passes := map[string]func(*Manager, *PRD){
+		"resume":       func(m *Manager, p *PRD) { m.resetInProgressTasksForResume(p) },
+		"daemon-start": func(m *Manager, _ *PRD) { m.reconcileStuckTasks() },
+	}
+	for name, boot := range passes {
+		for _, status := range []TaskStatus{TaskVerifying, TaskInProgress} {
+			t.Run(name+"/"+string(status), func(t *testing.T) {
+				m, prd := verifyingBootManager(t, []Story{{Title: "s", Tasks: []Task{{
+					Title: "t", Status: status, SessionID: "dead",
+					Verification: &VerificationResult{OK: true},
+					PostVerify:   &PostVerify{Rejected: true, RetryHint: "fix the finding"},
+				}}}})
+				m.SetSessionAliveFn(func(string) bool { return false })
+				m.SetSessionOutputFn(func(string) (string, bool) { return claudeCodeEchoedTask, true })
+				boot(m, prd)
+				got, _ := m.Store().GetPRD(prd.ID)
+				tk := got.Story[0].Tasks[0]
+				if tk.Status != TaskPending || tk.PriorAttemptHint != "fix the finding" || tk.Verification != nil || tk.PostVerify != nil {
+					t.Fatalf("task = %s hint=%q verification=%+v post_verify=%+v", tk.Status, tk.PriorAttemptHint, tk.Verification, tk.PostVerify)
+				}
+			})
+		}
+	}
 }

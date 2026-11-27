@@ -1569,6 +1569,12 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// A worker kept parked on a question across a restart is waited for as
 		// it is: parked, with no capacity lease, until its decision is typed.
 		keptRunning, keptParked := m.adoptedState(t)
+		// A verdict saved by the daemon before a restart, with checks still
+		// owed: only those checks run.
+		var storedVerdict *VerificationResult
+		if inheritedSession && t.Status == TaskVerifying {
+			storedVerdict = m.owedVerdict(t)
+		}
 		if !readOnly && t.Status != TaskVerifying && !keptParked {
 			adoptedLive = m.adoptLiveWorkerBeforeSpawn(prd, t, attempt, m.resolveTaskProjectDir(prd, t)) != ""
 			if adoptedLive {
@@ -1578,7 +1584,11 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		if adoptedLive {
 			keptRunning, keptParked = m.adoptedState(t)
 		}
-		if (attempt == 0 || adoptedLive) && t.SessionID != "" && (t.Status == TaskVerifying || keptRunning || keptParked) {
+		if storedVerdict != nil {
+			log.Printf("[autonomous] executeOne: task %s finishing the checks after its saved verdict (daemon restart)", t.ID)
+			skipSpawn = true
+			run.SessionID, run.Adopted = t.SessionID, true
+		} else if (attempt == 0 || adoptedLive) && t.SessionID != "" && (t.Status == TaskVerifying || keptRunning || keptParked) {
 			m.mu.Lock()
 			aliveFn, outputFn, waitFn := m.sessionAliveFn, m.sessionOutputFn, m.sessionWaitFn
 			m.mu.Unlock()
@@ -1714,6 +1724,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.store.WithLock(func() {
 				t.StartedAt = &now
 				t.Status = TaskVerifying
+				t.PostVerify, t.Verification = nil, nil // the earlier attempt's
 				t.RetryCount = attempt
 				t.PriorAttemptCount++
 			})
@@ -2159,6 +2170,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				t.SessionID = sr.SessionID
 				t.ComputeNode = placedNode
 				t.VerifierFaultRetries = 0 // a new worker result, not yet verified
+				t.PostVerify, t.Verification = nil, nil
 			})
 			// placement-tags: the session's system tags now say where it runs —
 			// which node, which backend and model, which lane and role, which
@@ -2226,7 +2238,9 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		}
 
 		var vr VerificationResult
-		if verify != nil {
+		if storedVerdict != nil {
+			vr = *storedVerdict
+		} else if verify != nil {
 			var idleHeld bool
 			vr, idleHeld, err = m.verifyRetryingFaults(ctx, prd, t, run, verify)
 			if err == nil {
@@ -2322,11 +2336,13 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// storage write error, is still that incident. A content failure is never
 		// read as one, even when its text quotes such a phrase.
 		infraText := ""
-		if !vr.OK && vr.Category == "infra" && isInfraText(vr.Summary) {
+		if storedVerdict == nil && !vr.OK && vr.Category == "infra" && isInfraText(vr.Summary) {
 			infraText = vr.Summary
 		}
 		textCounted := false
-		if infraText != "" {
+		if storedVerdict != nil {
+			textCounted = m.infraAlreadyCounted(t) // decided before the restart
+		} else if infraText != "" {
 			act, ierr := m.handleInfraFailure(ctx, prd, t, run, errors.New(infraText))
 			switch act {
 			case infraFailureRetry:
@@ -2340,34 +2356,53 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.store.WithLock(func() { clearInfraRetryCount(t) })
 			m.resetNodeUnresponsive(t.ComputeNode)
 		}
-		vrFinal := vr
-		m.store.WithLock(func() { t.Verification = &vrFinal })
+		if storedVerdict == nil {
+			m.saveVerdict(t, vr, textCounted)
+		}
 		// Protected paths: deterministic, once per worker attempt, whatever
 		// the verifier said and in direct and worktree mode alike. A hold
 		// parks the task (the way the uncommitted-work hold does); the block
 		// action leaves it blocked with no question and the walk stops here,
 		// as it does for a file-drift block.
-		if held, perr := m.checkProtectedPaths(ctx, prd, t); perr != nil {
-			return perr
-		} else if held {
-			return nil
-		}
-		if m.protectedPathsBlockedTask(t) {
-			return m.store.SaveTask(t)
+		if !m.postCheckDone(t, postCheckProtectedPaths) {
+			if held, perr := m.checkProtectedPaths(ctx, prd, t); perr != nil {
+				return perr
+			} else if held {
+				return nil
+			}
+			if m.protectedPathsBlockedTask(t) {
+				return m.store.SaveTask(t)
+			}
+			if ctx.Err() != nil {
+				return nil // cut short: it runs again after the restart
+			}
+			m.markPostCheckDone(t, postCheckProtectedPaths)
 		}
 		// File drift: deterministic, once per worker attempt.
 		// Pre-existing findings block under DriftMode "block" (the default)
 		// unless the PRD/profile explicitly opts out; in-run findings
 		// (the worker's own commits) never block. A block halts the walk
 		// the same way a per-task guardrail block does below.
-		if m.checkForeignFileDrift(ctx, prd, t) {
-			return m.store.SaveTask(t)
+		if !m.postCheckDone(t, postCheckFileDrift) {
+			if m.checkForeignFileDrift(ctx, prd, t) {
+				return m.store.SaveTask(t)
+			}
+			if ctx.Err() != nil {
+				return nil
+			}
+			m.markPostCheckDone(t, postCheckFileDrift)
 		}
 		// Undeclared edits: the worker's own edits outside
 		// FilesPlanned ∪ FilesGenerated. Runs after the drift step, so a
 		// drift block fires first and this is not reached that attempt.
-		if m.checkUndeclaredEdits(ctx, prd, t) {
-			return m.store.SaveTask(t)
+		if !m.postCheckDone(t, postCheckUndeclared) {
+			if m.checkUndeclaredEdits(ctx, prd, t) {
+				return m.store.SaveTask(t)
+			}
+			if ctx.Err() != nil {
+				return nil
+			}
+			m.markPostCheckDone(t, postCheckUndeclared)
 		}
 		if vr.OK {
 			// BL367 — quality gate: run tests after verifier passes and
@@ -2375,7 +2410,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// BL447: run in the task's resolved dir against a baseline
 			// captured in that same dir (qualityGateBaselines.forDir).
 			qgDir := m.resolveTaskProjectDir(prd, t)
-			if base, ok := qgBaselines.forDir(qgDir); ok {
+			if base, ok := qgBaselines.forDir(qgDir); ok && !m.postCheckDone(t, postCheckQualityGate) {
 				// Gate scope: plan (final gate tasks and full scopes run the
 				// configured command with the full baseline; scoped plans run
 				// the scoped command against the restricted baseline, falling
@@ -2383,9 +2418,26 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				// evaluate, and for non-full scopes also run vet, folding new
 				// vet failures in as regressions. The plan is persisted on the
 				// result for later tracing (QualityGateResult.ScopePlan).
-				cmp := m.runScopedQualityGate(prd, t, qgDir, qgCfg, qgBaselines, base)
-				storedGate := cmp
-				m.store.WithLock(func() { t.QualityGateResult = &storedGate })
+				// A run that finished before a restart is not repeated: only
+				// what follows from its result is applied again.
+				var cmp pipeline.QualityGateResult
+				reused := false
+				if m.postCheckDone(t, postCheckGateRan) {
+					m.store.WithLock(func() {
+						if t.QualityGateResult != nil {
+							cmp, reused = *t.QualityGateResult, true
+						}
+					})
+				}
+				if !reused {
+					cmp = m.runScopedQualityGate(prd, t, qgDir, qgCfg, qgBaselines, base)
+					if ctx.Err() != nil {
+						return nil // cut short: it runs again after the restart
+					}
+					storedGate := cmp
+					m.store.WithLock(func() { t.QualityGateResult = &storedGate })
+					m.markPostCheckDone(t, postCheckGateRan)
+				}
 				log.Printf("[autonomous] %s/%s quality-gate: %s", prd.ID, t.ID, cmp.Summary)
 				metrics.QualityGateRunsTotal.Inc()
 				// The verifier PASSED, so whatever the gate reports
@@ -2452,6 +2504,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 						// Fold regression summary into retry hint so the next attempt
 						// knows what broke.
 						hint = "quality gate regression: " + cmp.Summary
+						m.rejectAttempt(t, hint)
 						m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Verification: vr, EndReason: attemptEndVerifierFailed})
 						if cp := m.relocateCheckpoint(prd, t); cp != "" {
 							hint += "\n\nCheckpoint from the previous attempt (context only):\n" + cp
@@ -2462,6 +2515,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				default:
 					metrics.QualityGatePassTotal.Inc()
 				}
+				m.markPostCheckDone(t, postCheckQualityGate)
 			}
 			// A task whose work is not committed is not complete. The check
 			// commits the task's own leftover files and holds the task (the
@@ -2469,10 +2523,16 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// auto_fix_retries budget) when files stay uncommitted. It runs
 			// before the post-verify SHA is captured so a rescue commit is
 			// the commit that gets pinned.
-			if held, herr := m.checkUncommittedWork(ctx, prd, t); herr != nil {
-				return herr
-			} else if held {
-				return nil
+			if !m.postCheckDone(t, postCheckUncommitted) {
+				if held, herr := m.checkUncommittedWork(ctx, prd, t); herr != nil {
+					return herr
+				} else if held {
+					return nil
+				}
+				if ctx.Err() != nil {
+					return nil
+				}
+				m.markPostCheckDone(t, postCheckUncommitted)
 			}
 			done := time.Now()
 			m.store.WithLock(func() {
@@ -2490,7 +2550,6 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.store.WithLock(func() {
 				t.PostVerifySHA = postSHA
 				preDoneStatus = t.Status
-				t.Status = TaskCompleted
 			})
 			// Sweep any leftover CHECKPOINT.md out of the shared
 			// project_dir now that the task is done — nothing will ever
@@ -2498,12 +2557,15 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.relocateCheckpoint(prd, t)
 			// BL191 Q6 (v5.10.0) — fire per-task guardrails before
 			// declaring the task done. A `block` verdict marks the task
-			// blocked + halts the PRD walk via the executor return.
+			// blocked + halts the PRD walk via the executor return. The task
+			// stays verifying until they have finished, so no save in between
+			// stores it as completed.
 			if blocked, contentHint, err := m.runPerTaskGuardrails(ctx, prd, t); err != nil {
 				return err
 			} else if blocked {
 				m.store.WithLock(func() {
 					t.Status = TaskBlocked
+					t.PostVerify = nil
 				})
 				if err := m.store.SaveTask(t); err != nil {
 					return err
@@ -2518,6 +2580,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				// quality-gate regression already does above.
 				lastFailureCategory = "" // BL410 Phase 3 — content
 				hint = contentHint
+				m.rejectAttempt(t, hint)
 				m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Verification: vr, EndReason: attemptEndVerifierFailed})
 				m.store.WithLock(func() {
 					t.Error = hint
@@ -2525,6 +2588,14 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				_ = m.store.SaveTask(t)
 				continue
 			}
+			if ctx.Err() != nil {
+				return nil // a stop cut a guardrail short: nothing is complete
+			}
+			// Every required check has finished.
+			m.store.WithLock(func() {
+				t.Status = TaskCompleted
+				t.PostVerify = nil
+			})
 			// Build and save the task's change record (never fails the task).
 			m.recordTaskChange(prd, t)
 			// BL386 Phase 2 — harvest session-local memories after task completes.
@@ -2636,6 +2707,18 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		if esc.Enabled {
 			if reason, noRetry := m.noRetryFailHold(prd, t, vr); noRetry {
 				return m.holdForNoRetry(ctx, prd, t, run, lastFailureCategory, vr.Summary, reason)
+			}
+		}
+		if attempt+1 < budget {
+			booked := vr.Summary
+			if len(vr.Issues) > 0 {
+				booked += "\nIssues:\n- " + joinLines(vr.Issues)
+			}
+			m.rejectAttempt(t, booked)
+			if textCounted {
+				if serr := m.store.SaveTask(t); serr != nil {
+					log.Printf("[autonomous] prd=%s task=%s: save rejected attempt: %v", prd.ID, t.ID, serr)
+				}
 			}
 		}
 		if !textCounted {
@@ -3230,8 +3313,23 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		inv.GuardrailBackend, inv.GuardrailModel = gb, gm
 		inv.GuardrailPinned = pinned
 	}
-	inv.scriptLaunch = m.planVerifyLaunch(prd, t)
-	scriptPassed := prepareScriptEvidence(&inv, t.VerificationScript, inv.ProjectDir) // BL447
+	// Verdicts this attempt already has (a restart cut the checks short)
+	// stand; only the guardrails without one run.
+	recorded := m.recordedVerdicts(t)
+	if v, ok := recorded[lintGateName]; ok && v.Outcome == "block" {
+		return true, "", nil
+	}
+	owed := false
+	for _, g := range guardrails {
+		if _, ok := recorded[g]; !ok {
+			owed = true
+		}
+	}
+	scriptPassed := false
+	if owed {
+		inv.scriptLaunch = m.planVerifyLaunch(prd, t)
+		scriptPassed = prepareScriptEvidence(&inv, t.VerificationScript, inv.ProjectDir) // BL447
+	}
 	if inv.ScriptRan {
 		m.recordVerifyCeiling(t, inv.scriptLaunch)
 		m.noteTaskCommand(t.ID, t.VerificationScript, inv.ScriptExitCode, inv.ScriptOutput)
@@ -3245,16 +3343,15 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		}
 		if msg != "" {
 			v := lintGateBlockVerdict(msg)
-			if err := m.recordGuardrailVerdict(prd, t.ID, v); err != nil {
-				return false, "", err
-			}
-			m.store.WithLock(func() {
+			if err := m.recordGuardrailVerdict(prd, t.ID, v, func() {
 				t.Verdicts = append(t.Verdicts, v)
 				t.FailureReason = &FailureReason{
 					Category: "content", Detail: msg,
 					Source: "lint-gate", Retryable: false, OccurredAt: time.Now(),
 				}
-			})
+			}); err != nil {
+				return false, "", err
+			}
 			return true, "", nil
 		}
 	}
@@ -3262,7 +3359,10 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		inv.Guardrail = g
 		var v GuardrailVerdict
 		var verr error
-		if entry, ok := m.lookupGuardrailEntry(g); ok && entry.Type == "scan" {
+		prior, judged := recorded[g]
+		if judged {
+			v = prior
+		} else if entry, ok := m.lookupGuardrailEntry(g); ok && entry.Type == "scan" {
 			v, verr = m.invokeScanGuardrail(entry, inv)
 		} else if scriptPassed {
 			v = scriptPassVerdict(t.VerificationScript) // BL416 P3: no LLM call on a clean deterministic pass
@@ -3288,23 +3388,35 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		if verr != nil {
 			return false, "", fmt.Errorf("guardrail %s on task %s: %w", g, t.ID, verr)
 		}
-		if v.VerdictAt.IsZero() {
-			v.VerdictAt = time.Now()
+		if !judged {
+			if ctx.Err() != nil && v.Outcome == "block" && v.Category == infraRetryFailureCategory {
+				// The stop ended the judge: no judgment was made, so none is
+				// recorded and the guardrail runs again.
+				return false, "", ctx.Err()
+			}
+			if v.VerdictAt.IsZero() {
+				v.VerdictAt = time.Now()
+			}
+			v.Guardrail = g
+			// One save holds the decision and the task's verdict.
+			if err := m.recordGuardrailVerdict(prd, t.ID, v, func() { t.Verdicts = append(t.Verdicts, v) }); err != nil {
+				return false, "", err
+			}
 		}
-		v.Guardrail = g
-		if err := m.recordGuardrailVerdict(prd, t.ID, v); err != nil {
-			return false, "", err
-		}
-		m.store.WithLock(func() { t.Verdicts = append(t.Verdicts, v) })
 		if v.Outcome == "block" {
+			if given, ok := m.autoFixGiven(t, g); ok {
+				contentHint = given // the budget was taken before the restart
+				continue
+			}
 			// BL410 Phase 2 — a content-category block (a real judgment,
 			// not an exhausted infra retry) gets one auto-fix attempt
 			// when enabled and budget remains: retry the SAME task with
 			// the guardrail's own findings as a hint, exactly the
 			// mechanism a failed verification already uses.
 			if v.Category == "" && m.resolveContentAutoFixEnabled(prd) && m.retryBudgetRemaining(prd, "content") {
-				_ = m.consumeRetryBudget(prd, "content")
 				contentHint = contentFixHint(v)
+				m.noteAutoFix(t, g, contentHint)
+				_ = m.consumeRetryBudget(prd, "content")
 				m.recordAutoRetryDecision(prd, t.ID, "content", prd.RetryCountsByCategory["content"], false)
 				continue
 			}
