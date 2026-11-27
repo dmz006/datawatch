@@ -601,7 +601,8 @@ rm_sandbox_down() {
 #                     nodes — plus /api/ps) the placement gate makes before it admits a
 #                     worker on a node of a multi-node entry. Without it the node
 #                     reports no served models and the worker waits for placement
-#                     approval. It serves nothing else.
+#                     approval. It also answers the daemon's one-token launch probe
+#                     (POST .../chat/completions). It serves nothing else.
 # The daemon gets the fake pi directory first on its PATH and PI_CODING_AGENT_DIR through
 # RM_DAEMON_ENV, so a real pi on the host can never be reached.
 
@@ -645,6 +646,20 @@ class Handler(BaseHTTPRequestHandler):
             code, body = 200, {"models": [{"name": model, "model": model}]}
         else:
             code, body = 404, {}
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        # The daemon's launch probe: a one-token chat completion sent to the node
+        # before a pi worker starts on it.
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        code, body = 404, {}
+        if self.path.rstrip("/").endswith("/chat/completions"):
+            code, body = 200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}]}
         data = json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
