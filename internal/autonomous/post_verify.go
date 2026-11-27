@@ -162,3 +162,31 @@ func dropRejectedAttempt(t *Task) {
 	t.PriorAttemptHint = t.PostVerify.RetryHint
 	t.PostVerify, t.Verification = nil, nil
 }
+
+// oweChecksAfterApproval hands a task whose hold the operator approved back to
+// the checks that have not run: it is verifying again with its saved verdict,
+// and passed names the checks up to and including the one that held it. The
+// worker and the verifier do not run again. It reports false, and changes
+// nothing, for a task with no saved verdict. A task held by an older version
+// has a verdict and no record of its checks, so it gets one here. The caller
+// holds the store lock.
+func oweChecksAfterApproval(t *Task, passed ...string) bool {
+	if t.Verification == nil {
+		return false
+	}
+	if t.PostVerify == nil {
+		t.PostVerify = &PostVerify{VerdictsFrom: len(t.Verdicts)}
+	}
+	for _, name := range passed {
+		if !slices.Contains(t.PostVerify.Done, name) {
+			t.PostVerify.Done = append(t.PostVerify.Done, name)
+		}
+	}
+	// The tree holds the task's work: the quality gate compares with the
+	// picture saved before the worker.
+	if t.PreWork != nil {
+		t.PreWork.Interrupted = true
+	}
+	t.Status = TaskVerifying
+	return true
+}

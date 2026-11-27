@@ -165,7 +165,7 @@ up, one step at a time.
 
 **A task still verifying on a live verifier session.** The task keeps its
 worker session and its worker result. If the verifier session itself survived
-the restart, the daemon re-attaches to it — a new waiter reads the session and
+the restart and its agent had started, the daemon re-attaches to it — a new waiter reads the session and
 its verdict file, and the verdict that lands completes or fails the task. The
 verifier is not started a second time, the worker is not reset, and no retry
 is counted. If the verifier session ended while the daemon was down but left
@@ -255,11 +255,17 @@ ends. No state is skipped. The older
 which has scripts rerun from scratch and a live verifier session not adopted,
 describes the daemon as it was when that report was measured.
 
-One case is still open. After a hard kill (a crash or an out-of-memory kill)
-while a verifier session is starting, the new daemon can take over that session
-although the verifier never started in it. The task stays `verifying`, not
-complete, until the verifier time limit
-(`autonomous.verification_timeout_seconds`, 30 minutes by default) runs out.
+A verifier or guardrail judge session is taken over only if its agent had
+started. A hard kill while one is starting leaves a session with no agent in
+it: the new daemon ends it and starts a new one.
+
+A task with a stated reason for having no verification script passes without a
+verifier only when its first and only worker changed nothing. A replacement
+worker can find the earlier worker's files already there and change nothing,
+so after a replacement the AI verifier judges the task, told to read the
+project. The daemon records each worker launch on the task before it starts it
+(`worker_launches` in the raw JSON). A launch an older daemon was cut off in
+is not recorded.
 
 The read-only report is `GET /api/autonomous/restart-interruptions` (also the `restart_interruptions` MCP tool, `datawatch autonomous restart-interruptions`, and the chat verb `autonomous restart-interruptions`): the same lists it names in the refusal, plus `needs_force`, which is set while any of them is in flight. A non-forced restart is refused while `needs_force` is set, and every refusal below reuses the report as is.
 

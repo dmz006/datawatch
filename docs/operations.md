@@ -1305,7 +1305,11 @@ it. `verification_script` must be one repo-relative script file (a command
 string, absolute path, `..` path, the project root or an unclean path such as
 `./scripts/verify.sh` is refused and nothing is stored); the file is also added
 to the task's generated files. `verification_script_reason` states why a task
-needs no script and may be sent alone or with a script.
+needs no script and may be sent alone or with a script. A task with a reason
+and no script passes without a verifier when its worker changed nothing, but
+only if that was its first and only worker. After a replaced worker (a restart
+or crash, a lost session, a retry) the AI verifier judges it, because the
+earlier worker's files may already be in the project.
 
 ```sh
 datawatch autonomous prd-edit-task <automaton-id> --task <task-id> \
