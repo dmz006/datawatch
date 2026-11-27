@@ -67,6 +67,9 @@ type Store struct {
 	// taskSaveHook is test-only: it runs before mutateTaskSaved saves, with
 	// the changed task.
 	taskSaveHook func(t *Task)
+	// mutateSaveHook is test-only: it runs before MutatePRD saves, with the
+	// changed record and the store lock held.
+	mutateSaveHook func(p *PRD)
 
 	// objectTagDeriver, when wired (NewManager does), re-derives the
 	// object system tags under the live tags.placement block and replaces
@@ -906,6 +909,9 @@ func (s *Store) MutatePRD(id string, f func(p *PRD) bool) bool {
 		return false
 	}
 	p.UpdatedAt = time.Now()
+	if s.mutateSaveHook != nil {
+		s.mutateSaveHook(p)
+	}
 	_ = s.persistPRD(id)
 	return true
 }
