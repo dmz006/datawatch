@@ -103,7 +103,7 @@ func (s *Service) Draft(ctx context.Context, id string) (*List, []Rejected, erro
 		take, probe.Items = append(take, it), append(probe.Items, it)
 	}
 	if len(take) > 0 {
-		if l, err = s.Edit(ctx, EditInput{RequestID: id, Upsert: take, Hash: l.Hash(), Words: "drafted items"}, draftCaller); err != nil {
+		if _, err = s.Edit(ctx, EditInput{RequestID: id, Upsert: take, Hash: l.Hash(), Words: "drafted items"}, draftCaller); err != nil {
 			return nil, rejected, err
 		}
 	}

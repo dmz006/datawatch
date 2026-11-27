@@ -238,6 +238,47 @@ type Confirmation struct {
 	Counts bool `json:"counts"`
 }
 
+// Refusal is a counted "no" on the coverage or the changes of one exact list.
+// It is kept beside the latest answer, so nothing but a later counted "yes"
+// takes it back, and only the operator takes back the operator's.
+type Refusal struct {
+	Item string `json:"item"`
+	Hash string `json:"hash"`
+	By   Caller `json:"by"`
+}
+
+func (l *List) refused(item, hash string) bool {
+	for _, r := range l.Refusals {
+		if r.Item == item && r.Hash == hash {
+			return true
+		}
+	}
+	return false
+}
+
+// noteListAnswer records a person's answer about the list as a whole and
+// returns the answer to keep as the latest: a claim never replaces an answer
+// that counts.
+func (l *List) noteListAnswer(item string, had, c *Confirmation) *Confirmation {
+	if !c.Counts {
+		if had != nil && had.Counts {
+			return had
+		}
+		return c
+	}
+	kept := l.Refusals[:0:0]
+	for _, r := range l.Refusals {
+		if r.Item != item || r.Hash != c.Subject || byOperator(r.By) && !byOperator(c.By) {
+			kept = append(kept, r)
+		}
+	}
+	if !c.Yes && !(&List{Refusals: kept}).refused(item, c.Subject) {
+		kept = append(kept, Refusal{Item: item, Hash: c.Subject, By: c.By})
+	}
+	l.Refusals = kept
+	return c
+}
+
 // Acceptance is an item accepted without proof. It is never "met".
 type Acceptance struct {
 	Reason string    `json:"reason"`
@@ -388,6 +429,8 @@ type List struct {
 	ListChecks   []ListCheck   `json:"list_checks,omitempty"`
 	ChangeChecks []ChangeCheck `json:"change_checks,omitempty"`
 	ChangesSeen  *Confirmation `json:"changes_seen,omitempty"`
+	// Refusals are the exact lists a person said fall short.
+	Refusals []Refusal `json:"refusals,omitempty"`
 	// DraftedAsk is the ask hash a drafter has already worked on.
 	DraftedAsk string `json:"drafted_ask,omitempty"`
 	DraftTries int    `json:"draft_tries,omitempty"`

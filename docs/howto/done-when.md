@@ -225,7 +225,11 @@ It reads done again only after someone other than the worker reviews it.
 
 - **Removed or weakened** items (checked another way or in another place, fewer
   words of the ask covered, less to prove) are the **operator's**. No session
-  or model clears them.
+  or model clears them. So is rewording an item made from your own sentence, or
+  leaving words of the ask with no item.
+- A counted **no**, on coverage or on the changes, stands for that exact list.
+  A reviewer or a claim cannot overrule it, and a session cannot overrule the
+  operator's.
 - **Added or reworded** items are cleared by the reviewer finding that the list
   still asks for everything, or by the `changes` answer below. A reviewer that
   finds a reduction sends it to the operator. (Added items are held to this too

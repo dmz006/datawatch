@@ -170,6 +170,11 @@ func thinList(l *List) bool {
 // list covers the whole ask.
 func covered(l *List) bool {
 	h := l.Hash()
+	// A person who said this exact list falls short is not overruled by a
+	// reviewer.
+	if l.refused(coverageItem, h) {
+		return false
+	}
 	if l.ReviewedHash == h {
 		return true
 	}

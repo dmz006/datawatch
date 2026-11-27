@@ -140,6 +140,7 @@ func weakened(was, is Item) string {
 			how = append(how, what)
 		}
 	}
+	add(was.Source == SourceAsk && was.Statement != is.Statement, rewritten)
 	add(was.Method != is.Method, "it is checked another way")
 	add(was.Effect != is.Effect, "it has to be true in another place")
 	add(was.Change && !is.Change, "it no longer has to show work")
@@ -158,6 +159,32 @@ func weakened(was, is Item) string {
 		add(lost || a.Command != b.Command || a.Script != b.Script || a.ProjectCheck != b.ProjectCheck, "its saved check differs")
 	}
 	return strings.Join(how, "; ")
+}
+
+const rewritten = "it rewrites the words of the ask"
+
+// wordsLost are the words of the ask that the list no longer holds as they
+// were: a sentence no item quotes, or words added after the start whose item
+// was reworded or is checked another way. Words added later have no first
+// version to compare their item with.
+func wordsLost(l *List) []string {
+	first := map[string]bool{}
+	if len(l.Revisions) > 0 {
+		for _, it := range l.Revisions[0].Items {
+			first[it.ID] = true
+		}
+	}
+	var out []string
+	for _, s := range AskSentences(l.textToCover()) {
+		if !slices.ContainsFunc(l.Items, func(it Item) bool { return covers(it.From, s) }) {
+			out = append(out, fmt.Sprintf("no item is left for the words %q", tail(s, 200)))
+		}
+		id := askItemID(s)
+		if _, it := l.item(id); it != nil && !first[id] && (it.Statement != s || it.Method != MethodConfirm) {
+			out = append(out, id+": "+rewritten)
+		}
+	}
+	return out
 }
 
 // reductions are the changes that drop or weaken part of the request: what
@@ -179,6 +206,7 @@ func reductions(l *List, c Changes, hash string) []string {
 			}
 		}
 	}
+	out = append(out, wordsLost(l)...)
 	for _, check := range l.ChangeChecks {
 		if check.Hash == hash {
 			for _, id := range check.Reduces {
@@ -205,7 +233,7 @@ func changesPending(l *List, c Changes) (why, forOperator string) {
 	hash := l.Hash()
 	seen := l.ChangesSeen
 	current := seen != nil && seen.Counts && seen.Subject == hash
-	if current && !seen.Yes {
+	if l.refused(changesItem, hash) {
 		return "the changes were reviewed and refused", ""
 	}
 	if current && byOperator(seen.By) {

@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-func yes() *bool { v := true; return &v }
-func no() *bool  { v := false; return &v }
-
 func askAnswer(n int, covered bool, items ...string) map[string]any {
 	return map[string]any{"n": n, "covered": covered, "items": items}
 }

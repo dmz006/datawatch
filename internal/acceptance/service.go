@@ -712,7 +712,7 @@ func (s *Service) Confirm(id, item string, yes bool, words, relayedFor, hash str
 				return invalid("confirming that the list covers the ask needs the list hash")
 			}
 			c.Subject = hash
-			l.Coverage = c
+			l.Coverage = l.noteListAnswer(item, l.Coverage, c)
 			s.event(l, ActionConfirm, item, words, by)
 			return nil
 		}
@@ -724,7 +724,7 @@ func (s *Service) Confirm(id, item string, yes bool, words, relayedFor, hash str
 				return invalid("the list has not changed since it was fixed")
 			}
 			c.Subject = hash
-			l.ChangesSeen = c
+			l.ChangesSeen = l.noteListAnswer(item, l.ChangesSeen, c)
 			s.event(l, ActionConfirm, item, words, by)
 			return nil
 		}
