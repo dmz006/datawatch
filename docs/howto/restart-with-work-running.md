@@ -39,7 +39,24 @@ records a content failure and returns the Automaton to `draft`.
 
 Only the finished round of the interrupted run is recovered from the data
 folder. A copy that an earlier run or an earlier version left there is not used;
-that run is planned again.
+that run is planned again. A round that datawatch 9.187.42 had already read is
+planned again too.
+
+**Only the current run saves a plan.** A plan is saved only by the latest
+planning run of an Automaton, and only while the Automaton is in `planning`.
+Cancel, reject, reset and delete do not stop a planner that is already running:
+it runs until it ends, and the daemon saves nothing from that run. The same
+holds for the earlier of two plan runs; whoever asked for it gets an error that
+says the planning run ended. A restarted round that waits for the operator pause
+ends when the Automaton is cancelled, rejected, reset or deleted, and plans
+nothing after the resume.
+
+One limit: a planner session writes its answer to a file in the project folder
+that is named after the exact request. A later run that sends the identical
+request (an unchanged spec and prompt) in the same folder can take the answer an
+earlier planner wrote there. After changing the spec the file name differs. To
+be sure of a fresh answer without changing the spec, wait for the old planner
+session to end, or end it, before planning again.
 
 A further planner round that a restart carries on, including the replacement of
 a re-attached planner that ended without a plan, is a start the engine makes: it
