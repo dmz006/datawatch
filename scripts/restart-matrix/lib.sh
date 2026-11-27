@@ -509,6 +509,18 @@ RM_STOP_SIGNAL="${RM_STOP_SIGNAL:-TERM}"
 # rm_daemon_restart — RM_STOP_SIGNAL (TERM by default) to the recorded pid (plus its direct children in
 # control-group mode), wait for the daemon to exit, then relaunch from the same
 # config. Sets RM_RESTART_* for the record.
+# rm_descendants PID — every process below PID, as a control group holds them. A
+# multiplexer server detaches from the daemon, so it and its sessions are not
+# among them, as in the installed layout where it is a unit of its own.
+rm_descendants() {
+  local c
+  while IFS= read -r c; do
+    [[ -n "$c" ]] || continue
+    echo "$c"
+    rm_descendants "$c"
+  done < <(rm_direct_children "$1")
+}
+
 rm_daemon_restart() {
   local pid="$RM_DAEMON_PID" t0=$SECONDS child kids=()
   rm_verify_sandbox_pid "$pid" || rm_die "recorded pid '$pid' is not this sandbox's live daemon; refusing to signal it"
@@ -516,7 +528,7 @@ rm_daemon_restart() {
   RM_RESTART_UPTIME_BEFORE="$(rm_uptime)"
   case "$RM_KILL_MODE" in
     control-group)
-      while IFS= read -r child; do [[ -n "$child" ]] && kids+=("$child"); done < <(rm_direct_children "$pid")
+      while IFS= read -r child; do [[ -n "$child" ]] && kids+=("$child"); done < <(rm_descendants "$pid")
       ;;
     process) ;;
     *) rm_die "RM_KILL_MODE must be control-group or process (got '$RM_KILL_MODE')" ;;
