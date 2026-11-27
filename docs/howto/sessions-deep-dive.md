@@ -128,9 +128,12 @@ datawatch then ends the session the same way it does on a completion line, so
 the checks start. **It does not mark the work done**: an Automaton task still
 has to pass its checks.
 
-- For Claude Code the session ends as soon as its turn stops (the Stop hook).
-  A Stop hook with no signal ends nothing.
-- With no Stop hook, as with pi, it ends 30 seconds after the file is written.
+- The session ends at once when a stop is recorded after the file is written:
+  Claude Code's Stop hook, or datawatch itself reading the session as waiting
+  for input (Claude Code and pi). A stop with no signal ends nothing. On a
+  datawatch with a server token, Claude Code's own hook posts are refused, so
+  only the second one applies.
+- Otherwise it ends 30 seconds after the file is written.
 - Until then an Automaton does not stop the worker as stuck or over an attempt
   limit.
 - Reading the screen and the log for the completion line still works, and is

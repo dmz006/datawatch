@@ -25,7 +25,7 @@ const FinishSignalEnv = "DATAWATCH_FINISH_FILE"
 
 const (
 	// finishSignalGrace is how long after the signal the session is ended when
-	// no Stop hook arrives (pi has none): the worker is still writing its last
+	// no Stop event is recorded after it: the worker is still writing its last
 	// message when it signals.
 	finishSignalGrace = 30 * time.Second
 	// finishSignalInterval is how often the daemon looks for signals.
@@ -138,9 +138,11 @@ func (m *Manager) claimCompletion(fullID string) (release func(), ok bool) {
 	return func() { m.completing.Delete(fullID) }, true
 }
 
-// ApplyFinishSignals ends the sessions whose signal is due: the Claude Code Stop
-// hook fired after it, or the grace has passed. A Stop hook alone ends nothing
-// here. Returns the full IDs it ended.
+// ApplyFinishSignals ends the sessions whose signal is due: a Stop event was
+// recorded after it, or the grace has passed. A Stop event is Claude Code's Stop
+// hook, or the one the daemon records itself when it reads any session as
+// waiting for input. A Stop alone ends nothing here. Returns the full IDs it
+// ended.
 func (m *Manager) ApplyFinishSignals() []string {
 	var ended []string
 	for _, sess := range m.store.List() {
@@ -151,7 +153,7 @@ func (m *Manager) ApplyFinishSignals() []string {
 		m.mu.Lock()
 		stopAt, stopped := m.hookStopAt[sess.FullID]
 		m.mu.Unlock()
-		why := "finish signal: the Stop hook fired after it"
+		why := "finish signal: a stop was recorded after it"
 		if !stopped || stopAt.Before(at) {
 			if m.now().Sub(at) < finishSignalGrace {
 				continue
