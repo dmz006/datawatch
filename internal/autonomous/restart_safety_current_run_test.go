@@ -435,9 +435,13 @@ func TestAKillAfterAnEarlierRunsOutputWasMovedPlansAgain(t *testing.T) {
 				}
 
 				close(aHold)
-				crWait(t, doneA, "the first run")
+				if err := crWait(t, doneA, "the first run"); err == nil {
+					t.Error("the earlier run reports success")
+				}
 				close(bGo)
-				crWait(t, doneB, "the second run")
+				if err := crWait(t, doneB, "the second run"); err != nil {
+					t.Errorf("second run: %v", err)
+				}
 			})
 		}
 	}
