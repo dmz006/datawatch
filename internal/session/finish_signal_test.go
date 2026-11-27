@@ -245,3 +245,21 @@ func TestFinishSignalTextIsTheCommitSummaryWhenNoLineWasRead(t *testing.T) {
 		t.Fatalf("CompletionSummary = %q (commit %q), want the signal's text", got.CompletionSummary, got.CommitSHA)
 	}
 }
+
+// A signal written while the daemon is down is still there when it is back.
+func TestFinishSignalSurvivesADaemonRestart(t *testing.T) {
+	mgr, _, sess, _ := startSignalSession(t, "pi", "do it", &StartOptions{OneShot: true, PRDID: "prd1", TaskID: "t1"})
+	writeSignal(t, mgr, sess, "done", finishSignalGrace+time.Second)
+	if err := mgr.store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	next, err := NewManager("testhost", mgr.dataDir, "/bin/echo", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = next.Close() })
+	next.WithFakeTmux()
+	if got := next.ApplyFinishSignals(); len(got) != 1 {
+		t.Fatalf("after a restart ApplyFinishSignals = %v, want the signalled session", got)
+	}
+}

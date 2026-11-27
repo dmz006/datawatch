@@ -113,6 +113,33 @@ datawatch config set session.finalise_interval_minutes 2
 
 The details of how a record is judged and what each run covers follow below.
 
+## How a one-shot Claude Code or pi worker says it is finished
+
+A one-shot Claude Code or pi session has `DATAWATCH_FINISH_FILE` in its
+environment. When the worker believes its work is finished it writes one line
+to that file:
+
+```bash
+echo "wrote the report" > "$DATAWATCH_FINISH_FILE"
+```
+
+Automaton workers, and tasks datawatch types into a worker, are told to do this.
+datawatch then ends the session the same way it does on a completion line, so
+the checks start. **It does not mark the work done**: an Automaton task still
+has to pass its checks.
+
+- For Claude Code the session ends as soon as its turn stops (the Stop hook).
+  A Stop hook with no signal ends nothing.
+- With no Stop hook, as with pi, it ends 30 seconds after the file is written.
+- Until then an Automaton does not stop the worker as stuck or over an attempt
+  limit.
+- Reading the screen and the log for the completion line still works, and is
+  the backup when a worker does not write the file.
+- A file written while datawatch is stopped is acted on after it starts again.
+  Starting the same session again removes the old file.
+
+Interactive sessions get no such variable.
+
 ## An interactive session that reports its work done
 
 A completion line such as `DATAWATCH_COMPLETE: wrote the report` ends a
