@@ -20,9 +20,9 @@ const (
 	StatusReportOnly  Status = "failure_reported_still_broken"
 	StatusThinList    Status = "thin_list"
 	StatusNotReviewed Status = "met_not_reviewed"
-	// StatusChangedList is met on a list changed after work began. How it
-	// should read is an open operator choice (choice 5); until then it is not
-	// done.
+	// StatusChangedList is met on a list changed after it was fixed that
+	// nobody but the worker has reviewed, or whose changes drop or weaken part
+	// of the request and wait for the operator. It is not done.
 	StatusChangedList Status = "met_on_changed_list"
 	// StatusNeedsRun: everything is answered, and no run has read the current
 	// versions since. It is not done.
@@ -43,7 +43,7 @@ var statusLabels = map[Status]string{
 	StatusReportOnly:   "failure now reported, still broken",
 	StatusThinList:     "the list is too thin for the ask",
 	StatusNotReviewed:  "met, but nobody has checked that the list covers the ask",
-	StatusChangedList:  "met on a changed list (not plain done; how this reads is an open operator choice)",
+	StatusChangedList:  "met on a changed list that still waits for a review (not plain done)",
 	StatusNeedsRun:     "answered, but datawatch has not checked the current versions since (not done)",
 	StatusDoneAccepted: "done, accepted without proof",
 	StatusDone:         "done",

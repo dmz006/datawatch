@@ -35,10 +35,24 @@ func acceptanceSettings(cfg *config.Config) acceptance.Settings {
 	}
 }
 
+// acceptanceReviewBackend is where a way to start reviewer runs is plugged in.
+// There is none yet: it is built with the request sources, and until then
+// every item that needs a reviewer reads "cannot tell: no reviewer".
+var acceptanceReviewBackend acceptance.ReviewBackend
+
+// acceptanceReviewer is the reviewer and drafter on backend, using the model
+// the live setting names. Nil without a backend.
+func acceptanceReviewer(cfg *config.Config, backend acceptance.ReviewBackend) *acceptance.ModelReviewer {
+	if backend == nil {
+		return nil
+	}
+	return acceptance.NewModelReviewer(backend, func() string { return cfg.Acceptance.ReviewerModel })
+}
+
 // wireAcceptance wires the lists. Nothing here creates, fixes or runs a list
 // from a real request: the request sources do that when they land, so no
-// version resolver, source probe or reviewer is set and the items that need
-// them read "cannot tell". A damaged store leaves the surfaces unavailable and
+// version resolver, source probe or reviewer backend is set and the items
+// that need them read "cannot tell". A damaged store leaves the surfaces unavailable and
 // is never overwritten.
 func wireAcceptance(cfg *config.Config, encKey []byte, httpServer *server.HTTPServer) {
 	if httpServer == nil {
@@ -48,13 +62,17 @@ func wireAcceptance(cfg *config.Config, encKey []byte, httpServer *server.HTTPSe
 	if encKey != nil {
 		key = append(key, encKey...)
 	}
-	svc, err := acceptance.Open(acceptance.Options{
+	o := acceptance.Options{
 		Path:     filepath.Join(expandHome(cfg.DataDir), "acceptance.json"),
 		Key:      key,
 		Mode:     func() string { return cfg.Acceptance.Mode },
 		Settings: func() acceptance.Settings { return acceptanceSettings(cfg) },
 		Audit:    httpServer.AuditAcceptance,
-	})
+	}
+	if r := acceptanceReviewer(cfg, acceptanceReviewBackend); r != nil {
+		o.Reviewer, o.Drafter = r, r
+	}
+	svc, err := acceptance.Open(o)
 	if err != nil {
 		fmt.Printf("[warn] %v\n", err)
 		return

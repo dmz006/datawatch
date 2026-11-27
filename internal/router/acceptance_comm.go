@@ -5,6 +5,7 @@
 //	acceptance show <request>
 //	acceptance confirm <request> <item> yes|no <words…>
 //	acceptance confirm <request> list yes|no <list hash> <words…>
+//	acceptance confirm <request> changes yes|no <list hash> <words…>
 //	acceptance accept <request> <item> <why…>
 //	acceptance edit <request> <json>
 //	acceptance freeze <request> <list hash>
@@ -30,7 +31,7 @@ import (
 // acceptanceActorChannel names a change sent from a messaging channel.
 const acceptanceActorChannel = "channel"
 
-const acceptanceCommUsage = "usage: acceptance [list] | show <id> | confirm <id> <item> yes|no <words…> | accept <id> <item> <why…> | edit <id> <json> | freeze <id> <hash> | report | catalog"
+const acceptanceCommUsage = "usage: acceptance [list] | show <id> | confirm <id> <item> yes|no <words…> | confirm <id> list|changes yes|no <hash> <words…> | accept <id> <item> <why…> | edit <id> <json> | freeze <id> <hash> | report | catalog"
 
 // parseMessage is Parse plus the "acceptance" command, which exists only while
 // the setting is on.
@@ -161,7 +162,7 @@ func acceptanceCommRequest(verb, rest string) (path string, body map[string]any,
 	case "confirm":
 		item, rest := cutWord(rest)
 		answer, words := cutWord(rest)
-		if item == "list" {
+		if item == "list" || item == "changes" {
 			var hash string
 			hash, words = cutWord(words)
 			body["hash"] = hash

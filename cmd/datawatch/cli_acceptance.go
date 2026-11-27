@@ -112,7 +112,7 @@ acceptance.mode must be "report"; nothing is blocked because of a list.`,
 	freeze.Flags().StringVar(&fWords, "words", "", "The words that were said")
 
 	var answer, cWords, relayed, cHash string
-	confirm := &cobra.Command{Use: "confirm <request> <item|list>", Short: "Answer a confirm item, or confirm that the list covers the ask", Args: cobra.ExactArgs(2),
+	confirm := &cobra.Command{Use: "confirm <request> <item|list|changes>", Short: "Answer a confirm item, confirm that the list covers the ask, or review the changes made since it was fixed", Args: cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
 			body := acceptanceCLIBody(args[0], cWords)
 			body["item"], body["answer"] = args[1], answer
@@ -123,7 +123,7 @@ acceptance.mode must be "report"; nothing is blocked because of a list.`,
 	confirm.Flags().StringVar(&answer, "answer", "", "yes or no (required)")
 	confirm.Flags().StringVar(&cWords, "words", "", "The words that were said (required)")
 	confirm.Flags().StringVar(&relayed, "relayed-for", "", "Who said it, when you pass on someone else's answer")
-	confirm.Flags().StringVar(&cHash, "hash", "", "The list hash you read (required for item list)")
+	confirm.Flags().StringVar(&cHash, "hash", "", "The list hash you read (required for items list and changes)")
 
 	var reason, aWords, aHash string
 	accept := &cobra.Command{Use: "accept <request> <item>", Short: "Accept an item without proof (it never reads met)", Args: cobra.ExactArgs(2),

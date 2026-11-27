@@ -6363,7 +6363,8 @@ An Automation's limit on members running at once, its stage gate and its decisio
 
 | Interface | Tested | Validated | Test conditions and notes |
 |---|---|---|---|
-| Core rules against a false done (`internal/acceptance`) | **Yes** (`rules_test.go`, `git_test.go`, `receipt_test.go`, `close_test.go`, `kind_test.go`, `asks_marker_test.go`, `start_guard_test.go`: fakes, an injected clock and temporary git repositories) | **No** | Rule 10 (reviewer quotes) belongs to the reviewer build |
+| Quote checking, reviewer runs, list and change reviews, drafting, gap routing, "finished, not accepted" (`internal/acceptance`) | **Yes** (`quote_test.go`, `review_run_test.go`, `reviews_test.go`, `draft_test.go`, `gaps_test.go`, `replay_test.go`: a stand-in model) | **No** | No real model has reviewed anything; no reviewer backend is wired; Git change reading is tested in `material_git_test.go` |
+| Core rules against a false done (`internal/acceptance`) | **Yes** (`rules_test.go`, `git_test.go`, `receipt_test.go`, `close_test.go`, `kind_test.go`, `asks_marker_test.go`, `start_guard_test.go`: fakes, an injected clock and temporary git repositories) | **No** | Rule 10 (reviewer quotes) is in the row above; earlier note: belongs to the reviewer build |
 | REST `/api/acceptance*`, config keys, audit event | **Yes** (`internal/server/acceptance_test.go`, `internal/audit/cef_acceptance_test.go`) | **No** | Handlers called directly; no daemon started |
 | MCP tools, registered only in report mode | **Yes** (`internal/mcp/acceptance_test.go`) | **No** | No live tool call |
 | CLI `datawatch acceptance` | **Yes** (`cmd/datawatch/cli_acceptance_test.go`: body and verbs) | **No** | Not run against a daemon |

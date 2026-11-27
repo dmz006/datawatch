@@ -10230,6 +10230,11 @@ type AcceptanceConfig struct {
 	FreshnessSeconds int `yaml:"freshness_seconds,omitempty" json:"freshness_seconds,omitempty"`
 	// WarnHours is the early warning before a needed-by time (0 = 24).
 	WarnHours int `yaml:"warn_hours,omitempty" json:"warn_hours,omitempty"`
+	// ReviewerModel is the model of the independent reviewer: a Claude Sonnet
+	// or Haiku name, never Opus. Empty (default) means no reviewer, and items
+	// that need one read "cannot tell". The daemon has no way to start a
+	// reviewer run yet, so the setting has no effect until one is plugged in.
+	ReviewerModel string `yaml:"reviewer_model,omitempty" json:"reviewer_model,omitempty"`
 	// ProjectChecks are the saved, named commands a list may refer to. They
 	// are read from this file only: no API, tool or chat command writes them,
 	// because they hold command text datawatch runs.
