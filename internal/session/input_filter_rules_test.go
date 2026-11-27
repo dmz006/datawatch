@@ -423,7 +423,7 @@ func TestPaneClassifiers(t *testing.T) {
 		"shell":       "user@host:~$ ",
 		"busy":        "✻ Thinking… (esc to interrupt)\n❯ \n",
 		"old prompt":  approvalPane + strings.Repeat("later output line\n", 30) + idlePane,
-		"quoted":      "The prompt says \"do you want to proceed\" before removal.\n" + strings.Repeat("more text\n", 8) + idlePane,
+		"quoted":      "The prompt says \"do you want to proceed\" before removal.\n" + strings.Repeat("more text\n", 8) + "❯ \n",
 	}
 	for name, p := range idle {
 		if PaneShowsConfirmationPrompt(p) {
