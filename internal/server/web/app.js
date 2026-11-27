@@ -23906,7 +23906,12 @@ function renderPRDPlanReview(prd) {
   if (!v || !id) return '';
   const idJ = JSON.stringify(id);
   const pass = !!v.ok;
-  const headColor = pass ? '#10b981' : '#ef4444';
+  // A saved plan whose review has not finished is neither passed nor failed.
+  const pending = !!v.pending;
+  const headColor = pending ? '#f59e0b' : (pass ? '#10b981' : '#ef4444');
+  const headIcon = pending ? '&#8987;' : (pass ? '&#10003;' : '&#10007;');
+  const headText = pending ? (t('prd_plan_review_pending') || 'Plan review running')
+    : (pass ? (t('prd_plan_review_ok') || 'Plan review passed') : (t('prd_plan_review_fail') || 'Plan review failed'));
   const who = [v.backend, v.model].filter(Boolean).map(escHtml).join(' / ');
   const metaBits = [];
   if (v.mode) metaBits.push(escHtml(v.mode));
@@ -23918,7 +23923,7 @@ function renderPRDPlanReview(prd) {
   const rerunBtn = `<button class="btn-secondary" style="font-size:10px;white-space:nowrap;" onclick="event.stopPropagation();prdrPlanReviewReRun(${idJ}, this)" title="${escHtml(t('prd_plan_review_rerun_tip') || 'Run the configured reviewer on this plan again')}">&#10227; ${escHtml(t('prd_plan_review_rerun') || 'Re-run review')}</button>`;
   return `<div class="prd-plan-review" style="margin-top:4px;padding:6px 8px;border-left:3px solid ${headColor};background:rgba(255,255,255,0.04);border-radius:4px;font-size:11px;">
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-      <span style="font-weight:700;color:${headColor};">${pass ? '&#10003;' : '&#10007;'} ${escHtml(pass ? (t('prd_plan_review_ok') || 'Plan review passed') : (t('prd_plan_review_fail') || 'Plan review failed'))}</span>
+      <span style="font-weight:700;color:${headColor};">${headIcon} ${escHtml(headText)}</span>
       <span style="color:var(--text2);">${metaBits.join(' · ')}</span>
       <span style="flex:1 1 auto;"></span>
       ${rerunBtn}

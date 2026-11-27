@@ -2672,6 +2672,7 @@
   "settings_smoke_verification_model": "スモーク検証モデル",
   "prd_plan_review_ok": "プランレビュー合格",
   "prd_plan_review_fail": "プランレビュー不合格",
+  "prd_plan_review_pending": "プランレビュー実行中",
   "prd_plan_review_rerun": "レビュー再実行",
   "prd_plan_review_rerun_tip": "設定済みのレビュアーでこのプランを再度レビューします",
   "prd_plan_review_done": "プランレビューの再実行が完了しました",

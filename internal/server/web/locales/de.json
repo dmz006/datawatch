@@ -2672,6 +2672,7 @@
   "settings_smoke_verification_model": "Smoke-Verifikationsmodell",
   "prd_plan_review_ok": "Plan-Review bestanden",
   "prd_plan_review_fail": "Plan-Review fehlgeschlagen",
+  "prd_plan_review_pending": "Planprüfung läuft",
   "prd_plan_review_rerun": "Review erneut ausführen",
   "prd_plan_review_rerun_tip": "Den konfigurierten Prüfer auf diesen Plan erneut ausführen",
   "prd_plan_review_done": "Plan-Review erneut ausgeführt",

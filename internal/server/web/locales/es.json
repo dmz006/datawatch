@@ -2672,6 +2672,7 @@
   "settings_smoke_verification_model": "Modelo de verificación en frío",
   "prd_plan_review_ok": "Revisión de plan superada",
   "prd_plan_review_fail": "Revisión de plan fallida",
+  "prd_plan_review_pending": "Revisión del plan en curso",
   "prd_plan_review_rerun": "Repetir revisión",
   "prd_plan_review_rerun_tip": "Ejecutar de nuevo el revisor configurado sobre este plan",
   "prd_plan_review_done": "Revisión del plan reejecutada",
