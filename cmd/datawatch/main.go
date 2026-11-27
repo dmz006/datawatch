@@ -6429,30 +6429,36 @@ func runStart(cmd *cobra.Command, _ []string) error {
 						return alreadyLanded, nil
 					}
 					// A note task that changes nothing by design passes on its
-					// exemption reason; without a reason the failure below stands.
-					if exempt, handled := verdictForExemptNoChange(task.VerificationScriptReason, task.VerificationScript); handled {
+					// exemption reason, if its first and only worker changed
+					// nothing. After a replaced worker the AI checker judges it.
+					// Without a reason the failure below stands.
+					exempt, exemptPass, checkerNote := exemptNoChange(task)
+					if exemptPass {
 						return exempt, nil
 					}
-					category := ""
-					summary := "verifier: no changes detected (diff empty and no new files); task produced no output"
-					if reportDeclared != "" {
-						// Read-only task whose declared report is absent or empty.
-						missing, _ := verdictForReadOnlyReport(false, reportDeclared)
-						summary = missing.Summary
+					if checkerNote == "" {
+						category := ""
+						summary := "verifier: no changes detected (diff empty and no new files); task produced no output"
+						if reportDeclared != "" {
+							// Read-only task whose declared report is absent or empty.
+							missing, _ := verdictForReadOnlyReport(false, reportDeclared)
+							summary = missing.Summary
+						}
+						if crashLine := detectHarnessCrash(mgr.TailOutput, task.SessionID); crashLine != "" {
+							category = "infra"
+							summary = "verifier: harness crashed mid-run (" + crashLine + "); diff empty — not a content judgment, retrying as infra"
+						}
+						return autonomouspkg.VerificationResult{
+							OK: false, Severity: "medium",
+							Summary:    summary,
+							VerifiedAt: time.Now(),
+							Category:   category,
+							// A crashed worker harness is the worker's fault: it
+							// runs again.
+							WorkerFault: category == "infra",
+						}, nil
 					}
-					if crashLine := detectHarnessCrash(mgr.TailOutput, task.SessionID); crashLine != "" {
-						category = "infra"
-						summary = "verifier: harness crashed mid-run (" + crashLine + "); diff empty — not a content judgment, retrying as infra"
-					}
-					return autonomouspkg.VerificationResult{
-						OK: false, Severity: "medium",
-						Summary:    summary,
-						VerifiedAt: time.Now(),
-						Category:   category,
-						// A crashed worker harness is the worker's fault: it
-						// runs again.
-						WorkerFault: category == "infra",
-					}, nil
+					retryNote = checkerNote
 				}
 				maxBytes := liveCfg.VerifierDiffMaxBytes
 				if maxBytes <= 0 {

@@ -1491,6 +1491,10 @@ type Task struct {
 	// infrastructure retry, a session that never started, a restart) and an
 	// adopted session after a restart are not counted again.
 	AttemptsTotal int `json:"attempts_total,omitempty"`
+	// WorkerLaunches counts the worker launches begun for this task. It is
+	// saved before each launch, so a daemon killed during one still knows a
+	// worker may have run. Nothing clears it. See HadEarlierWorker.
+	WorkerLaunches int `json:"worker_launches,omitempty"`
 	// AttemptNotBefore is the earliest time the next attempt may start, set
 	// when an attempt ends and the attempt cap's back-off applies. Nil means
 	// no wait. It is stored, so a daemon restart does not shorten the wait.
