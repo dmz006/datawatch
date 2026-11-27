@@ -202,6 +202,20 @@ func isLightweightHarnessKind(kind string) bool {
 	return kind == "opencode" || kind == "opencode-acp"
 }
 
+// finishSignalInstruction tells a Claude or pi worker how to signal that it
+// believes it is finished (session.FinishSignalEnv). A worker whose
+// environment does not name the file only prints the completion line.
+const finishSignalInstruction = "When the work is finished and the environment variable DATAWATCH_FINISH_FILE is set, " +
+	"run this as your last command, with your own words: echo \"what you did, in one line\" > \"$DATAWATCH_FINISH_FILE\" " +
+	"It tells datawatch that you believe you are finished, so its checks start at once; it does not mark the work done. " +
+	"Never run it before the work is finished."
+
+// tuiTaskSuffix is what is typed after a task delivered into a worker's TUI.
+func tuiTaskSuffix() string {
+	return "\n\n" + finishSignalInstruction +
+		"\n\nWhen you have fully completed this task, output the following line as your final response (plain text, not in a code block):\nDATAWATCH_COMPLETE: <one-sentence summary of what was done, used as the commit message>"
+}
+
 // buildLightweightOrFullHarnessBlock returns the checkpoint+completion
 // instructions appended to every one-shot task spec. The full block (long
 // form) explains WHY each step matters and gives the full protocol;
@@ -241,6 +255,7 @@ func buildLightweightOrFullHarnessBlock(lightweight bool) string {
 		"CHECKPOINT.md is scratch state and is excluded from the deliverable; do not run " +
 		"git add or git commit yourself — your work is committed automatically when you " +
 		"emit DATAWATCH_COMPLETE. " +
+		finishSignalInstruction + " " +
 		"Finish with a line: DATAWATCH_COMPLETE: <one-line plain-text summary of what you did> — that summary becomes the commit message.\n" +
 		"---"
 }

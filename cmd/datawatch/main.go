@@ -5650,6 +5650,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 							}
 							break waitLoop
 						}
+						// The worker said it believes it is finished: the session
+						// manager ends it within its grace and the checks then judge
+						// the work. Until then it is not stuck, so no detector and no
+						// attempt limit below may end it.
+						if mgr.FinishSignalled(task.SessionID) {
+							continue
+						}
 						// Design §6.ii — await-external: the worker emitted a
 						// DATAWATCH_AWAIT_EXTERNAL marker and parked on an external
 						// condition (e.g. a long CI run). Handle this BEFORE any
@@ -10565,7 +10572,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				// which the pane-watcher sees before the LLM has run.
 				task := sess.Task
 				if sess.Name != "autonomous:decompose" {
-					task += "\n\nWhen you have fully completed this task, output the following line as your final response (plain text, not in a code block):\nDATAWATCH_COMPLETE: <one-sentence summary of what was done, used as the commit message>"
+					task += tuiTaskSuffix()
 				}
 				go func() {
 					// For opencode TUI sessions: wait until the interactive
