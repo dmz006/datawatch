@@ -533,9 +533,11 @@ order, stopping at the first hit:
   whose agent never started (a hard kill while it was starting) is ended and
   a new verifier is started. Guardrail judge sessions follow the same rule.
 - **The verifier session ended while the daemon was down, but its verdict is
-  on disk** → that verdict is used as the outcome. A pass completes the
-  task; a fail goes through the normal retry path. No new verification, no
-  worker re-run.
+  on disk** → the verdict is used only when git ignores
+  `.verify-output-*.json` in the project: a pass completes the task and a fail
+  goes through the normal retry path, with no new verification. Otherwise the
+  verifier runs again, under a different result file name, and the second
+  verdict decides. The worker is not re-run either way.
 - **The verification or final gate script is still running** (the run record
   shows a live process) → the daemon waits on it and takes its result when
   it ends. The script's timeout keeps being enforced from its recorded start

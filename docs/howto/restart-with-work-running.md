@@ -168,10 +168,12 @@ worker session and its worker result. If the verifier session itself survived
 the restart and its agent had started, the daemon re-attaches to it — a new waiter reads the session and
 its verdict file, and the verdict that lands completes or fails the task. The
 verifier is not started a second time, the worker is not reset, and no retry
-is counted. If the verifier session ended while the daemon was down but left
-a verdict in its verdict file, that verdict is used as the outcome: a pass
-completes the task, a fail goes through the normal retry path — again with no
-second verifier and no worker re-run.
+is counted. A verdict left by a verifier that ended while the daemon was down
+is used again only when git ignores `.verify-output-*.json` in the project.
+Otherwise the new daemon lists that file among the task's new files, so it asks
+under a different result file name: the verifier runs a second time and the
+second verdict decides. The first one, pass or fail, is not used. The worker is
+not run again and no retry is counted.
 
 Only when nothing usable survives (no live session, no verdict on disk) does
 the daemon fall back to the old behaviour: a finished worker is re-verified
