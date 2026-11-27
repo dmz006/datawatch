@@ -81,7 +81,7 @@ func TestCheckUse_ReasonNamesEntryUseAndFix(t *testing.T) {
 		}
 	}
 	// The refusal is still recognised after it crosses the loopback as text.
-	if !IsUseRefused(errors.New(fmt.Sprintf("session start: 403 Forbidden — %s", err))) {
+	if !IsUseRefused(fmt.Errorf("session start: 403 Forbidden — %s", err)) {
 		t.Error("refusal not recognised from its text")
 	}
 	if IsUseRefused(errors.New("session start: max sessions")) {
