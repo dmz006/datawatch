@@ -91,9 +91,10 @@ func (m *Manager) finishSignalAt(sess *Session) (time.Time, bool) {
 }
 
 // FinishSignalled reports whether a live session has signalled and is about to
-// be ended. Whoever watches it for being stuck leaves it alone: it is not.
-func (m *Manager) FinishSignalled(fullID string) bool {
-	sess, ok := m.store.Get(fullID)
+// be ended. Whoever watches it for being stuck leaves it alone: it is not. id is
+// a full or short session ID: a task names its worker by the short one.
+func (m *Manager) FinishSignalled(id string) bool {
+	sess, ok := m.GetSession(id)
 	if !ok {
 		return false
 	}

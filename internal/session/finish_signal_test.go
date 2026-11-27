@@ -115,6 +115,10 @@ func TestFinishSignalEndsTheSessionAfterTheGraceNotBefore(t *testing.T) {
 	if !mgr.FinishSignalled(sess.FullID) {
 		t.Fatal("FinishSignalled = false as soon as the file is there, want true")
 	}
+	// An Automaton task names its worker by the short ID.
+	if !mgr.FinishSignalled(sess.ID) {
+		t.Fatalf("FinishSignalled(%q) = false for the short ID, want true", sess.ID)
+	}
 	writeSignal(t, mgr, sess, "added the flag", finishSignalGrace+time.Second)
 	if got := mgr.ApplyFinishSignals(); len(got) != 1 || got[0] != sess.FullID {
 		t.Fatalf("ApplyFinishSignals = %v, want [%s]", got, sess.FullID)
