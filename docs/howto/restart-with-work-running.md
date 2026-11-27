@@ -17,60 +17,49 @@ This page covers the planning setting. For running tasks, see
 
 ## Current status
 
-The setting is stored, validated and reported by `GET /api/config`, and the
-daemon's boot path reads it. At boot the daemon decides for each planning
-Automaton from the setting, the planner session it recorded when it spawned the
-planner, and what that session left behind:
+At boot the daemon decides what to do with each Automaton in planning from the
+planner session it recorded and what that session left behind:
 
 - the planner session is still alive → a reader is attached to it and its
   output file, and when the planner writes its plan the decompose completes as
-  if the restart had not happened;
-- the planner ended while the daemon was down and left a complete plan → that
-  plan is ingested at boot and the Automaton moves on without a new planner
-  run;
-- nothing usable survives → planning is restarted once, with a decision
-  recording it. The Automaton stays in `planning`: a restart never counts a
-  failure, records a failure or returns it to draft, so a second restart with
-  nothing usable left starts the decompose again the same way.
+  if the restart had not happened. The reader waits as long as the planner had
+  (`autonomous.planning_timeout_seconds`);
+- the planner ended and left a complete plan → that plan goes on through the
+  planning run at boot. This also covers a plan the daemon had already read when
+  it stopped: it is recovered from the copy under the data folder, so a round
+  that finished is not run again;
+- nothing usable survives → planning is started again, as often as restarts
+  interrupt it. A half-written plan file is removed first.
 
-That is the `reattach` (default) value. `restart` skips straight to the one
-automatic planning restart at boot, and `draft` resets the Automaton to draft,
-as before the setting existed. Every outcome lands in the boot-resume report
-(see [Reading the recorded decision](#reading-the-recorded-decision)) and in
-the daemon log, and live planner sessions that no reader owns are ended.
+A recovered or re-attached plan goes through the same checks as any other. When
+a check asks for another planner round (the plan lint in `enforce` mode, or a
+plan check with retry budget left), that round runs, with the findings in its
+prompt. One case differs: a re-attached or recovered plan that cannot be parsed
+records a content failure and returns the Automaton to `draft`.
 
-The planning boot path, the verifier/judge re-attach and the detached
-verification-script pickup (below) are all in this tree, and the force-flag
-guard that refuses a non-forced restart while any of that work is in flight is
-unit-tested against fakes on every surface. But the restart matrix cannot be
-run against a build of this tree for most states right now: the sandbox
-config it generates does not set `server.allowed_project_roots` (only the
-compute-node variant, used by `worker-node-placement`, does), so every state
-that does not set `RM_PI_NODES` and creates an Automaton fails at creation
-with `project_dir refused: project directory is outside the allowed project
-roots`. Reported from a run on 2026-11-10 on a build of this tree (v9.118.3):
-the enforced `worker-running` state failed at `state_reached`, and the same PRD
-creation succeeded once the sandbox dir was added to `allowed_project_roots`
-(one line in `scripts/restart-matrix/lib.sh`). That live result was not
-re-run when these docs were revised; the static cause (no
-`allowed_project_roots` in the default `rm_write_config`) was re-checked
-against the tree. Until that harness fix lands,
-treat every "verified on a sandbox daemon" claim in this area as stale — the
-`planning` row and its release-smoke run included — and no live
-deploy-restart has confirmed any of it: confirm on the build in use that a
-restarted daemon behaves as above before relying on `reattach` or on a
-verifying task, a judgment or a script surviving a restart, and that each
-surface refuses a non-forced restart as above
-(the *Still to review (operator)* notes in
-[operations.md](../operations.md)).
+A restart never counts a planning failure, and restarts do not count toward the
+limit on planning runs the engine starts by itself. A daemon that is stopping
+books nothing against a planning run and never saves a plan the lint refused.
+
+**The plan review.** With `autonomous.plan_review_mode` on, the plan is saved
+with a review verdict marked `pending`. Approval is refused until the review
+finishes, in every mode. A restart that interrupts the review runs it again; the
+planner does not run again.
+
+These rules are for planner sessions (Claude and pi). Planning on a direct model
+backend is a request held inside the daemon and is not an approved way to plan.
 
 ## The three values
 
-| Value | What the daemon does on restart |
+| Value | What the name says |
 |-------|-----------------------------------------------------------|
-| `reattach` (default) | Keeps planning running. The decompose is re-attached to the restarted daemon. |
-| `restart` | Restarts planning once after the restart and records a decision saying so. |
-| `draft` | Resets the Automaton to draft, as the daemon did before the setting existed. |
+| `reattach` (default) | Keeps planning running across the restart. |
+| `restart` | Restarts planning after the restart. |
+| `draft` | Resets the Automaton to draft. |
+
+**As built, all three values behave as `reattach`.** The boot path reads the
+setting only to name it in the recorded decision. Whether `restart` and `draft`
+should act again, or be removed, is held for an operator decision.
 
 An unset or unrecognised value reads as `reattach`. The write paths (REST, CLI,
 MCP, comm channel and the PWA Settings select) refuse any value other than the
@@ -92,13 +81,7 @@ described under [Current status](#current-status).
 
 ## Choosing a value
 
-- Use `reattach` when planning is healthy and you expect the restart to be quick.
-  The intent is that nothing is lost and no planning work is repeated.
-- Use `restart` when you suspect the planning run in the old process is stuck. The
-  intent is that planning starts again once, and the boot-resume report shows it
-  (see [Reading the recorded decision](#reading-the-recorded-decision)).
-- Use `draft` when you want to review the Automaton before any planning runs again.
-  The Automaton returns to draft and you request planning yourself.
+Leave it at `reattach`. The other two values change nothing today (see above).
 
 ## Reading the recorded decision
 
@@ -107,14 +90,13 @@ restart included — is one entry in the loop status' `boot_resume` array, in
 the order the boot-resume scan took them:
 
 - `prd_id` — the Automaton's id;
-- `outcome` — `planning_restarted` for the automatic restart,
-  `planning_ingested` for a plan recovered from the planner's output file,
-  `planning_reset_to_draft` for the reset, `backoff_restored` for a usage
+- `outcome` — `planning_reattached` for a reader attached to a live planner,
+  `planning_restarted` for planning started again, `planning_ingested` for a
+  plan recovered from the planner's output, `backoff_restored` for a usage
   back-off flag read back from disk (no `prd_id`; see
   [Across a daemon restart](automata-capacity.md#across-a-daemon-restart));
-- `reason` — the policy in force, what the planner session left behind,
-  whether the one automatic restart was already used, and how many live
-  planner sessions with no reader were ended;
+- `reason` — what the planner session left behind, the policy value for a
+  restarted run, and how many live planner sessions with no reader were ended;
 - `at` — when the daemon took it.
 
 When an Automaton's backend is backed off at boot, its entry's `reason` ends
@@ -140,7 +122,7 @@ An entry for the automatic restart looks like:
   "prd_id": "a1b2c3d4",
   "outcome": "planning_restarted",
   "age_seconds": 0,
-  "reason": "reattach: the planner session ended and left no usable output (partial); planning is restarted once automatically; policy=reattach; planning is started again once and planning_restarted_once is now set, so a further restart falls back to draft. No live planner session was left without a reader.",
+  "reason": "the planner session is gone, so the Automaton stays in planning and the decompose is started again; policy=reattach; the Automaton stays in planning and the decompose is started again. No live planner session was left without a reader.",
   "at": "2026-11-09T06:12:41Z"
 }
 ```

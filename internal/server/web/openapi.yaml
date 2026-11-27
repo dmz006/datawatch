@@ -8895,6 +8895,8 @@ paths:
           replaced (re-run this endpoint until it passes, or re-decompose).
         A reviewer outage or unparseable verdict is recorded with
         `reviewer_failed: true` and never blocks approval in any mode.
+        While a review runs on a newly saved plan the verdict reads
+        `pending: true`, and approval is refused in `warn` and `block` mode.
         Only the latest verdict counts — re-running or re-decomposing
         replaces the previous one. Reviewer cost/tokens appear on the
         verdict when the backend reports them (`est_cost_usd`,
@@ -16666,6 +16668,7 @@ components:
         tokens_out: {type: integer}
         est_cost_usd: {type: number}
         reviewer_failed: {type: boolean, description: "Reviewer outage / unparseable verdict; never blocks approval"}
+        pending: {type: boolean, description: "The plan is saved and its review has not finished: approval is refused in warn and block mode. A restart that interrupted the review runs it again"}
     PlanReviewFinding:
       type: object
       description: One concrete problem the reviewer located in the plan
