@@ -2038,6 +2038,12 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			if readOnly {
 				roBaseline, roBaselineOK = m.readOnlyTreeStatus(ctx, prd, t)
 			}
+			var roSaved *string
+			if roBaselineOK {
+				status := roBaseline
+				roSaved = &status
+			}
+			m.savePreWork(t, m.resolveTaskProjectDir(prd, t), qgBaselines, roSaved)
 			// BL447: lint against the task's own resolved dir/write scope.
 			// scope_lint decides what a hit does: enforce blocks the task,
 			// warn records it and spawns anyway, off skips the lint.
@@ -2312,6 +2318,11 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// beside this task on the same tree (no lock is held) can also make the
 		// status differ, which fails the task. Operators who flag a task read-only
 		// should not run writers on the same tree at the same time.
+		// A verification a restart picked up compares with the picture saved
+		// before the worker. With a saved verdict this check already passed.
+		if readOnly && !roBaselineOK && skipSpawn && storedVerdict == nil {
+			roBaseline, roBaselineOK = m.savedReadOnlyStatus(t)
+		}
 		if readOnly && roBaselineOK {
 			// Report files a read-only task left under docs/plans/reports/ are
 			// moved (or deleted, on a name clash) into .datawatch/reports/ first,
@@ -2410,7 +2421,8 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// BL447: run in the task's resolved dir against a baseline
 			// captured in that same dir (qualityGateBaselines.forDir).
 			qgDir := m.resolveTaskProjectDir(prd, t)
-			if base, ok := qgBaselines.forDir(qgDir); ok && !m.postCheckDone(t, postCheckQualityGate) {
+			gateRef := m.gateBaselinesFor(t, qgDir, qgCfg, qgBaselines)
+			if base, ok := gateRef.forDir(qgDir); ok && !m.postCheckDone(t, postCheckQualityGate) {
 				// Gate scope: plan (final gate tasks and full scopes run the
 				// configured command with the full baseline; scoped plans run
 				// the scoped command against the restricted baseline, falling
@@ -2430,7 +2442,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 					})
 				}
 				if !reused {
-					cmp = m.runScopedQualityGate(prd, t, qgDir, qgCfg, qgBaselines, base)
+					cmp = m.runScopedQualityGate(prd, t, qgDir, qgCfg, gateRef, base)
 					if ctx.Err() != nil {
 						return nil // cut short: it runs again after the restart
 					}
@@ -2594,7 +2606,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// Every required check has finished.
 			m.store.WithLock(func() {
 				t.Status = TaskCompleted
-				t.PostVerify = nil
+				t.PostVerify, t.PreWork = nil, nil
 			})
 			// Build and save the task's change record (never fails the task).
 			m.recordTaskChange(prd, t)

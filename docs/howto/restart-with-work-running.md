@@ -236,6 +236,22 @@ time cannot be read, or is implausibly large, the process is not trusted and
 the run is handled as one whose process is gone (never as a live one), so a
 recycled process id is not mistaken for the script.
 
+The checks that follow a verdict survive a restart too. The verdict is saved
+before the first of them starts, the task is not stored as `completed` until
+the last has finished, and after a restart only the unfinished ones run (see
+[A task still verifying at restart](autonomous-recovery.md#a-task-still-verifying-at-restart)).
+Two checks compare with a picture taken before the work: the read-only check
+(the project tree) and the quality gate (the test baseline). Both are saved on
+the task before its worker is launched (`pre_work` in the raw JSON). After a
+restart the read-only check still compares with the saved tree, and a task the
+restart interrupted keeps its saved baseline until it completes or you reset
+it, so its own work is never part of what it is compared with. A task launched
+by an older daemon has no saved picture.
+
+Release check 80 restarts a sandbox daemon in every matrix state, with a clean
+stop and with a hard kill, ending what the shipped unit (`KillMode=process`)
+ends.
+
 What changed versus the recorded audit: the restart-matrix findings
 ([`restart-matrix-findings.md`](../plans/restart-matrix-findings.md)) report
 verification scripts and final-gate scripts as "daemon children, rerun from

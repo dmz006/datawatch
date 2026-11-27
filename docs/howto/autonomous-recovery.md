@@ -514,6 +514,17 @@ running, or the verification script was — the restart does not redo the
 worker and does not count a retry. The daemon takes the task back in this
 order, stopping at the first hit:
 
+- **The verdict is already saved, and the checks after it had not finished** →
+  the daemon saves a verifier's verdict as soon as it has it, with a record of
+  the checks still owed: protected paths, file drift, undeclared edits, the
+  quality gate, uncommitted work and the per-task guardrails. The task stays
+  `verifying` until they have all finished, so a restart never counts it
+  complete early. After the restart only the unfinished checks run, with no
+  worker and no verifier run. A check that was cut off runs again. A finished
+  guardrail is not judged again, and its recorded block still blocks the task.
+  A failed attempt that was already counted is not counted again, and the next
+  attempt gets its findings. The record is the task's `post_verify` field in
+  the raw JSON; the daemon writes and clears it.
 - **The verifier session is still alive** → the daemon re-attaches to it:
   a new waiter reads the session and its verdict file, and the verdict that
   lands completes or fails the task as if the daemon had never restarted. The

@@ -1318,6 +1318,9 @@ type Task struct {
 	// PostVerify is the daemon's record of the checks still owed after
 	// Verification was saved. See PostVerify.
 	PostVerify *PostVerify `json:"post_verify,omitempty"`
+	// PreWork is what the task's checks compare with, recorded before its
+	// worker was launched. See PreWorkBaseline.
+	PreWork *PreWorkBaseline `json:"pre_work,omitempty"`
 	RetryCount    int                  `json:"retry_count,omitempty"`
 	// PriorAttemptCount (v9.2.1) — how many times this task has been reset
 	// and re-queued (ResetTask) for a fresh attempt. Unlike RetryCount

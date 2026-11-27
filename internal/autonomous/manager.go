@@ -3022,6 +3022,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 	for _, group := range parkedLast(prd) {
 		for _, t := range group {
 			prevStatus := t.Status
+			m.markInterrupted(t)
 			if t.Kind == TaskKindFinalGate && (prevStatus == TaskInProgress || prevStatus == TaskVerifying || prevStatus == TaskRunningTests) && m.holdFinalGateForRecord(prd, t) {
 				// The final gate outlived the daemon (or finished while it was
 				// down): put the task back to pending without a failure or a
@@ -5257,6 +5258,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 					// BL427 — fired after the SavePRD below succeeds.
 					emitReset = func(dec *Decision) { m.emitPendingTaskEvents(prd, []pendingTaskEvent{resetEv}, dec) }
 					t.Verification = nil
+					t.PostVerify, t.PreWork = nil, nil
 					t.VerifierFaultRetries = 0
 					// A reset ends an uncommitted-work hold: the task runs again.
 					t.UncommittedWork = nil
@@ -7972,6 +7974,7 @@ func (m *Manager) reconcileStuckTasks() {
 				if t.Status != TaskInProgress && t.Status != TaskVerifying && t.Status != TaskRunningTests {
 					continue
 				}
+				m.markInterrupted(t)
 				completing := false
 				startFailed := false
 				if t.Status == TaskVerifying || t.Status == TaskRunningTests {

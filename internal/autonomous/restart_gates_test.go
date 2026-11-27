@@ -559,3 +559,65 @@ func TestRestartGates_RejectedAttemptIsRequeuedWithItsFindings(t *testing.T) {
 		}
 	}
 }
+
+// The worker finished and the daemon is killed while the verifier runs. The two
+// checks that compare with a picture taken before the work must still compare
+// with that picture after the restart.
+
+func TestRestartGates_QualityGateKeepsItsBaselineFromBeforeTheWork(t *testing.T) {
+	cfg := gatesConfig()
+	cfg.GateDisagreement = "block"
+	cfg.DefaultQualityGates = pipeline.QualityGateConfig{Enabled: true, TestCommand: "run-tests"}
+	r := newGatesRig(t, cfg, t.TempDir())
+	r.wire = func(m *Manager) { m.SetProjectRoots(func() []string { return []string{filepath.Dir(r.project)} }) }
+	clean := pipeline.TestResult{PassCount: 2, TestsFound: 2}
+	red := pipeline.TestResult{PassCount: 1, FailCount: 1, TestsFound: 2, ExitCode: 1, FailedTests: []string{"TestX"},
+		// The command the gate runs again to confirm the failure.
+		Command: `printf -- '--- FAIL: TestX (0.00s)\n'; exit 1`}
+	var gateMu sync.Mutex
+	broken := false
+	old := runQualityGateTests
+	t.Cleanup(func() { runQualityGateTests = old })
+	runQualityGateTests = func(string, string, int, []string) pipeline.TestResult {
+		gateMu.Lock()
+		defer gateMu.Unlock()
+		if broken {
+			return red
+		}
+		return clean
+	}
+	r.onSpawn = func(int) {
+		gateMu.Lock()
+		broken = true // the worker's change breaks a test
+		gateMu.Unlock()
+	}
+	r.verdict = func(int) VerificationResult {
+		r.kill()
+		return VerificationResult{OK: true, Summary: "verified"}
+	}
+	r.run(nil)
+	tk := r.restart()
+	if tk.Status != TaskFailed || !strings.HasPrefix(tk.Error, "gate_disagreement: ") {
+		t.Errorf("task = %s %q, want failed by the quality gate", tk.Status, tk.Error)
+	}
+	r.counts(t, 0, 1, nil)
+}
+
+func TestRestartGates_ReadOnlyCheckIsNotSkipped(t *testing.T) {
+	repo := gatesRepo(t)
+	r := newGatesRig(t, gatesConfig(), repo)
+	r.onSpawn = func(int) { driftWrite(t, repo, "base.txt", "a read-only task wrote this\n") }
+	r.verdict = func(int) VerificationResult {
+		r.kill()
+		return VerificationResult{OK: true, Summary: "verified"}
+	}
+	r.run(func(_ *Manager, p *PRD) {
+		p.Story[0].Tasks[0].ReadOnly = true
+		p.Story[0].Tasks[0].ReportPath = ".datawatch/reports/r.md"
+	})
+	tk := r.restart()
+	if tk.Status != TaskFailed || !strings.Contains(tk.Error, "read-only task changed the tree") {
+		t.Errorf("task = %s %q, want failed by the read-only check", tk.Status, tk.Error)
+	}
+	r.counts(t, 0, 1, nil)
+}
