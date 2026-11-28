@@ -21093,7 +21093,7 @@ window._renderLLMEditPanel = function(existing) {
           <div class="wizard-field" style="flex:1;">
             <label class="wizard-label">${escHtml(t('llm_field_output_mode')||'Output mode')}</label>
             <select id="llmEditOutputMode" class="form-select">
-              ${['','terminal','log','chat'].map(v=>`<option value="${escHtml(v)}" ${(existing.output_mode||'')===v?'selected':''}>${escHtml(v||'(default)')}</option>`).join('')}
+              ${_llmOutputModeOptions(existing.kind||'', existing.output_mode||'')}
             </select>
           </div>
           <div class="wizard-field" style="flex:1;">
@@ -21188,8 +21188,19 @@ const _llmSaasNodeName = { 'claude-code': 'claude', 'aider': 'aider', 'goose': '
 
 const _llmSessionBackendKinds = new Set(['claude-code','aider','pi','pi-prompt','goose','gemini','opencode','opencode-acp','opencode-prompt','shell']);
 
+// Ollama sessions are chat only, so its entry offers no terminal or log view.
+function _llmOutputModeOptions(kind, selected) {
+  const modes = kind === 'ollama' ? ['', 'chat'] : ['', 'terminal', 'log', 'chat'];
+  return modes.map(v => `<option value="${escHtml(v)}" ${selected === v ? 'selected' : ''}>${escHtml(v || '(default)')}</option>`).join('');
+}
+
 window._llmKindChanged = function() {
   const kind = (document.getElementById('llmEditKind') || {}).value || '';
+  const outSel = document.getElementById('llmEditOutputMode');
+  if (outSel) {
+    const cur = outSel.value;
+    outSel.innerHTML = _llmOutputModeOptions(kind, kind === 'ollama' && cur !== 'chat' ? '' : cur);
+  }
   const isSaas = _llmSaasKinds.has(kind);
   const isSessionBackend = _llmSessionBackendKinds.has(kind);
   const isClaudeCode = kind === 'claude-code';
@@ -31803,7 +31814,7 @@ const LLM_FIELDS = {
   'pi-prompt':      [{ key:'binary', label:'Binary path', type:'text', placeholder:'pi' }, { key:'model', label:'Model (provider/model, optional)', type:'text', placeholder:'ollama/qwen3.8:27b' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'goose':          [{ key:'binary', label:'Binary path', type:'text', placeholder:'goose' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'gemini':         [{ key:'binary', label:'Binary path', type:'text', placeholder:'gemini' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'ollama':         [{ key:'model', label:'Model', type:'ollama_model_select' }, { key:'host', label:'Host URL', type:'text', placeholder:'http://localhost:11434' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'ollama':         [{ key:'model', label:'Model', type:'ollama_model_select' }, { key:'host', label:'Host URL', type:'text', placeholder:'http://localhost:11434' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS.filter(f => f.key !== 'output_mode')],
   'opencode':       [{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, { key:'ollama_chunk_timeout_sec', label:'Ollama chunk timeout (sec)', type:'number', placeholder:'1200' }, { key:'ollama_header_timeout_sec', label:'Ollama header timeout (sec)', type:'number', placeholder:'900' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'opencode-acp':   [{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, { key:'acp_startup_timeout', label:'Startup timeout (sec)', type:'number', placeholder:'30' }, { key:'acp_health_interval', label:'Health interval (sec)', type:'number', placeholder:'5' }, { key:'acp_message_timeout', label:'Message timeout (sec)', type:'number', placeholder:'120' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'opencode-prompt':[{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],

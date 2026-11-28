@@ -7,7 +7,7 @@ import "github.com/dmz006/datawatch/internal/workerprofile"
 
 // supportedFields lists the worker-profile fields this backend honours.
 // Ollama runs a model pinned at construction time
-// (`ollama run <model>`), but takes no flag or setter for a profile's
+// (the chat API's model field), but takes no flag or setter for a profile's
 // mcp, tools, skills, context, or effort.
 var supportedFields = map[string]bool{
 	"model": true,

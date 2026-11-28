@@ -1433,8 +1433,7 @@ type OllamaConfig struct {
 	Detection   DetectionConfig `yaml:"detection,omitempty"`
 	ConsoleCols int             `yaml:"console_cols,omitempty"`
 	ConsoleRows int             `yaml:"console_rows,omitempty"`
-	OutputMode  string          `yaml:"output_mode,omitempty"` // "terminal" (default) or "log"
-	InputMode   string          `yaml:"input_mode,omitempty"`  // "tmux" (default) or "none"
+	InputMode   string          `yaml:"input_mode,omitempty"` // "tmux" (default) or "none"
 }
 
 // OpenWebUIConfig holds OpenWebUI backend configuration.
@@ -8883,10 +8882,9 @@ func (c *Config) GetOutputMode(backend string) string {
 	case "opencode-prompt":
 		mode = c.OpenCodePrompt.OutputMode
 	case "ollama":
-		mode = c.Ollama.OutputMode
-		if mode == "" {
-			return "chat" // Ollama defaults to chat UI (BL77)
-		}
+		// Ollama sessions are chat only (no terminal or log view). A value
+		// stored by an older release is ignored.
+		return "chat"
 	case "openwebui":
 		mode = c.OpenWebUI.OutputMode
 		if mode == "" {
