@@ -36623,14 +36623,16 @@ function loadAutomataPanel() {
 }
 window.loadAutomataPanel = loadAutomataPanel;
 
-// _automataShowList brings the Automata list back after a sub-tab switch. When
-// the loader already holds a fetched list (or is still fetching one) it only
-// repaints from that state; the list is requested again only when nothing was
-// fetched yet. The loader keeps its own polling, so freshness is unchanged.
+// _automataShowList brings the Automata list back after a sub-tab switch. While
+// the daemon connection is up and the browser is online, a loader that already
+// holds a fetched list (or is still fetching one) is only repainted; its own
+// polling keeps it fresh. Otherwise the list is requested again, so a failure
+// shows beside the stored rows instead of the rows passing as current.
 function _automataShowList() {
   const ctl = window._listLoaders && window._listLoaders.automata;
   const s = ctl && ctl.state;
-  if (s && (s.loading || (s.hasData && !s.fromCache && !s.error))) {
+  const online = !(typeof navigator !== 'undefined' && navigator && navigator.onLine === false);
+  if (state.connected && online && s && (s.loading || (s.hasData && !s.fromCache && !s.error))) {
     ctl.paint();
     return Promise.resolve();
   }

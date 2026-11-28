@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A task cancelled just as it began a capacity wait could go back to waiting; the cancel now stands.
+- Switching Automata sub-tabs while offline or disconnected showed the stored list as if current, so an empty one read "No automata" with no failure. The list is now requested again and the failure shows with Retry.
+
 ## v9.187.50 — Session log paths are passed to tmux literally
 
 ### Security
