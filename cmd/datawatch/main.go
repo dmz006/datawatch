@@ -10943,32 +10943,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				opencode.ReconnectACP(sess.TmuxSession, sess.FullID, bs.ACPBaseURL, bs.ACPSessionID, sess.LogFile)
 				fmt.Printf("[reconnect] ACP session %s reconnected on %s\n", sess.FullID, bs.ACPBaseURL)
 			}
-		case "ollama":
-			if bs.OllamaHost != "" && bs.OllamaModel != "" {
-				// Restore conversation history and re-register backend
-				b, _ := llm.Get("ollama")
-				ob, _ := b.(*ollama.Backend)
-				if ob == nil {
-					// Create a fresh backend if registry doesn't have one
-					ob = ollama.NewWithHost(bs.OllamaModel, "ollama", bs.OllamaHost).(*ollama.Backend)
-				}
-				var msgs []ollama.ChatMessage
-				for _, cm := range bs.ConversationHistory {
-					msgs = append(msgs, ollama.ChatMessage{Role: cm.Role, Content: cm.Content})
-				}
-				ollama.RestoreConversation(sess.TmuxSession, msgs, ob)
-				fmt.Printf("[reconnect] Ollama session %s restored (%d messages)\n", sess.FullID, len(msgs))
-			}
-		case "openwebui":
-			if bs.OpenWebUIBaseURL != "" {
-				// Restore conversation history
-				var msgs []openwebui.ChatMessage
-				for _, cm := range bs.ConversationHistory {
-					msgs = append(msgs, openwebui.ChatMessage{Role: cm.Role, Content: cm.Content})
-				}
-				openwebui.RestoreConversation(sess.TmuxSession, msgs)
-				fmt.Printf("[reconnect] OpenWebUI session %s restored (%d messages)\n", sess.FullID, len(msgs))
-			}
+		case "ollama", "openwebui":
+			restoreChatConversation(sess, bs)
 		}
 	})
 
