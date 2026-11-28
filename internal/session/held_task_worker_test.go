@@ -90,3 +90,21 @@ func TestHeld_AScreenWithNoBoxIsNotAWaitForTheBox(t *testing.T) {
 		t.Error("a missing box reads as a wait for the box")
 	}
 }
+
+// A reminder or a typed request asks first whether it could be typed. A box in
+// use must answer no, or each pass saves a send and takes it back.
+func TestHeld_RequestReadinessSeesABoxInUse(t *testing.T) {
+	r := hiNew(t, "claude-code", "claude-nocolor-typed")
+	r.mgr.paneProcsFn = func(string) (int, string, []paneProc, bool) { return guardShellPID, guardTTY, paneAgent, true }
+	for name, can := range map[string]func(string) error{"reminder": r.mgr.CanTypeRequestNotice, "request": r.mgr.CanTypeRequest} {
+		if err := can(r.sess.FullID); !errors.Is(err, ErrNothingTyped) {
+			t.Errorf("%s over unsent text: readiness %v", name, err)
+		}
+	}
+	r.show(t, "claude-nocolor-empty")
+	for name, can := range map[string]func(string) error{"reminder": r.mgr.CanTypeRequestNotice, "request": r.mgr.CanTypeRequest} {
+		if err := can(r.sess.FullID); err != nil {
+			t.Errorf("%s on a free box: %v", name, err)
+		}
+	}
+}

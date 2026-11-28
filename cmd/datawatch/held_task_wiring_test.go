@@ -43,7 +43,8 @@ func heldTaskManager(t *testing.T, family string) (*session.Manager, *session.Se
 
 func TestHeldTUITaskIsNotMarkedDeliveredBeforeItIsTyped(t *testing.T) {
 	mgr, sess := heldTaskManager(t, "pi")
-	if err := sendTUITask(mgr, sess.FullID, sess.Task); !errors.Is(err, session.ErrInputHeld) {
+	send := func() error { return mgr.SendInput(sess.FullID, sess.Task, "channel-task") }
+	if err := sendTUITask(mgr, sess.FullID, sess.Task, send); !errors.Is(err, session.ErrInputHeld) {
 		t.Fatalf("not held: %v", err)
 	}
 	if mgr.TaskDelivered(sess.FullID) {

@@ -72,7 +72,8 @@ func reqFilesHolding(t *testing.T, dir, needle string) (out []string) {
 
 func TestReqTypedOnlyTheLineSaysItWasTyped(t *testing.T) {
 	m, f := reqTypedManager(t)
-	s := reqTypedSession(t, m, "aa01", "opencode", StateWaitingInput)
+	s := reqTypedSession(t, m, "aa01", "claude-code", StateWaitingInput)
+	f.Pane[s.TmuxSession] = liveBox // claude's framed, empty input box
 	var err error
 	logged := daemonOutputDuring(t, func() {
 		err = m.SendRequestText(s.FullID, "r-77", "datawatch request r-77: "+reqMarker)
@@ -125,7 +126,8 @@ func TestReqTypedNothingIsTypedWhereItCouldDoHarm(t *testing.T) {
 		"a shell session": func(m *Manager, _ *FakeTmux, s *Session) { s.BackendFamily = "shell"; _ = m.SaveSession(s) },
 	} {
 		m, f := reqTypedManager(t)
-		s := reqTypedSession(t, m, "aa01", "opencode", StateWaitingInput)
+		s := reqTypedSession(t, m, "aa01", "claude-code", StateWaitingInput)
+		f.Pane[s.TmuxSession] = liveBox // claude's framed, empty input box
 		edit(m, f, s)
 		if err := m.CanTypeRequest(s.FullID); !errors.Is(err, ErrNothingTyped) {
 			t.Errorf("%s: readiness %v", name, err)
@@ -145,7 +147,8 @@ func TestReqTypedNothingIsTypedWhereItCouldDoHarm(t *testing.T) {
 
 func TestReqTypedAFailureAfterTheKeysIsNotCalledNothing(t *testing.T) {
 	m, f := reqTypedManager(t)
-	s := reqTypedSession(t, m, "aa01", "opencode", StateWaitingInput)
+	s := reqTypedSession(t, m, "aa01", "claude-code", StateWaitingInput)
+	f.Pane[s.TmuxSession] = liveBox // claude's framed, empty input box
 	f.FailNextOp = map[string]int{"send-keys": 1, "send-keys-settle": 1, "send-keys-guarded": 1}
 	err := m.SendRequestText(s.FullID, "r-1", reqMarker)
 	if err == nil || errors.Is(err, ErrNothingTyped) {
@@ -156,6 +159,7 @@ func TestReqTypedAFailureAfterTheKeysIsNotCalledNothing(t *testing.T) {
 func TestReqTypedNoticeIsAGuardedLine(t *testing.T) {
 	m, f := reqTypedManager(t)
 	s := reqTypedSession(t, m, "aa01", "claude-code", StateRunning)
+	f.Pane[s.TmuxSession] = liveBox // claude's framed, empty input box
 	if err := m.SendRequestNotice(s.FullID, "datawatch: 3 request(s) wait for you."); err != nil {
 		t.Fatal(err)
 	}

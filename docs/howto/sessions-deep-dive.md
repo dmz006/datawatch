@@ -1234,7 +1234,9 @@ own terminal or the web terminal, and messages you send from the web input, chat
 messages and nudges, task delivery, question answers, supervisor wake-ups,
 exit-hook, subscription and rate-limit resume lines, the MCP server retry, the MCP
 tools `send_input`, `send_saved_command` and `reply_to_parent`, discussion pushes,
-and `datawatch session send` run inside a datawatch session.
+request reminders and typed requests, and `datawatch session send` run inside a
+datawatch session. The answer to a start-up dialog, which has no input box, is
+not checked.
 
 | Agent | Can datawatch tell? |
 |---|---|
@@ -1249,8 +1251,8 @@ datawatch also holds when no input box is on screen (a menu, a dialog, shell mod
 
 **What happens to a held message.** It is a pending schedule with the state
 `waiting_input_box` and the reason in `last_error`, listed by `schedule list`, the
-MCP `schedule_list` tool, `GET /api/schedules`, the chat `schedule list` command and
-the web schedule list. A message sent once (not already a schedule) becomes one; the
+MCP `schedule_list` tool, `GET /api/schedules`, the chat `schedule list` command
+(which words it `last held (reason)`) and the web schedule list. A message sent once (not already a schedule) becomes one; the
 same text waiting for the same session is kept only once, and a later message waits
 behind it. datawatch tries every few seconds, types it once when the box is free,
 keeps it across a restart, and raises one warn alert for each wait. The sender is
@@ -1262,8 +1264,16 @@ cannot read, a held message waits until you cancel it**: send the text yourself.
 Some lines are not kept, because a later one replaces them: an idle nudge is sent at
 a later look (and no stall is counted from a nudge that was never typed), and the
 MCP server retry runs again on the next failure report. Supervisor wake-ups,
-Automaton decision lines and one-time subscription messages keep their own retry.
-Task delivery waits as long as the box holds text, and does not end the session.
+Automaton decision lines, one-time subscription messages, and request reminders
+and typed requests keep their own retry.
+
+**A task that waits.** Task delivery waits as long as the box holds text, and does
+not end the session. While an Automaton worker's task waits like this, also across
+a restart, the worker is not nudged, and the start check and idle stops leave it
+alone; their clocks start again once the task is typed. Attempt limits you have
+set (`autonomous.task_max_attempt_seconds`, `autonomous.task_no_progress_seconds`)
+still apply. A task whose screen shows no input box at all is handled as before:
+delivery gives up and ends the session.
 
 If other text appears in the box while datawatch is typing, Enter is not pressed:
 nothing is submitted, the text stays in the box, and the send is reported as failed.

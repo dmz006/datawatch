@@ -10632,7 +10632,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					} else {
 						time.Sleep(time.Second) // let TUI input handler settle
 					}
-					err := sendTUITask(mgr, sessID, task)
+					err := sendTUITask(mgr, sessID, task, func() error { return mgr.SendInput(sessID, task, "channel-task") })
 					if errors.Is(err, session.ErrInputHeld) {
 						// The held copy is what delivers it now.
 						fmt.Printf("[tui-task] task for %s (%s) held: %v\n", sessID, backendFamily, err)

@@ -41,9 +41,9 @@ const blockSafetyPane = ` This command was flagged by a safety check. Only a per
 
 const blockIdlePane = `⏺ Done. The build passes.
 
-╭──────────────────────────────╮
-│ >                            │
-╰──────────────────────────────╯
+────────────────────────────────
+❯ 
+────────────────────────────────
   ? for shortcuts
 `
 

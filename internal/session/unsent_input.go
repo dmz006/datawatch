@@ -96,7 +96,8 @@ func parseScreen(pane string) [][]screenCell {
 		case r == 0x1b && i+1 < len(rs) && rs[i+1] == ']':
 			// OSC (hyperlinks): ends with BEL or ESC \.
 			j := i + 2
-			for j < len(rs) && rs[j] != 0x07 && !(rs[j] == 0x1b && j+1 < len(rs) && rs[j+1] == '\\') {
+			stEnds := func(j int) bool { return rs[j] == 0x1b && j+1 < len(rs) && rs[j+1] == '\\' }
+			for j < len(rs) && rs[j] != 0x07 && !stEnds(j) {
 				j++
 			}
 			if j < len(rs) && rs[j] == 0x1b {

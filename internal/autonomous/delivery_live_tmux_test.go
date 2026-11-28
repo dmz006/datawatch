@@ -70,7 +70,7 @@ cat prompt
 while [ ! -f cleared ]; do sleep 0.05; done
 printf '\033[2J\033[H'
 tmux clear-history
-printf '  Done.\n\n  ? for shortcuts\n'
+printf '  Done.\n\n──────────\n❯ \n──────────\n  ? for shortcuts\n'
 exec cat >> received
 `, 0o700)
 	t.Setenv("TMUX", "")
