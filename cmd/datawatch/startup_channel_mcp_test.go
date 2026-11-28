@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -30,21 +31,48 @@ type startupDaemon struct {
 	healthURL string
 	process   *os.Process
 	exited    chan struct{}
+	stop      func()
 }
 
 const startupHostname = "dw-startup-test"
 
+// startupMaxStarts bounds how many times a start picks its ports again after
+// another program took one of them between the choice and the daemon's bind.
+const startupMaxStarts = 5
+
 // recorded are the MCP registrations an earlier run on the same data folder
 // recorded as its own.
+//
+// The ports are chosen by listening on port 0 and closing the listener, so
+// another program can take one before the daemon binds it. Then the daemon
+// logs "address already in use" for that port and the start is repeated with
+// fresh ports, up to startupMaxStarts times. Any other failure fails the test
+// at once.
 func startStartupDaemon(t *testing.T, mcpList string, recorded ...string) *startupDaemon {
 	t.Helper()
-	root := t.TempDir()
-	bin := filepath.Join(root, "datawatch")
+	bin := filepath.Join(t.TempDir(), "datawatch")
 	build := exec.Command("go", "build", "-o", bin, ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build daemon: %v\n%s", err, out)
 	}
+	for start := 1; ; start++ {
+		d, taken := startStartupDaemonOnce(t, bin, mcpList, recorded)
+		if taken == "" {
+			return d
+		}
+		d.stop()
+		if start == startupMaxStarts {
+			t.Fatalf("%d starts in a row found a chosen port taken by another program (last: %s)", start, taken)
+		}
+	}
+}
+
+// startStartupDaemonOnce makes one start in a folder of its own. It returns
+// the started daemon, or the chosen address the daemon could not bind.
+func startStartupDaemonOnce(t *testing.T, bin, mcpList string, recorded []string) (*startupDaemon, string) {
+	t.Helper()
+	root := t.TempDir()
 	dirs := map[string]string{}
 	for _, name := range []string{"home", "data", "tmp", "mux", "bin"} {
 		dirs[name] = filepath.Join(root, name)
@@ -141,26 +169,60 @@ update:
 		_ = daemon.Wait()
 		close(exited)
 	}()
-	t.Cleanup(func() {
-		for _, pid := range d.listPIDs() {
-			if syscall.Kill(pid, 0) == nil {
-				_ = syscall.Kill(pid, syscall.SIGKILL)
+	var once sync.Once
+	d.stop = func() {
+		once.Do(func() {
+			for _, pid := range d.listPIDs() {
+				if syscall.Kill(pid, 0) == nil {
+					_ = syscall.Kill(pid, syscall.SIGKILL)
+				}
 			}
+			d.release()
+			_ = daemon.Process.Signal(syscall.SIGTERM)
+			select {
+			case <-exited:
+			case <-time.After(15 * time.Second):
+				_ = daemon.Process.Kill()
+				<-exited
+			}
+			_ = syscall.Kill(-daemon.Process.Pid, syscall.SIGKILL)
+			for i := 0; i < 500 && syscall.Kill(-daemon.Process.Pid, 0) == nil; i++ {
+				time.Sleep(10 * time.Millisecond)
+			}
+		})
+	}
+	t.Cleanup(d.stop)
+
+	// The start is up once the health answers. Until then the daemon's log
+	// decides: a bind of a chosen port that failed is a retry, anything else
+	// that stops the start fails the test now.
+	deadline := time.Now().Add(60 * time.Second)
+	for !d.healthy() {
+		if taken := takenPort(d.logText(), httpPort, tlsPort); taken != "" {
+			return d, taken
 		}
-		d.release()
-		_ = daemon.Process.Signal(syscall.SIGTERM)
 		select {
 		case <-exited:
-		case <-time.After(15 * time.Second):
-			_ = daemon.Process.Kill()
-			<-exited
+			t.Fatalf("the daemon exited before a health answer\ndaemon log tail:\n%s", d.logTail())
+		default:
 		}
-		_ = syscall.Kill(-daemon.Process.Pid, syscall.SIGKILL)
-		for i := 0; i < 500 && syscall.Kill(-daemon.Process.Pid, 0) == nil; i++ {
-			time.Sleep(10 * time.Millisecond)
+		if time.Now().After(deadline) {
+			t.Fatalf("a health answer did not happen\ndaemon log tail:\n%s", d.logTail())
 		}
-	})
-	return d
+		time.Sleep(20 * time.Millisecond)
+	}
+	return d, ""
+}
+
+// takenPort names the first chosen port that the daemon log reports as
+// already in use by another program.
+func takenPort(log string, ports ...int) string {
+	for _, p := range ports {
+		if strings.Contains(log, fmt.Sprintf("tcp 127.0.0.1:%d: bind: address already in use", p)) {
+			return fmt.Sprintf("127.0.0.1:%d", p)
+		}
+	}
+	return ""
 }
 
 func (d *startupDaemon) release() { _ = os.WriteFile(d.released, nil, 0o600) }
@@ -170,17 +232,26 @@ func (d *startupDaemon) callLog() string {
 	return string(b)
 }
 
+func (d *startupDaemon) logText() string {
+	b, _ := os.ReadFile(d.log)
+	return string(b)
+}
+
+func (d *startupDaemon) logTail() string {
+	log := d.logText()
+	if len(log) > 3000 {
+		log = log[len(log)-3000:]
+	}
+	return log
+}
+
 // waitFor is a hang detector: the condition, not the bound, decides the test.
 func (d *startupDaemon) waitFor(what string, cond func() bool) {
 	d.t.Helper()
 	deadline := time.Now().Add(60 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
-			log, _ := os.ReadFile(d.log)
-			if len(log) > 3000 {
-				log = log[len(log)-3000:]
-			}
-			d.t.Fatalf("%s did not happen\nclaude calls:\n%sdaemon log tail:\n%s", what, d.callLog(), log)
+			d.t.Fatalf("%s did not happen\nclaude calls:\n%sdaemon log tail:\n%s", what, d.callLog(), d.logTail())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
