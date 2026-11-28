@@ -4960,6 +4960,14 @@ func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarde
 			return err
 		}
 	}
+	// No source may type a chat backend's message into a shell.
+	if err := m.refuseChatTextIntoShell(&snap); err != nil {
+		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: fullID, Source: source, FilterID: filterID, Length: len(input), Reason: err.Error()})
+		if snap.OutputMode == "chat" && m.onChatMessage != nil {
+			m.onChatMessage(strings.TrimPrefix(snap.TmuxSession, "cs-"), "system", err.Error(), false)
+		}
+		return err
+	}
 	if source != StartupAcceptSource {
 		m.noteInputSent(fullID) // before the keys: a failed send may have typed
 	}
