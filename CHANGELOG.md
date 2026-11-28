@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.187.51 — Security: typed chat text stays text; channel component updates; smoke and phone fixes
+
+- Chat text with apostrophes or other punctuation now displays correctly in openwebui and ollama sessions, long replies are shown in full across several lines, and tasks with tabs reach shell scripts unchanged. Control characters are no longer typed into launch lines; project folder paths containing them are not accepted.
+- Channel server components are updated to their fixed versions. A new install now requires the fixed channel SDK; existing installs keep the components they already have.
+- A task cancelled just as it began a capacity wait could go back to waiting; the cancel now stands.
+- Phones: the top bar now fits while datawatch is paused (the tags button and connection dot were off the screen).
+- Phones: the count badges in a session's header are no longer cut off, the two counted buttons are smaller so the whole row fits, and action buttons keep their icons only after live updates.
+- The web speed checks no longer depend on code the page's security policy blocks.
+
 ## v9.187.50 — Session log paths are passed to tmux literally
 
 ### Security
