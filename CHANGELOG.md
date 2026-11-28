@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## v9.187.52 — Security: chat messages are never typed into a shell
 
-- Chat messages sent to ollama and openwebui sessions are no longer typed into a shell. When there is no way to reach the model, the message is refused with the reason and nothing is typed. This covers sends from the web, the command line, chat commands, MCP, schedules and saved commands.
+- Chat messages sent to ollama and openwebui sessions are never typed into the session's terminal as input. When there is no way to reach the model, the message is refused with the reason and nothing is typed. This covers sends from the web, the command line, chat commands, MCP (including a separate `datawatch mcp` process), schedules and saved commands. A refused message no longer reaches a program you started in the terminal. With a working model conversation, a quoted copy of each message is still typed there.
 - After a restart, ollama and openwebui conversations that use the default server address are restored again.
 - The command line reports a refused send as an error, and the web alert quick send shows a refusal as an error.
 
