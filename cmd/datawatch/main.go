@@ -2216,6 +2216,19 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// resume so the start-up run sees recovered and resumed sessions first.
 	// The interval is read from the live config on every cycle.
 	startSessionFinaliser(ctx, mgr, func() int { return cfg.Session.FinaliseIntervalMinutes })
+	// Create schedule store. It is set before the delivery claims of the last
+	// daemon are taken over below, so a task that is held is seen as held.
+	newScheduleStore := func(path string) (*session.ScheduleStore, error) {
+		if encKey != nil {
+			return session.NewScheduleStoreEncrypted(path, encKey)
+		}
+		return session.NewScheduleStore(path)
+	}
+	schedStore, err := newScheduleStore(schedStorePath(cfg))
+	if err != nil {
+		return fmt.Errorf("open schedule store: %w", err)
+	}
+	mgr.SetScheduleStore(schedStore)
 	mgr.StartOneShotReaper(ctx)
 
 	// v5.26.27 — sweep orphan project_profile clones under
@@ -2235,14 +2248,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	wm := wizardpkg.NewManager(resolveConfigPath())
 	wizardpkg.RegisterAll(wm)
 
-	// Create schedule store
 	// All data stores use encrypted constructors when --secure is active.
-	newScheduleStore := func(path string) (*session.ScheduleStore, error) {
-		if encKey != nil {
-			return session.NewScheduleStoreEncrypted(path, encKey)
-		}
-		return session.NewScheduleStore(path)
-	}
 	newCmdLibrary := func(path string) (*session.CmdLibrary, error) {
 		if encKey != nil {
 			return session.NewCmdLibraryEncrypted(path, encKey)
@@ -2275,11 +2281,6 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		return profilepkg.NewClusterStore(path)
 	}
 
-	schedStore, err := newScheduleStore(schedStorePath(cfg))
-	if err != nil {
-		return fmt.Errorf("open schedule store: %w", err)
-	}
-	mgr.SetScheduleStore(schedStore)
 	wireScheduleRearm(mgr, cfg)
 
 	// BL356 — exit hook store + config seeding.
@@ -5790,6 +5791,18 @@ func runStart(cmd *cobra.Command, _ []string) error {
 								break waitLoop
 							}
 						}
+						// A task that waits for its input box has not reached the
+						// worker: no silence detector below runs, and their clocks
+						// start again once it is typed.
+						if mgr.TaskWaitsForBox(s.FullID) {
+							_ = nudge.Step(time.Now()) // sees no idle worker: resets its clock
+							waitingInputTicks = 0
+							idleSince = time.Time{}
+							if startTracker != nil {
+								startTracker = autonomouspkg.NewWaitStartTracker(sessionStartLimit, false, s, nil, time.Now())
+							}
+							continue
+						}
 						if werr := nudge.Step(time.Now()); werr != nil {
 							stallErr = werr
 							break waitLoop
@@ -8182,13 +8195,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// assistant-turn marker is claude-code's; other families report no state
 			// and are never failed by it.
 			amgr.SetSessionPaneFn(mgr.CapturePaneVisible)
-			amgr.SetSessionStateFn(func(sessionID string) string {
-				s, ok := mgr.GetSession(sessionID)
-				if !ok || s.BackendFamily != "claude-code" {
-					return ""
-				}
-				return string(s.State)
-			})
+			amgr.SetSessionStateFn(adoptedStartState(mgr))
 			amgr.SetSessionStartLimit(time.Duration(config.NormalizeSessionStartConfirmSeconds(cfg.Autonomous.SessionStartConfirmSeconds)) * time.Second)
 			// The window is measured from the adopted worker's last evidence of life
 			// (update, channel event, log write), as the worker wait loop does.
@@ -10625,12 +10632,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					} else {
 						time.Sleep(time.Second) // let TUI input handler settle
 					}
-					// Mark before SendInput so StartScreenCapture's task-echo
-					// suppression is active during the entire input rendering window
-					// (the task text with DATAWATCH_COMPLETE: placeholder is visible
-					// in the input field between send-keys -l and the Enter keystroke).
-					mgr.MarkTaskDelivered(sessID)
-					err := mgr.HoldIfBusy(sessID, task, "channel-task", func() error { return mgr.SendInput(sessID, task, "channel-task") })
+					err := sendTUITask(mgr, sessID, task)
 					if errors.Is(err, session.ErrInputHeld) {
 						// The held copy is what delivers it now.
 						fmt.Printf("[tui-task] task for %s (%s) held: %v\n", sessID, backendFamily, err)

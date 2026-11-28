@@ -121,6 +121,31 @@ func (s *ScheduleStore) hasHeld(fullID string) bool {
 	return false
 }
 
+// TaskWaitsForBox reports that datawatch still has the task of this session
+// (full or short id) to type, because its input box is in use: the task is
+// held, or a delivery is waiting on the box now. Such a worker has had nothing
+// to start on, so nothing may end it for being silent.
+func (m *Manager) TaskWaitsForBox(sessionID string) bool {
+	sess, ok := m.resolveSessionID(sessionID)
+	if !ok {
+		return false
+	}
+	if _, waiting := m.boxWaiting.Load(sess.FullID); waiting {
+		return true
+	}
+	return m.schedStore.taskIsHeld(sess.FullID)
+}
+
+// setBoxWaiting records whether the delivery running for fullID last found
+// text that is not its own in the input box.
+func (m *Manager) setBoxWaiting(fullID string, waiting bool) {
+	if waiting {
+		m.boxWaiting.Store(fullID, true)
+		return
+	}
+	m.boxWaiting.Delete(fullID)
+}
+
 // taskIsHeld reports that fullID's task waits as a held message.
 func (s *ScheduleStore) taskIsHeld(fullID string) bool {
 	if s == nil {

@@ -208,8 +208,10 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 				why = InputWaitReason(err)
 				var held *inputBoxNotFree
 				boxText = errors.As(err, &held) && held.holdsText
+				m.setBoxWaiting(fullID, boxText)
 				break
 			}
+			m.setBoxWaiting(fullID, false)
 			if sess.State == StateWaitingInput || now.Sub(stableSince) >= deliveryScreenStable {
 				return oneShotReady, why
 			}

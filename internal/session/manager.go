@@ -719,6 +719,7 @@ type Manager struct {
 	// updated by program output (AI writing to terminal) which is not typing.
 	lastRawInputAt map[string]time.Time
 	typingLocks    sync.Map // session full id -> *sync.Mutex, for checked sends
+	boxWaiting     sync.Map // session full id -> true while a task delivery waits on a box in use
 
 	// detection holds the active detection patterns (from config or defaults).
 	detection config.DetectionConfig
@@ -6376,6 +6377,8 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 	if sess, ok := m.GetSession(fullID); ok && sess != nil {
 		isJudge = strings.HasPrefix(sess.Name, judgeSessionNamePrefix)
 	}
+
+	defer m.setBoxWaiting(fullID, false)
 
 	exited := false
 	notEchoed := false

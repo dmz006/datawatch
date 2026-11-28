@@ -1,9 +1,39 @@
 package main
 
 import (
+	"errors"
+
 	"github.com/dmz006/datawatch/internal/llm"
 	"github.com/dmz006/datawatch/internal/session"
 )
+
+// sendTUITask types a one-shot TUI session's task, or holds it when the input
+// box is not free.
+func sendTUITask(mgr *session.Manager, sessID, task string) error {
+	// Mark before SendInput so StartScreenCapture's task-echo suppression is
+	// active during the entire input rendering window (the task text with
+	// DATAWATCH_COMPLETE: placeholder is visible in the input field between
+	// send-keys -l and the Enter keystroke).
+	mgr.MarkTaskDelivered(sessID)
+	err := mgr.HoldIfBusy(sessID, task, "channel-task", func() error { return mgr.SendInput(sessID, task, "channel-task") })
+	if errors.Is(err, session.ErrInputHeld) {
+		// Nothing was typed. The held copy marks it delivered when typed.
+		mgr.ReleaseTaskDelivery(sessID)
+	}
+	return err
+}
+
+// adoptedStartState is the state the start-confirm bound reads for a session
+// adopted at boot: "" where the bound does not apply.
+func adoptedStartState(mgr *session.Manager) func(sessionID string) string {
+	return func(sessionID string) string {
+		s, ok := mgr.GetSession(sessionID)
+		if !ok || s.BackendFamily != "claude-code" || mgr.TaskWaitsForBox(sessionID) {
+			return ""
+		}
+		return string(s.State)
+	}
+}
 
 // needsTUITaskDelivery reports whether a one-shot session in waiting_input
 // state needs its task delivered into the tmux shell via send_input.
