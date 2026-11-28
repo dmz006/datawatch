@@ -8,7 +8,10 @@
 # release boundary — unit tests covered the manager + REST handler
 # in isolation but never exercised the loopback together.
 #
-# Spins up its own isolated test daemon with a fresh data directory.
+# Spins up its own isolated test daemon with a fresh data directory, a random
+# test-only server token, automatic work and the orchestrator on. For the update check that daemon
+# reaches a local stand-in for api.github.com (SMOKE_RELEASE_STAND_IN=0 turns
+# it off).
 # Never touches the production daemon or its data. All sessions, PRDs,
 # and other resources created during the run are cleaned up on exit
 # (explicit API cleanup + daemon shutdown + data dir deletion).
@@ -93,6 +96,12 @@ smoke_pre_stop_cleanup() {
 }
 smoke_extra_cleanup() {
   # Runs on every exit, after td_stop_all has ended recorded daemons.
+  if [[ -n "${SMOKE_OLLAMA_PID:-}" ]]; then
+    kill "$SMOKE_OLLAMA_PID" 2>/dev/null || true
+  fi
+  if [[ -n "${RELEASE_STANDIN_PID:-}" ]]; then
+    kill "$RELEASE_STANDIN_PID" 2>/dev/null || true
+  fi
   if [[ -n "${TMPD:-}" ]]; then
     rm -rf "$TMPD" 2>/dev/null
   fi
@@ -246,6 +255,11 @@ else
   SMOKE_PORT="${SMOKE_PORT:-$(free_port)}"
   SMOKE_TLS_PORT="${SMOKE_TLS_PORT:-$(free_port)}"
 
+  # The test daemon runs as a real install does, with the server token on: a
+  # random one, made for this run, known only to this run. Automatic work is on
+  # too, so the sections that need it run against this throwaway daemon.
+  SMOKE_SERVER_TOKEN="smoke-test-only-$(openssl rand -hex 24)"
+
   # Write a minimal config for the test daemon.
   TEST_CONFIG="$TEST_WORK_DIR/test-config.yaml"
   cat > "$TEST_CONFIG" <<YAML
@@ -258,7 +272,7 @@ server:
   tls_enabled: true
   tls_port: ${SMOKE_TLS_PORT}
   tls_auto_generate: true
-  token: ""
+  token: "${SMOKE_SERVER_TOKEN}"
   # The throwaway Automata and sessions below use project_dir /tmp, and
   # directories under \$TMPD (made by mktemp under \${TMPDIR:-/tmp}). A request
   # project_dir outside the allowed project roots is refused with HTTP 400, so
@@ -273,7 +287,21 @@ memory:
 plugins:
   enabled: true
   dir: ${TEST_DATA_DIR}/plugins
+autonomous:
+  enabled: true
+orchestrator:
+  enabled: true
+# File service root (section 53): without this it is the directory the daemon
+# was started in, the source tree. Summarizer (section 54): wired so that
+# current-status answers; its LLM name matches nothing, so no model is called.
+session:
+  file_service_root: ${TEST_DATA_DIR}/files
+  summarizer:
+    enabled: true
+    llm_ref: smoke-no-llm
 YAML
+  mkdir -p "$TEST_DATA_DIR/files"
+  chmod 600 "$TEST_CONFIG"
 
   # --- plugin fixtures (BL403) -----------------------------------------------
   # Copy the repo's reference examples into this run's isolated plugin dir
@@ -330,9 +358,34 @@ YAML
   SMOKE_CLAUDE_CONFIG_DIR="${TEST_DATA_DIR}/claude-config"
   mkdir -p "$SMOKE_CLAUDE_CONFIG_DIR"
 
+  # The update check asks api.github.com for the newest release. The test
+  # daemon (and only it) reaches a local stand-in for that one host through
+  # HTTPS_PROXY, and trusts the stand-in's certificate beside the system ones;
+  # every other host is tunnelled through unchanged. SMOKE_RELEASE_STAND_IN=0,
+  # or a proxy the caller already set, leaves the daemon talking directly.
+  RELEASE_STANDIN_ENV=()
+  if [[ "${SMOKE_RELEASE_STAND_IN:-1}" != "0" && -z "${HTTPS_PROXY:-}${https_proxy:-}" ]]; then
+    _rs_dir="$TEST_WORK_DIR/release-stand-in"
+    mkdir -p "$_rs_dir"
+    _rs_port="$(free_port)"
+    if openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=api.github.com \
+      -addext subjectAltName=DNS:api.github.com \
+      -keyout "$_rs_dir/key.pem" -out "$_rs_dir/cert.pem" 2>/dev/null; then
+      cat "${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}" "$_rs_dir/cert.pem" >"$_rs_dir/bundle.pem" 2>/dev/null || true
+      python3 "$SMOKE_DIR/release-smoke-release-stand-in.py" \
+        "$_rs_dir/cert.pem" "$_rs_dir/key.pem" "$_rs_port" "$_rs_dir/requests.log" \
+        >"$_rs_dir/stand-in.log" 2>&1 &
+      RELEASE_STANDIN_PID=$!
+      RELEASE_STANDIN_ENV=("HTTPS_PROXY=http://127.0.0.1:${_rs_port}" "NO_PROXY=127.0.0.1,localhost,::1" "SSL_CERT_FILE=$_rs_dir/bundle.pem")
+    else
+      echo "warn: could not make the release stand-in certificate; the update check will contact api.github.com" >&2
+    fi
+  fi
+
   # Start the test daemon in the background.
   env TMUX_TMPDIR="${TEST_DATA_DIR}/dw-tmux-scratch" \
     CLAUDE_CONFIG_DIR="$SMOKE_CLAUDE_CONFIG_DIR" \
+    "${RELEASE_STANDIN_ENV[@]}" \
     "$_DW_BIN" --config "$TEST_CONFIG" start --foreground \
     >"$TEST_WORK_DIR/daemon.log" 2>&1 &
   TEST_DAEMON_PID=$!
@@ -363,7 +416,7 @@ YAML
   echo ""
 
   BASE="https://127.0.0.1:${SMOKE_TLS_PORT}"
-  TOK=""   # test daemon starts with no auth token
+  TOK="$SMOKE_SERVER_TOKEN"
   # The test daemon's certificate is self-signed. This script's own curl calls
   # skip verification, but the clients its checks start do not all do so (a
   # curl without -k, node's fetch): without this they never reach the daemon.
@@ -458,6 +511,7 @@ cleanup_all() {
         qcfg)            QCK="${id%%=*}"; QCV="${id#*=}"; curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" -d "{\"$QCK\": $QCV}" "$BASE/api/config" >/dev/null 2>&1 && echo "  restored $QCK to $QCV" || echo "  (already gone) qcfg $id" ;;
         qalert)          curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"id\":\"$id\"}" "$BASE/api/alerts" >/dev/null 2>&1 && echo "  marked alert $id read" || echo "  (already gone) alert $id" ;;
         # Cancel first (a draft refuses it, which is fine), then delete.
+        template)        curl "${curl_args[@]}" -X DELETE "$BASE/api/templates/$id" >/dev/null 2>&1 && echo "  removed template $id" || echo "  (already gone) template $id" ;;
         automation)      curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d '{"cancel_in_flight":true}' "$BASE/api/automations/$id/cancel" >/dev/null 2>&1; curl "${curl_args[@]}" -X DELETE "$BASE/api/automations/$id" >/dev/null 2>&1 && echo "  removed automation $id" || echo "  (already gone) automation $id" ;;
         device)          curl "${curl_args[@]}" -X DELETE "$BASE/api/devices/$id" >/dev/null 2>&1 && echo "  removed device $id" || echo "  (already gone) device $id" ;;
         *)               echo "  (unknown kind) $kind $id" ;;
@@ -573,7 +627,13 @@ ok() { [[ "$SECTION_SKIP" == "1" ]] && return 0; echo "  PASS  $*"; PASS=$((PASS
 ko() { [[ "$SECTION_SKIP" == "1" ]] && return 0; echo "  FAIL  $*"; FAIL=$((FAIL+1)); }
 skip() { [[ "$SECTION_SKIP" == "1" ]] && return 0; echo "  SKIP  $*"; SKIP=$((SKIP+1)); }
 
-curl_args=(-sk --max-time 30)
+# Every request carries only the credential it means to use. curl_args sends the
+# admin token. curl_bare sends none: use it for a request that has its own
+# credential (a peer token, a nonce) or deliberately has none. The daemon reads
+# the first Authorization header, so adding a second one to curl_args runs the
+# request as admin.
+curl_bare=(-sk --max-time 30)
+curl_args=("${curl_bare[@]}")
 if [[ -n "$TOK" ]]; then curl_args+=(-H "Authorization: Bearer $TOK"); fi
 VER=""  # set in section 1 after health check; used in progress JSON
 
@@ -1186,7 +1246,11 @@ elif [[ -z "$SMOKE_PROF" || -z "$SMOKE_CLUSTER" ]]; then
   skip "F10 lifecycle requires §7d fixtures; not present"
 else
   ok "GET /api/agents returns canonical {agents:[]} shape"
-  AUDIT_BEFORE=$(wc -l "$HOME/.datawatch/auth/audit.jsonl" 2>/dev/null | awk '{print $1}' || echo 0)
+  # The auth audit log is in the daemon's data dir: this run's own for the
+  # smoke daemon.
+  AUTH_AUDIT="$HOME/.datawatch/auth/audit.jsonl"
+  [[ "$EXTERNAL_DAEMON" -eq 0 ]] && AUTH_AUDIT="$TEST_DATA_DIR/auth/audit.jsonl"
+  AUDIT_BEFORE=$(wc -l "$AUTH_AUDIT" 2>/dev/null | awk '{print $1}' || echo 0)
   SP_BODY=$(printf '{"project_profile":"%s","cluster_profile":"%s","task":"smoke F10 probe","branch":"main"}' "$SMOKE_PROF" "$SMOKE_CLUSTER")
   SP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "$SP_BODY" "$BASE/api/agents" 2>/dev/null)
   AGT_ID=$(echo "$SP" | python3 -c "
@@ -1211,7 +1275,7 @@ assert hit, 'agent $AGT_ID missing from list'
     # Audit invariant — at least one new line should appear in the
     # auth audit (mint or mint-fail). Operator-asked: no token leaks.
     sleep 1
-    AUDIT_AFTER=$(wc -l "$HOME/.datawatch/auth/audit.jsonl" 2>/dev/null | awk '{print $1}' || echo 0)
+    AUDIT_AFTER=$(wc -l "$AUTH_AUDIT" 2>/dev/null | awk '{print $1}' || echo 0)
     if [[ "$AUDIT_AFTER" -gt "$AUDIT_BEFORE" ]]; then
       ok "auth audit grew on spawn (BL113 broker recorded mint or mint-fail)"
     else
@@ -1816,7 +1880,7 @@ H "7aa. v6.0 BL220 — comm commands analytics + detection via test/message"
 AN_MSG=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
   -d '{"text":"analytics"}' "$BASE/api/test/message")
 if echo "$AN_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert isinstance(d.get("responses",[]),list) and len(d["responses"])>0' 2>/dev/null; then
-  if echo "$AN_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback" not in d["responses"][0].lower()' 2>/dev/null; then
+  if echo "$AN_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback not configured" not in d["responses"][0].lower()' 2>/dev/null; then
     ok "comm analytics command: dispatched and responded"
   else
     skip "comm analytics: loopback unavailable in this env (command wired correctly)"
@@ -1828,7 +1892,7 @@ fi
 DET_MSG=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
   -d '{"text":"detection"}' "$BASE/api/test/message")
 if echo "$DET_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert isinstance(d.get("responses",[]),list) and len(d["responses"])>0' 2>/dev/null; then
-  if echo "$DET_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback" not in d["responses"][0].lower()' 2>/dev/null; then
+  if echo "$DET_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback not configured" not in d["responses"][0].lower()' 2>/dev/null; then
     ok "comm detection command: dispatched and responded"
   else
     skip "comm detection: loopback unavailable in this env (command wired correctly)"
@@ -2049,7 +2113,7 @@ else
 fi
 
 if [[ -n "$PEER_TOK" ]]; then
-  PUSH=$(curl "${curl_args[@]}" -X POST \
+  PUSH=$(curl "${curl_bare[@]}" -X POST \
     -H "Authorization: Bearer $PEER_TOK" -H "Content-Type: application/json" \
     -d "{\"shape\":\"A\",\"peer_name\":\"$PEER_NAME\",\"snapshot\":{\"v\":2,\"envelopes\":[{\"id\":\"smoke-env\",\"kind\":\"Backend\",\"name\":\"smoke\"}]}}" \
     "$BASE/api/observer/peers/$PEER_NAME/stats")
@@ -2134,8 +2198,12 @@ O_ENABLED=$(curl "${curl_args[@]}" "$BASE/api/orchestrator/config" 2>/dev/null |
 if [[ "$O_ENABLED" != "yes" ]]; then
   skip "orchestrator disabled; skipping graph CRUD"
 else
+  G_PRD=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d '{"spec":"smoke orchestrator graph member","project_dir":"/tmp"}' "$BASE/api/autonomous/prds" \
+    | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
+  [[ -n "$G_PRD" ]] && add_cleanup prd "$G_PRD"
   G=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
-    -d '{"name":"smoke-graph","prds":[]}' "$BASE/api/orchestrator/graphs")
+    -d "{\"title\":\"smoke-graph\",\"project_dir\":\"/tmp\",\"prd_ids\":[\"$G_PRD\"]}" "$BASE/api/orchestrator/graphs")
   GID=$(echo "$G" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
   if [[ -n "$GID" ]]; then
     add_cleanup graph "$GID"
@@ -2408,7 +2476,7 @@ H "18. v6.12.1 — Automata flow (PRD CRUD + execute path)"
 # verifies the PRD lifecycle endpoints (create/read/list/delete) still
 # resolve and return the right shapes — the surface that broke silently
 # before BL266 work surfaced state issues. Pure REST; no LLM call.
-SMOKE_PRD_BODY='{"name":"smoke-automata-lifecycle","title":"smoke-automata","goal":"smoke check","stories":[{"title":"S1","tasks":[{"title":"T1"}]}]}'
+SMOKE_PRD_BODY='{"spec":"smoke check","project_dir":"/tmp","name":"smoke-automata-lifecycle","title":"smoke-automata","goal":"smoke check","stories":[{"title":"S1","tasks":[{"title":"T1"}]}]}'
 PRD_RESP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "$SMOKE_PRD_BODY" "$BASE/api/autonomous/prds" 2>/dev/null)
 PRD_SID=$(echo "$PRD_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
 if [[ -z "$PRD_SID" ]]; then
@@ -2468,6 +2536,17 @@ fi
 # (operator-flagged 2026-05-09: per-sprint rules audit was missed for
 # the LLM toggle, migration status, and compute-node-models endpoints).
 H "19. v7.0.0-alpha.16 #247 — LLM enable/disable toggle round-trip"
+# For the smoke daemon only: an LLM entry to toggle (registered, never called);
+# removed after this section.
+SMOKE_LLM_FIXTURE=""
+if [[ "$EXTERNAL_DAEMON" -eq 0 && "$SECTION_SKIP" != "1" ]]; then
+  if curl "${curl_args[@]}" -X POST -H 'Content-Type: application/json' \
+    -d '{"name":"ollama-default","kind":"ollama","models":[{"model":"smoke-model"}]}' "$BASE/api/llms" \
+    | python3 -c 'import json,sys;assert json.load(sys.stdin).get("ok")==True' 2>/dev/null; then
+    SMOKE_LLM_FIXTURE="ollama-default"
+    add_cleanup llm "$SMOKE_LLM_FIXTURE"
+  fi
+fi
 LLM_TOGGLE_TARGET=$(curl "${curl_args[@]}" "$BASE/api/llms" 2>/dev/null | python3 -c '
 import json, sys
 try:
@@ -2499,6 +2578,9 @@ if [[ -n "$LLM_TOGGLE_TARGET" ]]; then
 else
   skip "no LLM target available for toggle test"
 fi
+if [[ -n "$SMOKE_LLM_FIXTURE" ]]; then
+  curl "${curl_args[@]}" -X DELETE "$BASE/api/llms/$SMOKE_LLM_FIXTURE" >/dev/null 2>&1 || true
+fi
 
 H "20. v7.0.0-alpha.15 #229 — migration status surface"
 MS=$(curl "${curl_args[@]}" "$BASE/api/migration/status" 2>/dev/null)
@@ -2510,6 +2592,43 @@ else
 fi
 
 H "21. v7.0.0-alpha.18 #242 — compute-node models probe (kind-aware dropdown source)"
+# For the smoke daemon only: node local-ollama, answered by a loopback stand-in
+# that serves Ollama's GET /api/tags. Sections 26 and 28 read the same node; it
+# is removed after 28.
+SMOKE_NODE_FIXTURE=""
+SMOKE_OLLAMA_PID=""
+if [[ "$EXTERNAL_DAEMON" -eq 0 && "$SECTION_SKIP" != "1" ]]; then
+  _ol_port="$(free_port)"
+  python3 -c '
+import http.server, json, os, sys, threading, time
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def answer(self, send_body):
+        found = self.path == "/api/tags"
+        data = json.dumps({"models": [{"name": "smoke-model"}]} if found else {}).encode()
+        self.send_response(200 if found else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if send_body: self.wfile.write(data)
+    def do_GET(self): self.answer(True)
+    def do_HEAD(self): self.answer(False)
+def end_with_parent(parent):
+    while os.getppid() == parent: time.sleep(2)
+    os._exit(0)
+threading.Thread(target=end_with_parent, args=(os.getppid(),), daemon=True).start()
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+' "$_ol_port" >/dev/null 2>&1 &
+  SMOKE_OLLAMA_PID=$!
+  for _i in $(seq 1 50); do curl -s --max-time 1 "http://127.0.0.1:${_ol_port}/api/tags" >/dev/null 2>&1 && break; sleep 0.1; done
+  if curl "${curl_args[@]}" -X POST -H 'Content-Type: application/json' \
+    -d "{\"name\":\"local-ollama\",\"kind\":\"ollama\",\"address\":\"http://127.0.0.1:${_ol_port}\"}" \
+    "$BASE/api/compute/nodes?probe=skip" \
+    | python3 -c 'import json,sys;assert json.load(sys.stdin).get("ok")==True' 2>/dev/null; then
+    SMOKE_NODE_FIXTURE="local-ollama"
+    add_cleanup compute-node "$SMOKE_NODE_FIXTURE"
+  fi
+fi
 NODE_TARGET=$(curl "${curl_args[@]}" "$BASE/api/compute/nodes" 2>/dev/null | python3 -c '
 import json, sys
 try:
@@ -2702,6 +2821,13 @@ except Exception:
   esac
 else
   skip "no Compute Nodes registered — skipping observer_peer schema check"
+fi
+
+if [[ -n "${SMOKE_NODE_FIXTURE:-}" ]]; then
+  curl "${curl_args[@]}" -X DELETE "$BASE/api/compute/nodes/$SMOKE_NODE_FIXTURE" >/dev/null 2>&1 || true
+fi
+if [[ -n "${SMOKE_OLLAMA_PID:-}" ]]; then
+  kill "$SMOKE_OLLAMA_PID" 2>/dev/null || true
 fi
 
 # ---------------------------------------------------------------------------
@@ -2915,7 +3041,7 @@ if echo "$SM37E_LLM" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert
   add_cleanup llm "smoke-llm-del409"
   # Start a shell session and bind it to the LLM, then force it running.
   SM37E_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
-    -d '{"task":"smoke del409","project_dir":"/tmp","llm":"shell"}' 2>/dev/null || echo "{}")
+    -d '{"task":"smoke del409","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
   SM37E_SID=$(echo "$SM37E_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
   if [[ -n "$SM37E_SID" ]]; then
     add_cleanup sess "$SM37E_SID"
@@ -2950,7 +3076,7 @@ if echo "$SM37F_A" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d
   add_cleanup llm "smoke-llm-reassign-a"
   add_cleanup llm "smoke-llm-reassign-b"
   SM37F_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
-    -d '{"task":"smoke reassign","project_dir":"/tmp","llm":"shell"}' 2>/dev/null || echo "{}")
+    -d '{"task":"smoke reassign","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
   SM37F_SID=$(echo "$SM37F_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
   if [[ -n "$SM37F_SID" ]]; then
     add_cleanup sess "$SM37F_SID"
@@ -2983,7 +3109,7 @@ SM37G=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/llms" -H 'Content-Type: app
 if echo "$SM37G" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.get("ok")==True' 2>/dev/null; then
   add_cleanup llm "smoke-llm-forcedel"
   SM37G_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
-    -d '{"task":"smoke forcedel","project_dir":"/tmp","llm":"shell"}' 2>/dev/null || echo "{}")
+    -d '{"task":"smoke forcedel","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
   SM37G_SID=$(echo "$SM37G_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
   if [[ -n "$SM37G_SID" ]]; then
     add_cleanup sess "$SM37G_SID"
@@ -3011,6 +3137,23 @@ fi
 # BL303 S4 T27 — /dashboard API smoke tests
 # Tests that the APIs consumed by the dashboard are reachable.
 H "BL303 S4 — Dashboard API smoke"
+# For the smoke daemon only: a throwaway shell session for the two per-session
+# reads (here and in 54), unless the caller named one. Ended after 54.
+SMOKE_SESS_FIXTURE=""
+if [[ -z "${SMOKE_SESS_ID:-}" && "$EXTERNAL_DAEMON" -eq 0 ]] && \
+   [[ -z "$SMOKE_ONLY" || ",${SMOKE_ONLY}," == *",BL303,"* || ",${SMOKE_ONLY}," == *",54,"* ]]; then
+  SMOKE_SESS_FIXTURE=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"task\":\"sleep 600\",\"project_dir\":\"/tmp\",\"backend\":\"shell\",\"name\":\"smoke-status-$RUN_ID\"}" \
+    "$BASE/api/sessions/start" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
+  if [[ -n "$SMOKE_SESS_FIXTURE" ]]; then
+    add_cleanup sess "$SMOKE_SESS_FIXTURE"
+    SMOKE_SESS_ID="$SMOKE_SESS_FIXTURE"
+    # 54 reads an idle session: let the shell's start-up output settle, then
+    # read its status once so no output is left unread.
+    sleep 5
+    curl "${curl_args[@]}" --max-time 45 -o /dev/null "$BASE/api/sessions/$SMOKE_SESS_FIXTURE/current-status" 2>/dev/null || true
+  fi
+fi
 
 # S4.1: GET /api/autonomous/prds (sprint pipeline data)
 SM_DASH_PRDS=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" "$BASE/api/autonomous/prds" 2>/dev/null || echo "000")
@@ -3113,9 +3256,9 @@ fi
 H "39. Session templates CRUD"
 TPL_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
   -d '{"name":"smoke-template","spec":"smoke test template","backend":"claude-code","effort":"low"}' \
-  "$BASE/api/templates" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("id",""))' 2>/dev/null || echo "")
+  "$BASE/api/templates" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("name","") if d.get("status")=="ok" else "")' 2>/dev/null || echo "")
 if [[ -z "$TPL_ID" ]]; then
-  skip "session template create returned no id — templates may not be enabled"
+  skip "session template create did not answer ok — templates may not be enabled"
 else
   add_cleanup template "$TPL_ID"
   TPLG=$(curl "${curl_args[@]}" "$BASE/api/templates/$TPL_ID" || true)
@@ -3357,6 +3500,8 @@ fi
 H "53. File service upload + delete (image attachment v8.19.0)"
 SMOKE_IMG_NAME="smoke_img_$(date +%s).jpg"
 SMOKE_IMG_PATH="$HOME/$SMOKE_IMG_NAME"
+# The smoke daemon's file service root is <data_dir>/files.
+[[ "$EXTERNAL_DAEMON" -eq 0 ]] && SMOKE_IMG_PATH="$TEST_DATA_DIR/files/$SMOKE_IMG_NAME"
 # Upload a minimal JPEG header via multipart POST /api/files.
 UPLOAD_RES=$(curl "${curl_args[@]}" -w "\n__HTTP_%{http_code}__" \
   -F "file=@/dev/null;filename=$SMOKE_IMG_NAME;type=image/jpeg" \
@@ -3409,6 +3554,12 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+if [[ -n "$SMOKE_SESS_FIXTURE" ]]; then
+  curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"id\":\"$SMOKE_SESS_FIXTURE\"}" "$BASE/api/sessions/kill" >/dev/null 2>&1 || true
+  SMOKE_SESS_ID=""
+fi
+
 H "55. Web search config round-trip (v8.22.0)"
 WS_CFG=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" "${BASE}/api/web_search/stats" 2>/dev/null || echo "000")
 case "$WS_CFG" in
@@ -3430,7 +3581,14 @@ fi
 # ---------------------------------------------------------------------------
 H "56. PRD task reset endpoint (v8.23.0)"
 # Find the smoke PRD created earlier in this run (if any) to test reset_task.
-# If SMOKE_PRD_ID is set by a prior section, use it; otherwise skip gracefully.
+# If SMOKE_PRD_ID is set by a prior section, use it. On the smoke daemon, make a
+# draft when none is set; otherwise skip gracefully.
+if [[ -z "${SMOKE_PRD_ID:-}" && "$EXTERNAL_DAEMON" -eq 0 && "$SECTION_SKIP" != "1" ]]; then
+  SMOKE_PRD_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d '{"spec":"smoke reset_task check","project_dir":"/tmp"}' "$BASE/api/autonomous/prds" \
+    | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
+  [[ -n "$SMOKE_PRD_ID" ]] && add_cleanup prd "$SMOKE_PRD_ID"
+fi
 if [[ -n "${SMOKE_PRD_ID:-}" ]]; then
   # Find a failed task in the smoke PRD; try a known bad task or skip.
   RT_STATUS=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" \
@@ -3540,7 +3698,7 @@ else
     -d "{\"name\":\"$FP2_NAME\",\"url\":\"http://127.0.0.1:1\",\"token\":\"smoke-self-token-$$\",\"enabled\":true}" 2>/dev/null || echo "")
   if [[ -n "$FP2_CREATE" ]]; then
     add_cleanup fedpeer "$FP2_NAME"
-    SELF_CODE=$(curl "${curl_args[@]}" -s -o /tmp/smoke-self-resp.$$ -w '%{http_code}' \
+    SELF_CODE=$(curl "${curl_bare[@]}" -s -o /tmp/smoke-self-resp.$$ -w '%{http_code}' \
       -H "Authorization: Bearer smoke-self-token-$$" \
       "$BASE/api/federation/peers/self" 2>/dev/null || echo "000")
     SELF_BODY=$(cat /tmp/smoke-self-resp.$$ 2>/dev/null); rm -f /tmp/smoke-self-resp.$$
@@ -3549,7 +3707,7 @@ else
     else
       ko "S60 — GET /api/federation/peers/self returned $SELF_CODE: ${SELF_BODY:0:200}"
     fi
-    SESS_CODE=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' \
+    SESS_CODE=$(curl "${curl_bare[@]}" -s -o /dev/null -w '%{http_code}' \
       -H "Authorization: Bearer smoke-self-token-$$" \
       "$BASE/api/sessions" 2>/dev/null || echo "000")
     if [[ "$SESS_CODE" == "403" ]]; then
@@ -3565,14 +3723,14 @@ fi
 H "61. SEC-006 — bearer token no longer accepted via ?token= in the URL (v8.39.23)"
 # A no-Authorization-header POST to /api/auth/nonce is caught at two
 # different layers depending on whether an admin token is configured:
-#   - empty server.token (this sandbox's default) -- fedAuthMiddleware's
+#   - empty server.token (an external daemon without one) -- fedAuthMiddleware's
 #     empty-token bypass lets the request through with no identity, so
 #     handleAuthNonce itself sees no caller-token context value and 400s.
-#   - a real server.token set -- fedAuthMiddleware rejects the request
+#   - a server.token set (this script's own daemon) -- fedAuthMiddleware rejects the request
 #     for lacking ANY valid credential before handleAuthNonce ever runs,
 #     so the caller gets 401, not 400. (Confirmed live against a real
 #     authenticated sandbox -- the 400 path never fires there.)
-NONCE_NOAUTH_CODE=$(curl "${curl_args[@]}" -s -o /tmp/smoke-nonce-resp.$$ -w '%{http_code}' -X POST "$BASE/api/auth/nonce" 2>/dev/null || echo "000")
+NONCE_NOAUTH_CODE=$(curl "${curl_bare[@]}" -s -o /tmp/smoke-nonce-resp.$$ -w '%{http_code}' -X POST "$BASE/api/auth/nonce" 2>/dev/null || echo "000")
 NONCE_NOAUTH_BODY=$(cat /tmp/smoke-nonce-resp.$$ 2>/dev/null); rm -f /tmp/smoke-nonce-resp.$$
 if [[ -z "$TOK" ]]; then
   if [[ "$NONCE_NOAUTH_CODE" == "400" ]]; then
@@ -3588,33 +3746,33 @@ else
     ko "S61 — POST /api/auth/nonce with no auth returned $NONCE_NOAUTH_CODE, expected 401: ${NONCE_NOAUTH_BODY:0:200}"
   fi
 
-  OLD_STYLE_CODE=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/sessions?token=$TOK" 2>/dev/null || echo "000")
+  OLD_STYLE_CODE=$(curl "${curl_bare[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/sessions?token=$TOK" 2>/dev/null || echo "000")
   if [[ "$OLD_STYLE_CODE" == "401" ]]; then
     ok "S61 — ?token=<admin-token> in the URL is rejected (401) with no Authorization header"
   else
     ko "S61 — ?token=<admin-token> in the URL returned $OLD_STYLE_CODE, expected 401 (SEC-006 removed this fallback)"
   fi
 
-  NONCE_MINT=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/auth/nonce" -H "Authorization: Bearer $TOK" 2>/dev/null || echo "")
+  NONCE_MINT=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/auth/nonce" 2>/dev/null || echo "")
   NONCE_VAL=$(echo "$NONCE_MINT" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("nonce",""))' 2>/dev/null || echo "")
   if [[ -n "$NONCE_VAL" ]]; then
     ok "S61 — POST /api/auth/nonce (authenticated) mints a nonce"
-    DL_CODE1=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/files/download?nonce=$NONCE_VAL" 2>/dev/null || echo "000")
+    DL_CODE1=$(curl "${curl_bare[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/files/download?nonce=$NONCE_VAL" 2>/dev/null || echo "000")
     if [[ "$DL_CODE1" == "400" ]]; then
       ok "S61 — ?nonce= on /api/files/download authenticates (400 'path required', not 401)"
     else
       ko "S61 — /api/files/download?nonce=... returned $DL_CODE1, expected 400 (authenticated, missing path)"
     fi
-    DL_CODE2=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/files/download?nonce=$NONCE_VAL" 2>/dev/null || echo "000")
+    DL_CODE2=$(curl "${curl_bare[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/files/download?nonce=$NONCE_VAL" 2>/dev/null || echo "000")
     if [[ "$DL_CODE2" == "401" ]]; then
       ok "S61 — reusing the same nonce a second time is rejected (401 — single-use)"
     else
       ko "S61 — reusing the nonce returned $DL_CODE2, expected 401 (nonce must be single-use)"
     fi
-    NONCE_OTHER_ROUTE=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/auth/nonce" -H "Authorization: Bearer $TOK" 2>/dev/null || echo "")
+    NONCE_OTHER_ROUTE=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/auth/nonce" 2>/dev/null || echo "")
     NONCE_VAL2=$(echo "$NONCE_OTHER_ROUTE" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("nonce",""))' 2>/dev/null || echo "")
     if [[ -n "$NONCE_VAL2" ]]; then
-      OTHER_ROUTE_CODE=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/sessions?nonce=$NONCE_VAL2" 2>/dev/null || echo "000")
+      OTHER_ROUTE_CODE=$(curl "${curl_bare[@]}" -s -o /dev/null -w '%{http_code}' "$BASE/api/sessions?nonce=$NONCE_VAL2" 2>/dev/null || echo "000")
       if [[ "$OTHER_ROUTE_CODE" == "401" ]]; then
         ok "S61 — a valid nonce is rejected on a route NOT in the nonce-aware allow-list (/api/sessions)"
       else
@@ -3761,7 +3919,7 @@ else
       -d "{\"name\":\"$FP3_NAME\",\"url\":\"http://127.0.0.1:1\",\"token\":\"$FP3_TOKEN\",\"enabled\":true,\"capabilities\":[\"$CG_NAME\"]}" 2>/dev/null || echo "")
     if [[ -n "$FP3_CREATE" ]]; then
       add_cleanup fedpeer "$FP3_NAME"
-      ALERTS_CODE=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' \
+      ALERTS_CODE=$(curl "${curl_bare[@]}" -s -o /dev/null -w '%{http_code}' \
         -H "Authorization: Bearer $FP3_TOKEN" \
         "$BASE/api/alerts" 2>/dev/null || echo "000")
       if [[ "$ALERTS_CODE" == "200" ]]; then
@@ -3769,7 +3927,7 @@ else
       else
         ko "S65 — in-grant GET /api/alerts returned $ALERTS_CODE, expected 200"
       fi
-      SESS_CODE3=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' \
+      SESS_CODE3=$(curl "${curl_bare[@]}" -s -o /dev/null -w '%{http_code}' \
         -H "Authorization: Bearer $FP3_TOKEN" \
         "$BASE/api/sessions" 2>/dev/null || echo "000")
       if [[ "$SESS_CODE3" == "403" ]]; then
@@ -3790,7 +3948,6 @@ if [[ -z "$TOK" ]]; then
   skip "S66 — sandbox admin token is empty"
 else
   AL_CODE=$(curl "${curl_args[@]}" -s -o /dev/null -w '%{http_code}' \
-    -H "Authorization: Bearer $TOK" \
     "$BASE/api/audit/access?limit=1" 2>/dev/null || echo "000")
   if [[ "$AL_CODE" == "200" ]]; then
     ok "S66 — GET /api/audit/access returns 200"
@@ -3799,12 +3956,11 @@ else
   fi
 
   BAD_TOKEN="smoke-bad-token-$$"
-  curl "${curl_args[@]}" -s -o /dev/null \
+  curl "${curl_bare[@]}" -s -o /dev/null \
     -H "Authorization: Bearer $BAD_TOKEN" \
     "$BASE/api/sessions" 2>/dev/null || true
   sleep 0.3
   AL_ENTRIES=$(curl "${curl_args[@]}" -s \
-    -H "Authorization: Bearer $TOK" \
     "$BASE/api/audit/access?action=auth_failure&limit=5" 2>/dev/null || echo "")
   if echo "$AL_ENTRIES" | grep -q '"action":"auth_failure"'; then
     ok "S66 — a bad-token request is recorded as an auth_failure entry"
@@ -3823,7 +3979,7 @@ H "67. BL403 Phase 1 — plugin discovery surfaces manifest v3 kind/connection/l
 if [[ "$EXTERNAL_DAEMON" == "1" ]]; then
   skip "S67 — external-daemon mode (DW_BASE): this script doesn't control the target daemon's plugins.dir, so the hello-automation/demo-service fixtures this check depends on may not be loaded there"
 else
-AUTO_JSON=$(curl "${curl_args[@]}" -H "Authorization: Bearer $TOK" "$BASE/api/plugins/hello-automation" 2>/dev/null || echo "")
+AUTO_JSON=$(curl "${curl_args[@]}" "$BASE/api/plugins/hello-automation" 2>/dev/null || echo "")
 if echo "$AUTO_JSON" | grep -q '"name":"hello-automation"'; then
   ok "S67 — automation-kind example plugin discovered"
 else
@@ -3835,7 +3991,7 @@ else
   ok "S67 — hello-automation has no kind (v2.1 default: automation), unchanged behavior"
 fi
 
-SVC_JSON=$(curl "${curl_args[@]}" -H "Authorization: Bearer $TOK" "$BASE/api/plugins/demo-service" 2>/dev/null || echo "")
+SVC_JSON=$(curl "${curl_args[@]}" "$BASE/api/plugins/demo-service" 2>/dev/null || echo "")
 if echo "$SVC_JSON" | grep -q '"kind":"service"'; then
   ok "S67 — demo-service example plugin discovered as kind: service"
 else
@@ -3858,12 +4014,12 @@ H "68. BL403 Phase 2 — managed service-plugin lifecycle (start/health/stop) en
 if [[ "$EXTERNAL_DAEMON" == "1" ]]; then
   skip "S68 — external-daemon mode (DW_BASE): see S67's identical reason"
 else
-curl "${curl_args[@]}" -X POST -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
   -d '{"managed":true}' "$BASE/api/plugins/demo-service/enable" >/dev/null 2>&1
 
 _svc_state=""
 for _i in $(seq 1 20); do
-  SVC_JSON=$(curl "${curl_args[@]}" -H "Authorization: Bearer $TOK" "$BASE/api/plugins/demo-service" 2>/dev/null || echo "")
+  SVC_JSON=$(curl "${curl_args[@]}" "$BASE/api/plugins/demo-service" 2>/dev/null || echo "")
   _svc_state=$(echo "$SVC_JSON" | python3 -c 'import json,sys
 try:
     print(json.load(sys.stdin).get("service",{}).get("state",""))
@@ -3896,7 +4052,7 @@ else
   ko "S68 — demo-service's real /healthz returned $HEALTHZ_CODE, expected 200"
 fi
 
-curl "${curl_args[@]}" -X POST -H "Authorization: Bearer $TOK" "$BASE/api/plugins/demo-service/disable" >/dev/null 2>&1
+curl "${curl_args[@]}" -X POST "$BASE/api/plugins/demo-service/disable" >/dev/null 2>&1
 _stopped=0
 for _i in $(seq 1 20); do
   if [[ -n "$DEMO_PID" ]] && [[ "$DEMO_PID" -gt 0 ]] && ! kill -0 "$DEMO_PID" 2>/dev/null; then
@@ -3911,8 +4067,8 @@ else
   ko "S68 — demo-service's PID ($DEMO_PID) is still alive after disable"
 fi
 
-AUDIT_START=$(curl "${curl_args[@]}" -H "Authorization: Bearer $TOK" "$BASE/api/audit?action=plugin_service_start&limit=10" 2>/dev/null || echo "")
-AUDIT_STOP=$(curl "${curl_args[@]}" -H "Authorization: Bearer $TOK" "$BASE/api/audit?action=plugin_service_stop&limit=10" 2>/dev/null || echo "")
+AUDIT_START=$(curl "${curl_args[@]}" "$BASE/api/audit?action=plugin_service_start&limit=10" 2>/dev/null || echo "")
+AUDIT_STOP=$(curl "${curl_args[@]}" "$BASE/api/audit?action=plugin_service_stop&limit=10" 2>/dev/null || echo "")
 if echo "$AUDIT_START" | grep -q '"demo-service"'; then
   ok "S68 — plugin_service_start audit entry recorded for demo-service"
 else
@@ -4235,7 +4391,11 @@ task = (
     "if [ -n \"$T\" ] && [ -n \"$S\" ] && [ -n \"$B\" ]; then "
     "curl -sS -m 10 -X POST \"$B/api/sessions/$S/result\" "
     '-H "Authorization: Bearer $T" -H "Content-Type: application/json" '
-    "-d '__PAYLOAD__' >/dev/null 2>&1; fi; exit 0"
+    "-d '__PAYLOAD__' >/dev/null 2>&1; fi; "
+    # Stay running until the cross-session post below has been made: this
+    # session's scoped token stops working when it exits. Ends by itself
+    # after 5 minutes.
+    "i=0; while [ ! -e __SCRATCH__/release_A ] && [ $i -lt 300 ]; do sleep 1; i=$((i+1)); done; exit 0"
 ).replace("__SCRATCH__", scratch).replace("__PAYLOAD__", payload)
 print(json.dumps({"type": "spawn", "subprocess": True, "schedule_name": name,
                   "name": name, "project_dir": "/tmp", "run_at": "now",
@@ -4305,6 +4465,7 @@ assert d[-1].get('session_id')" 2>/dev/null; then
       else
         ko "cross-session post expected 403, got HTTP $SRP_CODE"
       fi
+      : >"$SRP_SCRATCH/release_A"
     else
       skip "cross-session 403 gate (smoke script and daemon don't share a filesystem)"
     fi
@@ -4313,7 +4474,7 @@ assert d[-1].get('session_id')" 2>/dev/null; then
   fi
   # Best-effort teardown of the two spawned sessions.
   for _f in sid_A sid_B; do
-    [[ -s "$SRP_SCRATCH/$_f" ]] && curl -s -X POST -H "Content-Type: application/json" \
+    [[ -s "$SRP_SCRATCH/$_f" ]] && curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
       -d "{\"id\":\"$(cat \"$SRP_SCRATCH/$_f\" 2>/dev/null)\"}" "$BASE/api/sessions/kill" >/dev/null 2>&1 || true
   done
   rm -rf "$SRP_SCRATCH" 2>/dev/null || true
@@ -4847,7 +5008,7 @@ assert sorted(f["fork_members"]) == sorted(j["join_members"]) == ["aaaa0002", "a
   else
     AU_PRD_G=$(au_new_prd graph); [[ -n "$AU_PRD_G" ]] && add_cleanup prd "$AU_PRD_G"
     AU_GR=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
-      -d "{\"name\":\"smoke-import-$AU_TAG\",\"prds\":[\"$AU_PRD_G\"]}" "$BASE/api/orchestrator/graphs" 2>/dev/null || true)
+      -d "{\"title\":\"smoke-import-$AU_TAG\",\"project_dir\":\"/tmp\",\"prd_ids\":[\"$AU_PRD_G\"]}" "$BASE/api/orchestrator/graphs" 2>/dev/null || true)
     AU_GRAPH=$(echo "$AU_GR" | au_json 'd.get("id","")')
     if [[ -z "$AU_GRAPH" ]]; then
       skip "Automation import-graph dry run not exercised: the throwaway orchestrator graph could not be created (${AU_GR:0:100})"
@@ -5004,8 +5165,8 @@ H "79a. Shared navigation bar fits phone widths in light and dark"
 # no daemon answers at $BASE): the runner counts an exit-2 story as skipped, so
 # the run ends with 0 passed and 0 failed, which the section records as a skip —
 # never a ko. The probe's required variables are passed in full: TEST_TLS/
-# TEST_TOKEN from $BASE/$TOK (the test daemon starts with no auth token, so
-# TEST_TOKEN is empty and the probe's empty-token default applies), PROBE_OUT_DIR
+# TEST_TOKEN from $BASE/$TOK (this run's test-only token; empty against an
+# external daemon without one), PROBE_OUT_DIR
 # the evidence dir and PROBE_CHROME_PROFILE a throwaway profile under $TMPD, both
 # removed again on every path.
 if [[ "${SECTION_SKIP:-0}" == "1" ]]; then

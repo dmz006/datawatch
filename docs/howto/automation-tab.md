@@ -293,7 +293,9 @@ The held-questions card lists Automata that are held for an operator
 decision. The daemon raises a question when an Automaton sits in one of the
 held states: by default `blocked`, `review_held`, `revision_requested`,
 `awaiting_decision` and `pending_insert` (the pass covers whichever subset
-`autonomous.questions.held_states` names). The card's badge shows the mode
+`autonomous.questions.held_states` names). While operator questions are
+turned off (`autonomous.questions.enabled`, the default) the card only says
+that they are disabled. While they are on, the card's badge shows the mode
 the feature is in:
 
 - **shadow** (the default) records the questions it would have held as *would-be*

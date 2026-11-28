@@ -32,6 +32,8 @@ function load() {
   // The server list is already known, so the picker does not re-render the
   // view when its own request answers; the tests count only sub-tab loads.
   vm.runInContext('state.servers = []', sandbox);
+  // The live connection is up, the state a stored list is reused in.
+  vm.runInContext('state.connected = true', sandbox);
   return { sb: sandbox, calls, els };
 }
 const run = (sb, code) => vm.runInContext(code, sb);
@@ -120,6 +122,32 @@ test('a switch repaints the Automata list from the cached state', async () => {
   sb.switchAutomataTab('automata');
   assert.equal(run(sb, '__paints') - before, 1, 'one repaint, no new load');
 });
+
+// A stored list is only current while the page can hear about changes. With
+// the daemon connection down or the browser offline, a switch asks for the
+// list again, so a failure is shown beside the stored rows.
+for (const [name, cut] of [
+  ['the daemon connection is down', 'state.connected = false'],
+  ['the browser is offline', 'navigator.onLine = false'],
+]) {
+  test(`a tab switch while ${name} does not pass the stored list off as current`, async () => {
+    const { sb, calls, els } = load();
+    run(sb, "_automataState.tab = 'automata'");
+    sb.renderAutonomousView();
+    await flushAsync(30);
+    assert.equal(count(calls, AUTOMATA_LIST), 1);
+    sb.switchAutomataTab('templates');
+    await flushAsync(30);
+
+    run(sb, cut);
+    sb.fetch = url => { calls.push(String(url)); return Promise.reject(new TypeError('Failed to fetch')); };
+    sb.switchAutomataTab('automata');
+    await flushAsync(30);
+    assert.equal(count(calls, AUTOMATA_LIST), 2, 'the list is requested again');
+    assert.match(els.automataPanel.innerHTML, /list-state-failed/, 'the failure is shown');
+    assert.match(els.automataPanel.innerHTML, /list-state-retry/, 'with Retry');
+  });
+}
 
 test('the Automata list loads when no list was fetched yet', async () => {
   const { sb, calls } = load();
