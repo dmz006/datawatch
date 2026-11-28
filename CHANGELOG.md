@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- An Ollama or OpenWebUI message that has no model conversation to receive it is now refused with a reason, and not typed into the session's terminal. This includes Ollama sessions in terminal or log output mode, and input sent from a separate `datawatch mcp` process.
+- Ollama and OpenWebUI sessions keep their conversation after a daemon restart when `ollama.host` or `openwebui.url` is left empty.
+
 ## v9.187.51 — Security: typed chat text stays text; channel component updates; smoke and phone fixes
 
 - Chat text with apostrophes or other punctuation now displays correctly in openwebui and ollama sessions, long replies are shown in full across several lines, and tasks with tabs reach shell scripts unchanged. Control characters are no longer typed into launch lines; project folder paths containing them are not accepted.
