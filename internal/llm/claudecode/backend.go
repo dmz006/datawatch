@@ -442,7 +442,7 @@ func (b *Backend) postFlagsStr() string {
 		flags += " --effort " + shellQuote(b.effort)
 	}
 	if b.sessionName != "" {
-		flags += " --name " + shellQuote(b.sessionName)
+		flags += " --name " + shellQuote(llm.PrintableText(b.sessionName))
 	}
 	if b.chrome != nil {
 		if *b.chrome {

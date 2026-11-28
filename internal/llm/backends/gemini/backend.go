@@ -114,19 +114,21 @@ func extractUsage(stats json.RawMessage) (tokensIn, tokensOut int) {
 // executing arbitrary pane content as shell commands.
 func printLines(tmuxSession, text string) {
 	for _, line := range strings.Split(text, "\n") {
-		escaped := strings.ReplaceAll(line, "'", `'\''`)
 		_ = exec.Command("tmux", "send-keys", "-t", tmuxSession,
-			fmt.Sprintf("printf '%%s\\n' '%s'", escaped), "Enter").Run()
+			"printf '%s\\n' "+llm.ShellQuote(llm.PrintableText(line)), "Enter").Run()
 	}
 }
 
-func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, logFile string) error {
-	displayTask := task
-	if len(displayTask) > 200 {
-		displayTask = displayTask[:197] + "..."
+// taskNoteLine is the typed line that shows the start of the task in the pane.
+func taskNoteLine(task string) string {
+	if len(task) > 200 {
+		task = task[:197] + "..."
 	}
-	_ = exec.CommandContext(ctx, "tmux", "send-keys", "-t", tmuxSession,
-		fmt.Sprintf("echo '[gemini] %s'", strings.ReplaceAll(displayTask, "'", "'\\''")), "Enter").Run()
+	return "echo " + llm.ShellQuote("[gemini] "+llm.PrintableText(strings.ToValidUTF8(task, "")))
+}
+
+func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, logFile string) error {
+	_ = exec.CommandContext(ctx, "tmux", "send-keys", "-t", tmuxSession, taskNoteLine(task), "Enter").Run()
 
 	go func() {
 		cmd := exec.CommandContext(ctx, b.binary, "-p", task, "--output-format", "json")
