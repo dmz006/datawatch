@@ -2999,9 +2999,9 @@ function updateSessionDetailButtons(sessionId) {
   }
   const btnContainer = document.getElementById('actionBtns');
   if (btnContainer) {
-    const restartBtn = `<button class="btn-restart" onclick="restartSession('${escHtml(sessionId)}')" title="${t('btn_restart_session')||'Restart with same task'}">&#8635; ${t('action_restart')||'Restart'}</button>`;
-    const stopBtn = `<button class="btn-stop" onclick="killSession('${escHtml(sessionId)}')" title="${t('btn_stop_session')||'Stop session'}">&#9632; ${t('action_stop')||'Stop'}</button>`;
-    const deleteBtn = `<button class="btn-delete" onclick="deleteSession('${escHtml(sessionId)}')" title="${t('btn_delete_session')||'Delete session'}">&#128465; ${t('action_delete')||'Delete'}</button>`;
+    const restartBtn = `<button class="btn-restart" onclick="restartSession('${escHtml(sessionId)}')" title="${t('btn_restart_session')||'Restart with same task'}">&#8635;<span class="btn-label"> ${escHtml(t('action_restart')||'Restart')}</span></button>`;
+    const stopBtn = `<button class="btn-stop" onclick="killSession('${escHtml(sessionId)}')" title="${t('btn_stop_session')||'Stop session'}">&#9632;<span class="btn-label"> ${escHtml(t('action_stop')||'Stop')}</span></button>`;
+    const deleteBtn = `<button class="btn-delete" onclick="deleteSession('${escHtml(sessionId)}')" title="${t('btn_delete_session')||'Delete session'}">&#128465;<span class="btn-label"> ${escHtml(t('action_delete')||'Delete')}</span></button>`;
     if (isActive) {
       btnContainer.innerHTML = stopBtn;
     } else if (isDone) {

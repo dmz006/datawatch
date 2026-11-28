@@ -8556,10 +8556,8 @@ body:has(.tag-filter-sheet.is-open) .new-session-fab { display: none; }
 .session-detail-icon-btn.is-active { color: var(--text); background: var(--bg2); }
 .session-detail-icon-badge {
   position: absolute;
-  /* Inside the button: on phones the header row clips whatever hangs
-     outside it, which cut the top off the count. */
-  top: 0;
-  right: 0;
+  top: -5px;
+  right: -5px;
   min-width: 16px;
   padding: 0 4px;
   font-size: 10px;
@@ -8573,7 +8571,8 @@ body:has(.tag-filter-sheet.is-open) .new-session-fab { display: none; }
    so the whole row fits even with the longest state text. The row keeps one
    height whether or not they are shown. */
 @media (max-width: 600px) {
-  .session-info-bar .meta { min-height: 24px; }
+  .session-info-bar { padding-left: 10px; padding-right: 10px; }
+  .session-info-bar .meta { min-height: 24px; gap: 4px; }
   .session-detail-header-icons .session-detail-icon-btn {
     min-width: 32px;
     min-height: 24px;
@@ -8587,6 +8586,9 @@ body:has(.tag-filter-sheet.is-open) .new-session-fab { display: none; }
     font-size: 9px;
     line-height: 12px;
     border-radius: 6px;
+    /* Inside the button: this row clips whatever hangs outside it. */
+    top: 0;
+    right: 0;
   }
 }
 .session-detail-popover {
