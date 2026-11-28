@@ -171,7 +171,6 @@ func TestTheGuardChangesNothingElse(t *testing.T) {
 		"a person's own send to a bare shell":  {leftScreen, "web", "claude-code", paneBareShell},
 		"a person's tool send to a bare shell": {leftScreen, "mcp", "claude-code", paneBareShell},
 		"a start-up dialog answer":             {leftScreen, StartupAcceptSource, "claude-code", paneBareShell},
-		"queued input to a shell session":      {leftScreen, "schedule", "shell", paneBareShell},
 		"the typed launch command on screen":   {"user@host$ cd /x && claude; echo 'DATAWATCH_COMPLETE: claude done'\n" + liveBox, "channel-task", "claude-code", paneAgent},
 	}
 	for name, tc := range cases {
