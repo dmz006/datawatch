@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.41 (2026-11-27).** The GitHub CI summary and owasp-zap workflows no longer search all tags to find a release; tested locally, not yet run on GitHub Actions. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.46 (2026-11-27).** datawatch can now save requests addressed to a role and, when a server token is set, deliver them to supported sessions and remind them; with `acceptance.mode: report`, a request reads done only when its done-when list does (see the changelog for what is not covered).
 
 Recent changes, newest first:
 

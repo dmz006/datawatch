@@ -30,6 +30,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/acceptance"
 	"github.com/dmz006/datawatch/internal/acme"
 	"github.com/dmz006/datawatch/internal/agents"
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -209,7 +210,7 @@ type mcpBridgeAPI interface {
 var startTime = time.Now()
 
 // Version is set at build time. The server package uses this for /api/health and /api/info.
-var Version = "9.187.41"
+var Version = "9.187.46"
 
 // broadcastSessionsAsync pushes the session-list change to every client
 // without blocking the caller. The default-view sessions are selected with
@@ -280,6 +281,7 @@ type Server struct {
 	schedStore         *session.ScheduleStore
 	exitHookStore      *session.ExitHookStore      // BL356
 	queueStore         *session.QueueStore         // BL357
+	requests           delivery.RequestService     // delivery job 4; nil until wired
 	discussionSubStore *session.DiscussionSubStore // BL358
 	resultStore        *session.ResultStore        // BL360
 	// scheduleResultStore — per-schedule structured result history backing
@@ -407,10 +409,14 @@ type Server struct {
 	capacityWatchdogThreshold time.Duration
 	// usageBackoff is the per-backend usage back-off registry (BL428 Phase 4).
 	usageBackoff *autonomous.Backoff
+	// acceptance keeps the "done when" lists (see acceptance.go); nil = not wired.
+	acceptance       *acceptance.Service
+	acceptanceSecure bool
 	// pauseStore is the operator pause service (see pause.go); nil = not wired.
 	pauseStore *pause.Store
 	// delivery is the delivery check (see delivery.go); nil = not wired. The
-	// daemon wires it after the web server is serving, so deliveryMu guards it.
+	// daemon wires it after the web server is serving, so deliveryMu guards it,
+	// and requests too.
 	deliveryMu sync.RWMutex
 	delivery   delivery.Service
 	// backoffReserve is the review-reserve gate (nil = not wired); the usage
@@ -1435,7 +1441,16 @@ func (s *Server) handleOpenWebUIModels(w http.ResponseWriter, r *http.Request) {
 func (s *Server) SetMCPDocsFunc(fn func() interface{}) { s.mcpDocsFunc = fn }
 
 // SetMCPBridge wires the daemon MCP server for /api/mcp/tools and /api/mcp/call.
-func (s *Server) SetMCPBridge(b mcpBridgeAPI) { s.mcpBridge = b }
+func (s *Server) SetMCPBridge(b mcpBridgeAPI) {
+	s.mcpBridge = b
+	// The request tools run in this process and write the same audit line as
+	// the request routes for an ID datawatch does not have.
+	if a, ok := b.(interface {
+		SetRequestAudit(func(delivery.Caller, string, string))
+	}); ok {
+		a.SetRequestAudit(s.auditRequestUnknown)
+	}
+}
 
 // SetSessionTokenStore wires the Design A3 per-session scoped-credential
 // store so fedAuthMiddleware can recognize a session's token as a
@@ -7110,9 +7125,11 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 				// defaults; the alert percent reads 85 when unset and is
 				// clamped to 1..100 otherwise.
 				"cleanup_mode":                  s.cfg.Autonomous.Automation.EffectiveCleanupMode(),
+				"cleanup_archived":              s.cfg.Autonomous.Automation.EffectiveCleanupArchived(),
 				"cleanup_retention_hours":       s.cfg.Autonomous.Automation.EffectiveCleanupRetentionHours(),
 				"cleanup_max_removals_per_pass": s.cfg.Autonomous.Automation.EffectiveCleanupMaxRemovalsPerPass(),
 				"disk_alert_percent":            s.cfg.Autonomous.Automation.EffectiveDiskAlertPercent(),
+				"cleanup_shared_cache_sweep":    s.cfg.Autonomous.Automation.CleanupSharedCacheSweep,
 				// Effective, not raw: an unset key reads hold and task_files.
 				"uncommitted_work_policy": s.cfg.Autonomous.Automation.EffectiveUncommittedWorkPolicy(),
 				"uncommitted_work_scope":  s.cfg.Autonomous.Automation.EffectiveUncommittedWorkScope(),
@@ -7192,6 +7209,15 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 			// its stored value (0 = unset; the Effective* accessors apply the
 			// documented defaults).
 			"services": pluginServicesSurface(s.cfg),
+		},
+		"acceptance": map[string]interface{}{
+			"mode":                  acceptanceMode(s.cfg),
+			"rework_rounds":         s.cfg.Acceptance.ReworkRounds,
+			"infra_retries":         s.cfg.Acceptance.InfraRetries,
+			"check_timeout_seconds": s.cfg.Acceptance.CheckTimeoutSeconds,
+			"freshness_seconds":     s.cfg.Acceptance.FreshnessSeconds,
+			"warn_hours":            s.cfg.Acceptance.WarnHours,
+			"defaults_file":         s.cfg.Acceptance.DefaultsFile,
 		},
 		"orchestrator": map[string]interface{}{
 			"enabled":              s.cfg.Orchestrator.Enabled,
@@ -7298,6 +7324,8 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 		},
 		// delivery check: effective values (unset keys read their defaults).
 		"delivery": deliveryConfigSurface(s.cfg.Delivery),
+		// request settings (delivery job 4): every one at its value in force.
+		"delivery_requests": requestSettingsSurface(s.cfg.Delivery),
 		// scheduled-jobs results: per-schedule result history store.
 		"results": map[string]interface{}{
 			"schedule_history_limit": s.cfg.Results.EffectiveScheduleHistoryLimit(),
@@ -7647,6 +7675,14 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Cleanup of archived Automata: a boolean. Any other type rejects the whole
+	// PUT.
+	if v, ok := patch["autonomous.automation.cleanup_archived"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			http.Error(w, "autonomous.automation.cleanup_archived: must be true or false", http.StatusBadRequest)
+			return
+		}
+	}
 	// Merge-pending mode: off | shadow | on. Any other value rejects the whole
 	// PUT. The alert threshold is whole minutes >= 0; unset reads the 30-minute
 	// default and an explicit 0 turns the merge-pending alert off.
@@ -7750,6 +7786,14 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	// range percents are not refusals either (they read their defaults or
 	// clamp to 1..100), unlike the merge-pending and search-before-create
 	// keys above.
+	// The shared-cache sweep removes caches any process made, so only a real
+	// boolean switches it: any other value rejects the whole PUT.
+	if v, ok := patch["autonomous.automation.cleanup_shared_cache_sweep"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			http.Error(w, "autonomous.automation.cleanup_shared_cache_sweep: must be true or false", http.StatusBadRequest)
+			return
+		}
+	}
 	if v, ok := patch["autonomous.automation.cleanup_mode"]; ok {
 		if verr := validateCleanupModeValue(v); verr != nil {
 			http.Error(w, verr.Error(), http.StatusBadRequest)
@@ -10170,6 +10214,31 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 		// See https://github.com/dmz006/datawatch/issues/19.
 		case "autonomous.enabled":
 			cfg.Autonomous.Enabled = toBool(v)
+		case "acceptance.mode":
+			// Only the two known values are stored.
+			if m, ok := v.(string); ok && (m == acceptance.ModeOff || m == acceptance.ModeReport) {
+				cfg.Acceptance.Mode = m
+			}
+		case "acceptance.rework_rounds":
+			if n, ok := toInt(v); ok && n >= 0 {
+				cfg.Acceptance.ReworkRounds = n
+			}
+		case "acceptance.infra_retries":
+			if n, ok := toInt(v); ok && n >= 0 {
+				cfg.Acceptance.InfraRetries = n
+			}
+		case "acceptance.check_timeout_seconds":
+			if n, ok := toInt(v); ok && n >= 0 {
+				cfg.Acceptance.CheckTimeoutSeconds = n
+			}
+		case "acceptance.freshness_seconds":
+			if n, ok := toInt(v); ok && n >= 0 {
+				cfg.Acceptance.FreshnessSeconds = n
+			}
+		case "acceptance.warn_hours":
+			if n, ok := toInt(v); ok && n >= 0 {
+				cfg.Acceptance.WarnHours = n
+			}
 		case "pause.start_paused":
 			// Read once at daemon start (a saved pause state wins over it).
 			cfg.Pause.StartPaused = toBool(v)
@@ -10515,6 +10584,11 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 			if b, ok := v.(bool); ok {
 				cfg.Autonomous.Automation.ChildInherit = &b
 			}
+		case "autonomous.automation.cleanup_archived":
+			// Validated above in handlePutConfig; a non-bool is left unchanged.
+			if b, ok := v.(bool); ok {
+				cfg.Autonomous.Automation.CleanupArchived = &b
+			}
 		case "autonomous.automation.merge_pending_mode":
 			// Validated above in handlePutConfig; a value that fails the
 			// check here is left unchanged.
@@ -10564,6 +10638,11 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 			// EffectiveCleanupMode.
 			if validateCleanupModeValue(v) == nil {
 				cfg.Autonomous.Automation.CleanupMode = toString(v)
+			}
+		case "autonomous.automation.cleanup_shared_cache_sweep":
+			// Validated above in handlePutConfig as a JSON boolean.
+			if b, ok := v.(bool); ok {
+				cfg.Autonomous.Automation.CleanupSharedCacheSweep = b
 			}
 		case "autonomous.automation.cleanup_retention_hours":
 			// Stored as written (a whole number, checked above); zero or a
@@ -14164,6 +14243,16 @@ func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	if !s.checkProxyAuth(w, r, serverName) {
 		return
 	}
+	// Tracked requests to or from another computer (an agent worker too) are
+	// not supported: nothing is sent.
+	forwarded := remotePath
+	if serverName == "agent" {
+		_, rest, _ := strings.Cut(strings.TrimPrefix(remotePath, "/"), "/")
+		forwarded = "/" + rest
+	}
+	if refuseCrossHostRequest(w, r, forwarded) {
+		return
+	}
 
 	// Agent-worker namespace: /api/proxy/agent/<id>/...
 	// Strip one more segment to get the worker ID, hand off to the
@@ -16193,7 +16282,11 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 		// GET /api/queue — list
 		role := r.URL.Query().Get("role")
 		state := r.URL.Query().Get("state")
-		items := s.queueStore.List(role, state)
+		items, err := listQueue(s.queueStore, role, state)
+		if err != nil {
+			http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusServiceUnavailable)
+			return
+		}
 		writeJSONOK(w, items)
 
 	case r.Method == http.MethodPost && sub == "push":
@@ -16219,7 +16312,6 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && sub == "claim":
 		var req struct {
 			Role         string `json:"role"`
-			ClaimedBy    string `json:"claimed_by"`
 			LeaseSeconds int    `json:"lease_seconds"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -16230,7 +16322,8 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"error":"role is required"}`, http.StatusBadRequest)
 			return
 		}
-		it, err := s.queueStore.Claim(req.Role, req.ClaimedBy, req.LeaseSeconds)
+		// Who claims comes from the credential; the body's claimed_by is not used.
+		it, err := s.queueStore.Claim(req.Role, delivery.QueueClaimant(s.requestCaller(r)), req.LeaseSeconds)
 		if err != nil {
 			http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusInternalServerError)
 			return
@@ -16250,6 +16343,13 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"error":"id is required"}`, http.StatusBadRequest)
 			return
 		}
+		if delivery.IsRequestID(req.ID) {
+			s.queueRequest(w, r, req.ID, delivery.VerbReport, func(svc delivery.RequestService, c delivery.Caller) error {
+				_, err := svc.Report(context.WithoutCancel(r.Context()), c, req.ID, delivery.ReportInput{Text: delivery.QueueResultText(req.Result)})
+				return err
+			})
+			return
+		}
 		if err := s.queueStore.Complete(req.ID, req.Result); err != nil {
 			http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusInternalServerError)
 			return
@@ -16267,6 +16367,13 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.ID == "" {
 			http.Error(w, `{"error":"id is required"}`, http.StatusBadRequest)
+			return
+		}
+		if delivery.IsRequestID(req.ID) {
+			s.queueRequest(w, r, req.ID, delivery.VerbDecline, func(svc delivery.RequestService, c delivery.Caller) error {
+				_, err := svc.Decline(context.WithoutCancel(r.Context()), c, req.ID, delivery.DeclineInput{ReasonCode: delivery.WhyDeclined, Text: req.Error})
+				return err
+			})
 			return
 		}
 		if err := s.queueStore.Fail(req.ID, req.Error); err != nil {

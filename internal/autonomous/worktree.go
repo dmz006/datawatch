@@ -7,6 +7,7 @@
 package autonomous
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -20,6 +21,8 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/config"
+
+	"github.com/dmz006/datawatch/internal/proclimit"
 )
 
 // branchNameFor derives the deterministic branch name a PRD's
@@ -170,7 +173,8 @@ func prepareWorktreeBestEffort(path string) {
 // call for the same PRD, reuse — EnsureWorktree is idempotent) an
 // isolated git worktree and point the PRD at it. No-op otherwise
 // (worktree mode not configured, or an explicit work-source already
-// set). Extracted to one place specifically to avoid a third
+// set), except that the Automaton's own worktree is made again when it is
+// missing. Extracted to one place specifically to avoid a third
 // hand-copied duplicate of this gating logic — Decompose() and
 // DecomposeStreaming() are already a documented drifted-duplicate
 // pair (see decomposeStreamingCore's own "operator-reported" comment)
@@ -179,7 +183,16 @@ func prepareWorktreeBestEffort(path string) {
 // callers can decide whether/how to log it (Run() and Decompose()
 // want different log phrasing).
 func (m *Manager) ensureWorktreeIfConfigured(prd *PRD) (created bool, err error) {
-	if prd.ProjectDir != "" || prd.ProjectProfile != "" || prd.ClusterProfile != "" {
+	if prd.ProjectDir != "" {
+		// The Automaton's own worktree may have been cleared since it was
+		// made; it is then made again (worktree_cleanup_archived.go).
+		made, rerr := m.recreateOwnWorktree(prd)
+		if rerr != nil {
+			return false, fmt.Errorf("worktree setup: %w", rerr)
+		}
+		return made, nil
+	}
+	if prd.ProjectProfile != "" || prd.ClusterProfile != "" {
 		return false, nil
 	}
 	m.mu.Lock()
@@ -219,9 +232,13 @@ func runGitInCtx(ctx context.Context, dir string, args ...string) (string, error
 	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git subcommands; dir/branch/path come from operator-controlled config and PRD fields, same trust model as every other git shell-out in this codebase (e.g. session.ProjectGit)
 	cmd.Dir = dir
 	cmd.WaitDelay = mergeGitWaitDelay
-	out, err := cmd.CombinedOutput()
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	// Under the limit ctx carries, such as a merge shadow's. These are
+	// datawatch's own reads, so they run also where no limit can be had.
+	err := proclimit.RunWhereHad(ctx, cmd)
 	if cerr := ctx.Err(); cerr != nil && err != nil {
-		return string(out), fmt.Errorf("git %s: %w", args[0], cerr)
+		return out.String(), fmt.Errorf("git %s: %w", args[0], cerr)
 	}
-	return string(out), err
+	return out.String(), err
 }

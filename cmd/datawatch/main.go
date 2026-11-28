@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/dmz006/datawatch/internal/acceptance"
 	"github.com/dmz006/datawatch/internal/trace"
 	"github.com/dmz006/datawatch/internal/trace/observe"
 	"io"
@@ -127,7 +128,7 @@ import (
 )
 
 // Version is set at build time via -ldflags.
-var Version = "9.187.41"
+var Version = "9.187.46"
 
 // writeMigrationStatus persists the v7-migration result to a JSON
 // file the PWA reads via /api/migration/status to surface a one-time
@@ -266,9 +267,18 @@ func answerLiveStartupDialog(m *session.Manager, sessID string) bool {
 
 // answerStartupDialog sends the answer to dialog a.
 func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDialogAction) bool {
+	sent, _ := tryStartupAnswer(m, sessID, a)
+	return sent
+}
+
+// tryStartupAnswer is answerStartupDialog that also reports an attempt: the
+// dialog had no answer, so the send was made, whether or not it went through
+// (an Enter held back, say).
+func tryStartupAnswer(m *session.Manager, sessID string, a session.StartupDialogAction) (sent, tried bool) {
 	// One answer for each dialog, whichever responder sends it.
 	answer := func(send func() error) (sent bool, err error) {
 		err = m.AnswerStartupScreen(sessID, a.Kind, func() error {
+			tried = true
 			if !a.Retry && a.Kind != session.StartupDialogTrustFolder {
 				// Enter is checked against the screen just before it is
 				// pressed.
@@ -283,7 +293,7 @@ func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDia
 	}
 	switch a.Kind {
 	case session.StartupDialogNone:
-		return false
+		return false, false
 	case session.StartupDialogTrustFolder:
 		// Arrow-key TUI ("❯ No, exit" pre-selected): Down moves the selector
 		// onto the accept option, Enter confirms.
@@ -291,12 +301,12 @@ func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDia
 		if err != nil {
 			fmt.Printf("[claude] trust-dialog accept failed %s: %v\n", sessID, err)
 		}
-		return sent
+		return sent, tried
 	case session.StartupDialogUnknownConfirm:
 		// The classifier declined to guess: send nothing and let the
 		// silent-start detector flag the session as a start failure.
 		fmt.Printf("[claude] unrecognised startup dialog on %s — sending nothing\n", sessID)
-		return false
+		return false, false
 	}
 	if a.Retry {
 		// Unsafe dialog (confirm-unsafe / update-prompt): decline with
@@ -307,17 +317,17 @@ func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDia
 		} else if sent {
 			fmt.Printf("[claude] declined %q startup dialog on %s (sent esc)\n", a.Kind, sessID)
 		}
-		return sent
+		return sent, tried
 	}
 	text := session.StartupDialogSendText(a)
 	if text == "" {
-		return false
+		return false, false
 	}
 	sent, err := answer(func() error { return m.SendInput(sessID, text, "auto-accept-disclaimer") })
 	if err != nil {
 		fmt.Printf("[claude] auto-accept disclaimer send failed for %s: %v\n", sessID, err)
 	}
-	return sent
+	return sent, tried
 }
 
 // claudeStartupAccepted tracks sessions whose startup auto-accept goroutine
@@ -417,8 +427,10 @@ to AI coding tmux sessions. Send commands to start, monitor, and interact with A
 		newRollbackCmd(),       // BL29
 		newCooldownCmd(),       // BL30
 		newPauseCmd(),          // operator pause
+		newAcceptanceCmd(),     // "done when" lists
 		newResumeCmd(),         // operator pause
 		newDeliveryCmd(),       // delivery check
+		newRequestCmd(),        // delivery requests
 		newUsageBackoffCmd(),   // BL428 Phase 4
 		newStaleCmd(),          // BL40
 		newCostCmd(),           // BL6
@@ -981,13 +993,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		cfg = config.DefaultConfig()
 	} else {
 		var err error
-		cfg, encKey, err = loadConfigDeriveKeys(deliveryWire.openKey)
+		cfg, encKey, err = loadConfigDeriveKeys(deliveryWire.openKeyAtStart)
 		if err != nil {
 			return fmt.Errorf("load config: %w", err)
 		}
 		if encKey == nil {
 			// A sealed delivery store refuses a non-secure start.
-			if err := deliveryWire.openKey(cfg, nil); err != nil {
+			if err := deliveryWire.openKeyAtStart(cfg, nil); err != nil {
 				return fmt.Errorf("load config: %w", err)
 			}
 		}
@@ -1633,6 +1645,18 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// <dataDir>/.mcp.json (see instance_mcp_wiring.go): nil when the channel
 	// is off (also for the shutdown path below).
 	var instanceMCP *channel.InstanceMCPConfig
+	// A pi session gets its own credential for requests with or without
+	// Claude's channel.
+	piLaunch := piPreLaunch{cfg: cfg, wire: wirePiDelivery,
+		setEnv: func(tmuxSession, key, value string) error {
+			return mgr.SetPaneEnv(tmuxSession, map[string]string{key: value})
+		}}
+	if sessionTokenStore != nil {
+		piLaunch.revoke = sessionTokenStore.Revoke
+		piLaunch.mint = func(sessionID string) (string, error) {
+			return sessionTokenStore.Mint(sessionID, instanceSessionGrantCaps(cfg.Session.Capabilities, cfg.MCP.SelfConfigEnabled()))
+		}
+	}
 	if claudeChannelEnabled {
 		channelJSPath := filepath.Join(expandHome(cfg.DataDir), "channel", "channel.js")
 		// The shared instance env carries NO token: the instance .mcp.json
@@ -1802,6 +1826,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				},
 			})
 
+			piLaunch.run(sess, sessionChannelEnv["DATAWATCH_TOKEN"])
+
 			if sess.BackendFamily != "claude-code" {
 				return
 			}
@@ -1870,6 +1896,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		})
 		wireSessionEndReap(mgr)
 		mgr.SetOnSessionEnd(func(sess *session.Session) {
+			deliveryWire.sessionEnded(sess.FullID)
 			// Shell sessions: report the command's exit code from the
 			// daemon's own session record to the trace recorder.
 			if traceObserver != nil && sess.BackendFamily == "shell" && sess.TmuxSession != "" {
@@ -2002,6 +2029,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				autonomousFilesHook(sess)
 			}
 		})
+	} else {
+		deliveryWire.hooksWithoutChannel(mgr, piLaunch)
 	}
 
 	// Fallback chain: when a session hits rate limit, start a fallback session with
@@ -2283,7 +2312,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}
 
 	// BL357 — durable role-based work queue.
-	queueStore, err := session.NewQueueStore(queueStorePath(cfg))
+	queueStore, err := openStartupQueue(queueStorePath(cfg))
 	if err != nil {
 		return fmt.Errorf("open queue store: %w", err)
 	}
@@ -2775,10 +2804,14 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// to start in loaded environments). Answers any dialog the
 		// classifier recognises — not only the trust dialog:
 		// trust arrow keys, Enter-type accepts, or a single Esc for unsafe
-		// dialogs.
+		// dialogs. It keeps watching after an answer, answers one screen
+		// twice at most and warns when it leaves a dialog for a person
+		// (see startPoller). The extra loop time is for its final check.
 		if claudeAutoAccept && sess.BackendFamily == "claude-code" {
-			go pollStartupDialog(sess.FullID, func(id string) bool { return answerLiveStartupDialog(mgr, id) },
-				500*time.Millisecond, 45*time.Second, mgr.StartupOver)
+			const window = 45 * time.Second
+			respond, atEnd := startWindowPoller(mgr, window)
+			go pollStartupDialog(sess.FullID, respond,
+				500*time.Millisecond, window+startPollEndTime, mgr.StartupOver, atEnd)
 		}
 		// Memory context is not put into the session here. Typing it into the
 		// pane leaves it, unsent, in front of the next thing that is typed:
@@ -4932,9 +4965,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				// resolve in the manager's Effective* accessors, so the bridge
 				// copies raw values and lets unset stay unset.
 				CleanupMode:               acfgIn.Automation.CleanupMode,
+				CleanupArchived:           acfgIn.Automation.CleanupArchived,
 				CleanupRetentionHours:     acfgIn.Automation.CleanupRetentionHours,
 				CleanupMaxRemovalsPerPass: acfgIn.Automation.CleanupMaxRemovalsPerPass,
 				DiskAlertPercent:          acfgIn.Automation.DiskAlertPercent,
+				// Off by default: the shared-cache sweep removes caches any
+				// process made.
+				CleanupSharedCacheSweep: acfgIn.Automation.CleanupSharedCacheSweep,
 				// Uncommitted-work keys: raw values; the manager's Effective*
 				// accessors resolve the defaults (hold, task_files).
 				UncommittedWorkPolicy: acfgIn.Automation.UncommittedWorkPolicy,
@@ -7945,7 +7982,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				}, amgr)
 			var requestWatchReader requestwatch.Reader = requestWatcher
 			httpServer.SetRequestWatch(requestWatchReader, requestWatchCfg)
-			wirePause(cfg, amgr, httpServer)
+			if ps := wirePause(cfg, amgr, httpServer); ps != nil {
+				deliveryWire.pause = ps
+			}
 			capLedger := wireCapacity(context.Background(), cfg, mgr, amgr, httpServer, headroom.Gate, func(title, body string) {
 				alertStore.AddSystem(alertspkg.LevelWarn, title, body)
 			}, alertStore)
@@ -9143,6 +9182,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		// Wire test message endpoint — a router with a placeholder backend that
 		// HandleTestMessage replaces with a capture backend per request.
 		testRouter := router.NewRouter(cfg.Hostname, "__test__", nil, mgr, cfg.Session.TailLines, wm)
+		// The live settings, as the messaging routers have them: a chat command
+		// that depends on a setting behaves the same on this route.
+		testRouter.SetConfig(cfg)
 		// The comm verbs that proxy REST (autonomous tags, attention, ...) need
 		// the local loopback port, the same as the messaging routers above.
 		if cfg.Server.Enabled && cfg.Server.Port > 0 {
@@ -10092,7 +10134,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// failed earlier has written none of its records. It reports only.
 	if workerBootstrap == nil {
 		if _, err := deliveryWire.start(ctx, deliveryDeps{cfg: cfg, sessions: mgr, schedules: schedStore,
-			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer}); err != nil {
+			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer,
+			alert: func(title, body string) {
+				alertStore.AddSystem(alertspkg.LevelError, title, body)
+			}, queue: queueStore}); err != nil {
 			return fmt.Errorf("start the delivery check: %w", err)
 		}
 	}
@@ -10138,6 +10183,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 
 	// Create MCP server (always — for tool docs; SSE transport only if configured)
 	mcpSrv := mcp.New(cfg.Hostname, mgr, &cfg.MCP, cfg.DataDir, mcp.Options{
+		AcceptanceTools:        cfg.Acceptance.Mode == acceptance.ModeReport,
 		AlertStore:             alertStore,
 		SchedStore:             schedStore,
 		ExitHookStore:          exitHookStore,
@@ -10175,6 +10221,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			os.Exit(0)
 		}, liveRestartManager, liveRestartSettings),
 	})
+	if reqs := deliveryWire.requestStore(); reqs != nil {
+		mcpSrv.SetRequests(reqs)
+	}
 	mcpSrv.SetChannelStats(chanTracker.Get("mcp"))
 	mcpSrv.SetWebPort(cfg.Server.Port)
 	mcpSrv.SetToken(cfg.Server.Token)
@@ -15863,12 +15912,13 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 	mcpSchedStore, _ := session.NewScheduleStore(schedStorePath(cfg))
 	mcpCmdLib, _ := session.NewCmdLibrary(cmdLibPath(cfg))
 	mcpAlertStore, _ := alertspkg.NewStore(filepath.Join(expandHome(cfg.DataDir), "alerts.json"))
-	mcpQueueStore, _ := session.NewQueueStore(queueStorePath(cfg))                            // BL357
+	mcpQueueStore := daemonQueue()                                                            // BL357: the daemon's queue; no file is opened
 	mcpSubStore, _ := session.NewDiscussionSubStore(discussionSubStorePath(cfg))              // BL358
 	mcpResultStore, _ := session.NewResultStore(resultStorePath(cfg))                         // BL360 (standalone stdio MCP: its own opener, safe through the locked re-read and merge in Put and Delete)
 	mcpScheduleResultStore, _ := session.NewScheduleResultStore(scheduleResultStorePath(cfg)) // result panel (GH#204)
 
 	mcpSrv := mcp.New(cfg.Hostname, mgr, &cfg.MCP, cfg.DataDir, mcp.Options{
+		AcceptanceTools:        cfg.Acceptance.Mode == acceptance.ModeReport,
 		AlertStore:             mcpAlertStore,
 		SchedStore:             mcpSchedStore,
 		QueueStore:             mcpQueueStore,  // BL357
@@ -20054,19 +20104,12 @@ func newQueueCmd() *cobra.Command {
 		Use:   "push",
 		Short: "Push a new work item onto the queue",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			role, _ := cmd.Flags().GetString("role")
 			payloadStr, _ := cmd.Flags().GetString("payload")
 			if role == "" {
 				return fmt.Errorf("--role is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			var payload map[string]any
 			if payloadStr != "" {
 				if err := json.Unmarshal([]byte(payloadStr), &payload); err != nil {
@@ -20089,20 +20132,13 @@ func newQueueCmd() *cobra.Command {
 		Use:   "claim",
 		Short: "Claim the oldest pending item for a role",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			role, _ := cmd.Flags().GetString("role")
 			claimedBy, _ := cmd.Flags().GetString("claimed-by")
 			lease, _ := cmd.Flags().GetInt("lease")
 			if role == "" {
 				return fmt.Errorf("--role is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			it, err := qs.Claim(role, claimedBy, lease)
 			if err != nil {
 				return err
@@ -20124,19 +20160,12 @@ func newQueueCmd() *cobra.Command {
 		Use:   "complete",
 		Short: "Mark a claimed item as complete",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			id, _ := cmd.Flags().GetString("id")
 			resultStr, _ := cmd.Flags().GetString("result")
 			if id == "" {
 				return fmt.Errorf("--id is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			var result map[string]any
 			if resultStr != "" {
 				if err := json.Unmarshal([]byte(resultStr), &result); err != nil {
@@ -20158,19 +20187,12 @@ func newQueueCmd() *cobra.Command {
 		Use:   "fail",
 		Short: "Mark a claimed item as failed",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			id, _ := cmd.Flags().GetString("id")
 			errMsg, _ := cmd.Flags().GetString("error")
 			if id == "" {
 				return fmt.Errorf("--id is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			if err := qs.Fail(id, errMsg); err != nil {
 				return err
 			}
@@ -20186,17 +20208,13 @@ func newQueueCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List work queue items",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
+			role, _ := cmd.Flags().GetString("role")
+			state, _ := cmd.Flags().GetString("state")
+			qs := daemonQueue()
+			items, err := qs.ListErr(role, state)
 			if err != nil {
 				return err
 			}
-			role, _ := cmd.Flags().GetString("role")
-			state, _ := cmd.Flags().GetString("state")
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
-			items := qs.List(role, state)
 			if len(items) == 0 {
 				fmt.Println("No queue items found.")
 				return nil
@@ -20214,7 +20232,7 @@ func newQueueCmd() *cobra.Command {
 	listCmd.Flags().String("role", "", "Filter by role")
 	listCmd.Flags().String("state", "", "Filter by state (pending|claimed|complete|failed)")
 
-	cmd.AddCommand(pushCmd, claimCmd, completeCmd, failCmd, listCmd)
+	cmd.AddCommand(pushCmd, claimCmd, completeCmd, failCmd, listCmd, newQueueExportCmd())
 	return cmd
 }
 
