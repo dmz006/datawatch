@@ -5,6 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.187.52 — Security: chat messages are never typed into a shell
+
+- Chat messages sent to ollama and openwebui sessions are never typed into the session's terminal as input. When there is no way to reach the model, the message is refused with the reason and nothing is typed. This covers sends from the web, the command line, chat commands, MCP (including a separate `datawatch mcp` process), schedules and saved commands. A refused message no longer reaches a program you started in the terminal. With a working model conversation, a quoted copy of each message is still typed there.
+- After a restart, ollama and openwebui conversations that use the default server address are restored again.
+- The command line reports a refused send as an error, and the web alert quick send shows a refusal as an error.
+
+## v9.187.51 — Security: typed chat text stays text; channel component updates; smoke and phone fixes
+
+- Chat text with apostrophes or other punctuation now displays correctly in openwebui and ollama sessions, long replies are shown in full across several lines, and tasks with tabs reach shell scripts unchanged. Control characters are no longer typed into launch lines; project folder paths containing them are not accepted.
+- Channel server components are updated to their fixed versions. A new install now requires the fixed channel SDK; existing installs keep the components they already have.
+- A task cancelled just as it began a capacity wait could go back to waiting; the cancel now stands.
+- Phones: the top bar now fits while datawatch is paused (the tags button and connection dot were off the screen).
+- Phones: the count badges in a session's header are no longer cut off, the two counted buttons are smaller so the whole row fits, and action buttons keep their icons only after live updates.
+- The web speed checks no longer depend on code the page's security policy blocks.
+
 ## v9.187.50 — Session log paths are passed to tmux literally
 
 ### Security

@@ -387,13 +387,24 @@ func (m *Manager) taskCancelled(id string) bool {
 	return false
 }
 
+// setWaiting shows the task as waiting. A cancelled task is left as it is:
+// the wait callbacks look for a cancel before they call this, and one that
+// lands after that look must not be overwritten. The status is judged inside
+// the same store write that changes it.
 func (m *Manager) setWaiting(t *Task, reason string) {
 	var old TaskStatus
+	cancelled := false
 	applied := m.store.MutateTask(t.ID, func(c *Task) {
 		old = c.Status
+		if cancelled = c.Status == TaskCancelled; cancelled {
+			return
+		}
 		c.Status = TaskWaitingCapacity
 		c.WaitReason = reason
 	})
+	if cancelled {
+		return
+	}
 	if applied {
 		m.emitTaskStatus(nil, t, old, nil, nil)
 	}

@@ -2796,6 +2796,9 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		safeDir = checked
 	}
 	projectDir = safeDir
+	if err := checkTypedDir(projectDir); err != nil {
+		return nil, err
+	}
 
 	// An Automaton-owned worktree must already exist: never recreate it as
 	// an empty directory (and never git-init it below).
@@ -4957,6 +4960,14 @@ func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarde
 			return err
 		}
 	}
+	// No source may type a chat backend's message into a shell.
+	if err := m.refuseChatTextIntoShell(&snap); err != nil {
+		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: fullID, Source: source, FilterID: filterID, Length: len(input), Reason: err.Error()})
+		if snap.OutputMode == "chat" && m.onChatMessage != nil {
+			m.onChatMessage(strings.TrimPrefix(snap.TmuxSession, "cs-"), "system", err.Error(), false)
+		}
+		return err
+	}
 	if source != StartupAcceptSource {
 		m.noteInputSent(fullID) // before the keys: a failed send may have typed
 	}
@@ -5097,7 +5108,11 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 
 	// A refused relaunch changes nothing: asked before the leftover pane is
 	// closed or the record is touched.
-	if err := m.checkLaunch(sess); err != nil {
+	relaunchErr := checkTypedDir(sess.ProjectDir)
+	if relaunchErr == nil {
+		relaunchErr = m.checkLaunch(sess)
+	}
+	if err := relaunchErr; err != nil {
 		m.mu.Lock()
 		delete(m.restartTaskOverride, sess.FullID)
 		m.mu.Unlock()
