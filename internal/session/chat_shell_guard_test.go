@@ -28,6 +28,7 @@ func TestChatTextIsNotTypedIntoShell(t *testing.T) {
 		"background job only":       paneLeftover,
 		"process list unreadable":   nil,
 		"pane shell not recognised": otherShell,
+		"another program in front":  paneAgent,
 	}
 	for _, family := range []string{"ollama", "openwebui"} {
 		for _, mode := range []string{"terminal", "log", "chat"} {
@@ -70,15 +71,12 @@ func TestChatTextRefusalIsShownInChat(t *testing.T) {
 	}
 }
 
-// A program a person started in the pane reads the keyboard, not the shell,
-// and other backends are not chat backends.
+// Other backends are not chat backends.
 func TestChatShellGuardLeavesOtherTypingAlone(t *testing.T) {
 	cases := []struct {
 		name, family string
 		procs        []paneProc
 	}{
-		{"ollama, a program reads the keyboard", "ollama", paneAgent},
-		{"openwebui, a program reads the keyboard", "openwebui", paneAgent},
 		{"shell backend at its prompt", "shell", paneBareShell},
 		{"another backend at a prompt", "aider", paneBareShell},
 	}
