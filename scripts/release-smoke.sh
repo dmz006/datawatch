@@ -9,7 +9,7 @@
 # in isolation but never exercised the loopback together.
 #
 # Spins up its own isolated test daemon with a fresh data directory, a random
-# test-only server token and automatic work on. For the update check that daemon
+# test-only server token, automatic work and the orchestrator on. For the update check that daemon
 # reaches a local stand-in for api.github.com (SMOKE_RELEASE_STAND_IN=0 turns
 # it off).
 # Never touches the production daemon or its data. All sessions, PRDs,
@@ -96,6 +96,9 @@ smoke_pre_stop_cleanup() {
 }
 smoke_extra_cleanup() {
   # Runs on every exit, after td_stop_all has ended recorded daemons.
+  if [[ -n "${SMOKE_OLLAMA_PID:-}" ]]; then
+    kill "$SMOKE_OLLAMA_PID" 2>/dev/null || true
+  fi
   if [[ -n "${RELEASE_STANDIN_PID:-}" ]]; then
     kill "$RELEASE_STANDIN_PID" 2>/dev/null || true
   fi
@@ -286,7 +289,18 @@ plugins:
   dir: ${TEST_DATA_DIR}/plugins
 autonomous:
   enabled: true
+orchestrator:
+  enabled: true
+# File service root (section 53): without this it is the directory the daemon
+# was started in, the source tree. Summarizer (section 54): wired so that
+# current-status answers; its LLM name matches nothing, so no model is called.
+session:
+  file_service_root: ${TEST_DATA_DIR}/files
+  summarizer:
+    enabled: true
+    llm_ref: smoke-no-llm
 YAML
+  mkdir -p "$TEST_DATA_DIR/files"
   chmod 600 "$TEST_CONFIG"
 
   # --- plugin fixtures (BL403) -----------------------------------------------
@@ -497,6 +511,7 @@ cleanup_all() {
         qcfg)            QCK="${id%%=*}"; QCV="${id#*=}"; curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" -d "{\"$QCK\": $QCV}" "$BASE/api/config" >/dev/null 2>&1 && echo "  restored $QCK to $QCV" || echo "  (already gone) qcfg $id" ;;
         qalert)          curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"id\":\"$id\"}" "$BASE/api/alerts" >/dev/null 2>&1 && echo "  marked alert $id read" || echo "  (already gone) alert $id" ;;
         # Cancel first (a draft refuses it, which is fine), then delete.
+        template)        curl "${curl_args[@]}" -X DELETE "$BASE/api/templates/$id" >/dev/null 2>&1 && echo "  removed template $id" || echo "  (already gone) template $id" ;;
         automation)      curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d '{"cancel_in_flight":true}' "$BASE/api/automations/$id/cancel" >/dev/null 2>&1; curl "${curl_args[@]}" -X DELETE "$BASE/api/automations/$id" >/dev/null 2>&1 && echo "  removed automation $id" || echo "  (already gone) automation $id" ;;
         device)          curl "${curl_args[@]}" -X DELETE "$BASE/api/devices/$id" >/dev/null 2>&1 && echo "  removed device $id" || echo "  (already gone) device $id" ;;
         *)               echo "  (unknown kind) $kind $id" ;;
@@ -1231,7 +1246,11 @@ elif [[ -z "$SMOKE_PROF" || -z "$SMOKE_CLUSTER" ]]; then
   skip "F10 lifecycle requires §7d fixtures; not present"
 else
   ok "GET /api/agents returns canonical {agents:[]} shape"
-  AUDIT_BEFORE=$(wc -l "$HOME/.datawatch/auth/audit.jsonl" 2>/dev/null | awk '{print $1}' || echo 0)
+  # The auth audit log is in the daemon's data dir: this run's own for the
+  # smoke daemon.
+  AUTH_AUDIT="$HOME/.datawatch/auth/audit.jsonl"
+  [[ "$EXTERNAL_DAEMON" -eq 0 ]] && AUTH_AUDIT="$TEST_DATA_DIR/auth/audit.jsonl"
+  AUDIT_BEFORE=$(wc -l "$AUTH_AUDIT" 2>/dev/null | awk '{print $1}' || echo 0)
   SP_BODY=$(printf '{"project_profile":"%s","cluster_profile":"%s","task":"smoke F10 probe","branch":"main"}' "$SMOKE_PROF" "$SMOKE_CLUSTER")
   SP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "$SP_BODY" "$BASE/api/agents" 2>/dev/null)
   AGT_ID=$(echo "$SP" | python3 -c "
@@ -1256,7 +1275,7 @@ assert hit, 'agent $AGT_ID missing from list'
     # Audit invariant — at least one new line should appear in the
     # auth audit (mint or mint-fail). Operator-asked: no token leaks.
     sleep 1
-    AUDIT_AFTER=$(wc -l "$HOME/.datawatch/auth/audit.jsonl" 2>/dev/null | awk '{print $1}' || echo 0)
+    AUDIT_AFTER=$(wc -l "$AUTH_AUDIT" 2>/dev/null | awk '{print $1}' || echo 0)
     if [[ "$AUDIT_AFTER" -gt "$AUDIT_BEFORE" ]]; then
       ok "auth audit grew on spawn (BL113 broker recorded mint or mint-fail)"
     else
@@ -1861,7 +1880,7 @@ H "7aa. v6.0 BL220 — comm commands analytics + detection via test/message"
 AN_MSG=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
   -d '{"text":"analytics"}' "$BASE/api/test/message")
 if echo "$AN_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert isinstance(d.get("responses",[]),list) and len(d["responses"])>0' 2>/dev/null; then
-  if echo "$AN_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback" not in d["responses"][0].lower()' 2>/dev/null; then
+  if echo "$AN_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback not configured" not in d["responses"][0].lower()' 2>/dev/null; then
     ok "comm analytics command: dispatched and responded"
   else
     skip "comm analytics: loopback unavailable in this env (command wired correctly)"
@@ -1873,7 +1892,7 @@ fi
 DET_MSG=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
   -d '{"text":"detection"}' "$BASE/api/test/message")
 if echo "$DET_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert isinstance(d.get("responses",[]),list) and len(d["responses"])>0' 2>/dev/null; then
-  if echo "$DET_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback" not in d["responses"][0].lower()' 2>/dev/null; then
+  if echo "$DET_MSG" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert "loopback not configured" not in d["responses"][0].lower()' 2>/dev/null; then
     ok "comm detection command: dispatched and responded"
   else
     skip "comm detection: loopback unavailable in this env (command wired correctly)"
@@ -2179,8 +2198,12 @@ O_ENABLED=$(curl "${curl_args[@]}" "$BASE/api/orchestrator/config" 2>/dev/null |
 if [[ "$O_ENABLED" != "yes" ]]; then
   skip "orchestrator disabled; skipping graph CRUD"
 else
+  G_PRD=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d '{"spec":"smoke orchestrator graph member","project_dir":"/tmp"}' "$BASE/api/autonomous/prds" \
+    | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
+  [[ -n "$G_PRD" ]] && add_cleanup prd "$G_PRD"
   G=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
-    -d '{"name":"smoke-graph","prds":[]}' "$BASE/api/orchestrator/graphs")
+    -d "{\"title\":\"smoke-graph\",\"project_dir\":\"/tmp\",\"prd_ids\":[\"$G_PRD\"]}" "$BASE/api/orchestrator/graphs")
   GID=$(echo "$G" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
   if [[ -n "$GID" ]]; then
     add_cleanup graph "$GID"
@@ -2453,7 +2476,7 @@ H "18. v6.12.1 — Automata flow (PRD CRUD + execute path)"
 # verifies the PRD lifecycle endpoints (create/read/list/delete) still
 # resolve and return the right shapes — the surface that broke silently
 # before BL266 work surfaced state issues. Pure REST; no LLM call.
-SMOKE_PRD_BODY='{"name":"smoke-automata-lifecycle","title":"smoke-automata","goal":"smoke check","stories":[{"title":"S1","tasks":[{"title":"T1"}]}]}'
+SMOKE_PRD_BODY='{"spec":"smoke check","project_dir":"/tmp","name":"smoke-automata-lifecycle","title":"smoke-automata","goal":"smoke check","stories":[{"title":"S1","tasks":[{"title":"T1"}]}]}'
 PRD_RESP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "$SMOKE_PRD_BODY" "$BASE/api/autonomous/prds" 2>/dev/null)
 PRD_SID=$(echo "$PRD_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
 if [[ -z "$PRD_SID" ]]; then
@@ -2513,6 +2536,17 @@ fi
 # (operator-flagged 2026-05-09: per-sprint rules audit was missed for
 # the LLM toggle, migration status, and compute-node-models endpoints).
 H "19. v7.0.0-alpha.16 #247 — LLM enable/disable toggle round-trip"
+# For the smoke daemon only: an LLM entry to toggle (registered, never called);
+# removed after this section.
+SMOKE_LLM_FIXTURE=""
+if [[ "$EXTERNAL_DAEMON" -eq 0 && "$SECTION_SKIP" != "1" ]]; then
+  if curl "${curl_args[@]}" -X POST -H 'Content-Type: application/json' \
+    -d '{"name":"ollama-default","kind":"ollama","models":[{"model":"smoke-model"}]}' "$BASE/api/llms" \
+    | python3 -c 'import json,sys;assert json.load(sys.stdin).get("ok")==True' 2>/dev/null; then
+    SMOKE_LLM_FIXTURE="ollama-default"
+    add_cleanup llm "$SMOKE_LLM_FIXTURE"
+  fi
+fi
 LLM_TOGGLE_TARGET=$(curl "${curl_args[@]}" "$BASE/api/llms" 2>/dev/null | python3 -c '
 import json, sys
 try:
@@ -2544,6 +2578,9 @@ if [[ -n "$LLM_TOGGLE_TARGET" ]]; then
 else
   skip "no LLM target available for toggle test"
 fi
+if [[ -n "$SMOKE_LLM_FIXTURE" ]]; then
+  curl "${curl_args[@]}" -X DELETE "$BASE/api/llms/$SMOKE_LLM_FIXTURE" >/dev/null 2>&1 || true
+fi
 
 H "20. v7.0.0-alpha.15 #229 — migration status surface"
 MS=$(curl "${curl_args[@]}" "$BASE/api/migration/status" 2>/dev/null)
@@ -2555,6 +2592,43 @@ else
 fi
 
 H "21. v7.0.0-alpha.18 #242 — compute-node models probe (kind-aware dropdown source)"
+# For the smoke daemon only: node local-ollama, answered by a loopback stand-in
+# that serves Ollama's GET /api/tags. Sections 26 and 28 read the same node; it
+# is removed after 28.
+SMOKE_NODE_FIXTURE=""
+SMOKE_OLLAMA_PID=""
+if [[ "$EXTERNAL_DAEMON" -eq 0 && "$SECTION_SKIP" != "1" ]]; then
+  _ol_port="$(free_port)"
+  python3 -c '
+import http.server, json, os, sys, threading, time
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def answer(self, send_body):
+        found = self.path == "/api/tags"
+        data = json.dumps({"models": [{"name": "smoke-model"}]} if found else {}).encode()
+        self.send_response(200 if found else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if send_body: self.wfile.write(data)
+    def do_GET(self): self.answer(True)
+    def do_HEAD(self): self.answer(False)
+def end_with_parent(parent):
+    while os.getppid() == parent: time.sleep(2)
+    os._exit(0)
+threading.Thread(target=end_with_parent, args=(os.getppid(),), daemon=True).start()
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+' "$_ol_port" >/dev/null 2>&1 &
+  SMOKE_OLLAMA_PID=$!
+  for _i in $(seq 1 50); do curl -s --max-time 1 "http://127.0.0.1:${_ol_port}/api/tags" >/dev/null 2>&1 && break; sleep 0.1; done
+  if curl "${curl_args[@]}" -X POST -H 'Content-Type: application/json' \
+    -d "{\"name\":\"local-ollama\",\"kind\":\"ollama\",\"address\":\"http://127.0.0.1:${_ol_port}\"}" \
+    "$BASE/api/compute/nodes?probe=skip" \
+    | python3 -c 'import json,sys;assert json.load(sys.stdin).get("ok")==True' 2>/dev/null; then
+    SMOKE_NODE_FIXTURE="local-ollama"
+    add_cleanup compute-node "$SMOKE_NODE_FIXTURE"
+  fi
+fi
 NODE_TARGET=$(curl "${curl_args[@]}" "$BASE/api/compute/nodes" 2>/dev/null | python3 -c '
 import json, sys
 try:
@@ -2747,6 +2821,13 @@ except Exception:
   esac
 else
   skip "no Compute Nodes registered — skipping observer_peer schema check"
+fi
+
+if [[ -n "${SMOKE_NODE_FIXTURE:-}" ]]; then
+  curl "${curl_args[@]}" -X DELETE "$BASE/api/compute/nodes/$SMOKE_NODE_FIXTURE" >/dev/null 2>&1 || true
+fi
+if [[ -n "${SMOKE_OLLAMA_PID:-}" ]]; then
+  kill "$SMOKE_OLLAMA_PID" 2>/dev/null || true
 fi
 
 # ---------------------------------------------------------------------------
@@ -2960,7 +3041,7 @@ if echo "$SM37E_LLM" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert
   add_cleanup llm "smoke-llm-del409"
   # Start a shell session and bind it to the LLM, then force it running.
   SM37E_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
-    -d '{"task":"smoke del409","project_dir":"/tmp","llm":"shell"}' 2>/dev/null || echo "{}")
+    -d '{"task":"smoke del409","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
   SM37E_SID=$(echo "$SM37E_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
   if [[ -n "$SM37E_SID" ]]; then
     add_cleanup sess "$SM37E_SID"
@@ -2995,7 +3076,7 @@ if echo "$SM37F_A" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d
   add_cleanup llm "smoke-llm-reassign-a"
   add_cleanup llm "smoke-llm-reassign-b"
   SM37F_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
-    -d '{"task":"smoke reassign","project_dir":"/tmp","llm":"shell"}' 2>/dev/null || echo "{}")
+    -d '{"task":"smoke reassign","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
   SM37F_SID=$(echo "$SM37F_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
   if [[ -n "$SM37F_SID" ]]; then
     add_cleanup sess "$SM37F_SID"
@@ -3028,7 +3109,7 @@ SM37G=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/llms" -H 'Content-Type: app
 if echo "$SM37G" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.get("ok")==True' 2>/dev/null; then
   add_cleanup llm "smoke-llm-forcedel"
   SM37G_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
-    -d '{"task":"smoke forcedel","project_dir":"/tmp","llm":"shell"}' 2>/dev/null || echo "{}")
+    -d '{"task":"smoke forcedel","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
   SM37G_SID=$(echo "$SM37G_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
   if [[ -n "$SM37G_SID" ]]; then
     add_cleanup sess "$SM37G_SID"
@@ -3056,6 +3137,23 @@ fi
 # BL303 S4 T27 — /dashboard API smoke tests
 # Tests that the APIs consumed by the dashboard are reachable.
 H "BL303 S4 — Dashboard API smoke"
+# For the smoke daemon only: a throwaway shell session for the two per-session
+# reads (here and in 54), unless the caller named one. Ended after 54.
+SMOKE_SESS_FIXTURE=""
+if [[ -z "${SMOKE_SESS_ID:-}" && "$EXTERNAL_DAEMON" -eq 0 ]] && \
+   [[ -z "$SMOKE_ONLY" || ",${SMOKE_ONLY}," == *",BL303,"* || ",${SMOKE_ONLY}," == *",54,"* ]]; then
+  SMOKE_SESS_FIXTURE=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"task\":\"sleep 600\",\"project_dir\":\"/tmp\",\"backend\":\"shell\",\"name\":\"smoke-status-$RUN_ID\"}" \
+    "$BASE/api/sessions/start" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
+  if [[ -n "$SMOKE_SESS_FIXTURE" ]]; then
+    add_cleanup sess "$SMOKE_SESS_FIXTURE"
+    SMOKE_SESS_ID="$SMOKE_SESS_FIXTURE"
+    # 54 reads an idle session: let the shell's start-up output settle, then
+    # read its status once so no output is left unread.
+    sleep 5
+    curl "${curl_args[@]}" --max-time 45 -o /dev/null "$BASE/api/sessions/$SMOKE_SESS_FIXTURE/current-status" 2>/dev/null || true
+  fi
+fi
 
 # S4.1: GET /api/autonomous/prds (sprint pipeline data)
 SM_DASH_PRDS=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" "$BASE/api/autonomous/prds" 2>/dev/null || echo "000")
@@ -3158,9 +3256,9 @@ fi
 H "39. Session templates CRUD"
 TPL_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
   -d '{"name":"smoke-template","spec":"smoke test template","backend":"claude-code","effort":"low"}' \
-  "$BASE/api/templates" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("id",""))' 2>/dev/null || echo "")
+  "$BASE/api/templates" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("name","") if d.get("status")=="ok" else "")' 2>/dev/null || echo "")
 if [[ -z "$TPL_ID" ]]; then
-  skip "session template create returned no id — templates may not be enabled"
+  skip "session template create did not answer ok — templates may not be enabled"
 else
   add_cleanup template "$TPL_ID"
   TPLG=$(curl "${curl_args[@]}" "$BASE/api/templates/$TPL_ID" || true)
@@ -3402,6 +3500,8 @@ fi
 H "53. File service upload + delete (image attachment v8.19.0)"
 SMOKE_IMG_NAME="smoke_img_$(date +%s).jpg"
 SMOKE_IMG_PATH="$HOME/$SMOKE_IMG_NAME"
+# The smoke daemon's file service root is <data_dir>/files.
+[[ "$EXTERNAL_DAEMON" -eq 0 ]] && SMOKE_IMG_PATH="$TEST_DATA_DIR/files/$SMOKE_IMG_NAME"
 # Upload a minimal JPEG header via multipart POST /api/files.
 UPLOAD_RES=$(curl "${curl_args[@]}" -w "\n__HTTP_%{http_code}__" \
   -F "file=@/dev/null;filename=$SMOKE_IMG_NAME;type=image/jpeg" \
@@ -3454,6 +3554,12 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+if [[ -n "$SMOKE_SESS_FIXTURE" ]]; then
+  curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"id\":\"$SMOKE_SESS_FIXTURE\"}" "$BASE/api/sessions/kill" >/dev/null 2>&1 || true
+  SMOKE_SESS_ID=""
+fi
+
 H "55. Web search config round-trip (v8.22.0)"
 WS_CFG=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" "${BASE}/api/web_search/stats" 2>/dev/null || echo "000")
 case "$WS_CFG" in
@@ -3475,7 +3581,14 @@ fi
 # ---------------------------------------------------------------------------
 H "56. PRD task reset endpoint (v8.23.0)"
 # Find the smoke PRD created earlier in this run (if any) to test reset_task.
-# If SMOKE_PRD_ID is set by a prior section, use it; otherwise skip gracefully.
+# If SMOKE_PRD_ID is set by a prior section, use it. On the smoke daemon, make a
+# draft when none is set; otherwise skip gracefully.
+if [[ -z "${SMOKE_PRD_ID:-}" && "$EXTERNAL_DAEMON" -eq 0 && "$SECTION_SKIP" != "1" ]]; then
+  SMOKE_PRD_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d '{"spec":"smoke reset_task check","project_dir":"/tmp"}' "$BASE/api/autonomous/prds" \
+    | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
+  [[ -n "$SMOKE_PRD_ID" ]] && add_cleanup prd "$SMOKE_PRD_ID"
+fi
 if [[ -n "${SMOKE_PRD_ID:-}" ]]; then
   # Find a failed task in the smoke PRD; try a known bad task or skip.
   RT_STATUS=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" \
@@ -4895,7 +5008,7 @@ assert sorted(f["fork_members"]) == sorted(j["join_members"]) == ["aaaa0002", "a
   else
     AU_PRD_G=$(au_new_prd graph); [[ -n "$AU_PRD_G" ]] && add_cleanup prd "$AU_PRD_G"
     AU_GR=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
-      -d "{\"name\":\"smoke-import-$AU_TAG\",\"prds\":[\"$AU_PRD_G\"]}" "$BASE/api/orchestrator/graphs" 2>/dev/null || true)
+      -d "{\"title\":\"smoke-import-$AU_TAG\",\"project_dir\":\"/tmp\",\"prd_ids\":[\"$AU_PRD_G\"]}" "$BASE/api/orchestrator/graphs" 2>/dev/null || true)
     AU_GRAPH=$(echo "$AU_GR" | au_json 'd.get("id","")')
     if [[ -z "$AU_GRAPH" ]]; then
       skip "Automation import-graph dry run not exercised: the throwaway orchestrator graph could not be created (${AU_GR:0:100})"
