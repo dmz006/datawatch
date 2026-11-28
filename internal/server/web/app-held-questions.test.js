@@ -340,6 +340,21 @@ test('questions switched off (503): the card says they are off, as the question 
   await flushAsync(5);
 });
 
+test('another 503 (question store not wired) is a load failure with Retry, not the switch-off line', async () => {
+  const en = bundle('en');
+  const s = loadApp();
+  s.fetch = () => Promise.resolve({ ok: false, status: 503, statusText: 'Service Unavailable',
+    text: () => Promise.resolve('question store is not wired in') });
+  const ctl = vm.runInContext('_automationHeldQuestionsLoader()', s);
+  await ctl.load();
+  const html = ctl.html();
+  assert.ok(html.includes('list-state-failed') && html.includes('list-state-retry'), 'a real failure shows Retry: ' + html);
+  assert.ok(html.includes('question store is not wired in'), 'the daemon message is shown');
+  assert.ok(!html.includes(en.automation_questions_disabled), 'a 503 that is not the disabled answer must not say the switch is off');
+  if (typeof ctl.stop === 'function') ctl.stop();
+  await flushAsync(5);
+});
+
 test('any other error status still paints the failed line with Retry', async () => {
   const s = loadApp();
   s.fetch = () => Promise.resolve({ ok: false, status: 500, statusText: 'Internal Server Error', text: () => Promise.resolve('store read broke') });

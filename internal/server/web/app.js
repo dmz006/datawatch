@@ -52402,12 +52402,14 @@ window.heldAutomataListHtml = function(body) {
 // /api/autonomous/held-questions, polled at the same cadence as the
 // cards beside it. The report always carries the server's effective
 // mode (shadow when unset). With the operator-question subsystem off the
-// route answers 503, which paints the turned-off line, as on the
-// open-question card.
+// route answers 503 with the "operator questions are disabled" text, which
+// paints the turned-off line, as on the open-question card. Any other
+// error, including another 503 (for example "question store is not wired
+// in"), is a real load failure and goes to the failed line with Retry.
 function _automationHeldQuestionsLoader() {
   return window._listLoaders.automation_held_questions || listLoader({
     key: 'automation_held_questions', el: 'automationHeldQuestionsBody', url: '/api/autonomous/held-questions', pollMs: 5000,
-    fetch: (url, opts) => _questionsSwitchFetch(url, opts),
+    fetch: (url, opts) => apiFetch(url, opts).catch(err => { if (/operator questions are disabled/.test((err && err.message) || '')) return { __automationQuestionsDisabled: true }; return Promise.reject(err); }),
     failedText: msg => t('held_question_failed', [msg]),
     active: _automationInboxLoaderActive,
     onData: data => _automationInboxCountSet('automation_held_questions', data),
