@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.187.52 — Security: chat messages are never typed into a shell
+
+- Chat messages sent to ollama and openwebui sessions are no longer typed into a shell. When there is no way to reach the model, the message is refused with the reason and nothing is typed. This covers sends from the web, the command line, chat commands, MCP, schedules and saved commands.
+- After a restart, ollama and openwebui conversations that use the default server address are restored again.
+- The command line reports a refused send as an error, and the web alert quick send shows a refusal as an error.
+
 ## v9.187.51 — Security: typed chat text stays text; channel component updates; smoke and phone fixes
 
 - Chat text with apostrophes or other punctuation now displays correctly in openwebui and ollama sessions, long replies are shown in full across several lines, and tasks with tabs reach shell scripts unchanged. Control characters are no longer typed into launch lines; project folder paths containing them are not accepted.
