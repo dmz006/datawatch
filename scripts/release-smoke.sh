@@ -364,6 +364,21 @@ YAML
 
   BASE="https://127.0.0.1:${SMOKE_TLS_PORT}"
   TOK=""   # test daemon starts with no auth token
+  # The test daemon's certificate is self-signed. This script's own curl calls
+  # skip verification, but the clients its checks start do not all do so (a
+  # curl without -k, node's fetch): without this they never reach the daemon.
+  # Trust that one certificate, beside the system ones, with verification on.
+  # Set after the daemon started, so the daemon does not inherit it.
+  SMOKE_DAEMON_CERT="${TEST_DATA_DIR}/tls/server/cert.pem"
+  if [[ -r "$SMOKE_DAEMON_CERT" ]]; then
+    SMOKE_CA_BUNDLE="$TEST_WORK_DIR/smoke-ca-bundle.pem"
+    cat "${CURL_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}" "$SMOKE_DAEMON_CERT" >"$SMOKE_CA_BUNDLE" 2>/dev/null || true
+    export CURL_CA_BUNDLE="$SMOKE_CA_BUNDLE"
+    # node adds this file to its built-in roots; one the caller set wins.
+    export NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-$SMOKE_DAEMON_CERT}"
+  else
+    echo "warn: no test daemon certificate at $SMOKE_DAEMON_CERT" >&2
+  fi
   # Remember its API: on stop the library ends this daemon's live sessions
   # through the API before signalling the PID, even on abrupt exits.
   td_set_api "$TEST_DAEMON_PID" "$BASE" "$TOK" 2>/dev/null \
