@@ -5,7 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-- An Ollama or OpenWebUI message that has no model conversation to receive it is now refused with a reason, and not typed into the session's terminal. This includes Ollama sessions in terminal or log output mode, and input sent from a separate `datawatch mcp` process.
+- An Ollama or OpenWebUI message that has no model conversation to receive it is now refused with a reason, and not typed into the session's terminal. This includes Ollama sessions in terminal or log output mode, input sent from a separate `datawatch mcp` process, and sessions where you started another program in the terminal yourself: messages no longer reach it. Key presses (the terminal view and `sendkey`) are not messages and still go to the terminal.
+- `datawatch session send` now prints the daemon's reason and exits with an error when the input is refused, instead of reporting it as sent. When the daemon does not answer, it no longer types into the terminal of an Ollama or OpenWebUI session.
+- The Alerts quick reply now shows a refused send as an error instead of "Sent".
 - Ollama and OpenWebUI sessions keep their conversation after a daemon restart when `ollama.host` or `openwebui.url` is left empty.
 
 ## v9.187.51 — Security: typed chat text stays text; channel component updates; smoke and phone fixes

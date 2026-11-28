@@ -1074,6 +1074,10 @@ Ollama messages reach the model only in `chat` mode. In `terminal` or `log` mode
 message sent to an Ollama session is refused with a reason and is not typed into the
 session's terminal. OpenWebUI messages reach the model in every mode.
 
+An Ollama or OpenWebUI message is never typed into the session's terminal, also when you
+started another program there yourself. Key presses (the terminal view and `sendkey`) are
+not messages and still go to the terminal.
+
 ### Notes
 
 - Requires OpenWebUI v0.3+ with the OpenAI-compatible API enabled
