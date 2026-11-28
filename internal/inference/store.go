@@ -223,6 +223,12 @@ func (r *Registry) BackfillSessionDefaults() []string {
 			llm.OutputMode = KindDefaultOutputMode(llm.Kind)
 			changed = true
 		}
+		// Ollama is chat only; an output_mode stored by an older release
+		// (terminal or log) is read as chat.
+		if llm.Kind == KindOllama && llm.OutputMode != "chat" {
+			llm.OutputMode = "chat"
+			changed = true
+		}
 		if llm.InputMode == "" {
 			llm.InputMode = KindDefaultInputMode(llm.Kind)
 			changed = true
