@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/llm"
 )
 
 // ChatMessage is an OpenAI-compatible message (exported for persistence).
@@ -100,7 +102,7 @@ func (b *Backend) LaunchChat(ctx context.Context, task, tmuxSession, projectDir 
 
 	// Show init in tmux (for fallback/logging)
 	exec.CommandContext(ctx, "tmux", "send-keys", "-t", tmuxSession,
-		fmt.Sprintf("echo '[ollama] chat mode — model: %s'", model), "Enter").Run() //nolint:errcheck
+		fmt.Sprintf("printf '[ollama] chat mode — model: %%s\\n' %s", paneWord(model)), "Enter").Run() //nolint:errcheck
 
 	emitChat(tmuxSession, "system", fmt.Sprintf("Chat mode — model: %s", model), false)
 
@@ -133,6 +135,9 @@ func SendMessageOllama(tmuxSession, text string) bool {
 	}()
 	return true
 }
+
+// paneWord is s as one quoted word of a line typed into the pane to show it.
+func paneWord(s string) string { return llm.ShellQuote(llm.PaneLines(s)) }
 
 var backendRegistry sync.Map
 
@@ -167,10 +172,10 @@ func (b *Backend) sendAndStream(ctx context.Context, tmuxSession, userMsg string
 	// Show user message in tmux (fallback)
 	displayMsg := userMsg
 	if len(displayMsg) > 200 {
-		displayMsg = displayMsg[:197] + "..."
+		displayMsg = strings.ToValidUTF8(displayMsg[:197], "") + "..."
 	}
 	exec.Command("tmux", "send-keys", "-t", tmuxSession,
-		fmt.Sprintf("echo '> %s'", strings.ReplaceAll(displayMsg, "'", "\\'")), "Enter").Run() //nolint:errcheck
+		fmt.Sprintf("printf '> %%s\\n' %s", paneWord(displayMsg)), "Enter").Run() //nolint:errcheck
 
 	// Emit processing indicator so the user knows the prompt is being handled
 	emitChat(tmuxSession, "system", "Processing...", false)
