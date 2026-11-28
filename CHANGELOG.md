@@ -5,6 +5,82 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.187.48 — Dashboard and Automata pages stay visible with automatic work off
+
+### Fixed
+- Turning automatic Automata work off (`autonomous.enabled: false`) no longer hides the web app's pages. The Automata and Dashboard buttons, the Automation tab, remembered views and Automation links now work as when it is on, so stored work can be read. They stay hidden only when the app cannot read the setting. Opening these pages starts no work. What their buttons do is unchanged, and now easier to reach: with automatic work off, Run, Resume, task Retry and activating an Automation can still start agent sessions, and Plan still calls the planning model. A restart also still carries on recently active Automata that were left running. To hold agent work, use Pause automation work: Run is then refused and tasks wait until you remove the pause, while Plan still works.
+- Work finished by hand now reads done. A record with a shipped record, or one cancelled, rejected or archived with outcome delivered, counts as done in progress, shows completed on the timeline, is found by the list's Completed filter and gets the Completed chip in the web app. Its unfinished tasks are no longer counted as work left. Held records never read done: before, a held record with a shipped record was listed as completed. A record you forced to run again past its shipped record does not read done until it ends. The web app's Completed filter now also keeps cancelled records that shipped; before, it dropped them. A cancelled or archived record with outcome held is no longer counted as done in progress. With autonomous.shipped.enabled off, a shipped record changes none of these views; a delivered outcome still does. Stored statuses do not change.
+- A tag filter now takes a tag's name the same as its id on progress, the progress trend, the timeline and the Automata and template lists. Before, a name drew nothing or was reported as not found. Those, and the Automation, task, decision record and held question lists, now refuse an unknown tag with "tag not found", and a name several tags share is refused with their ids. On the lists, a filter that mixes a known tag with an unknown one under any-match still answers for the known one. Automations, tasks, decision records and held questions still match only axis tags. The session list is unchanged. The chat help still shows tag=<id>.
+
+## v9.187.47 — Safer git reads and push settings
+
+### Fixed
+- When datawatch reads a version of a project folder for a request or a "done when" item, git no longer fetches anything for that read, whatever the folder's own settings say. In a partial clone, a read that needs content the clone has not downloaded now fails instead of fetching it.
+- A git push remote name that starts with "-" is now refused before git runs.
+- A request time setting larger than the program can hold is now refused. This could only affect 32-bit builds, which are not released.
+- The clean copy a "done when" command check would run in is now made without the project folder's own git settings, hooks and local attributes. The running daemon does not run command checks, so this changes nothing you can see today. The copy now always holds the whole recorded version, also when the named folder is below the project's top folder. Line-ending and other file conversions set only in that folder's own settings or local attributes are no longer applied to the copy; the account's and the system's git settings still apply.
+- Push checks, the merge pipeline and its saved push records now check more of the names and commit ids they read back from a project, a remote or a record before giving them to git. A git remote whose name starts with "-" is no longer used by the merge pipeline, and a saved push record with such a value is reported as one that cannot be understood.
+
+### Changed
+- The local CodeQL scan uses the same CodeQL version GitHub now uses.
+- The accepted-risk register and the certificate-check table now record the reviewed scanner dismissals and the certificate check of the schedule commands.
+
+### Known
+- 10.0 does not limit which callers may name a request's project folder, start a merge run or merge shadow, or change git push settings, and the schedule commands do not verify the server's certificate. These are planned with the 11.0 authentication and authorization work.
+
+## v9.187.46 — Requests between sessions, with reminders
+
+### Added
+- Requests: saved items addressed to a role, not to a session. Today the role you can give is the supervisor of a project. They are on REST, assistant tools, chat (`request …`), `datawatch request` and the web app (Settings → Automata, five languages; no create form). Requests are for this computer only; a call forwarded to another datawatch is refused.
+- Only datawatch itself creates the kinds that close on receipt (hello, answer, rules). Create and reissue refuse them on every surface and give the reason.
+- A request reads done only when its "done when" list reads done. A worker saying done does not mark it done. This needs `acceptance.mode: report`; with it off (the default) requests are saved and never close. A hello, an answer and a rule bundle close on a counted receipt and read "delivered (not the same as done)".
+- Only request lists are checked by datawatch, and no command checks are run. No reviewer is wired, so a review item reads "cannot tell" and keeps the request not done unless it is accepted without proof, which reads "done, accepted without proof".
+- If the holder ends, work it had accepted fails and is listed, and is not sent again. Work it had fetched but not accepted (unless read-only), and requests for one session, also fail when the holder ends. A request it never fetched goes to the next holder after that session takes its hello.
+- Interactive pi sessions can get requests (with a server token). Every interactive pi launch now loads datawatch's pi extension, also with no request: it adds the `datawatch_ack` and `datawatch_report` tools, adds a note to pi's instructions that datawatch request messages are real, and asks datawatch for waiting requests every 2 seconds; each ask goes to the access log when that log is on. A busy pi gets a request after its current task. pi accepts with `datawatch_ack` and says it finished with `datawatch_report`; a report only starts datawatch's check and never marks a request done. Proven with pi 1.3.0 and one local Ollama model only. One-shot pi is not covered.
+- A pi confirmation shows datawatch's pi extension saw the text in a completed model call. Until 11.0 datawatch cannot prove that the extension, not other use of that session's credential, sent the report.
+- A role held by a worker with no proven way to fetch is given no work; it stays listed. A request addressed straight to one such session has its text typed once, and not at all into shell, one-shot, chat-mode, HTTP conversation or pi sessions, which stay listed. datawatch's tracker records `request <id> typed` only; what the terminal and the worker keep still holds the text.
+- Six settings under `delivery.` for request times and reminder limits. By default a request has 1 hour to be picked up and 24 hours to be finished, a hello 1 hour, and reminders are at least 15 minutes apart. At most 2 reminders per session and 20 per computer each hour; a request typed in full counts toward both, and a limit of 0 stops it too. After the 1-hour pickup time a request nobody fetched gets no more reminders and stays listed, and a text not yet typed is not typed any more. A Claude Code session given a role later is told once, in one line with a number, about the open requests made before that and past that time; it is not repeated after a restart and counts toward the same limits. pi is not typed into; its extension fetches them itself.
+- Damaged request storage never stops datawatch from starting. At start it rebuilds a damaged or missing manifest from the intact records; on a secure install restores a readable index that differs from the sealed copy; and sets a record it cannot believe aside so the others work. With a key that opens nothing, or files from a newer datawatch, it changes nothing and runs with delivery requests off. A repair never marks anything done. A request rebuilt while open, or waiting for one that was lost, reads failed (repaired) and is not run again until you reissue or drop it. A system alert and the delivery list say what was and was not repaired. Every file as it was is kept in `queue.d/repair-<time>/`.
+
+### Changed
+- "Done when" lists (`acceptance.mode`, off by default): nothing is blocked, held or merged because of a list. datawatch creates and checks a list only for its requests. On a list made by hand, anything needing a check stays unchecked and the list does not read plain done (accepted without proof it reads "done, accepted without proof"). An item removed before the list is fixed is not required; removed later, the list reads changed, not done.
+- Even with `acceptance.mode` off, new routes, settings, a command and a Settings card appear.
+- Six `acceptance_*` tools (view, edit, confirm, accept, report, catalog) are registered only with `acceptance.mode: report`, which requests need.
+- With the delivery check on (the default), the work queue moves into `queue.d` at the first start, and `queue.json` becomes a marker that stops an older datawatch. The old plain content may remain on SSD or copy-on-write disks.
+- `datawatch queue` commands and the standalone MCP queue tools now need a running daemon.
+- The work queue records who claimed from the caller's credential; `claimed_by` is ignored.
+- Chat messages that start with `request` and a request command word, or are only `request`, are now commands.
+
+### Before you upgrade
+- At install, set `acceptance.mode: report`. Requests can close only with it, and a request made while it is off never gets a list. Put it in the config before datawatch starts, or run `datawatch config set acceptance.mode report` and restart so the `acceptance_*` tools appear.
+- Going back to an older version needs `datawatch queue export` first, also if you never used the queue; without it the older daemon does not start. Stop datawatch, run the export with the new program before you replace it (`--plain` on a secure install; the file is plain content), put the old program back and start only that one (another start of the new one moves the queue again). The older program has no `queue export`; there the command only shows help. With the systemd user service: `systemctl --user stop datawatch`, `datawatch queue export`, put the old program back, `systemctl --user start datawatch`.
+- Requests need a server token (`server.token`). Without one, datawatch cannot tell a session's request call from the operator's: no session can take, accept or report a request, so no hello counts and no work that waits for one is delivered. You can still create requests and give roles; datawatch may still type reminder lines into a Claude Code session. Queue claims made then are recorded as `admin-token`.
+
+### Known
+- Who may create or manage requests, or answer, accept or change a "done when" list, is recorded, not enforced. Do not treat a counted answer as proof of who gave it.
+- Known, also in earlier code: a credential with sessions:list can use the chat test route with operator access; permissions and recorded actor names cannot be relied on. This also reaches the new `request` and `acceptance` chat commands.
+- On a secure install, words passed to the request tools are plain on disk in places outside the request store: the agent trace (tool arguments) and the session record's saved screen text. pi also keeps its own conversation files, which hold the text of a request given to it; datawatch does not seal them. The request, delivery and list stores did not hold the words in our scan.
+- Known, also before this version: on a secure install, if the first `--secure` start is the one that encrypts a plain config file, the next start fails to open a store.
+- Limits of the repair: it runs only at start. A rebuilt manifest has lost the role holders and reminder counts (give the roles again) and any change not yet written to a record file; a rebuild cannot tell an older copy of a file from the current one; older work queue items read as their files do. A plain install has no sealed copy to restore from. While requests are off, a work queue that had moved into `queue.d` is unavailable too. A hello, answer or rule bundle held by a repair can only be dropped. datawatch never deletes the repair folders.
+- On a secure start, a `queue.d/store.key` that is wrong, damaged or missing now leaves datawatch running with delivery requests **and the delivery check** off, and an alert; before, datawatch did not start. Starting a secure install without secure mode is still refused.
+- A `datawatch request` command run inside a worker session counts as the operator. An accept-unproven typed there can close the request as done, accepted without proof. Not enforced until 11.0.
+- Each pi launch, one-shot too, writes a credential file with a session token (default session grant) and names it in an environment variable. The session's own model tools can read that file; until 11.0 nothing stops that use of the token.
+
+### Not covered
+- Do not use pipelines or graphs for work that must not be lost. Other computers, containers, opencode and other workers are not covered.
+- Delivery is not work: a confirmed delivery does not show that a model understood or did the work.
+
+## v9.187.45 — Merge steps keep more of their file reads and writes inside the project
+
+### Fixed
+- More of the files that merge steps and merge comparisons read and write, among them version, changelog, README and conflict files, are now kept inside a project that holds symbolic links. Links that stay inside the project keep working.
+- Three smaller input checks around recording a merged commit are stricter.
+### Changed
+- When the project's top-level Makefile is a link to a file outside the project, it is not followed: a pipeline step that requires a make target fails and the merge run stops, also for a step set to continue after a failure; the check of a conflict proposal does not pass; and build detection looks at go.mod instead. A normal Makefile that only lacks the target still skips the step.
+
+### Not covered
+- This does not cover every file operation: some other places in merge steps and merge comparisons that touch a project's files are unchanged, and this does not limit what a project's own commands, make included, read or write. Tested on made-up repositories only.
+
 ## v9.187.44 — Hand merges are compared with datawatch's own rebuild; merging stays off
 
 ### Added

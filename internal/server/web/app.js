@@ -18433,7 +18433,7 @@ function renderSettingsView() {
         ${GENERAL_CONFIG_FIELDS.map(sec => {
           // BL247 — route pipeline/autonomous/orchestrator sections to Automata tab;
           // plugins section to Plugins tab; everything else stays in General.
-          const _automataIds = ['pipeline', 'autonomous', 'orchestrator', 'usage_calculator', 'usage_burn_guard', 'delivery_check'];
+          const _automataIds = ['pipeline', 'autonomous', 'orchestrator', 'usage_calculator', 'usage_burn_guard', 'delivery_check', 'request_settings'];
           const grp = _automataIds.includes(sec.id) ? 'automata' : sec.id === 'plugins' ? 'plugins' : 'general';
           return `
         <div class="settings-section" data-group="${grp}" style="${stab!==grp?'display:none':''}">
@@ -18449,6 +18449,14 @@ function renderSettingsView() {
           ${settingsSectionHeader('delivery_list', t('delivery_section_title'), 'howto/delivery-check.md')}
           <div id="settings-sec-delivery_list" style="${secContent('delivery_list')}">
             <div id="deliveryPanel" class="delivery-panel">${loadingEyeBlock()}</div>
+          </div>
+        </div>
+
+        <!-- Requests: saved work addressed to a role, who holds each role, and the operator's actions. -->
+        <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
+          ${settingsSectionHeader('requests_list', t('requests_section_title'), 'howto/requests.md')}
+          <div id="settings-sec-requests_list" style="${secContent('requests_list')}">
+            <div id="requestsPanel" class="delivery-panel">${loadingEyeBlock()}</div>
           </div>
         </div>
 
@@ -19541,6 +19549,7 @@ function renderSettingsView() {
   if (typeof loadComputeNodesPanel === 'function') loadComputeNodesPanel(); // v7.0.0 S1
   if (typeof loadRequirementsReportPanel === 'function') loadRequirementsReportPanel(); // requirements report card (setup view)
   if (typeof loadDeliveryPanel === 'function') loadDeliveryPanel({ fresh: true }); // delivery check card
+  if (typeof loadRequestsPanel === 'function') loadRequestsPanel({ fresh: true }); // requests card
   if (typeof loadRequirementsMinOllamaPanel === 'function') loadRequirementsMinOllamaPanel(); // min-Ollama override fields (setup view)
   if (typeof loadModelConsentPanel === 'function') loadModelConsentPanel(); // model pull consent card (setup view)
   if (typeof loadLLMsPanel === 'function') loadLLMsPanel(); // v7.0.0 S2
@@ -23499,9 +23508,6 @@ function shippedChipTip(rec, completedKey) {
 }
 window.shippedChipTip = shippedChipTip;
 
-// shippedChipHtml — the chip itself. Honors show_chip and enabled; carries
-// the release + merge metadata in the tooltip and the shipped_chip docs
-// link. Returns '' for non-shipped records.
 // Release size of an Automaton (Phase 4). The list row and the detail header
 // show the resolved size with the layer that decided it, and a breaking-change
 // badge when the flag is set. A none or unresolved size with the flag off
@@ -23660,9 +23666,39 @@ function automationToggleMilestone(id) {
 }
 window.automationToggleMilestone = automationToggleMilestone;
 
+// recordReadsDone — the daemon's "this work is finished" rule. A list row
+// carries the daemon's own answer (effective_status). A full record does not,
+// so the same rule is applied here: held work never reads done; a shipped
+// record does, unless it was forced to run again and has not ended; an ended
+// record with outcome delivered does. An open record does not.
+function recordReadsDone(rec) {
+  if (!rec || typeof rec !== 'object') return false;
+  if (typeof rec.effective_status === 'string' && rec.effective_status) return rec.effective_status === 'completed';
+  const status = String(rec.status || '');
+  if (status === 'held' || rec.closed_outcome === 'held') return false;
+  const ended = ['completed', 'rejected', 'cancelled', 'archived'].includes(status);
+  const forced = rec.closed_work_override;
+  const reopened = !ended && !!forced && forced.commit === String(rec.merge_commit || '').trim();
+  if (_shippedState.enabled && shippedCarriesState(rec) && !reopened) return true;
+  return ended && rec.closed_outcome === 'delivered';
+}
+window.recordReadsDone = recordReadsDone;
+
+// _automataDisplayStatus is the status an Automaton counts and filters under
+// in the Automata list.
+function _automataDisplayStatus(rec) {
+  return recordReadsDone(rec) ? 'completed' : (rec.status || 'draft');
+}
+
+// shippedChipHtml — the Completed chip that replaces the status pill on
+// finished work. For a shipped record it honors show_chip and enabled and
+// carries the release + merge metadata in the tooltip and the shipped_chip
+// docs link; work closed as delivered always has it. Returns '' otherwise.
 function shippedChipHtml(rec, completedKey) {
-  if (!_shippedState.enabled || !_shippedState.show_chip) return '';
-  if (!shippedCarriesState(rec)) return '';
+  if (!recordReadsDone(rec)) return '';
+  const delivered = rec.closed_outcome === 'delivered' && rec.status !== 'completed';
+  const shippedChip = _shippedState.enabled && _shippedState.show_chip && shippedCarriesState(rec);
+  if (!shippedChip && !delivered) return '';
   const label = shippedChipLabel(rec, completedKey);
   const docs = (typeof defsLink === 'function') ? defsLink('shipped_chip', label) : '';
   return `<span class="shipped-chip state state-badge-shipped" title="${escHtml(shippedChipTip(rec, completedKey))}">${escHtml(label)}${docs}</span>`;
@@ -27243,6 +27279,16 @@ const GENERAL_CONFIG_FIELDS = [
   // Standard task packs: the enabled switch, the active order list and the
   // pack inputs. The fields live in app-packs-settings-fields.js, loaded first.
   { id: 'packs', sectionKey: 'settings_packs', section: 'Standard task packs', docs: 'howto/automata-standard-tasks.md', fields: (typeof PACKS_SETTINGS_FIELDS !== 'undefined' ? PACKS_SETTINGS_FIELDS : []) },
+  // "Done when" lists. Project checks and the defaults file are set in the
+  // config file only.
+  { id: 'acceptance', sectionKey: 'settings_acceptance', section: 'Done when (acceptance lists)', docs: 'howto/done-when.md', fields: [
+    { key: 'acceptance.mode', label: '', labelKey: 'settings_acceptance_mode', type: 'select', options: ['off','report'] },
+    { key: 'acceptance.rework_rounds', label: '', labelKey: 'settings_acceptance_rework_rounds', type: 'number', placeholder: '2', min: 0, step: 1 },
+    { key: 'acceptance.infra_retries', label: '', labelKey: 'settings_acceptance_infra_retries', type: 'number', placeholder: '2', min: 0, step: 1 },
+    { key: 'acceptance.check_timeout_seconds', label: '', labelKey: 'settings_acceptance_check_timeout_seconds', type: 'number', placeholder: '600', min: 0, step: 1 },
+    { key: 'acceptance.freshness_seconds', label: '', labelKey: 'settings_acceptance_freshness_seconds', type: 'number', placeholder: '300', min: 0, step: 1 },
+    { key: 'acceptance.warn_hours', label: '', labelKey: 'settings_acceptance_warn_hours', type: 'number', placeholder: '24', min: 0, step: 1 },
+  ]},
   { id: 'costreport', sectionKey: 'settings_cost_report', section: 'Cost Report', docs: 'datawatch-definitions.md', fields: [
     { key: 'cost_report.default_group_by', label: 'Default group by', labelKey: 'settings_cost_report_default_group_by', type: 'select', options: ['automaton','automation','backend','week'] },
     { key: 'cost_report.default_window_days', label: 'Default window (days)', labelKey: 'settings_cost_report_default_window_days', type: 'number', placeholder: '7', min: 1, step: 1 },
@@ -27367,6 +27413,15 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'delivery.enabled', label: 'Keep the delivery list and run the check', labelKey: 'settings_delivery_enabled', type: 'toggle', default: true },
     { key: 'delivery.notify', label: 'Send me messages about listed items', labelKey: 'settings_delivery_notify', type: 'toggle', default: true },
     { key: 'delivery.interval_seconds', label: 'Time between checks (seconds, at least 60)', labelKey: 'settings_delivery_interval_seconds', type: 'number', min: 60, max: 86400, placeholder: '300', onchange: "savePromptNumberSetting('delivery.interval_seconds', this.value, 60)" },
+  ]},
+  // Requests: the times and the two hourly reminder limits. All are read live.
+  { id: 'request_settings', sectionKey: 'request_settings_title', section: 'Request settings', docs: 'howto/requests.md', fields: [
+    { key: 'delivery.request_take_by_seconds', label: 'Time for a request to be taken (seconds; 0 = default)', labelKey: 'settings_delivery_request_take_by_seconds', type: 'number', min: 0, placeholder: '3600', onchange: "savePromptNumberSetting('delivery.request_take_by_seconds', this.value, 0)" },
+    { key: 'delivery.request_due_seconds', label: 'Time for a request to be finished (seconds; 0 = default)', labelKey: 'settings_delivery_request_due_seconds', type: 'number', min: 0, placeholder: '86400', onchange: "savePromptNumberSetting('delivery.request_due_seconds', this.value, 0)" },
+    { key: 'delivery.request_due_seconds_by_kind', label: 'Finish time by request kind (JSON object of kind to seconds)', labelKey: 'settings_delivery_request_due_seconds_by_kind', type: 'json_map', placeholder: '{"ask": 86400}' },
+    { key: 'delivery.reminder_interval_seconds', label: 'Shortest time between reminders to a session (seconds; 0 = default)', labelKey: 'settings_delivery_reminder_interval_seconds', type: 'number', min: 0, placeholder: '900', onchange: "savePromptNumberSetting('delivery.reminder_interval_seconds', this.value, 0)" },
+    { key: 'delivery.reminders_per_session_hour', label: 'Reminders to one session each hour (0 = none)', labelKey: 'settings_delivery_reminders_per_session_hour', type: 'number', min: 0, placeholder: '2', onchange: "savePromptNumberSetting('delivery.reminders_per_session_hour', this.value, 0)" },
+    { key: 'delivery.reminders_per_host_hour', label: 'Reminders on this computer each hour (0 = none)', labelKey: 'settings_delivery_reminders_per_host_hour', type: 'number', min: 0, placeholder: '20', onchange: "savePromptNumberSetting('delivery.reminders_per_host_hour', this.value, 0)" },
   ]},
   // v5.19.0 — RTK section moved out of General (operator: "should only
   // be in LLM"). The fuller version with auto_update + update_check_interval
@@ -37043,18 +37098,16 @@ function _automataRenderCards() {
 }
 
 // _automataNormalizeTab returns the sub-tab the view should show. The
-// Automation sub-tab needs the autonomous subsystem enabled: when it is
-// disabled or its config was unreachable, a stored 'automation' falls back to
-// 'automata'.
+// Automation sub-tab needs a readable autonomous setting (on or off): when the
+// setting cannot be read, a stored 'automation' falls back to 'automata'.
 function _automataNormalizeTab() {
   const st = _automataState;
-  if (st.tab === 'automation' && state._autonomousEnabled === false) st.tab = 'automata';
+  if (st.tab === 'automation' && state._autonomousConfigReadable === false) st.tab = 'automata';
   return st.tab;
 }
 
-// _automataFallbackFromAutomation applies the enable gate once the config
-// answer is known: a disabled subsystem moves the view off the Automation
-// sub-tab.
+// _automataFallbackFromAutomation applies that gate once the config answer is
+// known: an unreadable setting moves the view off the Automation sub-tab.
 function _automataFallbackFromAutomation() {
   const before = _automataState.tab;
   if (_automataNormalizeTab() !== before && state.activeView === 'autonomous' && !_automataDetailId) {
@@ -38616,6 +38669,7 @@ function _renderDetailContent(prd) {
     <div id="prdDecisionLine" class="prd-capacity-slot decision-line-slot" data-prd="${escHtml(prd.id || '')}" style="margin-top:10px;"></div>
     <div class="prd-detail-tab-body" style="margin-top:10px;">${tabBody}</div>
   </div>`;
+  if (tab === 'overview' && window.doneWhen) window.doneWhen.mount(body, id);
   _automataDetailTabsReveal();
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(_automataDetailTabsReveal);
   window.loadDecisionLineCard(prd.id);
@@ -48434,7 +48488,7 @@ function renderAutonomousView() {
            consistent sizing + padding (defined in style.css). -->
       <div class="output-tabs automata-tabs-bar">
         <button class="output-tab ${st.tab==='projects'?'active':''}" data-tab="projects" onclick="switchAutomataTab('projects')">${escHtml(t('nav_projects'))}</button>
-        ${state._autonomousEnabled === false ? '' : `<button class="output-tab ${st.tab==='automation'?'active':''}" data-tab="automation" onclick="switchAutomataTab('automation')">${escHtml(t('nav_automation'))}</button>`}
+        ${state._autonomousConfigReadable === false ? '' : `<button class="output-tab ${st.tab==='automation'?'active':''}" data-tab="automation" onclick="switchAutomataTab('automation')">${escHtml(t('nav_automation'))}</button>`}
         <button class="output-tab ${st.tab==='automata'?'active':''}" data-tab="automata" onclick="switchAutomataTab('automata')">${escHtml(t('automata_tab_automata'))}</button>
         <button class="output-tab ${st.tab==='events'?'active':''}" data-tab="events" onclick="switchAutomataTab('events')">${escHtml(_automataEventsText('automata_events_tab', 'Events'))}</button>
         <button class="output-tab ${st.tab==='templates'?'active':''}" data-tab="templates" onclick="switchAutomataTab('templates')">${escHtml(t('automata_tab_templates'))}</button>
@@ -50317,6 +50371,213 @@ function deliveryAction(verb) {
   const count = built.body.backlog ? ((d.report && d.report.backlog) || []).length : built.body.keys.length;
   showConfirmModal(t(built.body.backlog ? 'delivery_confirm_drop_backlog' : 'delivery_confirm_drop', [count]), send);
   return Promise.resolve();
+}
+
+// ── Requests card (Settings → Automata) ─────────────────────────────────────
+// Draws GET /api/requests and /api/requests/roles and sends the operator's
+// actions. A listing holds identifiers, states, reason codes and a plain
+// reading, never a request's words. The daemon decides what an action may do;
+// this page shows its refusal text. Everything is escaped.
+const REQUEST_MAX_ROWS = 100;
+const REQUEST_STATES = ['waiting', 'delivered', 'accepted', 'reported', 'done', 'failed', 'expired', 'cancelled'];
+// The daemon's readings that need no proof to be shown.
+const REQUEST_LABEL_KEYS = {
+  'waiting': 'request_label_waiting',
+  'typed, unconfirmed': 'request_label_typed_unconfirmed',
+  'fetched, unconfirmed': 'request_label_fetched_unconfirmed',
+  'delivered to the holder': 'request_label_delivered',
+  'in a completed model call': 'request_label_in_model_call',
+  'accepted by the holder': 'request_label_accepted',
+  'reported: finished, not accepted': 'request_label_not_accepted',
+  'failed': 'request_label_failed',
+  'expired': 'request_label_expired',
+  'cancelled': 'request_label_cancelled',
+};
+// How a closed request reads, by how datawatch's check proved it.
+const REQUEST_PROOF_KEYS = {
+  done: 'request_label_done',
+  delivered: 'request_label_delivered_only',
+  accepted_unproven: 'request_label_accepted_unproven',
+};
+const REQUEST_FRESH = {
+  loadError: '', message: '', isError: false, busy: false, selected: '', state: '', reason: '', words: '',
+  toSession: '', repeatOK: false, roleScope: '', roleSession: '', roleForce: false, roleReason: '',
+};
+window._requests = Object.assign({ requests: null, roles: [] }, REQUEST_FRESH);
+
+// requestLabelText is the reading shown. Only a request closed with plain proof
+// reads "done", whatever reading arrives.
+function requestLabelText(v) {
+  const has = (map, k) => Object.prototype.hasOwnProperty.call(map, k);
+  const state = String((v && v.state) || '');
+  if (state === 'done') {
+    const proof = String(v.proof_as || '');
+    return t(has(REQUEST_PROOF_KEYS, proof) ? REQUEST_PROOF_KEYS[proof] : 'request_label_closed_unproven');
+  }
+  const label = String((v && v.label) || '');
+  return has(REQUEST_LABEL_KEYS, label) ? t(REQUEST_LABEL_KEYS[label]) : state;
+}
+
+function _reqText(key, vars) { return escHtml(t(key, vars)); }
+
+function _reqAddress(x) {
+  const scope = (x && x.scope) || {};
+  return `${(x && x.role) || ''}@${scope.kind || ''}:${scope.id || ''}`;
+}
+
+function _reqRowHtml(v) {
+  const id = String(v.id || '');
+  const bits = [];
+  if (v.holder && v.holder.session_id) bits.push(t('requests_row_holder', [v.holder.session_id]));
+  if (v.reason_code) bits.push(t('requests_row_reason', [v.reason_code]));
+  if (v.overdue) bits.push(t('requests_row_overdue'));
+  if (v.may_run_twice) bits.push(t('requests_row_may_run_twice'));
+  return `<div class="delivery-row"><label>
+    <input type="radio" name="requestsPick" data-id="${escHtml(id)}" aria-label="${_reqText('requests_select', [id])}"${window._requests.selected === id ? ' checked' : ''} onchange="requestsSelect(this.dataset.id)">
+    <span><strong>${escHtml(id)}</strong> · ${escHtml(requestLabelText(v))} · ${escHtml(v.kind)} · ${escHtml(_reqAddress(v))}
+    <span class="delivery-meta">${bits.map(escHtml).join(' · ')}</span></span>
+  </label></div>`;
+}
+
+function _reqRoleHtml(b, index, off) {
+  const bits = [t('requests_row_holder', [b.session_id || ''])];
+  if (b.self_given) bits.push(t('requests_role_self'));
+  if (!b.can_take_at) bits.push(t('requests_role_unproven'));
+  return `<div class="delivery-row"><strong>${escHtml(_reqAddress(b))}</strong>
+    <span class="delivery-meta">${bits.map(escHtml).join(' · ')}</span>
+    <button type="button" class="btn-secondary delivery-btn" onclick="requestsRoleRelease(${index})"${off}>${_reqText('requests_role_release')}</button></div>`;
+}
+
+function requestsPanelHtml() {
+  const d = window._requests;
+  const intro = `<div class="delivery-meta">${_reqText('requests_intro')}</div>`;
+  if (!d.requests) {
+    return intro + (d.loadError
+      ? `<div class="delivery-message delivery-error" role="alert">${_reqText('requests_load_failed', [d.loadError])}</div>`
+      : `<div class="delivery-meta">${_reqText('requests_loading')}</div>`);
+  }
+  const off = d.busy ? ' disabled' : '';
+  const button = (fn, key) => `<button type="button" class="btn-secondary delivery-btn" onclick="${fn}"${off}>${_reqText(key)}</button>`;
+  const field = (name, key, value) => `<label class="delivery-meta">${_reqText(key)}
+    <input type="text" class="form-input delivery-input" value="${escHtml(value)}" oninput="requestsField('${name}', this.value)"></label>`;
+  const check = (name, key, on) => `<label class="delivery-meta"><input type="checkbox"${on ? ' checked' : ''} onchange="requestsField('${name}', this.checked)"> ${_reqText(key)}</label>`;
+  const options = [''].concat(REQUEST_STATES).map(s =>
+    `<option value="${s}"${d.state === s ? ' selected' : ''}>${s ? escHtml(s) : _reqText('requests_state_all')}</option>`).join('');
+  let rows = d.requests.slice(0, REQUEST_MAX_ROWS).map(_reqRowHtml).join('');
+  if (!d.requests.length) rows = `<div class="delivery-meta">${_reqText('requests_empty')}</div>`;
+  if (d.requests.length > REQUEST_MAX_ROWS) rows += `<div class="delivery-meta">${_reqText('requests_more_rows', [d.requests.length - REQUEST_MAX_ROWS])}</div>`;
+  const roles = d.roles.length
+    ? d.roles.map((b, i) => _reqRoleHtml(b, i, off)).join('')
+    : `<div class="delivery-meta">${_reqText('requests_roles_empty')}</div>`;
+  const status = d.busy ? t('requests_working') : d.message;
+  return `${intro}
+    <div class="delivery-actions"><label class="delivery-meta">${_reqText('requests_state_filter')}
+      <select class="form-input delivery-input" onchange="requestsFilter(this.value)">${options}</select></label>${button('loadRequestsPanel()', 'requests_refresh')}</div>
+    <div class="delivery-group"><div class="delivery-group-title">${_reqText('requests_count', [d.requests.length])}</div>${rows}</div>
+    <div class="delivery-meta">${_reqText('requests_actions_help')}</div>
+    <div class="delivery-actions">${field('reason', 'requests_reason_label', d.reason)}${field('words', 'requests_words_label', d.words)}${field('toSession', 'requests_to_session_label', d.toSession)}</div>
+    ${check('repeatOK', 'requests_repeat_ok', d.repeatOK)}
+    <div class="delivery-actions">${button("requestsAction('reissue')", 'requests_reissue')}${button("requestsAction('drop')", 'requests_drop')}${button("requestsAction('force')", 'requests_force')}${button("requestsAction('accept-unproven')", 'requests_accept_unproven')}</div>
+    <div class="delivery-group"><div class="delivery-group-title">${_reqText('requests_roles_title')}</div>${roles}</div>
+    <div class="delivery-actions">${field('roleScope', 'requests_role_scope_label', d.roleScope)}${field('roleSession', 'requests_role_session_label', d.roleSession)}${field('roleReason', 'requests_reason_label', d.roleReason)}</div>
+    ${check('roleForce', 'requests_role_force', d.roleForce)}
+    <div class="delivery-actions">${button('requestsRoleGive()', 'requests_role_give')}</div>
+    ${status ? `<div class="delivery-message${d.isError && !d.busy ? ' delivery-error' : ''}" role="status">${escHtml(status)}</div>` : ''}`;
+}
+
+function requestsPaint() {
+  const el = document.getElementById('requestsPanel');
+  if (el) el.innerHTML = requestsPanelHtml();
+}
+
+// loadRequestsPanel reads the list and the roles. fresh forgets the choices and
+// messages of an earlier visit, or of another server.
+function loadRequestsPanel(opts) {
+  const d = window._requests;
+  if (opts && opts.fresh) {
+    Object.assign(d, { requests: null, roles: [] }, REQUEST_FRESH);
+    requestsPaint();
+  }
+  const list = '/api/requests' + (d.state ? '?state=' + encodeURIComponent(d.state) : '');
+  return Promise.all([apiFetch(list), apiFetch('/api/requests/roles')])
+    .then(([l, r]) => {
+      d.requests = (l && l.requests) || [];
+      d.roles = (r && r.roles) || [];
+      d.loadError = '';
+      if (!d.requests.some(v => v.id === d.selected)) d.selected = '';
+      requestsPaint();
+    })
+    .catch(err => { d.requests = null; d.loadError = _dlvErrorText(err); requestsPaint(); });
+}
+
+function requestsFilter(state) {
+  window._requests.state = REQUEST_STATES.includes(state) ? state : '';
+  return loadRequestsPanel();
+}
+
+// The two handlers below do not redraw, so a field keeps the focus.
+function requestsSelect(id) { window._requests.selected = String(id || ''); }
+function requestsField(name, value) {
+  if (!Object.prototype.hasOwnProperty.call(REQUEST_FRESH, name)) return;
+  window._requests[name] = typeof REQUEST_FRESH[name] === 'boolean' ? !!value : String(value || '');
+}
+
+function _reqSay(message, isError) {
+  Object.assign(window._requests, { message, isError: !!isError });
+  requestsPaint();
+  return Promise.resolve();
+}
+
+// _reqPost sends one change, one at a time, and shows a refusal as the daemon
+// worded it.
+function _reqPost(path, body, done) {
+  const d = window._requests;
+  if (d.busy) return Promise.resolve();
+  Object.assign(d, { busy: true, message: '', isError: false });
+  requestsPaint();
+  return apiFetch(path, { method: 'POST', body: JSON.stringify(body) })
+    .then(res => { d.busy = false; d.message = done(res || {}); return loadRequestsPanel(); })
+    .catch(err => { d.busy = false; return _reqSay(_dlvErrorText(err), true); });
+}
+
+function requestsAction(verb) {
+  const d = window._requests;
+  if (!['reissue', 'drop', 'force', 'accept-unproven'].includes(verb)) return Promise.resolve();
+  const id = d.selected;
+  if (!id) return _reqSay(t('requests_need_selection'), true);
+  const reason = d.reason.trim();
+  if (!DELIVERY_REASON_RE.test(reason)) return _reqSay(t('requests_need_reason'), true);
+  const body = { reason_code: reason };
+  const words = d.words.trim();
+  if (verb === 'accept-unproven' && !words) return _reqSay(t('requests_need_words'), true);
+  if (words) body.words = words;
+  if (verb === 'reissue' && d.repeatOK) body.repeat_ok = true;
+  if (verb === 'force' && d.toSession.trim()) body.to_session = d.toSession.trim();
+  const send = () => _reqPost('/api/requests/' + encodeURIComponent(id) + '/' + verb, body, res => {
+    // Words and a target belong to one action and are never sent with the next.
+    Object.assign(d, { selected: '', repeatOK: false, words: '', toSession: '' });
+    return t('requests_changed', [res.id || id, requestLabelText(res)]);
+  });
+  if (verb === 'drop') { showConfirmModal(t('requests_confirm_drop', [id]), send); return Promise.resolve(); }
+  if (verb === 'force') { showConfirmModal(t('requests_confirm_force', [id]), send); return Promise.resolve(); }
+  return send();
+}
+
+function requestsRoleGive() {
+  const d = window._requests;
+  const scope = d.roleScope.trim();
+  const session = d.roleSession.trim();
+  if (!scope || !session) return _reqSay(t('requests_role_need_fields'), true);
+  const body = { role: 'supervisor', scope: { kind: 'project', id: scope }, session_id: session };
+  if (d.roleForce) body.force = true;
+  if (d.roleReason.trim()) body.reason_code = d.roleReason.trim();
+  return _reqPost('/api/requests/roles/give', body, () => { d.roleForce = false; return t('requests_role_given'); });
+}
+
+function requestsRoleRelease(index) {
+  const b = window._requests.roles[index];
+  if (!b) return Promise.resolve();
+  return _reqPost('/api/requests/roles/release', { role: b.role, scope: b.scope, session_id: b.session_id }, () => t('requests_role_released'));
 }
 
 // ── Requirements report card (web setup view) ─────────────────────────────────
@@ -58943,7 +59204,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Automata, so a stored 'automation' view restores into that sub-tab.
     if (_initView === 'automation') {
       _automataState.tab = 'automation';
-      _initView = state._autonomousEnabled === false ? 'sessions' : 'autonomous';
+      _initView = state._autonomousConfigReadable === false ? 'sessions' : 'autonomous';
     }
     // A stored 'projects' view or a #projects hash restores into the Automata
     // Projects sub-tab; navigate maps the old view name onto it.
@@ -58953,11 +59214,11 @@ document.addEventListener('DOMContentLoaded', () => {
     navigate(_initView || 'sessions', _initSession || undefined);
 
     // A saved link to the Automation list or one Automation lands on the
-    // Automata tab's Automation sub-tab (and opens the item) once the
-    // subsystem is known to be on.
+    // Automata tab's Automation sub-tab (and opens the item), unless the
+    // autonomous setting is known to be unreadable.
     const _deepLinkAutomation = _automationRouteFromLocation(window.location);
-    if (_deepLinkAutomation !== null && state._autonomousEnabled !== false) {
-      setTimeout(() => { if (state._autonomousEnabled !== false) openAutomationLink(_deepLinkAutomation); }, 300);
+    if (_deepLinkAutomation !== null && state._autonomousConfigReadable !== false) {
+      setTimeout(() => { if (state._autonomousConfigReadable !== false) openAutomationLink(_deepLinkAutomation); }, 300);
     }
 
     // GH#182 — alert deep link. A browser rewrites a registered
@@ -59008,30 +59269,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })
     .catch(() => { state._whisperEnabled = false; });
 
-  // v5.26.8 — hide the Autonomous tab when autonomous.enabled=false.
-  // Operator-reported: tabs for disabled subsystems shouldn't render
-  // at all. The button starts display:none in index.html; JS unhides
-  // when /api/autonomous/config returns enabled:true. If the request
-  // fails (auth issue, daemon down) we leave it hidden — better to
-  // be invisible than to show a tab that 503s on click.
-  fetch('/api/autonomous/config', { headers: tokenHeader() })
-    .then(r => r.ok ? r.json() : null)
-    .then(cfg => {
-      const btn = document.getElementById('navBtnAutonomous');
-      if (btn && cfg && cfg.enabled === true) btn.style.display = '';
-      // The Automation sub-tab needs the subsystem enabled: when it is
-      // disabled, a stored 'automation' sub-tab falls back to 'automata'.
-      state._autonomousEnabled = !!(cfg && cfg.enabled === true);
-      _automataFallbackFromAutomation();
-      // BL313 — Dashboard is part of the autonomous subsystem; gate it on the same flag.
-      const dashBtn = document.getElementById('navBtnDashboard');
-      if (dashBtn && cfg && cfg.enabled === true) dashBtn.style.display = '';
-    })
-    .catch(() => {
-      // Config unreachable: no Automation sub-tab, so do not stay on it.
-      state._autonomousEnabled = false;
-      _automataFallbackFromAutomation();
-    });
+  _loadAutomataPageGate();
 
   // BL247-followup v6.7.2 — Observer view folded into Settings → Monitor
   // (Federated Peers card). The standalone nav button + view path were
@@ -59049,6 +59287,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, 30000);
 });
+
+// _loadAutomataPageGate reads /api/autonomous/config at boot. The Automata and
+// Dashboard nav buttons (display:none in index.html) and the Automation sub-tab
+// show whenever the setting can be read, with automatic work on or off: with it
+// off the stored records stay viewable. When it cannot be read (daemon down,
+// refused token, no engine to answer) they stay hidden.
+function _loadAutomataPageGate() {
+  return fetch('/api/autonomous/config', { headers: tokenHeader() })
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(cfg => {
+      state._autonomousConfigReadable = !!cfg && typeof cfg === 'object';
+      if (state._autonomousConfigReadable) {
+        for (const id of ['navBtnAutonomous', 'navBtnDashboard']) {
+          const btn = document.getElementById(id);
+          if (btn) btn.style.display = '';
+        }
+      }
+      _automataFallbackFromAutomation();
+    });
+}
 
 // Make navigate global so onclick attributes work
 window.navigate = navigate;
@@ -62902,14 +63161,15 @@ function renderDashboardView() {
   _dash.rafId = requestAnimationFrame(_dashLoop);
 }
 
-// BL313 — unhide dashboard nav button; only shown when autonomous.enabled.
+// BL313 — unhide dashboard nav button; shown when the autonomous setting can be
+// read, with automatic work on or off.
 // Called when dashboard view activates (ensures nav is visible after navigate()).
 function _dashCheckEnabled() {
   fetch('/api/autonomous/config', { headers: tokenHeader() })
     .then(r => r.ok ? r.json() : null)
     .then(cfg => {
       const navBtn = document.getElementById('navBtnDashboard');
-      if (navBtn && cfg && cfg.enabled === true) navBtn.style.display = '';
+      if (navBtn && cfg && typeof cfg === 'object') navBtn.style.display = '';
     })
     .catch(() => {});
 }
@@ -66815,10 +67075,11 @@ function _tagBrowseFilter(items, f, tree) {
   const backends = o.backends || [];
   const projects = o.projects || [];
   const statuses = o.statuses || [];
+  const statusOf = o.statusOf || (it => it.status || 'draft');
   return (items || []).filter(it => {
     if (backends.length && !backends.includes(it.backend || '')) return false;
     if (projects.length && !projects.includes(it.project || '')) return false;
-    if (statuses.length && !statuses.includes(it.status || 'draft')) return false;
+    if (statuses.length && !statuses.includes(statusOf(it))) return false;
     return _tagBrowseMatches(_tagBrowseItemSet(it, tree), tagIds, o.mode);
   });
 }
@@ -67102,7 +67363,8 @@ function _tagFacetBase(scope) {
 function _tagBrowseItems(scope, base) {
   const sc = _tagBrowse[scope];
   const statuses = scope === 'automata' ? [..._automataState.statusFilter] : [];
-  return _tagBrowseFilter(base, { tagIds: sc.sel, mode: _tagBrowseMode(scope), backends: [...sc.backends], projects: [...sc.projects], statuses }, _tagBrowseTree(_tagsState.list));
+  const statusOf = scope === 'automata' ? _automataDisplayStatus : undefined;
+  return _tagBrowseFilter(base, { tagIds: sc.sel, mode: _tagBrowseMode(scope), backends: [...sc.backends], projects: [...sc.projects], statuses, statusOf }, _tagBrowseTree(_tagsState.list));
 }
 
 function _tagBrowseActiveCount(scope) {
@@ -67583,14 +67845,15 @@ function _tagFacetsHTML(scope, tagsOpen) {
   const shipSel = _shippedState.enabled ? shippedFilterSelection(statusSel) : 'all';
   const stOnly = statusSel.filter(s => s !== 'shipped' && s !== 'unshipped');
   const gated = all.filter(it => shippedRecordMatches(it, shipSel, true));
-  const tagCounts = _tagBrowseCounts(_tagBrowseFilter(gated, { backends: [...sc.backends], projects: [...sc.projects], statuses: stOnly }, tree), tree);
+  const statusOf = scope === 'automata' ? _automataDisplayStatus : undefined;
+  const tagCounts = _tagBrowseCounts(_tagBrowseFilter(gated, { backends: [...sc.backends], projects: [...sc.projects], statuses: stOnly, statusOf }, tree), tree);
   const rows = _tagMultiRowsHTML(scope, tagCounts);
   const modeLabel = mode === 'all' ? t('tag_browse_match_all') : t('tag_browse_match_any');
   const tagGroup = `<div class="tag-facet-group"><details class="tag-multi"${tagsOpen ? ' open' : ''}><summary class="tag-multi-summary">${escHtml(t('tag_browse_filter_tags'))}${sc.sel.length ? ` (${sc.sel.length})` : ''}</summary><div class="tag-multi-list">${rows || `<div class="tag-multi-empty">${escHtml(t('tag_picker_empty'))}</div>`}</div></details><button type="button" class="tag-mode-btn" aria-pressed="${mode === 'all'}" title="${escHtml(t('tag_browse_mode_title'))}" onclick="tagBrowseToggleMode('${escJsAttr(scope)}')">${escHtml(modeLabel)}</button></div>`;
   let backendGroup = '';
   if (scope === 'automata') {
     const names = [...new Set(all.map(p => p.backend || '').filter(Boolean))].sort();
-    const counts = _tagBrowseValueCounts(_tagBrowseFilter(gated, { tagIds: sc.sel, mode, projects: [...sc.projects], statuses: stOnly }, tree), 'backend');
+    const counts = _tagBrowseValueCounts(_tagBrowseFilter(gated, { tagIds: sc.sel, mode, projects: [...sc.projects], statuses: stOnly, statusOf }, tree), 'backend');
     if (names.length) {
       backendGroup = `<div class="automata-badge-group tag-facet-backends">${names.map(n => {
         const on = sc.backends.has(n);
@@ -67604,7 +67867,7 @@ function _tagFacetsHTML(scope, tagsOpen) {
   let projectGroup = '';
   {
     const names = [...new Set(all.map(p => p.project || '').filter(Boolean))].sort();
-    const counts = _tagBrowseValueCounts(_tagBrowseFilter(gated, { tagIds: sc.sel, mode, backends: [...sc.backends], statuses: stOnly }, tree), 'project');
+    const counts = _tagBrowseValueCounts(_tagBrowseFilter(gated, { tagIds: sc.sel, mode, backends: [...sc.backends], statuses: stOnly, statusOf }, tree), 'project');
     if (names.length) {
       projectGroup = `<div class="automata-badge-group tag-facet-projects" role="group" aria-label="${escHtml(t('plan_records_project_filter'))}">${names.map(n => {
         const on = sc.projects.has(n);
@@ -67612,11 +67875,13 @@ function _tagFacetsHTML(scope, tagsOpen) {
       }).join('')}</div>`;
     }
   }
-  let statusCounts = _tagBrowseValueCounts(_tagBrowseFilter(gated, { tagIds: sc.sel, mode, backends: [...sc.backends], projects: [...sc.projects] }, tree), 'status');
-  // count_separately: records that carry a shipped record pull out of their
-  // stored-status counts and group under the Completed badge, so finished
+  const faceted = _tagBrowseFilter(gated, { tagIds: sc.sel, mode, backends: [...sc.backends], projects: [...sc.projects] }, tree);
+  // Automata count under the status they display and filter as, so finished
   // work is never counted as Cancelled.
-  if (_shippedState.enabled && _shippedState.count_separately) {
+  let statusCounts = _tagBrowseValueCounts(statusOf ? faceted.map(it => ({ status: statusOf(it) })) : faceted, 'status');
+  // count_separately: Automations that carry a shipped record pull out of their
+  // stored-status counts and group under the Completed badge.
+  if (!statusOf && _shippedState.enabled && _shippedState.count_separately) {
     let shippedN = 0;
     const shippedByStatus = {};
     for (const it of gated) {
