@@ -1055,24 +1055,24 @@ Backends that default to chat mode:
 | Backend | Default `output_mode` | Conversation Manager |
 |---------|----------------------|---------------------|
 | OpenWebUI | `chat` | Go HTTP (`/api/chat/completions`) |
-| Ollama | `chat` | Go HTTP (`/api/chat`) |
+| Ollama | `chat` (the only view) | Go HTTP (`/api/chat`) |
 | OpenCode-ACP | `chat` | SSE event stream (`/event`) |
 | Claude Code | `terminal` | N/A (TUI) |
 | OpenCode | `terminal` | N/A (TUI) |
 
-To override for any backend:
+To override for any backend except Ollama:
 ```yaml
-ollama:
-  output_mode: terminal  # disable chat, use raw terminal view
 opencode_acp:
   output_mode: log       # disable chat, use log view
 ```
 
 Any backend that supports interactive input can use the chat interface.
 
-Ollama messages reach the model only in `chat` mode. In `terminal` or `log` mode a
-message sent to an Ollama session is refused with a reason and is not typed into the
-session's terminal. OpenWebUI messages reach the model in every mode.
+Ollama sessions are chat only. There is no terminal or log view for Ollama and no
+`ollama.output_mode` setting; an older stored value is read as `chat`. An Ollama model
+entry saved with `terminal` or `log` is refused. A message sent to an Ollama session
+reaches the model through the chat conversation. OpenWebUI messages reach the model in
+every mode.
 
 ### Notes
 
