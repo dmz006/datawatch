@@ -2095,8 +2095,13 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				WriteDirs:      snapWriteDirs,
 			})
 			// Saved before the launch: a daemon killed during it must still
-			// know that a worker may have run (see HadEarlierWorker).
-			m.store.WithLock(func() { t.WorkerLaunches++ })
+			// know that a worker may have run (see HadEarlierWorker). The last
+			// attempt's verdict is cleared in the same write: it must never
+			// count for, or against, the worker launched now.
+			m.store.WithLock(func() {
+				t.WorkerLaunches++
+				t.PostVerify, t.Verification = nil, nil
+			})
 			if serr := m.store.SaveTask(t); serr != nil {
 				log.Printf("[autonomous] prd=%s task=%s: save the worker launch: %v", prd.ID, t.ID, serr)
 			}
