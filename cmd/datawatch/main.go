@@ -10943,32 +10943,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				opencode.ReconnectACP(sess.TmuxSession, sess.FullID, bs.ACPBaseURL, bs.ACPSessionID, sess.LogFile)
 				fmt.Printf("[reconnect] ACP session %s reconnected on %s\n", sess.FullID, bs.ACPBaseURL)
 			}
-		case "ollama":
-			if bs.OllamaHost != "" && bs.OllamaModel != "" {
-				// Restore conversation history and re-register backend
-				b, _ := llm.Get("ollama")
-				ob, _ := b.(*ollama.Backend)
-				if ob == nil {
-					// Create a fresh backend if registry doesn't have one
-					ob = ollama.NewWithHost(bs.OllamaModel, "ollama", bs.OllamaHost).(*ollama.Backend)
-				}
-				var msgs []ollama.ChatMessage
-				for _, cm := range bs.ConversationHistory {
-					msgs = append(msgs, ollama.ChatMessage{Role: cm.Role, Content: cm.Content})
-				}
-				ollama.RestoreConversation(sess.TmuxSession, msgs, ob)
-				fmt.Printf("[reconnect] Ollama session %s restored (%d messages)\n", sess.FullID, len(msgs))
-			}
-		case "openwebui":
-			if bs.OpenWebUIBaseURL != "" {
-				// Restore conversation history
-				var msgs []openwebui.ChatMessage
-				for _, cm := range bs.ConversationHistory {
-					msgs = append(msgs, openwebui.ChatMessage{Role: cm.Role, Content: cm.Content})
-				}
-				openwebui.RestoreConversation(sess.TmuxSession, msgs)
-				fmt.Printf("[reconnect] OpenWebUI session %s restored (%d messages)\n", sess.FullID, len(msgs))
-			}
+		case "ollama", "openwebui":
+			restoreChatConversation(sess, bs)
 		}
 	})
 
@@ -14296,24 +14272,11 @@ func runSessionStatus(cfg *config.Config, id string) error {
 }
 
 func runSessionSend(cfg *config.Config, id, text string) error {
-	// Try dedicated send endpoint first (v8.12.9+) — bypasses text command parsing,
-	// uses scheduleSettleMs settle time, returns structured JSON error.
-	sendBody, _ := json.Marshal(map[string]string{"session_id": id, "text": text, "source": "cli"})
-	sendURL := strings.TrimSuffix(daemonAPIURL(cfg), "/api/command") + "/api/sessions/send"
-	reached, err := tryDaemonRequest(cfg, sendURL, sendBody)
+	answered, err := sendThroughDaemon(cfg, id, text)
 	if err != nil {
 		return err
 	}
-	if reached {
-		fmt.Printf("Input sent to session %s\n", id)
-		return nil
-	}
-	// Fall back to /api/command text format (pre-v8.12.9 daemons).
-	reached, err = tryDaemonCommand(cfg, fmt.Sprintf("send %s: %s", id, text))
-	if err != nil {
-		return err
-	}
-	if reached {
+	if answered {
 		fmt.Printf("Input sent to session %s\n", id)
 		return nil
 	}
@@ -14330,6 +14293,11 @@ func runSessionSend(cfg *config.Config, id, text string) error {
 	}
 	if !ok {
 		return fmt.Errorf("session not found: %s", id)
+	}
+	// A chat backend's message goes to its model through the daemon, never
+	// into the terminal.
+	if session.IsChatBackend(sess.BackendFamily) {
+		return session.ErrNoChatRoute
 	}
 
 	// Two-step send: literal text first (-l preserves special chars), then Enter
