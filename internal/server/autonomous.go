@@ -757,6 +757,7 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 			}
 			var req struct {
 				Spec           string   `json:"spec"`
+				Title          string   `json:"title,omitempty"` // typed title; blank = none, planning names it
 				ProjectDir     string   `json:"project_dir"`
 				ProjectProfile string   `json:"project_profile,omitempty"` // v5.26.19 — F10 project profile name; resolves to git URL + branch + clone target
 				ClusterProfile string   `json:"cluster_profile,omitempty"` // v5.26.19 — F10 cluster profile name; dispatches worker to /api/agents instead of local tmux
@@ -870,6 +871,15 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 				}
 				if err := s.autonomousMgr.SetPRDProfiles(prdID, req.ProjectProfile, req.ClusterProfile); err != nil {
 					// Roll back the create on profile-validation failure.
+					_ = s.autonomousMgr.DeletePRD(prdID)
+					http.Error(w, err.Error(), http.StatusBadRequest)
+					return
+				}
+			}
+			// A typed title is applied through the edit path so it is kept as
+			// typed (planning never replaces it). Surrounding space is trimmed.
+			if t := strings.TrimSpace(req.Title); t != "" && prdID != "" {
+				if _, err := s.autonomousMgr.EditPRDFields(prdID, t, "", ""); err != nil {
 					_ = s.autonomousMgr.DeletePRD(prdID)
 					http.Error(w, err.Error(), http.StatusBadRequest)
 					return

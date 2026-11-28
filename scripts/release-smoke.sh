@@ -2476,7 +2476,7 @@ H "18. v6.12.1 — Automata flow (PRD CRUD + execute path)"
 # verifies the PRD lifecycle endpoints (create/read/list/delete) still
 # resolve and return the right shapes — the surface that broke silently
 # before BL266 work surfaced state issues. Pure REST; no LLM call.
-SMOKE_PRD_BODY='{"spec":"smoke check","project_dir":"/tmp","name":"smoke-automata-lifecycle","title":"smoke-automata","goal":"smoke check","stories":[{"title":"S1","tasks":[{"title":"T1"}]}]}'
+SMOKE_PRD_BODY='{"spec":"smoke check","project_dir":"/tmp","title":"smoke-automata-lifecycle","goal":"smoke check","stories":[{"title":"S1","tasks":[{"title":"T1"}]}]}'
 PRD_RESP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "$SMOKE_PRD_BODY" "$BASE/api/autonomous/prds" 2>/dev/null)
 PRD_SID=$(echo "$PRD_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
 if [[ -z "$PRD_SID" ]]; then
@@ -2486,7 +2486,7 @@ else
   ok "automata[lifecycle]: PRD created ($PRD_SID)"
   # Read it back — verify the round-trip preserves shape.
   GET_BODY=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$PRD_SID" 2>/dev/null)
-  GET_NAME=$(echo "$GET_BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("name",""))' 2>/dev/null || echo "")
+  GET_NAME=$(echo "$GET_BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("title",""))' 2>/dev/null || echo "")
   if [[ "$GET_NAME" == "smoke-automata-lifecycle" ]]; then
     ok "automata[lifecycle]: GET round-trip name preserved"
   else

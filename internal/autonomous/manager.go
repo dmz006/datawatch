@@ -3686,9 +3686,7 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 	// describes — in off/warn/block alike.
 	m.recordPlanCoverage(prd, s, settings)
 
-	if title != "" {
-		m.store.WithLock(func() { prd.Title = title })
-	}
+	m.store.WithLock(func() { applyPlannedTitle(prd, title) })
 	// BL191 Q1: operator review/approve gate. Status lands in needs_review
 	// rather than active/running. Approve / Reject / RequestRevision are
 	// the explicit transitions out.
@@ -4695,6 +4693,9 @@ func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
 		actor = "operator"
 	}
 	m.store.WithLock(func() {
+		if strings.TrimSpace(title) != "" {
+			prd.TitleKind = TitleKindTyped
+		}
 		prd.Decisions = append(prd.Decisions, Decision{
 			At:    time.Now(),
 			Kind:  "edit",
