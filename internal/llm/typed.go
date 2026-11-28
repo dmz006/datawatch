@@ -1,6 +1,9 @@
 package llm
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // ShellQuote quotes s as one word for a POSIX shell.
 func ShellQuote(s string) string {
@@ -25,6 +28,36 @@ func PrintableText(s string) string {
 		}
 		return r
 	}, strings.ReplaceAll(s, "\r\n", "\n"))
+}
+
+// paneLineMax bounds one line of displayed text. A terminal drops what passes
+// 4095 bytes of a typed line while the shell is busy, and quoting grows a byte
+// to at most four.
+const paneLineMax = 900
+
+// PaneLines is PrintableText with long lines broken, between characters, so
+// that no line typed to show it reaches the terminal's line limit. Nothing is
+// left out.
+func PaneLines(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range PrintableText(s) {
+		w := utf8.RuneLen(r)
+		if w < 0 {
+			w = utf8.RuneLen(utf8.RuneError)
+		}
+		if r != '\n' && n+w > paneLineMax {
+			b.WriteByte('\n')
+			n = 0
+		}
+		b.WriteRune(r)
+		if r == '\n' {
+			n = 0
+		} else {
+			n += w
+		}
+	}
+	return b.String()
 }
 
 func isControlKey(r rune) bool {

@@ -137,7 +137,7 @@ func SendMessageOllama(tmuxSession, text string) bool {
 }
 
 // paneWord is s as one quoted word of a line typed into the pane to show it.
-func paneWord(s string) string { return llm.ShellQuote(llm.PrintableText(s)) }
+func paneWord(s string) string { return llm.ShellQuote(llm.PaneLines(s)) }
 
 var backendRegistry sync.Map
 

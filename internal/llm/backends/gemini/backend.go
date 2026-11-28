@@ -115,7 +115,7 @@ func extractUsage(stats json.RawMessage) (tokensIn, tokensOut int) {
 func printLines(tmuxSession, text string) {
 	for _, line := range strings.Split(text, "\n") {
 		_ = exec.Command("tmux", "send-keys", "-t", tmuxSession,
-			"printf '%s\\n' "+llm.ShellQuote(llm.PrintableText(line)), "Enter").Run()
+			"printf '%s\\n' "+llm.ShellQuote(llm.PaneLines(line)), "Enter").Run()
 	}
 }
 

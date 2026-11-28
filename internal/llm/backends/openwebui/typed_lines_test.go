@@ -105,3 +105,23 @@ func TestTypedModelNameStaysText(t *testing.T) {
 		t.Error("part of the model name was run by the shell")
 	}
 }
+
+// A terminal drops what passes its line limit (4095 bytes) while the shell is
+// busy, which would cut a quoted line open. No typed line may reach it, and the
+// whole reply must still be shown.
+func TestTypedLongReplyStaysUnderTheLineLimit(t *testing.T) {
+	reply := strings.Repeat("it's a very long reply é ", 600)
+	lines, _ := sendOne(t, "m", "hi", http.StatusOK, reply)
+	dir, shown := t.TempDir(), ""
+	for _, line := range lines {
+		for _, physical := range strings.Split(line, "\n") {
+			if len(physical) >= 4095 {
+				t.Errorf("typed line of %d bytes reaches the terminal line limit", len(physical))
+			}
+		}
+		shown += typedtest.Run(t, dir, line)
+	}
+	if !utf8.ValidString(shown) || !strings.Contains(strings.ReplaceAll(shown, "\n", ""), reply) {
+		t.Error("the whole reply was not shown")
+	}
+}

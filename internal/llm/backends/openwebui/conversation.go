@@ -305,7 +305,7 @@ func (b *InteractiveBackend) sendAndStream(ctx context.Context, tmuxSession, use
 }
 
 // paneWord is s as one quoted word of a line typed into the pane to show it.
-func paneWord(s string) string { return llm.ShellQuote(llm.PrintableText(s)) }
+func paneWord(s string) string { return llm.ShellQuote(llm.PaneLines(s)) }
 
 // Cleanup removes conversation state for a tmux session.
 func (b *InteractiveBackend) Cleanup(tmuxSession string) {
