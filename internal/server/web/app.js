@@ -56663,7 +56663,13 @@ function alertSendCmd(sessID, command) {
   // text into the session, exactly as before.
   quickReplyRoute(sessID, command, command, () => {
     apiFetch('/api/command', { method: 'POST', body: { text: 'send ' + sessID.split('-').pop() + ': ' + command } })
-      .then(() => { showToast('Sent: ' + command); renderAlertsView(); })
+      .then(r => {
+        // A refused send is a successful response whose result says so.
+        const result = String((r && r.result) || '');
+        if (result.startsWith('Error:')) showToast(result, 'error');
+        else showToast('Sent: ' + command);
+        renderAlertsView();
+      })
       .catch(e => showToast('Error: ' + e.message, 'error'));
   });
 }
