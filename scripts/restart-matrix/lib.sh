@@ -545,7 +545,10 @@ rm_sandbox_down() {
 #                     nodes — plus /api/ps) the placement gate makes before it admits a
 #                     worker on a node of a multi-node entry. Without it the node
 #                     reports no served models and the worker waits for placement
-#                     approval. It serves nothing else.
+#                     approval. It also answers the one-token chat completion
+#                     (POST /v1/chat/completions) a pi launch on a multi-node entry
+#                     probes its node with, for the served model id only; without
+#                     it every such launch is deferred. It serves nothing else.
 # The daemon gets the fake pi directory first on its PATH and PI_CODING_AGENT_DIR through
 # RM_DAEMON_ENV, so a real pi on the host can never be reached.
 
@@ -580,6 +583,28 @@ model = sys.argv[1]
 
 
 class Handler(BaseHTTPRequestHandler):
+    def reply(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        # The launch probe of a pi worker (internal/llm/backends/pi/preflight.go).
+        # Only the served model id is answered, so a probe that names the model
+        # any other way still fails the launch.
+        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        try:
+            asked = json.loads(raw).get("model")
+        except (ValueError, AttributeError):
+            asked = None
+        if self.path.rstrip("/") == "/v1/chat/completions" and asked == model:
+            self.reply(200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": "h"}}]})
+        else:
+            self.reply(404, {})
+
     def do_GET(self):
         # The placement gate reads the node's served models through the same
         # probe the node-models endpoint uses: GET /api/tags for an ollama-kind
@@ -589,12 +614,7 @@ class Handler(BaseHTTPRequestHandler):
             code, body = 200, {"models": [{"name": model, "model": model}]}
         else:
             code, body = 404, {}
-        data = json.dumps(body).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        self.reply(code, body)
 
     def log_message(self, *args):
         pass
