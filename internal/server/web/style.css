@@ -179,6 +179,13 @@ body {
   padding-top: env(safe-area-inset-top, 0);
 }
 
+/* Phone widths: the bar holds server, help, search, pause (wider while
+   paused, with its label), alerts, tags and the connection dot. At the full
+   spacing they need about 437px and the last ones leave the screen. */
+@media (max-width: 480px) {
+  .header { gap: 4px; padding-left: 8px; padding-right: 8px; }
+}
+
 /* Header server button: icon + status dot + short name, opens the server
    picker modal. The header stays on one non-wrapping line at every width:
    the button is a fixed-content flex item (never grows, never shrinks below
@@ -8549,8 +8556,10 @@ body:has(.tag-filter-sheet.is-open) .new-session-fab { display: none; }
 .session-detail-icon-btn.is-active { color: var(--text); background: var(--bg2); }
 .session-detail-icon-badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  /* Inside the button: on phones the header row clips whatever hangs
+     outside it, which cut the top off the count. */
+  top: 0;
+  right: 0;
   min-width: 16px;
   padding: 0 4px;
   font-size: 10px;
@@ -8559,6 +8568,26 @@ body:has(.tag-filter-sheet.is-open) .new-session-fab { display: none; }
   color: var(--bg);
   background: var(--accent);
   border-radius: 8px;
+}
+/* Phones: the two counted buttons match the small pill buttons beside them,
+   so the whole row fits even with the longest state text. The row keeps one
+   height whether or not they are shown. */
+@media (max-width: 600px) {
+  .session-info-bar .meta { min-height: 24px; }
+  .session-detail-header-icons .session-detail-icon-btn {
+    min-width: 32px;
+    min-height: 24px;
+    padding: 0 6px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  .session-detail-header-icons .session-detail-icon-badge {
+    min-width: 12px;
+    padding: 0 3px;
+    font-size: 9px;
+    line-height: 12px;
+    border-radius: 6px;
+  }
 }
 .session-detail-popover {
   margin: 4px 10px;
