@@ -76,6 +76,7 @@ func (m *Manager) ReconcileSessions(autoImport bool) (*ReconcileResult, error) {
 			// no session.json — not an importable session dir
 			continue
 		}
+		fillOutputPaths(sess, m.dataDir, dir)
 		if m.tmux != nil && sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
 			res.LiveOrphans = append(res.LiveOrphans, sess.FullID)
 		}
@@ -144,6 +145,7 @@ func (m *Manager) ReconcileLiveSessions() (*ReconcileResult, error) {
 		if sess == nil {
 			continue
 		}
+		fillOutputPaths(sess, m.dataDir, dir)
 		if m.tmux == nil || sess.TmuxSession == "" || !m.tmux.SessionExists(sess.TmuxSession) {
 			res.Orphaned = append(res.Orphaned, sess.FullID)
 			continue
@@ -178,6 +180,7 @@ func (m *Manager) ImportSessionDir(dir string) (*Session, bool, error) {
 	if sess == nil {
 		return nil, false, fmt.Errorf("no session.json in %s", dir)
 	}
+	fillOutputPaths(sess, m.dataDir, dir)
 	if existing, ok := m.store.Get(sess.FullID); ok {
 		return existing, false, nil
 	}
@@ -206,21 +209,30 @@ func readSessionFile(dir string) (*Session, error) {
 	if sess.FullID == "" {
 		return nil, fmt.Errorf("session.json in %s is missing full_id", dir)
 	}
-	fillOutputPaths(&sess, dir)
 	return &sess, nil
 }
 
 // fillOutputPaths names the session folder and its output.log on a record read
 // back from dir's session.json. That file is first written before the session
 // has them, and a hard kill can leave it as the only copy of the record.
-// Without them the output is neither piped again nor readable.
-func fillOutputPaths(sess *Session, dir string) {
+// Without them the output is neither piped again nor readable. Only this
+// daemon's own folder for the session is named, and only a regular output.log:
+// any other folder keeps exactly the paths its session.json states.
+func fillOutputPaths(sess *Session, dataDir, dir string) {
+	id := sess.FullID
+	if id != filepath.Base(id) || id == "." || id == ".." {
+		return
+	}
+	own := filepath.Join(dataDir, "sessions", id)
+	if filepath.Clean(dir) != own {
+		return
+	}
 	if sess.TrackingDir == "" {
-		sess.TrackingDir = dir
+		sess.TrackingDir = own
 	}
 	if sess.LogFile == "" {
-		logFile := filepath.Join(dir, "output.log")
-		if _, err := os.Stat(logFile); err == nil {
+		logFile := filepath.Join(own, "output.log")
+		if info, err := os.Lstat(logFile); err == nil && info.Mode().IsRegular() {
 			sess.LogFile = logFile
 		}
 	}

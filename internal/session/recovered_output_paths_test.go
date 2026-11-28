@@ -64,22 +64,41 @@ func TestRecoveredSessionRecordKeepsItsOutput(t *testing.T) {
 	}
 }
 
-// `datawatch session import` rebuilds a record the same way.
+// `datawatch session import` names the session folder and its output.log only
+// for a folder in this daemon's own session storage. A folder from outside it
+// is added with the paths its session.json states, here none.
 func TestImportSessionDirKeepsItsOutput(t *testing.T) {
-	mgr, _ := newTestManagerWithFake(t)
-	other := t.TempDir()
-	sess := &Session{ID: "bb02", FullID: "testhost-bb02", Hostname: "testhost",
-		State: StateComplete, CreatedAt: time.Now(), UpdatedAt: time.Now()}
-	tracker, err := NewTracker(other, sess)
-	if err != nil {
-		t.Fatalf("NewTracker: %v", err)
-	}
-	got, imported, err := mgr.ImportSessionDir(tracker.SessionDir())
-	if err != nil || !imported {
-		t.Fatalf("ImportSessionDir: imported=%v err=%v", imported, err)
-	}
-	if got.LogFile != tracker.OutputLogPath() || got.TrackingDir != tracker.SessionDir() {
-		t.Errorf("imported record log_file=%q tracking_dir=%q", got.LogFile, got.TrackingDir)
+	for _, tc := range []struct {
+		name   string
+		inside bool
+	}{{"outside session storage", false}, {"inside session storage", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			mgr, _ := newTestManagerWithFake(t)
+			root := t.TempDir()
+			if tc.inside {
+				root = mgr.DataDir()
+			}
+			sess := &Session{ID: "bb02", FullID: "testhost-bb02", Hostname: "testhost",
+				State: StateComplete, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+			tracker, err := NewTracker(root, sess)
+			if err != nil {
+				t.Fatalf("NewTracker: %v", err)
+			}
+			if err := os.WriteFile(tracker.OutputLogPath(), []byte("out\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got, imported, err := mgr.ImportSessionDir(tracker.SessionDir())
+			if err != nil || !imported {
+				t.Fatalf("ImportSessionDir: imported=%v err=%v", imported, err)
+			}
+			wantLog, wantDir := "", ""
+			if tc.inside {
+				wantLog, wantDir = tracker.OutputLogPath(), tracker.SessionDir()
+			}
+			if got.LogFile != wantLog || got.TrackingDir != wantDir {
+				t.Errorf("imported record log_file=%q tracking_dir=%q, want %q and %q", got.LogFile, got.TrackingDir, wantLog, wantDir)
+			}
+		})
 	}
 }
 
