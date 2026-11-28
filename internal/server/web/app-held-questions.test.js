@@ -322,3 +322,32 @@ test('loader failure: the failed line is painted, not a crash', async () => {
   if (typeof ctl.stop === 'function') ctl.stop();
   await flushAsync(5);
 });
+
+test('questions switched off (503): the card says they are off, as the question card does, with no failure and no Retry', async () => {
+  const en = bundle('en');
+  const s = loadApp();
+  s.fetch = () => Promise.resolve({ ok: false, status: 503, statusText: 'Service Unavailable',
+    text: () => Promise.resolve('operator questions are disabled: set autonomous.questions.enabled to true first') });
+  const ctl = vm.runInContext('_automationHeldQuestionsLoader()', s);
+  await ctl.load();
+  const html = ctl.html();
+  assert.ok(html.includes(en.automation_questions_disabled), 'the turned-off line is painted: ' + html);
+  assert.ok(!html.includes('list-state-failed'), 'a feature that is off is not a load failure');
+  assert.ok(!html.includes('list-state-retry'), 'and offers no Retry');
+  assert.ok(!html.includes('held-question-empty'), 'and does not claim the held list is empty');
+  assert.equal(vm.runInContext("_automationInboxCountOf('automation_held_questions', window._listLoaders.automation_held_questions.state.data)", s), 0);
+  if (typeof ctl.stop === 'function') ctl.stop();
+  await flushAsync(5);
+});
+
+test('any other error status still paints the failed line with Retry', async () => {
+  const s = loadApp();
+  s.fetch = () => Promise.resolve({ ok: false, status: 500, statusText: 'Internal Server Error', text: () => Promise.resolve('store read broke') });
+  const ctl = vm.runInContext('_automationHeldQuestionsLoader()', s);
+  await ctl.load();
+  const html = ctl.html();
+  assert.ok(html.includes('list-state-failed') && html.includes('list-state-retry'), html);
+  assert.ok(html.includes('store read broke'), 'the daemon message is shown');
+  if (typeof ctl.stop === 'function') ctl.stop();
+  await flushAsync(5);
+});

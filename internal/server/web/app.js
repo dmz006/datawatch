@@ -51402,8 +51402,10 @@ let _automationQuestionsSearchTimer = null;
 // the input pause. A 503 from the list route means the questions switch is
 // off: resolve a disabled sentinel instead of failing, so the card paints
 // only the disabled text.
-function _automationQuestionsFetchCore(text, opts) {
-  const textQ = text ? '&text=' + encodeURIComponent(text) : '';
+// _questionsSwitchFetch is one GET on a route behind the questions switch, with
+// the token and the active-server proxy prefix; 503 resolves the disabled
+// sentinel.
+function _questionsSwitchFetch(path, opts) {
   const token = localStorage.getItem('cs_token') || '';
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = 'Bearer ' + token;
@@ -51411,15 +51413,16 @@ function _automationQuestionsFetchCore(text, opts) {
   const isRemote = srv && srv !== 'local' && srv !== 'all';
   const o = { method: 'GET', headers };
   if (opts && opts.signal) o.signal = opts.signal;
-  const one = qs => {
-    const path = '/api/questions?' + qs;
-    const url = isRemote ? '/api/proxy/' + encodeURIComponent(srv) + path : path;
-    return fetch(url, o).then(r => {
-      if (r.status === 503) return { __automationQuestionsDisabled: true };
-      if (r.ok) return r.json();
-      return r.text().then(tx => Promise.reject(new Error(tx || r.statusText)));
-    });
-  };
+  const url = isRemote ? '/api/proxy/' + encodeURIComponent(srv) + path : path;
+  return fetch(url, o).then(r => {
+    if (r.status === 503) return { __automationQuestionsDisabled: true };
+    if (r.ok) return r.json();
+    return r.text().then(tx => Promise.reject(new Error(tx || r.statusText)));
+  });
+}
+function _automationQuestionsFetchCore(text, opts) {
+  const textQ = text ? '&text=' + encodeURIComponent(text) : '';
+  const one = qs => _questionsSwitchFetch('/api/questions?' + qs, opts);
   // In history mode the same search text rides on both decided-state
   // requests (answered + withdrawn).
   if (_automationQuestionsState.history) {
@@ -52266,6 +52269,10 @@ window.openAutomataSettings = function() {
 // the translated empty line), and, in shadow, the would-be list.
 // A malformed body paints the failed line instead of throwing.
 window.heldQuestionsCardHtml = function(body) {
+  // Questions switched off: the same muted line the open-question card shows.
+  if (body && body.__automationQuestionsDisabled) {
+    return `<div style="color:var(--text2);">${escHtml(t('automation_questions_disabled'))}</div>`;
+  }
   if (!body || typeof body !== 'object') {
     return `<div class="held-question-failed" style="color:var(--text2);">${escHtml(t('held_question_failed', [String(body == null ? '' : body)]))}</div>`;
   }
@@ -52336,12 +52343,6 @@ window.heldQuestionTileHtml = function(entry, isShadow) {
     `</div>`;
 };
 
-// _automationHeldQuestionsLoader is the held section on GET
-// /api/autonomous/held-questions, polled at the same cadence as the
-// cards beside it. The report always carries the server's effective
-// mode (shadow when unset); when the operator-question subsystem is
-// disabled the route answers 503 and the failed line paints — the card
-// needs no disabled sentinel of its own.
 // _automationHeldAutomataLoader is the Held Automata group card on GET
 // /api/autonomous/held (the held group: expired first, every row keeping
 // reason, condition and look-again wording from the one read view). The
@@ -52400,12 +52401,13 @@ window.heldAutomataListHtml = function(body) {
 // _automationHeldQuestionsLoader is the held section on GET
 // /api/autonomous/held-questions, polled at the same cadence as the
 // cards beside it. The report always carries the server's effective
-// mode (shadow when unset); when the operator-question subsystem is
-// disabled the route answers 503 and the failed line paints — the card
-// needs no disabled sentinel of its own.
+// mode (shadow when unset). With the operator-question subsystem off the
+// route answers 503, which paints the turned-off line, as on the
+// open-question card.
 function _automationHeldQuestionsLoader() {
   return window._listLoaders.automation_held_questions || listLoader({
     key: 'automation_held_questions', el: 'automationHeldQuestionsBody', url: '/api/autonomous/held-questions', pollMs: 5000,
+    fetch: (url, opts) => _questionsSwitchFetch(url, opts),
     failedText: msg => t('held_question_failed', [msg]),
     active: _automationInboxLoaderActive,
     onData: data => _automationInboxCountSet('automation_held_questions', data),
