@@ -14272,24 +14272,11 @@ func runSessionStatus(cfg *config.Config, id string) error {
 }
 
 func runSessionSend(cfg *config.Config, id, text string) error {
-	// Try dedicated send endpoint first (v8.12.9+) — bypasses text command parsing,
-	// uses scheduleSettleMs settle time, returns structured JSON error.
-	sendBody, _ := json.Marshal(map[string]string{"session_id": id, "text": text, "source": "cli"})
-	sendURL := strings.TrimSuffix(daemonAPIURL(cfg), "/api/command") + "/api/sessions/send"
-	reached, err := tryDaemonRequest(cfg, sendURL, sendBody)
+	answered, err := sendThroughDaemon(cfg, id, text)
 	if err != nil {
 		return err
 	}
-	if reached {
-		fmt.Printf("Input sent to session %s\n", id)
-		return nil
-	}
-	// Fall back to /api/command text format (pre-v8.12.9 daemons).
-	reached, err = tryDaemonCommand(cfg, fmt.Sprintf("send %s: %s", id, text))
-	if err != nil {
-		return err
-	}
-	if reached {
+	if answered {
 		fmt.Printf("Input sent to session %s\n", id)
 		return nil
 	}
@@ -14306,6 +14293,11 @@ func runSessionSend(cfg *config.Config, id, text string) error {
 	}
 	if !ok {
 		return fmt.Errorf("session not found: %s", id)
+	}
+	// A chat backend's message goes to its model through the daemon, never
+	// into the terminal.
+	if session.IsChatBackend(sess.BackendFamily) {
+		return session.ErrNoChatRoute
 	}
 
 	// Two-step send: literal text first (-l preserves special chars), then Enter
