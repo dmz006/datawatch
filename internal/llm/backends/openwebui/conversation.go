@@ -94,8 +94,8 @@ func (b *InteractiveBackend) Launch(ctx context.Context, task, tmuxSession, proj
 	projEscaped := strings.ReplaceAll(projectDir, "'", `'\''`)
 
 	// Start with a prompt indicator, then stream the first response
-	initCmd := fmt.Sprintf("cd '%s' && echo '[openwebui] interactive mode — model: %s'",
-		projEscaped, b.model)
+	initCmd := fmt.Sprintf("cd '%s' && printf '[openwebui] interactive mode — model: %%s\\n' %s",
+		projEscaped, paneWord(b.model))
 	if err := exec.CommandContext(ctx, "tmux", "send-keys", "-t", tmuxSession, initCmd, "Enter").Run(); err != nil {
 		return fmt.Errorf("init openwebui session: %w", err)
 	}
@@ -163,10 +163,10 @@ func (b *InteractiveBackend) sendAndStream(ctx context.Context, tmuxSession, use
 	// Show the user message in tmux (kept for completion detection / fallback)
 	displayMsg := userMsg
 	if len(displayMsg) > 200 {
-		displayMsg = displayMsg[:197] + "..."
+		displayMsg = strings.ToValidUTF8(displayMsg[:197], "") + "..."
 	}
 	exec.Command("tmux", "send-keys", "-t", tmuxSession,
-		fmt.Sprintf("echo '\\n> %s'", strings.ReplaceAll(displayMsg, "'", "\\'")), "Enter").Run() //nolint:errcheck
+		fmt.Sprintf("printf '\\n> %%s\\n' %s", paneWord(displayMsg)), "Enter").Run() //nolint:errcheck
 
 	// Emit processing indicator so the user knows the prompt is being handled
 	emitChat(tmuxSession, "system", "Processing...", false)
@@ -198,7 +198,7 @@ func (b *InteractiveBackend) sendAndStream(ctx context.Context, tmuxSession, use
 	resp, err := (&http.Client{}).Do(req)
 	if err != nil {
 		rec.Err = err
-		errMsg := fmt.Sprintf("echo '[openwebui] error: %s'", strings.ReplaceAll(err.Error(), "'", "\\'"))
+		errMsg := fmt.Sprintf("printf '[openwebui] error: %%s\\n' %s", paneWord(err.Error()))
 		exec.Command("tmux", "send-keys", "-t", tmuxSession, errMsg, "Enter").Run() //nolint:errcheck
 		return fmt.Errorf("API request: %w", err)
 	}
@@ -208,8 +208,8 @@ func (b *InteractiveBackend) sendAndStream(ctx context.Context, tmuxSession, use
 	if resp.StatusCode != 200 {
 		rec.Err = fmt.Errorf("API returned %d", resp.StatusCode)
 		body, _ := io.ReadAll(resp.Body)
-		errMsg := fmt.Sprintf("echo '[openwebui] API error %d: %s'", resp.StatusCode,
-			strings.ReplaceAll(string(body[:min(len(body), 200)]), "'", "\\'"))
+		errMsg := fmt.Sprintf("printf '[openwebui] API error %d: %%s\\n' %s", resp.StatusCode,
+			paneWord(strings.ToValidUTF8(string(body[:min(len(body), 200)]), "")))
 		exec.Command("tmux", "send-keys", "-t", tmuxSession, errMsg, "Enter").Run() //nolint:errcheck
 		return fmt.Errorf("API returned %d", resp.StatusCode)
 	}
@@ -257,9 +257,8 @@ func (b *InteractiveBackend) sendAndStream(ctx context.Context, tmuxSession, use
 				for i, p := range parts {
 					if i < len(parts)-1 {
 						// Complete line — echo it
-						escaped := strings.ReplaceAll(p, "'", "'\\''")
 						exec.Command("tmux", "send-keys", "-t", tmuxSession,
-							fmt.Sprintf("printf '%%s\\n' '%s'", escaped), "Enter").Run() //nolint:errcheck
+							fmt.Sprintf("printf '%%s\\n' %s", paneWord(p)), "Enter").Run() //nolint:errcheck
 					}
 				}
 				lineBuffer.Reset()
@@ -271,9 +270,8 @@ func (b *InteractiveBackend) sendAndStream(ctx context.Context, tmuxSession, use
 
 	// Flush any remaining content in the line buffer
 	if lineBuffer.Len() > 0 {
-		escaped := strings.ReplaceAll(lineBuffer.String(), "'", "'\\''")
 		exec.Command("tmux", "send-keys", "-t", tmuxSession,
-			fmt.Sprintf("printf '%%s\\n' '%s'", escaped), "Enter").Run() //nolint:errcheck
+			fmt.Sprintf("printf '%%s\\n' %s", paneWord(lineBuffer.String())), "Enter").Run() //nolint:errcheck
 	}
 
 	rec.TokensIn, rec.TokensOut = usageIn, usageOut
@@ -305,6 +303,9 @@ func (b *InteractiveBackend) sendAndStream(ctx context.Context, tmuxSession, use
 
 	return nil
 }
+
+// paneWord is s as one quoted word of a line typed into the pane to show it.
+func paneWord(s string) string { return llm.ShellQuote(llm.PrintableText(s)) }
 
 // Cleanup removes conversation state for a tmux session.
 func (b *InteractiveBackend) Cleanup(tmuxSession string) {
