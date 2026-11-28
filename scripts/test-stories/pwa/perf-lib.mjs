@@ -87,7 +87,7 @@ export function budgetFor(profileName) {
 export const TABS = [
   { name: 'sessions', view: 'sessions', endpoint: '/api/sessions' },
   { name: 'automata', view: 'autonomous', subtab: 'automata', endpoint: '/api/autonomous/prds' },
-  { name: 'automation', view: 'autonomous', subtab: 'automation', endpoint: '/api/automations' },
+  { name: 'automation', view: 'autonomous', subtab: 'automation', inner: 'automations', endpoint: '/api/automations' },
   { name: 'observer', view: 'observer', endpoint: '/api/observer/stats' },
   { name: 'settings', view: 'settings', endpoint: '/api/config' },
 ];
@@ -180,12 +180,15 @@ function installPerfHelpers() {
     // sub-tab button (the same path an operator takes). The button is found by
     // its data-tab value; window.switchAutomataTab is the fallback when the bar
     // has not rendered yet.
-    openTab(view, subtab) {
+    // `inner` is the second-row sub-tab of the Automation sub-tab (inbox,
+    // automations, resources, ...); the Automation sub-tab opens on Inbox.
+    openTab(view, subtab, inner) {
       window.navigate(view);
       if (!subtab) return;
       const btn = document.querySelector('.automata-tabs-bar .output-tab[data-tab="' + subtab + '"]');
       if (btn) { if (!btn.classList.contains('active')) btn.click(); }
       else if (window.switchAutomataTab) window.switchAutomataTab(subtab);
+      if (inner && window.switchAutomationSubtab) window.switchAutomationSubtab(inner);
     },
   };
 }
@@ -219,10 +222,10 @@ export async function waitForState(page, states, timeout = 30000) {
 // next state seen is the one the open produced.
 export async function openTab(page, tab, { clear = false } = {}) {
   await ensurePerfHelpers(page);
-  return page.evaluate(({ view, subtab, clear }) => {
+  return page.evaluate(({ view, subtab, inner, clear }) => {
     if (clear) document.getElementById('view').innerHTML = '';
-    return window.__dwPerf.openTab(view, subtab);
-  }, { view: tab.view, subtab: tab.subtab || null, clear });
+    return window.__dwPerf.openTab(view, subtab, inner);
+  }, { view: tab.view, subtab: tab.subtab || null, inner: tab.inner || null, clear });
 }
 
 // --- measurement -------------------------------------------------------------
@@ -234,9 +237,9 @@ export async function openTab(page, tab, { clear = false } = {}) {
 //   blankAfterIndicator  number of samples that were blank AFTER the indicator
 //   states       ordered list of distinct states seen
 // `watchMs` keeps sampling after first content so a late blank is caught.
-export async function measureTab(page, view, { timeout = 60000, watchMs = 500, subtab = null } = {}) {
+export async function measureTab(page, view, { timeout = 60000, watchMs = 500, subtab = null, inner = null } = {}) {
   await ensurePerfHelpers(page);
-  return page.evaluate(({ view, subtab, timeout, watchMs }) => new Promise((resolve) => {
+  return page.evaluate(({ view, subtab, inner, timeout, watchMs }) => new Promise((resolve) => {
     const classify = () => window.__dwPerf.classify();
     const el = document.getElementById('view');
     const res = { indicatorMs: null, firstContentMs: null, blankAfterIndicator: 0, states: [], timedOut: false };
@@ -270,9 +273,9 @@ export async function measureTab(page, view, { timeout = 60000, watchMs = 500, s
     }
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true });
     iv = setInterval(sample, 20);
-    window.__dwPerf.openTab(view, subtab);
+    window.__dwPerf.openTab(view, subtab, inner);
     sample();
-  }), { view, subtab, timeout, watchMs });
+  }), { view, subtab, inner, timeout, watchMs });
 }
 
 // Poll the tab container for `ms` and return every sample's state. Used by the
