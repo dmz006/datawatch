@@ -11,7 +11,9 @@
 #   - it fails on a duplicated file (a listed file in two batch rows);
 #   - it fails on a missing class (an entry whose class cell is empty);
 #   - it fails on a class b entry without a proposed row;
-#   - it fails on a class c entry without a reason.
+#   - it fails on a class c entry without a reason;
+#   - it reads a batch report the age tidy moved to archive/<month>/,
+#     checks it like any other, and still fails when one is nowhere.
 
 set -euo pipefail
 
@@ -130,7 +132,20 @@ cat > "$BEMPTY/plan-registry-reconciliation-batch-01.md" <<'EOF'
 | b1.md | b | no registry row | |
 EOF
 
+# archive_batch <dir> <nn> moves one batch report where the age tidy puts it.
+archive_batch() {
+    mkdir -p "$1/archive/2026-11"
+    mv "$1/plan-registry-reconciliation-batch-$2.md" "$1/archive/2026-11/"
+}
+ARCHIVED="$WORK/archived"; emit_set "$ARCHIVED" good;            archive_batch "$ARCHIVED" 02
+ARCHBAD="$WORK/archbad";   emit_set "$ARCHBAD" duplicated-file;  archive_batch "$ARCHBAD" 02
+GONE="$WORK/gone";         emit_set "$GONE" good
+rm -f "$GONE/plan-registry-reconciliation-batch-06.md"
+
 run_expect "good set passes"          "$GOOD"    pass
+run_expect "archived batch report is read" "$ARCHIVED" pass
+run_expect "defect in an archived batch report fails" "$ARCHBAD" fail
+run_expect "batch report found nowhere fails" "$GONE" fail
 run_expect "duplicated file fails"    "$DUP"     fail
 run_expect "missing class fails"      "$NOCLASS" fail
 run_expect "class b without row fails" "$BEMPTY" fail
