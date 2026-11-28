@@ -217,7 +217,8 @@ func readSessionFile(dir string) (*Session, error) {
 // has them, and a hard kill can leave it as the only copy of the record.
 // Without them the output is neither piped again nor readable. Only this
 // daemon's own folder for the session is named, and only a regular output.log:
-// any other folder keeps exactly the paths its session.json states.
+// any other folder keeps exactly the paths its session.json states. A session
+// folder that is itself a link is not storage, wherever it leads.
 func fillOutputPaths(sess *Session, dataDir, dir string) {
 	id := sess.FullID
 	if id != filepath.Base(id) || id == "." || id == ".." {
@@ -225,6 +226,9 @@ func fillOutputPaths(sess *Session, dataDir, dir string) {
 	}
 	own := filepath.Join(dataDir, "sessions", id)
 	if filepath.Clean(dir) != own {
+		return
+	}
+	if info, err := os.Lstat(own); err != nil || !info.IsDir() {
 		return
 	}
 	if sess.TrackingDir == "" {

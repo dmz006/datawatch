@@ -66,12 +66,17 @@ func TestRecoveredSessionRecordKeepsItsOutput(t *testing.T) {
 
 // `datawatch session import` names the session folder and its output.log only
 // for a folder in this daemon's own session storage. A folder from outside it
-// is added with the paths its session.json states, here none.
+// is added with the paths its session.json states, here none. A session folder
+// that is itself a link is not storage, wherever the link leads.
 func TestImportSessionDirKeepsItsOutput(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		inside bool
-	}{{"outside session storage", false}, {"inside session storage", true}} {
+		name           string
+		inside, linked bool
+	}{
+		{name: "outside session storage"},
+		{name: "inside session storage", inside: true},
+		{name: "session folder is a link to outside", linked: true},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mgr, _ := newTestManagerWithFake(t)
 			root := t.TempDir()
@@ -87,7 +92,18 @@ func TestImportSessionDirKeepsItsOutput(t *testing.T) {
 			if err := os.WriteFile(tracker.OutputLogPath(), []byte("out\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			got, imported, err := mgr.ImportSessionDir(tracker.SessionDir())
+			dir := tracker.SessionDir()
+			if tc.linked {
+				own := filepath.Join(mgr.DataDir(), "sessions", sess.FullID)
+				if err := os.MkdirAll(filepath.Dir(own), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(dir, own); err != nil {
+					t.Fatal(err)
+				}
+				dir = own
+			}
+			got, imported, err := mgr.ImportSessionDir(dir)
 			if err != nil || !imported {
 				t.Fatalf("ImportSessionDir: imported=%v err=%v", imported, err)
 			}
