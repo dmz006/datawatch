@@ -1,6 +1,6 @@
 // Package ollama implements the LLM backend for Ollama local models.
-// It runs `ollama run <model> '<task>'` in a tmux session, optionally
-// setting OLLAMA_HOST so requests go to a remote server.
+// Sessions are chat only: they talk to the Ollama chat API (/api/chat)
+// on the configured host, optionally a remote server via host.
 package ollama
 
 import (
@@ -15,7 +15,7 @@ import (
 	"github.com/dmz006/datawatch/internal/llm"
 )
 
-// Backend runs an Ollama model in a tmux session.
+// Backend runs an Ollama model through the chat API.
 type Backend struct {
 	model  string
 	binary string
