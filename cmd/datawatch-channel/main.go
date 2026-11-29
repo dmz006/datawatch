@@ -294,9 +294,17 @@ type config struct {
 	// insecureSkipVerify is the operator opt-in that turns daemon
 	// certificate verification off. Default false.
 	insecureSkipVerify bool
+	// otherSession is set when DATAWATCH_SESSION_ID (the pane's session,
+	// inherited from a session's tmux pane) is non-empty and differs from
+	// CLAUDE_SESSION_ID (this bridge's own entry). Such a bridge is a copy
+	// another session started inside this one; it must not announce ready,
+	// or it takes this session's send port.
+	otherSession bool
 }
 
 func loadConfig() config {
+	sessionID := os.Getenv("CLAUDE_SESSION_ID")
+	paneSession := os.Getenv("DATAWATCH_SESSION_ID")
 	return config{
 		// GH#202 — default to 0 (auto-select a free port). The old fixed
 		// default (7433) meant two sessions on the same host with
@@ -306,10 +314,11 @@ func loadConfig() config {
 		channelPort: envInt("DATAWATCH_CHANNEL_PORT", 0),
 		apiURL:      envStr("DATAWATCH_API_URL", defaultAPIURL),
 		token:       os.Getenv("DATAWATCH_TOKEN"),
-		sessionID:   os.Getenv("CLAUDE_SESSION_ID"),
+		sessionID:   sessionID,
 
 		caCertFile:         envStr("DATAWATCH_CA_CERT", defaultCACertPath()),
 		insecureSkipVerify: envBool("DATAWATCH_CHANNEL_INSECURE_SKIP_VERIFY"),
+		otherSession:       paneSession != "" && paneSession != sessionID,
 	}
 }
 
@@ -551,6 +560,11 @@ func (b *bridge) notifyReady() error {
 // (daemon side) just overwrites Session.ChannelReady/ChannelPort each
 // time, so calling this repeatedly is idempotent and safe.
 func (b *bridge) sendReady() error {
+	if b.cfg.otherSession {
+		// A copy of another session's bridge: it stays silent so the real
+		// bridge keeps the session's port (see config.otherSession).
+		return nil
+	}
 	body := map[string]any{
 		"session_id": b.cfg.sessionID,
 		"port":       b.actualPort,

@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- Messages sent to a Claude Code session through the datawatch channel were kept inside the channel bridge and never delivered, although the send reported success. The bridge now uses the connection handshake that lets it deliver them, and its send answer says whether a message was sent or only buffered.
+- Messages sent to a Claude Code session through the datawatch channel could stay buffered inside the channel bridge and never reach Claude, while the send reported success. The bridge now answers the connection handshake that Claude Code uses, so a session's own bridge delivers them, and a copy of another session's bridge no longer announces itself for that session. The bridge's internal send answer now says "sent" or "buffered". That answer is the bridge's own only: datawatch's reply to the caller is unchanged, and "sent" means the message was handed to the bridge's connection, not that Claude received it. Tested with the bridge binary and a test client; not yet checked live with Claude Code.
 
 ## v9.187.55 — Messages reach Claude sessions; titles save in one step
 
