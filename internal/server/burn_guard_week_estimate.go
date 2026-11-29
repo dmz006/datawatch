@@ -84,7 +84,7 @@ func (g *BurnGuard) estimateData(ctx context.Context, e config.BurnGuardEntryCon
 	defer g.estMu.Unlock()
 	age := now.Sub(g.est.at)
 	if g.est.entry != e.LLM || len(g.est.buckets) == 0 || age < 0 || age >= 2*g.interval(g.in.Config()) {
-		buckets, through := g.tokens(ctx, e, true, tokensSince(readings, reset, now))
+		buckets, through := g.tokens(ctx, e, true, tokensSince(readings, reset, now), reset, now)
 		g.est = estimateTokens{entry: e.LLM, at: now, buckets: buckets, through: through}
 	}
 	return g.est

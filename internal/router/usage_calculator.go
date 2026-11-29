@@ -177,8 +177,14 @@ type burnGuardStatusView struct {
 	Margin  *float64 `json:"margin"`
 
 	LastProjection *struct {
-		Needs         string  `json:"needs"`
-		Estimated     bool    `json:"estimated"`
+		Needs       string `json:"needs"`
+		Estimated   bool   `json:"estimated"`
+		Basis       string `json:"basis"`
+		BurnUnknown bool   `json:"burn_unknown"`
+		TokensSince *struct {
+			Used      float64 `json:"used"`
+			Projected float64 `json:"projected"`
+		} `json:"tokens_since_reset"`
 		Projected     float64 `json:"projected"`
 		PointsPerHour float64 `json:"points_per_hour"`
 		Over          bool    `json:"over"`
@@ -231,7 +237,9 @@ func (r *Router) replyBurnGuard() {
 	} else {
 		b.WriteString("rung: none in force\n")
 	}
-	if p := st.LastProjection; p != nil && p.Needs == "" {
+	if p := st.LastProjection; p != nil && p.Needs == "" && p.BurnUnknown {
+		fmt.Fprintf(&b, "projected: unknown\nburn: unknown\n%s\n", p.Basis)
+	} else if p != nil && p.Needs == "" {
 		fmt.Fprintf(&b, "projected: %s%% at reset\n", formatUsageNumber(p.Projected))
 		if st.Line != nil && st.Margin != nil {
 			fmt.Fprintf(&b, "line: %s%%, margin: %s pts\n", formatUsageNumber(*st.Line), formatUsageNumber(*st.Margin))
@@ -240,8 +248,15 @@ func (r *Router) replyBurnGuard() {
 		if p.Estimated {
 			b.WriteString("estimated from tokens since the reset; enter a reading to correct it\n")
 		}
+		if p.Basis != "" {
+			b.WriteString(p.Basis + "\n")
+		}
 	} else if p != nil {
 		fmt.Fprintf(&b, "no projection yet: %s\n", p.Needs)
+		if f := p.TokensSince; f != nil {
+			fmt.Fprintf(&b, "from tokens: %s used, %s at reset (not acted on)\n%s\n",
+				formatUsageNumber(f.Used), formatUsageNumber(f.Projected), p.Basis)
+		}
 	} else {
 		b.WriteString("no projection yet\n")
 	}

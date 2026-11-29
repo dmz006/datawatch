@@ -563,7 +563,7 @@ func (g *BurnGuard) project(ctx context.Context, cfg config.BurnGuardConfig, e c
 		return burnguard.Projection{Needs: "readings unavailable"}
 	}
 	readings := usagecalc.ReadingsForEntry(all, e.LLM, first)
-	buckets, through := g.tokens(ctx, e, first, tokensSince(readings, reset, now))
+	buckets, through := g.tokens(ctx, e, first, tokensSince(readings, reset, now), reset, now)
 	if first {
 		g.keepEstimateData(e.LLM, now, buckets, through)
 	}
@@ -617,7 +617,8 @@ func (g *BurnGuard) project(ctx context.Context, cfg config.BurnGuardConfig, e c
 
 // tokens reads one entry's token buckets: from the Tokens source when one is wired, else
 // the transcript directory for the first entry only.
-func (g *BurnGuard) tokens(ctx context.Context, e config.BurnGuardEntryConfig, first bool, since time.Time) ([]burnguard.Bucket, time.Time) {
+func (g *BurnGuard) tokens(ctx context.Context, e config.BurnGuardEntryConfig, first bool, since time.Time,
+	reset usagecalc.ResetSpec, now time.Time) ([]burnguard.Bucket, time.Time) {
 	if g.in.Tokens != nil {
 		b, through, err := g.in.Tokens(ctx, e.LLM, first, since)
 		if err != nil {
@@ -629,7 +630,7 @@ func (g *BurnGuard) tokens(ctx context.Context, e config.BurnGuardEntryConfig, f
 	if !first || g.in.TranscriptDir == "" {
 		return nil, time.Time{}
 	}
-	u, err := burnguard.ReadDir(g.in.TranscriptDir, burnguard.ReadOptions{Since: since})
+	u, err := burnguard.ReadDir(g.in.TranscriptDir, burnguard.ReadOptions{Since: since, Cuts: burnguard.ResetCuts(reset, since, now)})
 	if err != nil {
 		g.fail("transcripts: %v", err)
 		return nil, time.Time{}
@@ -759,9 +760,12 @@ func (g *BurnGuard) Stats() BurnGuardStats {
 	}
 	s := g.Status()
 	out := BurnGuardStats{State: s.State, Level: s.Level, Counters: s.Counters, LastTickAgeSec: -1}
-	if s.LastProjection != nil {
-		out.Projected, out.Target = s.LastProjection.Projected, s.LastProjection.Target
-		out.OverBy, out.PointsPerHour = s.LastProjection.OverBy, s.LastProjection.PointsPerHour
+	if p := s.LastProjection; p != nil {
+		out.Target = p.Target
+		// An unknown burn has no projection or rate to report.
+		if !p.BurnUnknown {
+			out.Projected, out.OverBy, out.PointsPerHour = p.Projected, p.OverBy, p.PointsPerHour
+		}
 	}
 	if s.LastTickAt != nil {
 		out.LastTickAgeSec = int64(g.in.Now().Sub(*s.LastTickAt).Seconds())

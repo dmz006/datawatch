@@ -7,7 +7,8 @@ import (
 	"github.com/dmz006/datawatch/internal/usagecalc"
 )
 
-// DefaultRateWindow is the trailing span the burn rate is measured over.
+// DefaultRateWindow is the trailing span the burn rate is measured over. It never reaches
+// back past the last reset (see ProjectInput.trailing).
 const DefaultRateWindow = 3 * time.Hour
 
 // ProjectInput is everything Project reads.
@@ -44,6 +45,17 @@ type Projection struct {
 	PercentAtReading   float64 `json:"percent_at_reading"`
 	PointsSinceReading float64 `json:"points_since_reading"`
 	EstimatedNow       float64 `json:"estimated_now"`
+
+	// RateBasis says what PointsPerHour is based on (the Rate values), counted from
+	// LastReset. BurnUnknown is true when nothing measures a burn.
+	LastReset *time.Time `json:"last_reset,omitempty"`
+	RateBasis string     `json:"rate_basis,omitempty"`
+	// Basis is that as one line, for the surfaces that show text.
+	Basis       string `json:"basis,omitempty"`
+	BurnUnknown bool   `json:"burn_unknown,omitempty"`
+	// TokensSinceReset is what the tokens say of a metered period with no spend reading yet.
+	// Needs stays set, so nothing acts on these figures.
+	TokensSinceReset *TokenFigures `json:"tokens_since_reset,omitempty"`
 
 	// PointsPerHour is the burn over the trailing window, all sessions; Worker and Other
 	// split it. AllowedPerHour is the weekly pace (the allowance over the length of the week).
@@ -94,17 +106,50 @@ type Projection struct {
 	TokenPointsPerHour   float64 `json:"token_points_per_hour"`
 }
 
+// What a projection's PointsPerHour is based on (Projection.RateBasis). The first three
+// are usagecalc's Basis values.
+const (
+	RateTokens            = usagecalc.BasisTokens
+	RateReadings          = usagecalc.BasisReadings
+	RateReading           = usagecalc.BasisReading
+	RateUnknown           = usagecalc.BasisUnknown
+	RateReadingsAndTokens = usagecalc.BasisReadingsAndTokens
+)
+
+// TokenFigures are the figures the tokens alone give since a reset.
+type TokenFigures struct {
+	Used      float64 `json:"used"`
+	PerHour   float64 `json:"per_hour"`
+	Projected float64 `json:"projected"`
+}
+
+// hasTokens reports whether there is token data and a price for it.
+func (in ProjectInput) hasTokens() bool { return len(in.Buckets) > 0 && in.Coef != (Coefficients{}) }
+
+// trailing is the span a burn now is measured over: the rate window, cut at the last reset,
+// and its length in hours, held to usagecalc.MinRateSpan at least.
+func (in ProjectInput) trailing(last time.Time) (from time.Time, hours float64) {
+	from = in.Now.Add(-in.window())
+	if from.Before(last) {
+		from = last
+	}
+	return from, spanHours(in.Now.Sub(from))
+}
+
+func spanHours(d time.Duration) float64 { return max(d, usagecalc.MinRateSpan).Hours() }
+
 // EstimateWeek estimates the week that holds in.Now from the tokens alone, for a week with
-// no reading yet: the points since its reset and the burn over the trailing window, both
+// no reading to measure a burn from: the points since its reset and the burn over the
+// trailing window cut at that reset, both
 // priced with Coef and scaled by the calibration ratio of the earlier readings (also
 // returned). ok is false when there is nothing to estimate from: no token data, no prices
 // or no usable reset.
 func EstimateWeek(in ProjectInput) (est usagecalc.WeekEstimate, ratio float64, ok bool) {
 	last, err := in.Reset.LastReset(in.Now)
-	if err != nil || len(in.Buckets) == 0 || in.Coef == (Coefficients{}) {
+	if err != nil || !in.hasTokens() {
 		return est, 0, false
 	}
-	window, through := in.window(), in.through()
+	through := in.through()
 	// Only readings the token data reaches back to can calibrate: an older interval would
 	// count its points against no tokens.
 	var covered []usagecalc.Reading
@@ -113,10 +158,11 @@ func EstimateWeek(in ProjectInput) (est usagecalc.WeekEstimate, ratio float64, o
 			covered = append(covered, r)
 		}
 	}
-	ratio = calibrationRatio(in.Buckets, covered, through, in.Coef)
+	ratio = calibrationRatio(in.Buckets, covered, through, in.Coef, in.Reset)
 	est.Points = price(tokensBetween(in.Buckets, last, in.Now, through), in.Coef) * ratio
-	w, o := splitPoints(in.Buckets, in.Now.Add(-window), in.Now, through, in.Coef)
-	est.PointsPerHour = (w + o) / window.Hours() * ratio
+	from, hours := in.trailing(last)
+	w, o := splitPoints(in.Buckets, from, in.Now, through, in.Coef)
+	est.PointsPerHour = (w + o) / hours * ratio
 	return est, ratio, true
 }
 
@@ -152,9 +198,11 @@ func estimatedProjection(in ProjectInput, adv usagecalc.Advice, est usagecalc.We
 	if week := next.Sub(last).Hours(); week > 0 {
 		p.LineNow = in.Now.Sub(last).Hours() / week * 100
 	}
-	window := in.window()
-	w, o := splitPoints(in.Buckets, in.Now.Add(-window), in.Now, in.through(), in.Coef)
-	p.WorkerPointsPerHour, p.OtherPointsPerHour = w/window.Hours(), o/window.Hours()
+	from, hours := in.trailing(last)
+	w, o := splitPoints(in.Buckets, from, in.Now, in.through(), in.Coef)
+	p.WorkerPointsPerHour, p.OtherPointsPerHour = w/hours, o/hours
+	p.LastReset, p.RateBasis, p.BurnUnknown = &last, adv.BurnBasis, adv.BurnUnknown
+	p.Basis = usagecalc.BasisLine(p.RateBasis, p.LastReset)
 	p.Projected = p.EstimatedNow + p.PointsPerHour*p.HoursLeft
 	p.AdviceProjected = p.Projected
 	finish(&p, in.Now)
@@ -170,10 +218,10 @@ func Project(in ProjectInput) Projection {
 	if in.MarginPoints != nil && !math.IsNaN(*in.MarginPoints) && *in.MarginPoints >= 0 {
 		margin = *in.MarginPoints
 	}
-	window, through := in.window(), in.through()
+	through := in.through()
 	var sinceReset *usagecalc.WeekEstimate
 	var ratio float64
-	if usagecalc.ResetPassed(in.Readings, in.Reset, in.Now) {
+	if usagecalc.NeedsTokenEstimate(in.Readings, in.Reset, in.Now) {
 		if est, r, ok := EstimateWeek(in); ok {
 			sinceReset, ratio = &est, r
 		}
@@ -203,31 +251,38 @@ func Project(in ProjectInput) Projection {
 	p.Target = p.Ceiling - margin
 	p.AdviceProjected = adv.ProjectedEndRecent
 
-	cal := ComputeCalibratedBurn(in.Buckets, in.Readings, readAt, in.Now, through, in.Coef)
+	last, _ := in.Reset.LastReset(in.Now)
+	p.LastReset = &last
+	var thisWeek []usagecalc.Reading
+	for _, r := range in.Readings {
+		if !r.At.Before(last) {
+			thisWeek = append(thisWeek, r)
+		}
+	}
+	// Earlier weeks still calibrate the token prices; only this week's readings give a rate.
+	cal := calibratedBurn(in.Buckets, thisWeek, readAt, in.Now, through, in.Coef,
+		calibrationRatio(in.Buckets, readingsAtOrBefore(in.Readings, in.Now), through, in.Coef, in.Reset))
 	p.CalibrationRatio = cal.Ratio
 	if cal.HasReadingRate {
 		p.ReadingPointsPerHour = cal.ReadingRate
 	}
-	if cal.HasTokenRate {
+	if cal.HasTokenRate && in.hasTokens() {
 		p.TokenPointsPerHour = cal.TokenRate
 	}
 	since := tokensBetween(in.Buckets, readAt, in.Now, through)
 	p.PointsSinceReading = price(since, in.Coef) * cal.Ratio
 	p.EstimatedNow = p.PercentAtReading + p.PointsSinceReading
 
-	last, _ := in.Reset.LastReset(in.Now)
 	if week := next.Sub(last).Hours(); week > 0 {
 		p.LineNow = in.Now.Sub(last).Hours() / week * 100
 	}
 	p.AheadOfPace = p.EstimatedNow > p.LineNow
 
-	win := in.Now.Sub(in.Now.Add(-window)).Hours()
-	w, o := splitPoints(in.Buckets, in.Now.Add(-window), in.Now, through, in.Coef)
-	p.WorkerPointsPerHour, p.OtherPointsPerHour = w/win, o/win
-	p.PointsPerHour = p.WorkerPointsPerHour + p.OtherPointsPerHour
-	if cal.Available {
-		p.PointsPerHour = cal.Rate
-	}
+	from, hours := in.trailing(last)
+	w, o := splitPoints(in.Buckets, from, in.Now, through, in.Coef)
+	p.WorkerPointsPerHour, p.OtherPointsPerHour = w/hours, o/hours
+	in.setWeekRate(&p, cal, last)
+	p.Basis = usagecalc.BasisLine(p.RateBasis, p.LastReset)
 
 	p.HoursLeft = next.Sub(in.Now).Hours()
 	p.Projected = p.EstimatedNow + p.PointsPerHour*p.HoursLeft
@@ -244,6 +299,43 @@ func Project(in ProjectInput) Projection {
 		}
 	}
 	return p
+}
+
+// setWeekRate picks the burn of a week that has a reading. Everything it uses is after the
+// last reset (last).
+func (in ProjectInput) setWeekRate(p *Projection, cal CalibratedBurn, last time.Time) {
+	trailing := p.WorkerPointsPerHour + p.OtherPointsPerHour
+	passed := in.Now.Sub(last)
+	switch {
+	case !in.hasTokens():
+		// The readings alone: their rise, else the newest over the time up to it.
+		switch since := p.ReadAt.Sub(last); {
+		case cal.HasReadingRate && (p.PercentAtReading > 0 || cal.ReadingRate > 0):
+			p.PointsPerHour, p.RateBasis = cal.ReadingRate, RateReadings
+		case p.PercentAtReading > 0 && since > 0:
+			p.PointsPerHour, p.RateBasis = p.PercentAtReading/spanHours(since), RateReading
+		default:
+			p.RateBasis, p.BurnUnknown = RateUnknown, true
+		}
+	case passed <= 0:
+		p.RateBasis, p.BurnUnknown = RateUnknown, true
+	case passed < in.window():
+		// Less than the window has passed: the usage since the reset over that time.
+		used, basis := p.EstimatedNow, RateReadingsAndTokens
+		if p.PercentAtReading == 0 {
+			tokens := price(tokensBetween(in.Buckets, last, in.Now, in.through()), in.Coef) * cal.Ratio
+			used, basis = math.Max(used, tokens), RateTokens
+		}
+		p.PointsPerHour, p.RateBasis = used/spanHours(passed), basis
+	case p.PercentAtReading == 0 || (!cal.HasReadingRate && in.Now.Sub(p.ReadAt) < in.window()):
+		// A 0% reading, or a first reading too new to have tokens after it: the burn the
+		// tokens show over the window.
+		p.PointsPerHour, p.RateBasis = trailing*cal.Ratio, RateTokens
+	case cal.Available:
+		p.PointsPerHour, p.RateBasis = cal.Rate, RateReadingsAndTokens
+	default:
+		p.PointsPerHour, p.RateBasis = trailing, RateTokens
+	}
 }
 
 // splitPoints prices the worker and the other tokens in [from, to) separately.

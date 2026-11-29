@@ -114,15 +114,7 @@ func textLines(resp Response) []string {
 
 	if full {
 		lines = append(lines, paceLine(ad))
-		lines = append(lines, fmt.Sprintf("burn %s points per 24h recent, %s points per 24h week average",
-			txtPoints(ad.RecentBurnPer24h), txtPoints(ad.WeekAvgBurnPer24h)))
-		if ad.FallbackNotice != "" {
-			lines = append(lines, "note: "+ad.FallbackNotice)
-		}
-		lines = append(lines, fmt.Sprintf("projected end %s%% recent (%s), %s%% week average (%s)",
-			txtPoints(ad.ProjectedEndRecent), verdictLabel(ad.Verdict),
-			txtPoints(ad.ProjectedEndAvg), verdictLabel(ad.VerdictAvg)))
-		lines = append(lines, runOutLine(ad))
+		lines = append(lines, burnLines(ad)...)
 	}
 	lines = append(lines, verdictLine(ad))
 	lines = append(lines, laneLines(ad)...)
@@ -242,6 +234,42 @@ func paceLine(ad Advice) string {
 		txtPoints(ad.PaceLine), ahead, txtHours(ad.DaysSinceReset))
 }
 
+// burnLines are the burn, what it is based on, the projected end and the run-out.
+func burnLines(ad Advice) []string {
+	if ad.BurnUnknown {
+		return []string{"burn unknown", BasisLine(ad.BurnBasis, ad.LastResetAt), "projected end unknown", "runs out: unknown"}
+	}
+	lines := []string{fmt.Sprintf("burn %s points per 24h recent, %s points per 24h week average",
+		txtPoints(ad.RecentBurnPer24h), txtPoints(ad.WeekAvgBurnPer24h)), BasisLine(ad.BurnBasis, ad.LastResetAt)}
+	if ad.FallbackNotice != "" {
+		lines = append(lines, "note: "+ad.FallbackNotice)
+	}
+	return append(lines, fmt.Sprintf("projected end %s%% recent (%s), %s%% week average (%s)",
+		txtPoints(ad.ProjectedEndRecent), verdictLabel(ad.Verdict),
+		txtPoints(ad.ProjectedEndAvg), verdictLabel(ad.VerdictAvg)), runOutLine(ad))
+}
+
+// BasisLine says in one line what a burn is based on (a Basis value) and since when:
+// lastReset, shown in its own zone.
+func BasisLine(basis string, lastReset *time.Time) string {
+	since := "the last reset"
+	if lastReset != nil {
+		since = "the reset of " + clockStr(*lastReset)
+	}
+	switch basis {
+	case BasisReadingsAndTokens:
+		return "based on your readings and the tokens used since " + since
+	case BasisTokens:
+		return "based on tokens used since " + since
+	case BasisReadings:
+		return "based on your readings since " + since
+	case BasisReading:
+		return "based on your newest reading, since " + since
+	default:
+		return "nothing to measure a burn from since " + since
+	}
+}
+
 func runOutLine(ad Advice) string {
 	switch {
 	case ad.RunOutAtRecent != nil:
@@ -289,6 +317,9 @@ func verdictLine(ad Advice) string {
 	}
 	if len(parts) > 0 {
 		return "verdict: " + strings.Join(parts, "; ")
+	}
+	if ad.BurnUnknown {
+		return "verdict: none yet; the burn is unknown"
 	}
 	switch ad.Needs {
 	case NeedsReset:

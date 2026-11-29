@@ -101,8 +101,9 @@ func finish(p *Projection, now time.Time) {
 // ProjectMetered projects a metered entry's spend to the end of the period, in dollars.
 // The newest spend reading of the period is the base; the tokens after it, priced with
 // Coef (the model's own rate, CoefficientsFromRate with 1), bring it up to Now; the burn
-// carries it on to the reset. The burn is the priced tokens over the trailing window, or
-// when there are no tokens the spend between the period's readings. The margin is a
+// carries it on to the reset. The burn is the priced tokens over the trailing window (cut at
+// the reset), or when there are no tokens the spend between the period's readings, or with
+// no two readings an hour apart the newest spend over the time passed up to it. The margin is a
 // percentage of the target (MarginPoints, default usagecalc.DefaultSafetyPoints). All
 // projection fields are in dollars (PercentAtReading is the spend at the reading).
 // AdviceProjected repeats Projected: a metered entry has no readings-only advice, so the
@@ -126,7 +127,7 @@ func ProjectMetered(in ProjectInput, target float64) Projection {
 		}
 	}
 	if len(spend) == 0 {
-		return Projection{Needs: usagecalc.NeedsReading}
+		return meteredNeedsReading(in, last, next)
 	}
 	newest, oldest := spend[0], spend[0]
 	for _, r := range spend {
@@ -141,14 +142,7 @@ func ProjectMetered(in ProjectInput, target float64) Projection {
 	if in.MarginPoints != nil && !math.IsNaN(*in.MarginPoints) && *in.MarginPoints >= 0 {
 		marginPct = *in.MarginPoints
 	}
-	window := in.RateWindow
-	if window <= 0 {
-		window = DefaultRateWindow
-	}
-	through := in.Through
-	if through.IsZero() || through.After(in.Now) {
-		through = in.Now
-	}
+	through := in.through()
 
 	p := Projection{ReadAt: newest.At, NextReset: next, PercentAtReading: *newest.SpendUSD,
 		Ceiling: target, Margin: target * marginPct / 100, CalibrationRatio: 1}
@@ -162,23 +156,45 @@ func ProjectMetered(in ProjectInput, target float64) Projection {
 	p.PointsSinceReading = price(tokensBetween(in.Buckets, newest.At, in.Now, through), in.Coef)
 	p.EstimatedNow = p.PercentAtReading + p.PointsSinceReading
 
-	if h := window.Hours(); h > 0 {
-		p.TokenPointsPerHour = price(tokensBetween(in.Buckets, in.Now.Add(-window), in.Now, through), in.Coef) / h
-	}
+	from, hours := in.trailing(last)
+	p.TokenPointsPerHour = price(tokensBetween(in.Buckets, from, in.Now, through), in.Coef) / hours
+	p.LastReset = &last
 	switch {
 	case newest.At.Sub(oldest.At) >= time.Hour:
 		p.ReadingPointsPerHour = math.Max(*newest.SpendUSD-*oldest.SpendUSD, 0) / newest.At.Sub(oldest.At).Hours()
-	case newest.At.Sub(last) >= time.Hour:
-		// One reading in the period: the spend since the reset is the burn.
-		p.ReadingPointsPerHour = *newest.SpendUSD / newest.At.Sub(last).Hours()
+	case newest.At.After(last):
+		// No two readings an hour apart: the spend since the reset is the burn.
+		p.ReadingPointsPerHour = *newest.SpendUSD / spanHours(newest.At.Sub(last))
 	}
-	p.PointsPerHour = p.ReadingPointsPerHour
-	if p.TokenPointsPerHour > 0 {
-		p.PointsPerHour = p.TokenPointsPerHour
+	p.PointsPerHour, p.RateBasis = p.ReadingPointsPerHour, RateReading
+	switch {
+	case p.TokenPointsPerHour > 0:
+		p.PointsPerHour, p.RateBasis = p.TokenPointsPerHour, RateTokens
+	case newest.At.Sub(oldest.At) >= time.Hour:
+		p.RateBasis = RateReadings
+	case !newest.At.After(last) && !in.hasTokens():
+		p.RateBasis, p.BurnUnknown = RateUnknown, true
 	}
+	p.Basis = usagecalc.BasisLine(p.RateBasis, p.LastReset)
 	p.HoursLeft = next.Sub(in.Now).Hours()
 	p.Projected = p.EstimatedNow + p.PointsPerHour*p.HoursLeft
 	p.AdviceProjected = p.Projected
 	finish(&p, in.Now)
+	return p
+}
+
+// meteredNeedsReading is a metered period with no spend reading yet. It still needs one, so
+// the guard acts as it did; what the tokens since the reset show is carried beside that.
+func meteredNeedsReading(in ProjectInput, last, next time.Time) Projection {
+	p := Projection{Needs: usagecalc.NeedsReading}
+	if !in.hasTokens() {
+		return p
+	}
+	used := price(tokensBetween(in.Buckets, last, in.Now, in.through()), in.Coef)
+	from, hours := in.trailing(last)
+	rate := price(tokensBetween(in.Buckets, from, in.Now, in.through()), in.Coef) / hours
+	p.LastReset, p.NextReset = &last, next
+	p.RateBasis, p.Basis = RateTokens, usagecalc.BasisLine(RateTokens, &last)
+	p.TokensSinceReset = &TokenFigures{Used: used, PerHour: rate, Projected: used + rate*next.Sub(in.Now).Hours()}
 	return p
 }

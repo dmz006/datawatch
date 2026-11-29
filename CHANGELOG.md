@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Burn rates and projections no longer count usage from before the last weekly reset. Until the 3 hour rate window has passed, the rate is the usage since the reset over the time passed (divided by at least one minute). The burn guard, the usage advice and metered entries all follow the configured reset, also when it falls in the middle of an hour. A pair of readings with a reset between them no longer gives a rate or calibrates the estimate.
+- A 0% reading no longer shows a burn and a projection of 0 while the tokens since the reset show usage. Every burn now says in one line what it is based on and since which reset, and a burn that nothing measures reads "unknown". A metered entry with no spend reading since the reset also shows what its tokens say; the burn guard still waits for a spend reading.
+- Because an early rate comes from very little time, a small burst in the first minutes after a reset can project far over the pace line, and the burn guard or auto lanes can then step work down until the rate settles.
+
 
 ## v9.187.57 — Priority, session start errors, release test
 

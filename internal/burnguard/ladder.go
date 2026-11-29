@@ -573,6 +573,12 @@ func numbers(p Projection, lower bool) string {
 	if p.Estimated {
 		note = "; estimated from tokens since the weekly reset, enter a reading to correct it"
 	}
+	if p.Basis != "" && !p.Estimated {
+		note = "; " + p.Basis
+	}
+	if p.BurnUnknown {
+		return fmt.Sprintf("(burn unknown; target %.1f%%, %.2f points/hour allowed; %s)", p.Target, p.AllowedPerHour, p.Basis)
+	}
 	return fmt.Sprintf("(%s; target %.1f%%, burning %.2f points/hour against %.2f allowed%s)",
 		projections(p, lower), p.Target, p.PointsPerHour, p.AllowedPerHour, note)
 }

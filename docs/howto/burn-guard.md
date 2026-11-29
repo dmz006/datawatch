@@ -216,8 +216,16 @@ projection, pace line, ladder and held models:
 
 A metered entry projects from its newest spend reading of the period, adds its
 tokens priced at its model's rate, and carries the burn (priced tokens over the
-trailing window, or the spend between readings) to the reset. Its margin is
-`margin_points` percent of the target.
+trailing window cut at the reset, or the spend between readings, or the newest
+spend over the time passed since the reset) to the reset. Its margin is
+`margin_points` percent of the target. With no spend reading since the reset the
+status shows `tokens_since_reset` (used, per hour, projected) and the guard still
+waits for a spend reading.
+
+Every entry's period is the same weekly reset: `usage.calculator.reset_*`, or the
+`claude-code` billing profile's. An entry has no reset setting of its own, and an
+LLM entry's dollar `budget` window (rolling or weekly) limits admission only; it
+is not the guard's period.
 
 A reading names its entry with `llm` (REST body, `usage_reading_add` `llm`,
 `datawatch usage reading add --llm NAME`, comm `usage reading 72 llm=NAME`, the
@@ -257,7 +265,8 @@ carry the readings forward between them.
    reading and now are priced with the two cache prices. The sum is then
    multiplied by the **calibration ratio** (below). The base plus this sum is
    the estimate of the burn right now.
-3. **Two burn rates, blended.**
+3. **Two burn rates, blended** (see also *The rate once a week has a reading*
+   below).
    - The **reading rate** is the points that moved between the last two
      readings, per hour. It is not measured when the percentage fell (a reset
      between them) or when the readings are less than 15 minutes apart.
@@ -297,8 +306,9 @@ does not wait for you. It projects the new week from the tokens:
   earlier readings the token data reaches back to (the guard reads its usual 8
   days of transcripts, further back only when those readings are older, and
   never more than 15);
-- the burn is the token burn over the trailing 3 hours, scaled by the same
-  ratio; the old readings give no burn rate;
+- the burn is the token burn over the trailing 3 hours, or over the time since
+  the reset while that is shorter, scaled by the same ratio; the old readings
+  give no burn rate;
 - there is no readings-only advice for that week, so `AdviceProjected` repeats
   `Projected` and the gap check never fires;
 - the projection carries `estimated: true`, and the ladder's alerts say the
@@ -307,12 +317,32 @@ does not wait for you. It projects the new week from the tokens:
   line plus `week_tolerance` (the decision carries `week_from_tokens`).
 
 The pace line starts at 0 at the reset, so a burst in the first hours can hold
-new work until the line catches up. **Enter a reading to correct the
+new work until the line catches up. The ladder works from the rate, and a rate in
+the first minutes comes from very little time (at least one minute is divided
+by): a small early burst can project far over and the ladder climbs one rung per
+tick until the rate settles, then steps back (with `step_back` on). A new
+reading runs a tick at once. **Enter a reading to correct the
 estimate**; the first reading of the new week replaces it. With no token data
 for an entry there is no estimate: the ladder keeps the rungs it has and the
 policy makes no weekly decision, as it does with no reading. An entry other than
 the first has token data only when a token source is wired for it, and a
 `metered` entry still needs a spend reading in the new period.
+
+### The rate once a week has a reading
+
+The rules above also hold after your first reading of a week:
+
+- only readings since the reset give a **reading rate**, and a pair with a reset
+  between them does not calibrate the estimate;
+- while less than 3 hours have passed since the reset, the burn is the usage
+  since the reset over the time passed;
+- after that, a **0% reading**, or a first reading less than 3 hours old, takes
+  the token burn over the last 3 hours;
+- with no token data the readings alone give the rate: their rise, or the newest
+  one over the time from the reset to it.
+
+`last_projection.rate_basis` and `basis` say which of these it is and since
+when; `burn_unknown` means nothing measures a rate.
 
 ## The projection gap (`max_projection_gap_points`)
 

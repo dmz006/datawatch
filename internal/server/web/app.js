@@ -39445,6 +39445,7 @@ function _usageCalcHasNum(v) {
 // One sentence from the verdict fields: the recent-burn verdict (the same chip logic),
 // or the week-average verdict when the recent one is not given.
 function _usageCalcSentence(a) {
+  if (a.burn_unknown) return t('usage_page_verdict_burn_unknown', [_usageCalcNum(a.percent, 0)]);
   const verdict = a.verdict === 'over' || a.verdict === 'within' ? a.verdict : (a.verdict_avg === 'over' || a.verdict_avg === 'within' ? a.verdict_avg : '');
   const end = verdict && verdict === a.verdict ? a.projected_end_recent : a.projected_end_avg;
   if (!verdict) return (a.advice && a.advice.headline) || t('usage_page_verdict_unknown');
@@ -39455,6 +39456,20 @@ function _usageCalcSentence(a) {
 function _usageCalcEstimateHtml(a) {
   return a && a.estimated
     ? `<div class="usage-calc-estimated" role="note" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(t('usage_calc_estimated'))}</div>` : '';
+}
+// The one short line under a burn: what it is based on and since which reset.
+const USAGE_CALC_BASIS_KEYS = { tokens: 'usage_calc_basis_tokens', readings: 'usage_calc_basis_readings', reading: 'usage_calc_basis_reading', readings_and_tokens: 'usage_calc_basis_readings_and_tokens', unknown: 'usage_calc_basis_unknown' };
+function _usageCalcBasisText(basis, since) {
+  if (!Object.prototype.hasOwnProperty.call(USAGE_CALC_BASIS_KEYS, basis) || !since) return '';
+  return t(USAGE_CALC_BASIS_KEYS[basis], [_usageCalcClock(since)]);
+}
+function _usageCalcBasisHtml(a) {
+  const text = a ? _usageCalcBasisText(a.burn_basis, a.last_reset_at) : '';
+  return text ? `<div class="usage-calc-basis" style="font-size:12px;color:var(--text2);">${escHtml(text)}</div>` : '';
+}
+// A burn figure, or the word for unknown: an unknown burn is never drawn as 0.
+function _usageCalcBurnFigure(a, v, suffix) {
+  return a.burn_unknown ? t('usage_calc_unknown') : _usageCalcNum(v) + (suffix || '');
 }
 function _usageCalcEstimatedState(a, state) {
   return a.estimated ? `${state} ${t('usage_calc_estimated_tag')}` : state;
@@ -39504,7 +39519,9 @@ function _usageCalcPaceCard(a) {
 }
 function _usageCalcBurnCard(a) {
   const daily = Array.isArray(a.daily) ? a.daily.filter(d => _usageCalcHasNum(d.points)) : [];
-  if (!daily.length || !(Number(a.recent_burn_per_24h) > 0 || Number(a.week_avg_burn_per_24h) > 0)) return '';
+  const known = Number(a.recent_burn_per_24h) > 0 || Number(a.week_avg_burn_per_24h) > 0;
+  // An unknown burn says so. An estimated week has no day totals; its burn is shown without bars.
+  if (!a.burn_unknown && (!known || (!daily.length && !a.estimated))) return '';
   const W = 100, H = 30, n = daily.length;
   const max = Math.max.apply(null, daily.map(d => Number(d.points)).concat([1]));
   const bw = W / n;
@@ -39512,12 +39529,13 @@ function _usageCalcBurnCard(a) {
     const h = Math.max((Number(d.points) / max) * H, 1);
     return `<rect data-bar="${i}" x="${(i * bw + 1).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(bw - 2, 1).toFixed(1)}" height="${h.toFixed(1)}" style="fill:var(--accent,#3b82f6);"/>`;
   }).join('');
-  const chart = `<svg class="usage-card-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${escHtml(t('usage_calc_ledger_chart_title'))}">${bars}</svg>`;
+  const chart = n && !a.burn_unknown ? `<svg class="usage-card-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${escHtml(t('usage_calc_ledger_chart_title'))}">${bars}</svg>` : '';
   const next = a.verdict === 'over' && a.advice && a.advice.lanes_suggested >= 0
     ? t('usage_page_burn_next_over', [String(a.advice.lanes_suggested)]) : t('usage_page_burn_next_ok');
-  return _usageCalcCardHtml('burn', 'usage_page_burn_title', 'usage_page_burn_help',
-    t('usage_page_burn_state', [_usageCalcNum(a.recent_burn_per_24h)]),
-    t('usage_page_burn_why', [_usageCalcNum(a.week_avg_burn_per_24h)]), next, chart);
+  const basis = _usageCalcBasisText(a.burn_basis, a.last_reset_at);
+  const why = a.burn_unknown ? basis : t('usage_page_burn_why', [_usageCalcNum(a.week_avg_burn_per_24h)]) + (basis ? ' ' + basis : '');
+  const state = a.burn_unknown ? t('usage_calc_unknown') : _usageCalcEstimatedState(a, t('usage_page_burn_state', [_usageCalcNum(a.recent_burn_per_24h)]));
+  return _usageCalcCardHtml('burn', 'usage_page_burn_title', 'usage_page_burn_help', state, why, a.burn_unknown ? '' : next, chart);
 }
 
 // The three cards by dashboard card type: one table, shared by the Resources row
@@ -39553,7 +39571,8 @@ window.usageCalcFrameHtml = function (body, opts) {
     const a = res.advice;
     parts.push(`<div class="usage-verdict-sentence" role="status">${escHtml(_usageCalcSentence(a))}</div>`);
     parts.push(_usageCalcEstimateHtml(a));
-    if (a.recent_fallback) parts.push(`<div class="usage-calc-notice" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(a.fallback_notice || t('usage_calc_fallback_default'))}</div>`);
+    parts.push(_usageCalcBasisHtml(a));
+    if (a.recent_fallback && !a.burn_unknown) parts.push(`<div class="usage-calc-notice" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(a.fallback_notice || t('usage_calc_fallback_default'))}</div>`);
     if (_usageCalcShowsStaleCopy(res)) parts.push(`<div class="usage-calc-stale" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(t('usage_calc_stale', [res.keeper || t('usage_calc_keeper_generic'), _usageCalcClock(res.copied_at)]))}</div>`);
     const row = _usageCalcCardsRowHtml(a);
     if (row) parts.push(row);
@@ -39573,6 +39592,7 @@ function _usageCalcVerdictHtml(res, active) {
     `${_usageCalcChip(a.verdict_avg)}<span style="color:var(--text2);">${escHtml(t('usage_calc_week_average'))}</span></div>`);
   parts.push(`<div class="usage-calc-headline" style="font-weight:600;">${escHtml(p.headline || '')}</div>`);
   parts.push(_usageCalcEstimateHtml(a));
+  parts.push(_usageCalcBasisHtml(a));
   if (p.lanes_suggested >= 0) {
     parts.push(`<div><button type="button" class="btn-secondary" style="font-size:12px;padding:4px 10px;" onclick="usageCalcUseSuggested()">` +
       `${escHtml(t('usage_calc_use_suggested', [String(p.lanes_suggested)]))}</button></div>`);
@@ -39581,7 +39601,7 @@ function _usageCalcVerdictHtml(res, active) {
     parts.push(`<ul class="usage-calc-notes" style="margin:0;padding-left:18px;font-size:12px;color:var(--text2);">` +
       p.notes.map(n => `<li>${escHtml(n)}</li>`).join('') + `</ul>`);
   }
-  if (a.recent_fallback) {
+  if (a.recent_fallback && !a.burn_unknown) {
     parts.push(`<div class="usage-calc-notice" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(a.fallback_notice || t('usage_calc_fallback_default'))}</div>`);
   }
   if (_usageCalcShowsStaleCopy(res)) {
@@ -39837,11 +39857,11 @@ function usageCalcFieldRowsHtml(res) {
     [t('usage_calc_field_read'), `${_usageCalcNum(a.percent, 0)}% · ${_usageCalcClock(a.read_at)}`],
     [t('usage_calc_field_days'), t('usage_calc_days', [_usageCalcNum(a.days_since_reset, 2)])],
     [t('usage_calc_field_pace'), `${_usageCalcNum(a.pace_line)}% · ` + (a.ahead_of_pace ? t('usage_calc_ahead_of_pace') : t('usage_calc_headroom', [_usageCalcNum(a.headroom)]))],
-    [t('usage_calc_field_burn'), `${t('usage_calc_recent_burn')} ${_usageCalcNum(a.recent_burn_per_24h)}` +
-      (a.recent_fallback ? ` (${t('usage_calc_burn_fallback')})` : '') +
-      ` · ${t('usage_calc_week_average')} ${_usageCalcNum(a.week_avg_burn_per_24h)}`],
-    [t('usage_calc_field_projected'), `${t('usage_calc_recent_burn')} ${_usageCalcNum(a.projected_end_recent)}% · ${t('usage_calc_week_average')} ${_usageCalcNum(a.projected_end_avg)}%`],
-    [t('usage_calc_field_runout'), `${t('usage_calc_recent_burn')}: ${_usageCalcRunOut(a.run_out_at_recent, a.hours_early_recent)} · ` +
+    [t('usage_calc_field_burn'), `${t('usage_calc_recent_burn')} ${_usageCalcBurnFigure(a, a.recent_burn_per_24h)}` +
+      (a.recent_fallback && !a.burn_unknown ? ` (${t('usage_calc_burn_fallback')})` : '') +
+      ` · ${t('usage_calc_week_average')} ${_usageCalcBurnFigure(a, a.week_avg_burn_per_24h)}`],
+    [t('usage_calc_field_projected'), `${t('usage_calc_recent_burn')} ${_usageCalcBurnFigure(a, a.projected_end_recent, '%')} · ${t('usage_calc_week_average')} ${_usageCalcBurnFigure(a, a.projected_end_avg, '%')}`],
+    [t('usage_calc_field_runout'), a.burn_unknown ? t('usage_calc_unknown') : `${t('usage_calc_recent_burn')}: ${_usageCalcRunOut(a.run_out_at_recent, a.hours_early_recent)} · ` +
       `${t('usage_calc_week_average')}: ${_usageCalcRunOut(a.run_out_at_avg, a.hours_early_avg)}`],
     [t('usage_calc_field_verdict'), `${_usageCalcChip(a.verdict)} ${_usageCalcChip(a.verdict_avg)}`],
     [t('usage_calc_field_lanes'), t('usage_calc_lanes_policy', [String(a.lanes), _usageCalcPolicyLabel(res.policy)])],
@@ -39865,8 +39885,8 @@ function _usageCalcPaceGauge(res) {
     `<rect data-fill="percent" x="0" y="18" width="${pos(a.percent).toFixed(2)}" height="14" rx="3" style="fill:var(--accent,#3b82f6);"/>` +
     `<rect data-zone="over" x="${W - 8}" y="18" width="8" height="14" style="fill:var(--error,#ef4444);"/>` +
     tick('pace', a.pace_line, 'stroke:var(--text,#ddd);stroke-width:2;') +
-    tick('recent', a.projected_end_recent, 'stroke:var(--warning,#f59e0b);stroke-width:2;stroke-dasharray:4 3;') +
-    tick('average', a.projected_end_avg, 'stroke:var(--text2,#999);stroke-width:2;stroke-dasharray:1 3;stroke-linecap:round;') +
+    (a.burn_unknown ? '' : tick('recent', a.projected_end_recent, 'stroke:var(--warning,#f59e0b);stroke-width:2;stroke-dasharray:4 3;') +
+      tick('average', a.projected_end_avg, 'stroke:var(--text2,#999);stroke-width:2;stroke-dasharray:1 3;stroke-linecap:round;')) +
     (past(a.projected_end_recent)
       ? `<text data-label="over-edge" data-burn="recent" x="${W}" y="50" text-anchor="end" style="font-size:10px;fill:var(--error,#ef4444);">${escHtml(t('usage_calc_gauge_over_edge_recent', [_usageCalcNum(a.projected_end_recent, 1)]))}</text>`
       : '') +
@@ -39877,8 +39897,8 @@ function _usageCalcPaceGauge(res) {
   const legend = `<div style="display:flex;flex-wrap:wrap;gap:8px 12px;font-size:11px;color:var(--text2);">` +
     `<span>${escHtml(t('usage_calc_gauge_now', [_usageCalcNum(a.percent, 0)]))}</span>` +
     `<span>${escHtml(t('usage_calc_gauge_pace', [_usageCalcNum(a.pace_line)]))}</span>` +
-    `<span>${escHtml(t('usage_calc_gauge_recent', [_usageCalcNum(a.projected_end_recent)]))}</span>` +
-    `<span>${escHtml(t('usage_calc_gauge_average', [_usageCalcNum(a.projected_end_avg)]))}</span>` +
+    (a.burn_unknown ? '' : `<span>${escHtml(t('usage_calc_gauge_recent', [_usageCalcNum(a.projected_end_recent)]))}</span>` +
+      `<span>${escHtml(t('usage_calc_gauge_average', [_usageCalcNum(a.projected_end_avg)]))}</span>`) +
     `<span>${escHtml(t('usage_calc_extra_line', [_usageCalcNum(ceiling, 0), _usageCalcNum(a.extra_credit_points || 0, 0)]))}</span></div>`;
 
   const rows = usageCalcFieldRowsHtml(res);
@@ -39919,8 +39939,8 @@ function usageCalcSeriesHtml(a) {
     `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${escHtml(t('usage_calc_series_title'))}" style="display:block;max-width:100%;">` +
     `<line data-series="pace" x1="0" y1="${H}" x2="${W}" y2="${y(100).toFixed(2)}" style="stroke:var(--text2,#999);stroke-width:1;"/>` +
     `<polyline data-series="readings" points="${pts.join(' ')}" style="fill:none;stroke:var(--accent,#3b82f6);stroke-width:2;"/>` +
-    `<line data-series="recent" x1="${lx}" y1="${ly}" x2="${W}" y2="${y(a.projected_end_recent).toFixed(2)}" style="stroke:var(--warning,#f59e0b);stroke-width:2;stroke-dasharray:4 3;"/>` +
-    `<line data-series="average" x1="${lx}" y1="${ly}" x2="${W}" y2="${y(a.projected_end_avg).toFixed(2)}" style="stroke:var(--text2,#999);stroke-width:2;stroke-dasharray:1 3;"/>` +
+    (a.burn_unknown ? '' : `<line data-series="recent" x1="${lx}" y1="${ly}" x2="${W}" y2="${y(a.projected_end_recent).toFixed(2)}" style="stroke:var(--warning,#f59e0b);stroke-width:2;stroke-dasharray:4 3;"/>` +
+      `<line data-series="average" x1="${lx}" y1="${ly}" x2="${W}" y2="${y(a.projected_end_avg).toFixed(2)}" style="stroke:var(--text2,#999);stroke-width:2;stroke-dasharray:1 3;"/>`) +
     `</svg>` +
     `<div style="display:flex;flex-wrap:wrap;gap:8px 12px;font-size:11px;color:var(--text2);">` +
     `<span>${escHtml(t('usage_calc_series_pace'))}</span><span>${escHtml(t('usage_calc_series_projection'))}</span></div>` +
@@ -40515,10 +40535,18 @@ window.burnGuardCardHtml = function (status, config, opts) {
     parts.push(`<div data-burn-guard="state" data-state="${escHtml(String(st.state || ''))}" style="font-size:12px;">` +
       `${escHtml(t('burn_guard_state_line', [stateText, rungText, String(st.level || 0)]))}</div>`);
     const p = st.last_projection;
+    const basis = p ? _usageCalcBasisText(p.rate_basis, p.last_reset) : '';
+    const basisHtml = basis ? `<div data-burn-guard="basis" style="font-size:12px;color:var(--text2);">${escHtml(basis)}</div>` : '';
     if (p && !p.needs) {
+      const unknown = t('usage_calc_unknown');
       parts.push(`<div data-burn-guard="projection" style="font-size:12px;">` +
-        `${escHtml(t('burn_guard_projection_line', [_burnGuardN(p.projected), _burnGuardN(p.line), _burnGuardN(p.margin !== undefined ? p.margin : st.margin), _burnGuardN(p.over_by)]))}</div>`);
+        `${escHtml(t('burn_guard_projection_line', [p.burn_unknown ? unknown : _burnGuardN(p.projected), _burnGuardN(p.line), _burnGuardN(p.margin !== undefined ? p.margin : st.margin), p.burn_unknown ? unknown : _burnGuardN(p.over_by)]))}</div>`);
       if (p.estimated) parts.push(`<div data-burn-guard="estimated" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(t('usage_calc_estimated'))}</div>`);
+      parts.push(basisHtml);
+    } else if (p && p.tokens_since_reset) {
+      const f = p.tokens_since_reset;
+      parts.push(`<div data-burn-guard="tokens-since-reset" style="font-size:12px;">${escHtml(t('burn_guard_tokens_since_reset', [_burnGuardN(f.used), _burnGuardN(f.projected)]))}</div>`);
+      parts.push(basisHtml);
     } else if (st.line !== undefined && st.line !== null) {
       parts.push(`<div data-burn-guard="projection" style="font-size:12px;">` +
         `${escHtml(t('burn_guard_line_only', [_burnGuardN(st.line), _burnGuardN(st.margin)]))}</div>`);

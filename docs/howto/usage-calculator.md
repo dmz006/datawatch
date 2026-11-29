@@ -140,6 +140,25 @@ then, priced with the burn guard's cache prices and calibration (see
   estimate cannot be saved as a reading;
 - with auto lanes on, the lane decision follows the estimate.
 
+### What a burn is based on
+
+Every burn counts only usage since the last reset: the configured weekday, time
+and zone (or the `claude-code` billing profile's). A rate is the usage since the
+reset over the time actually passed, divided by at least one minute, so a rate in
+the first minutes of a week can be very high. The recent burn from tokens covers
+the last 3 hours, or the time since the reset while that is shorter. When the
+reset falls inside a clock hour, the tokens of that hour are split at the reset.
+
+A **0% reading** only says less than a point is used, so the burns then come from
+the tokens since the reset. One line on every surface says what the burn is based
+on and since when (`advice.burn_basis`: `tokens`, `readings` (two since the
+reset, at least 2 hours apart), `reading` (the newest one over the time passed)
+or `unknown`). When nothing measures a burn (a 0% reading with no token data, or
+a reading at the reset itself) it reads **unknown** (`advice.burn_unknown`), with
+no verdict; the lane table then assumes only the idle baseline.
+
+With auto lanes on, a high early burn can lower the lane cap until it settles.
+
 **Enter a reading to correct it.** The first reading after the reset replaces
 the estimate. When the daemon has no token data to estimate from (no
 transcripts, or the first paid entry is metered), the advice has
