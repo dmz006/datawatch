@@ -28,7 +28,7 @@ func init() {
 type Backend struct {
 	binaryPath      string
 	skipPermissions bool   // pass --dangerously-skip-permissions
-	channelEnabled  bool   // pass --channels server:datawatch --dangerously-load-development-channels
+	channelEnabled  bool   // pass --dangerously-load-development-channels server:datawatch
 	sessionName     string // optional display name (--name flag)
 	// permissionMode (v5.27.5) — passed to claude as
 	// `--permission-mode <value>`. Empty = let claude pick its
@@ -345,7 +345,7 @@ func (b *Backend) profileFlags(projectDir, tmuxSession string, w WorkerProfileLa
 // MCP tool schemas behind the ToolSearch tool, so the datawatch tools are
 // discoverable by name while the first-turn context stays small. The server
 // entry name ("datawatch") matches worker-mcp.json, so no name change is
-// needed; the per-session channel name is only used for --channels.
+// needed; the per-session channel name is only used for the development flag.
 func profileEnv(w WorkerProfileLaunch, profileFlags string) string {
 	if w.Profile.Name == "" || w.Profile.MCP.Mode == workerprofile.MCPNone ||
 		!strings.Contains(profileFlags, "--strict-mcp-config") {
@@ -400,7 +400,7 @@ func (b *Backend) Version() string {
 // Set NO_COLOR=1 so output is clean text without ANSI escape sequences.
 // When task is empty, claude is started in interactive mode (no task argument).
 // When task is provided, it is passed as the initial prompt.
-// preFlagsStr returns flags that must appear BEFORE --add-dir (variadic flags like --channels).
+// preFlagsStr returns flags that must appear BEFORE --add-dir (variadic flags like --dangerously-load-development-channels).
 // channelName overrides the default "datawatch" channel server name (for per-session channels).
 func (b *Backend) preFlagsStr(channelName string) string {
 	var flags string
@@ -408,11 +408,13 @@ func (b *Backend) preFlagsStr(channelName string) string {
 		if channelName == "" {
 			channelName = "datawatch"
 		}
-		// --channels pre-selects option 1 ("I am using this for local development")
-		// in the consent dialog that --dangerously-load-development-channels shows.
-		// Both flags are variadic and must come before --add-dir.
-		flags += " --dangerously-load-development-channels server:" + channelName +
-			" --channels server:" + channelName
+		// The development flag alone: Claude Code keeps the development bypass per
+		// entry, and passing --channels as well does not extend it to the channel,
+		// so the channel's events were dropped without an error. The consent
+		// dialog that this flag shows is answered from the screen (see
+		// startup_dialog.go), not from the command line. The flag is variadic and
+		// must come before --add-dir.
+		flags += " --dangerously-load-development-channels server:" + channelName
 	}
 	return flags
 }
@@ -465,7 +467,7 @@ func sessionChannelName(tmuxSession string) string {
 	return "datawatch-" + fullID
 }
 
-// launchChannelName is the server name --channels gets. Claude Code accepts a
+// launchChannelName is the server name the development flag gets. Claude Code accepts a
 // channel only from a configured server with exactly that name. A strict
 // profile launch configures nothing but its own MCP file, where the bridge is
 // "datawatch"; any other launch has the per-session registration.

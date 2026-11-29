@@ -10,9 +10,11 @@ import (
 )
 
 // Claude Code accepts a channel only from a configured server whose name is
-// exactly the one --channels names. A strict profile launch configures the
-// bridge as "datawatch" and nothing else, so --channels must name that; a
-// launch without a profile keeps the per-session name.
+// exactly the one the development flag names. A strict profile launch
+// configures the bridge as "datawatch" and nothing else, so the flag must name
+// that; a launch without a profile keeps the per-session name. The launch
+// passes --dangerously-load-development-channels alone: --channels does not
+// extend the development bypass, so passing it would drop the channel.
 func TestLaunchChannelNameMatchesTheConfiguredServer(t *testing.T) {
 	prof, ok := workerprofile.Builtin("datawatch-tools")
 	if !ok {
@@ -45,10 +47,12 @@ func TestLaunchChannelNameMatchesTheConfiguredServer(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := recordedCmd(t, argv)
-			for _, flag := range []string{"--channels ", "--dangerously-load-development-channels "} {
-				if !strings.Contains(cmd, flag+tc.want+" ") {
-					t.Errorf("want %s%s in:\n%s", flag, tc.want, cmd)
-				}
+			want := "--dangerously-load-development-channels " + tc.want
+			if !strings.Contains(cmd, want+" ") {
+				t.Errorf("want %s in:\n%s", want, cmd)
+			}
+			if strings.Contains(cmd, "--channels ") {
+				t.Errorf("--channels must not be passed (it drops the development bypass), got:\n%s", cmd)
 			}
 		})
 	}
