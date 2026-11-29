@@ -10277,6 +10277,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// the same dispatcher as persisted subscriptions (no-op when off).
 	if autonomousMgrRef != nil {
 		mcpSrv.SetLifecycleBus(autonomousMgrRef)
+		// dependency_update_status reads the weekly pass's last run.
+		wireDependencyUpdateStatus(mcpSrv, autonomousMgrRef)
 	}
 
 	// BL302 S4 — register MCP prompts when prompts enabled.

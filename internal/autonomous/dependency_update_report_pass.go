@@ -87,6 +87,18 @@ func (c *Coordinator) DependencyUpdateReports() []DependencyUpdateRunReport {
 	return out
 }
 
+// DependencyUpdateRun is the manager's read of the coordinator's last weekly
+// run; empty while no coordinator runs.
+func (m *Manager) DependencyUpdateRun() DependencyUpdateRunInfo {
+	if m == nil {
+		return DependencyUpdateRunInfo{}
+	}
+	m.mu.Lock()
+	coord := m.coordinator
+	m.mu.Unlock()
+	return coord.DependencyUpdateRun()
+}
+
 // DependencyUpdateReports is the manager's read of the coordinator's
 // reported weekly runs; empty while no coordinator runs.
 func (m *Manager) DependencyUpdateReports() []DependencyUpdateRunReport {
