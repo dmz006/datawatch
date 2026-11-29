@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+- The aider agent image no longer ships the unused pip that came with its Python, which carried an old copy of setuptools code (CVE-2025-47273) and failed the daily image security check.
+
 
 ## v9.187.57 — Priority, session start errors, release test
 

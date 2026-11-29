@@ -9,7 +9,8 @@
 # pipx. The base image (minideb Debian 12) ships no python, and Debian 12's
 # python3 is 3.11.2 — too old for soupsieve 4, which needs Python >= 3.11.5.
 # A uv-managed 3.12 satisfies that and keeps aider's dependencies isolated from
-# the system. Every other image still uses Debian's python3 and is unchanged.
+# the system. Its bundled pip is removed (see below). Every other image still
+# uses Debian's python3 and is unchanged.
 #
 #   /opt/uv-python   uv-managed CPython 3.12 (world-readable, outside any home
 #                    directory, so the non-root datawatch user can run it)
@@ -77,6 +78,17 @@ RUN install_packages \
         "soupsieve>=4.0.1" && \
     # Expose aider on PATH via the image's standard executable directory.
     ln -s /opt/aider-venv/bin/aider /usr/local/bin/aider && \
+    # The managed Python ships pip, and pip carries its own copy of
+    # pkg_resources from setuptools 70.3.0 (CVE-2025-47273; listed in pip's
+    # bom.cdx.json, so Trivy reports it with no path). The setuptools floor
+    # above cannot reach it. Nothing here uses this pip (uv installs the
+    # packages and aider's venv has none), so remove it and the wheel that
+    # ensurepip would reinstall it from, then fail the build if either is left.
+    rm -rf /opt/uv-python/*/lib/python*/site-packages/pip \
+           /opt/uv-python/*/lib/python*/site-packages/pip-*.dist-info \
+           /opt/uv-python/*/lib/python*/ensurepip/_bundled/pip-*.whl \
+           /opt/uv-python/*/bin/pip* && \
+    test -z "$(find /opt/uv-python /opt/aider-venv -path '*/site-packages/pip' -o -name 'pip-*')" && \
     # The non-root datawatch user must be able to read and execute the
     # interpreter and the venv; never leave root-only files behind.
     chmod -R a+rX /opt/uv-python /opt/aider-venv && \
