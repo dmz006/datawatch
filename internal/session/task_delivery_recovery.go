@@ -44,13 +44,20 @@ const (
 // session. A session with no pending claim is left as it is. Call with m.mu held.
 func (m *Manager) verifyTaskClaimLocked(fullID string) {
 	sess, ok := m.store.Get(fullID)
-	if !ok || !sess.TaskDeliveryUnverified {
+	if !ok {
 		return
 	}
 	now := m.now()
-	sess.TaskDeliveryUnverified = false
-	sess.TaskVerifiedAt = &now
-	_ = m.store.Save(sess)
+	verified := false
+	m.store.writeFields(func() {
+		if verified = sess.TaskDeliveryUnverified; verified {
+			sess.TaskDeliveryUnverified = false
+			sess.TaskVerifiedAt = &now
+		}
+	})
+	if verified {
+		_ = m.store.Save(sess)
+	}
 }
 
 // taskDeliveryProven reports whether fullID's task is known to have reached

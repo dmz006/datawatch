@@ -167,7 +167,7 @@ func (m *Manager) attemptCapGate(ctx context.Context, prd *PRD, t *Task) (stop b
 		m.store.WithLock(func() { t.AttemptNotBefore = nil })
 		return false, m.store.SaveTask(t)
 	}
-	reason := fmt.Sprintf("attempt back-off: attempt %d starts at %s", total+1, until.Format("15:04:05"))
+	reason := attemptBackoffWaitReason(total+1, *until)
 	m.store.WithLock(func() { t.WaitReason = reason })
 	if serr := m.store.SaveTask(t); serr != nil {
 		log.Printf("[autonomous] prd=%s task=%s: save attempt back-off wait: %v", prd.ID, t.ID, serr)

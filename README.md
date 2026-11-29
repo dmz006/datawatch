@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.57 (2026-11-29).** A priority change now moves waiting work, a session that cannot start says why, and the release test starts its sessions from any folder. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.58 (2026-11-29).** Two freezes and several cases of shared records being used at once are fixed, an unreadable encrypted log is no longer emptied, and the aider image no longer ships an unused vulnerable pip. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 

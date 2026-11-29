@@ -486,7 +486,7 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 		if cur, ok := m.store.GetPRD(prd.ID); ok {
 			prd = cur
 		}
-		m.emitPRDStatus(prd, origStatus, lastDecision(prd, "guardrail_rejudge"), nil)
+		m.emitPRDStatus(prd, origStatus, m.lastDecisionLocked(prd, "guardrail_rejudge"), nil)
 		m.recordProgressMilestone(prd.ID)
 		return prd, nil
 	}
@@ -526,7 +526,7 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 		return nil, changedWhileRejudged(prd.ID)
 	}
 	if bl := lastBlockVerdict(prd.Verdicts); bl != nil {
-		m.emitPRDStatus(prd, old, lastDecision(prd, "guardrail_rejudge"), bl)
+		m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "guardrail_rejudge"), bl)
 	}
 	m.EmitPRDUpdate(prd.ID)
 	return prd, nil
@@ -637,7 +637,7 @@ func (m *Manager) blockAfterPassingRejudge(prd *PRD, v GuardrailVerdict, rej Dec
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, fmt.Errorf("rejudge completion guardrail: prd %s: record later check block: %w", prd.ID, err)
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "rejudge_later_check_block"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "rejudge_later_check_block"), nil)
 	m.EmitPRDUpdate(prd.ID)
 	return prd, nil
 }

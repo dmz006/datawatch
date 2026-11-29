@@ -340,7 +340,7 @@ func (m *Manager) ArchiveWithOutcome(id, actor string, in OutcomeInput) (*PRD, e
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "archive"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "archive"), nil)
 	// Universal orphan-cleanup backstop: by the time a PRD reaches
 	// Archive, the operator has said "done with this forever" —
 	// whatever Decision 5's "keep for inspection" grace period on a

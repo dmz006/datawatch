@@ -1148,7 +1148,8 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 			prd.Status = PRDRunning
 		}
 	})
-	replay := judgeTimeoutHoldReplayable(prd)
+	var replay bool
+	a.M.readLocked(func() { replay = judgeTimeoutHoldReplayable(prd) })
 	if old != PRDApproved && old != PRDActive && old != PRDRunning && !replay {
 		release()
 		return false, fmt.Errorf("prd %q status %q is not runnable; call /approve first (a needs_review Automaton held by a judge timeout can be run to replay its completion review)", id, old)
@@ -1359,7 +1360,7 @@ func (a *API) cancel(id string, in OutcomeInput) error {
 	if err := a.M.Store().SavePRD(prd); err != nil {
 		return err
 	}
-	a.M.emitPRDStatus(prd, old, lastDecision(prd, "cancel"), nil)
+	a.M.emitPRDStatus(prd, old, a.M.lastDecisionLocked(prd, "cancel"), nil)
 	a.M.EmitPRDUpdate(id)
 	// Worktree cleanup — cancelled end path: release the work branch
 	// and its work tree if the work is on the base branch and the
