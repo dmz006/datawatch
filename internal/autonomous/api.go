@@ -1382,12 +1382,41 @@ func (a *API) ResetToDraft(id, actor string) (any, error) {
 // v5.24.0 — every mutating wrapper emits a PRD update so the PWA
 // can refresh the Autonomous tab over WS without operator action.
 
+// Approve records the approval and, when work already ran (the run ended at
+// needs_review or revisions_asked), starts the Automaton again through
+// runLocked, the same start path as Run. runLocked keeps the hold and pause
+// refusals and claims the slot, so a live executor is never doubled. A start
+// that is refused leaves the approval in place and the Automaton not running.
 func (a *API) Approve(id, actor, note string) (any, error) {
 	out, err := a.M.Approve(id, actor, note)
-	if err == nil {
-		a.M.EmitPRDUpdate(id)
+	if err != nil {
+		return out, err
 	}
-	return out, err
+	a.M.EmitPRDUpdate(id)
+	if a.hasRunWork(id) {
+		_, _ = a.runLocked(id, nil)
+	}
+	return out, nil
+}
+
+// hasRunWork reports whether an executor has already acted on any task of the
+// Automaton: a task past pending or awaiting approval. Approval of a fresh
+// Automaton that never ran starts nothing here.
+func (a *API) hasRunWork(id string) bool {
+	p, ok := a.M.Store().SnapshotPRD(id)
+	if !ok {
+		return false
+	}
+	for _, s := range p.Story {
+		for _, t := range s.Tasks {
+			switch t.Status {
+			case "", TaskPending, TaskAwaitingApproval:
+			default:
+				return true
+			}
+		}
+	}
+	return false
 }
 func (a *API) Archive(id string) (any, error) {
 	out, err := a.M.ArchiveGuarded(id, "operator")

@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Approving an Automaton whose run had already ended now starts it again, instead of leaving it approved with nothing working on it. A held or paused Automaton is still not started, and approving one that is already running starts no second run.
 
 ## v9.187.58 — Freeze and data race fixes; safer encrypted logs
 
