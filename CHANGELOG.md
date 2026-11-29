@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
-- Messages datawatch sends to Claude Code sessions through its channel were dropped by Claude Code without an error. Sessions are now started so that they arrive.
+- Claude Code sessions were started with `--channels` as well as `--dangerously-load-development-channels`, and a message datawatch sent through its channel was accepted but never shown. They are now started with the development flag alone. With that line a test message server delivered (Claude Code 2.1.332); delivery through datawatch itself is not yet confirmed.
 
 ## v9.187.53 — Ollama chat only, clearer offline and disabled screens
 
