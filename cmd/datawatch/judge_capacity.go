@@ -46,6 +46,8 @@ func judgeAdmitRequest(unitID, prdID string, pools []string, node, model string,
 		Model:    model,
 		Role:     capacity.RoleVerifier,
 		Priority: priority,
+		// A judge never takes the Automaton's priority.
+		OwnPriority: true,
 	}
 }
 

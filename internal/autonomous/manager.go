@@ -8621,7 +8621,8 @@ func (m *Manager) SetPRDGitPush(prdID, policy string) (*PRD, error) {
 
 // SetPRDPriority sets the PRD's capacity-queue priority. The value is
 // recorded as explicitly set (PrioritySource "explicit"), so it outranks
-// the priority_by_kind table even when n is 0.
+// the priority_by_kind table even when n is 0. The Automaton's requests
+// already waiting for a slot move to it.
 func (m *Manager) SetPRDPriority(prdID string, n int) error {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
@@ -8632,7 +8633,20 @@ func (m *Manager) SetPRDPriority(prdID string, n int) error {
 		prd.PrioritySource = PrioritySourceExplicit
 		prd.UpdatedAt = time.Now()
 	})
-	return m.store.SavePRD(prd)
+	if err := m.store.SavePRD(prd); err != nil {
+		return err
+	}
+	m.setWaitingPriority(prdID, n)
+	return nil
+}
+
+// setWaitingPriority moves the Automaton's work already waiting for a slot to
+// priority n. Call it after the record is saved, holding neither m.mu nor the
+// store lock: the ledger's dispatch pass takes m.mu.
+func (m *Manager) setWaitingPriority(prdID string, n int) {
+	if led := m.Capacity(); led != nil {
+		led.SetPriority(prdID, n)
+	}
 }
 
 // SetPriorityByKind replaces the kind→priority table used by
@@ -8724,6 +8738,10 @@ func (m *Manager) SetPRDKind(prdID, kind string) error {
 		})
 		if !errors.Is(err, ErrPRDStale) {
 			if err == nil {
+				// Without an explicit priority the kind decides it.
+				if prd, ok := m.store.SnapshotPRD(prdID); ok {
+					m.setWaitingPriority(prdID, m.capacityPriorityOf(prd))
+				}
 				// Engine tags (auto_tags.go): the kind label may have
 				// moved, so the owning Automation's sync runs now; a
 				// same-label change is a no-op there.
