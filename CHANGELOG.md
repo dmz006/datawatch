@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The release test can now start its sessions when it runs from a deep folder (its private tmux socket path was too long), and a shell session that fails to start is reported as a failure with the reason instead of a skip.
 
 ## v9.187.56 — Pause and block fixes; messages reach Claude
 

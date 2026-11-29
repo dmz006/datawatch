@@ -87,6 +87,7 @@ REPO_PARENT=$(cd "$REPO_DIR/.." && pwd)
 #     removes the scratch dirs, so the data dir is never deleted while its
 #     daemon is still running.
 source "$SMOKE_DIR/test-daemon-lib.sh"
+source "$SMOKE_DIR/lib/sandbox.sh"
 smoke_pre_stop_cleanup() {
   # API cleanup while the smoke daemon is still alive. cleanup_all only
   # exists once the test dir is set up; guard both.
@@ -104,6 +105,14 @@ smoke_extra_cleanup() {
   fi
   if [[ -n "${TMPD:-}" ]]; then
     rm -rf "$TMPD" 2>/dev/null
+  fi
+  # The private tmux folder made below: end only the server on its own socket
+  # (the helper pins -S to it), then remove the folder.
+  if [[ -n "${SMOKE_TMUX_DIR:-}" && "$SMOKE_TMUX_DIR" == /tmp/dwsm-* && -d "$SMOKE_TMUX_DIR" ]]; then
+    if [[ -S "$SMOKE_TMUX_DIR/tmux-$(id -u)/default" ]]; then
+      sandbox_tmux_stop_server "$SMOKE_TMUX_DIR" >/dev/null 2>&1 || true
+    fi
+    rm -rf "$SMOKE_TMUX_DIR" 2>/dev/null || true
   fi
   if [[ -n "${TEST_WORK_DIR:-}" ]]; then
     if [[ -n "${KEEP_TEST_DIR:-}" ]]; then
@@ -349,8 +358,11 @@ YAML
   # default tmux server. cleanup_all cleans up the exact same socket
   # layout (tmux-$(id -u)/default under $SMOKE_TMUX_DIR), matching the sandbox
   # helper's convention (scripts/lib/sandbox.sh).
-  SMOKE_TMUX_DIR="${TEST_DATA_DIR}/dw-tmux-scratch"
-  mkdir -p "$SMOKE_TMUX_DIR"
+  # It is a short folder of its own, not one under the test data dir: a socket
+  # path over about 107 characters fails ("File name too long"), and then no
+  # session can start when the checkout sits in a deep folder. Without this
+  # folder the daemon would use another tmux server, so a failure here stops.
+  SMOKE_TMUX_DIR="$(mktemp -d /tmp/dwsm-XXXXXX)" || { echo "could not make the private tmux folder; stopping" >&2; exit 1; }
 
   # The test daemon, and what it starts, gets its own empty Claude config
   # folder: the daemon runs `claude mcp` at startup and for sessions, and must
@@ -383,7 +395,7 @@ YAML
   fi
 
   # Start the test daemon in the background.
-  env TMUX_TMPDIR="${TEST_DATA_DIR}/dw-tmux-scratch" \
+  env TMUX_TMPDIR="$SMOKE_TMUX_DIR" \
     CLAUDE_CONFIG_DIR="$SMOKE_CLAUDE_CONFIG_DIR" \
     "${RELEASE_STANDIN_ENV[@]}" \
     "$_DW_BIN" --config "$TEST_CONFIG" start --foreground \
@@ -2416,7 +2428,7 @@ else:
   resp=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "$payload" "$BASE/api/sessions/start" 2>/dev/null)
   sid=$(echo "$resp" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
   if [[ -z "$sid" ]]; then
-    skip "state-engine[$backend]: backend unavailable / start failed"
+    skip "state-engine[$backend]: backend unavailable / start failed: $(echo "$resp" | head -c 300)"
     return
   fi
   add_cleanup sess "$sid"
@@ -3059,7 +3071,7 @@ if echo "$SM37E_LLM" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert
     curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/kill" -H 'Content-Type: application/json' \
       -d "{\"id\":\"$SM37E_SID\"}" >/dev/null 2>&1
   else
-    skip "alpha.37 — DELETE 409 test: session start failed"
+    ko "alpha.37 — DELETE 409 test: shell session start failed: $(echo "$SM37E_SESS" | head -c 300)"
   fi
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-del409" >/dev/null 2>&1
 else
@@ -3095,7 +3107,7 @@ if echo "$SM37F_A" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d
     curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/kill" -H 'Content-Type: application/json' \
       -d "{\"id\":\"$SM37F_SID\"}" >/dev/null 2>&1
   else
-    skip "alpha.37 — reassign test: session start failed"
+    ko "alpha.37 — reassign test: shell session start failed: $(echo "$SM37F_SESS" | head -c 300)"
   fi
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-reassign-a" >/dev/null 2>&1
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-reassign-b" >/dev/null 2>&1
@@ -3126,7 +3138,7 @@ if echo "$SM37G" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.g
       ko "alpha.37 — force_delete returned unexpected: $SM37G_FD"
     fi
   else
-    skip "alpha.37 — force_delete test: session start failed"
+    ko "alpha.37 — force_delete test: shell session start failed: $(echo "$SM37G_SESS" | head -c 300)"
   fi
   # cleanup_all on EXIT removes smoke-llm-forcedel if not already deleted + session.
 else
