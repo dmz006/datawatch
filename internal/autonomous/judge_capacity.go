@@ -210,7 +210,7 @@ func (m *Manager) judgeKeys(j JudgeAdmit) ([]string, string) {
 // nodes go on the request only for an entry with two or more of them.
 func judgeRequest(j JudgeAdmit, pools []string, node string, choices []capacity.NodeChoice, exclude []string) capacity.Request {
 	req := capacity.Request{
-		Holder: j.Holder, PRDID: j.PRDID, Priority: j.Priority, Pools: pools, Node: node,
+		Holder: j.Holder, PRDID: j.PRDID, Priority: j.Priority, OwnPriority: true, Pools: pools, Node: node,
 		Model: j.Model, Role: capacity.RoleVerifier, ExcludeNodes: exclude, PreferNode: j.preferNode,
 	}
 	if len(choices) >= 2 {

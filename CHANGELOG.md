@@ -8,6 +8,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - Fixed several cases where two parts of datawatch used the same Automaton, capacity or session record at once, which could give a wrong reading or crash the daemon.
 
+## v9.187.57 — Priority, session start errors, release test
+
+### Fixed
+- Changing an Automaton's priority or kind now also moves its planning and worker work that is already waiting for a slot. Checker and review waits keep their own priority.
+- The release test can now start its sessions when it runs from a deep folder (its private tmux socket path was too long), and a shell session that fails to start is reported as a failure with the reason instead of a skip. Run from inside tmux, it no longer uses that tmux server, and pressing Ctrl-C while it cleans up no longer leaves a test server and folders behind.
+- When a session cannot start, the error now includes the terminal program's own message instead of only an exit code.
+
 ## v9.187.56 — Pause and block fixes; messages reach Claude
 
 ### Fixed

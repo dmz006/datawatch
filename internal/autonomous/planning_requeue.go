@@ -255,11 +255,12 @@ func (m *Manager) requeuePlanningRun(prdID, actor, oldBackend, oldModel string) 
 	// Build the request the same way decomposeAdmitted builds its admission
 	// request, so a retarget onto a pool with free capacity grants
 	// immediately (no further ledger poll).
+	// capacityPriorityOf reads the priority table under m.mu, so it runs
+	// before the lock below, never inside it.
+	priority := m.capacityPriorityOf(prd)
 	m.mu.Lock()
 	keysFn, choicesFn := m.capacityKeys, m.capacityChoices
 	m.mu.Unlock()
-	var priority int
-	m.readLocked(func() { priority = prd.Priority })
 	var (
 		pools   = res.NewPools
 		node    string
