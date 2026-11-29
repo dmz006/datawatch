@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The encrypted log writer (used for the encrypted daemon log and session output) no longer empties an existing file when it cannot read it, for example after a disk read error or a permission error. It now returns the error and leaves the file as it is.
 
 ## v9.187.56 — Pause and block fixes; messages reach Claude
 

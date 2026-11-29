@@ -4,8 +4,10 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"sync"
@@ -56,10 +58,16 @@ func NewEncryptedLogWriter(path string, key []byte) (*EncryptedLogWriter, error)
 		return nil, err
 	}
 
-	// Detect whether the file already holds a valid encrypted log.
+	// Detect whether the file already holds a valid encrypted log. A file
+	// that cannot be read may hold one: it is never truncated.
 	appendMode := false
-	if hdr, rerr := readFileHeader(path, len(logMagic)); rerr == nil {
+	switch hdr, rerr := readFileHeader(path, len(logMagic)); {
+	case rerr == nil:
 		appendMode = string(hdr) == logMagic
+	case errors.Is(rerr, fs.ErrNotExist), errors.Is(rerr, io.EOF), errors.Is(rerr, io.ErrUnexpectedEOF):
+		// missing, or shorter than the header
+	default:
+		return nil, fmt.Errorf("secfile: read log header: %w", rerr)
 	}
 
 	var flags int

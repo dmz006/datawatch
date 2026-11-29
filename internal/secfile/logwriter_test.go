@@ -3,6 +3,8 @@ package secfile
 import (
 	"bytes"
 	"crypto/rand"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -167,5 +169,51 @@ func TestEncryptedLogEmptyFile(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Errorf("expected empty, got %d bytes", len(got))
+	}
+}
+
+// A file that exists but cannot be read may hold a log. The writer must say
+// so and leave it as it is, never empty it.
+func TestEncryptedLogWriterKeepsUnreadableFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.log.enc")
+	key := testKey()
+	w, err := NewEncryptedLogWriter(path, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte("keep me\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Write-only: reading fails, truncating would still work.
+	if err := os.Chmod(path, 0o200); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.Open(path); err == nil {
+		_ = f.Close()
+		t.Skip("this account can read a write-only file")
+	}
+	w, err = NewEncryptedLogWriter(path, key)
+	if err == nil {
+		_ = w.Close()
+	}
+	if cerr := os.Chmod(path, 0o600); cerr != nil {
+		t.Fatal(cerr)
+	}
+	after, rerr := os.ReadFile(path)
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatalf("an unreadable log was changed: %d -> %d bytes", len(before), len(after))
+	}
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("error = %v, want the read failure", err)
 	}
 }
