@@ -2075,8 +2075,10 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// Pre-start verifier check: a task whose verification script is
 			// missing, not executable, shebang-less or outside the project is
 			// blocked (mode on) before any worker starts.
-			if verr := m.gateVerifierPrestart(prd, t, taskDir); verr != nil {
-				return verr
+			if m.gateVerifierPrestart(prd, t, taskDir) != nil {
+				// The gate stored the block. Like the other holds it is not an
+				// execution error, which the walk would record as a failure.
+				return nil
 			}
 			// retryHint is the fix context this spawn carries (a failed
 			// verification, a guardrail's findings, or a prior attempt's
