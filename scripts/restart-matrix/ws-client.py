@@ -6,6 +6,8 @@
 # down_for, the seconds from the drop to the new connection) and gave_up. When the
 # connection drops it reconnects with a short backoff, and it stops once the
 # --stop file exists or after --give-up-after seconds of failed reconnects.
+# It sends the sandbox server token, read from RM_TOKEN (never from the command
+# line), and refuses to run without it.
 #
 # Standard library only. Run it isolated:
 #   python3 -I scripts/restart-matrix/ws-client.py --url ws://127.0.0.1:PORT/ws \
@@ -39,12 +41,13 @@ def recv_exact(sock, n):
     return bytes(buf)
 
 
-def handshake(host, port, path):
+def handshake(host, port, path, token):
     sock = socket.create_connection((host, port), timeout=5)
     key = base64.b64encode(secrets.token_bytes(16)).decode()
     request = (
         f"GET {path} HTTP/1.1\r\n"
         f"Host: {host}:{port}\r\n"
+        f"Authorization: Bearer {token}\r\n"
         "Upgrade: websocket\r\n"
         "Connection: Upgrade\r\n"
         f"Sec-WebSocket-Key: {key}\r\n"
@@ -135,6 +138,9 @@ def main():
     ap.add_argument("--stop", required=True)
     ap.add_argument("--give-up-after", type=float, default=90.0)
     args = ap.parse_args()
+    token = os.environ.get("RM_TOKEN", "")
+    if not token:
+        ap.error("RM_TOKEN is not set: the restart matrix runs with the server token on")
 
     url = urlparse(args.url)
     host, port, path = url.hostname, url.port, url.path or "/"
@@ -142,7 +148,7 @@ def main():
     attempt = 0
     while not os.path.exists(args.stop):
         try:
-            sock = handshake(host, port, path)
+            sock = handshake(host, port, path, token)
         except OSError as err:
             if dropped_at is None:
                 dropped_at = time.time()

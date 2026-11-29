@@ -356,6 +356,8 @@ state_final_gate() {
   fi
   finished="$(sc_json_get "$SC_FINAL" .counts.script_finished)"
   rm_check "gate_completes_once" "$([[ "$finished" == 1 ]] && echo 0 || echo 1)" "gate script finished $finished time(s); launched $(sc_json_get "$SC_FINAL" .counts.script_launched), started $(sc_json_get "$SC_FINAL" .counts.script_starts)"
+  # a gate that was killed and started again still finishes once
+  rm_check "gate_launched_once" "$([[ "$(sc_json_get "$SC_FINAL" .counts.script_launched)" == 1 ]] && echo 0 || echo 1)" "gate script launched $(sc_json_get "$SC_FINAL" .counts.script_launched) time(s)"
   rm_check "task_completes" "$(sc_task_status_in "$SC_PRD" completed && echo 0 || echo 1)" "task status: $(rm_task_field "$SC_PRD" status)"
   rm_state_end "$SC_BEFORE" "$SC_FINAL"
 }

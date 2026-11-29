@@ -2838,6 +2838,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	liveRestartSettings := func() restartPolicySettings { return restartSettingsFrom(cfg.Autonomous) }
 	// The stop path waits for running gates the same way a restart does.
 	stopDrain := func() {
+		// From here on a planning run that fails was interrupted by this stop.
+		if autonomousMgrRef != nil {
+			autonomousMgrRef.BeginShutdown()
+		}
 		drainGatesBeforeExit(context.Background(), liveRestartManager(), autonomouspkg.RealClock(), func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
 	}
 	stopGateDrain.Store(&stopDrain)
@@ -6327,16 +6331,14 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				for _, f := range task.PreTaskUntrackedFiles {
 					preUntracked[f] = struct{}{}
 				}
+				// The checker's own .verify-output-*.json is left out (see
+				// verifierNewUntrackedFiles): a checker that finished around a
+				// restart leaves it behind, and it must not change this list.
 				var newUntrackedFiles []string
 				if curOut, err := exec.CommandContext(ctx, "git", "-C", taskDir,
 					"ls-files", "--others", "--exclude-standard").Output(); err == nil {
-					for _, f := range strings.Split(strings.TrimSpace(string(curOut)), "\n") {
-						if f != "" {
-							if _, existed := preUntracked[f]; !existed {
-								newUntrackedFiles = append(newUntrackedFiles, f)
-							}
-						}
-					}
+					newUntrackedFiles = verifierNewUntrackedFiles(
+						strings.Split(strings.TrimSpace(string(curOut)), "\n"), task.PreTaskUntrackedFiles)
 				}
 				// B87 — detect pre-existing untracked files that the task may have
 				// overwritten. Such files appear in neither git diff (not tracked) nor
@@ -6445,30 +6447,36 @@ func runStart(cmd *cobra.Command, _ []string) error {
 						return alreadyLanded, nil
 					}
 					// A note task that changes nothing by design passes on its
-					// exemption reason; without a reason the failure below stands.
-					if exempt, handled := verdictForExemptNoChange(task.VerificationScriptReason, task.VerificationScript); handled {
+					// exemption reason, if its first and only worker changed
+					// nothing. After a replaced worker the AI checker judges it.
+					// Without a reason the failure below stands.
+					exempt, exemptPass, checkerNote := exemptNoChange(task)
+					if exemptPass {
 						return exempt, nil
 					}
-					category := ""
-					summary := "verifier: no changes detected (diff empty and no new files); task produced no output"
-					if reportDeclared != "" {
-						// Read-only task whose declared report is absent or empty.
-						missing, _ := verdictForReadOnlyReport(false, reportDeclared)
-						summary = missing.Summary
+					if checkerNote == "" {
+						category := ""
+						summary := "verifier: no changes detected (diff empty and no new files); task produced no output"
+						if reportDeclared != "" {
+							// Read-only task whose declared report is absent or empty.
+							missing, _ := verdictForReadOnlyReport(false, reportDeclared)
+							summary = missing.Summary
+						}
+						if crashLine := detectHarnessCrash(mgr.TailOutput, task.SessionID); crashLine != "" {
+							category = "infra"
+							summary = "verifier: harness crashed mid-run (" + crashLine + "); diff empty — not a content judgment, retrying as infra"
+						}
+						return autonomouspkg.VerificationResult{
+							OK: false, Severity: "medium",
+							Summary:    summary,
+							VerifiedAt: time.Now(),
+							Category:   category,
+							// A crashed worker harness is the worker's fault: it
+							// runs again.
+							WorkerFault: category == "infra",
+						}, nil
 					}
-					if crashLine := detectHarnessCrash(mgr.TailOutput, task.SessionID); crashLine != "" {
-						category = "infra"
-						summary = "verifier: harness crashed mid-run (" + crashLine + "); diff empty — not a content judgment, retrying as infra"
-					}
-					return autonomouspkg.VerificationResult{
-						OK: false, Severity: "medium",
-						Summary:    summary,
-						VerifiedAt: time.Now(),
-						Category:   category,
-						// A crashed worker harness is the worker's fault: it
-						// runs again.
-						WorkerFault: category == "infra",
-					}, nil
+					retryNote = checkerNote
 				}
 				maxBytes := liveCfg.VerifierDiffMaxBytes
 				if maxBytes <= 0 {

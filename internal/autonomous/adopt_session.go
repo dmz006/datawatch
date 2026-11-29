@@ -29,8 +29,9 @@ const (
 )
 
 // decideInProgressResume classifies an in_progress task at boot-resume. A live
-// session is adopted only when its agent has started; a live bare shell is
-// resumeStartFailed. A nil agentStartedFn keeps the old behaviour and adopts
+// session is adopted only when its agent has started. A live bare shell whose
+// output shows a finished worker is resumeFinished (see finishedInShell); any
+// other live bare shell is resumeStartFailed. A nil agentStartedFn keeps the old behaviour and adopts
 // on alive. A dead session whose recorded output holds the completion marker
 // is finished work. Anything else (no session id, dead session without a
 // marker, no hooks wired) is reset. Pure: it reads only through the supplied
@@ -42,6 +43,9 @@ func decideInProgressResume(aliveFn func(string) bool, agentStartedFn func(strin
 	if aliveFn != nil && aliveFn(sessionID) {
 		if agentStartedFn == nil || agentStartedFn(sessionID) {
 			return resumeAdopt
+		}
+		if finishedInShell(outputFn, sessionID) {
+			return resumeFinished
 		}
 		return resumeStartFailed
 	}
@@ -57,7 +61,22 @@ func decideInProgressResume(aliveFn func(string) bool, agentStartedFn func(strin
 // DATAWATCH_COMPLETE: line, using the session monitor's own detection (the
 // echoed command and the instruction placeholder do not count).
 func outputHasCompletionMarker(output string) bool {
-	return session.ExtractCompletionSummary(output) != ""
+	s := session.ExtractCompletionSummary(output)
+	return s != "" && !session.IsShellSourceSummary(s)
+}
+
+// finishedInShell reports whether the output of a session with no agent in its
+// pane shows a worker that finished. pi-prompt's command ends in a shell that
+// stays alive. Claude Code's launch command prints its own line whenever claude
+// leaves, also when it never got the task, so that line alone proves nothing
+// here. The answer only sends the task to its checks.
+func finishedInShell(outputFn func(string) (string, bool), sessionID string) bool {
+	if outputFn == nil {
+		return false
+	}
+	out, ok := outputFn(sessionID)
+	return ok && outputHasCompletionMarker(out) &&
+		!session.IsLauncherExitSummary(session.ExtractCompletionSummary(out))
 }
 
 // adoptedSessionPollInterval is how often waitForAdoptedSession checks the
@@ -295,4 +314,22 @@ func stableAgentStarted(fn func(string) bool) func(string) bool {
 		}
 		return false
 	}
+}
+
+// checkerNeverStartedReason is recorded on a checker session a restart ends
+// instead of adopting.
+const checkerNeverStartedReason = "left by the daemon restart and its agent never started: it is not adopted, a new checker is started"
+
+// StableAgentStarted is stableAgentStarted for the daemon's own lookup of a
+// checker session left by a restart.
+func StableAgentStarted(fn func(string) bool) func(string) bool { return stableAgentStarted(fn) }
+
+// checkerNeverStarted returns the test for a checker session (AI verifier or
+// guardrail judge) a restart must not adopt. With no start check wired,
+// nothing is classed as never started.
+func (m *Manager) checkerNeverStarted() func(sessionID string) bool {
+	m.mu.Lock()
+	started := stableAgentStarted(m.sessionAgentStartedFn)
+	m.mu.Unlock()
+	return func(sessionID string) bool { return started != nil && !started(sessionID) }
 }

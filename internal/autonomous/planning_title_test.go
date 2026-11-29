@@ -38,7 +38,7 @@ func replan(t *testing.T, m *Manager, id, title string) {
 	if !ok {
 		t.Fatalf("PRD %s not found", id)
 	}
-	if _, err := m.finalizeDecomposedPlan(prd, id, "", "", "{}", title, planTitleStories(), nil); err != nil {
+	if _, err := m.finalizeDecomposedPlan(prd, id, "", "", "{}", title, planTitleStories(), nil, 0); err != nil {
 		t.Fatalf("finalizeDecomposedPlan: %v", err)
 	}
 }

@@ -127,8 +127,8 @@ type planningResumeHooks struct {
 // productionPlanningResumeHooks wires the real seams for the running daemon.
 func (a *API) productionPlanningResumeHooks() planningResumeHooks {
 	return planningResumeHooks{
-		readOutput: readPlannerOutput,
-		ingest:     a.M.IngestPlannerOutput,
+		readOutput: a.M.readPlannerRound,
+		ingest:     a.ingestRecoveredRound,
 		startDecompose: func(prdID string) {
 			// Called from the boot-resume scan, which itself holds an execWG
 			// count, so this Add cannot race a Wait that has already returned.
@@ -176,16 +176,30 @@ func (a *API) bootResumePlanningWith(prd *PRD, h planningResumeHooks) {
 		// A planner that ended with a complete, parsable plan is ingested as a
 		// normal decompose result; the Automaton moves on without a new planner.
 		if raw := h.readOutput(prd, outputFile); ClassifyPlannerOutput(raw) == OutputCompleteParsable {
-			if err := h.ingest(prd.ID, string(raw)); err == nil {
-				a.M.ClearPlannerSession(prd.ID)
-				orphans := a.M.killOrphanDecomposeSessions(prd.ID)
+			// Orphans first: a further round this ingest starts is not one.
+			orphans := a.M.killOrphanDecomposeSessions(prd.ID)
+			err := h.ingest(prd.ID, string(raw))
+			continues := errors.Is(err, errPlanningContinues)
+			if err == nil || continues {
+				how := "so it was ingested as a normal decompose result and no new planner ran"
+				if continues {
+					// The loop owns the planner record from here: it still
+					// names the finished round if the daemon stops again.
+					how = "so it was ingested as a normal decompose result; the plan checks asked for another planner round, which is running"
+				} else {
+					a.M.ClearPlannerSession(prd.ID)
+				}
 				h.recordDecision(BootResumeEntry{
 					PRDID: prd.ID, Outcome: "planning_ingested", At: time.Now(),
-					Reason: fmt.Sprintf("plan recovered from the planner output file %s: the planner session had ended with complete, parsable output, so it was ingested as a normal decompose result and no new planner ran. %s", outputFile, orphanNote(orphans)),
+					Reason: fmt.Sprintf("plan recovered from the planner output file %s: the planner session had ended with complete, parsable output, %s. %s", outputFile, how, orphanNote(orphans)),
 				})
 				return
-			} else {
-				fmt.Printf("[autonomous] boot-resume: prd=%s: ingest of the recorded planner output failed: %v\n", prd.ID, err)
+			}
+			fmt.Printf("[autonomous] boot-resume: prd=%s: ingest of the recorded planner output failed: %v\n", prd.ID, err)
+			if errors.Is(err, errDecomposeCancelled) {
+				// The Automaton was moved on, or a later run is planning it:
+				// the scan leaves its planners and its record alone.
+				return
 			}
 		}
 	}
@@ -206,15 +220,23 @@ func (a *API) bootResumePlanningWith(prd *PRD, h planningResumeHooks) {
 	a.restartPlanningOnBoot(prd, h, reason, policy)
 }
 
-// restartPlanningOnBoot starts planning again for prd, exactly once: it kills
-// any live planner session no reader owns, clears the planner record, sets
-// PlanningRestartedOnce so a later boot cannot restart it again, records the
-// decision and starts the decompose.
+// restartPlanningOnBoot starts planning again for prd: it kills any live
+// planner session no reader owns, removes an output file that was cut off,
+// clears the planner record, records the decision and starts the decompose. It
+// does so after every restart that interrupts planning: the start the restart
+// cut short is given back to the automatic planning limit, so restarts alone
+// never hold an Automaton. PlanningRestartedOnce only records that it happened.
 func (a *API) restartPlanningOnBoot(prd *PRD, h planningResumeHooks, reason, policy string) {
 	orphans := a.M.killOrphanDecomposeSessions(prd.ID)
+	var outputFile string
+	a.M.store.WithLock(func() { outputFile = prd.PlannerOutputFile })
+	removePartialPlannerOutput(prd, outputFile)
 	a.M.ClearPlannerSession(prd.ID)
 	a.M.store.MutatePRD(prd.ID, func(p *PRD) bool {
 		p.PlanningRestartedOnce = true
+		if p.AutoPlanStarts > 0 {
+			p.AutoPlanStarts--
+		}
 		return true
 	})
 	h.recordDecision(BootResumeEntry{
@@ -450,6 +472,9 @@ func (a *API) resumeRunningPRDs() {
 		}
 	}
 	fmt.Printf("[autonomous] boot-resume: resumed %d, parked %d\n", resumed, parked)
+
+	// A plan stored just before the stop may still wait for its review.
+	a.resumePendingPlanReviews()
 
 	// Last, so a daemon-killed member has been recovered above and is not
 	// routed down on_failed: ready the coordinator and reconcile Automations.
@@ -1294,6 +1319,7 @@ func (a *API) cancel(id string, in OutcomeInput) error {
 		prd.Status = PRDCancelled
 		prd.UpdatedAt = now
 		clearPlannerFields(prd) // cancel ends any planning in flight
+		a.M.endPlanRun(id)
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "cancel", Actor: "operator"})
 		if in.Outcome != "" || outcomeMode != ClosedOutcomeOff {
 			a.M.setOutcomeLocked(prd, in, "operator", now, outcomeMode)

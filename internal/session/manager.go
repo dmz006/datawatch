@@ -7382,6 +7382,12 @@ func (m *Manager) tryTransitionToWaiting(fullID, matchedLine, promptCtx string, 
 	if current.LaunchFailure != "" && current.State.IsTerminal() {
 		return false
 	}
+	// A finished one-shot session waits for nothing. After a restart two watchers
+	// read its pane: one completes it, and the other's delayed prompt check on the
+	// leftover shell must not undo that.
+	if current.OneShot && current.State.IsTerminal() {
+		return false
+	}
 
 	// Already waiting with same prompt — check notification cooldown only
 	if current.State == StateWaitingInput && current.LastPrompt == matchedLine {

@@ -2672,6 +2672,7 @@
   "settings_smoke_verification_model": "Modèle de vérification fumigène",
   "prd_plan_review_ok": "Revue de plan réussie",
   "prd_plan_review_fail": "Revue de plan échouée",
+  "prd_plan_review_pending": "Relecture du plan en cours",
   "prd_plan_review_rerun": "Relancer la revue",
   "prd_plan_review_rerun_tip": "Relancer le relecteur configuré sur ce plan",
   "prd_plan_review_done": "Relecture du plan relancée",

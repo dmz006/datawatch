@@ -1870,6 +1870,13 @@ type Manager struct {
 	// the numbers that path measured. The daemon records both on the session.
 	sessionKillerFn func(sessionID, caller, reason string) error
 
+	// bootPassMu lets one of the two boot passes (reconcileStuckTasks and the
+	// resume pass) act at a time. bootResumed, guarded by it, holds the Automata
+	// the resume pass took: reconcileStuckTasks leaves those to it, so it never
+	// writes over an attempt their executor has started.
+	bootPassMu  sync.Mutex
+	bootResumed map[string]bool
+
 	// sessionAliveFn — when set, reconcileStuckTasks uses it to skip
 	// tasks whose session is still running (B90). Nil = conservative:
 	// all stuck tasks are failed regardless of session state.
@@ -1885,6 +1892,8 @@ type Manager struct {
 	// the door of executeOne, so a restart drain lets running tasks finish
 	// without new ones starting. See restart_policy.go.
 	launchDraining atomic.Bool
+	// stopping is set once the daemon begins to stop. See BeginShutdown.
+	stopping atomic.Bool
 	// runningGates is the set of final gate checks running now; see
 	// running_gates.go.
 	runningGates runningGateRegistry
@@ -1961,6 +1970,8 @@ type Manager struct {
 	// planOrigins records who started each planning call in flight
 	// (planning_gate.go).
 	planOrigins planOrigins
+	// planRuns numbers the planning runs (planning_current_run.go).
+	planRuns planRuns
 	// attemptTimes holds the queue wait and verify time of each task's
 	// current attempt (failure_escalation_attempts.go).
 	attemptTimes attemptTimes
@@ -2613,18 +2624,38 @@ func (m *Manager) LinkTaskSession(prdID, taskID, sessionID string) {
 // output file is stored relative to the PRD's project directory when it lies
 // under it, and otherwise as recorded. Unknown PRD ids are ignored.
 func (m *Manager) RecordPlannerSession(prdID, sessionID, outputFile string) {
+	m.recordPlannerSession(prdID, sessionID, outputFile, 0)
+}
+
+// recordPlannerSession is RecordPlannerSession for the planning run numbered
+// run: a run that is no longer current records nothing, so it never replaces a
+// later run's record.
+func (m *Manager) recordPlannerSession(prdID, sessionID, outputFile string, run uint64) {
 	if m == nil || m.store == nil || prdID == "" {
 		return
 	}
 	m.store.MutatePRD(prdID, func(p *PRD) bool {
+		if !m.planRunCurrentLocked(prdID, run) {
+			return false
+		}
+		// The first planner of a run: a round copy left by an earlier run
+		// is removed before the new record is saved, so a kill in between
+		// never leaves the record beside it.
+		// Only from here may a restart use the copy (PlannerRunOwnsCopy).
+		if p.PlannerSessionID == "" {
+			p.PlannerRunOwnsCopy = m.removeRoundCopy(prdID)
+		}
 		p.PlannerSessionID = sessionID
 		p.PlannerOutputFile = plannerOutputPath(p.ProjectDir, outputFile)
+		if name := filepath.Base(outputFile); outputFile != "" && !sessionIn(p.PlannerRunOutputs, name) {
+			p.PlannerRunOutputs = append(p.PlannerRunOutputs, name)
+		}
 		return true
 	})
 }
 
 // ClearPlannerSession empties the planner session and output file recorded on
-// prdID. It runs wherever planning ends (success, failure or cancel). Unknown
+// prdID, and with them the run's claim on the round copy. It runs wherever planning ends (success, failure or cancel). Unknown
 // PRD ids and PRDs with nothing recorded are left untouched.
 func (m *Manager) ClearPlannerSession(prdID string) {
 	if m == nil || m.store == nil || prdID == "" {
@@ -2636,11 +2667,13 @@ func (m *Manager) ClearPlannerSession(prdID string) {
 // clearPlannerFields empties the planner fields on p. The caller must hold the
 // store lock, or be inside Store.MutatePRD. It reports whether anything changed.
 func clearPlannerFields(p *PRD) bool {
-	if p.PlannerSessionID == "" && p.PlannerOutputFile == "" {
+	if p.PlannerSessionID == "" && p.PlannerOutputFile == "" && !p.PlannerRunOwnsCopy && len(p.PlannerRunOutputs) == 0 {
 		return false
 	}
 	p.PlannerSessionID = ""
 	p.PlannerOutputFile = ""
+	p.PlannerRunOwnsCopy = false
+	p.PlannerRunOutputs = nil
 	return true
 }
 
@@ -2990,12 +3023,19 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 	if prd == nil {
 		return
 	}
+	m.bootPassMu.Lock()
+	defer m.bootPassMu.Unlock()
+	if m.bootResumed == nil {
+		m.bootResumed = map[string]bool{}
+	}
+	m.bootResumed[prd.ID] = true
 	var reset []pendingTaskEvent
 	completedCount, requeuedCount := 0, 0
 	// Parked workers come last: every running worker is counted first.
 	for _, group := range parkedLast(prd) {
 		for _, t := range group {
 			prevStatus := t.Status
+			m.markInterrupted(t)
 			if t.Kind == TaskKindFinalGate && (prevStatus == TaskInProgress || prevStatus == TaskVerifying || prevStatus == TaskRunningTests) && m.holdFinalGateForRecord(prd, t) {
 				// The final gate outlived the daemon (or finished while it was
 				// down): put the task back to pending without a failure or a
@@ -3060,6 +3100,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					continue
 				}
 			case TaskInProgress:
+				if attemptRejected(t) {
+					break // the session is the rejected attempt's: requeue below
+				}
 				switch decideInProgressResume(aliveFn, agentStartedFn, outputFn, t.SessionID) {
 				case resumeAdopt:
 					// The worker's session outlived the daemon: keep it. Re-take
@@ -3104,6 +3147,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					continue
 				}
 				switch resume {
+				case VerifyingResumeFinishChecks:
+					log.Printf("[autonomous] boot-resume: prd=%s task %s kept verifying (was %s): verdict saved, the checks after it have not finished", prd.ID, t.ID, prevStatus)
+					continue
 				case VerifyingResumeStartFailed:
 					// Live bare shell: the worker's agent never launched, so the session is a
 					// boot-time launch failure. End it and requeue the task with the
@@ -3187,6 +3233,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 			oldSession := t.SessionID
 			m.releaseCapacity(t.ID)
 			m.store.WithLock(func() {
+				dropRejectedAttempt(t)
 				t.SessionID = ""
 				t.Status = TaskPending
 				t.Error = ""
@@ -3573,7 +3620,11 @@ const (
 // resolution + validation). Each step keeps the exact retry-with-budget
 // (then draft-rollback) behavior the twins had, surfacing the retry/terminal
 // distinction to the caller as decomposeAttemptOutcome.
-func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story) (decomposeAttemptOutcome, error) {
+func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story, run uint64) (decomposeAttemptOutcome, error) {
+	// A run that is no longer current writes nothing, a failure included.
+	if !m.planRunCurrent(prdID, run) {
+		return decomposeAttemptTerminal, errPlanRunEnded
+	}
 	// A valid-JSON plan with no usable stories must not be stored as a
 	// finished decompose: a "content"-category failure, retryable within
 	// the RetryPolicy budget and recorded as terminal when that budget is
@@ -3636,7 +3687,10 @@ func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story) (decom
 	// the same retry-then-terminal path — the only other error it can
 	// return ("prd not found") cannot happen for a PRD loaded moments
 	// ago and alive for the duration of this call.
-	if err := m.store.SetStories(prdID, s); err != nil {
+	if err := m.store.setStoriesIf(prdID, s, func() bool { return m.planRunCurrentLocked(prdID, run) }); err != nil {
+		if errors.Is(err, errPlanRunEnded) {
+			return decomposeAttemptTerminal, err
+		}
 		if m.retryDecomposeFailure(prd, "content", "decompose-depends-on", err.Error()) {
 			return decomposeAttemptRetry, nil
 		}
@@ -3655,8 +3709,12 @@ func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story) (decom
 // can't re-interpret this stored report), transitions the PRD to
 // needs_review with the decompose Decision + scope warnings, runs the
 // BL268 persist-check, and removes the scratch decompose artifact.
-func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, title string, s []Story, rec *PlanningRecord) (*PRD, error) {
+func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, title string, s []Story, rec *PlanningRecord, run uint64) (*PRD, error) {
+	current := false
 	m.store.WithLock(func() {
+		if current = m.planRunCurrentLocked(prdID, run); !current {
+			return
+		}
 		prd.LastDecomposeFailure = nil // success — clear the single-use hint
 		prd.DecomposeSessionFailures = 0
 		prd.AutoPlanStarts = 0
@@ -3666,12 +3724,20 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		}
 	})
 
+	if !current {
+		return nil, errPlanRunEnded
+	}
+
 	// Drop tasks whose whole purpose is an artefact the change record
 	// generates, so coverage and scope lint see the plan that will run.
 	var genDropNotes []string
 	if kept, notes := m.dropGeneratedPlanTasks(s); len(notes) > 0 {
 		s, genDropNotes = kept, notes
-		m.store.WithLock(func() { prd.Story = kept })
+		m.store.WithLock(func() {
+			if m.planRunCurrentLocked(prdID, run) {
+				prd.Story = kept
+			}
+		})
 	}
 
 	settings, serr := m.effectivePlanCoverage(prd)
@@ -3686,7 +3752,6 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 	// describes — in off/warn/block alike.
 	m.recordPlanCoverage(prd, s, settings)
 
-	m.store.WithLock(func() { applyPlannedTitle(prd, title) })
 	// BL191 Q1: operator review/approve gate. Status lands in needs_review
 	// rather than active/running. Approve / Reject / RequestRevision are
 	// the explicit transitions out.
@@ -3698,10 +3763,26 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 	scopeWarnings := append(m.planScopeWarnings(prd, s), genDropNotes...)
 	scopeWarnings = append(scopeWarnings, LintCombinedDocs(s)...)
 	var reviewOld PRDStatus
+	reviewMode := m.effectivePlanReviewMode(prd)
 	m.store.WithLock(func() {
+		// Checked in the lock that ends the run: a cancel, reset or later run
+		// since the plan was stored keeps the Automaton out of needs_review.
+		if current = m.planRunCurrentLocked(prdID, run); !current {
+			return
+		}
+		applyPlannedTitle(prd, title)
 		ApplySmokeVerificationOverrides(prd, m.cfg.SmokeVerificationBackend, m.cfg.SmokeVerificationModel)
 		reviewOld = prd.Status
 		prd.Status = PRDNeedsReview
+		// The run ends with this save: its planner record goes in the same
+		// write as the plan, so no restart can take the plan for unfinished.
+		clearPlannerFields(prd)
+		if reviewMode != PlanReviewModeOff {
+			// Saved with the plan, so a restart during the review never
+			// leaves a plan that looks ready to approve, and the review of an
+			// earlier plan never stands for this one.
+			prd.PlanReview = &PlanReviewVerdict{Pending: true, Severity: "medium", Summary: planReviewPendingSummary, Mode: reviewMode, At: time.Now()}
+		}
 		prd.Decisions = append(prd.Decisions, Decision{
 			At:            time.Now(),
 			Kind:          "decompose",
@@ -3712,6 +3793,9 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		})
 		prd.ScopeWarnings = scopeWarnings
 	})
+	if !current {
+		return nil, errPlanRunEnded
+	}
 	// Task-type routing: every task the planner materialized gets the active
 	// profile's row (a no-op while routing is off), before approval.
 	m.ApplyTaskRoutingToPRD(prd)
@@ -3729,13 +3813,14 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		m.failDecomposeAttempt(prd, "decompose-persist", perr)
 		return nil, perr
 	}
+	// Removed before the review, which can outlive the daemon.
+	RemoveDecomposeOutputArtifact(m.dataDir, prdID)
 	// Plan review (2026-10-17 gate): pre-approval judgment over the
 	// just-decomposed plan. Runs before the status emit so the verdict
 	// decision row lands right after the decompose row. Never fails
 	// Decompose — a reviewer outage is recorded as a verdict, not an
 	// error (see plan_review.go).
-	m.runPlanReview(prd, s, "")
-	RemoveDecomposeOutputArtifact(m.dataDir, prdID)
+	m.runPlanReviewFor(prd, s, "", run)
 	m.emitPRDStatus(prd, reviewOld, lastDecision(prd, "decompose"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
@@ -3903,11 +3988,20 @@ func routedPlanForDecompose(prd *PRD, auto *Automation, cfg Config) routedPlan {
 // Planning records a Decision row on the PRD with the LLM call
 // metadata (backend, prompt size, response size).
 func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
+	return m.decomposePlan(prdID, nil, nil)
+}
+
+// decomposePlan is the planning loop. With resume set it carries on a run a
+// restart interrupted: resume is the first round's outcome, judged exactly as
+// one the loop ran itself, and beforeRound (optional) is called before each
+// further planner it starts.
+func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound func()) (result *PRD, retErr error) {
+	resumed := resume != nil
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return nil, fmt.Errorf("prd %q not found", prdID)
 	}
-	if m.decompose == nil {
+	if m.decompose == nil && !resumed {
 		return nil, fmt.Errorf("decompose fn not configured")
 	}
 	if prd.IsTemplate {
@@ -3954,15 +4048,25 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 	// persist's JSON encoding (see Store.WithLock); the prior value is captured in
 	// the same critical section. SavePRD below keeps its Rev bump, test hooks and
 	// decision trims unchanged.
-	var planOld PRDStatus
-	m.store.WithLock(func() {
-		planOld = prd.Status
-		prd.Status = PRDPlanning
-		prd.UpdatedAt = time.Now()
-	})
+	// A new run carries nothing over from an earlier one. A resumed run keeps
+	// its record and round copy.
+	run, planOld, serr := m.startPlanRun(prd, resume)
+	if serr != nil {
+		return nil, serr
+	}
 	// Planning ends on every return path; drop any planner session it recorded.
-	defer m.ClearPlannerSession(prdID)
-	if m.store.SavePRD(prd) == nil {
+	// A run the daemon's stop interrupted has not ended: the next start needs
+	// the record to carry it on.
+	interrupted := false
+	defer func() {
+		if !m.planRunLatest(prdID, run) {
+			planRec = nil // the Automaton moved on: write nothing more
+		}
+		if !interrupted {
+			m.clearRunPlannerSession(prdID, run)
+		}
+	}()
+	if m.store.SavePRD(prd) == nil && planOld != PRDPlanning {
 		m.emitPRDStatus(prd, planOld, nil, nil)
 	}
 
@@ -3970,7 +4074,9 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 	// rules_context_record.go) before the prompt is built, so the plan it
 	// produces can be traced to the rules it was made under; a missing
 	// file is stated plainly in the record and on the decision timeline.
-	m.recordRulesContext(prd)
+	if !resumed {
+		m.recordRulesContext(prd)
+	}
 
 	// BL387 Phase 2a — enrich decomposer prompt with prior context from project-shared.
 	prompt := fmt.Sprintf(PlanningPrompt, prd.Spec)
@@ -4010,12 +4116,22 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 		m.failDecomposeAttempt(prd, "decompose-config", serr)
 		return nil, serr
 	}
-	if rp.UseLadder {
-		updated, _, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort)
+	// A recovered round is judged by the loop below; the ladder starts its
+	// own planners.
+	if rp.UseLadder && !resumed {
+		updated, _, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort, run)
 		if lerr != nil {
+			if m.planningInterrupted(lerr) {
+				interrupted, planRec = true, nil
+			}
 			return nil, lerr
 		}
 		return updated, nil
+	}
+	newRound := func() {
+		if resumed && beforeRound != nil {
+			beforeRound()
+		}
 	}
 	// BL410 remediation (2026-10-13) — bounded, hint-fed retry for an
 	// classified decompose failure, instead of immediately rolling back to
@@ -4032,12 +4148,26 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 		if prd.LastDecomposeFailure != nil {
 			attemptPrompt += fmt.Sprintf("\n\nYour previous attempt failed: %s\nFix this in your next response.", prd.LastDecomposeFailure.Detail)
 		}
-		r, derr := m.decomposeAdmitted(prd, backend, planModel, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds})
+		var r string
+		var derr error
+		recoveredRound := resume != nil
+		if resume != nil {
+			r, derr, resume = resume.raw, resume.err, nil
+		} else if m.decompose == nil {
+			derr = errors.New("decompose fn not configured")
+		} else {
+			newRound()
+			r, derr = m.decomposeAdmitted(prd, backend, planModel, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds, run: run})
+		}
 		if derr != nil {
 			if errors.Is(derr, errDecomposeCancelled) {
 				// Operator cancel/reject dropped the planner from the queue:
 				// the PRD already holds a terminal status, so no retry budget
 				// and no draft rollback (failDecomposeAttempt would clobber it).
+				return nil, derr
+			}
+			if m.planningInterrupted(derr) {
+				interrupted, planRec = true, nil
 				return nil, derr
 			}
 			if isOneShotNoOutput(derr) {
@@ -4052,10 +4182,25 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)
 			return nil, fmt.Errorf("LLM plan: %w", derr)
 		}
+		var stopped error
 		t, r, s, perr := m.parseAndLintDecompose(prd, r,
 			func(feedback string) (string, string, []Story, error) {
-				return m.retryDecomposeWithFeedback(prd, backend, planModel, effort, prompt+feedback)
+				newRound()
+				title, raw, stories, rerr := m.retryDecomposeWithFeedback(prd, backend, planModel, effort, prompt+feedback, run)
+				if m.planningInterrupted(rerr) || errors.Is(rerr, errDecomposeCancelled) {
+					stopped = rerr
+				}
+				return title, raw, stories, rerr
 			})
+		if stopped != nil {
+			// The lint keeps the last plan when its retry fails; a retry the
+			// stop or a cancel ended must not turn a refused plan into the
+			// saved one. Only a stopped run keeps its record.
+			if !errors.Is(stopped, errDecomposeCancelled) {
+				interrupted, planRec = true, nil
+			}
+			return nil, stopped
+		}
 		if perr != nil {
 			// Written-verdict class (2026-10-19 incident; same class as
 			// BL478's 28KB-discarded-plan bug): a parse failure means the
@@ -4070,8 +4215,11 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 			// A DecomposeOutputError (a panic, an over-size or empty output, or
 			// output that is not valid JSON) is terminal: nothing in it names a
 			// field the planner could fix, so it never takes the content retry.
+			// A recovered round is the exception: its parse failure is
+			// recorded as a content failure and ends the attempt, as an
+			// ingested plan always has.
 			if !errors.Is(perr, ErrDecomposeOutputUnparseable) &&
-				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) {
+				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) && !recoveredRound {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-parse", perr)
@@ -4091,13 +4239,13 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 		// the hint-fed retry above, terminal failures are already
 		// recorded and surface to the caller, and success finalizes
 		// through the shared tail (finalizeDecomposedPlan).
-		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s); outcome {
+		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s, run); outcome {
 		case decomposeAttemptRetry:
 			continue
 		case decomposeAttemptTerminal:
 			return nil, oerr
 		default: // decomposeAttemptStored — plan validated and stored.
-			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec)
+			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec, run)
 			if ferr != nil {
 				return nil, ferr
 			}
@@ -4171,14 +4319,21 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 	// Mark in-flight. Also persists the worktree assignment above.
 	// Same lock-ordered status bump as Decompose() (see Store.WithLock); the
 	// prior value is captured in the same critical section.
-	var planOld PRDStatus
-	m.store.WithLock(func() {
-		planOld = prd.Status
-		prd.Status = PRDPlanning
-		prd.UpdatedAt = time.Now()
-	})
+	run, planOld, serr := m.startPlanRun(prd, nil)
+	if serr != nil {
+		return nil, serr
+	}
 	// Planning ends on every return path; drop any planner session it recorded.
-	defer m.ClearPlannerSession(prdID)
+	// A run the daemon's stop interrupted keeps it — see decomposePlan.
+	interrupted := false
+	defer func() {
+		if !m.planRunLatest(prdID, run) {
+			planRec = nil
+		}
+		if !interrupted {
+			m.clearRunPlannerSession(prdID, run)
+		}
+	}()
 	if m.store.SavePRD(prd) == nil {
 		m.emitPRDStatus(prd, planOld, nil, nil)
 	}
@@ -4231,8 +4386,11 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 		return nil, serr
 	}
 	if rp.UseLadder {
-		updated, stories, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort)
+		updated, stories, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort, run)
 		if lerr != nil {
+			if m.planningInterrupted(lerr) {
+				interrupted, planRec = true, nil
+			}
 			return nil, lerr
 		}
 		if cb != nil {
@@ -4253,11 +4411,15 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 		if prd.LastDecomposeFailure != nil {
 			attemptPrompt += fmt.Sprintf("\n\nYour previous attempt failed: %s\nFix this in your next response.", prd.LastDecomposeFailure.Detail)
 		}
-		r, derr := m.decomposeAdmitted(prd, backend, planModel2, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel2, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds})
+		r, derr := m.decomposeAdmitted(prd, backend, planModel2, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel2, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds, run: run})
 		if derr != nil {
 			if errors.Is(derr, errDecomposeCancelled) {
 				// Same as Decompose() above: a cancelled/rejected PRD is not a
 				// decompose failure — keep its terminal status, don't retry.
+				return nil, derr
+			}
+			if m.planningInterrupted(derr) {
+				interrupted, planRec = true, nil
 				return nil, derr
 			}
 			if isOneShotNoOutput(derr) {
@@ -4272,10 +4434,21 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)
 			return nil, fmt.Errorf("LLM plan: %w", derr)
 		}
+		var stopped error
 		t, r, s, perr := m.parseAndLintDecompose(prd, r,
 			func(feedback string) (string, string, []Story, error) {
-				return m.retryDecomposeWithFeedback(prd, backend, planModel2, effort, prompt+feedback)
+				title, raw, stories, rerr := m.retryDecomposeWithFeedback(prd, backend, planModel2, effort, prompt+feedback, run)
+				if m.planningInterrupted(rerr) || errors.Is(rerr, errDecomposeCancelled) {
+					stopped = rerr
+				}
+				return title, raw, stories, rerr
 			})
+		if stopped != nil {
+			if !errors.Is(stopped, errDecomposeCancelled) {
+				interrupted, planRec = true, nil
+			}
+			return nil, stopped
+		}
 		if perr != nil {
 			// See Decompose()'s identical branch: a parse failure is a
 			// written verdict (non-empty content only returns when the
@@ -4300,13 +4473,13 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 		// Same SHARED validation + store tail as Decompose (see
 		// validateAndStorePlan) — kept in one place rather than a second
 		// drifted copy; retry/terminal outcomes are handled identically.
-		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s); outcome {
+		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s, run); outcome {
 		case decomposeAttemptRetry:
 			continue
 		case decomposeAttemptTerminal:
 			return nil, oerr
 		default: // decomposeAttemptStored — plan validated and stored.
-			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec)
+			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec, run)
 			if ferr != nil {
 				return nil, ferr
 			}
@@ -4385,6 +4558,9 @@ func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
 	// judge held (it timed out on every backend) refuses approval in every mode,
 	// since no judge checked the plan.
 	if mode := m.effectivePlanReviewMode(prd); mode != PlanReviewModeOff {
+		if v := prd.PlanReview; v != nil && v.Pending {
+			return nil, fmt.Errorf("plan review blocks approval of prd %q (mode %s): %s; wait for it, or run it again with plan-review", prdID, mode, planReviewPendingSummary)
+		}
 		if v := prd.PlanReview; v != nil && !v.Ok && !v.ReviewerFailed && (mode == PlanReviewModeBlock || v.Held) {
 			msg := v.Summary
 			if cats := planReviewCategories(v.Findings); len(cats) > 0 {
@@ -4464,6 +4640,7 @@ func (m *Manager) Reject(prdID, actor, reason string) (*PRD, error) {
 	m.store.WithLock(func() {
 		old = prd.Status
 		prd.Status = PRDRejected
+		m.endPlanRun(prdID)
 		prd.RejectionReason = reason
 		prd.UpdatedAt = now
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "reject", Actor: actor, Note: reason})
@@ -4533,6 +4710,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 	m.store.WithLock(func() {
 		old = prd.Status
 		prd.Status = PRDDraft
+		m.endPlanRun(id)
 		prd.Story = nil
 		prd.ApprovedBy = ""
 		prd.ApprovedAt = nil
@@ -4587,6 +4765,10 @@ func (m *Manager) DeletePRD(id string) error {
 	}
 	if err := m.store.DeletePRD(id); err != nil {
 		return err
+	}
+	m.endPlanRun(id)
+	for _, child := range descendantsOf(id, all) {
+		m.endPlanRun(child.ID)
 	}
 	m.mu.Lock()
 	wtDir := m.cfg.WorktreeDir
@@ -5098,6 +5280,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 					// BL427 — fired after the SavePRD below succeeds.
 					emitReset = func(dec *Decision) { m.emitPendingTaskEvents(prd, []pendingTaskEvent{resetEv}, dec) }
 					t.Verification = nil
+					t.PostVerify, t.PreWork = nil, nil
 					t.VerifierFaultRetries = 0
 					// A reset ends an uncommitted-work hold: the task runs again.
 					t.UncommittedWork = nil
@@ -7795,8 +7978,13 @@ func (m *Manager) reconcileStuckTasks() {
 	outputFn := m.sessionOutputFn
 	m.mu.Unlock()
 
+	m.bootPassMu.Lock()
+	defer m.bootPassMu.Unlock()
 	prds := m.store.ListPRDs()
 	for _, prd := range prds {
+		if m.bootResumed[prd.ID] {
+			continue // the resume pass has it, and may be running it already
+		}
 		if prd.Status != PRDRunning && prd.Status != PRDActive {
 			continue
 		}
@@ -7813,10 +8001,14 @@ func (m *Manager) reconcileStuckTasks() {
 				if t.Status != TaskInProgress && t.Status != TaskVerifying && t.Status != TaskRunningTests {
 					continue
 				}
+				m.markInterrupted(t)
 				completing := false
 				startFailed := false
 				if t.Status == TaskVerifying || t.Status == TaskRunningTests {
 					switch ResolveVerifyingResume(aliveFn, stableAgentStarted(agentStartedFn), outputFn, func() (*VerificationResult, bool) { return m.verifierVerdict(prd.ID, t.ID) }, t) {
+					case VerifyingResumeFinishChecks:
+						log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying (verdict saved, the checks after it have not finished)", prd.ID, t.ID)
+						continue
 					case VerifyingResumeStartFailed:
 						// Live bare shell whose agent never started: never adopted. The reset
 						// below ends the session and requeues the task.
@@ -7864,6 +8056,18 @@ func (m *Manager) reconcileStuckTasks() {
 					}
 				} else if aliveFn != nil && t.SessionID != "" && aliveFn(t.SessionID) {
 					continue // session still live; leave it (TaskInProgress)
+				} else if !attemptRejected(t) && decideInProgressResume(aliveFn, nil, outputFn, t.SessionID) == resumeFinished {
+					// Finished while the daemon was down: to its checks, not run again.
+					m.adoptCapacity(prd, t)
+					oldStatus := t.Status
+					m.store.WithLock(func() {
+						t.Status = TaskVerifying
+						t.UpdatedAt = time.Now()
+					})
+					reset = append(reset, pendingTaskEvent{t: t, oldStatus: oldStatus, oldSession: t.SessionID})
+					adoptedAny = true
+					log.Printf("[autonomous] boot-reconcile: prd=%s task=%s (in_progress) finished while daemon was down (session %s), moved to verifying", prd.ID, t.ID, t.SessionID)
+					continue
 				}
 				// A live session may belong to this task even though its link is
 				// empty or dead (created just before the restart): adopt it
@@ -7918,6 +8122,7 @@ func (m *Manager) reconcileStuckTasks() {
 					m.releaseCapacity(t.ID)
 					m.store.WithLock(func() {
 						reset = append(reset, pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID})
+						dropRejectedAttempt(t)
 						t.Status = TaskPending
 						t.Error = ""
 						t.SessionID = ""

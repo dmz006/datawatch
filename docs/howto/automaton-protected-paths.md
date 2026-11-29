@@ -217,14 +217,20 @@ a question that no longer matches the hold.
 
 | Option | Label you see | What it does |
 |---|---|---|
-| `approve` | **Approve this change** | The task keeps the change and completes. The approval covers only these paths, for this task |
+| `approve` | **Approve this change** | The task keeps the change; the remaining checks run, and it completes only if they pass. The approval covers only these paths, for this task |
 | `reject` | **Reject it** | The listed paths are put back to their state at the base commit, in a **new** commit, and the task runs again |
 | `change_spec` | **Change the spec** | The task stays blocked so you can edit its instructions; then you reset it |
 
 ### What the three answers do
 
-- **Approve this change** adds the paths to the task's approved paths and marks
-  the task complete. Another task of the same Automaton that changes one of
+- **Approve this change** adds the paths to the task's approved paths and
+  clears this hold only. The task goes back to `verifying` and the checks after
+  this one run on its saved verdict: file drift, undeclared edits, the quality
+  gate, uncommitted work and the per-task guardrails. The worker and the
+  verifier do not run again. The task is `completed` only after they all pass;
+  each can hold, block or fail it as usual, and a verifier result that failed
+  still fails. A task with no saved verdict has no check left and is completed.
+  Another task of the same Automaton that changes one of
   these paths is held again: to cover the whole Automaton, authorise the paths
   for it instead. Approving never changes the Automaton's authorised paths. An
   Automaton that went blocked on the hold goes back to running.

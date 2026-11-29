@@ -67,6 +67,9 @@ type Store struct {
 	// taskSaveHook is test-only: it runs before mutateTaskSaved saves, with
 	// the changed task.
 	taskSaveHook func(t *Task)
+	// mutateSaveHook is test-only: it runs before MutatePRD saves, with the
+	// changed record and the store lock held.
+	mutateSaveHook func(p *PRD)
 
 	// objectTagDeriver, when wired (NewManager does), re-derives the
 	// object system tags under the live tags.placement block and replaces
@@ -517,6 +520,12 @@ func (s *Store) storiesSnapshot(prdID string) []Story {
 
 // SetStories replaces a PRD's story list (post-decompose).
 func (s *Store) SetStories(prdID string, stories []Story) error {
+	return s.setStoriesIf(prdID, stories, nil)
+}
+
+// setStoriesIf is SetStories that stores nothing, and returns errPlanRunEnded,
+// unless allowed (nil: always) holds under the store lock.
+func (s *Store) setStoriesIf(prdID string, stories []Story, allowed func() bool) error {
 	carried, missing := planIDs(stories)
 	var left idLeftovers
 	if missing {
@@ -524,6 +533,9 @@ func (s *Store) SetStories(prdID string, stories []Story) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if allowed != nil && !allowed() {
+		return errPlanRunEnded
+	}
 	prd, ok := s.prds[prdID]
 	if !ok {
 		return fmt.Errorf("prd %q not found", prdID)
@@ -927,18 +939,28 @@ func (s *Store) MutateTask(id string, f func(*Task)) bool {
 // concurrent reader is involved — e.g. setPRDWaitReason racing a status poll
 // during a run). Mirrors MutateTask at the PRD level.
 func (s *Store) MutatePRD(id string, f func(p *PRD) bool) bool {
+	ok, _ := s.MutatePRDErr(id, f)
+	return ok
+}
+
+// MutatePRDErr is MutatePRD that also returns the error of the write. The
+// change is made in memory whether or not the write succeeds, as with
+// MutatePRD; the error is nil when nothing changed.
+func (s *Store) MutatePRDErr(id string, f func(p *PRD) bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
 	if !ok {
-		return false
+		return false, nil
 	}
 	if !f(p) {
-		return false
+		return false, nil
 	}
 	p.UpdatedAt = time.Now()
-	_ = s.persistPRD(id)
-	return true
+	if s.mutateSaveHook != nil {
+		s.mutateSaveHook(p)
+	}
+	return true, s.persistPRD(id)
 }
 
 // reindexPRDLocked rebuilds the s.stories/s.tasks lookup maps for every

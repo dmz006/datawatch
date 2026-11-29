@@ -1065,6 +1065,8 @@ func syncVerifierPools(led *capacity.Ledger, cache *verifierNodeCache, gate veri
 // backpressure, reaps leaked leases and raises long-wait alerts. It returns
 // the ledger so the pin keepers can tell when a node is in use.
 func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager, amgr *autonomous.Manager, httpServer *server.HTTPServer, gate verifierCapGate, alertFn func(title, body string), nodeAlerts autonomous.NodeLoadAlerts) *capacity.Ledger {
+	// Checker sessions older than this were left by an earlier daemon.
+	daemonUp := time.Now()
 	var gpuMu sync.Mutex
 	gpuUtil := map[string]float64{}
 	// servedModel is the size of the model each node last had loaded. syncPools
@@ -1341,19 +1343,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	// already-running judge named exactly "autonomous:guardrail:<unit id>"
 	// instead of spawning a second one. See judgeLiveSession in
 	// session_judgment.go (it is consulted only for judge session names).
-	judgeLiveSession = func(sessionName string) string {
-		var bestID string
-		var bestAt time.Time
-		for _, s := range mgr.ListSessions() {
-			if s.Name != sessionName || !sessionRunning(mgr, s.FullID) {
-				continue
-			}
-			if bestID == "" || s.CreatedAt.After(bestAt) {
-				bestID, bestAt = s.FullID, s.CreatedAt
-			}
-		}
-		return bestID
-	}
+	judgeLiveSession = checkerLookup(mgr, daemonUp)
 	// Judge leases ("judge:...") share the same live-session / spawn-grace
 	// treatment as verifier leases under the reaper; the judges registry
 	// also backs the startup guardrail-judge reconcile host.
@@ -1413,19 +1403,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	// exactly "autonomous:verify:<task id>" instead of spawning a second
 	// one — the verifier twin of the judgeLiveSession guard above (it is
 	// consulted only for verifier session names).
-	verifierLiveSession = func(sessionName string) string {
-		var bestID string
-		var bestAt time.Time
-		for _, s := range mgr.ListSessions() {
-			if s.Name != sessionName || !sessionRunning(mgr, s.FullID) {
-				continue
-			}
-			if bestID == "" || s.CreatedAt.After(bestAt) {
-				bestID, bestAt = s.FullID, s.CreatedAt
-			}
-		}
-		return bestID
-	}
+	verifierLiveSession = checkerLookup(mgr, daemonUp)
 
 	wireVerifierAdmission(amgr, func(id string) int { return sessionPriority(mgr, id) }, verifiers)
 
