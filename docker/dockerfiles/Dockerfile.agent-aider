@@ -81,7 +81,7 @@ RUN install_packages \
     # The managed Python ships pip, and pip carries its own copy of
     # pkg_resources from setuptools 70.3.0 (CVE-2025-47273; listed in pip's
     # bom.cdx.json, so Trivy reports it with no path). The setuptools floor
-    # above cannot reach it. Nothing here uses this pip (uv installs the
+    # above cannot reach it. The image's default user never uses this pip (uv installs the
     # packages and aider's venv has none), so remove it and the wheel that
     # ensurepip would reinstall it from, then fail the build if either is left.
     rm -rf /opt/uv-python/*/lib/python*/site-packages/pip \
