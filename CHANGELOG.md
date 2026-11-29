@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `make validate-task` and `make validate-feature` check one change on your machine with the rules CI uses (format, lint, security, secret and dependency checks, plus one CodeQL scan for a finished feature) and fail only on problems the change adds.
+
 
 ## v9.187.57 — Priority, session start errors, release test
 
