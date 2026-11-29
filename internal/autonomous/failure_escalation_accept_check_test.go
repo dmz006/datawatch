@@ -106,7 +106,7 @@ func (c *acceptCase) wantRefused(t *testing.T, parts ...string) {
 
 func (c *acceptCase) lastAcceptNote(t *testing.T) string {
 	t.Helper()
-	cur, _ := c.m.store.GetPRD(c.prd.ID)
+	cur, _ := c.m.store.SnapshotPRD(c.prd.ID)
 	for i := len(cur.Decisions) - 1; i >= 0; i-- {
 		if d := cur.Decisions[i]; d.Kind == reviewDecisionKind && strings.Contains(d.Note, "accepted by") {
 			return d.Note

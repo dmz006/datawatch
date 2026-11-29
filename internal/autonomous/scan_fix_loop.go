@@ -454,7 +454,7 @@ func (m *Manager) holdForScanFixLoop(prdID, reason string) error {
 	if err := m.store.SavePRD(prd); err != nil {
 		return err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "scan_fix_loop_hold"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "scan_fix_loop_hold"), nil)
 	if _, err := m.Hold(prdID, req, scanFixLoopActor); err != nil {
 		return fmt.Errorf("set hold after parking the Automaton as blocked: %w", err)
 	}

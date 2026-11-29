@@ -9,6 +9,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `make validate-task` and `make validate-feature` check one change on your machine with the rules CI uses (format, lint, security, secret and dependency checks, plus one CodeQL scan for a finished feature) and fail only on problems the change adds.
 
 
+## v9.187.58 — Freeze and data race fixes; safer encrypted logs
+
+### Fixed
+- The encrypted log writer (used for the encrypted daemon log and session output) no longer empties an existing file when it cannot read it, for example after a disk read error or a permission error. It now returns the error and leaves the file as it is.
+- Fixed two cases where datawatch could freeze when it recorded that a finished task's branch could not be merged: while a status request ran at the same moment, or every time for an Automaton that uses a named retry profile.
+- Fixed several cases where two parts of datawatch used the same Automaton, capacity or session record at once, which could give a wrong reading or crash the daemon.
+
+### Security
+- The aider agent image no longer ships the unused pip that came with its Python, which carried an old copy of setuptools code (CVE-2025-47273) and failed the daily image security check.
+
 ## v9.187.57 — Priority, session start errors, release test
 
 ### Fixed

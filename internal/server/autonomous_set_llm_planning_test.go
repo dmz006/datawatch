@@ -73,14 +73,14 @@ func TestSetLLMDuringPlanning(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	var done *autonomous.PRD
 	for time.Now().Before(deadline) {
-		if p, ok := mgr.Store().GetPRD(prd.ID); ok && p != nil && p.Status == autonomous.PRDNeedsReview {
+		if p, ok := mgr.Store().SnapshotPRD(prd.ID); ok && p != nil && p.Status == autonomous.PRDNeedsReview {
 			done = p
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	if done == nil {
-		p, _ := mgr.Store().GetPRD(prd.ID)
+		p, _ := mgr.Store().SnapshotPRD(prd.ID)
 		if p != nil {
 			t.Fatalf("prd did not reach needs_review; status=%s", p.Status)
 		}
@@ -157,7 +157,7 @@ func TestSetGuardrailLLMDuringPlanning(t *testing.T) {
 	}
 
 	// The refused call must persist nothing.
-	if p, ok := mgr.Store().GetPRD(prd.ID); ok && p != nil {
+	if p, ok := mgr.Store().SnapshotPRD(prd.ID); ok && p != nil {
 		if p.GuardrailBackend != "" || p.GuardrailModel != "" {
 			t.Errorf("refused set_llm must not persist guardrail fields: backend=%q model=%q", p.GuardrailBackend, p.GuardrailModel)
 		}
@@ -167,7 +167,7 @@ func TestSetGuardrailLLMDuringPlanning(t *testing.T) {
 	release <- func() {}
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if p, ok := mgr.Store().GetPRD(prd.ID); ok && p != nil && p.Status == autonomous.PRDNeedsReview {
+		if p, ok := mgr.Store().SnapshotPRD(prd.ID); ok && p != nil && p.Status == autonomous.PRDNeedsReview {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -183,7 +183,7 @@ func TestSetGuardrailLLMDuringPlanning(t *testing.T) {
 	if rr2.Code != http.StatusOK {
 		t.Fatalf("guardrail set_llm after planning: want 200, got %d body=%s", rr2.Code, rr2.Body.String())
 	}
-	p, ok := mgr.Store().GetPRD(prd.ID)
+	p, ok := mgr.Store().SnapshotPRD(prd.ID)
 	if !ok || p == nil || p.GuardrailBackend != "x" || p.GuardrailModel != "m" {
 		t.Errorf("guardrail fields not persisted after planning: %+v", p)
 	}

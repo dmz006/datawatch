@@ -264,9 +264,7 @@ func (m *Manager) prdStatusOf(id string) (PRDStatus, bool) {
 	if !ok {
 		return "", false
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return p.Status, true
+	return m.lockedStatus(p), true
 }
 
 // awaitDecisionAnswer blocks until the wake channel is nudged, the poll
