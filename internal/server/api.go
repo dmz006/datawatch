@@ -210,7 +210,7 @@ type mcpBridgeAPI interface {
 var startTime = time.Now()
 
 // Version is set at build time. The server package uses this for /api/health and /api/info.
-var Version = "9.187.52"
+var Version = "9.187.53"
 
 // broadcastSessionsAsync pushes the session-list change to every client
 // without blocking the caller. The default-view sessions are selected with
@@ -5652,6 +5652,9 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 				if llmEntry.OutputMode != "" && opts.OutputMode == "" {
 					opts.OutputMode = llmEntry.OutputMode
 				}
+				if llmEntry.Kind == inference.KindOllama {
+					opts.OutputMode = "chat" // Ollama sessions are chat only
+				}
 				if llmEntry.InputMode != "" && opts.InputMode == "" {
 					opts.InputMode = llmEntry.InputMode
 				}
@@ -6636,7 +6639,6 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 			"host":         s.cfg.Ollama.Host,
 			"console_cols": s.cfg.Ollama.ConsoleCols,
 			"console_rows": s.cfg.Ollama.ConsoleRows,
-			"output_mode":  s.cfg.Ollama.OutputMode,
 			"input_mode":   s.cfg.Ollama.InputMode,
 		},
 		"opencode": map[string]interface{}{
@@ -10092,8 +10094,6 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 			cfg.OpenCodeACP.OutputMode = toString(v)
 		case "opencode_prompt.output_mode":
 			cfg.OpenCodePrompt.OutputMode = toString(v)
-		case "ollama.output_mode":
-			cfg.Ollama.OutputMode = toString(v)
 		case "openwebui.output_mode":
 			cfg.OpenWebUI.OutputMode = toString(v)
 		case "aider.output_mode":

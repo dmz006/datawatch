@@ -4254,7 +4254,7 @@ Sessions can display in three output modes, configurable per-backend:
 
 | Backend | Default output_mode |
 |---------|-------------------|
-| Ollama | `chat` |
+| Ollama | `chat` (chat only; there is no `output_mode` setting for Ollama) |
 | OpenWebUI | `chat` |
 | OpenCode-ACP | `chat` |
 | Claude Code | `terminal` |
@@ -4263,20 +4263,20 @@ Sessions can display in three output modes, configurable per-backend:
 
 ### Configure per-backend
 
-**Web UI:** Settings > LLM backend > Output mode dropdown (terminal / log / chat)
+**Web UI:** Settings > LLM backend > Output mode dropdown (terminal / log / chat). Ollama has no dropdown: its sessions are always chat.
 
 **API:**
 ```bash
 curl -X PUT http://localhost:8080/api/config \
   -H 'Content-Type: application/json' \
-  -d '{"ollama.output_mode": "chat"}'
+  -d '{"openwebui.output_mode": "chat"}'
 ```
 
-**Comm channel:** `configure ollama.output_mode=chat`
+**Comm channel:** `configure openwebui.output_mode=chat`
 
 **Config file:**
 ```yaml
-ollama:
+openwebui:
   output_mode: chat
 opencode_acp:
   output_mode: chat

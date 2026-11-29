@@ -474,6 +474,10 @@ func (l *LLM) Validate() error {
 	if !validKind(l.Kind) {
 		return fmt.Errorf("llm: unknown kind %q (allowed: %v)", l.Kind, AllKinds)
 	}
+	// Ollama sessions are chat only: there is no terminal or log view to save.
+	if l.Kind == KindOllama && (l.OutputMode == "terminal" || l.OutputMode == "log") {
+		return fmt.Errorf("llm: ollama sessions are chat only; output_mode %q is not offered for ollama (leave it empty or set chat)", l.OutputMode)
+	}
 	// claude-code: the launcher is a shared backend built once at daemon
 	// start with the canonical ClaudeCodeRowName row's binary (or the
 	// "claude" default) and runs exactly that binary for every

@@ -7638,6 +7638,7 @@ paths:
               required: [spec]
               properties:
                 spec: {type: string}
+                title: {type: string, description: "Optional typed title. Surrounding space is trimmed; blank means no title, and planning names the Automaton. A typed title is kept: planning and re-planning never replace it. A changed title is kept the same way when edited; resending the same title does not pin a planned one."}
                 project_dir: {type: string}
                 backend: {type: string}
                 effort: {type: string}
@@ -7934,7 +7935,8 @@ paths:
       summary: Edit a PRD's title and/or spec
       description: |
         Edits the PRD-level `title` and/or `spec` on a PRD that is not running;
-        an omitted field is left unchanged. Accepted while the Automaton is
+        an omitted field is left unchanged. A changed `title` is kept as typed;
+        resending the same title does not pin it. Accepted while the Automaton is
         needs_review, revisions_asked or cancelled; a running Automaton is
         rejected. A `spec` that carries the capped-view truncation marker
         (`…[truncated: kept N of M bytes]`) — a copy pasted from a capped view,
@@ -7949,7 +7951,7 @@ paths:
             schema:
               type: object
               properties:
-                title: {type: string, description: "New title; omit to keep the current title"}
+                title: {type: string, description: "New title; omit to keep the current title. A changed title is kept as typed, so planning and re-planning never replace it. Resending the same title (ignoring surrounding space) does not pin it. A blank title clears the typed mark so planning can name the Automaton again."}
                 spec: {type: string, description: "New spec text; omit to keep the current spec"}
                 actor: {type: string, description: "Defaults to operator"}
       responses:

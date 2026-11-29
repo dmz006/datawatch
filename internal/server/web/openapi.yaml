@@ -8123,6 +8123,7 @@ paths:
               required: [spec]
               properties:
                 spec: {type: string}
+                title: {type: string, description: "Optional typed title. Surrounding space is trimmed; blank means no title, and planning names the Automaton. A typed title is kept: planning and re-planning never replace it. A changed title is kept the same way when edited; resending the same title does not pin a planned one."}
                 project_dir: {type: string}
                 backend: {type: string}
                 effort: {type: string}

@@ -200,6 +200,7 @@ func (m *Manager) CarryForwardArchivedForced(id, actor string, force bool) (*PRD
 	now := m.holdNow()
 	m.store.WithLock(func() {
 		prd.Title = src.Title
+		prd.TitleKind = src.TitleKind
 		prd.Project = src.Project
 		prd.Git.Branch = src.Git.Branch
 		prd.Git.BaseBranch = src.Git.BaseBranch

@@ -29,10 +29,10 @@ GET    /api/autonomous/status              loop snapshot (running, active PRDs, 
 GET    /api/autonomous/config              read current config
 PUT    /api/autonomous/config              replace config (full body)
 
-POST   /api/autonomous/prds                create PRD; body: {spec, project_dir, [backend], [effort], [kind]}
+POST   /api/autonomous/prds                create PRD; body: {spec, project_dir, [title], [backend], [effort], [kind]}; a typed title is kept (blank means none, planning names it)
 GET    /api/autonomous/prds                summary list, newest-updated first, paged; ?full=1 for whole records; ?shipped=true|false for the shipped selection (see "The shipped state")
 GET    /api/autonomous/prds/{id}           one PRD with story+task tree
-PATCH  /api/autonomous/prds/{id}           edit PRD title + spec (non-running only); body: {title, spec, actor}     [v5.19.0]
+PATCH  /api/autonomous/prds/{id}           edit PRD title + spec (non-running only); body: {title, spec, actor}; a changed title is kept as typed, resending the same title does not pin it, a blank title clears the typed mark     [v5.19.0]
 DELETE /api/autonomous/prds/{id}           cancel + archive (status → cancelled)
 DELETE /api/autonomous/prds/{id}?hard=true permanently delete the PRD + descendants spawned via SpawnPRD; saved verification scripts go, a folder moved aside from the worktree path stays and is listed in the audit log  [v5.19.0]
 POST   /api/autonomous/prds/{id}/plan      run LLM planning phase (creates stories+tasks) [BL304 canonical]

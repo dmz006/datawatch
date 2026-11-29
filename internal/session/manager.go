@@ -1195,6 +1195,11 @@ func (m *Manager) BackfillOutputMode() {
 				changed = true
 			}
 		}
+		// Ollama sessions are chat only; an older stored view is read as chat.
+		if sess.BackendFamily == "ollama" && sess.OutputMode != "chat" {
+			sess.OutputMode = "chat"
+			changed = true
+		}
 		// Also backfill input_mode from config
 		if sess.InputMode == "" {
 			mode := m.cfg.GetInputMode(sess.BackendFamily)
@@ -3145,6 +3150,9 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	} else if m.cfg != nil {
 		sess.OutputMode = m.cfg.GetOutputMode(backendName)
 	}
+	if backendName == "ollama" {
+		sess.OutputMode = "chat" // Ollama sessions are chat only, whatever the request says
+	}
 	if opt != nil && opt.InputMode != "" {
 		sess.InputMode = opt.InputMode
 	} else if m.cfg != nil {
@@ -4938,7 +4946,7 @@ func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarde
 		m.debugf("SendInput openwebui conversation not active, falling back to tmux send-keys")
 	}
 	// For ollama chat-mode sessions, route through Go API conversation manager.
-	if snap.BackendFamily == "ollama" && snap.OutputMode == "chat" {
+	if snap.BackendFamily == "ollama" {
 		if ollama.SendMessageOllama(snap.TmuxSession, input) {
 			m.debugf("SendInput routed via ollama Go conversation manager")
 			routedDelivered()

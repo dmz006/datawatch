@@ -21093,7 +21093,7 @@ window._renderLLMEditPanel = function(existing) {
           <div class="wizard-field" style="flex:1;">
             <label class="wizard-label">${escHtml(t('llm_field_output_mode')||'Output mode')}</label>
             <select id="llmEditOutputMode" class="form-select">
-              ${['','terminal','log','chat'].map(v=>`<option value="${escHtml(v)}" ${(existing.output_mode||'')===v?'selected':''}>${escHtml(v||'(default)')}</option>`).join('')}
+              ${_llmOutputModeOptions(existing.kind||'', existing.output_mode||'')}
             </select>
           </div>
           <div class="wizard-field" style="flex:1;">
@@ -21188,8 +21188,19 @@ const _llmSaasNodeName = { 'claude-code': 'claude', 'aider': 'aider', 'goose': '
 
 const _llmSessionBackendKinds = new Set(['claude-code','aider','pi','pi-prompt','goose','gemini','opencode','opencode-acp','opencode-prompt','shell']);
 
+// Ollama sessions are chat only, so its entry offers no terminal or log view.
+function _llmOutputModeOptions(kind, selected) {
+  const modes = kind === 'ollama' ? ['', 'chat'] : ['', 'terminal', 'log', 'chat'];
+  return modes.map(v => `<option value="${escHtml(v)}" ${selected === v ? 'selected' : ''}>${escHtml(v || '(default)')}</option>`).join('');
+}
+
 window._llmKindChanged = function() {
   const kind = (document.getElementById('llmEditKind') || {}).value || '';
+  const outSel = document.getElementById('llmEditOutputMode');
+  if (outSel) {
+    const cur = outSel.value;
+    outSel.innerHTML = _llmOutputModeOptions(kind, kind === 'ollama' && cur !== 'chat' ? '' : cur);
+  }
   const isSaas = _llmSaasKinds.has(kind);
   const isSessionBackend = _llmSessionBackendKinds.has(kind);
   const isClaudeCode = kind === 'claude-code';
@@ -31808,7 +31819,7 @@ const LLM_FIELDS = {
   'pi-prompt':      [{ key:'binary', label:'Binary path', type:'text', placeholder:'pi' }, { key:'model', label:'Model (provider/model, optional)', type:'text', placeholder:'ollama/qwen3.8:27b' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'goose':          [{ key:'binary', label:'Binary path', type:'text', placeholder:'goose' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'gemini':         [{ key:'binary', label:'Binary path', type:'text', placeholder:'gemini' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'ollama':         [{ key:'model', label:'Model', type:'ollama_model_select' }, { key:'host', label:'Host URL', type:'text', placeholder:'http://localhost:11434' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'ollama':         [{ key:'model', label:'Model', type:'ollama_model_select' }, { key:'host', label:'Host URL', type:'text', placeholder:'http://localhost:11434' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS.filter(f => f.key !== 'output_mode')],
   'opencode':       [{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, { key:'ollama_chunk_timeout_sec', label:'Ollama chunk timeout (sec)', type:'number', placeholder:'1200' }, { key:'ollama_header_timeout_sec', label:'Ollama header timeout (sec)', type:'number', placeholder:'900' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'opencode-acp':   [{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, { key:'acp_startup_timeout', label:'Startup timeout (sec)', type:'number', placeholder:'30' }, { key:'acp_health_interval', label:'Health interval (sec)', type:'number', placeholder:'5' }, { key:'acp_message_timeout', label:'Message timeout (sec)', type:'number', placeholder:'120' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
   'opencode-prompt':[{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
@@ -36628,14 +36639,16 @@ function loadAutomataPanel() {
 }
 window.loadAutomataPanel = loadAutomataPanel;
 
-// _automataShowList brings the Automata list back after a sub-tab switch. When
-// the loader already holds a fetched list (or is still fetching one) it only
-// repaints from that state; the list is requested again only when nothing was
-// fetched yet. The loader keeps its own polling, so freshness is unchanged.
+// _automataShowList brings the Automata list back after a sub-tab switch. While
+// the daemon connection is up and the browser is online, a loader that already
+// holds a fetched list (or is still fetching one) is only repainted; its own
+// polling keeps it fresh. Otherwise the list is requested again, so a failure
+// shows beside the stored rows instead of the rows passing as current.
 function _automataShowList() {
   const ctl = window._listLoaders && window._listLoaders.automata;
   const s = ctl && ctl.state;
-  if (s && (s.loading || (s.hasData && !s.fromCache && !s.error))) {
+  const online = !(typeof navigator !== 'undefined' && navigator && navigator.onLine === false);
+  if (state.connected && online && s && (s.loading || (s.hasData && !s.fromCache && !s.error))) {
     ctl.paint();
     return Promise.resolve();
   }
@@ -51405,8 +51418,10 @@ let _automationQuestionsSearchTimer = null;
 // the input pause. A 503 from the list route means the questions switch is
 // off: resolve a disabled sentinel instead of failing, so the card paints
 // only the disabled text.
-function _automationQuestionsFetchCore(text, opts) {
-  const textQ = text ? '&text=' + encodeURIComponent(text) : '';
+// _questionsSwitchFetch is one GET on a route behind the questions switch, with
+// the token and the active-server proxy prefix; 503 resolves the disabled
+// sentinel.
+function _questionsSwitchFetch(path, opts) {
   const token = localStorage.getItem('cs_token') || '';
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = 'Bearer ' + token;
@@ -51414,15 +51429,16 @@ function _automationQuestionsFetchCore(text, opts) {
   const isRemote = srv && srv !== 'local' && srv !== 'all';
   const o = { method: 'GET', headers };
   if (opts && opts.signal) o.signal = opts.signal;
-  const one = qs => {
-    const path = '/api/questions?' + qs;
-    const url = isRemote ? '/api/proxy/' + encodeURIComponent(srv) + path : path;
-    return fetch(url, o).then(r => {
-      if (r.status === 503) return { __automationQuestionsDisabled: true };
-      if (r.ok) return r.json();
-      return r.text().then(tx => Promise.reject(new Error(tx || r.statusText)));
-    });
-  };
+  const url = isRemote ? '/api/proxy/' + encodeURIComponent(srv) + path : path;
+  return fetch(url, o).then(r => {
+    if (r.status === 503) return { __automationQuestionsDisabled: true };
+    if (r.ok) return r.json();
+    return r.text().then(tx => Promise.reject(new Error(tx || r.statusText)));
+  });
+}
+function _automationQuestionsFetchCore(text, opts) {
+  const textQ = text ? '&text=' + encodeURIComponent(text) : '';
+  const one = qs => _questionsSwitchFetch('/api/questions?' + qs, opts);
   // In history mode the same search text rides on both decided-state
   // requests (answered + withdrawn).
   if (_automationQuestionsState.history) {
@@ -52269,6 +52285,10 @@ window.openAutomataSettings = function() {
 // the translated empty line), and, in shadow, the would-be list.
 // A malformed body paints the failed line instead of throwing.
 window.heldQuestionsCardHtml = function(body) {
+  // Questions switched off: the same muted line the open-question card shows.
+  if (body && body.__automationQuestionsDisabled) {
+    return `<div style="color:var(--text2);">${escHtml(t('automation_questions_disabled'))}</div>`;
+  }
   if (!body || typeof body !== 'object') {
     return `<div class="held-question-failed" style="color:var(--text2);">${escHtml(t('held_question_failed', [String(body == null ? '' : body)]))}</div>`;
   }
@@ -52339,12 +52359,6 @@ window.heldQuestionTileHtml = function(entry, isShadow) {
     `</div>`;
 };
 
-// _automationHeldQuestionsLoader is the held section on GET
-// /api/autonomous/held-questions, polled at the same cadence as the
-// cards beside it. The report always carries the server's effective
-// mode (shadow when unset); when the operator-question subsystem is
-// disabled the route answers 503 and the failed line paints — the card
-// needs no disabled sentinel of its own.
 // _automationHeldAutomataLoader is the Held Automata group card on GET
 // /api/autonomous/held (the held group: expired first, every row keeping
 // reason, condition and look-again wording from the one read view). The
@@ -52403,12 +52417,15 @@ window.heldAutomataListHtml = function(body) {
 // _automationHeldQuestionsLoader is the held section on GET
 // /api/autonomous/held-questions, polled at the same cadence as the
 // cards beside it. The report always carries the server's effective
-// mode (shadow when unset); when the operator-question subsystem is
-// disabled the route answers 503 and the failed line paints — the card
-// needs no disabled sentinel of its own.
+// mode (shadow when unset). With the operator-question subsystem off the
+// route answers 503 with the "operator questions are disabled" text, which
+// paints the turned-off line, as on the open-question card. Any other
+// error, including another 503 (for example "question store is not wired
+// in"), is a real load failure and goes to the failed line with Retry.
 function _automationHeldQuestionsLoader() {
   return window._listLoaders.automation_held_questions || listLoader({
     key: 'automation_held_questions', el: 'automationHeldQuestionsBody', url: '/api/autonomous/held-questions', pollMs: 5000,
+    fetch: (url, opts) => apiFetch(url, opts).catch(err => { if (/operator questions are disabled/.test((err && err.message) || '')) return { __automationQuestionsDisabled: true }; return Promise.reject(err); }),
     failedText: msg => t('held_question_failed', [msg]),
     active: _automationInboxLoaderActive,
     onData: data => _automationInboxCountSet('automation_held_questions', data),

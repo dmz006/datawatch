@@ -288,11 +288,17 @@ type PRD struct {
 	Archive *ArchiveRef `json:"archive,omitempty"`
 	// Truncated is set only on the capped copy the default detail GET
 	// returns (see CapPRDText). It is never stored.
-	Truncated  []TruncatedField `json:"truncated,omitempty"`
-	ID         string           `json:"id"`   // 8-hex
-	Spec       string           `json:"spec"` // raw operator input
-	Title      string           `json:"title,omitempty"`
-	ProjectDir string           `json:"project_dir"`
+	Truncated []TruncatedField `json:"truncated,omitempty"`
+	ID        string           `json:"id"`   // 8-hex
+	Spec      string           `json:"spec"` // raw operator input
+	Title     string           `json:"title,omitempty"`
+	// TitleKind records who wrote Title: TitleKindTyped when a person typed it
+	// (at creation or by editing it), TitleKindPlanned when planning named the
+	// Automaton. Planning never replaces a typed title; a planned one may be
+	// replaced on re-plan. Empty on records saved before the field existed,
+	// which behave as planned. See planning_title.go.
+	TitleKind  string `json:"title_kind,omitempty"`
+	ProjectDir string `json:"project_dir"`
 	// Project is the explicit project link: the name of a configured project.
 	// When set it decides which project this Automaton belongs to, ahead of any
 	// directory match. Empty on older records.

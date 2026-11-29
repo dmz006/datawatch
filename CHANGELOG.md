@@ -5,6 +5,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+
+## v9.187.53 — Ollama chat only, clearer offline and disabled screens
+
+- Ollama sessions are chat only. The unused terminal and log views and the `ollama.output_mode` setting are removed, and Ollama model entries set to terminal or log are refused.
+
+### Fixed
+- Switching Automata sub-tabs while offline or disconnected showed the stored list as if current, so an empty one read "No automata" with no failure. The list is now requested again and the failure shows with Retry.
+- With operator questions off (the default), the Automation Inbox showed "Failed to load held questions" with Retry. The held-questions card now says operator questions are disabled; other errors keep Retry.
+- A title typed when creating or editing an Automaton was lost or could be replaced by planning. It is now saved, and planning keeps it. A title that is not text is now refused.
+
+### Known limitations
+- With a server token set, observer peers cannot push stats, and the command line's retry-profile and guardrail commands are answered as unauthorized (some still exit as success).
+
 ## v9.187.52 — Security: chat messages are never typed into a shell
 
 - Chat messages sent to ollama and openwebui sessions are never typed into the session's terminal as input. When there is no way to reach the model, the message is refused with the reason and nothing is typed. This covers sends from the web, the command line, chat commands, MCP (including a separate `datawatch mcp` process), schedules and saved commands. A refused message no longer reaches a program you started in the terminal. With a working model conversation, a quoted copy of each message is still typed there.

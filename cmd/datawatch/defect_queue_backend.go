@@ -292,7 +292,7 @@ func (b *defectQueueBackend) CreateBatch(d autonomouspkg.QueueDefect) (string, e
 		_ = store.DeletePRD(prd.ID)
 		return "", err
 	}
-	if _, err := store.UpdatePRDFields(prd.ID, defectBatchTitle(meta), prd.Spec); err != nil {
+	if _, err := store.UpdatePRDFieldsDatawatch(prd.ID, defectBatchTitle(meta), prd.Spec); err != nil {
 		return fail(err)
 	}
 	plan := autonomouspkg.BuildBatchPlan(autonomouspkg.DefectBatch{
@@ -370,7 +370,7 @@ func (b *defectQueueBackend) AddToBatch(batchID string, d autonomouspkg.QueueDef
 	if err := setDefectStories(store, batchID, out); err != nil {
 		return err
 	}
-	if _, err := store.UpdatePRDFields(batchID, defectBatchTitle(meta), renderDefectBatchSpec(meta, set, all)); err != nil {
+	if _, err := store.UpdatePRDFieldsDatawatch(batchID, defectBatchTitle(meta), renderDefectBatchSpec(meta, set, all)); err != nil {
 		return err
 	}
 	b.setPriority(batchID, batch.Priority)
@@ -401,7 +401,7 @@ func (b *defectQueueBackend) CreateTinyFix(d autonomouspkg.QueueDefect, change a
 		_ = store.DeletePRD(prd.ID)
 		return "", err
 	}
-	if _, err := store.UpdatePRDFields(prd.ID, built.Title, built.Spec); err != nil {
+	if _, err := store.UpdatePRDFieldsDatawatch(prd.ID, built.Title, built.Spec); err != nil {
 		return fail(err)
 	}
 	if err := store.SetStories(prd.ID, built.Story); err != nil {
@@ -481,7 +481,7 @@ func (b *defectQueueBackend) SplitStory(batchID, storyID string) (string, error)
 		_ = store.DeletePRD(np.ID)
 		return "", err
 	}
-	if _, err := store.UpdatePRDFields(np.ID, defectBatchTitle(meta)+" (split "+moved.ID+")", np.Spec); err != nil {
+	if _, err := store.UpdatePRDFieldsDatawatch(np.ID, defectBatchTitle(meta)+" (split "+moved.ID+")", np.Spec); err != nil {
 		return fail(err)
 	}
 	var stories []autonomouspkg.Story
@@ -509,7 +509,7 @@ func (b *defectQueueBackend) SplitStory(batchID, storyID string) (string, error)
 		deps := t.DependsOn
 		store.MutateTask(t.ID, func(tk *autonomouspkg.Task) { tk.DependsOn = append([]string(nil), deps...) })
 	}
-	if _, err := store.UpdatePRDFields(batchID, defectBatchTitle(meta), renderDefectBatchSpec(meta, set, plan.Batch.Defects)); err != nil {
+	if _, err := store.UpdatePRDFieldsDatawatch(batchID, defectBatchTitle(meta), renderDefectBatchSpec(meta, set, plan.Batch.Defects)); err != nil {
 		return "", err
 	}
 	b.setPriority(batchID, plan.Batch.Priority)
