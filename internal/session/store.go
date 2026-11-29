@@ -960,6 +960,15 @@ func (s *Store) Save(sess *Session) error {
 	return nil
 }
 
+// Matches reports whether the stored session still satisfies keep, read under
+// the store lock. A session the store no longer holds does not match.
+func (s *Store) Matches(fullID string, keep func(State, time.Time) bool) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	sess, ok := s.sessions[fullID]
+	return ok && keep(sess.State, sess.UpdatedAt)
+}
+
 // writeFields runs fn with the write lock held and marks nothing dirty: the
 // caller saves the changed session next. fn must not call the store.
 func (s *Store) writeFields(fn func()) {

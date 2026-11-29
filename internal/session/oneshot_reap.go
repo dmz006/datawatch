@@ -259,19 +259,29 @@ func (m *Manager) PruneSessionFolders(now time.Time) []string {
 	var removed []string
 	// Copies taken under the store lock: other goroutines change a session's
 	// state and update time while this pass runs.
-	old, _ := m.store.SnapshotFiltered(func(state State, updated time.Time) bool {
+	expired := func(state State, updated time.Time) bool {
 		switch state {
 		case StateComplete, StateKilled, StateFailed:
 			return !updated.IsZero() && !updated.After(cutoff)
 		}
 		return false
-	})
+	}
+	old, _ := m.store.SnapshotFiltered(expired)
+	removeAll := os.RemoveAll
+	if m.pruneRemoveAll != nil {
+		removeAll = m.pruneRemoveAll
+	}
 	for _, sess := range old {
 		dir := filepath.Join(m.dataDir, "sessions", sess.FullID)
 		if _, err := os.Stat(dir); err != nil {
 			continue
 		}
-		if err := os.RemoveAll(dir); err == nil {
+		// Deleting the earlier folders took time: this session may have been
+		// restarted since the list was made, so ask the store again.
+		if !m.store.Matches(sess.FullID, expired) {
+			continue
+		}
+		if err := removeAll(dir); err == nil {
 			removed = append(removed, sess.FullID)
 		}
 	}

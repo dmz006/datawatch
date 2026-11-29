@@ -366,10 +366,11 @@ type Manager struct {
 
 	hostname       string
 	dataDir        string
-	llmBin         string      // fallback binary path (legacy; prefer launchFn)
-	llmBackend     string      // active backend name
-	launchFn       LaunchFunc  // active backend launch function
-	backendObj     llm.Backend // backend object for optional interface dispatch
+	pruneRemoveAll func(dir string) error // PruneSessionFolders' delete; nil means os.RemoveAll
+	llmBin         string                 // fallback binary path (legacy; prefer launchFn)
+	llmBackend     string                 // active backend name
+	launchFn       LaunchFunc             // active backend launch function
+	backendObj     llm.Backend            // backend object for optional interface dispatch
 	maxSessions    int
 	workspaceRoot  string // F10: container/PVC base for relative project_dirs
 	store          *Store
