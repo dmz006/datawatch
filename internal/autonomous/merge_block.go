@@ -82,23 +82,6 @@ func (m *Manager) refreshMergeBlockTriage(prd *PRD) {
 	if m == nil || m.store == nil || prd == nil {
 		return
 	}
-	snap, ok := m.store.SnapshotPRD(prd.ID)
-	if !ok {
-		return
-	}
-	var blocks []TriageMergeBlock
-	for i := range snap.Story {
-		for j := range snap.Story[i].Tasks {
-			t := &snap.Story[i].Tasks[j]
-			if t.MergeBlock == nil {
-				continue
-			}
-			blocks = append(blocks, TriageMergeBlock{
-				TaskID: t.ID, TaskTitle: t.Title, Reason: t.MergeBlock.Reason,
-				Action: t.MergeBlock.Action, Since: t.MergeBlock.Since, Attempts: t.MergeBlock.Attempts,
-			})
-		}
-	}
 	now := time.Now()
 	for attempt := 0; attempt < 3; attempt++ {
 		view, ok := m.store.SnapshotPRD(prd.ID)
@@ -110,13 +93,17 @@ func (m *Manager) refreshMergeBlockTriage(prd *PRD) {
 		// the store and takes the manager lock, which Status holds while it
 		// takes the store lock.
 		var budget TriageRetryBudget
-		if len(blocks) > 0 {
+		resolved := len(mergeBlocksOf(view)) > 0
+		if resolved {
 			budget = m.ResolvedTriageBudget(view)
 		}
 		err := m.store.CommitPRDIfRev(prd.ID, view.Rev, func(p *PRD) bool {
+			blocks := mergeBlocksOf(p) // the tasks as they are at commit time
 			switch tr := p.Triage; {
 			case tr == nil && len(blocks) == 0:
 				return false
+			case tr == nil && !resolved:
+				return false // a block appeared: resolve the budget first
 			case tr == nil:
 				name, member := m.mergeBlockOwner(p)
 				p.Triage = &TriageRecord{
@@ -221,4 +208,21 @@ func (m *Manager) alertMergeBlocked(t *Task, b *MergeBlock) {
 		fn("warn", "Automaton merge blocked",
 			fmt.Sprintf("Task %q is finished but not merged. %s. %s.", t.Title, b.Reason, b.Action))
 	}
+}
+
+func mergeBlocksOf(snap *PRD) []TriageMergeBlock {
+	var blocks []TriageMergeBlock
+	for i := range snap.Story {
+		for j := range snap.Story[i].Tasks {
+			t := &snap.Story[i].Tasks[j]
+			if t.MergeBlock == nil {
+				continue
+			}
+			blocks = append(blocks, TriageMergeBlock{
+				TaskID: t.ID, TaskTitle: t.Title, Reason: t.MergeBlock.Reason,
+				Action: t.MergeBlock.Action, Since: t.MergeBlock.Since, Attempts: t.MergeBlock.Attempts,
+			})
+		}
+	}
+	return blocks
 }
