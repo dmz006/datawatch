@@ -269,10 +269,22 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		m.mu.Unlock()
 		return err
 	}
-	isFirstRun := prd.Status == PRDApproved || prd.Status == PRDActive
-	runOld := prd.Status
-	m.store.WithLock(func() { prd.Status = PRDRunning })
+	// A pause, hold or cancel does not take m.mu, so one may have landed
+	// since the check above: running is written only over a status Run
+	// accepts, checked in the same lock, and otherwise nothing starts.
+	var runOld PRDStatus
+	var runnable bool
+	m.store.WithLock(func() {
+		runOld = prd.Status
+		if runnable = runOld == PRDApproved || runOld == PRDActive || runOld == PRDRunning; runnable {
+			prd.Status = PRDRunning
+		}
+	})
 	m.mu.Unlock()
+	if !runnable {
+		return nil
+	}
+	isFirstRun := runOld == PRDApproved || runOld == PRDActive
 	// BL427 — the running event fires only once the "run" Decision
 	// below is saved; an early return (worktree setup) emits nothing.
 	emitRunning := func() { m.emitPRDStatus(prd, runOld, lastDecision(prd, "run"), nil) }
@@ -435,10 +447,10 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			// A hold that landed while a task ran stops the walk: nothing new
-			// starts, the status stays held and the completion rollup is not
-			// reached. The concurrent path drains the same way.
-			if st, ok := m.prdStatusOf(prdID); ok && st == PRDHeld {
+			// A pause or a hold that landed while a task ran stops the walk:
+			// nothing new starts, the status stays and the completion rollup is
+			// not reached. The concurrent path drains the same way.
+			if m.stoppedByOperator(prdID) {
 				return nil
 			}
 			// An operator review decision (a retry or a cancel) landed while
@@ -722,7 +734,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 
 		launch := func() {
 			for _, tid := range order {
-				if len(inFlight) >= concurrency {
+				if len(inFlight) >= concurrency || m.stoppedByOperator(prdID) {
 					break
 				}
 				if completedIDs[tid] || inFlight[tid] {
@@ -1037,14 +1049,28 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		if !m.storyDone(s) {
 			continue
 		}
+		if m.stoppedByOperator(prd.ID) {
+			return m.store.SavePRD(prd)
+		}
 		if blocked, contentFixVerdict, err := m.runPerStoryGuardrails(ctx, prd, s); err != nil {
 			return err
 		} else if blocked {
-			old := prd.Status
+			// A pause or hold that landed while this story was judged
+			// stands. The verdict is recorded on the story, and the next
+			// run judges the story again.
+			var old PRDStatus
+			var stopped bool
 			m.store.WithLock(func() {
+				old = prd.Status
+				if stopped = old == PRDPaused || old == PRDHeld; stopped {
+					return
+				}
 				prd.Status = judgeHoldOrBlocked(lastBlockVerdict(s.Verdicts))
 				prd.BlockedReason = blockedReasonFromVerdicts(s.Verdicts)
 			})
+			if stopped {
+				return m.store.SavePRD(prd)
+			}
 			if m.store.SavePRD(prd) == nil {
 				m.emitPRDStatus(prd, old, nil, lastBlockVerdict(s.Verdicts))
 				m.EmitPRDUpdate(prd.ID)
@@ -1061,8 +1087,18 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 				return serr
 			}
 			_ = m.store.SavePRD(prd)
+			// Paused while the guardrail judged: the corrective task waits for
+			// Resume. Run would refuse the paused Automaton as not runnable.
+			if m.stoppedByOperator(prd.ID) {
+				return nil
+			}
 			return m.Run(ctx, prd.ID, spawn, verify)
 		}
+	}
+	// A pause or hold that landed during the story guardrails stands: the
+	// roll-up below must not write over it.
+	if m.stoppedByOperator(prd.ID) {
+		return m.store.SavePRD(prd)
 	}
 	// A task held for operator review keeps the Automaton open. Every task that
 	// can run has run by now, so the Automaton blocks until the operator acts,
@@ -2065,8 +2101,10 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// Pre-start verifier check: a task whose verification script is
 			// missing, not executable, shebang-less or outside the project is
 			// blocked (mode on) before any worker starts.
-			if verr := m.gateVerifierPrestart(prd, t, taskDir); verr != nil {
-				return verr
+			if m.gateVerifierPrestart(prd, t, taskDir) != nil {
+				// The gate stored the block. Like the other holds it is not an
+				// execution error, which the walk would record as a failure.
+				return nil
 			}
 			// retryHint is the fix context this spawn carries (a failed
 			// verification, a guardrail's findings, or a prior attempt's
@@ -3130,6 +3168,21 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		return err
 	}
 
+	// A rerun reuses the child this task already opened: a completed child
+	// completes the task, and a child the operator still owns keeps it
+	// waiting. A child that was never planned or has ended without
+	// completing is replaced below.
+	if child, status := m.openedChild(parent, t); child != nil {
+		switch {
+		case status == PRDCompleted:
+			return m.completeFromChild(parent, t, child, emitSaved)
+		case (!m.cfg.AutoApproveChildren || status == PRDRunning || status == PRDPaused || status == PRDHeld) &&
+			status != PRDDraft && status != PRDFailed &&
+			status != PRDCancelled && status != PRDRejected && status != PRDArchived:
+			return m.waitForChild(t, child.ID, status, emitSaved)
+		}
+	}
+
 	now := time.Now()
 	m.store.WithLock(func() { t.StartedAt = &now })
 	old = t.Status
@@ -3228,15 +3281,9 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		}
 	} else {
 		// Operator-gated child: leave the child in needs_review and mark
-		// the parent task blocked. The operator approves the child via
-		// the usual /approve endpoint; the parent's loop tick re-checks
-		// child status and unblocks when the child reaches PRDCompleted.
-		old = t.Status
-		m.store.WithLock(func() {
-			t.Status = TaskBlocked
-			t.Error = fmt.Sprintf("waiting for operator approval on child PRD %s", child.ID)
-		})
-		return emitSaved(old)
+		// the parent task blocked. The operator approves and runs the
+		// child; its completion reopens the parent (releaseWaitingParent).
+		return m.waitForChild(t, child.ID, PRDNeedsReview, emitSaved)
 	}
 	runChild := func() error { return m.Run(ctx, child.ID, spawn, verify) }
 	if err := m.runEngineOpened(child.ID, waitChild, runChild); err != nil {
@@ -3253,6 +3300,13 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 
 	// Roll up child outcome onto the parent task.
 	updated, _ := m.store.GetPRD(child.ID)
+	// A paused child has not ended: the parent waits, and the child's
+	// completion after Resume reopens it.
+	var childPaused bool
+	m.store.WithLock(func() { childPaused = updated != nil && updated.Status == PRDPaused })
+	if childPaused {
+		return m.waitForChild(t, child.ID, PRDPaused, emitSaved)
+	}
 	done := time.Now()
 	m.store.WithLock(func() { t.CompletedAt = &done })
 	if updated == nil || updated.Status != PRDCompleted {
@@ -3263,20 +3317,145 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		})
 		return emitSaved(old)
 	}
-	old = t.Status
+	return m.completeFromChild(parent, t, updated, emitSaved)
+}
+
+// completeFromChild completes t from its completed child Automaton.
+func (m *Manager) completeFromChild(parent *PRD, t *Task, child *PRD, emitSaved func(TaskStatus) error) error {
+	now := time.Now()
+	var old TaskStatus
 	m.store.WithLock(func() {
+		old = t.Status
 		t.Status = TaskCompleted
+		t.Error = ""
+		t.CompletedAt = &now
+		t.Verification = &VerificationResult{
+			OK:         true,
+			Summary:    fmt.Sprintf("child PRD %s completed (%d stories)", child.ID, len(child.Story)),
+			VerifiedAt: now,
+		}
 	})
-	childVerification := &VerificationResult{
-		OK:         true,
-		Summary:    fmt.Sprintf("child PRD %s completed (%d stories)", child.ID, len(updated.Story)),
-		VerifiedAt: time.Now(),
-	}
-	m.store.WithLock(func() { t.Verification = childVerification })
 	// The parent completes by roll-up of the child: dependents that failed
 	// behind it release in the same step, for every failure class.
 	m.recoverDependencyDependents(parent)
 	return emitSaved(old)
+}
+
+// waitForChild parks t until its child Automaton, now in childStatus,
+// completes.
+func (m *Manager) waitForChild(t *Task, childID string, childStatus PRDStatus, emitSaved func(TaskStatus) error) error {
+	why := fmt.Sprintf("waiting for child PRD %s (%s) to complete", childID, childStatus)
+	if childStatus == PRDNeedsReview {
+		why = fmt.Sprintf("waiting for operator approval on child PRD %s", childID)
+	}
+	var old TaskStatus
+	m.store.WithLock(func() {
+		old = t.Status
+		t.Status = TaskBlocked
+		t.Error = why
+	})
+	return emitSaved(old)
+}
+
+// openedChild returns the child Automaton t opened earlier, with its status,
+// or nil when there is none.
+func (m *Manager) openedChild(parent *PRD, t *Task) (*PRD, PRDStatus) {
+	var id string
+	m.store.WithLock(func() { id = t.ChildPRDID })
+	if id == "" {
+		return nil, ""
+	}
+	child, ok := m.store.GetPRD(id)
+	if !ok {
+		return nil, ""
+	}
+	var status PRDStatus
+	var mine bool
+	m.store.WithLock(func() {
+		status = child.Status
+		mine = child.ParentPRDID == parent.ID && child.ParentTaskID == t.ID
+	})
+	if !mine {
+		return nil, ""
+	}
+	return child, status
+}
+
+// waitsOnChild reports whether t is parked until its child Automaton completes.
+func waitsOnChild(t *Task) bool {
+	return t.SpawnPRD && t.ChildPRDID != "" && t.Status == TaskBlocked
+}
+
+// releaseWaitingParent puts the parent task waiting on the completed child
+// childID back to pending and its Automaton back to running, so the walk
+// completes it from the child. It returns the parent's ID, or "" when nothing
+// was released. A held, closed or paused-project parent, and one another task
+// has blocked, is left as it is: a later reset and run reuses the child.
+func (m *Manager) releaseWaitingParent(childID string) string {
+	child, ok := m.store.GetPRD(childID)
+	if !ok {
+		return ""
+	}
+	var parentID, taskID string
+	var done bool
+	m.store.WithLock(func() {
+		parentID, taskID, done = child.ParentPRDID, child.ParentTaskID, child.Status == PRDCompleted
+	})
+	if !done || parentID == "" {
+		return ""
+	}
+	parent, ok := m.store.GetPRD(parentID)
+	if !ok {
+		return ""
+	}
+	for _, refuse := range []func(*PRD) error{m.refuseHeld, m.refuseClosedWork, m.refusePaused} {
+		if err := refuse(parent); err != nil {
+			log.Printf("[autonomous] child %s completed; parent %s not relaunched: %v", childID, parentID, err)
+			return ""
+		}
+	}
+	var task *Task
+	var old PRDStatus
+	m.store.WithLock(func() {
+		old = parent.Status
+		if old != PRDRunning && (old != PRDBlocked || isBootParked(parent)) {
+			return
+		}
+		var waiting *Task
+		for si := range parent.Story {
+			for ti := range parent.Story[si].Tasks {
+				t := &parent.Story[si].Tasks[ti]
+				switch {
+				case t.ID == taskID && t.ChildPRDID == childID && waitsOnChild(t):
+					waiting = t
+				case old == PRDBlocked && t.Status == TaskBlocked && !waitsOnChild(t):
+					return // another block stands
+				}
+			}
+		}
+		if waiting == nil {
+			return
+		}
+		task = waiting
+		task.Status = TaskPending
+		task.Error = ""
+		parent.Status = PRDRunning
+		parent.BlockedReason = ""
+		parent.Decisions = append(parent.Decisions, Decision{
+			At: time.Now(), Kind: "child_completed", Actor: "autonomous",
+			Note: fmt.Sprintf("child PRD %s completed; task %s runs again to take its result", childID, taskID),
+		})
+	})
+	if task == nil {
+		return ""
+	}
+	if err := m.store.SavePRD(parent); err != nil {
+		log.Printf("[autonomous] child %s completed; save parent %s: %v", childID, parentID, err)
+		return ""
+	}
+	m.emitTaskStatus(parent, task, TaskBlocked, nil, nil)
+	m.emitPRDStatus(parent, old, lastDecision(parent, "child_completed"), nil)
+	return parentID
 }
 
 func statusOrUnknown(p *PRD) PRDStatus {
@@ -3620,6 +3799,12 @@ func scriptPassVerdict(script string) GuardrailVerdict {
 		Severity: "info",
 		Summary:  fmt.Sprintf("verification script %s passed (exit 0)", script),
 	}
+}
+
+// stoppedByOperator reports whether the Automaton is paused or held now.
+func (m *Manager) stoppedByOperator(prdID string) bool {
+	st, ok := m.prdStatusOf(prdID)
+	return ok && (st == PRDPaused || st == PRDHeld)
 }
 
 // isTaskTerminal returns true for states from which a task will not
