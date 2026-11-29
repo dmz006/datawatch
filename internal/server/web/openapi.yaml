@@ -6899,8 +6899,11 @@ paths:
       description: |
         Runs a fresh completion review for an Automaton whose work is fully
         done — every task in every story at `task_completed` — without
-        resetting or editing any task. It applies to a `prd_blocked`
-        record, a record held for rules review, and a completed or archived
+        resetting or editing any task. It applies to a record that is
+        `prd_blocked` by that review itself (any other block is refused;
+        before a pass completes a blocked or held record, the project rules,
+        CI watch and uncommitted-files checks run, and one that fails keeps
+        it blocked), a record held for rules review, and a completed or archived
         record whose work is not yet merged into the base branch (merge state
         `finished_not_merged`) and whose completion review is missing or
         blocked. The review reads the current head commit of the

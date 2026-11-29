@@ -249,7 +249,7 @@ func TestOneShotTheSessionCannotTakeIsKeptAnnouncedAndTypedOnce(t *testing.T) {
 	sub := r.add(t)
 	r.fire()
 	r.waitState(t, sub.ID, "not_typed")
-	settle()
+	r.waitArmed(t)
 	_, reason, text, _ := r.delivery(t, sub.ID)
 	if reason != "prompt_on_screen" || text != oneShotText {
 		t.Fatalf("kept reason=%q text=%q, want the message kept with its reason", reason, text)
