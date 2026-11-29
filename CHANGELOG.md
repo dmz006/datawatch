@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- Fixed two cases where datawatch could freeze when it recorded that a finished task's branch could not be merged: while a status request ran at the same moment, or every time for an Automaton that uses a named retry profile.
 - Fixed several cases where two parts of datawatch used the same Automaton, capacity or session record at once, which could give a wrong reading or crash the daemon.
 
 ## v9.187.57 — Priority, session start errors, release test

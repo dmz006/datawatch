@@ -101,11 +101,19 @@ func (m *Manager) refreshMergeBlockTriage(prd *PRD) {
 	}
 	now := time.Now()
 	for attempt := 0; attempt < 3; attempt++ {
-		rev, ok := m.store.PRDRev(prd.ID)
+		view, ok := m.store.SnapshotPRD(prd.ID)
 		if !ok {
 			return
 		}
-		err := m.store.CommitPRDIfRev(prd.ID, rev, func(p *PRD) bool {
+		// A new record's retry numbers are resolved from the copy, before the
+		// commit takes the store lock: resolving them reads retry profiles from
+		// the store and takes the manager lock, which Status holds while it
+		// takes the store lock.
+		var budget TriageRetryBudget
+		if len(blocks) > 0 {
+			budget = m.ResolvedTriageBudget(view)
+		}
+		err := m.store.CommitPRDIfRev(prd.ID, view.Rev, func(p *PRD) bool {
 			switch tr := p.Triage; {
 			case tr == nil && len(blocks) == 0:
 				return false
@@ -114,7 +122,7 @@ func (m *Manager) refreshMergeBlockTriage(prd *PRD) {
 				p.Triage = &TriageRecord{
 					AutomationID: p.AutomationID, AutomationName: name, MemberID: member,
 					PRDID: p.ID, PRDTitle: p.Title, Status: TriageStatusMergeBlocked,
-					RetryBudget: m.ResolvedTriageBudget(p), FirstSeenAt: now, UpdatedAt: now,
+					RetryBudget: budget, FirstSeenAt: now, UpdatedAt: now,
 					MergeBlocks: blocks,
 				}
 			case tr.Status == TriageStatusMergeBlocked && len(blocks) == 0:
