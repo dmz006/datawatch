@@ -288,10 +288,10 @@ type PRD struct {
 	Archive *ArchiveRef `json:"archive,omitempty"`
 	// Truncated is set only on the capped copy the default detail GET
 	// returns (see CapPRDText). It is never stored.
-	Truncated  []TruncatedField `json:"truncated,omitempty"`
-	ID         string           `json:"id"`   // 8-hex
-	Spec       string           `json:"spec"` // raw operator input
-	Title      string           `json:"title,omitempty"`
+	Truncated []TruncatedField `json:"truncated,omitempty"`
+	ID        string           `json:"id"`   // 8-hex
+	Spec      string           `json:"spec"` // raw operator input
+	Title     string           `json:"title,omitempty"`
 	// TitleKind records who wrote Title: TitleKindTyped when a person typed it
 	// (at creation or by editing it), TitleKindPlanned when planning named the
 	// Automaton. Planning never replaces a typed title; a planned one may be
