@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The weekly dependency update status now shows the daemon's last run and its reported outcome (it was always empty), and a scheduled run that cannot start (the last run's Automaton is not finished, or a new one cannot be created) now raises one alert for each scheduled time.
+
 
 ## v9.187.57 — Priority, session start errors, release test
 
