@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+## v9.187.59 — Approve restarts a finished run; local checks like CI
+
+### Added
+- `make validate-task` and `make validate-feature` check one change on your machine with the rules CI uses (format, lint, security, secret and dependency checks, plus one CodeQL scan for a finished feature) and fail only on problems the change adds.
+
+### Fixed
+- The approve command (web, REST, CLI, chat, MCP) on an Automaton whose current plan had already run now starts it again. Work that never ran, including a new or reset plan, still waits for Run. It is not started when it is paused, when work still waits for a story or task approval or a review, when its Automation is not active or has not started it, or when Run would refuse it (a held Automaton cannot be approved at all). Approving an Automation member no longer blocks the Automation. The reason is recorded on the Automaton, logged and raised as an alert when such a restart is refused, and when any approval of the member an Automation is currently on starts nothing, also for a plan that has not run or an approval made by a held-question answer. Nothing retries that approval: run the Automaton. There are two exceptions. The notice says the Automation starts a member it has not started yet only when it still can: while it is active or paused, or blocked by a budget stop or on the pending item that member was (a paused or blocked one starts it once resumed; a budget stop refuses the resume while still over budget). In every other case where the member's Automation is blocked, the notice says it is blocked and will not start it. A run that stops with an error and goes back to approved is recorded and alerted too. Answering a revision question with resume approves only, and its answer now says so; for a standalone Automaton that answer text is the only notice.
+- The weekly dependency update status now shows the daemon's last run and its reported outcome (it was always empty), and a scheduled run that cannot start (the last run's Automaton is not finished, or a new one cannot be created) now raises one alert for each scheduled time.
+
 ## v9.187.58 — Freeze and data race fixes; safer encrypted logs
 
 ### Fixed

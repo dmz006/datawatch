@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.58 (2026-11-29).** Two freezes and several cases of shared records being used at once are fixed, an unreadable encrypted log is no longer emptied, and the aider image no longer ships an unused vulnerable pip. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.59 (2026-11-29).** Approving an Automaton whose run ended now starts it again where allowed, the weekly dependency update shows its last run and alerts when blocked, and one local command runs the checks CI runs. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 
