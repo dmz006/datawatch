@@ -185,6 +185,13 @@ type burnGuardStatusView struct {
 			Used      float64 `json:"used"`
 			Projected float64 `json:"projected"`
 		} `json:"tokens_since_reset"`
+		JobLimit *struct {
+			Unknown       bool    `json:"unknown"`
+			Projected     float64 `json:"projected"`
+			PointsPerHour float64 `json:"points_per_hour"`
+			OverBy        float64 `json:"over_by"`
+			Over          bool    `json:"over"`
+		} `json:"job_limit"`
 		Projected     float64 `json:"projected"`
 		PointsPerHour float64 `json:"points_per_hour"`
 		Over          bool    `json:"over"`
@@ -259,6 +266,15 @@ func (r *Router) replyBurnGuard() {
 		}
 	} else {
 		b.WriteString("no projection yet\n")
+	}
+	if p := st.LastProjection; p != nil && p.Needs == "" && p.JobLimit != nil {
+		figure := "unknown"
+		if l := p.JobLimit; !l.Unknown {
+			figure = fmt.Sprintf("%s%% at reset, %s pts/h, %s", formatUsageNumber(l.Projected),
+				formatUsageNumber(l.PointsPerHour), overUnder(l.Over, l.OverBy))
+		}
+		fmt.Fprintf(&b, "can restrict jobs: only the week average since the reset (at least 3 hours): %s\n"+
+			"the projection and burn above are estimates; limits on points actually used apply at once\n", figure)
 	}
 	if d := st.LastDecision; d != nil {
 		fmt.Fprintf(&b, "last decision: %s", d.Direction)

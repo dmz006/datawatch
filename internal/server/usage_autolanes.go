@@ -9,7 +9,7 @@
 //
 // The hourly loop and its decision log live in cmd/datawatch
 // (usage_autolanes_wiring.go). Both it and this handler recompute the
-// same pure decision (usagecalc.DecideAutoLanes) from the same inputs,
+// same pure decision (usagecalc.DecideAdviceLanes) from the same inputs,
 // so the status always reflects exactly the rule the loop applies.
 // There is no write route here: changing the cap goes through the
 // operator's LLM update path, the same path the loop itself uses.
@@ -181,7 +181,7 @@ func (s *Server) handleUsageAutoLanes(w http.ResponseWriter, r *http.Request) {
 	if status.CurrentMaxInflight != nil {
 		current = *status.CurrentMaxInflight
 	}
-	d := usagecalc.DecideAutoLanes(res.Advice.Advice.LanesSuggested, status.SpecialItems, e.AutoLanesMax, current)
+	d := usagecalc.DecideAdviceLanes(res.Advice, status.SpecialItems, e.AutoLanesMax, current)
 	status.Target = &d.Target
 	dir := d.Direction
 	status.Direction = &dir

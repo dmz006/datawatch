@@ -84,6 +84,9 @@ func finish(p *Projection, now time.Time) {
 	p.OverBy = p.Projected - p.Target
 	p.Over = p.Projected > p.Target
 	p.AheadOfPace = p.EstimatedNow > p.LineNow
+	if p.JobLimit != nil {
+		p.JobLimit.against(p.Target)
+	}
 	p.RemainingPerHour = 0
 	if p.HoursLeft > 0 {
 		p.RemainingPerHour = (p.Target - p.EstimatedNow) / p.HoursLeft
@@ -179,6 +182,11 @@ func ProjectMetered(in ProjectInput, target float64) Projection {
 	p.HoursLeft = next.Sub(in.Now).Hours()
 	p.Projected = p.EstimatedNow + p.PointsPerHour*p.HoursLeft
 	p.AdviceProjected = p.Projected
+	asOf := in.Now
+	if !in.hasTokens() {
+		asOf = newest.At
+	}
+	setJobLimit(&p, last, p.EstimatedNow, asOf, p.BurnUnknown && p.EstimatedNow <= 0)
 	finish(&p, in.Now)
 	return p
 }

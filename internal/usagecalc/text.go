@@ -234,8 +234,18 @@ func paceLine(ad Advice) string {
 		txtPoints(ad.PaceLine), ahead, txtHours(ad.DaysSinceReset))
 }
 
-// burnLines are the burn, what it is based on, the projected end and the run-out.
+// burnLines are the burn, what it is based on, the projected end and the run-out, and the
+// figure that can restrict jobs.
 func burnLines(ad Advice) []string {
+	lines := estimateLines(ad)
+	if ad.JobLimit != nil {
+		lines = append(lines, jobLimitLine(ad.JobLimit, ad.CapLanes()))
+	}
+	return lines
+}
+
+// estimateLines are the lines of the displayed estimates.
+func estimateLines(ad Advice) []string {
 	if ad.BurnUnknown {
 		return []string{"burn unknown", BasisLine(ad.BurnBasis, ad.LastResetAt), "projected end unknown", "runs out: unknown"}
 	}

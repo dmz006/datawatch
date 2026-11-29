@@ -254,9 +254,31 @@ resolved `cheaper_model`; the top-level fields repeat the first entry's.
 
 With no usable reading yet, the guard holds and the status says what it needs.
 
+## Which figure can restrict jobs
+
+| Figure | What it is | Can it restrict jobs? |
+|---|---|---|
+| `last_projection.projected`, `points_per_hour` | the displayed **estimate**, shown at once with what it is based on | No |
+| `last_projection.job_limit` | the **week average**: the points used since the configured reset, divided by the time passed since it, treated as **at least 3 hours** | Yes. It alone moves the ladder, up and down |
+| the pace policy's figures | the **points actually used** against the pace line and the window pause line | Yes, at once |
+
+A short burst changes the estimate, not the week average. For example, 0.37 points
+5 minutes after a reset estimates far over 100%, but averages to about 21% at the
+reset, so the ladder takes no step. A rung is released only when the same week
+average falls below the target by more than `margin_points`; a quiet last few hours
+release nothing by themselves. Without token data the average is taken up to the
+newest reading.
+
+The auto lane cap follows the same rule (see
+[usage-calculator.md](usage-calculator.md#automatic-lane-count)). When a value is
+not known, the burn guard's JSON leaves it out (`job_limit.unknown`,
+`burn_unknown`, `needs`, and `no_projection` on a decision) and the Prometheus
+gauges read `NaN`.
+
 ## How the projection is built
 
-The guard works from your readings first and uses the token estimate to
+This section is about the displayed estimate, except where it names the ladder's
+figure. The guard works from your readings first and uses the token estimate to
 carry the readings forward between them.
 
 1. **The base is the newest reading.** Its percentage is the starting point,
@@ -278,8 +300,11 @@ carry the readings forward between them.
    per hour times the hours left to the reset. This is the **guard
    projection**, shown as `Projected` on the status and in each decision.
 5. **The advice projection.** The readings-only projection from the usage
-   calculator, on the recent burn between readings alone. This is the
-   **advice projection**, shown as `AdviceProjected`.
+   calculator, on the recent burn between readings alone. This is the estimate
+   shown as `last_projection.advice_projected`. For the ladder,
+   `job_limit.advice_projected` is the week average of the newest reading alone
+   (it repeats `job_limit.projected` with no reading above 0% in the week, and
+   for a metered entry).
 6. **The gap.** The absolute difference between the two projections. It is
    compared with `max_projection_gap_points` (see below).
 
@@ -312,16 +337,15 @@ does not wait for you. It projects the new week from the tokens:
 - there is no readings-only advice for that week, so `AdviceProjected` repeats
   `Projected` and the gap check never fires;
 - the projection carries `estimated: true`, and the ladder's alerts say the
-  figures are estimated. The ladder climbs and steps back on it as usual, and
-  the pace_line policy holds new work when the estimate is over the weekly pace
+  figures are estimated. The ladder climbs and steps back on the week average
+  of those tokens, and the pace_line policy holds new work when the estimate is over the weekly pace
   line plus `week_tolerance` (the decision carries `week_from_tokens`).
 
 The pace line starts at 0 at the reset, so a burst in the first hours can hold
-new work until the line catches up. The ladder works from the rate, and a rate in
-the first minutes comes from very little time (at least one minute is divided
-by): a small early burst can project far over and the ladder climbs one rung per
-tick until the rate settles, then steps back (with `step_back` on). A new
-reading runs a tick at once. **Enter a reading to correct the
+new work until the line catches up. The estimated rate in the first minutes comes
+from very little time (at least one minute is divided by), so the estimate can
+project far over. The ladder does not act on it: its week average divides by at
+least 3 hours. **Enter a reading to correct the
 estimate**; the first reading of the new week replaces it. With no token data
 for an entry there is no estimate: the ladder keeps the rungs it has and the
 policy makes no weekly decision, as it does with no reading. An entry other than
@@ -346,6 +370,12 @@ when; `burn_unknown` means nothing measures a rate.
 
 ## The projection gap (`max_projection_gap_points`)
 
+The ladder compares the two week averages (`job_limit.projected` and
+`job_limit.advice_projected`). With the shipped limit, a reading entered long ago
+can hold the ladder back: for example 30% read at 72 hours and then 2 points per
+hour of tokens averages to 102% at 82 hours, while the reading alone still says
+70%, so the lower figure decides until a newer reading is entered.
+
 The two projections should roughly agree. When they do not, the gap setting
 decides which one the guard acts on.
 
@@ -368,8 +398,8 @@ range is replaced by the default on load, with a warning in the daemon log.
 
 Every evaluation records a decision, and each one carries both numbers:
 
-- `projected` and `guard_projected`: the guard projection.
-- `advice_projected`: the readings-only projection.
+- `projected` and `guard_projected`: the guard's week average.
+- `advice_projected`: the week average of the newest reading alone.
 - `gap`: the absolute difference between them.
 - `line` (the target), `over_by` (the excess the tick decided on, which is the
   lower projection's when the gap was over the limit), `points_per_hour` and
@@ -631,9 +661,10 @@ Read it from left to right:
 - **Rung n of m** is how far down the ladder you are. Rung 3 of 3 means the
   last rung is in force and the guard has nothing further to do.
 - **What was done** is the admission change in plain words.
-- **Projected** is the weekly percent the burn reaches at the reset. **Target**
+- **Projected** is the weekly percent the week average reaches at the reset. The
+  alert ends by naming that figure. **Target**
   is the ceiling less the safety margin of the usage calculator.
-- **Burning ... against ... allowed** compares points per hour now with the
+- **Burning ... against ... allowed** compares the week-average points per hour with the
   points per hour that would land exactly on the line.
 - **Running sessions were left alone** confirms nothing running was touched.
 
@@ -737,7 +768,8 @@ The usage calculator's advice can say the week is under the line while the
 guard holds a rung, or the reverse. Check these in order:
 
 1. **Read both numbers.** Run `burn_guard_status` (or `datawatch usage
-   burn-guard status`) and compare `projected` with `advice_projected`. The
+   burn-guard status`) and compare `job_limit.projected` with
+   `job_limit.advice_projected` (or the last decision's `projected` and `advice_projected`). The
    alert names the one the tick used.
 2. **Check the gap against the limit.** If `gap` is above
    `max_projection_gap_points`, the tick used the lower projection. If the

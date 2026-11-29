@@ -249,6 +249,12 @@ type Decision struct {
 	PointsPerHour   float64 `json:"points_per_hour"`
 	AllowedPerHour  float64 `json:"allowed_per_hour"`
 
+	// The figures above are those of the week average, the one that moves the ladder.
+	// NoProjection is true when the tick had no projection and BurnUnknown when nothing
+	// measured a burn; the figures are then left out of the JSON.
+	NoProjection bool `json:"no_projection,omitempty"`
+	BurnUnknown  bool `json:"burn_unknown,omitempty"`
+
 	// Changed is true when the tick applied or released a rung.
 	Changed bool `json:"changed"`
 	// Withdraw is true on every changed step, even one that raised no question:
@@ -341,7 +347,9 @@ func (l *Ladder) State() LadderState {
 func (l *Ladder) Tick(in TickInput) (Decision, error) {
 	prev := len(l.state.Applied)
 	d := Decision{Direction: DirectionHold, Previous: prev, Level: prev}
-	p := in.Projection
+	p := in.Projection.restricting()
+	d.NoProjection = !in.Settings.Enabled || p.Needs != ""
+	d.BurnUnknown = !d.NoProjection && p.BurnUnknown
 	d.Projected, d.Line, d.OverBy = p.Projected, p.Target, p.OverBy
 	d.PointsPerHour, d.AllowedPerHour = p.PointsPerHour, p.AllowedPerHour
 	d.GuardProjected, d.AdviceProjected = p.Projected, p.AdviceProjected
@@ -570,13 +578,19 @@ func describe(acts []Action, original int) string {
 // and the burn. lower is true when the tick decided on the lower of the two projections.
 func numbers(p Projection, lower bool) string {
 	note := ""
-	if p.Estimated {
+	switch {
+	case p.Estimated:
 		note = "; estimated from tokens since the weekly reset, enter a reading to correct it"
-	}
-	if p.Basis != "" && !p.Estimated {
+	case p.JobLimit == nil && p.Basis != "":
 		note = "; " + p.Basis
 	}
+	if p.JobLimit != nil {
+		note += "; " + p.JobLimit.Basis
+	}
 	if p.BurnUnknown {
+		if p.JobLimit != nil {
+			return fmt.Sprintf("(burn unknown; target %.1f%%, %.2f points/hour allowed%s)", p.Target, p.AllowedPerHour, note)
+		}
 		return fmt.Sprintf("(burn unknown; target %.1f%%, %.2f points/hour allowed; %s)", p.Target, p.AllowedPerHour, p.Basis)
 	}
 	return fmt.Sprintf("(%s; target %.1f%%, burning %.2f points/hour against %.2f allowed%s)",

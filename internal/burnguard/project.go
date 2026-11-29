@@ -57,6 +57,10 @@ type Projection struct {
 	// Needs stays set, so nothing acts on these figures.
 	TokensSinceReset *TokenFigures `json:"tokens_since_reset,omitempty"`
 
+	// JobLimit is the week average, the only burn that moves the ladder (see job_limit.go).
+	// The burn and projection fields below are the displayed estimate.
+	JobLimit *LimitFigure `json:"job_limit,omitempty"`
+
 	// PointsPerHour is the burn over the trailing window, all sessions; Worker and Other
 	// split it. AllowedPerHour is the weekly pace (the allowance over the length of the week).
 	PointsPerHour       float64 `json:"points_per_hour"`
@@ -205,6 +209,8 @@ func estimatedProjection(in ProjectInput, adv usagecalc.Advice, est usagecalc.We
 	p.Basis = usagecalc.BasisLine(p.RateBasis, p.LastReset)
 	p.Projected = p.EstimatedNow + p.PointsPerHour*p.HoursLeft
 	p.AdviceProjected = p.Projected
+	// With no reading in the week, the tokens give its whole usage.
+	setJobLimit(&p, last, est.Points, in.Now, p.BurnUnknown)
 	finish(&p, in.Now)
 	return p
 }
@@ -291,6 +297,7 @@ func Project(in ProjectInput) Projection {
 	if p.HoursLeft > 0 {
 		p.RemainingPerHour = (p.Target - p.EstimatedNow) / p.HoursLeft
 	}
+	in.setWeekLimit(&p, last, cal.Ratio)
 	if p.PointsPerHour > 0 {
 		h := math.Max((p.Ceiling-p.EstimatedNow)/p.PointsPerHour, 0)
 		if h < p.HoursLeft {
@@ -299,6 +306,23 @@ func Project(in ProjectInput) Projection {
 		}
 	}
 	return p
+}
+
+// setWeekLimit puts the week average on a week that has a reading. With tokens the points
+// used are measured at Now; without them only up to the reading.
+func (in ProjectInput) setWeekLimit(p *Projection, last time.Time, ratio float64) {
+	used, asOf := p.EstimatedNow, in.Now
+	if !in.hasTokens() {
+		asOf = p.ReadAt
+	} else if p.PercentAtReading == 0 {
+		used = math.Max(used, price(tokensBetween(in.Buckets, last, in.Now, in.through()), in.Coef)*ratio)
+	}
+	l := setJobLimit(p, last, used, asOf, used <= 0 && !in.hasTokens())
+	if p.PercentAtReading > 0 {
+		// The newest reading alone, averaged the same way, for the gap check.
+		l.AdviceProjected = p.PercentAtReading +
+			usagecalc.WeekAverageRate(p.PercentAtReading, p.ReadAt.Sub(last))*p.NextReset.Sub(p.ReadAt).Hours()
+	}
 }
 
 // setWeekRate picks the burn of a week that has a reading. Everything it uses is after the

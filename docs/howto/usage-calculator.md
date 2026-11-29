@@ -138,7 +138,8 @@ then, priced with the burn guard's cache prices and calibration (see
 - the CLI, the chat reply, the web app and the dashboard say the figure is
   estimated, and the web app leaves the reading form's percentage empty so the
   estimate cannot be saved as a reading;
-- with auto lanes on, the lane decision follows the estimate.
+- with auto lanes on, the lane decision follows the week average of the tokens
+  since the reset, not the estimated recent burn.
 
 ### What a burn is based on
 
@@ -157,7 +158,13 @@ or `unknown`). When nothing measures a burn (a 0% reading with no token data, or
 a reading at the reset itself) it reads **unknown** (`advice.burn_unknown`), with
 no verdict; the lane table then assumes only the idle baseline.
 
-With auto lanes on, a high early burn can lower the lane cap until it settles.
+These burns, projections and lane suggestions are **estimates**. Only
+`advice.job_limit` (with `advice.advice.job_limit_lanes`) can restrict jobs,
+through the auto lane cap: it is the **week average**, the points used since the
+reset divided by the time up to that figure, treated as **at least 3 hours**. The
+web app, the CLI and the chat reply say so beside the estimates. With an unknown
+burn, `job_limit` leaves its two figures out. The other advice numbers stay in the
+JSON as before: read `burn_unknown` or `needs` before using them.
 
 **Enter a reading to correct it.** The first reading after the reset replaces
 the estimate. When the daemon has no token data to estimate from (no
@@ -480,7 +487,8 @@ lane. Off (the default), the loop does nothing and the lane count stays
 exactly where you have it.
 
 **The rule, in plain words.** Every hour the daemon works out three numbers:
-the lanes the active policy advises, the open Automata whose capacity priority
+the lanes the active policy advises **at the week average** since the reset (at
+least 3 hours; `advice.advice.job_limit_lanes`, not `lanes_suggested`), the open Automata whose capacity priority
 is at or above the special-priority setting (one lane each), and your maximum.
 The target is the first two added together, brought down to your maximum if it
 runs over, and up to one lane if it runs under. When the target differs from

@@ -296,6 +296,9 @@ type PolicyAdvice struct {
 	Notes          []string `json:"notes"`
 	Finish         *Finish  `json:"finish"`
 	PolicyTarget   *float64 `json:"policy_target"`
+	// JobLimitLanes is LanesSuggested at the week average (Advice.JobLimit), the count the
+	// auto lane cap reads; nil while the advice needs input.
+	JobLimitLanes *int `json:"job_limit_lanes,omitempty"`
 }
 
 // WorkResult reports which remaining-work figure is in use.
@@ -413,6 +416,10 @@ type Advice struct {
 	Session       *Session      `json:"session,omitempty"`
 	Series        []SeriesPoint `json:"series"`
 	Daily         []DayUse      `json:"daily"`
+
+	// JobLimit is the figure at the week average, the only one of the advice that can
+	// restrict jobs; nil while the advice needs input.
+	JobLimit *JobLimit `json:"job_limit,omitempty"`
 
 	Advice PolicyAdvice `json:"advice"`
 }
@@ -638,6 +645,8 @@ func Advise(in Input) Advice {
 	out.AheadOfPace = percent > out.PaceLine
 
 	tokens := in.SinceReset != nil && finite(in.SinceReset.Points)
+	// used is the points used since the reset as measured at asOf, for the week average.
+	used, asOf := percent, at
 	switch {
 	case rolled:
 		// No daily split: there is no reading in the week to split.
@@ -648,7 +657,8 @@ func Advise(in Input) Advice {
 		if in.Now.After(to) && in.Now.Before(next) {
 			to = in.Now
 		}
-		out.setTokenBurns(clampPoints(in.SinceReset.Points, 0), to.Sub(last).Hours()/24, in.SinceReset.PointsPerHour)
+		used, asOf = clampPoints(in.SinceReset.Points, 0), to
+		out.setTokenBurns(used, to.Sub(last).Hours()/24, in.SinceReset.PointsPerHour)
 		out.Daily = dailyUse(anchor, out.Series, at)
 	default:
 		out.setBurns(readings, percent, at, last)
@@ -660,8 +670,11 @@ func Advise(in Input) Advice {
 	}
 	out.setProjections(cfg, percent, at, anchor.loc)
 	out.setLanes(cfg, percent, at, anchor.loc)
+	limit, limitLanes := out.jobLimit(cfg, used, asOf, last, next, anchor.loc)
+	out.JobLimit = limit
 
 	out.Advice = adviseByPolicy(cfg, &out, at, anchor.loc)
+	out.Advice.JobLimitLanes = &limitLanes
 	if out.BurnUnknown {
 		out.Verdict, out.VerdictAvg = "", ""
 		out.Advice.Headline = "The burn since the reset is unknown, so the lane figures assume only the idle baseline of " +

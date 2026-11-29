@@ -742,12 +742,16 @@ func (g *BurnGuard) fail(format string, args ...any) {
 
 // BurnGuardStats is the observability block (SystemStats and Prometheus).
 type BurnGuardStats struct {
-	State          string
-	Level          int
-	Projected      float64
-	Target         float64
-	OverBy         float64
-	PointsPerHour  float64
+	State         string
+	Level         int
+	Projected     float64
+	Target        float64
+	OverBy        float64
+	PointsPerHour float64
+	// NoProjection says Target, Projected, OverBy and PointsPerHour are not known;
+	// BurnUnknown that the last three are not. They are then not zeros to report.
+	NoProjection   bool
+	BurnUnknown    bool
 	LastTickAgeSec int64
 	Counters       BurnGuardCounters
 }
@@ -760,7 +764,9 @@ func (g *BurnGuard) Stats() BurnGuardStats {
 	}
 	s := g.Status()
 	out := BurnGuardStats{State: s.State, Level: s.Level, Counters: s.Counters, LastTickAgeSec: -1}
+	out.NoProjection = s.LastProjection == nil || s.LastProjection.Needs != ""
 	if p := s.LastProjection; p != nil {
+		out.BurnUnknown = !out.NoProjection && p.BurnUnknown
 		out.Target = p.Target
 		// An unknown burn has no projection or rate to report.
 		if !p.BurnUnknown {

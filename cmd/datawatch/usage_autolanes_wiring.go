@@ -93,7 +93,7 @@ func (w *autoLanesWiring) runOnce(ctx context.Context) {
 		special = w.special(u.AutoLanesSpecialPriority)
 	}
 	current := entry.MaxInflight
-	d := usagecalc.DecideAutoLanes(advice.Advice.LanesSuggested, special, u.AutoLanesMax, current)
+	d := usagecalc.DecideAdviceLanes(advice, special, u.AutoLanesMax, current)
 	w.note("%s %d -> %d: %s", d.Direction, current, d.Target, d.Reason)
 
 	running := 0

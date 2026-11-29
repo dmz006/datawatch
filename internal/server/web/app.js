@@ -39468,6 +39468,15 @@ function _usageCalcBasisHtml(a) {
   return text ? `<div class="usage-calc-basis" style="font-size:12px;color:var(--text2);">${escHtml(text)}</div>` : '';
 }
 // A burn figure, or the word for unknown: an unknown burn is never drawn as 0.
+// _usageCalcJobLimitText says which figure can restrict jobs: the week average, not the
+// estimates shown beside it.
+function _usageCalcJobLimitText(a) {
+  const l = a && a.job_limit;
+  if (!l) return '';
+  const n = (v, suffix) => (l.unknown ? t('usage_calc_unknown') : _usageCalcNum(v) + (suffix || ''));
+  return t('usage_calc_job_limit', [n(l.burn_per_24h), n(l.projected_end, '%'), String(a.advice && a.advice.job_limit_lanes !== undefined ? a.advice.job_limit_lanes : t('usage_calc_unknown'))]);
+}
+
 function _usageCalcBurnFigure(a, v, suffix) {
   return a.burn_unknown ? t('usage_calc_unknown') : _usageCalcNum(v) + (suffix || '');
 }
@@ -39535,7 +39544,8 @@ function _usageCalcBurnCard(a) {
   const basis = _usageCalcBasisText(a.burn_basis, a.last_reset_at);
   const why = a.burn_unknown ? basis : t('usage_page_burn_why', [_usageCalcNum(a.week_avg_burn_per_24h)]) + (basis ? ' ' + basis : '');
   const state = a.burn_unknown ? t('usage_calc_unknown') : _usageCalcEstimatedState(a, t('usage_page_burn_state', [_usageCalcNum(a.recent_burn_per_24h)]));
-  return _usageCalcCardHtml('burn', 'usage_page_burn_title', 'usage_page_burn_help', state, why, a.burn_unknown ? '' : next, chart);
+  const limit = _usageCalcJobLimitText(a);
+  return _usageCalcCardHtml('burn', 'usage_page_burn_title', 'usage_page_burn_help', state, limit ? why + ' ' + limit : why, a.burn_unknown ? '' : next, chart);
 }
 
 // The three cards by dashboard card type: one table, shared by the Resources row
@@ -39861,6 +39871,7 @@ function usageCalcFieldRowsHtml(res) {
       (a.recent_fallback && !a.burn_unknown ? ` (${t('usage_calc_burn_fallback')})` : '') +
       ` · ${t('usage_calc_week_average')} ${_usageCalcBurnFigure(a, a.week_avg_burn_per_24h)}`],
     [t('usage_calc_field_projected'), `${t('usage_calc_recent_burn')} ${_usageCalcBurnFigure(a, a.projected_end_recent, '%')} · ${t('usage_calc_week_average')} ${_usageCalcBurnFigure(a, a.projected_end_avg, '%')}`],
+    ...(a.job_limit ? [[t('usage_calc_field_job_limit'), _usageCalcJobLimitText(a)]] : []),
     [t('usage_calc_field_runout'), a.burn_unknown ? t('usage_calc_unknown') : `${t('usage_calc_recent_burn')}: ${_usageCalcRunOut(a.run_out_at_recent, a.hours_early_recent)} · ` +
       `${t('usage_calc_week_average')}: ${_usageCalcRunOut(a.run_out_at_avg, a.hours_early_avg)}`],
     [t('usage_calc_field_verdict'), `${_usageCalcChip(a.verdict)} ${_usageCalcChip(a.verdict_avg)}`],
@@ -40541,6 +40552,12 @@ window.burnGuardCardHtml = function (status, config, opts) {
       const unknown = t('usage_calc_unknown');
       parts.push(`<div data-burn-guard="projection" style="font-size:12px;">` +
         `${escHtml(t('burn_guard_projection_line', [p.burn_unknown ? unknown : _burnGuardN(p.projected), _burnGuardN(p.line), _burnGuardN(p.margin !== undefined ? p.margin : st.margin), p.burn_unknown ? unknown : _burnGuardN(p.over_by)]))}</div>`);
+      const jl = p.job_limit;
+      if (jl) {
+        const n = (v, suffix) => (jl.unknown ? unknown : _burnGuardN(v) + (suffix || ''));
+        parts.push(`<div data-burn-guard="job-limit" style="font-size:12px;font-weight:600;">` +
+          `${escHtml(t('burn_guard_job_limit', [n(jl.projected, '%'), n(jl.points_per_hour), n(jl.over_by)]))}</div>`);
+      }
       if (p.estimated) parts.push(`<div data-burn-guard="estimated" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(t('usage_calc_estimated'))}</div>`);
       parts.push(basisHtml);
     } else if (p && p.tokens_since_reset) {
