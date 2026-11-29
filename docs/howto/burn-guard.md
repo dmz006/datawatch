@@ -269,8 +269,12 @@ average falls below the target by more than `margin_points`; a quiet last few ho
 release nothing by themselves. Without token data the average is taken up to the
 newest reading.
 
-The auto lane cap follows the same rule (see
-[usage-calculator.md](usage-calculator.md#automatic-lane-count)). When a value is
+The auto lane cap uses the same arithmetic (see
+[usage-calculator.md](usage-calculator.md#automatic-lane-count)). Its week average is
+taken up to now only when the usage advice carries the week's token estimate, which it
+does after a reset or on a 0% reading; for a week with a reading that carries
+no token estimate it is taken up to the newest reading, so it can differ from the
+ladder's average. When a value is
 not known, the burn guard's JSON leaves it out (`job_limit.unknown`,
 `burn_unknown`, `needs`, and `no_projection` on a decision) and the Prometheus
 gauges read `NaN`.

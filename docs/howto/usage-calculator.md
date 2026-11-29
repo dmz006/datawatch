@@ -161,7 +161,9 @@ no verdict; the lane table then assumes only the idle baseline.
 These burns, projections and lane suggestions are **estimates**. Only
 `advice.job_limit` (with `advice.advice.job_limit_lanes`) can restrict jobs,
 through the auto lane cap: it is the **week average**, the points used since the
-reset divided by the time up to that figure, treated as **at least 3 hours**. The
+reset divided by the time up to the moment it is measured, treated as **at least 3 hours**.
+That moment is now when the advice carries the week's token estimate (after a reset, or on
+a 0% reading); otherwise it is the newest reading. The
 web app, the CLI and the chat reply say so beside the estimates. With an unknown
 burn, `job_limit` leaves its two figures out. The other advice numbers stay in the
 JSON as before: read `burn_unknown` or `needs` before using them.
