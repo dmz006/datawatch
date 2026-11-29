@@ -293,8 +293,11 @@ def tool(change, name, package, want, notes):
 def check_format(change, notes):
     """gofmt over the files scripts/check-gofmt.sh reports on; one finding per block."""
     def scan(directory):
-        proc = run(["gofmt", "-l", "cmd", "internal"], cwd=directory, env=change.env())
         found = []
+        top = [d for d in ("cmd", "internal") if os.path.isdir(os.path.join(directory, d))]
+        if not top:
+            return found
+        proc = run(["gofmt", "-l"] + top, cwd=directory, env=change.env())
         for path in proc.stdout.split():
             if "/testdata/" in "/" + path or "/vendor/" in "/" + path:
                 continue
@@ -320,7 +323,8 @@ def check_lint(change, notes):
         if os.path.exists(report):
             os.remove(report)
         env = change.env(GOTOOLCHAIN=change.go_version(directory),
-                         GOLANGCI_LINT_CACHE=os.path.join(change.work, "lint-cache"))
+                         # One cache each: a shared one replays results with the other copy's paths.
+                         GOLANGCI_LINT_CACHE=os.path.join(change.work, "lint-cache-" + os.path.basename(directory)))
         proc = run([binary, "run", "--timeout=10m", "--allow-parallel-runners",
                     "--concurrency=%d" % change.threads, "--max-issues-per-linter=0",
                     "--max-same-issues=0", "--output.json.path=" + report, "./..."],
@@ -631,6 +635,8 @@ def main(argv=None):
         root = run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
         work = os.path.join(root, ".datawatch", "validate")
         os.makedirs(work, exist_ok=True)
+        with open(os.path.join(work, ".gitignore"), "w") as fh:
+            fh.write("*\n")  # never part of the snapshot, whatever the repository ignores
         lock = open(os.path.join(work, "run.lock"), "a")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
