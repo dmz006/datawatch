@@ -32,7 +32,7 @@ func TestPlannerPairForConcurrentWithSetPRDLLM(t *testing.T) {
 		defer wg.Done()
 		for i := 0; i < rounds; i++ {
 			backend, model := m.plannerPairFor(live)
-			if !(backend == "pa" && model == "m1") && !(backend == "pb" && model == "m2") {
+			if (backend != "pa" || model != "m1") && (backend != "pb" || model != "m2") {
 				select {
 				case torn <- backend + "/" + model:
 				default:
