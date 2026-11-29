@@ -533,7 +533,7 @@ func (m *Manager) routeHeldRevisions(q Question, ans *Answer) (result, detail st
 		if _, err := m.dispatchApprove(q.PRDID, actor, note); err != nil {
 			return heldResultRefused, "approve refused: " + err.Error()
 		}
-		return heldResultApplied, "the revision hold was approved out"
+		return heldResultApplied, "the revision hold was approved out; this answer starts nothing: run the Automaton"
 	case HeldOptionChangeSpec:
 		spec := strings.TrimSpace(ans.Quote)
 		if spec == "" {

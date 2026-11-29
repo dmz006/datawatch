@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
-- Approving an Automaton whose run had already ended now starts it again, instead of leaving it approved with nothing working on it. A held or paused Automaton is still not started, and approving one that is already running starts no second run.
+- Approving an Automaton whose current plan had already run now starts it again. Work that never ran, including a new plan, still waits for Run. It is not started when it is held or paused, when work still waits for a story or task approval or a review, or when its Automation is paused or has not started it; approving an Automation member no longer blocks the Automation. A start that does not happen is recorded on the Automaton with the reason, logged and raised as an alert, and is not retried by itself. Answering a revision question with resume approves only, and now says so.
 
 ## v9.187.58 — Freeze and data race fixes; safer encrypted logs
 

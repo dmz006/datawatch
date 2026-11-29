@@ -360,7 +360,9 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		}
 	}
 	m.store.WithLock(func() {
-		prd.Decisions = append(prd.Decisions, Decision{At: time.Now(), Kind: "run", Actor: "autonomous"})
+		now := time.Now()
+		prd.PlanRanAt = &now
+		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "run", Actor: "autonomous"})
 	})
 	if err := m.store.SavePRD(prd); err != nil {
 		return err

@@ -12,11 +12,46 @@ import (
 	"github.com/dmz006/datawatch/internal/pause"
 )
 
-// runEndedPRD builds an Automaton that already ran: its first task completed,
-// its second task is still pending, and it stopped at needs_review, which
-// Approve accepts. The fake project dir is a real directory so boot-resume
-// gates do not park it.
+// runEndedPRD builds an Automaton that really ran: the executor itself ran its
+// first task. It then gets a second, pending task and stops at needs_review,
+// which Approve accepts. The fake project dir is a real directory so
+// boot-resume gates do not park it.
 func runEndedPRD(t *testing.T, m *Manager) *PRD {
+	t.Helper()
+	prd := plannedPRD(t, m, "Done")
+	prd.Status = PRDApproved
+	if err := m.Store().SavePRD(prd); err != nil {
+		t.Fatalf("SavePRD: %v", err)
+	}
+	spawn := func(_ context.Context, req SpawnRequest) (SpawnResult, error) {
+		return SpawnResult{SessionID: "first-" + req.TaskID}, nil
+	}
+	verify := func(context.Context, *PRD, *Task) (VerificationResult, error) {
+		return VerificationResult{OK: true}, nil
+	}
+	if err := m.Run(context.Background(), prd.ID, spawn, verify); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+	prd, _ = m.Store().GetPRD(prd.ID)
+	m.Store().WithLock(func() {
+		appendStory(prd, "Next", "still pending")
+		prd.Status = PRDNeedsReview
+	})
+	if err := m.Store().SavePRD(prd); err != nil {
+		t.Fatalf("SavePRD: %v", err)
+	}
+	return prd
+}
+
+// appendStory adds a second story holding one pending task.
+func appendStory(p *PRD, title, spec string) {
+	p.Story = append(p.Story, Story{ID: p.ID + "-s2", PRDID: p.ID, Title: "More", Status: StoryPending,
+		Tasks: []Task{{ID: p.ID + "-t2", PRDID: p.ID, StoryID: p.ID + "-s2", Title: title, Spec: spec}}})
+}
+
+// plannedPRD builds an Automaton with one story of the named tasks, at
+// needs_review, that has never run.
+func plannedPRD(t *testing.T, m *Manager, titles ...string) *PRD {
 	t.Helper()
 	proj, err := os.MkdirTemp("", "approve-after-run")
 	if err != nil {
@@ -27,22 +62,18 @@ func runEndedPRD(t *testing.T, m *Manager) *PRD {
 	if err != nil {
 		t.Fatalf("CreatePRD: %v", err)
 	}
-	if err := m.Store().SetStories(prd.ID, []Story{{
-		Title: "Story",
-		Tasks: []Task{
-			{Title: "Done", Spec: "already ran"},
-			{Title: "Next", Spec: "still pending"},
-		},
-	}}); err != nil {
+	var tasks []Task
+	for _, title := range titles {
+		tasks = append(tasks, Task{Title: title, Spec: "do " + title})
+	}
+	if err := m.Store().SetStories(prd.ID, []Story{{Title: "Story", Tasks: tasks}}); err != nil {
 		t.Fatalf("SetStories: %v", err)
 	}
 	prd, _ = m.Store().GetPRD(prd.ID)
-	prd.Story[0].Tasks[0].Status = TaskCompleted
 	prd.Status = PRDNeedsReview
 	if err := m.Store().SavePRD(prd); err != nil {
 		t.Fatalf("SavePRD: %v", err)
 	}
-	prd, _ = m.Store().GetPRD(prd.ID)
 	return prd
 }
 
@@ -142,10 +173,15 @@ func TestApproveAfterRunEndedStartsExecutor(t *testing.T) {
 		if _, ok := api.claimRun(prd.ID); !ok {
 			t.Fatal("claimRun: slot not free before the approval")
 		}
+		api.reviewWake.arm(prd.ID)
 		if _, err := api.Approve(prd.ID, "operator", ""); err != nil {
 			t.Fatalf("Approve while live: %v", err)
 		}
 		api.execWG.Wait()
+		// The live executor is woken, so it walks again before it exits.
+		if !api.reviewWake.takePending(prd.ID) {
+			t.Error("the live executor was not woken; it would exit and leave the approval unstarted")
+		}
 		if spawned.Load() != 0 {
 			t.Errorf("approval with a live run spawned %d sessions, want 0", spawned.Load())
 		}

@@ -340,6 +340,9 @@ func (c *Coordinator) onMemberTerminal(ev LifecycleEvent) {
 		c.onMemberReopened(autoID, ev.PRDID)
 		return
 	}
+	if status == PRDApproved && ev.Decision != nil && ev.Decision.Kind == "approve" {
+		return // an operator approval of a live member, not a failed run
+	}
 	end, ok := prdEnd(status)
 	if !ok {
 		return // a wait status: the member is still in progress

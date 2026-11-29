@@ -1162,6 +1162,12 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 		}
 	} else {
 		if err := a.M.Store().SavePRD(prd); err != nil {
+			// Nothing starts, so the record must not stay running.
+			a.M.Store().WithLock(func() {
+				if prd.Status == PRDRunning {
+					prd.Status = old
+				}
+			})
 			release()
 			return false, err
 		}
@@ -1181,6 +1187,11 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 		runCtx := withReviewWake(ctx, a.reviewWake.arm(id))
 		for {
 			if err := a.M.Run(runCtx, id, a.spawnFn, a.verify); err != nil {
+				// A cancelled context is a cancel or a shutdown, not a failure.
+				failed := ctx.Err() == nil
+				if failed {
+					log.Printf("[autonomous] %s: run stopped with an error: %v", id, err)
+				}
 				if p, ok := a.M.Store().GetPRD(id); ok {
 					// If cancelled by operator, leave status as cancelled.
 					// Otherwise revert to PRDApproved so they can retry.
@@ -1196,6 +1207,11 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 						}
 					})
 					if revert {
+						// Recorded before the status event, so whoever
+						// reacts to it sees why.
+						if failed {
+							a.M.noteStartProblem(id, decisionRunFailed, err.Error())
+						}
 						if a.M.Store().SavePRD(p) == nil {
 							a.M.emitPRDStatus(p, old, nil, nil)
 						}
@@ -1382,41 +1398,29 @@ func (a *API) ResetToDraft(id, actor string) (any, error) {
 // v5.24.0 — every mutating wrapper emits a PRD update so the PWA
 // can refresh the Autonomous tab over WS without operator action.
 
-// Approve records the approval and, when work already ran (the run ended at
-// needs_review or revisions_asked), starts the Automaton again through
-// runLocked, the same start path as Run. runLocked keeps the hold and pause
-// refusals and claims the slot, so a live executor is never doubled. A start
-// that is refused leaves the approval in place and the Automaton not running.
+// Approve records the approval and, when a run of the current plan really
+// happened and ended, starts the Automaton again (see startAfterApprove). It
+// replies with a copy taken before the start: the executor writes the stored
+// record while the caller encodes the reply. When the start does not happen
+// the approval stands and the reply carries the reason.
 func (a *API) Approve(id, actor, note string) (any, error) {
 	out, err := a.M.Approve(id, actor, note)
 	if err != nil {
 		return out, err
 	}
 	a.M.EmitPRDUpdate(id)
-	if a.hasRunWork(id) {
-		_, _ = a.runLocked(id, nil)
-	}
-	return out, nil
-}
-
-// hasRunWork reports whether an executor has already acted on any task of the
-// Automaton: a task past pending or awaiting approval. Approval of a fresh
-// Automaton that never ran starts nothing here.
-func (a *API) hasRunWork(id string) bool {
-	p, ok := a.M.Store().SnapshotPRD(id)
+	snap, ok := a.M.Store().SnapshotPRD(id)
 	if !ok {
-		return false
+		return nil, fmt.Errorf("prd %q not found", id)
 	}
-	for _, s := range p.Story {
-		for _, t := range s.Tasks {
-			switch t.Status {
-			case "", TaskPending, TaskAwaitingApproval:
-			default:
-				return true
-			}
+	if reason := a.startAfterApprove(id); reason != "" {
+		a.M.noteStartProblem(id, decisionApproveNotStarted, reason+"; the approval stands and nothing retries it: run the Automaton once this is cleared")
+		a.M.EmitPRDUpdate(id)
+		if after, ok := a.M.Store().SnapshotPRD(id); ok {
+			snap = after
 		}
 	}
-	return false
+	return snap, nil
 }
 func (a *API) Archive(id string) (any, error) {
 	out, err := a.M.ArchiveGuarded(id, "operator")
