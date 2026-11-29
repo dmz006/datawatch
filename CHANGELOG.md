@@ -13,6 +13,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Re-judge now refuses a block the completion review did not make, and a passing re-judge of a blocked or held Automaton still runs the later completion checks.
 
 
+## v9.187.55 — Messages reach Claude sessions; titles save in one step
+
+### Fixed
+- A forced stop while an edited title was being saved could leave it unmarked, so planning could later replace it. The title and who wrote it are now saved together.
+- Claude Code sessions were started with `--channels` as well as `--dangerously-load-development-channels`, and a message datawatch sent through its channel was accepted but never shown. They are now started with the development flag alone. With that line a test message server delivered (Claude Code 2.1.332); delivery through datawatch itself is not yet confirmed.
+
 ## v9.187.54 — Restart safety: planning and checks carry on after a restart
 
 - A restart during Claude or pi planning carries on a finished planner round instead of planning again (except that a round 9.187.42 had already read is planned again, and a recovered plan that cannot be parsed returns to draft); plan checks may start another round.
