@@ -116,3 +116,26 @@ func TestRulesContextRecordWritesUnderLock(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// A waiting planner polls whether the operator cancelled it, and reads the
+// priority it queues with, while operator verbs change the record.
+func TestPlannerWaitReadsRecordUnderLock(t *testing.T) {
+	t.Run("cancelled", func(t *testing.T) {
+		m, prd := raceFixture(t, PRDPlanning)
+		raceAgainst(200, func(i int) {
+			m.store.WithLock(func() { prd.Status = []PRDStatus{PRDPlanning, PRDDraft}[i%2] })
+		}, func(int) {
+			if m.plannerCancelled(prd.ID) {
+				t.Error("a planning or draft Automaton read as cancelled")
+			}
+		})
+	})
+	t.Run("priority", func(t *testing.T) {
+		m, prd := raceFixture(t, PRDPlanning)
+		raceAgainst(200, func(i int) {
+			if err := m.SetPRDPriority(prd.ID, 1+i%2); err != nil {
+				t.Errorf("SetPRDPriority: %v", err)
+			}
+		}, func(int) { m.capacityPriorityOf(prd) })
+	})
+}

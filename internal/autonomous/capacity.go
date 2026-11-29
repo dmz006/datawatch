@@ -528,7 +528,9 @@ func (m *Manager) admitPreferring(ctx context.Context, prd *PRD, t *Task, backen
 // here (instead of trusting the persisted value) keeps the ledger in sync
 // with a live table change without re-writing the PRD record.
 func (m *Manager) capacityPriorityOf(prd *PRD) int {
-	p, _ := ResolvePriority(prd, m.PriorityByKind())
+	byKind := m.PriorityByKind()
+	var p int
+	m.readLocked(func() { p, _ = ResolvePriority(prd, byKind) })
 	return p
 }
 
@@ -974,11 +976,8 @@ func decomposePools(pools []string) []string {
 // PRD can also be gone; that is not a cancel (the waiter simply finishes and
 // the LLM call fails on the missing PRD, same as before capacity existed).
 func (m *Manager) plannerCancelled(prdID string) bool {
-	prd, ok := m.store.GetPRD(prdID)
-	if !ok {
-		return false
-	}
-	return prd.Status == PRDCancelled || prd.Status == PRDRejected
+	status, ok := m.prdStatusOf(prdID)
+	return ok && (status == PRDCancelled || status == PRDRejected)
 }
 
 // setPRDWaitReason persists why the planner is queued on the PRD and emits a
