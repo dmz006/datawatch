@@ -173,13 +173,32 @@ func (m *Manager) liveMember(view *PRD) (*Automation, *AutomationMember) {
 	return auto, mem
 }
 
+// canRelease reports whether auto can still start mem, the unstarted member on
+// its cursor: while active, from a pause by a resume, and while blocked only
+// when a resume is accepted for a budget stop or for the pending item that mem
+// was (see resumableStatuses).
+func canRelease(auto *Automation, mem *AutomationMember) bool {
+	if auto.Status != AutomationBlocked {
+		return auto.Status == AutomationActive || auto.Status == AutomationPaused
+	}
+	return budgetEpisodeOpen(auto) || mem.PendingItemID != ""
+}
+
+// automationBlocked reports whether view belongs to a blocked Automation.
+func (m *Manager) automationBlocked(view *PRD) bool {
+	auto := m.AutomationForPRD(view)
+	return auto != nil && auto.Status == AutomationBlocked
+}
+
 // noteApproveNotStarted records and alerts an approval that started nothing,
 // and says who starts the work now.
 func (m *Manager) noteApproveNotStarted(id, reason string) {
 	next := "nothing retries it: run the Automaton once this is cleared"
 	if view, ok := m.store.SnapshotPRD(id); ok {
-		if _, mem := m.liveMember(view); mem != nil && memberUnstarted(mem) {
+		if auto, mem := m.liveMember(view); mem != nil && memberUnstarted(mem) && canRelease(auto, mem) {
 			next = "the Automation starts it when it releases this member"
+		} else if m.automationBlocked(view) {
+			next = "the Automation is blocked and will not start it"
 		}
 	}
 	m.noteStartProblem(id, decisionApproveNotStarted, reason+"; the approval stands and "+next)
