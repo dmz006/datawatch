@@ -282,6 +282,11 @@ type ProtectedPathHold struct {
 
 // PRD is the operator-supplied feature description.
 type PRD struct {
+	// PlanRanAt is when an executor last ran the current plan. A new plan or
+	// a reset to draft sets the zero time (replaced, not run). Approve starts
+	// work only after a run; nil is a record saved before the field existed
+	// (see planRan).
+	PlanRanAt *time.Time `json:"plan_ran_at,omitempty"`
 	// Archive is the marker of an archived Automaton: its bulky parts (decision
 	// log, session history, raw judge text) live in the archive file the marker
 	// names. Nil on every live record. See prd_archive.go.

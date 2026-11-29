@@ -1162,6 +1162,12 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 		}
 	} else {
 		if err := a.M.Store().SavePRD(prd); err != nil {
+			// Nothing starts, so the record must not stay running.
+			a.M.Store().WithLock(func() {
+				if prd.Status == PRDRunning {
+					prd.Status = old
+				}
+			})
 			release()
 			return false, err
 		}
@@ -1181,6 +1187,11 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 		runCtx := withReviewWake(ctx, a.reviewWake.arm(id))
 		for {
 			if err := a.M.Run(runCtx, id, a.spawnFn, a.verify); err != nil {
+				// A cancelled context is a cancel or a shutdown, not a failure.
+				failed := ctx.Err() == nil
+				if failed {
+					log.Printf("[autonomous] %s: run stopped with an error: %v", id, err)
+				}
 				if p, ok := a.M.Store().GetPRD(id); ok {
 					// If cancelled by operator, leave status as cancelled.
 					// Otherwise revert to PRDApproved so they can retry.
@@ -1196,6 +1207,11 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 						}
 					})
 					if revert {
+						// Recorded before the status event, so whoever
+						// reacts to it sees why.
+						if failed {
+							a.M.noteStartProblem(id, decisionRunFailed, err.Error())
+						}
 						if a.M.Store().SavePRD(p) == nil {
 							a.M.emitPRDStatus(p, old, nil, nil)
 						}
@@ -1382,12 +1398,30 @@ func (a *API) ResetToDraft(id, actor string) (any, error) {
 // v5.24.0 — every mutating wrapper emits a PRD update so the PWA
 // can refresh the Autonomous tab over WS without operator action.
 
+// Approve records the approval and, when a run of the current plan really
+// happened and ended, starts the Automaton again (see startAfterApprove). It
+// replies with a copy taken before the start: the executor writes the stored
+// record while the caller encodes the reply. When a due start, or any start of
+// a live Automation member, does not happen the approval stands and the reply
+// carries the reason.
 func (a *API) Approve(id, actor, note string) (any, error) {
-	out, err := a.M.Approve(id, actor, note)
-	if err == nil {
-		a.M.EmitPRDUpdate(id)
+	out, err := a.M.approve(id, actor, note)
+	if err != nil {
+		return out, err
 	}
-	return out, err
+	a.M.EmitPRDUpdate(id)
+	snap, ok := a.M.Store().SnapshotPRD(id)
+	if !ok {
+		return nil, fmt.Errorf("prd %q not found", id)
+	}
+	if reason := a.startAfterApprove(id); reason != "" {
+		a.M.noteApproveNotStarted(id, reason)
+		a.M.EmitPRDUpdate(id)
+		if after, ok := a.M.Store().SnapshotPRD(id); ok {
+			snap = after
+		}
+	}
+	return snap, nil
 }
 func (a *API) Archive(id string) (any, error) {
 	out, err := a.M.ArchiveGuarded(id, "operator")
