@@ -90,7 +90,8 @@ func (m *Manager) SetRulesContextDigest(prd *PRD, injected bool, digestBytes int
 	if rec == nil {
 		rec = m.recordRulesContext(prd)
 	}
-	rec.MarkDigest(injected, digestBytes)
+	// rec is part of the stored record by now.
+	m.readLocked(func() { rec.MarkDigest(injected, digestBytes) })
 	_ = m.store.SavePRD(prd)
 	return rec
 }
@@ -136,19 +137,21 @@ func (m *Manager) recordRulesContext(prd *PRD) *RulesContextRecord {
 	// the same append-and-persist surface plan_review.go, file_drift.go
 	// and the other operator-visible warnings use — so the absence shows
 	// up in the PRD's event log even where the record itself is not read.
-	for i, name := range rec.Missing {
-		note := "rules/context file " + name + " is configured but was not found in the project directory"
-		if i < len(missingNotes) {
-			note = missingNotes[i]
+	m.readLocked(func() {
+		for i, name := range rec.Missing {
+			note := "rules/context file " + name + " is configured but was not found in the project directory"
+			if i < len(missingNotes) {
+				note = missingNotes[i]
+			}
+			prd.Decisions = append(prd.Decisions, Decision{
+				At:    rec.CapturedAt,
+				Kind:  "rules_context_missing",
+				Actor: "autonomous",
+				Note:  note,
+			})
 		}
-		prd.Decisions = append(prd.Decisions, Decision{
-			At:    rec.CapturedAt,
-			Kind:  "rules_context_missing",
-			Actor: "autonomous",
-			Note:  note,
-		})
-	}
-	prd.RulesContext = rec
+		prd.RulesContext = rec
+	})
 	if err := m.store.SavePRD(prd); err != nil {
 		// The record is still attached to the in-memory PRD and returns
 		// with it; the persist failure is logged rather than aborting

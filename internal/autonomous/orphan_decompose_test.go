@@ -37,7 +37,7 @@ func TestBootResume_PlanningPRDKillsItsOrphanDecomposeSession(t *testing.T) {
 		t.Fatalf("want all 3 orphan decompose sessions killed, got %v", killed)
 	}
 	for _, id := range []string{prd.ID, other.ID} {
-		p, _ := m.Store().GetPRD(id)
+		p, _ := m.Store().SnapshotPRD(id)
 		if p.Status != PRDPlanning {
 			t.Fatalf("prd %s should stay in planning, got %s", id, p.Status)
 		}
@@ -140,7 +140,8 @@ func TestBootResume_PlanningPRDContrastStillResetsToDraft(t *testing.T) {
 	if decomposeCalls != 0 {
 		t.Fatalf("decompose invoked %d times on boot-resume, want 0", decomposeCalls)
 	}
-	got, _ := m.Store().GetPRD(prd.ID)
+	// The restarted planner writes the stored record from its own goroutine.
+	got, _ := m.Store().SnapshotPRD(prd.ID)
 	if got.Status != PRDPlanning {
 		t.Fatalf("status = %s, want %s", got.Status, PRDPlanning)
 	}

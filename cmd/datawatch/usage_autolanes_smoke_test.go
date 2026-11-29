@@ -231,8 +231,8 @@ func TestAutoLanesSmokeOffNeverOverridesOperator(t *testing.T) {
 		if r.logs.Len() != 0 {
 			t.Errorf("off: log has %d entries, want none", r.logs.Len())
 		}
-		if counting.calls != 0 {
-			t.Errorf("off: advice asked %d times, want 0", counting.calls)
+		if n := counting.calls.Load(); n != 0 {
+			t.Errorf("off: advice asked %d times, want 0", n)
 		}
 	}
 }

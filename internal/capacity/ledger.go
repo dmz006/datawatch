@@ -1897,8 +1897,8 @@ func (l *Ledger) Held(holder string) bool {
 // without racing the ledger's internals.
 func (l *Ledger) LeaseOf(holder string) *Lease {
 	l.mu.Lock()
+	defer l.mu.Unlock()
 	ls := l.leases[holder]
-	l.mu.Unlock()
 	if ls == nil {
 		return nil
 	}
