@@ -21,6 +21,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -141,12 +142,23 @@ def near_miss(f, base, head_text, base_text):
 def run(cmd, cwd=None, env=None, timeout=900, ok=(0,), what=None):
     what = what or os.path.basename(cmd[0])
     try:
-        proc = subprocess.run(cmd, cwd=cwd, env=env, timeout=timeout,
-                              capture_output=True, text=True, errors="replace")
+        child = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 text=True, errors="replace", start_new_session=True)
     except FileNotFoundError:
         raise CannotRun("%s is not installed" % what)
-    except subprocess.TimeoutExpired:
-        raise CannotRun("%s did not finish within %ds" % (what, timeout))
+    try:
+        out, err = child.communicate(timeout=timeout)
+    except BaseException as stop:
+        # Kill the whole group: a tool's own children must not outlive the run.
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        child.communicate()
+        if isinstance(stop, subprocess.TimeoutExpired):
+            raise CannotRun("%s did not finish within %ds" % (what, timeout))
+        raise
+    proc = subprocess.CompletedProcess(cmd, child.returncode, out, err)
     if ok is not None and proc.returncode not in ok:
         tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-15:])
         raise CannotRun("%s exit %d:\n%s" % (what, proc.returncode, tail))
@@ -624,6 +636,8 @@ def main(argv=None):
     parser.add_argument("--base", default="", help="compare with the merge base of this and HEAD (default: main)")
     parser.add_argument("--checks", default="", help="comma list, a subset of the mode's checks")
     args = parser.parse_args(argv)
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda n, _frame: sys.exit(128 + n))  # runs the clean-up
     available = FEATURE_CHECKS if args.mode == "feature" else TASK_CHECKS
     wanted = [c for c in re.split(r"[ ,]+", args.checks) if c] or list(available)
     if set(wanted) - set(available):
