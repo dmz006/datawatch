@@ -1401,10 +1401,11 @@ func (a *API) ResetToDraft(id, actor string) (any, error) {
 // Approve records the approval and, when a run of the current plan really
 // happened and ended, starts the Automaton again (see startAfterApprove). It
 // replies with a copy taken before the start: the executor writes the stored
-// record while the caller encodes the reply. When the start does not happen
-// the approval stands and the reply carries the reason.
+// record while the caller encodes the reply. When a due start, or any start of
+// a live Automation member, does not happen the approval stands and the reply
+// carries the reason.
 func (a *API) Approve(id, actor, note string) (any, error) {
-	out, err := a.M.Approve(id, actor, note)
+	out, err := a.M.approve(id, actor, note)
 	if err != nil {
 		return out, err
 	}
@@ -1414,7 +1415,7 @@ func (a *API) Approve(id, actor, note string) (any, error) {
 		return nil, fmt.Errorf("prd %q not found", id)
 	}
 	if reason := a.startAfterApprove(id); reason != "" {
-		a.M.noteStartProblem(id, decisionApproveNotStarted, reason+"; the approval stands and nothing retries it: run the Automaton once this is cleared")
+		a.M.noteApproveNotStarted(id, reason)
 		a.M.EmitPRDUpdate(id)
 		if after, ok := a.M.Store().SnapshotPRD(id); ok {
 			snap = after

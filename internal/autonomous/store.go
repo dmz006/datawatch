@@ -620,7 +620,7 @@ func (s *Store) setStoriesIf(prdID string, stories []Story, allowed func() bool)
 		}
 	}
 	prd.Story = stories
-	prd.PlanRanAt = nil // a new plan has not run
+	prd.PlanRanAt = planNotRun() // a new plan has not run
 	prd.UpdatedAt = time.Now()
 	return s.persistPRD(prdID)
 }

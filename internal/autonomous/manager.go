@@ -4532,6 +4532,22 @@ func (m *Manager) refuseHeld(prd *PRD) error {
 // Approve transitions a PRD from needs_review → approved so the loop /
 // Manager.Run is allowed to start workers. BL191 Q1.
 func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
+	prd, err := m.approve(prdID, actor, note)
+	if err == nil {
+		// This call starts nothing, which must not leave a live Automation
+		// member waiting in silence.
+		if view, ok := m.store.SnapshotPRD(prdID); ok {
+			if _, mem := m.liveMember(view); mem != nil {
+				m.noteApproveNotStarted(prdID, "this approval (such as a held-question answer) only records the approval")
+			}
+		}
+	}
+	return prd, err
+}
+
+// approve is Approve without the not-started record, for API.Approve, which
+// tries the start itself.
+func (m *Manager) approve(prdID, actor, note string) (*PRD, error) {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return nil, fmt.Errorf("prd %q not found", prdID)
@@ -4724,7 +4740,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 		prd.Status = PRDDraft
 		m.endPlanRun(id)
 		prd.Story = nil
-		prd.PlanRanAt = nil
+		prd.PlanRanAt = planNotRun()
 		prd.ApprovedBy = ""
 		prd.ApprovedAt = nil
 		prd.RejectionReason = ""

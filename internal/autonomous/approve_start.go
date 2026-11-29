@@ -18,11 +18,18 @@ const (
 
 // startAfterApprove starts the just-approved Automaton id when an executor
 // ran its current plan before. Work that never ran waits for Run. It returns
-// why a start that was due did not happen, and "" when it started, when a
-// live executor was woken to do it, or when none was due.
+// why a start did not happen, and "" when it started, when a live executor was
+// woken to do it, or when none was due. A live Automation member is always
+// due: its Automation waits for it.
 func (a *API) startAfterApprove(id string) string {
 	view, ok := a.M.Store().SnapshotPRD(id)
-	if !ok || !planRan(view) {
+	if !ok {
+		return ""
+	}
+	if !planRan(view) {
+		if _, mem := a.M.liveMember(view); mem != nil {
+			return "the current plan has not run"
+		}
 		return ""
 	}
 	if a.spawnFn == nil || a.verify == nil {
@@ -56,13 +63,18 @@ func (a *API) startAfterApprove(id string) string {
 	return ""
 }
 
+// planNotRun is the PlanRanAt of a plan that was replaced or reset and has not
+// run since. It is the zero time, not nil: nil is a record saved before the
+// field existed.
+func planNotRun() *time.Time { return &time.Time{} }
+
 // planRan reports whether an executor ran the current plan of p, from what a
 // run recorded; task statuses prove nothing (a task can be cancelled before
-// any run). A record saved before PlanRanAt existed is read from its
+// any run). A record saved before PlanRanAt existed (nil) is read from its
 // decisions: a "run" newer than the last new plan or reset.
 func planRan(p *PRD) bool {
 	if p.PlanRanAt != nil {
-		return true
+		return !p.PlanRanAt.IsZero()
 	}
 	for i := len(p.Decisions) - 1; i >= 0; i-- {
 		switch p.Decisions[i].Kind {
@@ -145,6 +157,32 @@ func (m *Manager) startPreflight(id string) error {
 		return fmt.Errorf("prd %q worktree setup: %w", id, err)
 	}
 	return nil
+}
+
+// liveMember returns the Automation of p and p's member entry when the
+// Automation's cursor is on it, and nils otherwise. view is a snapshot.
+func (m *Manager) liveMember(view *PRD) (*Automation, *AutomationMember) {
+	auto := m.AutomationForPRD(view)
+	if auto == nil || auto.Status == AutomationCompleted || auto.Status == AutomationCancelled {
+		return nil, nil
+	}
+	mem := memberByPRD(auto, view.ID)
+	if mem == nil || !isLiveCursor(auto, mem.ID) {
+		return nil, nil
+	}
+	return auto, mem
+}
+
+// noteApproveNotStarted records and alerts an approval that started nothing,
+// and says who starts the work now.
+func (m *Manager) noteApproveNotStarted(id, reason string) {
+	next := "nothing retries it: run the Automaton once this is cleared"
+	if view, ok := m.store.SnapshotPRD(id); ok {
+		if _, mem := m.liveMember(view); mem != nil && memberUnstarted(mem) {
+			next = "the Automation starts it when it releases this member"
+		}
+	}
+	m.noteStartProblem(id, decisionApproveNotStarted, reason+"; the approval stands and "+next)
 }
 
 // approvedSince reports whether the Automaton was approved after since and no
