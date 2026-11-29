@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.53 (2026-11-28).** Ollama sessions are chat only, and the web app shows offline and disabled-question states correctly. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.54 (2026-11-28).** A restart now carries finished planning rounds and unfinished checks on instead of redoing or skipping them; the notes list what a restart still loses. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 
