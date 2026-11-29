@@ -132,8 +132,9 @@ func burnGuardRig(t *testing.T, cfg *config.BurnGuardConfig) (*BurnGuard, *fakeA
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// 40M cache-write tokens (about 15 points) in the last hour, shortly before now.
-	line := fmt.Sprintf(`{"type":"assistant","timestamp":"%s","requestId":"r1","message":{"id":"m1","usage":{"cache_creation_input_tokens":40000000,"cache_read_input_tokens":0}}}`+"\n",
+	// 100M cache-write tokens (about 37 points) in the last hour, shortly before now. With
+	// the 60% reading that is 97 points in 155 hours: a week average of 105% at the reset.
+	line := fmt.Sprintf(`{"type":"assistant","timestamp":"%s","requestId":"r1","message":{"id":"m1","usage":{"cache_creation_input_tokens":100000000,"cache_read_input_tokens":0}}}`+"\n",
 		now.Add(-5*time.Minute).Format(time.RFC3339))
 	if err := os.WriteFile(filepath.Join(proj, "s.jsonl"), []byte(line), 0o644); err != nil {
 		t.Fatal(err)
@@ -225,9 +226,9 @@ func TestBurnGuardRenewsHoldWhileAppliedAndClearsOnStepBack(t *testing.T) {
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// 40M cache-write tokens (about 15 points) in the last hour, shortly before now —
-	// well over the pace line, like the shared rig.
-	line := fmt.Sprintf(`{"type":"assistant","timestamp":"%s","requestId":"r1","message":{"id":"m1","usage":{"cache_creation_input_tokens":40000000,"cache_read_input_tokens":0}}}`+"\n",
+	// 100M cache-write tokens (about 37 points) in the last hour, shortly before now —
+	// a week average over the target, like the shared rig.
+	line := fmt.Sprintf(`{"type":"assistant","timestamp":"%s","requestId":"r1","message":{"id":"m1","usage":{"cache_creation_input_tokens":100000000,"cache_read_input_tokens":0}}}`+"\n",
 		fixedNow.Add(-5*time.Minute).Format(time.RFC3339))
 	if err := os.WriteFile(filepath.Join(proj, "s.jsonl"), []byte(line), 0o644); err != nil {
 		t.Fatal(err)
@@ -292,9 +293,10 @@ func TestBurnGuardRenewsHoldWhileAppliedAndClearsOnStepBack(t *testing.T) {
 		t.Fatal("the hold is not in force after the renewal ticks")
 	}
 
-	// Step back: burn has quieted (the transcript line is now outside the 3h rate window)
-	// and the readings have dropped under the pace line, so the release clears the flag.
-	line = fmt.Sprintf(`{"type":"assistant","timestamp":"%s","requestId":"r1","message":{"id":"m1","usage":{"cache_creation_input_tokens":40000000,"cache_read_input_tokens":0}}}`+"\n",
+	// Step back: the burn has quieted (the transcript line is now before the readings) and
+	// the readings have dropped, so the week average is under the target and the release
+	// clears the flag.
+	line = fmt.Sprintf(`{"type":"assistant","timestamp":"%s","requestId":"r1","message":{"id":"m1","usage":{"cache_creation_input_tokens":100000000,"cache_read_input_tokens":0}}}`+"\n",
 		fixedNow.Add(-40*time.Hour).Format(time.RFC3339))
 	if err := os.WriteFile(filepath.Join(proj, "s.jsonl"), []byte(line), 0o644); err != nil {
 		t.Fatal(err)

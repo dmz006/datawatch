@@ -240,8 +240,8 @@ func TestBurnGuardMeteredEntryProjectsFromSpendAtItsModelRate(t *testing.T) {
 		{LLM: entryMetered2, UsageSource: "readings", Plan: "metered", PeriodTarget: 200, Model: "dear", Ladder: hold},
 	}
 	readings := []usagecalc.Reading{
-		spendReading(entryMetered, 50*time.Hour, 100), spendReading(entryMetered, 2*time.Hour, 120),
-		spendReading(entryMetered2, 50*time.Hour, 100), spendReading(entryMetered2, 2*time.Hour, 120),
+		spendReading(entryMetered, 50*time.Hour, 140), spendReading(entryMetered, 2*time.Hour, 160),
+		spendReading(entryMetered2, 50*time.Hour, 140), spendReading(entryMetered2, 2*time.Hour, 160),
 	}
 	rates := map[string]burnguard.ModelRate{
 		entryMetered + "/cheap": {OutPerK: 0.001}, // 1M output tokens = $1
@@ -256,13 +256,14 @@ func TestBurnGuardMeteredEntryProjectsFromSpendAtItsModelRate(t *testing.T) {
 	if cheap == nil || dear == nil || cheap.Needs != "" || dear.Needs != "" {
 		t.Fatalf("projections: %+v / %+v", cheap, dear)
 	}
-	if cheap.PercentAtReading != 120 || cheap.Ceiling != 200 {
-		t.Fatalf("metered base/ceiling = %v/%v, want the $120 spend and the $200 target", cheap.PercentAtReading, cheap.Ceiling)
+	if cheap.PercentAtReading != 160 || cheap.Ceiling != 200 {
+		t.Fatalf("metered base/ceiling = %v/%v, want the $160 spend and the $200 target", cheap.PercentAtReading, cheap.Ceiling)
 	}
 	if math.Abs(cheap.PointsSinceReading-1) > 1e-9 || math.Abs(dear.PointsSinceReading-20) > 1e-9 {
 		t.Fatalf("tokens since the reading priced at %v and %v dollars, want 1 and 20 (each model's own rate)", cheap.PointsSinceReading, dear.PointsSinceReading)
 	}
-	// 13 hours to the reset: cheap burns $1/3h, dear $20/3h.
+	// 13 hours to the reset, 155 since the last one. The week average takes cheap's $161 to
+	// $175 and dear's $180 to $195; the target is $190 and a step needs more than $192.
 	if cheap.Over || adm.held[entryMetered] {
 		t.Fatalf("cheap entry projected %v against %v and held=%v", cheap.Projected, cheap.Target, adm.held[entryMetered])
 	}
