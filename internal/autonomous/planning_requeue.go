@@ -78,10 +78,26 @@ func plannerHolder(prdID string) string { return "plan:" + prdID }
 // plannerPairFor mirrors the per-PRD resolution Decompose /
 // DecomposeStreaming perform: the PRD's decomposition_profile (falling back
 // to the effective planning backend) plus the same model fallback chain.
+//
+// prd is usually the stored record, and SetPRDLLM writes these fields under
+// the store lock while a queued planner reads them at grant time, so they are
+// copied under that lock. The caller must not hold it.
 func (m *Manager) plannerPairFor(prd *PRD) (backend, model string) {
 	m.mu.Lock()
 	cfg := m.cfg
 	m.mu.Unlock()
+	var view PRD
+	m.readLocked(func() {
+		view = PRD{
+			ID:                   prd.ID,
+			AutomationID:         prd.AutomationID,
+			Backend:              prd.Backend,
+			Model:                prd.Model,
+			DecompositionProfile: prd.DecompositionProfile,
+			DecompositionModel:   prd.DecompositionModel,
+		}
+	})
+	prd = &view
 	planBackend, planGlobalModel := effectivePlanning(m.AutomationForPRD(prd), cfg)
 	backend = prd.DecompositionProfile
 	if backend == "" {
@@ -241,8 +257,9 @@ func (m *Manager) requeuePlanningRun(prdID, actor, oldBackend, oldModel string) 
 	// immediately (no further ledger poll).
 	m.mu.Lock()
 	keysFn, choicesFn := m.capacityKeys, m.capacityChoices
-	priority := prd.Priority
 	m.mu.Unlock()
+	var priority int
+	m.readLocked(func() { priority = prd.Priority })
 	var (
 		pools   = res.NewPools
 		node    string
@@ -328,19 +345,30 @@ func (m *Manager) RestartPlanning(prdID string) *PlanningRequeueResult {
 }
 
 // notePlanningRequeue records the requeue decision on the PRD (audit) and
-// emits its update so the surfaces pick it up.
+// emits its update so the surfaces pick it up. The decompose goroutine writes
+// and encodes the stored record while a requeue runs on an API goroutine, so
+// the decision is appended inside the store lock.
 func (m *Manager) notePlanningRequeue(prdID, actor string, res *PlanningRequeueResult) {
-	prd, ok := m.store.GetPRD(prdID)
-	if !ok {
-		return
-	}
-	prd.Decisions = append(prd.Decisions, Decision{
+	dec := Decision{
 		At: time.Now(), Kind: "planning_requeue", Actor: actor,
 		Note: fmt.Sprintf("outcome=%s old=%s/%s pools=%s new=%s/%s pools=%s reason=%s",
 			res.Outcome, res.OldBackend, res.OldModel, strings.Join(res.OldPools, ","),
 			res.NewBackend, res.NewModel, strings.Join(res.NewPools, ","), res.Reason),
+	}
+	var (
+		prd    *PRD
+		status PRDStatus
+	)
+	saved, err := m.store.MutatePRDErr(prdID, func(p *PRD) bool {
+		// The fields SavePRD would have set on this write.
+		p.Decisions = trimDecisions(append(p.Decisions, dec))
+		p.Rev++
+		clearStaleBlockedReason(p)
+		p.NotifyEventsEffective = nil
+		prd, status = p, p.Status
+		return true
 	})
-	if m.store.SavePRD(prd) == nil {
-		m.emitPRDStatus(prd, prd.Status, nil, nil)
+	if saved && err == nil {
+		m.emitPRDStatus(prd, status, nil, nil)
 	}
 }

@@ -1,0 +1,118 @@
+package autonomous
+
+import (
+	"context"
+	"sync"
+	"testing"
+)
+
+// These tests only mean something under -race: each runs one real operation
+// while another goroutine writes the same stored record under the store lock,
+// which is how the executor, a plan review and an operator verb meet.
+
+// raceAgainst runs op rounds times while write keeps changing the record.
+func raceAgainst(rounds int, write, op func(i int)) {
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+				write(i)
+			}
+		}
+	}()
+	for i := 0; i < rounds; i++ {
+		op(i)
+	}
+	close(stop)
+	wg.Wait()
+}
+
+func raceFixture(t *testing.T, status PRDStatus) (*Manager, *PRD) {
+	t.Helper()
+	m, _ := pairPlanFixture(t)
+	prd := newPRDWithTasks(t, m, 1)
+	m.store.WithLock(func() { prd.Status = status })
+	return m, prd
+}
+
+func TestOperatorVerbsReadRecordUnderLock(t *testing.T) {
+	flip := func(m *Manager, id string) func(int) {
+		return func(i int) {
+			m.store.MutatePRD(id, func(p *PRD) bool {
+				p.Status = []PRDStatus{PRDCompleted, PRDFailed}[i%2]
+				return true
+			})
+		}
+	}
+	t.Run("pause", func(t *testing.T) {
+		m, prd := raceFixture(t, PRDCompleted)
+		raceAgainst(100, flip(m, prd.ID), func(int) {
+			if _, err := m.Pause(prd.ID, "test"); err == nil {
+				t.Error("Pause accepted a finished Automaton")
+			}
+		})
+	})
+	t.Run("resume", func(t *testing.T) {
+		m, prd := raceFixture(t, PRDCompleted)
+		raceAgainst(100, flip(m, prd.ID), func(int) {
+			if _, err := m.Resume(prd.ID, "test"); err == nil {
+				t.Error("Resume accepted a finished Automaton")
+			}
+		})
+	})
+	t.Run("run", func(t *testing.T) {
+		m, prd := raceFixture(t, PRDCompleted)
+		raceAgainst(100, flip(m, prd.ID), func(int) {
+			if err := m.Run(context.Background(), prd.ID, nil, nil); err == nil {
+				t.Error("Run accepted a finished Automaton")
+			}
+		})
+	})
+	t.Run("approve", func(t *testing.T) {
+		m, prd := raceFixture(t, PRDNeedsReview)
+		pending := func(int) {
+			m.store.MutatePRD(prd.ID, func(p *PRD) bool {
+				p.PlanReview = &PlanReviewVerdict{Pending: true, Mode: PlanReviewModeBlock, Summary: planReviewPendingSummary}
+				p.Status = PRDCompleted
+				return true
+			})
+		}
+		pending(0)
+		raceAgainst(100, pending, func(int) {
+			if _, err := m.Approve(prd.ID, "test", ""); err == nil {
+				t.Error("Approve accepted a finished Automaton")
+			}
+		})
+	})
+}
+
+// The rules/context record is attached to the stored Automaton and then
+// filled in, while a status read copies the whole record.
+func TestRulesContextRecordWritesUnderLock(t *testing.T) {
+	m, prd := raceFixture(t, PRDPlanning)
+	m.store.WithLock(func() { prd.RulesContext = nil })
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			if _, ok := m.store.SnapshotPRD(prd.ID); !ok {
+				t.Error("prd missing")
+				return
+			}
+		}
+	}()
+	for i := 0; i < 100; i++ {
+		if i%2 == 0 {
+			m.recordRulesContext(prd)
+		}
+		m.SetRulesContextDigest(prd, true, i)
+	}
+	wg.Wait()
+}

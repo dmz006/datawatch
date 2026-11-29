@@ -495,8 +495,32 @@ func (m *Manager) readLocked(f func()) {
 	m.store.WithLock(f)
 }
 
+// lockedStatus is prd's status read under the store lock. The executor and
+// the operator verbs write a stored record's status under that lock. The
+// caller must not hold it.
+func (m *Manager) lockedStatus(prd *PRD) (status PRDStatus) {
+	m.readLocked(func() { status = prd.Status })
+	return status
+}
+
+// lastDecisionLocked returns a copy of the most recent Decision of kind on
+// prd, or nil, read under the store lock: SavePRD rewrites a stored record's
+// Decisions under that lock. Used to attach the Decision a write site just
+// appended. The caller must not hold the store lock.
+func (m *Manager) lastDecisionLocked(prd *PRD, kind string) *Decision {
+	var found *Decision
+	m.readLocked(func() {
+		if d := lastDecision(prd, kind); d != nil {
+			c := *d
+			found = &c
+		}
+	})
+	return found
+}
+
 // lastDecision returns a pointer to the most recent Decision of kind on
-// prd, or nil. Used to attach the Decision a write site just appended.
+// prd, or nil. For a record that is stored, the caller holds the store lock;
+// otherwise use lastDecisionLocked.
 func lastDecision(prd *PRD, kind string) *Decision {
 	if prd == nil {
 		return nil
