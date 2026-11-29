@@ -132,3 +132,54 @@ func TestTitleKindSurvivesReload(t *testing.T) {
 		t.Errorf("typed title after reload and re-plan = %q, want kept", got)
 	}
 }
+
+// A title resent unchanged with a spec-only edit (the web Save sends both
+// every time) must not mark a planned title as typed: a later re-plan may
+// still rename it.
+func TestResentPlannedTitleStaysReplannable(t *testing.T) {
+	m, _, id := newPlanningTitleManager(t)
+	replan(t, m, id, "Planner A")
+	if _, err := m.EditPRDFields(id, "Planner A", "reworded spec", "operator"); err != nil {
+		t.Fatalf("EditPRDFields: %v", err)
+	}
+	replan(t, m, id, "Planner B")
+	if got := storedTitle(t, m, id); got != "Planner B" {
+		t.Errorf("title after resent-title edit and re-plan = %q, want planner name Planner B", got)
+	}
+}
+
+// A title made only of spaces after a typed title must not stay typed: the
+// Automaton is untitled again and planning can name it.
+func TestBlankTitleAfterTypedLetsPlanningName(t *testing.T) {
+	m, _, id := newPlanningTitleManager(t)
+	if _, err := m.EditPRDFields(id, "Operator typed name", "", "operator"); err != nil {
+		t.Fatalf("EditPRDFields typed: %v", err)
+	}
+	if _, err := m.EditPRDFields(id, "   ", "", "operator"); err != nil {
+		t.Fatalf("EditPRDFields blank: %v", err)
+	}
+	replan(t, m, id, "Planner name")
+	if got := storedTitle(t, m, id); got != "Planner name" {
+		t.Errorf("title after blank edit and re-plan = %q, want planner name", got)
+	}
+}
+
+// A title datawatch writes itself (defect batch) is not marked typed, and a
+// typed mark it replaces is cleared, so planning can name it.
+func TestDatawatchTitleIsNotTyped(t *testing.T) {
+	m, _, id := newPlanningTitleManager(t)
+	if _, err := m.EditPRDFields(id, "Operator typed name", "", "operator"); err != nil {
+		t.Fatalf("EditPRDFields: %v", err)
+	}
+	if _, err := m.Store().UpdatePRDFieldsDatawatch(id, "Defect batch title", ""); err != nil {
+		t.Fatalf("UpdatePRDFieldsDatawatch: %v", err)
+	}
+	prd, _ := m.Store().GetPRD(id)
+	if prd.TitleKind == TitleKindTyped {
+		t.Fatalf("title kind after datawatch write = typed, want not typed")
+	}
+	replan(t, m, id, "Planner name")
+	if got := storedTitle(t, m, id); got != "Planner name" {
+		t.Errorf("title after datawatch write and re-plan = %q, want planner name", got)
+	}
+}

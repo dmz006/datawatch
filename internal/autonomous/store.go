@@ -233,15 +233,24 @@ func (s *Store) DeletePRD(id string) error {
 // updated PRD. Refuses to edit a PRD that's currently `running` to
 // avoid racing the executor walk.
 func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
+	p, _, err := s.updatePRDFields(id, title, spec)
+	return p, err
+}
+
+// updatePRDFields is UpdatePRDFields that also returns the title the record
+// held before the update, so the caller can tell a changed title from a
+// resent one.
+func (s *Store) updatePRDFields(id, title, spec string) (*PRD, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
 	if !ok {
-		return nil, fmt.Errorf("prd %q not found", id)
+		return nil, "", fmt.Errorf("prd %q not found", id)
 	}
 	if p.Status == PRDRunning {
-		return nil, fmt.Errorf("prd %q is running; cancel first", id)
+		return nil, "", fmt.Errorf("prd %q is running; cancel first", id)
 	}
+	before := p.Title
 	if title != "" {
 		p.Title = title
 	}
@@ -250,7 +259,29 @@ func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
 	}
 	p.UpdatedAt = time.Now()
 	if err := s.persistPRD(id); err != nil {
+		return nil, "", err
+	}
+	return p, before, nil
+}
+
+// UpdatePRDFieldsDatawatch is UpdatePRDFields for a title datawatch itself
+// writes (a defect batch or a tiny-fix Automaton), not one a person typed. A
+// non-blank title it writes is never marked typed, and a typed mark the record
+// held is cleared, so planning can name the Automaton again.
+func (s *Store) UpdatePRDFieldsDatawatch(id, title, spec string) (*PRD, error) {
+	p, err := s.UpdatePRDFields(id, title, spec)
+	if err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(title) != "" {
+		s.WithLock(func() {
+			if p.TitleKind == TitleKindTyped {
+				p.TitleKind = ""
+			}
+		})
+		if err := s.SavePRD(p); err != nil {
+			return nil, err
+		}
 	}
 	return p, nil
 }

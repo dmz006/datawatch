@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- A title typed when creating or editing an Automaton is saved, and planning keeps it. A title that is not text is now refused.
+
 ## v9.187.53 — Ollama chat only, clearer offline and disabled screens
 
 - Ollama sessions are chat only. The unused terminal and log views and the `ollama.output_mode` setting are removed, and Ollama model entries set to terminal or log are refused.

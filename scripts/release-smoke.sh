@@ -2486,11 +2486,11 @@ else
   ok "automata[lifecycle]: PRD created ($PRD_SID)"
   # Read it back — verify the round-trip preserves shape.
   GET_BODY=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$PRD_SID" 2>/dev/null)
-  GET_NAME=$(echo "$GET_BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("title",""))' 2>/dev/null || echo "")
-  if [[ "$GET_NAME" == "smoke-automata-lifecycle" ]]; then
-    ok "automata[lifecycle]: GET round-trip name preserved"
+  GET_TITLE=$(echo "$GET_BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("title",""))' 2>/dev/null || echo "")
+  if [[ "$GET_TITLE" == "smoke-automata-lifecycle" ]]; then
+    ok "automata[lifecycle]: GET round-trip title preserved"
   else
-    ko "automata[lifecycle]: GET name=$GET_NAME (want smoke-automata-lifecycle)"
+    ko "automata[lifecycle]: GET title=$GET_TITLE (want smoke-automata-lifecycle)"
   fi
   # List + ensure ours is in the list.
   LIST_PRESENT=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds" 2>/dev/null | python3 -c "

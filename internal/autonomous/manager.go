@@ -4685,7 +4685,7 @@ func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
 			return nil, err
 		}
 	}
-	prd, err := m.store.UpdatePRDFields(id, title, spec)
+	prd, before, err := m.store.updatePRDFields(id, title, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -4693,7 +4693,15 @@ func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
 		actor = "operator"
 	}
 	m.store.WithLock(func() {
-		if strings.TrimSpace(title) != "" {
+		// A title resent unchanged (the web Save sends title and spec every
+		// time) keeps the kind it had. A changed title is typed. A blank one
+		// clears a typed mark, so planning can name the Automaton again.
+		switch trimmed := strings.TrimSpace(title); {
+		case trimmed == "":
+			if title != "" && prd.TitleKind == TitleKindTyped {
+				prd.TitleKind = ""
+			}
+		case trimmed != strings.TrimSpace(before):
 			prd.TitleKind = TitleKindTyped
 		}
 		prd.Decisions = append(prd.Decisions, Decision{
