@@ -6,6 +6,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+## v9.187.56 — Pause and block fixes; messages reach Claude
+
+### Fixed
+- Pausing a running Automaton now stops it when tasks run one at a time, and Resume during the wind-down no longer leaves it running with nothing working on it.
+- A task the pre-start verifier check blocks now stays blocked and blocks its Automaton, instead of showing as failed while later work carried on.
+- With child approval required, a completed child Automaton now lets its waiting parent finish, and rerunning the parent task reuses the child.
+- Re-judge now refuses a block the completion review did not make, and a passing re-judge of a blocked or held Automaton still runs the later completion checks.
+- A pause or hold that lands as a run starts, between task launches or during a story review is now kept, and so is a cancel that lands as a run starts.
+- With several child Automata paused, resuming one no longer opens a second child for the others.
+- Re-judge also refuses a story review's block, no longer writes over a hold, cancel or new block that lands while it runs, and records a pass once.
+- Messages sent to a Claude Code session through the datawatch channel could stay buffered inside the channel bridge and never reach Claude, while the send reported success. The bridge now answers the connection handshake that Claude Code uses, so a session's own bridge delivers them, and a copy of another session's bridge no longer announces itself for that session. The bridge's internal send answer now says "sent" or "buffered". That answer is the bridge's own only: datawatch's reply to the caller is unchanged, and "sent" means the message was handed to the bridge's connection, not that Claude received it. Tested with the bridge binary and a test client; not yet checked live with Claude Code.
+- The "revisions requested" and "task queued" notices no longer say that datawatch will plan the work again or queue it by itself.
+- Updates from a connected datawatch computer saying work is held, needs review or waits for a decision are now accepted instead of refused.
+
+### Changed
+- In an Automation, a task blocked by the pre-start verifier check now follows the on-blocked path, not the on-failed path.
+
 ## v9.187.55 — Messages reach Claude sessions; titles save in one step
 
 ### Fixed

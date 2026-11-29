@@ -87,6 +87,9 @@ func (a *API) SetExecutors(spawn SpawnFn, verify VerifyFn) {
 	a.spawnFn = spawn
 	a.verify = verify
 	a.M.SetStuckRunningHooks(a.refireRollup, a.executorLive)
+	// A child Automaton the operator approved and ran itself reopens the
+	// parent task that waits on it.
+	a.M.Subscribe(LifecycleFilter{Level: LevelPRD, Kinds: []string{PRDStatusKind(PRDCompleted)}}, a.onChildCompleted)
 	// The scan-fix loop's run step needs the same executor pair (scan_fix_loop.go).
 	a.M.SetFixLoopRun(func(ctx context.Context, prdID string) error {
 		return a.M.Run(ctx, prdID, a.spawnFn, a.verify)
@@ -96,6 +99,27 @@ func (a *API) SetExecutors(spawn SpawnFn, verify VerifyFn) {
 		defer a.execWG.Done()
 		a.resumeRunningPRDs()
 	}()
+}
+
+// onChildCompleted relaunches the parent waiting on a completed child
+// Automaton. A live executor is woken and no second one is started.
+func (a *API) onChildCompleted(ev LifecycleEvent) {
+	if ev.ParentPRDID == "" {
+		return
+	}
+	parentID := a.M.releaseWaitingParent(ev.PRDID)
+	if parentID == "" {
+		return
+	}
+	a.M.EmitPRDUpdate(parentID)
+	a.runMu.Lock()
+	if _, live := a.runCancels[parentID]; live {
+		a.reviewWake.signal(parentID)
+	}
+	a.runMu.Unlock()
+	if err := a.Run(parentID); err != nil {
+		log.Printf("[autonomous] prd=%s run after child %s completed: %v", parentID, ev.PRDID, err)
+	}
 }
 
 // refireRollup re-launches the executor for a running PRD whose tasks are all
@@ -1164,7 +1188,7 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 					a.M.Store().WithLock(func() {
 						// A closed record keeps its status: reverting it to
 						// approved would reopen it.
-						if closedRecordReason(p) == "" && !judgeTimeoutHoldReplayable(p) {
+						if p.Status != PRDPaused && p.Status != PRDHeld && closedRecordReason(p) == "" && !judgeTimeoutHoldReplayable(p) {
 							revert = true
 							old = p.Status
 							p.Status = PRDApproved
@@ -1211,12 +1235,19 @@ func (a *API) Pause(id, actor string) (any, error) {
 // then relaunches the executor exactly as a.Run already does — reusing
 // its runCancels idempotency/goroutine-launch logic unchanged, since
 // Resume leaves the PRD in PRDRunning, which Run's own gate accepts.
+// An executor still draining from the pause keeps the run slot, so it is
+// woken first (as ResolveTaskReview does) and walks again before it exits.
 func (a *API) Resume(id, actor string) (any, error) {
 	updated, err := a.M.Resume(id, actor)
 	if err != nil {
 		return nil, err
 	}
 	a.M.EmitPRDUpdate(id)
+	a.runMu.Lock()
+	if _, live := a.runCancels[id]; live {
+		a.reviewWake.signal(id)
+	}
+	a.runMu.Unlock()
 	if err := a.Run(id); err != nil {
 		return nil, err
 	}

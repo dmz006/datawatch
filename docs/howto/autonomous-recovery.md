@@ -236,7 +236,9 @@ head. The **rejudge** action asks for that same completion
 guardrail to run again — as a fresh judgment — without resetting or retrying
 any task:
 
-- The Automaton must be `blocked`, or `needs_review` held by a judge timeout
+- The Automaton must be `blocked` by the completion review itself (a block
+  made by anything else, such as uncommitted files or CI watch, is refused),
+  or `needs_review` held by a judge timeout
   (`judge_timeout_hold`) — that one replays on the same head with no new
   commit, and `prd-run` does the same — or held for review by a rules-review
   hold with its head moved, or `completed`/`archived` with its work branch not yet on the base branch
@@ -355,7 +357,9 @@ to the acting operator) **before** any status change:
 - **Pass** — the block records are cleared in the same step — the blocked
   reason, the structured review outcome, nothing to act on — and a blocked
   Automaton becomes `completed`. A completed or archived Automaton keeps its
-  status.
+  status. Before a blocked or held Automaton becomes `completed`, the project
+  rules, CI watch and uncommitted-files completion checks run; if one blocks,
+  the Automaton is `blocked` with that check's reason.
 - **Block** — the Automaton becomes or stays `blocked` (a finished record is
   flipped back by the verdict; a later pass is what lifts it again), and its
   blocked reason is updated from the new verdict.

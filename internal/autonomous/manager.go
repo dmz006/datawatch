@@ -5256,6 +5256,11 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 							" Check the project directory's current state (git log, existing files) before redoing work — the previous attempt may have already produced correct output that only failed for an unrelated reason (e.g. the verifier itself erroring). If so, fix the specific issues above (or reconfirm correctness) by editing the actual required deliverable files themselves — do not run git add or git commit; your work is committed automatically when you finish. Verification only sees this run's own diff, so a checkpoint note or other side file alone will not satisfy it, even if the underlying content is already right."
 					}
 					wasWaiting = t.Status == TaskWaitingCapacity
+					// Asking for completed work again needs a new child
+					// Automaton; any other rerun reuses the one it has.
+					if t.Status == TaskCompleted {
+						t.ChildPRDID = ""
+					}
 					resetEv := pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID}
 					t.Status = ""
 					t.Error = ""

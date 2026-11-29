@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.55 (2026-11-28).** Claude sessions are now started with only the development channel setting, and an Automaton title and who wrote it are saved together. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.56 (2026-11-29).** Pausing an Automaton now stops it, blocked work stays blocked, and datawatch's channel messages reach Claude sessions. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 
