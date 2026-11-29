@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- When a session cannot start, the error now includes the terminal program's own message instead of only an exit code.
+
 
 ## v9.187.56 — Pause and block fixes; messages reach Claude
 

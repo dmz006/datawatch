@@ -93,7 +93,15 @@ func (t *TmuxManager) NewSessionWithPaneCommand(name string, cols, rows int, pan
 	}
 	colStr := fmt.Sprintf("%d", cols)
 	rowStr := fmt.Sprintf("%d", rows)
-	if err := TmuxCommand(newSessionArgs(name, colStr, rowStr, paneCmd)...).Run(); err != nil {
+	out, err := TmuxCommand(newSessionArgs(name, colStr, rowStr, paneCmd)...).CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if r := []rune(msg); len(r) > 500 {
+			msg = string(r[:500])
+		}
+		if msg != "" {
+			return fmt.Errorf("%w: %s", err, msg)
+		}
 		return err
 	}
 	TmuxCommand("set-option", "-t", name, "aggressive-resize", "on").Run()     //nolint:errcheck
