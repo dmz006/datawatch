@@ -2,8 +2,10 @@ package autonomous
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // These tests only mean something under -race: each runs one real operation
@@ -79,14 +81,16 @@ func TestOperatorVerbsReadRecordUnderLock(t *testing.T) {
 		pending := func(int) {
 			m.store.MutatePRD(prd.ID, func(p *PRD) bool {
 				p.PlanReview = &PlanReviewVerdict{Pending: true, Mode: PlanReviewModeBlock, Summary: planReviewPendingSummary}
-				p.Status = PRDCompleted
+				// A running status passes the closed-work check, so Approve
+				// goes on to its own reads of the record.
+				p.Status = PRDRunning
 				return true
 			})
 		}
 		pending(0)
 		raceAgainst(100, pending, func(int) {
-			if _, err := m.Approve(prd.ID, "test", ""); err == nil {
-				t.Error("Approve accepted a finished Automaton")
+			if _, err := m.Approve(prd.ID, "test", ""); err == nil || !strings.Contains(err.Error(), `status "running" is not approvable`) {
+				t.Errorf("Approve of a running Automaton: err = %v, want the not-approvable refusal", err)
 			}
 		})
 	})
@@ -138,4 +142,35 @@ func TestPlannerWaitReadsRecordUnderLock(t *testing.T) {
 			}
 		}, func(int) { m.capacityPriorityOf(prd) })
 	})
+}
+
+// lastDecisionLocked reads the stored record's decisions, which SavePRD
+// rewrites under the store lock, so the read must wait for that lock.
+func TestLastDecisionLockedReadsUnderStoreLock(t *testing.T) {
+	m, prd := raceFixture(t, PRDNeedsReview)
+	m.store.WithLock(func() { prd.Decisions = []Decision{{Kind: "approve", Note: "before"}} })
+	got := make(chan *Decision, 1)
+	m.store.WithLock(func() {
+		started := make(chan struct{})
+		go func() {
+			close(started)
+			got <- m.lastDecisionLocked(prd, "approve")
+		}()
+		<-started
+		select {
+		case d := <-got:
+			t.Error("the decision was read while another goroutine held the store lock")
+			got <- d
+		case <-time.After(200 * time.Millisecond):
+		}
+		prd.Decisions = []Decision{{Kind: "approve", Note: "after"}}
+	})
+	select {
+	case d := <-got:
+		if d == nil || d.Note != "after" {
+			t.Errorf("decision = %+v, want the one written while the lock was held", d)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("lastDecisionLocked did not return after the store lock was released")
+	}
 }
