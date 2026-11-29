@@ -532,6 +532,9 @@ type waiter struct {
 	since  time.Time
 	grant  chan struct{}
 	reason string
+	// prioritySet marks a waiter whose priority came from SetPriority. A
+	// Retarget keeps that priority instead of the one the new request carries.
+	prioritySet bool
 }
 
 // Ledger is safe for concurrent use.
@@ -1600,6 +1603,9 @@ func (l *Ledger) Retarget(holder string, req Request) bool {
 	if samePlacement(req, w.req) {
 		return false
 	}
+	if w.prioritySet {
+		req.Priority = w.req.Priority
+	}
 	w.req = req
 	l.signalChangedLocked()
 	l.dispatchLocked()
@@ -2172,4 +2178,33 @@ func FormatText(st Status) string {
 		fmt.Fprintf(&b, "  %s (PRD %s) %s: %s\n", holder, w.PRDID, time.Since(w.Since).Round(time.Second), reason)
 	}
 	return b.String()
+}
+
+// SetPriority gives every waiting request of prdID the new priority and marks
+// it, so a later Retarget keeps that priority. It returns how many waiters
+// changed value. Granted leases are not touched. If any changed, the ledger
+// signals the change and runs a dispatch pass, as Replan does. An empty prdID
+// changes nothing.
+func (l *Ledger) SetPriority(prdID string, priority int) int {
+	if prdID == "" {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	changed := 0
+	for _, w := range l.waiters {
+		if w.req.PRDID != prdID {
+			continue
+		}
+		if w.req.Priority != priority {
+			changed++
+		}
+		w.req.Priority = priority
+		w.prioritySet = true
+	}
+	if changed > 0 {
+		l.signalChangedLocked()
+		l.dispatchLocked()
+	}
+	return changed
 }
