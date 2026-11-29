@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Fixed several cases where two parts of datawatch used the same Automaton, capacity or session record at once, which could give a wrong reading or crash the daemon.
 
 ## v9.187.56 — Pause and block fixes; messages reach Claude
 
