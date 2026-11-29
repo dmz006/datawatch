@@ -3618,6 +3618,7 @@
   "usage_page_verdict_burn_unknown": "Has usado el %1$s%; el ritmo de consumo es desconocido.",
   "burn_guard_tokens_since_reset": "Según los tokens desde el reinicio: %1$s usado, %2$s en el próximo reinicio. El guardián sigue esperando una lectura de gasto.",
   "burn_guard_job_limit": "Puede restringir trabajos: solo la media semanal desde el reinicio, sobre al menos 3 horas: %1$s en el reinicio, %2$s puntos por hora, exceso de %3$s. La proyección de arriba es una estimación. Los límites sobre los puntos realmente usados se aplican de inmediato.",
+  "burn_guard_estimate_restricts_nothing": "Esta proyección es una estimación y no restringe ningún trabajo. Solo la media semanal puede restringir trabajos.",
   "usage_calc_job_limit": "Puede restringir trabajos (el límite automático de carriles, si está activo): solo la media semanal desde el reinicio, sobre al menos 3 horas: %1$s puntos por día, %2$s en el reinicio, %3$s carril(es). Las demás cifras de consumo y proyección son estimaciones.",
   "usage_calc_field_job_limit": "Puede restringir trabajos",
   "usage_calc_keeper_generic": "the keeper",

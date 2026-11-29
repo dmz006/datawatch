@@ -40558,6 +40558,7 @@ window.burnGuardCardHtml = function (status, config, opts) {
         parts.push(`<div data-burn-guard="job-limit" style="font-size:12px;font-weight:600;">` +
           `${escHtml(t('burn_guard_job_limit', [n(jl.projected, '%'), n(jl.points_per_hour), n(jl.over_by)]))}</div>`);
       }
+      parts.push(`<div data-burn-guard="estimate-note" style="font-size:12px;color:var(--text2);">${escHtml(t('burn_guard_estimate_restricts_nothing'))}</div>`);
       if (p.estimated) parts.push(`<div data-burn-guard="estimated" style="font-size:12px;color:var(--warning,#f59e0b);">${escHtml(t('usage_calc_estimated'))}</div>`);
       parts.push(basisHtml);
     } else if (p && p.tokens_since_reset) {

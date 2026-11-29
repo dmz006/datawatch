@@ -3618,6 +3618,7 @@
   "usage_page_verdict_burn_unknown": "%1$s%使用しました。消費ペースは不明です。",
   "burn_guard_tokens_since_reset": "リセット以降のトークンから: 使用 %1$s、次のリセット時点で %2$s。ガードは引き続き支出の記録を待ちます。",
   "burn_guard_job_limit": "ジョブを制限できる値：リセット以降の週平均のみ（最低3時間で計算）：リセット時%1$s、1時間あたり%2$sポイント、超過%3$s。上の予測は推定値です。実際に使用したポイントの上限はすぐに適用されます。",
+  "burn_guard_estimate_restricts_nothing": "この予測は推定値で、ジョブを制限しません。ジョブを制限できるのは週平均だけです。",
   "usage_calc_job_limit": "ジョブを制限できる値（自動レーン上限が有効な場合）：リセット以降の週平均のみ（最低3時間で計算）：1日あたり%1$sポイント、リセット時%2$s、%3$sレーン。他の消費ペースと予測は推定値です。",
   "usage_calc_field_job_limit": "ジョブを制限できる値",
   "usage_calc_keeper_generic": "the keeper",
