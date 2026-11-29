@@ -55,14 +55,56 @@ func WithoutJSONKeys(b []byte, keys ...string) ([]byte, error) {
 // displayed figures are not touched.
 func (a Advice) jobLimit(cfg settings, used float64, asOf, last, next time.Time, loc *time.Location) (limit *JobLimit, lanes int) {
 	perHour := WeekAverageRate(used, asOf.Sub(last))
-	a.DaysLeft = max(next.Sub(asOf).Hours()/24, 0)
+	daysLeft := max(next.Sub(asOf).Hours()/24, 0)
+	lanes = a.lanesAtWeekAverage(cfg, perHour, daysLeft)
+	a.DaysLeft = daysLeft
 	a.RecentBurnPer24h = perHour * 24
-	a.setLanes(cfg, used, asOf, loc)
-	pa := adviseByPolicy(cfg, &a, asOf, loc)
 	return &JobLimit{
 		BurnPer24h: a.RecentBurnPer24h, ProjectedEnd: used + a.RecentBurnPer24h*a.DaysLeft,
 		Unknown: a.BurnUnknown,
-	}, pa.LanesSuggested
+	}, lanes
+}
+
+// WeekAverage is the week average the burn guard ladder acts on, handed to the auto lane cap.
+// Known is false when the guard has no average (off, no projection, or an unknown burn); the
+// cap then reads the usage advice as before.
+type WeekAverage struct {
+	Known         bool
+	PointsPerHour float64
+	DaysLeft      float64
+}
+
+// lanesAtWeekAverage is the lane count the policy gives at a week average of perHour points
+// per hour with daysLeft days to the reset. It is the one lane formula both the advice's own
+// job limit and the auto lane cap use. a is copied; its figures are not touched. The read
+// time only sets the finish text, never the count, so none is passed.
+func (a Advice) lanesAtWeekAverage(cfg settings, perHour, daysLeft float64) int {
+	b := a
+	b.DaysLeft = max(daysLeft, 0)
+	b.RecentBurnPer24h = perHour * 24
+	b.setLanes(cfg, a.Percent, time.Time{}, time.UTC)
+	return adviseByPolicy(cfg, &b, time.Time{}, time.UTC).LanesSuggested
+}
+
+// settingsOf rebuilds the settings the advice was made with from its own fields, so the cap
+// can read the lane count at another average without the advice carrying more state.
+func (a Advice) settingsOf() settings {
+	return settings{
+		extra: a.ExtraCreditPoints, ceiling: a.Ceiling, lanes: a.Lanes, recentLanes: a.RecentLanes,
+		maxLanes: a.MaxLanes, baseline: a.BaselinePer24h, safety: a.SafetyPoints, policy: a.Advice.Policy,
+	}
+}
+
+// DecideLaneCap is the auto lane cap's decision. With the ladder's week average it takes the
+// lanes at that average; without one, or when the advice needs input, it is DecideAdviceLanes.
+func DecideLaneCap(a Advice, week WeekAverage, specialItems, operatorMaximum, currentCap int) AutoLaneDecision {
+	if !week.Known || a.Needs != "" {
+		return DecideAdviceLanes(a, specialItems, operatorMaximum, currentCap)
+	}
+	lanes := a.lanesAtWeekAverage(a.settingsOf(), week.PointsPerHour, week.DaysLeft)
+	d := DecideAutoLanes(lanes, specialItems, operatorMaximum, currentCap)
+	d.Reason += "; the lanes are those at the burn guard's week average since the reset, taken over at least 3 hours"
+	return d
 }
 
 // CapLanes is the lane count the auto lane cap is built from: the one at the week average.

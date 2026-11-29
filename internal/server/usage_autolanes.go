@@ -181,11 +181,24 @@ func (s *Server) handleUsageAutoLanes(w http.ResponseWriter, r *http.Request) {
 	if status.CurrentMaxInflight != nil {
 		current = *status.CurrentMaxInflight
 	}
-	d := usagecalc.DecideAdviceLanes(res.Advice, status.SpecialItems, e.AutoLanesMax, current)
+	d := usagecalc.DecideLaneCap(res.Advice, s.autoLanesWeekAverage(), status.SpecialItems, e.AutoLanesMax, current)
 	status.Target = &d.Target
 	dir := d.Direction
 	status.Direction = &dir
 	writeJSONOK(w, status)
+}
+
+// autoLanesWeekAverage is the burn guard ladder's week average the auto lane cap reads. The
+// zero value (no guard, or no projection yet) leaves the cap on the usage advice.
+func (s *Server) autoLanesWeekAverage() usagecalc.WeekAverage {
+	if s == nil || s.burnGuard == nil {
+		return usagecalc.WeekAverage{}
+	}
+	st := s.burnGuard.Status()
+	if st.LastProjection == nil {
+		return usagecalc.WeekAverage{}
+	}
+	return st.LastProjection.WeekAverage()
 }
 
 // SetAutoLanesSpecialCounter wires the counter behind the auto-lanes

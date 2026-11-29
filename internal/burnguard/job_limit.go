@@ -55,6 +55,15 @@ func setJobLimit(p *Projection, last time.Time, used float64, asOf time.Time, un
 	return l
 }
 
+// WeekAverage is the week average this projection puts the ladder on, for the auto lane cap.
+// A projection without one (no usable readings, or an unknown burn) gives the zero value.
+func (p Projection) WeekAverage() usagecalc.WeekAverage {
+	if p.JobLimit == nil || p.JobLimit.Unknown || p.Needs != "" {
+		return usagecalc.WeekAverage{}
+	}
+	return usagecalc.WeekAverage{Known: true, PointsPerHour: p.JobLimit.PointsPerHour, DaysLeft: p.HoursLeft / 24}
+}
+
 // against compares the figure with the target.
 func (l *LimitFigure) against(target float64) {
 	l.OverBy = l.Projected - target
