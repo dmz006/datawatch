@@ -75,7 +75,7 @@ func automationBudgetHoldReason(v BudgetVerdict) string {
 	if scope == "" {
 		scope = "automation"
 	}
-	return fmt.Sprintf("automation budget reached (%s): spent $%.2f of the $%.2f ceiling; %s", scope, v.SpentUSD, v.CeilingUSD, reset)
+	return fmt.Sprintf(automationBudgetWaitPrefix+"%s): spent $%.2f of the $%.2f ceiling; %s", scope, v.SpentUSD, v.CeilingUSD, reset)
 }
 
 // waitAutomationBudget blocks a new task start while its Automation is at a

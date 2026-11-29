@@ -205,8 +205,7 @@ var infraSleep = func(ctx context.Context, d time.Duration) error {
 // It returns the context error when ctx ends the wait early.
 func (m *Manager) waitInfraRetry(ctx context.Context, prd *PRD, t *Task, plan infraRetryPlan) error {
 	at := time.Now().Add(plan.Delay)
-	reason := fmt.Sprintf("infrastructure retry %d of %d at %s (%s)",
-		plan.Number, plan.MaxTries, at.Format("15:04:05"), plan.Class)
+	reason := infraRetryWaitReason(plan, at)
 	m.store.WithLock(func() { t.WaitReason = reason })
 	if err := m.store.SaveTask(t); err != nil {
 		log.Printf("[autonomous] prd=%s task=%s: save infra retry wait: %v", prd.ID, t.ID, err)

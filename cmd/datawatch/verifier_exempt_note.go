@@ -35,7 +35,7 @@ func verdictForExemptNoChange(reason, script string) (autonomouspkg.Verification
 	return autonomouspkg.VerificationResult{
 		OK:         true,
 		Severity:   "low",
-		Summary:    fmt.Sprintf("verifier: task changed nothing by design (no verification script; reason: %q)", reason),
+		Summary:    fmt.Sprintf(autonomouspkg.ExemptNoChangeSummaryPrefix+" (no verification script; reason: %q)", reason),
 		VerifiedAt: time.Now(),
 	}, true
 }

@@ -2358,7 +2358,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				return fmt.Errorf("verify: %w", err)
 			}
 		} else {
-			vr = VerificationResult{OK: true, Summary: "no verifier configured", VerifiedAt: time.Now()}
+			vr = VerificationResult{OK: true, Summary: noVerifierSummary, VerifiedAt: time.Now()}
 		}
 		// A read-only task must leave the tree as it found it. Checked here, after
 		// verify has waited for the worker to finish: spawn only starts the session,
