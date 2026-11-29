@@ -434,6 +434,7 @@ func TestResumingOneChildLeavesTheOtherPaused(t *testing.T) {
 			t.Fatal("the executors did not end by themselves")
 		}
 	}
+	settled() // the boot-resume scan is done: a late one plans a child again
 	if err := a.Run(p.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -499,6 +500,11 @@ func TestRefusedRunKeepsTheStop(t *testing.T) {
 // stop made while the lock stays held lands there. Only the status is asserted:
 // when the test misses the window, the stop can follow the first launch.
 func TestStopDuringRunStartIsKept(t *testing.T) {
+	// The stop must run beside Run: one processor never reaches the window.
+	if n := runtime.GOMAXPROCS(0); n < 2 {
+		runtime.GOMAXPROCS(2)
+		t.Cleanup(func() { runtime.GOMAXPROCS(n) })
+	}
 	const trials = 40
 	tasks := make([]Task, 400)
 	for i := range tasks {
