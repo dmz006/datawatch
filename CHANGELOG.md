@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
-- Raising or lowering an Automaton's priority now also moves its work that is already waiting for a slot.
+- Changing an Automaton's priority or kind now also moves its planning and worker work that is already waiting for a slot. Checker and review waits keep their own priority.
 
 ## v9.187.56 — Pause and block fixes; messages reach Claude
 
