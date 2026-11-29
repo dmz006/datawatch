@@ -2,8 +2,11 @@
 """Tests for the old/new matching in scripts/validate_change.py."""
 
 import os
+import shutil
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import validate_change as vc  # noqa: E402
@@ -107,6 +110,82 @@ class CodeQLTest(unittest.TestCase):
         self.assertEqual(vc.codeql_languages(["README.md", "Makefile"]), [])
         self.assertEqual(vc.codeql_languages(["go.mod", "x.py", ".github/workflows/a.yaml", "w/app.js"]),
                          ["actions", "go", "javascript-typescript", "python"])
+
+    def test_html_and_vue_pages_select_javascript(self):
+        # CodeQL's JavaScript extraction reads these (the web UI ships .html pages); an HTML-only change was skipped.
+        for name in ("web/index.html", "docs/api-docs.htm", "diagrams.xhtml", "ui/App.vue", "lib/a.mts", "lib/b.cts"):
+            self.assertEqual(vc.codeql_languages([name]), ["javascript-typescript"], name)
+
+
+FAKE_GOSEC = """#!/usr/bin/env python3
+import json, os, sys
+out = [a[len("-out="):] for a in sys.argv if a.startswith("-out=")][0]
+count = int(open("LOAD").read()) if os.path.exists("LOAD") else 0
+errors = {"example/pkg": [{"Err": "load"}] * count} if count else {}
+with open(out, "w") as fh:
+    json.dump({"Stats": {"files": 3}, "Issues": [], "Golang errors": errors}, fh)
+"""
+
+
+class GosecLoadErrorChange:
+    """Two snapshot folders; a LOAD file in one makes the fake gosec print that many load errors."""
+
+    def __init__(self, root, head_errors, base_errors):
+        self.work = os.path.join(root, "work")
+        self.threads = 1
+        self.dirs = {}
+        for side, count in (("head", head_errors), ("base", base_errors)):
+            path = os.path.join(root, side)
+            os.makedirs(path)
+            if count:
+                with open(os.path.join(path, "LOAD"), "w") as fh:
+                    fh.write(str(count))
+            self.dirs[side] = path
+        os.makedirs(self.work)
+        self.renames = {}
+
+    def snapshot(self, side):
+        return self.dirs[side]
+
+    def env(self, **extra):
+        return dict(os.environ, **extra)
+
+    def go_version(self, _):
+        return "go1.22"
+
+    compare = vc.Change.compare
+
+
+class GosecLoadErrorTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.fake = os.path.join(self.tmp, "gosec")
+        with open(self.fake, "w") as fh:
+            fh.write(FAKE_GOSEC)
+        os.chmod(self.fake, 0o755)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def check(self, head_errors, base_errors):
+        change = GosecLoadErrorChange(tempfile.mkdtemp(dir=self.tmp), head_errors, base_errors)
+        notes = []
+        with mock.patch.object(vc, "tool", return_value=self.fake):
+            new, _ = vc.check_gosec(change, notes)
+        return new, notes
+
+    def test_added_load_error_fails(self):
+        new, notes = self.check(head_errors=1, base_errors=0)
+        self.assertEqual(len(new), 1, notes)
+        self.assertEqual(new[0]["rule"], "load-error")
+
+    def test_same_or_fewer_load_errors_pass(self):
+        self.assertEqual(self.check(head_errors=1, base_errors=1)[0], [])
+        self.assertEqual(self.check(head_errors=1, base_errors=2)[0], [])
+
+    def test_more_than_base_fails_even_with_findings_present(self):
+        new, notes = self.check(head_errors=2, base_errors=1)
+        self.assertEqual([f["rule"] for f in new], ["load-error"], notes)
 
 
 if __name__ == "__main__":

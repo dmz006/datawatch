@@ -359,6 +359,7 @@ def check_lint(change, notes):
 
 def check_gosec(change, notes):
     binary = tool(change, "gosec", "github.com/securego/gosec/v2/cmd/gosec", "latest", notes)
+    loads = {}  # snapshot folder -> load errors gosec printed for it
 
     def scan(directory):
         excluded = [line.strip() for line in file_lines(os.path.join(directory, ".gosec-exclude")) or []
@@ -380,16 +381,25 @@ def check_gosec(change, notes):
             data = json.load(fh)
         if not (data.get("Stats") or {}).get("files"):
             raise CannotRun("gosec scanned no files: %s" % json.dumps(data.get("Golang errors"))[:1500])
-        loose = sum(len(v) for v in (data.get("Golang errors") or {}).values())
-        if loose:
-            # gosec also prints these in CI, on a clean checkout of main, and CI ignores them.
-            notes.append("gosec printed %d load error(s) on the %s (it does on main too; broken Go is caught by lint)"
-                         % (loose, os.path.basename(directory).replace("head", "change")))
+        loads[directory] = sum(len(v) for v in (data.get("Golang errors") or {}).values())
         prefix = os.path.realpath(directory) + os.sep
         return [finding(os.path.realpath(i["file"]).replace(prefix, "", 1), str(i["line"]).split("-")[0],
                         i["rule_id"], i["details"], i.get("severity", "").lower())
                 for i in data.get("Issues") or []]
-    return change.compare(scan)
+    new, old = change.compare(scan)
+    head, base = change.snapshot("head"), change.snapshot("base")
+    # A package gosec cannot load is not scanned at all, so more load errors than the base is a failure.
+    # compare() skips the base when the change has no findings, so scan it here only when needed.
+    if loads.get(head):
+        if base not in loads:
+            scan(base)
+        added = loads[head] - loads[base]
+        notes.append("gosec load errors: %d on the change, %d on the base" % (loads[head], loads[base]))
+        if added > 0:
+            new.append(finding("gosec", 0, "load-error",
+                               "gosec could not load %d more package(s) than on the base; those were not scanned"
+                               % added, "high"))
+    return new, old
 
 
 def check_secrets(change, notes):
@@ -474,7 +484,9 @@ def codeql_languages(files):
         found.append("actions")
     if any(f.endswith(".go") or os.path.basename(f) in ("go.mod", "go.sum") for f in files):
         found.append("go")
-    if any(f.endswith((".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx")) for f in files):
+    # The JavaScript extractor also reads .html/.htm/.xhtml/.vue pages and .mts/.cts modules.
+    js = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts", ".html", ".htm", ".xhtml", ".vue")
+    if any(f.endswith(js) for f in files):
         found.append("javascript-typescript")
     if any(f.endswith(".py") for f in files):
         found.append("python")

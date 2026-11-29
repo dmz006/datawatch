@@ -412,6 +412,7 @@ test-plans-tidy-daily:
 
 test:
 	go test ./...
+	python3 -I -m unittest discover -s scripts/tests -p 'test_validate_change.py'
 	bash tests/test-check-no-local-leaks.sh
 	bash tests/test-seed-leak-patterns.sh
 	bash tests/test-scrub-peer-names.sh
