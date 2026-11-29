@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Pausing a running Automaton now stops it when tasks run one at a time, and Resume during the wind-down no longer leaves it running with nothing working on it.
+
 
 ## v9.187.54 — Restart safety: planning and checks carry on after a restart
 

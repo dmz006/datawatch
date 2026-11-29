@@ -435,10 +435,10 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			// A hold that landed while a task ran stops the walk: nothing new
-			// starts, the status stays held and the completion rollup is not
-			// reached. The concurrent path drains the same way.
-			if st, ok := m.prdStatusOf(prdID); ok && st == PRDHeld {
+			// A pause or a hold that landed while a task ran stops the walk:
+			// nothing new starts, the status stays and the completion rollup is
+			// not reached. The concurrent path drains the same way.
+			if m.stoppedByOperator(prdID) {
 				return nil
 			}
 			// An operator review decision (a retry or a cancel) landed while
@@ -1061,8 +1061,18 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 				return serr
 			}
 			_ = m.store.SavePRD(prd)
+			// Paused while the guardrail judged: the corrective task waits for
+			// Resume. Run would refuse the paused Automaton as not runnable.
+			if m.stoppedByOperator(prd.ID) {
+				return nil
+			}
 			return m.Run(ctx, prd.ID, spawn, verify)
 		}
+	}
+	// A pause or hold that landed during the story guardrails stands: the
+	// roll-up below must not write over it.
+	if m.stoppedByOperator(prd.ID) {
+		return m.store.SavePRD(prd)
 	}
 	// A task held for operator review keeps the Automaton open. Every task that
 	// can run has run by now, so the Automaton blocks until the operator acts,
@@ -3620,6 +3630,12 @@ func scriptPassVerdict(script string) GuardrailVerdict {
 		Severity: "info",
 		Summary:  fmt.Sprintf("verification script %s passed (exit 0)", script),
 	}
+}
+
+// stoppedByOperator reports whether the Automaton is paused or held now.
+func (m *Manager) stoppedByOperator(prdID string) bool {
+	st, ok := m.prdStatusOf(prdID)
+	return ok && (st == PRDPaused || st == PRDHeld)
 }
 
 // isTaskTerminal returns true for states from which a task will not

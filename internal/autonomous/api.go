@@ -1211,12 +1211,19 @@ func (a *API) Pause(id, actor string) (any, error) {
 // then relaunches the executor exactly as a.Run already does — reusing
 // its runCancels idempotency/goroutine-launch logic unchanged, since
 // Resume leaves the PRD in PRDRunning, which Run's own gate accepts.
+// An executor still draining from the pause keeps the run slot, so it is
+// woken first (as ResolveTaskReview does) and walks again before it exits.
 func (a *API) Resume(id, actor string) (any, error) {
 	updated, err := a.M.Resume(id, actor)
 	if err != nil {
 		return nil, err
 	}
 	a.M.EmitPRDUpdate(id)
+	a.runMu.Lock()
+	if _, live := a.runCancels[id]; live {
+		a.reviewWake.signal(id)
+	}
+	a.runMu.Unlock()
 	if err := a.Run(id); err != nil {
 		return nil, err
 	}
