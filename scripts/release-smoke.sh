@@ -12,6 +12,8 @@
 # test-only server token, automatic work and the orchestrator on. For the update check that daemon
 # reaches a local stand-in for api.github.com (SMOKE_RELEASE_STAND_IN=0 turns
 # it off).
+# Its sessions need tmux. A shell session that cannot start is a failure, not a
+# skip; in external-daemon mode (below) that daemon must allow one in /tmp.
 # Never touches the production daemon or its data. All sessions, PRDs,
 # and other resources created during the run are cleaned up on exit
 # (explicit API cleanup + daemon shutdown + data dir deletion).
@@ -122,6 +124,8 @@ smoke_extra_cleanup() {
     fi
   fi
 }
+# Set before the traps, so a value inherited from the caller is never cleaned.
+SMOKE_TMUX_DIR=""
 TD_PRE_STOP_CLEANUP=smoke_pre_stop_cleanup
 TD_EXTRA_CLEANUP=smoke_extra_cleanup
 td_install_traps "$@"
@@ -363,6 +367,10 @@ YAML
   # session can start when the checkout sits in a deep folder. Without this
   # folder the daemon would use another tmux server, so a failure here stops.
   SMOKE_TMUX_DIR="$(mktemp -d /tmp/dwsm-XXXXXX)" || { echo "could not make the private tmux folder; stopping" >&2; exit 1; }
+  # Run from inside tmux, the inherited TMUX would send the test daemon (and the
+  # stdio MCP checks) to the caller's own tmux server instead of this folder.
+  unset TMUX TMUX_PANE
+  export TMUX_TMPDIR="$SMOKE_TMUX_DIR"
 
   # The test daemon, and what it starts, gets its own empty Claude config
   # folder: the daemon runs `claude mcp` at startup and for sessions, and must
@@ -1626,21 +1634,17 @@ for s in (ss or []):
     fid=s.get("full_id") or s.get("id")
     if fid: print(fid); break' 2>/dev/null || echo "")
     if [[ -z "$STDIO_HINT" ]]; then
-      FIX_BACKEND=$(curl "${curl_args[@]}" -s "$BASE/api/backends" 2>/dev/null | python3 -c '
-import json,sys
-d=json.load(sys.stdin); llm=d.get("llm") or []
-prefer=["shell","opencode-acp","opencode","claude-code"]
-avail=[b.get("name") for b in llm if b.get("available") and b.get("name")]
-for p in prefer:
-    if p in avail: print(p); break
-else: print(avail[0] if avail else "")' 2>/dev/null || echo "")
-      if [[ -n "$FIX_BACKEND" ]]; then
-        FIX_RESP=$(curl "${curl_args[@]}" -s -X POST -H "Content-Type: application/json" \
-          -d "{\"task\":\"smoke fixture: stdio get_my_scope check\",\"llm_backend\":\"$FIX_BACKEND\",\"project_dir\":\"/tmp\",\"name\":\"smoke-stdio-scope-$RUN_ID\"}" \
-          "$BASE/api/sessions/start" 2>/dev/null || echo "")
-        STDIO_HINT=$(echo "$FIX_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
+      # A shell session: local, with no model and no cost.
+      FIX_RESP=$(curl "${curl_args[@]}" -s -X POST -H "Content-Type: application/json" \
+        -d "{\"task\":\"smoke fixture: stdio get_my_scope check\",\"backend\":\"shell\",\"project_dir\":\"/tmp\",\"name\":\"smoke-stdio-scope-$RUN_ID\"}" \
+        "$BASE/api/sessions/start" 2>/dev/null || echo "")
+      STDIO_HINT=$(echo "$FIX_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
+      if [[ -n "$STDIO_HINT" ]]; then
+        add_cleanup sess "$STDIO_HINT"
+      else
+        # Without it the probe below would accept any well-formed answer.
+        ko "stdio MCP: shell session for the get_my_scope check failed to start: $(echo "$FIX_RESP" | head -c 300)"
       fi
-      [[ -n "$STDIO_HINT" ]] && add_cleanup sess "$STDIO_HINT"
     fi
   elif [[ -n "${_DW_BIN:-}" ]]; then
     STDIO_ENV=("DW_BIN=$_DW_BIN")
