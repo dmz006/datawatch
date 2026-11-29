@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Messages datawatch sends to Claude Code sessions through its channel were dropped by Claude Code without an error. Sessions are now started so that they arrive.
 
 ## v9.187.53 — Ollama chat only, clearer offline and disabled screens
 
