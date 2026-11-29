@@ -161,3 +161,62 @@ func TestPeerUsageWaitingReturnsCopy(t *testing.T) {
 		t.Fatalf("caller edit reached the cache: %+v", again.Waiting)
 	}
 }
+
+func TestPeerUsageWaitingFreshUsesMaxAgeNotTTL(t *testing.T) {
+	srv := httptest.NewServer(serveCapacityBody(`{` + waitingTestPools + `,"waiting":` + waitingTestGood + `}`))
+	defer srv.Close()
+	peer := PeerRef{Name: "peer-a", URL: srv.URL, Token: "tok", OptedIn: true}
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	c := &PeerUsageCache{TTL: 10 * time.Second, MaxAge: 50 * time.Second, Now: func() time.Time { return now }}
+	if err := c.Refresh(context.Background(), peer); err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+	readAt := now
+
+	// Past the TTL but within MaxAge: the list is still fresh, as Pools is still served.
+	now = readAt.Add(30 * time.Second)
+	if v, ok := c.Waiting("peer-a"); !ok || !v.Fresh {
+		t.Fatalf("30s after read (TTL 10s, MaxAge 50s): got %+v ok=%v, want fresh", v, ok)
+	}
+
+	// Exact MaxAge boundary: fresh and served by Pools; one nanosecond later neither is.
+	now = readAt.Add(50 * time.Second)
+	atMax, ok := c.Waiting("peer-a")
+	_, poolsOK := c.Pools("peer-a")
+	if !ok || !atMax.Fresh || !poolsOK {
+		t.Fatalf("at MaxAge: Waiting fresh=%v, Pools ok=%v; want both true", atMax.Fresh, poolsOK)
+	}
+	now = readAt.Add(50*time.Second + time.Nanosecond)
+	past, ok := c.Waiting("peer-a")
+	_, poolsOK = c.Pools("peer-a")
+	if !ok || past.Fresh || poolsOK {
+		t.Fatalf("past MaxAge: Waiting fresh=%v, Pools ok=%v; want both false", past.Fresh, poolsOK)
+	}
+}
+
+func TestPeerUsageBadWaitingAfterGoodGivesNotKnown(t *testing.T) {
+	var body atomic.Value
+	body.Store(`{` + waitingTestPools + `,"waiting":` + waitingTestGood + `}`)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveCapacityBody(body.Load().(string))(w, r)
+	}))
+	defer srv.Close()
+	peer := PeerRef{Name: "peer-a", URL: srv.URL, Token: "tok", OptedIn: true}
+	c := &PeerUsageCache{Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }}
+	if err := c.Refresh(context.Background(), peer); err != nil {
+		t.Fatalf("good Refresh: %v", err)
+	}
+	if v, ok := c.Waiting("peer-a"); !ok || !v.Known || len(v.Waiting) != 1 {
+		t.Fatalf("after good read: got %+v ok=%v, want known with one waiter", v, ok)
+	}
+
+	// A later read with a malformed waiting value: the old list must not survive.
+	body.Store(`{` + waitingTestPools + `,"waiting":null}`)
+	if err := c.Refresh(context.Background(), peer); err != nil {
+		t.Fatalf("bad-waiting Refresh: %v", err)
+	}
+	v, ok := c.Waiting("peer-a")
+	if !ok || v.Known || v.Waiting != nil {
+		t.Fatalf("after bad waiting: got known %v, list %+v ok=%v; want not known and nil", v.Known, v.Waiting, ok)
+	}
+}
