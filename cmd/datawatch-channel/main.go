@@ -270,7 +270,7 @@ func main() {
 		// synchronous dispatch path and logs exactly why the listener
 		// stopped — the transport close-reason evidence this bridge used to
 		// leave behind only as a process-death signature.
-		if err := stdioListenGuarded(server.NewStdioServer(mcpSrv), ctx, "bridge", os.Stdin, os.Stdout); err != nil && err != context.Canceled {
+		if err := stdioListenGuarded(server.NewStdioServer(mcpSrv), ctx, "bridge", legacyHandshakeOnly(os.Stdin), os.Stdout); err != nil && err != context.Canceled {
 			fmt.Fprintf(os.Stderr, "[datawatch-channel] MCP stdio: %v\n", err)
 		}
 		stop()
@@ -499,12 +499,16 @@ func (b *bridge) httpHandler() http.Handler {
 			b.pending = append(b.pending, pendingMsg{method: "notifications/claude/channel", params: params})
 		}
 		b.taskMu.Unlock()
+		delivery := "sent"
 		if ready {
 			b.srv.SendNotificationToAllClients("notifications/claude/channel", params)
 		} else {
+			delivery = "buffered"
 			fmt.Fprintf(os.Stderr, "[datawatch-channel] /send: MCP client not ready, buffered notification\n")
 		}
-		writeJSONOK(w)
+		// "sent" means handed to the MCP library, not that the client showed it.
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"ok":true,"delivery":%q}`, delivery)
 	})
 	mux.HandleFunc("/permission", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

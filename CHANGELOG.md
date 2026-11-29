@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Messages sent to a Claude Code session through the datawatch channel were kept inside the channel bridge and never delivered, although the send reported success. The bridge now uses the connection handshake that lets it deliver them, and its send answer says whether a message was sent or only buffered.
 
 ## v9.187.55 — Messages reach Claude sessions; titles save in one step
 
