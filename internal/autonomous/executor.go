@@ -3142,6 +3142,20 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		return err
 	}
 
+	// A rerun reuses the child this task already opened: a completed child
+	// completes the task, and a child the operator still owns keeps it
+	// waiting. A child that was never planned or has ended without
+	// completing is replaced below.
+	if child, status := m.openedChild(parent, t); child != nil {
+		switch {
+		case status == PRDCompleted:
+			return m.completeFromChild(parent, t, child, emitSaved)
+		case !m.cfg.AutoApproveChildren && status != PRDDraft && status != PRDFailed &&
+			status != PRDCancelled && status != PRDRejected && status != PRDArchived:
+			return m.waitForChild(t, child.ID, status, emitSaved)
+		}
+	}
+
 	now := time.Now()
 	m.store.WithLock(func() { t.StartedAt = &now })
 	old = t.Status
@@ -3240,15 +3254,9 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		}
 	} else {
 		// Operator-gated child: leave the child in needs_review and mark
-		// the parent task blocked. The operator approves the child via
-		// the usual /approve endpoint; the parent's loop tick re-checks
-		// child status and unblocks when the child reaches PRDCompleted.
-		old = t.Status
-		m.store.WithLock(func() {
-			t.Status = TaskBlocked
-			t.Error = fmt.Sprintf("waiting for operator approval on child PRD %s", child.ID)
-		})
-		return emitSaved(old)
+		// the parent task blocked. The operator approves and runs the
+		// child; its completion reopens the parent (releaseWaitingParent).
+		return m.waitForChild(t, child.ID, PRDNeedsReview, emitSaved)
 	}
 	runChild := func() error { return m.Run(ctx, child.ID, spawn, verify) }
 	if err := m.runEngineOpened(child.ID, waitChild, runChild); err != nil {
@@ -3265,6 +3273,13 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 
 	// Roll up child outcome onto the parent task.
 	updated, _ := m.store.GetPRD(child.ID)
+	// A paused child has not ended: the parent waits, and the child's
+	// completion after Resume reopens it.
+	var childPaused bool
+	m.store.WithLock(func() { childPaused = updated != nil && updated.Status == PRDPaused })
+	if childPaused {
+		return m.waitForChild(t, child.ID, PRDPaused, emitSaved)
+	}
 	done := time.Now()
 	m.store.WithLock(func() { t.CompletedAt = &done })
 	if updated == nil || updated.Status != PRDCompleted {
@@ -3275,20 +3290,145 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		})
 		return emitSaved(old)
 	}
-	old = t.Status
+	return m.completeFromChild(parent, t, updated, emitSaved)
+}
+
+// completeFromChild completes t from its completed child Automaton.
+func (m *Manager) completeFromChild(parent *PRD, t *Task, child *PRD, emitSaved func(TaskStatus) error) error {
+	now := time.Now()
+	var old TaskStatus
 	m.store.WithLock(func() {
+		old = t.Status
 		t.Status = TaskCompleted
+		t.Error = ""
+		t.CompletedAt = &now
+		t.Verification = &VerificationResult{
+			OK:         true,
+			Summary:    fmt.Sprintf("child PRD %s completed (%d stories)", child.ID, len(child.Story)),
+			VerifiedAt: now,
+		}
 	})
-	childVerification := &VerificationResult{
-		OK:         true,
-		Summary:    fmt.Sprintf("child PRD %s completed (%d stories)", child.ID, len(updated.Story)),
-		VerifiedAt: time.Now(),
-	}
-	m.store.WithLock(func() { t.Verification = childVerification })
 	// The parent completes by roll-up of the child: dependents that failed
 	// behind it release in the same step, for every failure class.
 	m.recoverDependencyDependents(parent)
 	return emitSaved(old)
+}
+
+// waitForChild parks t until its child Automaton, now in childStatus,
+// completes.
+func (m *Manager) waitForChild(t *Task, childID string, childStatus PRDStatus, emitSaved func(TaskStatus) error) error {
+	why := fmt.Sprintf("waiting for child PRD %s (%s) to complete", childID, childStatus)
+	if childStatus == PRDNeedsReview {
+		why = fmt.Sprintf("waiting for operator approval on child PRD %s", childID)
+	}
+	var old TaskStatus
+	m.store.WithLock(func() {
+		old = t.Status
+		t.Status = TaskBlocked
+		t.Error = why
+	})
+	return emitSaved(old)
+}
+
+// openedChild returns the child Automaton t opened earlier, with its status,
+// or nil when there is none.
+func (m *Manager) openedChild(parent *PRD, t *Task) (*PRD, PRDStatus) {
+	var id string
+	m.store.WithLock(func() { id = t.ChildPRDID })
+	if id == "" {
+		return nil, ""
+	}
+	child, ok := m.store.GetPRD(id)
+	if !ok {
+		return nil, ""
+	}
+	var status PRDStatus
+	var mine bool
+	m.store.WithLock(func() {
+		status = child.Status
+		mine = child.ParentPRDID == parent.ID && child.ParentTaskID == t.ID
+	})
+	if !mine {
+		return nil, ""
+	}
+	return child, status
+}
+
+// waitsOnChild reports whether t is parked until its child Automaton completes.
+func waitsOnChild(t *Task) bool {
+	return t.SpawnPRD && t.ChildPRDID != "" && t.Status == TaskBlocked
+}
+
+// releaseWaitingParent puts the parent task waiting on the completed child
+// childID back to pending and its Automaton back to running, so the walk
+// completes it from the child. It returns the parent's ID, or "" when nothing
+// was released. A held, closed or paused-project parent, and one another task
+// has blocked, is left as it is: a later reset and run reuses the child.
+func (m *Manager) releaseWaitingParent(childID string) string {
+	child, ok := m.store.GetPRD(childID)
+	if !ok {
+		return ""
+	}
+	var parentID, taskID string
+	var done bool
+	m.store.WithLock(func() {
+		parentID, taskID, done = child.ParentPRDID, child.ParentTaskID, child.Status == PRDCompleted
+	})
+	if !done || parentID == "" {
+		return ""
+	}
+	parent, ok := m.store.GetPRD(parentID)
+	if !ok {
+		return ""
+	}
+	for _, refuse := range []func(*PRD) error{m.refuseHeld, m.refuseClosedWork, m.refusePaused} {
+		if err := refuse(parent); err != nil {
+			log.Printf("[autonomous] child %s completed; parent %s not relaunched: %v", childID, parentID, err)
+			return ""
+		}
+	}
+	var task *Task
+	var old PRDStatus
+	m.store.WithLock(func() {
+		old = parent.Status
+		if old != PRDRunning && (old != PRDBlocked || isBootParked(parent)) {
+			return
+		}
+		var waiting *Task
+		for si := range parent.Story {
+			for ti := range parent.Story[si].Tasks {
+				t := &parent.Story[si].Tasks[ti]
+				switch {
+				case t.ID == taskID && t.ChildPRDID == childID && waitsOnChild(t):
+					waiting = t
+				case old == PRDBlocked && t.Status == TaskBlocked && !waitsOnChild(t):
+					return // another block stands
+				}
+			}
+		}
+		if waiting == nil {
+			return
+		}
+		task = waiting
+		task.Status = TaskPending
+		task.Error = ""
+		parent.Status = PRDRunning
+		parent.BlockedReason = ""
+		parent.Decisions = append(parent.Decisions, Decision{
+			At: time.Now(), Kind: "child_completed", Actor: "autonomous",
+			Note: fmt.Sprintf("child PRD %s completed; task %s runs again to take its result", childID, taskID),
+		})
+	})
+	if task == nil {
+		return ""
+	}
+	if err := m.store.SavePRD(parent); err != nil {
+		log.Printf("[autonomous] child %s completed; save parent %s: %v", childID, parentID, err)
+		return ""
+	}
+	m.emitTaskStatus(parent, task, TaskBlocked, nil, nil)
+	m.emitPRDStatus(parent, old, lastDecision(parent, "child_completed"), nil)
+	return parentID
 }
 
 func statusOrUnknown(p *PRD) PRDStatus {

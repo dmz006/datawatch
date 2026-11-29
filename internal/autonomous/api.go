@@ -87,6 +87,9 @@ func (a *API) SetExecutors(spawn SpawnFn, verify VerifyFn) {
 	a.spawnFn = spawn
 	a.verify = verify
 	a.M.SetStuckRunningHooks(a.refireRollup, a.executorLive)
+	// A child Automaton the operator approved and ran itself reopens the
+	// parent task that waits on it.
+	a.M.Subscribe(LifecycleFilter{Level: LevelPRD, Kinds: []string{PRDStatusKind(PRDCompleted)}}, a.onChildCompleted)
 	// The scan-fix loop's run step needs the same executor pair (scan_fix_loop.go).
 	a.M.SetFixLoopRun(func(ctx context.Context, prdID string) error {
 		return a.M.Run(ctx, prdID, a.spawnFn, a.verify)
@@ -96,6 +99,27 @@ func (a *API) SetExecutors(spawn SpawnFn, verify VerifyFn) {
 		defer a.execWG.Done()
 		a.resumeRunningPRDs()
 	}()
+}
+
+// onChildCompleted relaunches the parent waiting on a completed child
+// Automaton. A live executor is woken and no second one is started.
+func (a *API) onChildCompleted(ev LifecycleEvent) {
+	if ev.ParentPRDID == "" {
+		return
+	}
+	parentID := a.M.releaseWaitingParent(ev.PRDID)
+	if parentID == "" {
+		return
+	}
+	a.M.EmitPRDUpdate(parentID)
+	a.runMu.Lock()
+	if _, live := a.runCancels[parentID]; live {
+		a.reviewWake.signal(parentID)
+	}
+	a.runMu.Unlock()
+	if err := a.Run(parentID); err != nil {
+		log.Printf("[autonomous] prd=%s run after child %s completed: %v", parentID, ev.PRDID, err)
+	}
 }
 
 // refireRollup re-launches the executor for a running PRD whose tasks are all
