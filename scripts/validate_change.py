@@ -357,9 +357,23 @@ def check_lint(change, notes):
     return change.compare(scan)
 
 
+def load_error_texts(directory, data):
+    """The load errors gosec printed for a snapshot, with its folder path normalised."""
+    root = os.path.realpath(directory)
+    out = []
+    for errors in (data.get("Golang errors") or {}).values():
+        for item in errors or []:
+            text = item.get("Err", str(item)) if isinstance(item, dict) else str(item)
+            text = " ".join((text or "").split())
+            for folder in (root + os.sep, root, directory + os.sep, directory):
+                text = text.replace(folder, "<root>")
+            out.append(text)
+    return out
+
+
 def check_gosec(change, notes):
     binary = tool(change, "gosec", "github.com/securego/gosec/v2/cmd/gosec", "latest", notes)
-    loads = {}  # snapshot folder -> load errors gosec printed for it
+    loads = {}  # snapshot folder -> load error texts gosec printed for it
 
     def scan(directory):
         excluded = [line.strip() for line in file_lines(os.path.join(directory, ".gosec-exclude")) or []
@@ -381,24 +395,32 @@ def check_gosec(change, notes):
             data = json.load(fh)
         if not (data.get("Stats") or {}).get("files"):
             raise CannotRun("gosec scanned no files: %s" % json.dumps(data.get("Golang errors"))[:1500])
-        loads[directory] = sum(len(v) for v in (data.get("Golang errors") or {}).values())
+        loads[directory] = load_error_texts(directory, data)
         prefix = os.path.realpath(directory) + os.sep
         return [finding(os.path.realpath(i["file"]).replace(prefix, "", 1), str(i["line"]).split("-")[0],
                         i["rule_id"], i["details"], i.get("severity", "").lower())
                 for i in data.get("Issues") or []]
     new, old = change.compare(scan)
     head, base = change.snapshot("head"), change.snapshot("base")
-    # A package gosec cannot load is not scanned at all, so more load errors than the base is a failure.
+    # A package gosec cannot load is not scanned at all, so a load error the base does not have is a failure.
+    # Texts are compared one for one, so one error swapped for a different one is not "the same count".
     # compare() skips the base when the change has no findings, so scan it here only when needed.
     if loads.get(head):
         if base not in loads:
             scan(base)
-        added = loads[head] - loads[base]
-        notes.append("gosec load errors: %d on the change, %d on the base" % (loads[head], loads[base]))
-        if added > 0:
+        base_counts = collections.Counter(loads[base])
+        added = []
+        for text in loads[head]:
+            if base_counts[text]:
+                base_counts[text] -= 1
+            else:
+                added.append(text)
+        notes.append("gosec load errors: %d on the change, %d on the base"
+                     % (len(loads[head]), len(loads[base])))
+        if added:
             new.append(finding("gosec", 0, "load-error",
-                               "gosec could not load %d more package(s) than on the base; those were not scanned"
-                               % added, "high"))
+                               "gosec could not load on the change but not on the base, so it was not scanned: "
+                               + "; ".join(added), "high"))
     return new, old
 
 
