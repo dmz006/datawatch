@@ -12,6 +12,8 @@
 # test-only server token, automatic work and the orchestrator on. For the update check that daemon
 # reaches a local stand-in for api.github.com (SMOKE_RELEASE_STAND_IN=0 turns
 # it off).
+# Its sessions need tmux. A shell session that cannot start is a failure, not a
+# skip; in external-daemon mode (below) that daemon must allow one in /tmp.
 # Never touches the production daemon or its data. All sessions, PRDs,
 # and other resources created during the run are cleaned up on exit
 # (explicit API cleanup + daemon shutdown + data dir deletion).
@@ -87,6 +89,7 @@ REPO_PARENT=$(cd "$REPO_DIR/.." && pwd)
 #     removes the scratch dirs, so the data dir is never deleted while its
 #     daemon is still running.
 source "$SMOKE_DIR/test-daemon-lib.sh"
+source "$SMOKE_DIR/lib/sandbox.sh"
 smoke_pre_stop_cleanup() {
   # API cleanup while the smoke daemon is still alive. cleanup_all only
   # exists once the test dir is set up; guard both.
@@ -105,6 +108,14 @@ smoke_extra_cleanup() {
   if [[ -n "${TMPD:-}" ]]; then
     rm -rf "$TMPD" 2>/dev/null
   fi
+  # The private tmux folder made below: end only the server on its own socket
+  # (the helper pins -S to it), then remove the folder.
+  if [[ -n "${SMOKE_TMUX_DIR:-}" && "$SMOKE_TMUX_DIR" == /tmp/dwsm-* && -d "$SMOKE_TMUX_DIR" ]]; then
+    if [[ -S "$SMOKE_TMUX_DIR/tmux-$(id -u)/default" ]]; then
+      sandbox_tmux_stop_server "$SMOKE_TMUX_DIR" >/dev/null 2>&1 || true
+    fi
+    rm -rf "$SMOKE_TMUX_DIR" 2>/dev/null || true
+  fi
   if [[ -n "${TEST_WORK_DIR:-}" ]]; then
     if [[ -n "${KEEP_TEST_DIR:-}" ]]; then
       echo "Test data kept: $TEST_WORK_DIR"
@@ -113,6 +124,8 @@ smoke_extra_cleanup() {
     fi
   fi
 }
+# Set before the traps, so a value inherited from the caller is never cleaned.
+SMOKE_TMUX_DIR=""
 TD_PRE_STOP_CLEANUP=smoke_pre_stop_cleanup
 TD_EXTRA_CLEANUP=smoke_extra_cleanup
 td_install_traps "$@"
@@ -349,8 +362,15 @@ YAML
   # default tmux server. cleanup_all cleans up the exact same socket
   # layout (tmux-$(id -u)/default under $SMOKE_TMUX_DIR), matching the sandbox
   # helper's convention (scripts/lib/sandbox.sh).
-  SMOKE_TMUX_DIR="${TEST_DATA_DIR}/dw-tmux-scratch"
-  mkdir -p "$SMOKE_TMUX_DIR"
+  # It is a short folder of its own, not one under the test data dir: a socket
+  # path over about 107 characters fails ("File name too long"), and then no
+  # session can start when the checkout sits in a deep folder. Without this
+  # folder the daemon would use another tmux server, so a failure here stops.
+  SMOKE_TMUX_DIR="$(mktemp -d /tmp/dwsm-XXXXXX)" || { echo "could not make the private tmux folder; stopping" >&2; exit 1; }
+  # Run from inside tmux, the inherited TMUX would send the test daemon (and the
+  # stdio MCP checks) to the caller's own tmux server instead of this folder.
+  unset TMUX TMUX_PANE
+  export TMUX_TMPDIR="$SMOKE_TMUX_DIR"
 
   # The test daemon, and what it starts, gets its own empty Claude config
   # folder: the daemon runs `claude mcp` at startup and for sessions, and must
@@ -383,7 +403,7 @@ YAML
   fi
 
   # Start the test daemon in the background.
-  env TMUX_TMPDIR="${TEST_DATA_DIR}/dw-tmux-scratch" \
+  env TMUX_TMPDIR="$SMOKE_TMUX_DIR" \
     CLAUDE_CONFIG_DIR="$SMOKE_CLAUDE_CONFIG_DIR" \
     "${RELEASE_STANDIN_ENV[@]}" \
     "$_DW_BIN" --config "$TEST_CONFIG" start --foreground \
@@ -1614,21 +1634,17 @@ for s in (ss or []):
     fid=s.get("full_id") or s.get("id")
     if fid: print(fid); break' 2>/dev/null || echo "")
     if [[ -z "$STDIO_HINT" ]]; then
-      FIX_BACKEND=$(curl "${curl_args[@]}" -s "$BASE/api/backends" 2>/dev/null | python3 -c '
-import json,sys
-d=json.load(sys.stdin); llm=d.get("llm") or []
-prefer=["shell","opencode-acp","opencode","claude-code"]
-avail=[b.get("name") for b in llm if b.get("available") and b.get("name")]
-for p in prefer:
-    if p in avail: print(p); break
-else: print(avail[0] if avail else "")' 2>/dev/null || echo "")
-      if [[ -n "$FIX_BACKEND" ]]; then
-        FIX_RESP=$(curl "${curl_args[@]}" -s -X POST -H "Content-Type: application/json" \
-          -d "{\"task\":\"smoke fixture: stdio get_my_scope check\",\"llm_backend\":\"$FIX_BACKEND\",\"project_dir\":\"/tmp\",\"name\":\"smoke-stdio-scope-$RUN_ID\"}" \
-          "$BASE/api/sessions/start" 2>/dev/null || echo "")
-        STDIO_HINT=$(echo "$FIX_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
+      # A shell session: local, with no model and no cost.
+      FIX_RESP=$(curl "${curl_args[@]}" -s -X POST -H "Content-Type: application/json" \
+        -d "{\"task\":\"smoke fixture: stdio get_my_scope check\",\"backend\":\"shell\",\"project_dir\":\"/tmp\",\"name\":\"smoke-stdio-scope-$RUN_ID\"}" \
+        "$BASE/api/sessions/start" 2>/dev/null || echo "")
+      STDIO_HINT=$(echo "$FIX_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
+      if [[ -n "$STDIO_HINT" ]]; then
+        add_cleanup sess "$STDIO_HINT"
+      else
+        # Without it the probe below would accept any well-formed answer.
+        ko "stdio MCP: shell session for the get_my_scope check failed to start: $(echo "$FIX_RESP" | head -c 300)"
       fi
-      [[ -n "$STDIO_HINT" ]] && add_cleanup sess "$STDIO_HINT"
     fi
   elif [[ -n "${_DW_BIN:-}" ]]; then
     STDIO_ENV=("DW_BIN=$_DW_BIN")
@@ -2416,7 +2432,7 @@ else:
   resp=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "$payload" "$BASE/api/sessions/start" 2>/dev/null)
   sid=$(echo "$resp" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
   if [[ -z "$sid" ]]; then
-    skip "state-engine[$backend]: backend unavailable / start failed"
+    skip "state-engine[$backend]: backend unavailable / start failed: $(echo "$resp" | head -c 300)"
     return
   fi
   add_cleanup sess "$sid"
@@ -3059,7 +3075,7 @@ if echo "$SM37E_LLM" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert
     curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/kill" -H 'Content-Type: application/json' \
       -d "{\"id\":\"$SM37E_SID\"}" >/dev/null 2>&1
   else
-    skip "alpha.37 — DELETE 409 test: session start failed"
+    ko "alpha.37 — DELETE 409 test: shell session start failed: $(echo "$SM37E_SESS" | head -c 300)"
   fi
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-del409" >/dev/null 2>&1
 else
@@ -3095,7 +3111,7 @@ if echo "$SM37F_A" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d
     curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/kill" -H 'Content-Type: application/json' \
       -d "{\"id\":\"$SM37F_SID\"}" >/dev/null 2>&1
   else
-    skip "alpha.37 — reassign test: session start failed"
+    ko "alpha.37 — reassign test: shell session start failed: $(echo "$SM37F_SESS" | head -c 300)"
   fi
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-reassign-a" >/dev/null 2>&1
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-reassign-b" >/dev/null 2>&1
@@ -3126,7 +3142,7 @@ if echo "$SM37G" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.g
       ko "alpha.37 — force_delete returned unexpected: $SM37G_FD"
     fi
   else
-    skip "alpha.37 — force_delete test: session start failed"
+    ko "alpha.37 — force_delete test: shell session start failed: $(echo "$SM37G_SESS" | head -c 300)"
   fi
   # cleanup_all on EXIT removes smoke-llm-forcedel if not already deleted + session.
 else
