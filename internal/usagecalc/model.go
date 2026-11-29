@@ -653,7 +653,10 @@ func Advise(in Input) Advice {
 		out.setTokenBurns(percent, out.DaysSinceReset, in.SinceReset.PointsPerHour)
 	case percent == 0 && tokens:
 		// The readings show nothing used; the tokens since the reset say how much.
-		to := measuredAt(at, in.Now, next)
+		to := at
+		if in.Now.After(to) && in.Now.Before(next) {
+			to = in.Now
+		}
 		used, asOf = clampPoints(in.SinceReset.Points, 0), to
 		out.setTokenBurns(used, to.Sub(last).Hours()/24, in.SinceReset.PointsPerHour)
 		out.Daily = dailyUse(anchor, out.Series, at)
@@ -663,10 +666,6 @@ func Advise(in Input) Advice {
 		// One 0% reading, or a reading at the reset itself, measures no burn.
 		if out.DaysSinceReset <= 0 || (percent == 0 && out.RecentFallback) {
 			out.setUnknownBurn()
-		}
-		if tokens {
-			// The week average stands on the points used up to now, as the burn guard reads it.
-			used, asOf = clampPoints(in.SinceReset.Points, 0), measuredAt(at, in.Now, next)
 		}
 	}
 	out.setProjections(cfg, percent, at, anchor.loc)
@@ -688,15 +687,6 @@ func Advise(in Input) Advice {
 			"the reset zone fell back to UTC because the daemon's local zone could not be resolved; set usage.calculator.reset_zone explicitly to pin it")
 	}
 	return out
-}
-
-// measuredAt is the moment a week's usage is measured at: now when it falls after the reading
-// and before the reset, else the reading itself.
-func measuredAt(readAt, now, next time.Time) time.Time {
-	if now.After(readAt) && now.Before(next) {
-		return now
-	}
-	return readAt
 }
 
 // needing marks the result as waiting for the operator and sets the headline.

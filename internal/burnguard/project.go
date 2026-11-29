@@ -164,31 +164,10 @@ func EstimateWeek(in ProjectInput) (est usagecalc.WeekEstimate, ratio float64, o
 	}
 	ratio = calibrationRatio(in.Buckets, covered, through, in.Coef, in.Reset)
 	est.Points = price(tokensBetween(in.Buckets, last, in.Now, through), in.Coef) * ratio
-	if r := newestPercentThisWeek(in.Readings, last, in.Now); r != nil {
-		// A week with a reading: the points the ladder uses, the reading plus the tokens since
-		// it; a 0% reading takes the larger of that and the tokens since the reset.
-		since := *r.Percent + price(tokensBetween(in.Buckets, r.At, in.Now, through), in.Coef)*ratio
-		if *r.Percent == 0 {
-			since = math.Max(since, est.Points)
-		}
-		est.Points = since
-	}
 	from, hours := in.trailing(last)
 	w, o := splitPoints(in.Buckets, from, in.Now, through, in.Coef)
 	est.PointsPerHour = (w + o) / hours * ratio
 	return est, ratio, true
-}
-
-// newestPercentThisWeek is the newest percentage reading at or after the reset (last) and at
-// or before now, or nil when the week has none.
-func newestPercentThisWeek(readings []usagecalc.Reading, last, now time.Time) *usagecalc.Reading {
-	rs := readingsAtOrBefore(readings, now)
-	for i := len(rs) - 1; i >= 0; i-- {
-		if rs[i].Percent != nil && !rs[i].At.Before(last) {
-			return &rs[i]
-		}
-	}
-	return nil
 }
 
 // window is the span the burn rate is measured over.
