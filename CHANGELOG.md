@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- A forced stop while an edited title was being saved could leave it unmarked, so planning could later replace it. The title and who wrote it are now saved together.
 - Claude Code sessions were started with `--channels` as well as `--dangerously-load-development-channels`, and a message datawatch sent through its channel was accepted but never shown. They are now started with the development flag alone. With that line a test message server delivered (Claude Code 2.1.332); delivery through datawatch itself is not yet confirmed.
 
 ## v9.187.53 — Ollama chat only, clearer offline and disabled screens

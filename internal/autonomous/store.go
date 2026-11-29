@@ -233,22 +233,47 @@ func (s *Store) DeletePRD(id string) error {
 // updated PRD. Refuses to edit a PRD that's currently `running` to
 // avoid racing the executor walk.
 func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
-	p, _, err := s.updatePRDFields(id, title, spec)
-	return p, err
+	return s.updatePRDFields(id, title, spec, titleMarkKeep)
 }
 
-// updatePRDFields is UpdatePRDFields that also returns the title the record
-// held before the update, so the caller can tell a changed title from a
-// resent one.
-func (s *Store) updatePRDFields(id, title, spec string) (*PRD, string, error) {
+// UpdatePRDFieldsDatawatch is UpdatePRDFields for a title datawatch itself
+// writes (a defect batch or a tiny-fix Automaton), not one a person typed. A
+// non-blank title it writes is never marked typed, and a typed mark the record
+// held is cleared, so planning can name the Automaton again. The title and its
+// kind are saved in one write.
+func (s *Store) UpdatePRDFieldsDatawatch(id, title, spec string) (*PRD, error) {
+	return s.updatePRDFields(id, title, spec, titleMarkDatawatch)
+}
+
+// titleMark says how a title write sets TitleKind. It is applied inside the
+// same locked write that saves the title, so a forced stop can never leave a
+// new title saved without its kind.
+type titleMark int
+
+const (
+	// titleMarkKeep leaves TitleKind as it is (UpdatePRDFields).
+	titleMarkKeep titleMark = iota
+	// titleMarkEdit is an operator's edit: a changed title is typed, a blank
+	// one clears a typed mark, and a title resent unchanged keeps its kind.
+	titleMarkEdit
+	// titleMarkDatawatch is a title datawatch writes: a non-blank one is never
+	// typed and clears a typed mark.
+	titleMarkDatawatch
+)
+
+// updatePRDFields sets the title and spec of a non-running PRD and applies
+// mark to its TitleKind, then saves once. Title, kind and revision reach disk
+// together. A title write that marks the record bumps its revision, as
+// SavePRD did before the kind moved into this write.
+func (s *Store) updatePRDFields(id, title, spec string, mark titleMark) (*PRD, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
 	if !ok {
-		return nil, "", fmt.Errorf("prd %q not found", id)
+		return nil, fmt.Errorf("prd %q not found", id)
 	}
 	if p.Status == PRDRunning {
-		return nil, "", fmt.Errorf("prd %q is running; cancel first", id)
+		return nil, fmt.Errorf("prd %q is running; cancel first", id)
 	}
 	before := p.Title
 	if title != "" {
@@ -257,31 +282,26 @@ func (s *Store) updatePRDFields(id, title, spec string) (*PRD, string, error) {
 	if spec != "" {
 		p.Spec = spec
 	}
-	p.UpdatedAt = time.Now()
-	if err := s.persistPRD(id); err != nil {
-		return nil, "", err
-	}
-	return p, before, nil
-}
-
-// UpdatePRDFieldsDatawatch is UpdatePRDFields for a title datawatch itself
-// writes (a defect batch or a tiny-fix Automaton), not one a person typed. A
-// non-blank title it writes is never marked typed, and a typed mark the record
-// held is cleared, so planning can name the Automaton again.
-func (s *Store) UpdatePRDFieldsDatawatch(id, title, spec string) (*PRD, error) {
-	p, err := s.UpdatePRDFields(id, title, spec)
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(title) != "" {
-		s.WithLock(func() {
-			if p.TitleKind == TitleKindTyped {
+	switch mark {
+	case titleMarkEdit:
+		switch trimmed := strings.TrimSpace(title); {
+		case trimmed == "":
+			if title != "" && p.TitleKind == TitleKindTyped {
 				p.TitleKind = ""
 			}
-		})
-		if err := s.SavePRD(p); err != nil {
-			return nil, err
+		case trimmed != strings.TrimSpace(before):
+			p.TitleKind = TitleKindTyped
 		}
+		p.Rev++
+	case titleMarkDatawatch:
+		if strings.TrimSpace(title) != "" && p.TitleKind == TitleKindTyped {
+			p.TitleKind = ""
+		}
+		p.Rev++
+	}
+	p.UpdatedAt = time.Now()
+	if err := s.persistPRD(id); err != nil {
+		return nil, err
 	}
 	return p, nil
 }
