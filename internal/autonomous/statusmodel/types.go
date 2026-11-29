@@ -146,8 +146,10 @@ const NoEngineValue = ""
 // The legacy Automaton value active takes no row with a cause: look such a
 // record up as running.
 //
-// A wait stored as text is told apart by autonomous.ClassifyWaitReason, whose
-// WaitCause is the cause value of CauseWait. A stored reason whose cause has no
+// A wait stored as text is told apart by autonomous.StatusWaitCause, whose
+// WaitCause is the cause value of CauseWait. autonomous.ClassifyWaitReason
+// gives the API's cause values, which are fewer and coarser: the table is not
+// looked up by them. A stored reason whose cause has no
 // row at that status reads cannot_tell. So does a reason with no known cause,
 // except on waiting_decision, where it is the decision gate's own sentence and
 // the value's own row applies; a planning Automaton with any stored reason is
@@ -155,11 +157,18 @@ const NoEngineValue = ""
 // infra_retry leave the status unchanged, so the reason is looked at on every
 // unfinished task.
 //
+// Where several rows could apply, FactNoProof is asked before any CauseLanding
+// row: a completion with nothing to prove it reads closed before proof was
+// required whatever became of its branch. For a pending or queued task,
+// FactOperatorPause is asked before its queue cause, so paused work never reads
+// ready.
+//
 // Codes are the same for every work path. Text is English. A name in braces is
 // filled in at run time: {activity} the work path's word for the step under
 // way, {last} what was just done, {next} what is awaited, {reason} the
 // recorded reason, {way_out} what clears it, {who} who acted, {delivered}
-// what was delivered, {what} what cannot be told.
+// what was delivered, {what} what cannot be told. A {reason} that was never saved stays
+// blank: no words are made up in its place.
 type Entry struct {
 	Level Level  `json:"level"`
 	Code  string `json:"code"`

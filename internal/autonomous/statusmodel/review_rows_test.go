@@ -229,8 +229,8 @@ func TestVerifiedAndRunningMemberRows(t *testing.T) {
 // happened. A saved delivered is an unproven claim of completion.
 func TestArchivedOutcomeRows(t *testing.T) {
 	for outcome, w := range map[string]struct{ code, text string }{
-		autonomous.OutcomeSuperseded: {"superseded", "Superseded"},
-		autonomous.OutcomeDropped:    {"dropped", "Dropped"},
+		autonomous.OutcomeSuperseded: {"superseded", "Superseded: {reason}"},
+		autonomous.OutcomeDropped:    {"dropped", "Dropped: {reason}"},
 		autonomous.OutcomeDelivered:  {"closed_before_proof", "Closed before proof was required"},
 		autonomous.OutcomeHeld:       {"closed_before_proof", "Closed before proof was required"},
 	} {

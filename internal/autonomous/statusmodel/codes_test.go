@@ -292,9 +292,22 @@ var unfinished = []autonomous.TaskStatus{autonomous.TaskPending, autonomous.Task
 // textCauseStatuses says which task statuses carry each WaitCause declared in
 // wait_reason_text.go.
 var textCauseStatuses = map[autonomous.WaitCause][]autonomous.TaskStatus{
-	autonomous.WaitCauseAttemptBackoff:   unfinished,
-	autonomous.WaitCauseInfraRetry:       unfinished,
-	autonomous.WaitCauseClaudeRetryLimit: {autonomous.TaskWaitingDecision},
+	autonomous.WaitCauseNoCandidateNode:   {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseOperatorPause:     {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseAutomationBudget:  {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCausePlacementApproval: {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseNoNodeLeased:      {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseModelLoad:         {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseSlotReserved:      {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseAdoptionPending:   {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseGPUBusy:           {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseSharedNode:        {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseSessionCap:        {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseWorkspaceLock:     {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseDaemonDraining:    {autonomous.TaskWaitingCapacity},
+	autonomous.WaitCauseAttemptBackoff:    unfinished,
+	autonomous.WaitCauseInfraRetry:        unfinished,
+	autonomous.WaitCauseClaudeRetryLimit:  {autonomous.TaskWaitingDecision},
 	autonomous.WaitCauseTaskMerge: {autonomous.TaskPending, autonomous.TaskQueued, autonomous.TaskWaitingCapacity,
 		autonomous.TaskWaitingDecision},
 }
@@ -497,7 +510,8 @@ func textShape(e sm.Entry) string {
 		switch {
 		case starts("Completed: ") && e.Level != sm.LevelSession:
 		case e.Text == "Cancelled", e.Text == "Rejected", e.Text == "Closed before proof was required":
-		case e.Level == sm.LevelAutomaton && (e.Text == "Superseded" || e.Text == "Dropped"):
+		case e.Level == sm.LevelAutomaton && e.Text == "Superseded: {reason}":
+		case (e.Level == sm.LevelAutomaton || e.Level == sm.LevelMember) && e.Text == "Dropped: {reason}":
 		case e.Level == sm.LevelSession && (e.Text == "Session ended" || e.Text == "Stopped by {who}"):
 		case e.Level == sm.LevelMember && e.Text == "Skipped by {who}":
 		default:

@@ -38,7 +38,7 @@ func ledgerWaitReason(t *testing.T, led *capacity.Ledger, req capacity.Request) 
 func TestEveryStoredWaitTextHasItsCause(t *testing.T) {
 	check := func(name, reason string, want WaitCause) {
 		t.Helper()
-		if got := ClassifyWaitReason(reason); got != want {
+		if got := StatusWaitCause(reason); got != want {
 			t.Errorf("%s: cause %q, want %q: %q", name, got, want, reason)
 		}
 	}

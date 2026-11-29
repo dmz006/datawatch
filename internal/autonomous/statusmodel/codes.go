@@ -73,8 +73,10 @@ const (
 	// textActivity is the activity of a step: the work path names it.
 	textActivity      = "{activity}"
 	textAwaitingMerge = "All tasks done, awaiting a merge of the branch"
-	textDrainedNode   = "Blocked: every candidate node is drained, in maintenance or denies this work, " +
+	textDrainedNode   = "Blocked: every candidate node is drained, in maintenance, unhealthy or denies this work, " +
 		"{reason}; way out: {way_out}"
+	textBranchKept    = "Completed: branch kept unmerged by decision, {reason}"
+	textDropped       = "Dropped: {reason}"
 	textOperatorPause = "Paused: the operator has paused new work, {reason}; way out: resume new work"
 )
 
@@ -165,6 +167,8 @@ func memberRows() []Entry {
 	b.noProof("completed")
 	// Software path: the member's Automaton has a branch still to be landed.
 	b.add("completed", landing("pending"), "completed_awaiting_merge", KindWaiting, textAwaitingMerge)
+	b.add("completed", landing("kept"), "completed_branch_kept", KindEnded, textBranchKept)
+	b.add("completed", landing("dropped"), "completed_branch_dropped", KindEnded, textDropped)
 	b.value("blocked", "blocked", KindStopped, textBlocked)
 	b.value("failed", "failed", KindStopped, textFailed)
 	b.value("skipped", "skipped", KindEnded, "Skipped by {who}")
@@ -257,9 +261,8 @@ func automatonRows() []Entry {
 	// recorded decision, with its reason, to leave the branch unmerged.
 	b.add("completed", landing("pending"), "completed_awaiting_merge", KindWaiting, textAwaitingMerge)
 	b.add("completed", landing("landed"), "completed", KindEnded, textCompleted)
-	b.add("completed", landing("kept"), "completed_branch_kept", KindEnded,
-		"Completed: branch kept unmerged by decision, {reason}")
-	b.add("completed", landing("dropped"), "completed_branch_dropped", KindEnded, "Dropped")
+	b.add("completed", landing("kept"), "completed_branch_kept", KindEnded, textBranchKept)
+	b.add("completed", landing("dropped"), "completed_branch_dropped", KindEnded, textDropped)
 	b.value("rejected", "rejected", KindEnded, "Rejected")
 	b.add("rejected", laneFill("work_closed"), "rejected", KindEnded, "Rejected")
 	b.value("cancelled", "cancelled", KindEnded, textCancelled)
@@ -270,8 +273,8 @@ func automatonRows() []Entry {
 	// An archived record shows its saved outcome where that says what
 	// happened. A saved delivered with no proof is only a claim, and held does
 	// not say how the work ended.
-	b.add("archived", outcome("superseded"), "superseded", KindEnded, "Superseded")
-	b.add("archived", outcome("dropped"), "dropped", KindEnded, "Dropped")
+	b.add("archived", outcome("superseded"), "superseded", KindEnded, "Superseded: {reason}")
+	b.add("archived", outcome("dropped"), "dropped", KindEnded, textDropped)
 	b.add("archived", outcome("delivered"), "closed_before_proof", KindEnded, textClosedEarly)
 	b.add("archived", outcome("held"), "closed_before_proof", KindEnded, textClosedEarly)
 
@@ -407,6 +410,7 @@ func taskRows() []Entry {
 	for _, q := range []struct{ status, prefix string }{{"pending", "pending"}, {"queued", "queued"}} {
 		b.add(q.status, wait("dependencies"), q.prefix+"_awaiting_dependencies", KindWaiting,
 			"Not started, awaiting unfinished dependencies: {next}")
+		b.add(q.status, fact(FactOperatorPause), q.prefix+"_paused_by_operator", KindStopped, textOperatorPause)
 		b.add(q.status, wait("automaton_not_started"), q.prefix+"_awaiting_automaton_start", KindWaiting,
 			"Not started, awaiting the start of its Automaton")
 		b.add(q.status, wait("automaton_paused"), q.prefix+"_automaton_paused", KindStopped,

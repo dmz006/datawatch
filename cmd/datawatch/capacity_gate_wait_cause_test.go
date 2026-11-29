@@ -28,7 +28,7 @@ func TestDaemonGateWaitsHaveTheirCause(t *testing.T) {
 		if !strings.HasPrefix(reason, "pool ") {
 			t.Fatalf("%s: the gate did not hold the request: %q", name, reason)
 		}
-		if got := autonomous.ClassifyWaitReason(reason); got != want {
+		if got := autonomous.StatusWaitCause(reason); got != want {
 			t.Errorf("%s: cause %q, want %q: %q", name, got, want, reason)
 		}
 	}

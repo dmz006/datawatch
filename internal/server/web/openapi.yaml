@@ -6313,7 +6313,7 @@ paths:
                             prd_id: {type: string}
                             prd_title: {type: string}
                             task_title: {type: string}
-                            cause: {type: string, enum: [pool_full, node_busy, backoff, budget, global_cooldown, await_external, await_decision, tree_lock, rate_ceiling, node_drained_or_denied, no_candidate_node, operator_pause, automation_budget, placement_approval, no_node_leased, model_load, slot_reserved, adoption_pending, gpu_busy, shared_node, session_cap, workspace_lock, daemon_draining, attempt_backoff, infra_retry, claude_retry_limit, task_merge, dependencies, automaton_not_started, automaton_paused, next_in_line]}
+                            cause: {type: string, enum: [pool_full, node_busy, backoff, budget, global_cooldown, await_external, await_decision, tree_lock, rate_ceiling]}
                             reason: {type: string, description: "Plain-language wait reason. A task parked on an open blocking worker question reads `await_decision: <question id>` (cause `await_decision`)."}
                             since: {type: string, format: date-time}
                             resets_at: {type: string, format: date-time, description: Present only when the daemon knows when the wait ends}
