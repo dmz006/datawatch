@@ -4446,16 +4446,26 @@ func (m *Manager) ClaimTaskDelivery(fullID string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sess, ok := m.store.Get(fullID)
-	if !ok || (sess.LaunchFailure != "" && sess.State.IsTerminal()) {
+	if !ok {
 		return false
 	}
-	if _, inMem := m.taskDeliveredAt[fullID]; inMem || sess.TaskDeliveredAt != nil {
-		return false
-	}
+	_, inMem := m.taskDeliveredAt[fullID]
 	now := m.now()
-	sess.TaskDeliveredAt = &now
-	sess.TaskDeliveryUnverified = true
-	sess.TaskVerifiedAt = nil
+	// The store's writer and readers copy the record under the store lock,
+	// and a launch failure ends a session under it too.
+	claimed := false
+	m.store.writeFields(func() {
+		if inMem || sess.TaskDeliveredAt != nil || (sess.LaunchFailure != "" && sess.State.IsTerminal()) {
+			return
+		}
+		claimed = true
+		sess.TaskDeliveredAt = &now
+		sess.TaskDeliveryUnverified = true
+		sess.TaskVerifiedAt = nil
+	})
+	if !claimed {
+		return false
+	}
 	// Arm the task-echo suppression from the moment the claim is won, so the
 	// echo of the task while it is being typed cannot read as a completion.
 	m.taskDeliveredAt[fullID] = now
@@ -4543,10 +4553,19 @@ func (m *Manager) ReleaseTaskDelivery(fullID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.taskDeliveredAt, fullID)
-	if sess, ok := m.store.Get(fullID); ok && sess.TaskDeliveredAt != nil {
-		sess.TaskDeliveredAt = nil
-		sess.TaskDeliveryUnverified = false
-		sess.TaskVerifiedAt = nil
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return
+	}
+	released := false
+	m.store.writeFields(func() {
+		if released = sess.TaskDeliveredAt != nil; released {
+			sess.TaskDeliveredAt = nil
+			sess.TaskDeliveryUnverified = false
+			sess.TaskVerifiedAt = nil
+		}
+	})
+	if released {
 		_ = m.store.Save(sess)
 	}
 }
