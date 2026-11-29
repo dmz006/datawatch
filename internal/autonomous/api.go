@@ -1188,7 +1188,7 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 					a.M.Store().WithLock(func() {
 						// A closed record keeps its status: reverting it to
 						// approved would reopen it.
-						if closedRecordReason(p) == "" && !judgeTimeoutHoldReplayable(p) {
+						if p.Status != PRDPaused && p.Status != PRDHeld && closedRecordReason(p) == "" && !judgeTimeoutHoldReplayable(p) {
 							revert = true
 							old = p.Status
 							p.Status = PRDApproved

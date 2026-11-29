@@ -11,6 +11,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A task the pre-start verifier check blocks now stays blocked and blocks its Automaton, instead of showing as failed while later work carried on.
 - With child approval required, a completed child Automaton now lets its waiting parent finish, and rerunning the parent task reuses the child.
 - Re-judge now refuses a block the completion review did not make, and a passing re-judge of a blocked or held Automaton still runs the later completion checks.
+- A pause or hold that lands as a run starts, between task launches or during a story review is now kept, and so is a cancel that lands as a run starts.
+- With several child Automata paused, resuming one no longer opens a second child for the others.
+- Re-judge also refuses a story review's block, no longer writes over a hold, cancel or new block that lands while it runs, and records a pass once.
+
+### Changed
+
+- In an Automation, a task blocked by the pre-start verifier check now follows the on-blocked path, not the on-failed path.
 
 
 ## v9.187.55 — Messages reach Claude sessions; titles save in one step

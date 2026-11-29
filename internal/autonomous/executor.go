@@ -269,10 +269,22 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		m.mu.Unlock()
 		return err
 	}
-	isFirstRun := prd.Status == PRDApproved || prd.Status == PRDActive
-	runOld := prd.Status
-	m.store.WithLock(func() { prd.Status = PRDRunning })
+	// A pause, hold or cancel does not take m.mu, so one may have landed
+	// since the check above: running is written only over a status Run
+	// accepts, checked in the same lock, and otherwise nothing starts.
+	var runOld PRDStatus
+	var runnable bool
+	m.store.WithLock(func() {
+		runOld = prd.Status
+		if runnable = runOld == PRDApproved || runOld == PRDActive || runOld == PRDRunning; runnable {
+			prd.Status = PRDRunning
+		}
+	})
 	m.mu.Unlock()
+	if !runnable {
+		return nil
+	}
+	isFirstRun := runOld == PRDApproved || runOld == PRDActive
 	// BL427 — the running event fires only once the "run" Decision
 	// below is saved; an early return (worktree setup) emits nothing.
 	emitRunning := func() { m.emitPRDStatus(prd, runOld, lastDecision(prd, "run"), nil) }
@@ -722,7 +734,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 
 		launch := func() {
 			for _, tid := range order {
-				if len(inFlight) >= concurrency {
+				if len(inFlight) >= concurrency || m.stoppedByOperator(prdID) {
 					break
 				}
 				if completedIDs[tid] || inFlight[tid] {
@@ -1037,14 +1049,28 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		if !m.storyDone(s) {
 			continue
 		}
+		if m.stoppedByOperator(prd.ID) {
+			return m.store.SavePRD(prd)
+		}
 		if blocked, contentFixVerdict, err := m.runPerStoryGuardrails(ctx, prd, s); err != nil {
 			return err
 		} else if blocked {
-			old := prd.Status
+			// A pause or hold that landed while this story was judged
+			// stands. The verdict is recorded on the story, and the next
+			// run judges the story again.
+			var old PRDStatus
+			var stopped bool
 			m.store.WithLock(func() {
+				old = prd.Status
+				if stopped = old == PRDPaused || old == PRDHeld; stopped {
+					return
+				}
 				prd.Status = judgeHoldOrBlocked(lastBlockVerdict(s.Verdicts))
 				prd.BlockedReason = blockedReasonFromVerdicts(s.Verdicts)
 			})
+			if stopped {
+				return m.store.SavePRD(prd)
+			}
 			if m.store.SavePRD(prd) == nil {
 				m.emitPRDStatus(prd, old, nil, lastBlockVerdict(s.Verdicts))
 				m.EmitPRDUpdate(prd.ID)
@@ -3150,7 +3176,8 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		switch {
 		case status == PRDCompleted:
 			return m.completeFromChild(parent, t, child, emitSaved)
-		case !m.cfg.AutoApproveChildren && status != PRDDraft && status != PRDFailed &&
+		case (!m.cfg.AutoApproveChildren || status == PRDRunning || status == PRDPaused || status == PRDHeld) &&
+			status != PRDDraft && status != PRDFailed &&
 			status != PRDCancelled && status != PRDRejected && status != PRDArchived:
 			return m.waitForChild(t, child.ID, status, emitSaved)
 		}
