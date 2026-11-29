@@ -211,6 +211,39 @@ costs nothing on ordinary pushes.
 Run `make codeql-local` before cutting a release, after `--check-version` shows no
 drift. A clean exit means the gate on the release commit has nothing new to count.
 
+## Check one change before review
+
+```bash
+make validate-task                     # during a task: format, lint, gosec, secrets, vulnerabilities
+make validate-feature                  # once, on the finished change: the same plus CodeQL
+make validate-task BASE=<rev> CHECKS=lint,gosec
+```
+
+The change is your working tree, committed or not (ignored files are left out),
+compared with the merge base of `BASE` (default `main`) and `HEAD`. Exit 0 means
+it adds nothing. A new finding prints as `NEW file:line rule message` followed by
+the command that reruns that check; findings the base already has print as `old`.
+A check that cannot run fails and says why.
+
+- Tool versions come from the CI workflows. CI takes the latest `gosec` and
+  `govulncheck`; locally the installed ones are used and their versions printed.
+  A missing or wrong-version tool is installed into `.datawatch/tools`
+  (`DATAWATCH_TOOLS_DIR`). The other script checks in `ci.yaml` and the
+  security-exception registry check are not part of these commands.
+- CodeQL runs only for the languages whose files changed. Only a new high or
+  critical result fails, as in the CI alert gate. An open or dismissed alert on
+  `main` still counts as the same one after it moves when the flagged line and the
+  8 lines before and after it are identical. If lines near it were edited, it is
+  reported as new, with a note naming that alert. Two runs sharing a CodeQL home
+  take turns.
+- Network: `govulncheck` always needs it (vulnerability database). Installing a
+  tool, a CodeQL bundle or a missing Go module needs it. The alert list is fetched
+  with `gh`; offline, the last saved list is used and its path and date are
+  printed (`DATAWATCH_CODEQL_ALERTS=<file>` names one). Offline, the CodeQL
+  version check is skipped and said so.
+- Threads default to a quarter of the cores (`DATAWATCH_VALIDATE_THREADS`) and
+  CodeQL gets 8 GB (`DATAWATCH_CODEQL_RAM_MB`).
+
 ## Limits
 
 - A local run cannot know GitHub dismissals on its own. Dismissals live only in
