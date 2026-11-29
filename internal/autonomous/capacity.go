@@ -556,8 +556,10 @@ func (m *Manager) acquireLease(ctx context.Context, prd *PRD, t *Task, backend, 
 	rec := m.capacityAudit()
 	var waitStart time.Time
 	var lastCause WaitCause
+	stamp := led.PriorityStamp() // before the priority is read
 	req := capacity.Request{
-		Holder: t.ID, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, ExcludeNodes: exclude, PreferNode: prefer, Model: model, Role: role, Consumer: consumerSessionSpawn,
+		PriorityStamp: stamp,
+		Holder:        t.ID, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, ExcludeNodes: exclude, PreferNode: prefer, Model: model, Role: role, Consumer: consumerSessionSpawn,
 	}
 	// A pinned worker may only be placed on its node. A pin that cannot be
 	// honoured fails the admission here, naming the node, so the task never
@@ -882,8 +884,10 @@ func (m *Manager) decomposeLeased(prd *PRD, backend, model string, req Decompose
 		return m.startPlanner(req)
 	}
 	holder := "plan:" + prd.ID
+	stamp := led.PriorityStamp() // before the priority is read
 	lreq := capacity.Request{
-		Holder: holder, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, Model: model, Role: capacity.RolePlanner, Consumer: consumerSessionSpawn,
+		PriorityStamp: stamp,
+		Holder:        holder, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, Model: model, Role: capacity.RolePlanner, Consumer: consumerSessionSpawn,
 	}
 	// An operator-started plan skips the automatic-only blocks (usage
 	// back-off, burn guard, usage hold), as an operator session start does.

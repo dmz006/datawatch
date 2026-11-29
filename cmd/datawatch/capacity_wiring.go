@@ -1788,7 +1788,8 @@ func interactiveAdmitRequest(holder string, pools []string, node, model string, 
 }
 
 func councilAdmitRequest(holder, prdID string, pools []string, node, model string, priority int) capacity.Request {
-	return capacity.Request{Holder: holder, PRDID: prdID, Pools: pools, Node: node, Model: model, Priority: priority}
+	// A council run waits at its session's priority, not the Automaton's.
+	return capacity.Request{Holder: holder, PRDID: prdID, Pools: pools, Node: node, Model: model, Priority: priority, OwnPriority: true}
 }
 
 // sessionComputeNode builds the resolver that names the compute node a session

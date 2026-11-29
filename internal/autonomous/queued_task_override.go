@@ -260,7 +260,7 @@ func (m *Manager) requeueQueuedCapacity(prd *PRD, t *Task, backend, model string
 		return false
 	}
 	req := capacity.Request{
-		Holder: t.ID, PRDID: prd.ID, Priority: prd.Priority,
+		Holder: t.ID, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd),
 		Pools: pools, Node: node, NodeChoices: choices,
 		Model: model, Role: capacity.RoleWorker, Consumer: consumerSessionSpawn,
 	}
