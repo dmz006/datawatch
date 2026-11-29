@@ -7,7 +7,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/config"
@@ -67,9 +69,12 @@ var hangUp = daemonReply{}
 
 func standInDaemon(t *testing.T, send, command daemonReply) (paths func() []string) {
 	t.Helper()
+	var mu sync.Mutex // the handler goroutines append while the test reads
 	var seen []string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		seen = append(seen, r.URL.Path)
+		mu.Unlock()
 		_, _ = io.Copy(io.Discard, r.Body)
 		reply := command
 		if r.URL.Path == "/api/sessions/send" {
@@ -83,7 +88,11 @@ func standInDaemon(t *testing.T, send, command daemonReply) (paths func() []stri
 	}))
 	t.Cleanup(ts.Close)
 	targetDaemon(t, ts.URL)
-	return func() []string { return seen }
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(seen)
+	}
 }
 
 // noDaemon points the command line at an address nothing listens on.

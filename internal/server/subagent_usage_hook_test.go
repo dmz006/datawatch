@@ -49,13 +49,17 @@ func TestSubagentStopHookRecordsUsageUnderParent(t *testing.T) {
 	}
 	post("Stop")
 	time.Sleep(100 * time.Millisecond)
-	if got, _ := sm.GetSession(sess.FullID); got.SubagentTokensOut != 0 {
+	stored := func() session.Session {
+		live, _ := sm.GetSession(sess.FullID)
+		return sm.SessionSnapshot(live)
+	}
+	if got := stored(); got.SubagentTokensOut != 0 {
 		t.Fatalf("a Stop of the parent recorded subagent usage: %+v", got.SubagentTokensOut)
 	}
 	post("SubagentStop")
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		got, _ := sm.GetSession(sess.FullID)
+		got := stored()
 		if got.SubagentTokensIn == 7 && got.SubagentTokensOut == 70 && got.TokensOut == 70 {
 			return
 		}
