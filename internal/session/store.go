@@ -960,6 +960,14 @@ func (s *Store) Save(sess *Session) error {
 	return nil
 }
 
+// writeFields runs fn with the write lock held and marks nothing dirty: the
+// caller saves the changed session next. fn must not call the store.
+func (s *Store) writeFields(fn func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fn()
+}
+
 // Mutate runs fn with the store's write lock held. Session pointers are
 // shared with the monitor goroutines, and the writer marshals them under
 // the read lock, so a field write made outside it races with the marshal.
