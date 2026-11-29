@@ -257,15 +257,16 @@ func (m *Manager) PruneSessionFolders(now time.Time) []string {
 	}
 	cutoff := now.Add(-time.Duration(m.sessionRetentionDays()) * 24 * time.Hour)
 	var removed []string
-	for _, sess := range m.store.List() {
-		switch sess.State {
+	// Copies taken under the store lock: other goroutines change a session's
+	// state and update time while this pass runs.
+	old, _ := m.store.SnapshotFiltered(func(state State, updated time.Time) bool {
+		switch state {
 		case StateComplete, StateKilled, StateFailed:
-		default:
-			continue
+			return !updated.IsZero() && !updated.After(cutoff)
 		}
-		if sess.UpdatedAt.IsZero() || sess.UpdatedAt.After(cutoff) {
-			continue
-		}
+		return false
+	})
+	for _, sess := range old {
 		dir := filepath.Join(m.dataDir, "sessions", sess.FullID)
 		if _, err := os.Stat(dir); err != nil {
 			continue
