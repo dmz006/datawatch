@@ -207,13 +207,14 @@ var (
 		string(PRDApproved): true, string(PRDRevisionsAsked): true, string(PRDActive): true,
 		string(PRDRunning): true, string(PRDCompleted): true, string(PRDRejected): true,
 		string(PRDCancelled): true, string(PRDArchived): true, string(PRDBlocked): true,
-		string(PRDFailed): true, string(PRDPaused): true,
+		string(PRDFailed): true, string(PRDPaused): true, string(PRDHeld): true,
 	}
 	knownTaskStatuses = map[string]bool{
 		string(TaskPending): true, string(TaskQueued): true, string(TaskInProgress): true,
 		string(TaskRunningTests): true, string(TaskVerifying): true, string(TaskCompleted): true,
 		string(TaskFailed): true, string(TaskBlocked): true, string(TaskCancelled): true,
 		string(TaskWaitingCapacity): true, string(TaskAwaitingApproval): true,
+		string(TaskReviewNeeded): true, string(TaskWaitingDecision): true,
 	}
 	knownAutomationStatuses = map[string]bool{
 		string(AutomationDraft): true, string(AutomationActive): true, string(AutomationPaused): true,

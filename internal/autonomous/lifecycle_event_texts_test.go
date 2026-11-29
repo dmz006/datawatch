@@ -9,7 +9,7 @@ import "testing"
 func TestQueuedAndRevisionTextsSayWhatHappens(t *testing.T) {
 	want := map[string]string{
 		PRDStatusKind(PRDRevisionsAsked): "Revisions were requested. Nothing plans it again by itself: you start a new plan, or approve the plan as it is.",
-		TaskStatusKind(TaskQueued):        "A task was marked queued. No separate queue holds it; it waits to be picked up.",
+		TaskStatusKind(TaskQueued):       "A task was marked queued. No separate queue holds it; it waits to be picked up.",
 	}
 	got := map[string]string{}
 	for _, e := range ListEventKinds() {
