@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Raising or lowering an Automaton's priority now also moves its work that is already waiting for a slot.
 
 ## v9.187.55 — Messages reach Claude sessions; titles save in one step
 

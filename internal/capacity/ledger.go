@@ -91,11 +91,18 @@ func (r Role) rank() int {
 
 // Request describes one admission request.
 type Request struct {
-	Holder   string   // lease owner, normally the task id
-	PRDID    string   // fairness group
-	Priority int      // higher first
-	Pools    []string // all must have room (all-or-nothing)
-	Node     string   // primary compute node, for model affinity
+	Holder   string // lease owner, normally the task id
+	PRDID    string // fairness group
+	Priority int    // higher first
+	// OwnPriority marks a Priority that is not the Automaton's (a verifier,
+	// judge or council run). SetPriority leaves such a request alone.
+	OwnPriority bool
+	// PriorityStamp is PriorityStamp(), taken before Priority was read from
+	// the Automaton: a SetPriority made since then applies when the request
+	// is queued. Zero means no check.
+	PriorityStamp uint64
+	Pools         []string // all must have room (all-or-nothing)
+	Node          string   // primary compute node, for model affinity
 	// Consumer is the consumer kind the work uses (session_spawn,
 	// agent_spawn, council or ask), passed to Options.NodeGate when the
 	// ledger checks whether a node may take the request. An empty Consumer
@@ -559,6 +566,9 @@ type Ledger struct {
 
 	wedgeReported atomic.Bool // set while a lock wedge has been reported; see SnapshotWatched
 
+	prioritySeq uint64                  // counts SetPriority calls
+	priorities  map[string]priorityMark // PRD → its last SetPriority
+
 	intervals      []LaneInterval // closed lease and wait intervals; see LaneIntervals
 	recordingSince time.Time      // when the ledger began keeping intervals
 }
@@ -588,6 +598,7 @@ func New(opt Options) *Ledger {
 		leases:         map[string]*Lease{},
 		lastGrant:      map[string]time.Time{},
 		lastModel:      map[string]string{},
+		priorities:     map[string]priorityMark{},
 		rates:          map[string]RateCeiling{},
 		rateUse:        map[string][]rateEntry{},
 		opt:            opt,
@@ -1432,6 +1443,7 @@ func (l *Ledger) AcquireRechecking(ctx context.Context, req Request, timeout tim
 	}
 	l.seq++
 	w := &waiter{req: req, seq: l.seq, since: l.opt.Clock.Now(), grant: make(chan struct{})}
+	l.applyLaterPriorityLocked(w)
 	l.waiters = append(l.waiters, w)
 	l.dispatchLocked()
 	select {
@@ -2180,20 +2192,49 @@ func FormatText(st Status) string {
 	return b.String()
 }
 
+// priorityMark is the value and order of a PRD's last SetPriority.
+type priorityMark struct {
+	priority int
+	seq      uint64
+}
+
+// PriorityStamp is the value for Request.PriorityStamp. Take it before reading
+// the priority the request will carry. It is never zero.
+func (l *Ledger) PriorityStamp() uint64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.prioritySeq + 1
+}
+
+// applyLaterPriorityLocked gives a request about to be queued the priority of
+// a SetPriority made after its PriorityStamp was taken, which found no waiter
+// to change.
+func (l *Ledger) applyLaterPriorityLocked(w *waiter) {
+	if w.req.PriorityStamp == 0 || w.req.OwnPriority {
+		return
+	}
+	if m, ok := l.priorities[w.req.PRDID]; ok && m.seq >= w.req.PriorityStamp {
+		w.req.Priority, w.prioritySet = m.priority, true
+	}
+}
+
 // SetPriority gives every waiting request of prdID the new priority and marks
-// it, so a later Retarget keeps that priority. It returns how many waiters
-// changed value. Granted leases are not touched. If any changed, the ledger
-// signals the change and runs a dispatch pass, as Replan does. An empty prdID
-// changes nothing.
+// it, so a later Retarget keeps that priority; requests with OwnPriority are
+// left alone. A request of prdID stamped before this call and queued after it
+// gets the priority too. It returns how many waiters changed value. Granted
+// leases are not touched. If any changed, the ledger signals the change and
+// runs a dispatch pass, as Replan does. An empty prdID changes nothing.
 func (l *Ledger) SetPriority(prdID string, priority int) int {
 	if prdID == "" {
 		return 0
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.prioritySeq++
+	l.priorities[prdID] = priorityMark{priority: priority, seq: l.prioritySeq}
 	changed := 0
 	for _, w := range l.waiters {
-		if w.req.PRDID != prdID {
+		if w.req.PRDID != prdID || w.req.OwnPriority {
 			continue
 		}
 		if w.req.Priority != priority {
