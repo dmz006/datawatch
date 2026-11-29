@@ -551,7 +551,7 @@ func backoffBackpressure(bo *autonomous.Backoff) func(pool, model string) (bool,
 			return false, ""
 		}
 		if blocked, why := bo.BlockedModel(backend, model); blocked {
-			return true, "backoff: " + why
+			return true, autonomous.BackoffGateWaitPrefix + why
 		}
 		return false, ""
 	}
@@ -601,7 +601,7 @@ func sharedNodeBackpressure() func(pool string, held, limit int) (bool, string) 
 		// limit come from the ledger as arguments; reading the ledger back
 		// here would deadlock it.
 		if why := fingerprintPeerGate.ReasonWithHeld(node, held, limit); why != "" {
-			return true, "shared node: " + why
+			return true, autonomous.SharedNodeGateWaitPrefix + why
 		}
 		return false, ""
 	}
@@ -853,7 +853,7 @@ func gpuNodeBackpressure(limitPct func() int, mu *sync.Mutex, util map[string]fl
 		u, ok := util[strings.TrimPrefix(pool, "node:")]
 		mu.Unlock()
 		if ok && u >= float64(limit) {
-			return true, fmt.Sprintf("GPU %.0f%% busy (limit %d%%)", u, limit)
+			return true, fmt.Sprintf("%s%.0f%s%d%%)", autonomous.GPUGateWaitPrefix, u, autonomous.GPUGateWaitInfix, limit)
 		}
 		return false, ""
 	}

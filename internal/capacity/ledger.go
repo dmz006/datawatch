@@ -928,6 +928,10 @@ func (l *Ledger) reportAdoptOverLimitLocked() {
 	}
 }
 
+// AdoptionPendingReason is the wait reason of a request held back until the
+// work resumed after a restart has been adopted.
+const AdoptionPendingReason = "waiting for work resumed after the restart to be adopted"
+
 // adoptionPendingLocked returns the reason requests are held back for adoption,
 // or "" when none is. A hold that outlived its timeout, or whose option was
 // turned off, is cleared here.
@@ -943,7 +947,7 @@ func (l *Ledger) adoptionPendingLocked() string {
 		l.adopting = false
 		return ""
 	}
-	return "waiting for work resumed after the restart to be adopted"
+	return AdoptionPendingReason
 }
 
 // blockReasonLocked returns "" when every pool has room and is not

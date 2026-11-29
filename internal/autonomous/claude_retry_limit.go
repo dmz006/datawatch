@@ -76,7 +76,7 @@ func CountClaudeRetry(t *Task, backend string, isRetry bool) int {
 
 // ClaudeRetryHoldQuestion is the queue question text for a held task.
 func ClaudeRetryHoldQuestion(t *Task, limit int) string {
-	return fmt.Sprintf("Task %q (%s) used its %d Claude retries and no other backend is available. "+
+	return fmt.Sprintf(claudeRetryHoldPrefix+"%q (%s) used its %d"+claudeRetryHoldInfix+". "+
 		"Route it to another backend, raise usage.burn_guard.retry_limit_claude, or cancel it?", t.Title, t.ID, limit)
 }
 

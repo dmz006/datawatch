@@ -122,7 +122,8 @@ func parseConsts(t *testing.T, dir string) []srcConst {
 		return r.typ, "", false
 	}
 	watched := map[string]bool{"PRDStatus": true, "TaskStatus": true, "StoryStatus": true,
-		"AutomationStatus": true, "MemberStatus": true, "WaitCause": true, "State": true}
+		"AutomationStatus": true, "MemberStatus": true, "WaitCause": true, "State": true,
+		"LandingState": true, "PendingItemState": true}
 	var out []srcConst
 	for _, r := range all {
 		typ, val, ok := resolve(r, 0)
@@ -137,7 +138,7 @@ func parseConsts(t *testing.T, dir string) []srcConst {
 	return out
 }
 
-var watchedPrefixes = []string{"LaneFillReason", "LaneOcc", "StallBlocker", "CursorStatus", "BudgetAction"}
+var watchedPrefixes = []string{"LaneFillReason", "LaneOcc", "StallBlocker", "CursorStatus", "BudgetAction", "Outcome"}
 
 func hasWatchedPrefix(name string) bool {
 	return slices.ContainsFunc(watchedPrefixes, func(p string) bool { return strings.HasPrefix(name, p) })
@@ -239,6 +240,13 @@ func readSources(t *testing.T) sources {
 			sm.CauseBudgetAction: codeList(t, auto, "automation.go", "BudgetAction"),
 			sm.CauseVerify:       byNames(t, auto, "VerifyStateWaitingForVerifier"),
 			sm.CauseMerge:        byNames(t, auto, "MergeStateHeld", "TriageStatusMergeBlocked"),
+			sm.CauseLanding:      ofType(t, auto, "LandingState"),
+			sm.CauseOutcome:      codeList(t, auto, "closed_outcome.go", "Outcome"),
+			sm.CausePendingItem:  ofType(t, auto, "PendingItemState"),
+			// A running member mirrors an Automaton or a nested Automation,
+			// whatever its status.
+			sm.CauseMemberAutomaton:  ofType(t, auto, "PRDStatus"),
+			sm.CauseMemberAutomation: ofType(t, auto, "AutomationStatus"),
 		},
 		waitByFile: map[string][]srcConst{},
 	}
@@ -276,6 +284,21 @@ func one(t *testing.T, level sm.Level, engine string, cause sm.Cause) sm.Entry {
 
 // ---- coverage -------------------------------------------------------------
 
+// unfinished are the task statuses an executor can be in while it waits out a
+// retry: the wait leaves the status as it was.
+var unfinished = []autonomous.TaskStatus{autonomous.TaskPending, autonomous.TaskQueued, autonomous.TaskInProgress,
+	autonomous.TaskRunningTests, autonomous.TaskVerifying, autonomous.TaskWaitingCapacity}
+
+// textCauseStatuses says which task statuses carry each WaitCause declared in
+// wait_reason_text.go.
+var textCauseStatuses = map[autonomous.WaitCause][]autonomous.TaskStatus{
+	autonomous.WaitCauseAttemptBackoff:   unfinished,
+	autonomous.WaitCauseInfraRetry:       unfinished,
+	autonomous.WaitCauseClaudeRetryLimit: {autonomous.TaskWaitingDecision},
+	autonomous.WaitCauseTaskMerge: {autonomous.TaskPending, autonomous.TaskQueued, autonomous.TaskWaitingCapacity,
+		autonomous.TaskWaitingDecision},
+}
+
 func TestEveryEngineValueAndWaitCauseHasACode(t *testing.T) {
 	src := readSources(t)
 	table := sm.Table()
@@ -300,23 +323,37 @@ func TestEveryEngineValueAndWaitCauseHasACode(t *testing.T) {
 	}
 	// waiting_capacity is worded from its cause, and a queued task from its
 	// queue cause: each needs its own row on the task.
-	taskCauses := map[string][]string{
-		"wait_reason.go":     {string(autonomous.TaskWaitingCapacity)},
-		"task_visibility.go": {string(autonomous.TaskPending), string(autonomous.TaskQueued)},
+	fileStatuses := map[string][]autonomous.TaskStatus{
+		"wait_reason.go":     {autonomous.TaskWaitingCapacity},
+		"task_visibility.go": {autonomous.TaskPending, autonomous.TaskQueued},
 	}
 	for file, consts := range src.waitByFile {
-		engines, known := taskCauses[file]
-		if !known {
-			missing = append(missing, fmt.Sprintf("WaitCause constants in %s: this test does not know which task status they word", file))
-			continue
-		}
 		for _, c := range consts {
-			for _, engine := range engines {
+			engines, known := fileStatuses[file]
+			if file == "wait_reason_text.go" {
+				engines, known = textCauseStatuses[autonomous.WaitCause(c.value)]
+			}
+			if !known {
+				missing = append(missing, fmt.Sprintf("WaitCause %s in %s: this test does not know which task status it words", c.name, file))
+				continue
+			}
+			for _, status := range engines {
+				engine := string(status)
 				if !has(table, func(e sm.Entry) bool {
 					return e.Level == sm.LevelTask && e.Engine == engine && e.Cause == (sm.Cause{Set: sm.CauseWait, Value: c.value})
 				}) {
 					missing = append(missing, fmt.Sprintf("task %s with wait cause %q (%s) has no code", engine, c.value, c.name))
 				}
+			}
+		}
+	}
+	// A running member has a row for every status of what it mirrors.
+	for _, set := range []sm.CauseSet{sm.CauseMemberAutomaton, sm.CauseMemberAutomation} {
+		for _, c := range src.causes[set] {
+			if !has(table, func(e sm.Entry) bool {
+				return e.Level == sm.LevelMember && e.Engine == string(autonomous.MemberRunning) && e.Cause == (sm.Cause{Set: set, Value: c.value})
+			}) {
+				missing = append(missing, fmt.Sprintf("member running over %s %q (%s) has no code", set, c.value, c.name))
 			}
 		}
 	}
@@ -370,13 +407,13 @@ var (
 
 func TestEveryEntryIsWellFormed(t *testing.T) {
 	src := readSources(t)
-	facts := map[string]bool{sm.MergeHoldNote: false}
+	facts := map[string]bool{}
 	for _, c := range parseConsts(t, ".") {
 		if strings.HasPrefix(c.name, "Fact") {
 			facts[c.value] = true
 		}
 	}
-	filled := []string{"{last}", "{next}", "{reason}", "{way_out}", "{who}", "{delivered}", "{what}"}
+	filled := []string{"{activity}", "{last}", "{next}", "{reason}", "{way_out}", "{who}", "{delivered}", "{what}"}
 	meaning := map[string]sm.Entry{}
 	sourceKey := map[string]string{}
 	for _, e := range sm.Table() {
@@ -407,9 +444,6 @@ func TestEveryEntryIsWellFormed(t *testing.T) {
 				t.Errorf("%s: unknown fact", at)
 			}
 		default:
-			if e.Cause == (sm.Cause{Set: sm.CauseMerge, Value: sm.MergeHoldNote}) {
-				break
-			}
 			if !slices.ContainsFunc(src.causes[e.Cause.Set], func(c srcConst) bool { return c.value == e.Cause.Value }) {
 				t.Errorf("%s: cause is not a constant of set %s", at, e.Cause.Set)
 			}
@@ -463,6 +497,7 @@ func textShape(e sm.Entry) string {
 		switch {
 		case starts("Completed: ") && e.Level != sm.LevelSession:
 		case e.Text == "Cancelled", e.Text == "Rejected", e.Text == "Closed before proof was required":
+		case e.Level == sm.LevelAutomaton && (e.Text == "Superseded" || e.Text == "Dropped"):
 		case e.Level == sm.LevelSession && (e.Text == "Session ended" || e.Text == "Stopped by {who}"):
 		case e.Level == sm.LevelMember && e.Text == "Skipped by {who}":
 		default:
@@ -677,7 +712,9 @@ func TestOwnerWordingRules(t *testing.T) {
 		want(level, sm.NoEngineValue, fact(sm.FactUsedRedoneResult), sm.KindWaiting, "{last}, awaiting recheck")
 	}
 	for _, level := range []sm.Level{sm.LevelStory, sm.LevelTask} {
-		want(level, "completed", sm.Cause{}, sm.KindWaiting, "Verified, awaiting {next}")
+		want(level, "completed", fact(sm.FactCheckPassed), sm.KindWaiting, "Verified, awaiting {next}")
+		// A completed value alone says no check ran.
+		want(level, "completed", sm.Cause{}, sm.KindWaiting, "{last}, awaiting {next}")
 		want(level, "pending", sm.Cause{}, sm.KindWaiting, "{last}, awaiting pickup")
 	}
 	want(sm.LevelAutomaton, "completed", sm.Cause{}, sm.KindEnded, "Completed: {delivered}")

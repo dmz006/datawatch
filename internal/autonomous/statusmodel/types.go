@@ -63,15 +63,29 @@ const (
 	// CauseMerge: what keeps a task or an Automaton waiting on a merge. This
 	// set belongs to the software path.
 	CauseMerge CauseSet = "merge"
+	// CauseLanding: the LandingState values of an Automaton's branch. This
+	// set belongs to the software path.
+	CauseLanding CauseSet = "landing"
+	// CauseOutcome: the Outcome classes saved on a closed record.
+	CauseOutcome CauseSet = "closed_outcome"
+	// CauseMemberAutomaton: the status of the Automaton a running member
+	// mirrors.
+	CauseMemberAutomaton CauseSet = "member_automaton"
+	// CauseMemberAutomation: the status of the nested Automation a running
+	// member mirrors.
+	CauseMemberAutomation CauseSet = "member_automation"
+	// CausePendingItem: the PendingItemState of a not-started pending item
+	// member.
+	CausePendingItem CauseSet = "pending_item"
 	// CauseFact: a fact about the record that no engine constant names. The
 	// Fact values below are its whole list.
 	CauseFact CauseSet = "fact"
 )
 
-// MergeHoldNote is the CauseMerge value for the wait note a not-started task
-// carries while another task's finished branch is not merged yet. The engine
-// writes that note as text and has no named constant for it.
-const MergeHoldNote = "merge_hold_note"
+// SoftwarePathActivity is the built-in software path's word for the activity
+// of a story or task in progress. It fills {activity} on that path only: every
+// other work path gives the word in its own data.
+const SoftwarePathActivity = "Building"
 
 // The CauseFact values. No engine constant exists for any of them: whoever
 // uses the table has to establish the fact.
@@ -90,6 +104,26 @@ const (
 	// FactEndReasonDelivered: a cancelled record whose saved end reason is
 	// "delivered".
 	FactEndReasonDelivered = "end_reason_delivered"
+	// FactCheckPassed: a check ran on the work and passed
+	// (autonomous.CheckPassed; for a story, on every one of its tasks). A
+	// completed value alone does not say so.
+	FactCheckPassed = "check_passed"
+	// FactOperatorPause: an operator pause (internal/pause) covers the work
+	// and nothing of it has a live session.
+	FactOperatorPause = "operator_pause"
+	// FactOperatorPauseInFlight: an operator pause covers the work, and work
+	// already started still has a live session.
+	FactOperatorPauseInFlight = "operator_pause_in_flight"
+	// FactPendingInsert: the Automation holds a PendingInsert that waits for
+	// the operator's approval. On a member row it is that insert itself.
+	FactPendingInsert = "pending_insert"
+	// FactJoinBranchesOpen: a running join member still has unfinished
+	// branches.
+	FactJoinBranchesOpen = "join_branches_open"
+	// FactResumeAwaitingSlot: a parked task has what it was parked for and
+	// waits for a slot (autonomous.ResumeSlotWait). Its wait reason keeps
+	// the park prefix, so ask this before the reason's WaitCause.
+	FactResumeAwaitingSlot = "resume_awaiting_slot"
 )
 
 // Cause is why an engine value is worded the way an entry words it. The zero
@@ -109,10 +143,23 @@ const NoEngineValue = ""
 // "closed_before_proof" and "cannot_tell". One engine value may have several
 // codes, told apart by cause.
 //
-// Text is English. A name in braces is filled in at run time: {last} what was
-// just done, {next} what is awaited, {reason} the recorded reason, {way_out}
-// what clears it, {who} who acted, {delivered} what was delivered, {what}
-// what cannot be told.
+// The legacy Automaton value active takes no row with a cause: look such a
+// record up as running.
+//
+// A wait stored as text is told apart by autonomous.ClassifyWaitReason, whose
+// WaitCause is the cause value of CauseWait. A stored reason whose cause has no
+// row at that status reads cannot_tell. So does a reason with no known cause,
+// except on waiting_decision, where it is the decision gate's own sentence and
+// the value's own row applies; a planning Automaton with any stored reason is
+// not planning yet and never takes its own row. The causes attempt_backoff and
+// infra_retry leave the status unchanged, so the reason is looked at on every
+// unfinished task.
+//
+// Codes are the same for every work path. Text is English. A name in braces is
+// filled in at run time: {activity} the work path's word for the step under
+// way, {last} what was just done, {next} what is awaited, {reason} the
+// recorded reason, {way_out} what clears it, {who} who acted, {delivered}
+// what was delivered, {what} what cannot be told.
 type Entry struct {
 	Level Level  `json:"level"`
 	Code  string `json:"code"`
