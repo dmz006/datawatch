@@ -140,6 +140,10 @@ rm_sandbox_new() {
   RM_TLS_PORT="$(rm_free_port)"
   while [[ "$RM_TLS_PORT" == "$RM_PORT" ]]; do RM_TLS_PORT="$(rm_free_port)"; done
   RM_BASE="http://127.0.0.1:$RM_PORT"
+  # The matrix runs with the server token on, and only so. Each sandbox gets its
+  # own throwaway token: in its config, on every API call and on the WebSocket.
+  RM_TOKEN="rm-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  ((${#RM_TOKEN} == 51)) || rm_die "could not make the sandbox server token"
   RM_DAEMON_PID=""
   RM_DAEMON_ENV=()    # extra KEY=VALUE pairs for the daemon; only rm_pi_nodes_setup fills it
   RM_NODE_STUB_PID="" # the compute-node stub, only started by rm_pi_nodes_setup
@@ -149,7 +153,7 @@ rm_sandbox_new() {
     rm_die "multiplexer socket path too long (${#sock} bytes): set RM_TMP_BASE to a shorter directory"
   fi
   rm_guard_not_production "$RM_PORT" "$RM_TLS_PORT" "$RM_DATA"
-  export RM_SB RM_DATA RM_TMUX RM_CTRL RM_PROJECT RM_CONFIG RM_DAEMON_LOG RM_PIDFILE RM_PORT RM_TLS_PORT RM_BASE
+  export RM_SB RM_DATA RM_TMUX RM_CTRL RM_PROJECT RM_CONFIG RM_DAEMON_LOG RM_PIDFILE RM_PORT RM_TLS_PORT RM_BASE RM_TOKEN
   rm_write_channel_stub
   rm_write_fake_backend
   rm_write_config
@@ -300,7 +304,7 @@ server:
   port: $RM_PORT
   tls_enabled: false
   tls_port: $RM_TLS_PORT
-  token: ""
+  token: "$RM_TOKEN"
   proxy_sandbox_port: 0 # the sandbox never binds the default proxy port (8444)
   # A request-supplied project dir must lie under an allowed project root, and the
   # throwaway sandbox dir is under none of the default roots. Every state that creates
@@ -411,10 +415,21 @@ rm_tmux() { env -u TMUX TMUX_TMPDIR="$RM_TMUX" tmux "$@"; }
 rm_api() { # METHOD PATH [JSON]
   local method="$1" path="$2" body="${3:-}"
   if [[ -n "$body" ]]; then
-    curl -s --max-time 20 -X "$method" -H 'Content-Type: application/json' -d "$body" "$RM_BASE$path"
+    curl -s --max-time 20 -X "$method" -H "Authorization: Bearer $RM_TOKEN" -H 'Content-Type: application/json' -d "$body" "$RM_BASE$path"
   else
-    curl -s --max-time 20 -X "$method" "$RM_BASE$path"
+    curl -s --max-time 20 -X "$method" -H "Authorization: Bearer $RM_TOKEN" "$RM_BASE$path"
   fi
+}
+
+# rm_check_token_enforced — the sandbox daemon must refuse a call without the
+# server token and accept one with it. A daemon that answers without it would
+# make the state a tokenless run, so every start and restart is held to this.
+rm_check_token_enforced() {
+  local without with
+  without="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$RM_BASE/api/sessions")"
+  with="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Authorization: Bearer $RM_TOKEN" "$RM_BASE/api/sessions")"
+  rm_log "server token check: without the token $without, with it $with"
+  [[ "$without" == 401 && "$with" == 200 ]]
 }
 
 rm_healthy() { curl -s --max-time 2 "$RM_BASE/api/health" 2>/dev/null | jq -e . >/dev/null 2>&1; }
@@ -454,6 +469,7 @@ rm_launch_daemon() {
     tail -20 "$RM_DAEMON_LOG" >&2
     return 1
   fi
+  rm_check_token_enforced || { rm_log "the sandbox daemon is not enforcing the server token"; return 1; }
   return 0
 }
 

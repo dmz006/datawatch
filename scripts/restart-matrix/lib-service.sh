@@ -70,6 +70,7 @@ rm_launch_daemon() {
   fi
   RM_DAEMON_PID="$(rm_unit_prop "$unit" MainPID)"
   echo "$RM_DAEMON_PID" >"$RM_PIDFILE"
+  rm_check_token_enforced || { rm_log "the sandbox unit is not enforcing the server token"; return 1; }
 }
 
 rm_daemon_restart() {
@@ -91,6 +92,7 @@ rm_daemon_restart() {
   RM_RESTART_TERM_CLEAN=true
   kill -0 "$pid" 2>/dev/null && RM_RESTART_TERM_CLEAN=false
   rm_wait_until 45 rm_healthy || return 1
+  rm_check_token_enforced || { rm_log "the restarted unit is not enforcing the server token"; return 1; }
   RM_DAEMON_PID="$(rm_unit_prop "$RM_UNIT" MainPID)"
   RM_RESTART_NEW_PID="$RM_DAEMON_PID"
   RM_RESTART_DOWN_SECONDS=$((SECONDS - t0))

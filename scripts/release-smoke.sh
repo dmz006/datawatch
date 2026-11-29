@@ -5269,7 +5269,7 @@ H "80. Daemon restart matrix - in-flight work survives a restart (strict)"
 # restart ends what the shipped service unit ends (KillMode=process, see
 # install/systemd/datawatch.service): the daemon, not what it started. The
 # matrix starts its own throwaway daemons (own config, data dir, free ports, TLS
-# off, own multiplexer socket dir) and refuses to start when a target matches the
+# off, server token on, own multiplexer socket dir) and refuses to start when a target matches the
 # production daemon, so this section never touches this smoke's daemon or
 # production. Needs jq, curl, python3, tmux and git, and a daemon binary
 # ($_DW_BIN). Each run is bounded by SMOKE_RESTART_TIMEOUT (default 900s)

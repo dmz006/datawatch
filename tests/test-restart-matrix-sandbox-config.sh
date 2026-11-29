@@ -12,6 +12,8 @@
 #                     once, inside the server block
 #   2. pid contract   rm_verify_sandbox_pid still refuses a pid that is not this sandbox's
 #                     datawatch (strict, never loosened)
+#   3. server token   always on: each sandbox config holds its own token, API calls and the
+#                     WebSocket client send it, and the client refuses to run without it
 # Nothing here starts a daemon.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -87,6 +89,29 @@ contract="$(
 )"
 check "rm_verify_sandbox_pid refuses a foreign pid, an empty pid, init, garbage and another config ($contract)" \
   '[[ "$contract" == strict ]]'
+
+# --- 3. the server token is always on ----------------------------------------
+token="$(
+  export RM_TMP_BASE="$WORK/token"
+  mkdir -p "$RM_TMP_BASE"
+  # shellcheck source=../scripts/restart-matrix/lib.sh
+  . "$LIB"
+  res=""
+  rm_sandbox_new one >/dev/null 2>&1 || { echo "sandbox-new-failed"; exit 0; }
+  first="$RM_TOKEN"
+  [[ -n "$first" ]] && grep -qxF "  token: \"$first\"" "$RM_CONFIG" || res="$res config-without-the-token"
+  rm_sandbox_new two >/dev/null 2>&1 || { echo "sandbox-new-failed"; exit 0; }
+  [[ "$RM_TOKEN" != "$first" ]] || res="$res token-shared-between-sandboxes"
+  curl() { printf '%s\n' "$@"; } # records what rm_api would send
+  rm_api GET /api/sessions | grep -qxF "Authorization: Bearer $RM_TOKEN" || res="$res get-without-the-token"
+  rm_api POST /api/x '{}' | grep -qxF "Authorization: Bearer $RM_TOKEN" || res="$res post-without-the-token"
+  echo "${res:-on}"
+)"
+check "every sandbox config and API call carries the sandbox's own server token ($token)" '[[ "$token" == on ]]'
+ws="$(env -u RM_TOKEN timeout 10 python3 -I "$ROOT/scripts/restart-matrix/ws-client.py" --url ws://127.0.0.1:1/ws --name x \
+  --out "$WORK/ws.out" --stop "$WORK/ws.stop" --give-up-after 0 2>&1)"
+ws_rc=$?
+check "the WebSocket client refuses to run without the server token (rc=$ws_rc)" '[[ $ws_rc -eq 2 && "$ws" == *RM_TOKEN* ]]'
 
 echo
 if [[ $fails -eq 0 ]]; then echo "all passed"; else echo "$fails failure(s)"; exit 1; fi
