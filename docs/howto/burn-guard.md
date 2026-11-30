@@ -291,9 +291,10 @@ The cap and the ladder read the same two figures but do not apply the same test:
   it can lower the cap while the ladder is under.
 - With a stamp above `max_lanes`, the burn is split over more lanes than the cap can use,
   so it can allow more while the ladder is over.
-- Open special items are added to the lane count before the maximum is applied, so enough
-  of them keep the cap at your maximum whatever the week average says. The ladder is then
-  the only one of the two that restricts.
+- Open special items are added to the lane count, but never take the cap above what the
+  week average allows. With your maximum above `max_lanes` they can take it past
+  `max_lanes` to a count that still fits. With no week average from the guard or the
+  advice, they alone set the cap, one lane each up to your maximum.
 
 When a value is
 not known, the burn guard's JSON leaves it out (`job_limit.unknown`,

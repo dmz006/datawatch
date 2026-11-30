@@ -75,7 +75,8 @@ type UsageCalculatorConfig struct {
 	AutoLanesMax int `yaml:"auto_lanes_max" json:"auto_lanes_max"`
 	// AutoLanesSpecialPriority: an open automaton whose capacity priority is
 	// at or above this value counts as a special item while auto-lanes
-	// weighs the lanes. 0 or above (default 1).
+	// weighs the lanes: one lane each, never above what the week average
+	// allows. 0 or above (default 1).
 	AutoLanesSpecialPriority int `yaml:"auto_lanes_special_priority" json:"auto_lanes_special_priority"`
 	// ResetWeekday: sunday..saturday (default sunday).
 	ResetWeekday string `yaml:"reset_weekday,omitempty" json:"reset_weekday,omitempty"`

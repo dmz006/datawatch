@@ -199,7 +199,7 @@ func (s *Server) handleUsageRemainingWorkSet(_ context.Context, req mcpsdk.CallT
 
 func (s *Server) toolUsageAutoLanesStatus() mcpsdk.Tool {
 	return mcpsdk.NewTool("usage_autolanes_status",
-		mcpsdk.WithDescription("The lane count comes from the week average since the reset over at least 3 hours, not the recent burn. Read-only status of the daemon's auto-lanes loop (usage.calculator.auto_lanes): whether it is enabled, the policy in force and the operator maximum (usage.calculator.auto_lanes_max) it must never exceed, the cap the daemon applies to the Claude lanes now, what the fresh advice's decision would do to that cap (target and direction) when the advice is servable, the settings' last change when the daemon knows it, and the loop's recent decisions, newest first. Reads only — it stores nothing; to change the settings use the config set path (the CLI's usage auto-lanes set)."),
+		mcpsdk.WithDescription("The lane count comes from the week average since the reset over at least 3 hours, not the recent burn, and special items never raise it above what that average allows. Read-only status of the daemon's auto-lanes loop (usage.calculator.auto_lanes): whether it is enabled, the policy in force and the operator maximum (usage.calculator.auto_lanes_max) it must never exceed, the cap the daemon applies to the Claude lanes now, what the fresh advice's decision would do to that cap (target and direction) when the advice is servable, the settings' last change when the daemon knows it, and the loop's recent decisions, newest first. Reads only — it stores nothing; to change the settings use the config set path (the CLI's usage auto-lanes set)."),
 	)
 }
 

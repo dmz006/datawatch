@@ -12246,7 +12246,7 @@ paths:
                   target:
                     type: integer
                     nullable: true
-                    description: The cap the auto-lanes decision lands on for the current advice (operator_max clamps it); null while disabled or when the advice cannot be evaluated
+                    description: The cap the auto-lanes decision lands on for the current advice (operator_max clamps it, and special items never raise it above what the week average allows); null while disabled or when the advice cannot be evaluated
                   direction:
                     type: string
                     nullable: true
@@ -12264,7 +12264,7 @@ paths:
                   special_items:
                     type: integer
                     minimum: 0
-                    description: Open items at the configured auto_lanes_special_priority threshold (the auto-lanes guardrail); 0 before the first count is known
+                    description: "Open items at the configured auto_lanes_special_priority threshold; 0 before the first count is known. Each adds one lane to the decision, never above what the week average allows (counted up to the operator maximum, also above max_lanes); with no week average they alone set the cap"
                   recent_changes:
                     type: array
                     description: The auto-lanes decision log, newest first, at most 50 entries

@@ -28,7 +28,10 @@ type AutoLaneDecision struct {
 // maximum and the cap currently applied, and it does no I/O and reads no clock: every
 // input is a parameter, so the same inputs always give the same decision.
 //
-// The rule: target = the advice lanes plus the special items, clamped to between 1 and
+// This is the sum only: DecideLaneCap and DecideAdviceLanes then hold it to the lanes the
+// week average allows, whenever there is one.
+//
+// The sum: target = the advice lanes plus the special items, clamped to between 1 and
 // the operator maximum. When the target equals the cap currently applied, the decision
 // reports unchanged; otherwise it reports up or down. The target is never zero: a
 // reading of zero lanes, or an operator maximum below 1 that would make the clamp range
@@ -41,17 +44,20 @@ func DecideAutoLanes(suggestedLanes, specialItems, operatorMaximum, currentCap i
 	}
 	target := clampInt(sum, 1, hi)
 
-	direction := AutoLanesUnchanged
-	switch {
-	case target > currentCap:
-		direction = AutoLanesUp
-	case target < currentCap:
-		direction = AutoLanesDown
-	}
-
 	reason := fmt.Sprintf("the advice reading is %d lane(s) for the active policy; "+
 		"with %d open special item(s) that is %d, clamped to %d within the operator maximum of %d",
 		suggestedLanes, specialItems, sum, target, hi)
 
-	return AutoLaneDecision{Target: target, Direction: direction, Reason: reason}
+	return AutoLaneDecision{Target: target, Direction: autoLanesDirection(target, currentCap), Reason: reason}
+}
+
+// autoLanesDirection is how target moves against the cap currently applied.
+func autoLanesDirection(target, currentCap int) string {
+	switch {
+	case target > currentCap:
+		return AutoLanesUp
+	case target < currentCap:
+		return AutoLanesDown
+	}
+	return AutoLanesUnchanged
 }
