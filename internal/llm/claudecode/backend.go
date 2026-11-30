@@ -525,15 +525,15 @@ func (b *Backend) LaunchWithProfileFallback(ctx context.Context, w WorkerProfile
 
 	var cmd string
 	if task == "" || b.channelEnabled {
-		cmd = fmt.Sprintf("cd %s && NO_COLOR=1%s %s%s --add-dir %s%s; %s",
-			shellQuote(projectDir), profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post, exitTail(""))
+		cmd = fmt.Sprintf("cd %s && %s NO_COLOR=1%s %s%s --add-dir %s%s; %s",
+			shellQuote(projectDir), llm.ClaudeSuggestionsOff, profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post, exitTail(""))
 	} else {
 		// Task is delivered via a scratch file ($(cat 'path')) so the typed
 		// line stays tmux-send-keys-friendly; rm -f cleanup runs right
 		// before the completion marker. See taskArgExpr.
 		argExpr, cleanup := taskArgExpr(tmuxSession, task)
-		cmd = fmt.Sprintf("cd %s && NO_COLOR=1%s %s%s --add-dir %s%s %s; %s",
-			shellQuote(projectDir), profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post, argExpr, exitTail(cleanup))
+		cmd = fmt.Sprintf("cd %s && %s NO_COLOR=1%s %s%s --add-dir %s%s %s; %s",
+			shellQuote(projectDir), llm.ClaudeSuggestionsOff, profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post, argExpr, exitTail(cleanup))
 	}
 
 	if err := llm.SendKeys(ctx, tmuxSession, cmd); err != nil {
@@ -585,7 +585,7 @@ func (b *Backend) LaunchResumeWithProfileFallback(ctx context.Context, w WorkerP
 	// future restarts.
 	quotedDir := shellQuote(projectDir)
 	quotedUUID := shellQuote(actualResumeID)
-	base := fmt.Sprintf("cd %s && NO_COLOR=1%s", quotedDir, profileEnv(w, profileFlags))
+	base := fmt.Sprintf("cd %s && %s NO_COLOR=1%s", quotedDir, llm.ClaudeSuggestionsOff, profileEnv(w, profileFlags))
 	claudeBase := fmt.Sprintf("%s%s --add-dir %s%s", b.binaryPath, pre, quotedDir, post)
 
 	// One task-delivery expression (the scratch-file $(cat 'path') from

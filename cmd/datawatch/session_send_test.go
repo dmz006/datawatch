@@ -29,6 +29,7 @@ func sendFixture(t *testing.T, family string) (cfg *config.Config, typedDirectly
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("DATAWATCH_TOKEN", "")
+	t.Setenv("DATAWATCH_SESSION_ID", "") // a person's send, also when a session runs the tests
 
 	store, err := session.NewStore(filepath.Join(dir, "sessions.json"))
 	if err != nil {

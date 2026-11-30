@@ -727,6 +727,8 @@ type Manager struct {
 	// because it tracks operator keystrokes specifically, whereas TTY mtime is
 	// updated by program output (AI writing to terminal) which is not typing.
 	lastRawInputAt map[string]time.Time
+	typingLocks    sync.Map // session full id -> *sync.Mutex, for checked sends
+	boxWaiting     sync.Map // session full id -> true while a task delivery waits on a box in use
 
 	// detection holds the active detection patterns (from config or defaults).
 	detection config.DetectionConfig
@@ -3458,7 +3460,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		m.saveBackendState(sess)
 	} else {
 		// Fallback: run LLM binary directly (legacy path, no configured backend)
-		llmCmd := fmt.Sprintf("cd %s && NO_COLOR=1 %s --add-dir %s %q", projectDir, m.llmBin, projectDir, launchTask)
+		llmCmd := fmt.Sprintf("cd %s && %s NO_COLOR=1 %s --add-dir %s %q", projectDir, llm.ClaudeSuggestionsOff, m.llmBin, projectDir, launchTask)
 		if err := m.tmux.SendKeys(tmuxSession, llmCmd); err != nil {
 			m.abortLaunch(sess, tmuxSession, "spawn aborted: sending the LLM command failed")
 			return nil, fmt.Errorf("send LLM command: %w", err)
@@ -5059,22 +5061,50 @@ func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarde
 		}
 		return err
 	}
+	// Nothing is typed over text that has not been sent (unsent_input.go).
+	// The lock covers the look and the keys only: what follows them can send
+	// into this session again.
+	needsFree := needsFreeBox(source, guarded, &snap)
+	unlock := func() {}
+	if needsFree {
+		unlock = sync.OnceFunc(m.lockTyping(fullID))
+		defer unlock()
+		if err := m.inputBoxCheck(&snap); err != nil {
+			m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: fullID, Source: source, FilterID: filterID, Length: len(input), Reason: err.Error()})
+			return err
+		}
+	}
 	if source != StartupAcceptSource {
 		m.noteInputSent(fullID) // before the keys: a failed send may have typed
 	}
 	var sendErr error
+	besideText := false
 	submitter, canGuard := m.tmux.(guardedSubmitter)
 	switch {
 	case guarded && canGuard:
 		// Re-checked between the typed text and the Enter.
+		veto := paneShowsApprovalMenu
+		if needsFree {
+			veto = func(pane string) bool {
+				if paneShowsApprovalMenu(pane) {
+					return true
+				}
+				besideText = textBesideOurs(snap.BackendFamily, pane, input)
+				return besideText
+			}
+		}
 		sendErr = submitter.SendKeysGuarded(snap.TmuxSession, input,
-			time.Duration(m.scheduleSettleMs)*time.Millisecond, paneShowsApprovalMenu)
+			time.Duration(m.scheduleSettleMs)*time.Millisecond, veto)
+		if sendErr != nil && besideText {
+			sendErr = ErrTypedBesideText
+		}
 	case m.scheduleSettleMs > 0:
 		sendErr = m.tmux.SendKeysWithSettle(snap.TmuxSession, input,
 			time.Duration(m.scheduleSettleMs)*time.Millisecond)
 	default:
 		sendErr = m.tmux.SendKeys(snap.TmuxSession, input)
 	}
+	unlock()
 	if sendErr != nil {
 		if tool && errors.Is(sendErr, ErrPromptOnScreen) {
 			err := toolRefusalFor(sendErr, errToolPromptAppeared, errToolRereadFailed)
@@ -6468,9 +6498,13 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 		isJudge = strings.HasPrefix(sess.Name, judgeSessionNamePrefix)
 	}
 
+	defer m.setBoxWaiting(fullID, false)
+
 	exited := false
 	notEchoed := false
 	agentLeft := false
+	// inUse is why the last attempt found someone's text in the box, or "".
+	inUse := ""
 	lastScreen := ""
 	attemptsMade := 0
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -6483,6 +6517,7 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 		}
 		outcome, screen := m.awaitOneShotPrompt(fullID, input, window)
 		lastScreen = screen
+		inUse = ""
 		switch outcome {
 		case oneShotReady:
 			err := m.SendInput(fullID, input, "channel-task")
@@ -6501,11 +6536,18 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 				m.debugf("DeliverOneShotTask: task text for %s never appeared in the pane within %s of typing (attempt %d/%d)", fullID, taskEchoWindow, attempt, maxAttempts)
 			} else {
 				agentLeft = errors.Is(err, ErrAgentLeft)
+				var notFree *inputBoxNotFree
+				if errors.As(err, &notFree) && notFree.holdsText {
+					inUse = notFree.reason
+				}
 				m.debugf("DeliverOneShotTask: send_input for %s attempt %d/%d (window %s): %v", fullID, attempt, maxAttempts, window, err)
 			}
 		case oneShotSessionExited:
 			m.debugf("DeliverOneShotTask: session for %s ended before attempt %d/%d could wait for its main prompt", fullID, attempt, maxAttempts)
 			exited = true
+		case oneShotBoxInUse:
+			inUse = screen
+			m.debugf("DeliverOneShotTask: the input box of %s was in use for %s, attempt %d/%d: %s", fullID, window, attempt, maxAttempts, screen)
 		case oneShotTimedOut:
 			m.debugf("DeliverOneShotTask: no ready input box within %s for %s attempt %d/%d: %s", window, fullID, attempt, maxAttempts, screen)
 		}
@@ -6525,6 +6567,15 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 	// delivery failure.
 	if m.endIfLaunchFailed(fullID) {
 		return ErrTaskUndelivered
+	}
+
+	// Ending the session here would throw away what is in its box. The task
+	// is held instead; the delivery claim stays, so nothing else types it.
+	if inUse != "" && !exited && m.schedStore != nil {
+		if err := m.holdInput(fullID, input, heldTaskSource, inUse); errors.Is(err, ErrInputHeld) {
+			fmt.Printf("[session] task for %s: %v\n", fullID, err)
+			return err
+		}
 	}
 
 	m.ReleaseTaskDelivery(fullID)
@@ -7213,6 +7264,8 @@ func (m *Manager) ResumeRateLimitedSession(ctx context.Context, fullID string) {
 	resumeMsg := rateLimitResumeMsg
 	if err := m.automatedBlocked(sess.TmuxSession, "rate-limit-resume"); err != nil {
 		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: "rate-limit-resume", Length: len(resumeMsg), Reason: err.Error()})
+	} else if boxErr := m.freeBoxFor(sess); boxErr != nil && m.FinishRefusal(sess.FullID) == nil {
+		m.holdRateLimitResume(sess, resumeMsg, boxErr)
 	} else if m.mayTypeRateLimitResume(sess, resumeMsg) {
 		_ = m.tmux.SendKeys(sess.TmuxSession, resumeMsg)
 	}
@@ -8007,7 +8060,7 @@ func (m *Manager) processScheduledItems(ctx context.Context) {
 			continue
 		}
 		if sent, err := m.FireScheduled(m.schedStore, sess.FullID, sc); !sent {
-			if !errors.Is(err, ErrPromptOnScreen) && !errors.Is(err, ErrFireTaken) {
+			if !errors.Is(err, ErrPromptOnScreen) && !errors.Is(err, ErrFireTaken) && !errors.Is(err, ErrInputBoxNotFree) {
 				fmt.Printf("[schedule] failed to send to %s: %v\n", sess.FullID, err)
 			}
 		} else {

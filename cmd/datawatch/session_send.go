@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/session"
 )
 
 // maxSendReply bounds how much of the daemon's answer to a send is read.
@@ -17,45 +18,52 @@ const maxSendReply = 64 << 10
 
 // sendThroughDaemon gives a session's input to the daemon. answered is false
 // only when no daemon answered, which alone lets the caller type into the
-// terminal itself. Once a daemon has answered, anything but an accepted send
-// is an error.
-func sendThroughDaemon(cfg *config.Config, id, text string) (answered bool, err error) {
+// terminal itself. Once a daemon has answered, anything but an accepted or held
+// send is an error; held says that the daemon keeps the message and why. Only
+// the send endpoint looks at the input box, so a send from inside a session
+// uses no other route.
+func sendThroughDaemon(cfg *config.Config, id, text, source string) (answered bool, held string, err error) {
 	commandURL := daemonAPIURL(cfg)
 	command, _ := json.Marshal(map[string]string{"text": fmt.Sprintf("send %s: %s", id, text)})
+	uncheckedAllowed := source != session.SessionCLIInputSource
 
 	// The dedicated send endpoint (v8.12.9+) bypasses text command parsing,
 	// uses scheduleSettleMs settle time and returns a structured JSON error.
-	body, _ := json.Marshal(map[string]string{"session_id": id, "text": text, "source": "cli"})
-	reply, reached := postSend(cfg, strings.TrimSuffix(commandURL, "/api/command")+"/api/sessions/send", body)
+	body, _ := json.Marshal(map[string]string{"session_id": id, "text": text, "source": source})
+	reached, held, sendErr := trySessionSend(cfg, strings.TrimSuffix(commandURL, "/api/command")+"/api/sessions/send", body)
+	var reply sendReply
+	var noEndpoint *noSendEndpoint
 	switch {
 	case !reached:
-		if reply, reached = postSend(cfg, commandURL, command); !reached {
-			return false, nil
+		if !uncheckedAllowed {
+			return false, "", nil
 		}
-	case reply.status == http.StatusNotFound:
-		// Daemons before v8.12.9 have only the text command endpoint.
-		refused := reply.refusal()
 		if reply, reached = postSend(cfg, commandURL, command); !reached {
-			return true, refused
+			return false, "", nil
+		}
+	case uncheckedAllowed && errors.As(sendErr, &noEndpoint):
+		// Daemons before v8.12.9 have only the text command endpoint.
+		if reply, reached = postSend(cfg, commandURL, command); !reached {
+			return true, "", sendErr
 		}
 	default:
-		return true, reply.refusal()
+		return true, held, sendErr
 	}
 
 	if err := reply.refusal(); err != nil {
-		return true, err
+		return true, "", err
 	}
 	// The command endpoint reports a refused send in a successful response.
 	var out struct {
 		Result string `json:"result"`
 	}
 	if json.Unmarshal(reply.body, &out) != nil || out.Result == "" {
-		return true, errors.New("the daemon's answer could not be read, so the input may not have been sent")
+		return true, "", errors.New("the daemon's answer could not be read, so the input may not have been sent")
 	}
 	if msg, failed := strings.CutPrefix(out.Result, "Error: "); failed {
-		return true, errors.New(msg)
+		return true, "", errors.New(msg)
 	}
-	return true, nil
+	return true, "", nil
 }
 
 type sendReply struct {

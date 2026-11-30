@@ -4842,8 +4842,14 @@ func (s *Server) handleSessionSend(w http.ResponseWriter, r *http.Request) {
 		source = "api"
 	}
 	text := s.expandImageTags(body.Text)
-	if err := s.manager.SendInput(body.SessionID, text, source); err != nil {
+	if err := s.manager.HoldIfBusy(body.SessionID, text, source, func() error { return s.manager.SendInput(body.SessionID, text, source) }); err != nil {
 		w.Header().Set("Content-Type", "application/json")
+		var held *session.HeldInputError
+		if errors.As(err, &held) {
+			w.WriteHeader(http.StatusAccepted)
+			json.NewEncoder(w).Encode(map[string]interface{}{"ok": false, "held": true, "schedule_id": held.ScheduleID, "error": err.Error()}) //nolint:errcheck
+			return
+		}
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{"ok": false, "error": err.Error()}) //nolint:errcheck
 		return

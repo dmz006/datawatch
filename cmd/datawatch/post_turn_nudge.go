@@ -35,6 +35,11 @@ type managerPostTurnSessions struct {
 	mgr *session.Manager
 }
 
+// TaskWaitsForBox reports that the session's task is still to be typed.
+func (m managerPostTurnSessions) TaskWaitsForBox(sessionID string) bool {
+	return m.mgr.TaskWaitsForBox(sessionID)
+}
+
 // Snapshot reads one session's state from the manager.
 func (m managerPostTurnSessions) Snapshot(sessionID string) (postTurnSnapshot, bool) {
 	s, ok := m.mgr.GetSession(sessionID)

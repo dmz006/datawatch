@@ -44,7 +44,7 @@ func (e schedTargetEnv) session(id, name string, state session.State) *session.S
 	if err := e.mgr.SaveSession(s); err != nil {
 		e.t.Fatal(err)
 	}
-	e.tmux.Pane[s.TmuxSession] = "❯ \n"
+	e.tmux.Pane[s.TmuxSession] = "──────────\n❯ \n──────────\n" // claude's framed, empty input box
 	return s
 }
 

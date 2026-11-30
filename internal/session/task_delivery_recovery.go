@@ -63,8 +63,13 @@ func (m *Manager) verifyTaskClaimLocked(fullID string) {
 // taskDeliveryProven reports whether fullID's task is known to have reached
 // the session, or is being typed again by this daemon right now. The second
 // case keeps boot adoption from ending a worker while its retype runs; a retype
-// that fails ends the session on the normal delivery failure path.
+// that fails ends the session on the normal delivery failure path. A task that
+// waits for the input box counts the same way: ending the worker would throw
+// away what is in its box.
 func (m *Manager) taskDeliveryProven(fullID string) bool {
+	if m.TaskWaitsForBox(fullID) {
+		return true
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.redelivering[fullID] {
@@ -189,6 +194,10 @@ func (m *Manager) recoverUnverifiedDeliveries(ctx context.Context) {
 			continue
 		}
 		fullID := sess.FullID
+		// A task that is held is typed by its schedule, not typed again here.
+		if m.schedStore.taskIsHeld(fullID) {
+			continue
+		}
 		kind, _, why := m.readTaskClaim(fullID)
 		if !m.settleTaskClaim(fullID, kind, why) {
 			continue

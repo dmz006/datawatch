@@ -8,6 +8,6 @@ user@testhost:~/work/repo$ cd '/work/project' && NO_COLOR=1 claude --dangerously
 ▎ server:datawatch-testhost-0001 · server: entries need --dangerously-load-development-channels
 
 ─────────────────────────────────────────────────────────────────────────────────────────────────────── build-job ─
-❯ Try "write a test for <filepath>"
+❯ [7mT[0mry "write a test for <filepath>"
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents                                        ● high · /effort
