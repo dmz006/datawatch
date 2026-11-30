@@ -169,7 +169,7 @@ latest_modules() {
 }
 
 registry_tags() { # image -> one tag per line
-    local image="$1" first="${1%%/*}" repo json
+    local image="$1" first="${1%%/*}" repo json token="" auth=()
     if [[ "$image" != */* ]]; then repo="library/$image"; first="docker.io"
     elif [[ "$first" != *.* && "$first" != *:* ]]; then repo="$image"; first="docker.io"
     else repo="${image#*/}"; fi
@@ -177,7 +177,13 @@ registry_tags() { # image -> one tag per line
         json="$(curl -fsS --max-time "$TIMEOUT" "https://hub.docker.com/v2/repositories/${repo}/tags?page_size=100&ordering=last_updated")" || return 1
         jq -r '.results[].name' <<<"$json"
     else
-        json="$(curl -fsS --max-time "$TIMEOUT" "https://${first}/v2/${repo}/tags/list")" || return 1
+        if [[ "$first" == "ghcr.io" ]]; then
+            # ghcr answers 401 to an anonymous tag list; its anonymous pull token opens it. The token is never printed.
+            token="$(curl -fsS --max-time "$TIMEOUT" "https://ghcr.io/token?scope=repository:${repo}:pull" | jq -r '.token // empty')" || return 1
+            [[ -n "$token" ]] || return 1
+            auth=(-H "Authorization: Bearer ${token}")
+        fi
+        json="$(curl -fsS --max-time "$TIMEOUT" "${auth[@]+"${auth[@]}"}" "https://${first}/v2/${repo}/tags/list")" || return 1
         jq -r '.tags[]' <<<"$json"
     fi
 }

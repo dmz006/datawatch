@@ -75,4 +75,49 @@ rm -f "$dfq"
 
 [[ "$(git status --porcelain)" == "$before" ]] && ok "read-only (git status unchanged)" || bad "git status changed"
 
+# ghcr.io answers 401 to an anonymous tag list. The lookup must fetch ghcr's anonymous pull
+# token and send it as a Bearer header; no other registry may get a token request. A
+# stand-in curl on PATH serves canned answers and never touches the network.
+rt_td="$(mktemp -d)"
+cat > "$rt_td/curl" <<'CURLEOF'
+#!/usr/bin/env bash
+# stand-in curl: logs the URL, answers from fixed data, fails like curl -f on a 401
+url=""; auth=""
+for a in "$@"; do
+    case "$a" in
+        https://*) url="$a" ;;
+        "Authorization: Bearer rt-test-token") auth=ok ;;
+    esac
+done
+printf '%s\n' "$url" >> "$RT_TEST_LOG"
+case "$url" in
+    "https://ghcr.io/token?scope=repository:astral-sh/uv:pull") printf '{"token":"rt-test-token"}\n' ;;
+    "https://ghcr.io/v2/astral-sh/uv/tags/list")
+        if [[ "$auth" == ok ]]; then printf '{"tags":["0.5.0","0.5.3","0.6.0","0.6.0-alpine"]}\n'; else exit 22; fi ;;
+    "https://quay.io/v2/example/tool/tags/list") printf '{"tags":["1.0.0","1.2.0"]}\n' ;;
+    *) exit 22 ;;
+esac
+CURLEOF
+chmod +x "$rt_td/curl"
+RT_TEST_LOG="$rt_td/urls"; export RT_TEST_LOG
+rt_uv="$(
+    . <(sed -n '/^registry_tags()/,/^}/p;/^latest_image_tag()/,/^}/p' "$S")
+    TIMEOUT=20; PATH="$rt_td:$PATH"
+    latest_image_tag ghcr.io/astral-sh/uv 0.5.0
+)"; rt_uv_rc=$?
+[[ $rt_uv_rc -eq 0 && "$rt_uv" == "0.6.0" ]] && ok "ghcr.io tag lookup uses the anonymous pull token (newest 0.6.0)" \
+    || bad "ghcr.io tag lookup: rc=$rt_uv_rc result='$rt_uv' (token not sent?)"
+: > "$rt_td/urls"
+rt_quay="$(
+    . <(sed -n '/^registry_tags()/,/^}/p' "$S")
+    TIMEOUT=20; PATH="$rt_td:$PATH"
+    registry_tags quay.io/example/tool
+)"
+if [[ "$rt_quay" == $'1.0.0\n1.2.0' ]] && ! grep -q 'token' "$rt_td/urls"; then
+    ok "other registries (quay.io) get no token request and the same tag list"
+else
+    bad "quay.io lookup changed: result='$rt_quay' urls=$(tr '\n' ' ' < "$rt_td/urls")"
+fi
+rm -rf "$rt_td"
+
 [[ $fails -eq 0 ]] && echo "all passed" || { echo "$fails failed" >&2; exit 1; }
