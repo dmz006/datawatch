@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+## v9.187.60 — Usage estimates reset with your week
+
+### Changed
+- The burn guard ladder and the auto lane cap now act only on the week average: the points used since the configured reset divided by the time since it, treated as at least 3 hours. They no longer act on a recent burst, either to restrict or to release. For example, 0.37 points 5 minutes after a reset takes no step. A heavy recent burn late in a week whose average still fits takes no step either. Limits on points actually used (the pace policy) still apply at once. The ladder measures that average to now with its token data. While the burn guard is on and its last tick belongs to the current week, the auto lane cap takes the ladder's points used and week average; otherwise it reads the usage advice's. The cap picks lanes for the usage policy, which is not the ladder's over-target test, so the two can still differ (see the burn guard how-to).
+- Estimates still show at once with what they are based on. The web app, CLI and chat reply now also show the week-average figure and say it is the one that can restrict jobs. The burn guard's JSON carries it as `job_limit`, its last decision reports it, and the advice carries `job_limit` and `advice.job_limit_lanes`.
+- The projection gap check now compares two week averages. With the shipped 25 point limit, an old reading can hold the ladder back until a newer one is entered.
+- The burn guard's JSON now leaves out values that are not known instead of writing 0, and its projected, over-by and rate Prometheus gauges read `NaN`. The usage advice and dashboard numbers are unchanged and still need `burn_unknown` or `needs` to be read first.
+
+### Fixed
+- Burn rates and projections no longer count usage from before the last weekly reset. Until the 3 hour rate window has passed, the rate is the usage since the reset over the time passed (divided by at least one minute). The burn guard, the usage advice and metered entries all follow the configured reset, also when it falls in the middle of an hour. A pair of readings with a reset between them no longer gives a rate or calibrates the estimate.
+- A 0% reading no longer shows a burn and a projection of 0 while the tokens since the reset show usage. Every burn now says in one line what it is based on and since which reset, and a burn that nothing measures reads "unknown". A metered entry with no spend reading since the reset also shows what its tokens say; the burn guard still waits for a spend reading.
+
 ## v9.187.59 — Approve restarts a finished run; local checks like CI
 
 ### Added
