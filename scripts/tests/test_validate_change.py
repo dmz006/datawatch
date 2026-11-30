@@ -126,6 +126,12 @@ else:
     count = int(open("LOAD").read()) if os.path.exists("LOAD") else 0
     texts = ["load"] * count
 errors = {"example/pkg": [{"Err": text} for text in texts]} if texts else {}
+# The shape gosec really prints: file name -> line, column and message.
+if os.path.exists("LOADREAL"):
+    rows = [row.split(":", 2) for row in open("LOADREAL").read().splitlines() if row]
+    for line, name, message in rows:
+        errors.setdefault(os.path.join(os.getcwd(), name), []).append(
+            {"line": int(line), "column": 3, "error": message})
 with open(out, "w") as fh:
     json.dump({"Stats": {"files": 3}, "Issues": [], "Golang errors": errors}, fh)
 """
@@ -200,6 +206,27 @@ class GosecLoadErrorTest(unittest.TestCase):
         with mock.patch.object(vc, "tool", return_value=self.fake):
             new, _ = vc.check_gosec(change, notes)
         return new, notes
+
+    def check_real(self, head_rows, base_rows):
+        change = GosecLoadErrorChange(tempfile.mkdtemp(dir=self.tmp), None, None)
+        for side, rows in (("head", head_rows), ("base", base_rows)):
+            with open(os.path.join(change.dirs[side], "LOADREAL"), "w") as fh:
+                fh.write("\n".join(rows) + "\n")
+        with mock.patch.object(vc, "tool", return_value=self.fake):
+            new, _ = vc.check_gosec(change, [])
+        return new
+
+    def test_an_old_error_that_moved_to_another_line_passes(self):
+        self.assertEqual(self.check_real(["12553:main.go:undefined: qrterminal"],
+                                         ["12544:main.go:undefined: qrterminal"]), [])
+
+    def test_a_different_message_in_the_same_file_fails(self):
+        new = self.check_real(["10:main.go:undefined: other"], ["10:main.go:undefined: qrterminal"])
+        self.assertEqual([f["rule"] for f in new], ["load-error"])
+
+    def test_the_same_message_in_another_file_fails(self):
+        new = self.check_real(["10:b.go:undefined: x"], ["10:a.go:undefined: x"])
+        self.assertEqual([f["rule"] for f in new], ["load-error"])
 
     def test_one_error_swapped_for_a_different_one_fails(self):
         # Same count on both sides, but the change's error text is not among the base's.
