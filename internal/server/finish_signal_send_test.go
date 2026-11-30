@@ -22,6 +22,7 @@ import (
 func signalledServer(t *testing.T) (*Server, string, *atomic.Int32) {
 	t.Helper()
 	s, _, sm := reportServerFixture(t)
+	s.hub = NewHub()
 	var posts atomic.Int32
 	bridge := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { posts.Add(1) }))
 	t.Cleanup(bridge.Close)

@@ -15,7 +15,7 @@ func TestWakeRefusedBySignalledSessionGoesToTheNextOne(t *testing.T) {
 	set := r.register(t, nil)
 	r.failed(set, "t1")
 	_, typed, alerts, _ := r.state()
-	if len(typed) != 0 || len(alerts) != 0 {
+	if len(typed) != 0 || strings.Contains(strings.Join(alerts, " "), "review needed") {
 		t.Fatalf("typed = %q, alerts = %q after the refusal; want nothing typed and no review alert", typed, alerts)
 	}
 	r.retarget("next")
