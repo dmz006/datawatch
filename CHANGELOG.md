@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A daemon restart no longer drops the global rate-limit cooldown (an expired one stays gone), Algorithm Mode progress, or mobile push registrations. They are saved in the data folder, and sealed when encryption is on.
 
 ## v9.187.59 — Approve restarts a finished run; local checks like CI
 

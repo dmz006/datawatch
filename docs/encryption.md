@@ -79,6 +79,9 @@ plain.
 | `channel_routing.json` | `DWDAT2` | Channel routing table |
 | `profiles/projects.json`, `profiles/clusters.json` | `DWDAT2` | Project and cluster profiles |
 | `lifecycle_subscriptions.json` | `DWDAT2` | Automaton lifecycle subscriptions (URLs and secrets) |
+| `push_registrations.json` | `DWDAT2` | Mobile push registrations (endpoint tokens and web-push keys) |
+| `algorithm_state.json` | `DWDAT2` | Algorithm Mode state, including recorded phase output |
+| `cooldown.json` | `DWDAT2` | Global rate-limit cooldown: end time and reason. Present only while one is set |
 | `acme/account.json` | `DWDAT2` | ACME account email, registration and account key |
 | `discussions/<id>/participants.json` | `DWDAT2` | Discussion participant lists |
 | `discussions/<id>/wal.jsonl` | Per-line `ENC:<b64>` | Each JSONL line encrypted independently |
