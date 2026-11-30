@@ -4,7 +4,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/dmz006/datawatch/internal/config"
@@ -13,11 +12,17 @@ import (
 	"github.com/dmz006/datawatch/internal/spendledger"
 )
 
+// fallbackSessions is how the fallback starts and saves the new session.
+type fallbackSessions struct {
+	start func(task, projectDir string, opts *session.StartOptions) (*session.Session, error)
+	save  func(*session.Session) error
+}
+
 // rateLimitFallback is the manager's rate-limit fallback callback. reg reads the
 // live LLM registry (nil before it is built: the kind defaults then apply);
 // alert tells the operator about a session that was not moved.
-func rateLimitFallback(mgr *session.Manager, cfg *config.Config, chain []string, reg useRegistry,
-	alert func(sessionID, title, body string)) func(*session.Session) {
+func rateLimitFallback(cfg *config.Config, chain []string, reg useRegistry,
+	alert func(sessionID, title, body string), sessions fallbackSessions) func(*session.Session) {
 	return func(sess *session.Session) {
 		// Find which profile to use next
 		currentProfile := sess.Profile
@@ -78,14 +83,14 @@ func rateLimitFallback(mgr *session.Manager, cfg *config.Config, chain []string,
 		}
 		// A worker keeps the worker class and re-enters the queue at the head.
 		opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
-		newSess, err := mgr.Start(context.Background(), sess.Task, "", sess.ProjectDir, opts)
+		newSess, err := sessions.start(sess.Task, sess.ProjectDir, opts)
 		if err != nil {
 			fmt.Printf("[fallback] failed to start fallback session: %v\n", err)
 			return
 		}
 		newSess.FallbackOf = sess.FullID
 		newSess.Profile = profileName
-		_ = mgr.SaveSession(newSess)
+		_ = sessions.save(newSess)
 		fmt.Printf("[fallback] started fallback session %s (profile: %s, backend: %s)\n", newSess.ID, profileName, profile.Backend)
 	}
 }

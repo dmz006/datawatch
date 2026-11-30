@@ -2045,8 +2045,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		}
 	}
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
-		mgr.SetOnRateLimitFallback(rateLimitFallback(mgr, cfg, claudeFallbackChain,
-			fallbackRegistry.Load, fallbackAlert))
+		mgr.SetOnRateLimitFallback(rateLimitFallback(cfg, claudeFallbackChain,
+			fallbackRegistry.Load, fallbackAlert, fallbackSessions{
+				start: func(task, projectDir string, opts *session.StartOptions) (*session.Session, error) {
+					return mgr.Start(context.Background(), task, "", projectDir, opts)
+				},
+				save: mgr.SaveSession,
+			}))
 	}
 
 	// Handle SIGINT / SIGTERM gracefully

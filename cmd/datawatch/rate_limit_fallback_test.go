@@ -5,10 +5,8 @@
 package main
 
 import (
-	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/inference"
@@ -17,20 +15,14 @@ import (
 )
 
 type fallbackRun struct {
-	started []*session.Session
+	started []*session.StartOptions
 	alerts  []string
 }
 
-// runFallback fires the fallback for sess with a one-profile chain.
+// runFallback fires the fallback for sess with a one-profile chain, recording
+// the starts it asks for.
 func runFallback(t *testing.T, profileBackend, defaultBackend string, entries []inference.LLM, sess session.Session) fallbackRun {
 	t.Helper()
-	mgr, err := session.NewManager("h", t.TempDir(), "claude-code", 30*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mgr.WithFakeTmux()
-	mgr.AllowProjectRoot(os.TempDir())
-	t.Cleanup(mgr.WaitBackground)
 	reg := inference.NewRegistry()
 	for i := range entries {
 		if err := reg.Add(&entries[i]); err != nil {
@@ -40,15 +32,16 @@ func runFallback(t *testing.T, profileBackend, defaultBackend string, entries []
 	cfg := &config.Config{Profiles: map[string]config.ProfileConfig{"next": {Backend: profileBackend}}}
 	cfg.Session.LLMBackend = defaultBackend
 	var got fallbackRun
-	sess.ID, sess.FullID, sess.Task, sess.ProjectDir = "ab12", "h-ab12", "do the work", t.TempDir()
-	rateLimitFallback(mgr, cfg, []string{"next"}, func() *inference.Registry { return reg },
-		func(id, title, body string) { got.alerts = append(got.alerts, id+" | "+title+" | "+body) })(&sess)
-	got.started = mgr.ListSessions()
-	for _, s := range got.started {
-		if err := mgr.Kill(s.FullID); err != nil {
-			t.Logf("kill %s: %v", s.ID, err)
-		}
-	}
+	sess.ID, sess.FullID, sess.Task = "ab12", "h-ab12", "do the work"
+	rateLimitFallback(cfg, []string{"next"}, func() *inference.Registry { return reg },
+		func(id, title, body string) { got.alerts = append(got.alerts, id+" | "+title+" | "+body) },
+		fallbackSessions{
+			start: func(_, _ string, opts *session.StartOptions) (*session.Session, error) {
+				got.started = append(got.started, opts)
+				return &session.Session{ID: "cd34"}, nil
+			},
+			save: func(*session.Session) error { return nil },
+		})(&sess)
 	return got
 }
 
