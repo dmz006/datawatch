@@ -859,7 +859,7 @@ func NewManager(hostname, dataDir, llmBin string, idleTimeout time.Duration, enc
 		fmt.Printf("[warn] ensureClaudeTUISetting: %v\n", err)
 	}
 
-	return &Manager{
+	m := &Manager{
 		hostname:          hostname,
 		dataDir:           dataDir,
 		llmBin:            llmBin,
@@ -887,7 +887,9 @@ func NewManager(hostname, dataDir, llmBin string, idleTimeout time.Duration, enc
 		summaries:         make(map[string]SessionSummary),
 		sendQueues:        make(map[string]*sessionSendQueue),
 		lastRawInputAt:    make(map[string]time.Time),
-	}, nil
+	}
+	m.loadCooldown()
+	return m, nil
 }
 
 // DataDir returns the data directory the manager was initialised

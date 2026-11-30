@@ -114,6 +114,9 @@ plain.
 | `channel_routing.json` | `DWDAT2` | Channel routing table |
 | `profiles/projects.json`, `profiles/clusters.json` | `DWDAT2` | Project and cluster profiles |
 | `lifecycle_subscriptions.json` | `DWDAT2` | Automaton lifecycle subscriptions (URLs and secrets) |
+| `push_registrations.json` | `DWDAT2` | Mobile push registrations (endpoint tokens and web-push keys) |
+| `algorithm_state.json` | `DWDAT2` | Algorithm Mode state, including recorded phase output |
+| `cooldown.json` | `DWDAT2` | Global rate-limit cooldown: end time and reason. Present only while one is set |
 | `acme/account.json` | `DWDAT2` | ACME account email, registration and account key |
 | `discussions/<id>/participants.json` | `DWDAT2` | Discussion participant lists |
 | `discussions/<id>/wal.jsonl` | Per-line `ENC:<b64>` | Each JSONL line encrypted independently |
@@ -230,7 +233,8 @@ Encryption can be enabled or the daemon upgraded at any time without data loss.
 2. On first startup the daemon encrypts, in place and once (guarded by a marker):
    `config.yaml`; every `sessions/<id>/output.log` (the plain file, as a whole-file
    `DWDAT2`, not `DWLOG1`); discussion logs and participants; `channel_routing.json`,
-   `servers.json`, `skills.json`, `compute/nodes.json` and `inference/llms.json`.
+   `servers.json`, `skills.json`, `compute/nodes.json`, `inference/llms.json`,
+   `push_registrations.json`, `algorithm_state.json` and `cooldown.json`.
 3. Every **other** secure store converts the next time it saves. Until then a quiet
    file stays plain. The stores under
    [Still plain today](#still-plain-today-and-could-be-covered-later) do not convert at all.

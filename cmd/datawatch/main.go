@@ -1089,6 +1089,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			{filepath.Join(dataDir, "skills.json"), "skills.json"},
 			{filepath.Join(dataDir, "compute", "nodes.json"), "compute/nodes.json"},
 			{filepath.Join(dataDir, "inference", "llms.json"), "inference/llms.json"},
+			{filepath.Join(dataDir, "algorithm_state.json"), "algorithm_state.json"},
+			{filepath.Join(dataDir, "cooldown.json"), "cooldown.json"},
+			{filepath.Join(dataDir, server.PushRegistrationsFile), server.PushRegistrationsFile},
 		} {
 			if err := secfile.MigrateJSONStore(store.path, store.label, encKey); err != nil {
 				fmt.Printf("[warn] %s migration: %v\n", store.label, err)
@@ -1554,11 +1557,16 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		identityMgr.SetBackupsToKeep(func() int { return cfg.Identity.EffectiveBackupsToKeep() })
 	}
 
-	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker. In-memory; one
-	// state machine per session ID. State is operator-driven (manual
+	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker; one state machine
+	// per session ID, saved so that it survives a daemon restart (sealed
+	// when encryption is on). State is operator-driven (manual
 	// advance via REST/MCP/CLI/comm/PWA) for v6.9.0; auto-detection
 	// from LLM output is a follow-up.
-	algorithmTracker := algorithm.NewTracker()
+	algorithmTracker, algorithmErr := algorithm.NewPersistentTracker(
+		filepath.Join(expandHome(cfg.DataDir), "algorithm_state.json"), encKey)
+	if algorithmErr != nil {
+		fmt.Printf("[warn] %v\n", algorithmErr)
+	}
 
 	// BL259 P1 v6.10.0 — Evals framework runner. Suites live at
 	// ~/.datawatch/evals/<name>.yaml; runs persisted under
@@ -3726,6 +3734,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// discussion WAL, participants, and channel routing when --secure.
 		if encKey != nil {
 			httpServer.SetEncKey(encKey)
+		}
+		// Mobile push registrations saved before a restart; sealed when
+		// --secure.
+		if err := server.OpenPushStore(expandHome(cfg.DataDir), encKey); err != nil {
+			fmt.Printf("[warn] %v\n", err)
 		}
 		// v5.26.24 — wire the BL113 broker adapter (captured earlier
 		// during agent-manager auth setup) into the daemon-side clone

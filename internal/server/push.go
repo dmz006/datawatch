@@ -72,6 +72,8 @@ type pushHub struct {
 	subscribers map[string]map[string]*pushClient // topic → clientID → client
 	registered  []pushRegistration                // mobile push endpoints
 	pushCfg     config.PushConfig                 // BL394 -- kept live via setPushConfig
+	storePath   string                            // registration file; empty keeps them in memory only
+	storeKey    []byte                            // non-nil seals the registration file
 }
 
 var globalPushHub = &pushHub{subscribers: map[string]map[string]*pushClient{}}
@@ -349,6 +351,7 @@ func (s *Server) handlePushRegister(w http.ResponseWriter, r *http.Request) {
 			globalPushHub.registered = append(globalPushHub.registered, body)
 		}
 		regID := body.ID
+		globalPushHub.saveLocked()
 		globalPushHub.mu.Unlock()
 		writeJSONOK(w, map[string]any{"ok": true, "id": regID})
 	default:
@@ -385,6 +388,9 @@ func (s *Server) handlePushUnregister(w http.ResponseWriter, r *http.Request) {
 		out = append(out, reg)
 	}
 	globalPushHub.registered = out
+	if removed > 0 {
+		globalPushHub.saveLocked()
+	}
 	globalPushHub.mu.Unlock()
 	writeJSONOK(w, map[string]any{"ok": true, "removed": removed})
 }
