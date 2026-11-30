@@ -4,6 +4,7 @@ All notable changes to datawatch will be documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+- A one-shot Claude Code or pi worker can now say it is finished, so its checks start at once; from then until its session ends, a message to it is refused with the reason (a schedule is marked failed), and the session timeline and an alert name what was not delivered, so send it to another session.
 
 
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
