@@ -62,6 +62,9 @@ func (f *fakeProbe) Read(context.Context, ProbeRequest) (Reading, error) {
 	return f.read()
 }
 
+// fakeSourceLine is the line of file.go the fake reviewer quotes.
+const fakeSourceLine = "func Export() error { return writeAll() }"
+
 type fakeReviewer struct {
 	settings string
 	value    ResultValue
@@ -80,7 +83,8 @@ func (f *fakeReviewer) Review(_ context.Context, r ReviewRequest) (ReviewReply, 
 	if f.err != nil {
 		return ReviewReply{}, f.err
 	}
-	out := ReviewReply{ItemID: r.Item.ID, Value: f.value, Evidence: []Evidence{{Origin: OriginReviewer, What: "file.go:1"}}}
+	// A real "met" has to quote what datawatch can find (rule 10).
+	out := ReviewReply{ItemID: r.Item.ID, Value: f.value, Evidence: []Evidence{{Origin: OriginReviewer, What: "file.go:1", Cite: "work:file.go", Line: 1, Quote: fakeSourceLine}}}
 	if f.noQuote {
 		out.Evidence = nil
 	}
@@ -125,7 +129,8 @@ func newWorld(t *testing.T, opts ...func(*world)) *world {
 			Command: "make test", Inputs: []string{"Makefile"}, Expect: []Expect{{Pass: passLine, Fail: failLine}},
 		}}},
 		runner: &fakeRunner{out: map[string]RunOutcome{"c0": startFails, "c1": afterPass}},
-		repo:   fakeRepo{"c0": {"Makefile": "test"}, "c1": {"Makefile": "test"}, "c2": {"Makefile": "test"}},
+		repo: fakeRepo{"c0": {"Makefile": "test", "file.go": fakeSourceLine}, "c1": {"Makefile": "test", "file.go": fakeSourceLine},
+			"c2": {"Makefile": "test", "file.go": fakeSourceLine}},
 		res:    &fakeResolver{at: map[string]string{"": "c0"}},
 		probes: map[string]Probe{},
 		path:   filepath.Join(t.TempDir(), "acceptance.json"),

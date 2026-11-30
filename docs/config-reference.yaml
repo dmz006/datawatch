@@ -5717,6 +5717,10 @@ acceptance:
   freshness_seconds: 0
   # Early warning before a needed-by time, in hours (0 = 24).
   warn_hours: 0
+  # The independent reviewer's model: a Claude Sonnet or Haiku name, never
+  # Opus. Empty (default) = no reviewer. No effect until the daemon can start
+  # reviewer runs.
+  reviewer_model: ""
   # File only (no API writes it): a YAML file that replaces default item lists.
   defaults_file: ""
   # File only (no API writes it): saved, named commands that lists refer to.

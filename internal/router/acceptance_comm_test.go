@@ -39,6 +39,18 @@ func TestAcceptanceComm_Requests(t *testing.T) {
 	}
 }
 
+// A drafted item's suggested wording is shown with the ask's own sentence.
+func TestAcceptanceComm_ADraftedItemShowsTheAsksSentence(t *testing.T) {
+	const view = `{"secure":%s,"hash":"h","list":{"request_id":"r1","items":[{"id":"a","statement":"suggested wording"}]},"rollup":{"label":"open","items":[{"id":"a","result":{"value":"unchecked"},"ask_says":["private ask one","private ask two"]}]}}`
+	plain := formatAcceptanceView(strings.Replace(view, "%s", "false", 1))
+	if !strings.Contains(plain, `suggested wording (the ask says: "private ask one"; "private ask two")`) {
+		t.Fatalf("%q", plain)
+	}
+	if secure := formatAcceptanceView(strings.Replace(view, "%s", "true", 1)); strings.Contains(secure, "private") {
+		t.Fatalf("%q", secure)
+	}
+}
+
 func TestAcceptanceComm_SecureRepliesCarryIDsAndResultsOnly(t *testing.T) {
 	const view = `{"secure":%s,"hash":"h","list":{"request_id":"r1","items":[{"id":"a","statement":"private words"}]},"rollup":{"label":"open","items":[{"id":"a","result":{"value":"cannot_tell"}}]}}`
 	plain := formatAcceptanceView(strings.Replace(view, "%s", "false", 1))

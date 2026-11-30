@@ -20,9 +20,9 @@ const (
 	StatusReportOnly  Status = "failure_reported_still_broken"
 	StatusThinList    Status = "thin_list"
 	StatusNotReviewed Status = "met_not_reviewed"
-	// StatusChangedList is met on a list changed after work began. How it
-	// should read is an open operator choice (choice 5); until then it is not
-	// done.
+	// StatusChangedList is met on a list changed after it was fixed that
+	// nobody but the worker has reviewed, or whose changes drop or weaken part
+	// of the request and wait for the operator. It is not done.
 	StatusChangedList Status = "met_on_changed_list"
 	// StatusNeedsRun: everything is answered, and no run has read the current
 	// versions since. It is not done.
@@ -43,7 +43,7 @@ var statusLabels = map[Status]string{
 	StatusReportOnly:   "failure now reported, still broken",
 	StatusThinList:     "the list is too thin for the ask",
 	StatusNotReviewed:  "met, but nobody has checked that the list covers the ask",
-	StatusChangedList:  "met on a changed list (not plain done; how this reads is an open operator choice)",
+	StatusChangedList:  "met on a changed list that still waits for a review (not plain done)",
 	StatusNeedsRun:     "answered, but datawatch has not checked the current versions since (not done)",
 	StatusDoneAccepted: "done, accepted without proof",
 	StatusDone:         "done",
@@ -60,6 +60,9 @@ type ItemRead struct {
 	// cannot show it came from someone other than the doer.
 	Claim   string `json:"claim,omitempty"`
 	Changed string `json:"changed,omitempty"` // added or altered since revision 1
+	// AskSays are the sentences of the ask a drafted item quotes, as the ask
+	// has them, to be shown beside the drafter's suggested wording.
+	AskSays []string `json:"ask_says,omitempty"`
 }
 
 // Rollup is the reading of a whole list.
@@ -68,10 +71,16 @@ type Rollup struct {
 	Label  string `json:"label"`
 	// Done is true only when every item is met or accepted on the current
 	// version; PlainDone only when nothing was accepted without proof.
-	Done      bool       `json:"done"`
-	PlainDone bool       `json:"plain_done"`
-	Reasons   []string   `json:"reasons,omitempty"`
-	Items     []ItemRead `json:"items,omitempty"`
+	Done      bool `json:"done"`
+	PlainDone bool `json:"plain_done"`
+	// FinishedNotAccepted says something reported the work finished and the
+	// list does not read done.
+	FinishedNotAccepted bool `json:"finished_not_accepted,omitempty"`
+	// ForOperator says why this waits for the operator: a change drops or
+	// weakens part of the request.
+	ForOperator string     `json:"for_operator,omitempty"`
+	Reasons     []string   `json:"reasons,omitempty"`
+	Items       []ItemRead `json:"items,omitempty"`
 }
 
 func status(s Status, reasons ...string) Rollup {
@@ -164,6 +173,11 @@ func thinList(l *List) bool {
 // list covers the whole ask.
 func covered(l *List) bool {
 	h := l.Hash()
+	// A person who said this exact list falls short is not overruled by a
+	// reviewer.
+	if l.refused(coverageItem, h) {
+		return false
+	}
 	if l.ReviewedHash == h {
 		return true
 	}
@@ -218,14 +232,26 @@ func (l *List) boundToVersions() bool {
 	return true
 }
 
+// labelFinishedNotAccepted is how unfinished work reads once something has
+// reported it finished. A report of "done" never makes anything done.
+const labelFinishedNotAccepted = "finished, not accepted"
+
 // Read says how a list reads. A list that a run has not closed since its last
 // answer is not done, however its stored results look. A nil list reads "no
 // criteria".
 func Read(l *List) Rollup {
+	r := readClosed(l)
+	if l != nil && !l.ClaimedDoneAt.IsZero() && !r.Done {
+		r.FinishedNotAccepted, r.Label = true, labelFinishedNotAccepted
+	}
+	return r
+}
+
+func readClosed(l *List) Rollup {
 	r := rollUp(l)
 	if r.Done && l.ClosedAt.IsZero() && l.needsRun() {
 		out := status(StatusNeedsRun)
-		out.Items = r.Items
+		out.Items, out.ForOperator = r.Items, r.ForOperator
 		return out
 	}
 	return r
@@ -254,6 +280,9 @@ func rollUp(l *List) Rollup {
 		case altered[it.ID]:
 			r.Changed = "altered"
 		}
+		if it.Source == SourcePlanner {
+			r.AskSays = askSentencesQuoted(l.Ask, it.From)
+		}
 		items = append(items, r)
 		if reportOnly(it) {
 			reportItems = append(reportItems, it.ID)
@@ -270,9 +299,13 @@ func rollUp(l *List) Rollup {
 			open = append(open, it.ID)
 		}
 	}
+	pending, forOperator := "", ""
+	if l.Frozen() {
+		pending, forOperator = changesPending(l, changes)
+	}
 	roll := func(s Status, reasons ...string) Rollup {
 		out := status(s, reasons...)
-		out.Items = items
+		out.Items, out.ForOperator = items, forOperator
 		return out
 	}
 	alreadyTrue, workShown, workAccepted := false, false, false
@@ -322,12 +355,13 @@ func rollUp(l *List) Rollup {
 		return roll(StatusThinList, "only default or receipt items")
 	case !covered(l):
 		return roll(StatusNotReviewed)
-	case changes.Any():
-		return roll(StatusChangedList, describeChanges(changes, accepted)...)
+	case pending != "":
+		return roll(StatusChangedList, append(describeChanges(changes, accepted), pending)...)
 	case len(accepted) > 0:
-		return roll(StatusDoneAccepted, accepted...)
+		// A reviewed change stays shown beside the reading.
+		return roll(StatusDoneAccepted, append(describeChanges(changes, nil), accepted...)...)
 	}
-	return roll(StatusDone)
+	return roll(StatusDone, describeChanges(changes, nil)...)
 }
 
 func describeChanges(c Changes, accepted []string) []string {

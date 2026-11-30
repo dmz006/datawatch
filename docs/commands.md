@@ -492,6 +492,7 @@ A review date is at most 30 days ahead. A date without a time means the end of t
 | `acceptance show <id>` | each item's result and the list hash (ids and results only on an encrypted install) |
 | `acceptance confirm <id> <item> yes\|no <words>` | record your answer on a confirm item |
 | `acceptance confirm <id> list yes\|no <list hash> <words>` | say whether the list covers the whole ask |
+| `acceptance confirm <id> changes yes\|no <list hash> <words>` | review the changes made since the list was fixed |
 | `acceptance accept <id> <item> <why>` | accept an item without proof (it never reads met) |
 | `acceptance edit <id> <json>` | create or change a list |
 | `acceptance freeze <id> <list hash>` | fix the list you read |

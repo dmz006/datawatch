@@ -194,6 +194,13 @@ type Evidence struct {
 	Hash     string    `json:"hash,omitempty"`
 	Subject  string    `json:"subject,omitempty"`
 	At       time.Time `json:"at"`
+	// Cite, Line and Quote are a reviewer's evidence: the place it cites and
+	// the words it says are there. Cite is "work:<path>" (a file at the judged
+	// version) or "source:<id>" (a text datawatch saved and handed over). A
+	// "met" counts only after datawatch found the quote there itself.
+	Cite  string `json:"cite,omitempty"`
+	Line  int    `json:"line,omitempty"`
+	Quote string `json:"quote,omitempty"`
 }
 
 // Waiting says a result is not due yet or is held for usage. It spends no
@@ -229,6 +236,47 @@ type Confirmation struct {
 	// Counts is false when datawatch cannot show the caller is not the doer;
 	// the answer is then shown as a claim.
 	Counts bool `json:"counts"`
+}
+
+// Refusal is a counted "no" on the coverage or the changes of one exact list.
+// It is kept beside the latest answer, so nothing but a later counted "yes"
+// takes it back, and only the operator takes back the operator's.
+type Refusal struct {
+	Item string `json:"item"`
+	Hash string `json:"hash"`
+	By   Caller `json:"by"`
+}
+
+func (l *List) refused(item, hash string) bool {
+	for _, r := range l.Refusals {
+		if r.Item == item && r.Hash == hash {
+			return true
+		}
+	}
+	return false
+}
+
+// noteListAnswer records a person's answer about the list as a whole and
+// returns the answer to keep as the latest: a claim never replaces an answer
+// that counts.
+func (l *List) noteListAnswer(item string, had, c *Confirmation) *Confirmation {
+	if !c.Counts {
+		if had != nil && had.Counts {
+			return had
+		}
+		return c
+	}
+	kept := l.Refusals[:0:0]
+	for _, r := range l.Refusals {
+		if r.Item != item || r.Hash != c.Subject || byOperator(r.By) && !byOperator(c.By) {
+			kept = append(kept, r)
+		}
+	}
+	if !c.Yes && !(&List{Refusals: kept}).refused(item, c.Subject) {
+		kept = append(kept, Refusal{Item: item, Hash: c.Subject, By: c.By})
+	}
+	l.Refusals = kept
+	return c
 }
 
 // Acceptance is an item accepted without proof. It is never "met".
@@ -375,6 +423,17 @@ type List struct {
 	Reviewer        string    `json:"reviewer_settings,omitempty"`
 	// Coverage is a person's confirmation that the list covers the whole ask.
 	Coverage *Confirmation `json:"coverage,omitempty"`
+	// ListChecks are the reviewer's checks of the list against the ask, and
+	// ChangeChecks its reviews of a changed list. ChangesSeen is a person's
+	// review of the changes.
+	ListChecks   []ListCheck   `json:"list_checks,omitempty"`
+	ChangeChecks []ChangeCheck `json:"change_checks,omitempty"`
+	ChangesSeen  *Confirmation `json:"changes_seen,omitempty"`
+	// Refusals are the exact lists a person said fall short.
+	Refusals []Refusal `json:"refusals,omitempty"`
+	// DraftedAsk is the ask hash a drafter has already worked on.
+	DraftedAsk string `json:"drafted_ask,omitempty"`
+	DraftTries int    `json:"draft_tries,omitempty"`
 	// ReviewedHash is the list hash an independent reviewer found complete.
 	ReviewedHash      string `json:"reviewed_hash,omitempty"`
 	ReworkRounds      int    `json:"rework_rounds,omitempty"`

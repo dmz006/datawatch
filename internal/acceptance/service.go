@@ -23,8 +23,12 @@ func invalid(format string, a ...any) error {
 }
 
 // coverageItem is the item id a confirmation uses to say the list covers the
-// whole ask.
-const coverageItem = "list"
+// whole ask; changesItem to say the changes made since the list was fixed were
+// reviewed.
+const (
+	coverageItem = "list"
+	changesItem  = "changes"
+)
 
 // Options wires a Service. Resolver, Probes and Reviewer are supplied by the
 // request sources and the reviewer build; without them the items that need
@@ -39,7 +43,9 @@ type Options struct {
 	Resolver SubjectResolver
 	Probes   map[string]Probe
 	Reviewer Reviewer
-	Now      func() time.Time
+	// Drafter proposes items for a draft. Nil: no drafting.
+	Drafter Drafter
+	Now     func() time.Time
 	// Audit receives every recorded change. It gets ids and the caller, never
 	// the ask or an item's words.
 	Audit func(requestID string, e Event)
@@ -227,7 +233,7 @@ func validItem(it *Item) error {
 	it.Statement = strings.TrimSpace(it.Statement)
 	it.Method = strings.TrimSpace(it.Method)
 	switch {
-	case it.ID == coverageItem:
+	case it.ID == coverageItem || it.ID == changesItem:
 		return invalid("the item id %q is reserved", coverageItem)
 	case it.Statement == "":
 		return invalid("an item needs a statement")
@@ -542,6 +548,14 @@ func (s *Service) Freeze(ctx context.Context, id, approved string, by Caller, wo
 	for i := range l.Items {
 		saveCheck(&l.Items[i], set.ProjectChecks)
 		it := l.Items[i]
+		if base, _ := it.methodBase(); base == MethodReview && e.resolver != nil {
+			// A reviewer is shown what changed since this version.
+			if _, ok := l.StartSubjects[""]; !ok {
+				if work, err := e.resolver.Resolve(ctx, l.RequestID, ""); err == nil {
+					l.StartSubjects[""] = work
+				}
+			}
+		}
 		if !it.deterministic() || e.resolver == nil {
 			continue
 		}
@@ -604,6 +618,13 @@ func (s *Service) Evaluate(ctx context.Context, id string) (*List, error) {
 	e.run(ctx, l)
 	// The work may have moved while the checks ran.
 	e.recheckVersions(ctx, l)
+	// The reviews of the list itself run only when nothing else is open.
+	if rollUp(l).Status == StatusNotReviewed {
+		e.listCheck(ctx, l)
+	}
+	if rollUp(l).Status == StatusChangedList {
+		e.changeReview(ctx, l)
+	}
 
 	if err := s.lock(); err != nil {
 		return nil, err
@@ -650,6 +671,7 @@ func (s *Service) Evaluate(ctx context.Context, id string) (*List, error) {
 		to.Result, to.CurrentSubject, to.Runs, to.InfraTries = from.Result, from.CurrentSubject, from.Runs, from.InfraTries
 		to.Baseline, to.WaitAnchor, to.Samples = from.Baseline, from.WaitAnchor, from.Samples
 	}
+	merged.ListChecks, merged.ReviewedHash, merged.ChangeChecks = l.ListChecks, l.ReviewedHash, l.ChangeChecks
 	// An answer given while the run was working was not looked at by it, so
 	// that run does not close the list.
 	return s.commit(merged, len(merged.History), cur.Serial == serial)
@@ -664,7 +686,7 @@ func (s *Service) Confirm(id, item string, yes bool, words, relayedFor, hash str
 	}
 	// An answer about the work itself belongs to the version it was given on.
 	version := ""
-	if s.o.Resolver != nil && item != coverageItem {
+	if s.o.Resolver != nil && item != coverageItem && item != changesItem {
 		if l, err := s.Get(id); err == nil {
 			if _, it := l.item(item); it != nil && readsThePlace(it.Effect) {
 				sub, err := s.evaluatorFor(s.settings(), nil).subjectFor(context.Background(), l, *it)
@@ -692,7 +714,19 @@ func (s *Service) Confirm(id, item string, yes bool, words, relayedFor, hash str
 				return invalid("confirming that the list covers the ask needs the list hash")
 			}
 			c.Subject = hash
-			l.Coverage = c
+			l.Coverage = l.noteListAnswer(item, l.Coverage, c)
+			s.event(l, ActionConfirm, item, words, by)
+			return nil
+		}
+		if item == changesItem {
+			switch {
+			case hash == "":
+				return invalid("reviewing the changes needs the hash of the list that was read")
+			case !l.ChangesSinceFirst().Any():
+				return invalid("the list has not changed since it was fixed")
+			}
+			c.Subject = hash
+			l.ChangesSeen = l.noteListAnswer(item, l.ChangesSeen, c)
 			s.event(l, ActionConfirm, item, words, by)
 			return nil
 		}
@@ -831,7 +865,10 @@ func (s *Service) derive(fromID, newID string, edit func(l *List) error) (*List,
 
 // CloneFor gives a cloned unit the same list.
 func (s *Service) CloneFor(fromID, newID string) (*List, error) {
-	return s.derive(fromID, newID, func(l *List) error { l.Coverage = nil; return nil })
+	return s.derive(fromID, newID, func(l *List) error {
+		l.Coverage, l.ReviewedHash, l.ListChecks, l.ChangeChecks, l.ChangesSeen = nil, "", nil, nil, nil
+		return nil
+	})
 }
 
 // OccurrenceID names the list of one scheduled run.
@@ -941,6 +978,9 @@ func (s *Service) Catalog() (Catalog, error) {
 	sort.Strings(names)
 	return Catalog{
 		Methods:  []string{MethodCommand, "project:<name>", "state:<what>", MethodReceipt, MethodConfirm, MethodReview},
-		Defaults: d, ProjectChecks: names, Reviewer: s.o.Reviewer != nil,
+		Defaults: d, ProjectChecks: names, Reviewer: s.HasReviewer(),
 	}, nil
 }
+
+// HasReviewer reports whether a reviewer is wired and can be used now.
+func (s *Service) HasReviewer() bool { return s.o.Reviewer != nil && unavailable(s.o.Reviewer) == "" }

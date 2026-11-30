@@ -6752,5 +6752,10 @@
   "settings_acceptance_infra_retries": "Wiederholungen nach Infrastrukturfehler (0 = 2)",
   "settings_acceptance_check_timeout_seconds": "Zeitlimit je Prüfung in Sekunden (0 = 600)",
   "settings_acceptance_freshness_seconds": "Höchstalter einer Quellantwort in Sekunden (0 = 300)",
-  "settings_acceptance_warn_hours": "Warnung so viele Stunden vor dem Termin (0 = 24)"
+  "settings_acceptance_warn_hours": "Warnung so viele Stunden vor dem Termin (0 = 24)",
+  "settings_acceptance_reviewer_model": "Prüfermodell: Sonnet oder Haiku, nie Opus (leer = kein Prüfer; ohne Wirkung, bis der Dienst Prüfläufe starten kann)",
+  "done_when_finished_not_accepted": "fertig, nicht abgenommen",
+  "done_when_for_operator": "Wartet auf dich:",
+  "done_when_review_changes": "Ich habe die Änderungen geprüft",
+  "done_when_ask_says": "In der Anfrage steht:"
 }

@@ -193,7 +193,7 @@ func automationAtCeiling(m *autonomouspkg.Manager, id string) bool {
 // requests: sealed with the delivery store key, receipts and versions read
 // from the request records, and no command run.
 func acceptanceOptions(cfg *config.Config, key []byte, book func() delivery.RequestBook) acceptance.Options {
-	return acceptance.Options{
+	o := acceptance.Options{
 		Path:     filepath.Join(expandHome(cfg.DataDir), "acceptance.json"),
 		Key:      key,
 		Mode:     func() string { return cfg.Acceptance.Mode },
@@ -202,6 +202,10 @@ func acceptanceOptions(cfg *config.Config, key []byte, book func() delivery.Requ
 		Resolver: delivery.NewRequestResolver(book),
 		Probes:   map[string]acceptance.Probe{acceptance.MethodReceipt: delivery.NewReceiptProbe(book)},
 	}
+	if r := acceptanceReviewer(cfg, acceptanceReviewBackend); r != nil {
+		o.Reviewer, o.Drafter = r, r
+	}
+	return o
 }
 
 // openRequests opens the store, repairing a damaged one. A sound store is only

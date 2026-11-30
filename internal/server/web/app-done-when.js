@@ -51,6 +51,12 @@
   function resultText(v) { return RESULTS[v] ? T('done_when_result_' + v, RESULTS[v]) : String(v || RESULTS.unchecked); }
   function statusText(v) { return STATUSES[v] ? T('done_when_status_' + v, STATUSES[v]) : String(v || ''); }
 
+  // Work reported finished and not done says so first.
+  function readsText(r) {
+    const text = statusText((r || {}).status);
+    return (r || {}).finished_not_accepted ? T('done_when_finished_not_accepted', 'finished, not accepted') + ' — ' + text : text;
+  }
+
   // rows: one plain object per item, in list order.
   function rows(view) {
     const list = (view && view.list) || {};
@@ -67,6 +73,7 @@
         value: r.accepted_without_proof ? 'accepted' : (result.value || 'unchecked'),
         shown, reason: result.reason || '', claim: r.claim || '', changed: r.changed || '',
         alreadyTrue: !!result.already_true,
+        askSays: r.ask_says || [],
         canConfirm: it.method === 'confirm' && !!list.frozen_at && !/^0001-/.test(list.frozen_at),
       };
     });
@@ -95,7 +102,11 @@
         actions.push(button('no', r.id, T('done_when_confirm_no', 'Not met')));
       }
       if (frozen && r.value !== 'met' && r.value !== 'accepted') actions.push(button('accept', r.id, T('done_when_accept', 'Accept without proof')));
-      return `<tr data-dw-row="${E(r.id)}"><td>${E(r.statement)}</td><td>${E(r.method)}</td><td>${E(r.effect)}</td>` +
+      // A drafted item's wording is a suggestion: the ask's own sentence stays beside it.
+      const asked = r.askSays.length
+        ? `<div style="color:var(--text2);font-size:11px;">${E(T('done_when_ask_says', 'The ask says:'))} ${r.askSays.map(s => '“' + E(s) + '”').join('; ')}</div>`
+        : '';
+      return `<tr data-dw-row="${E(r.id)}"><td>${E(r.statement)}${asked}</td><td>${E(r.method)}</td><td>${E(r.effect)}</td>` +
         `<td data-dw-value="${E(r.value)}"><strong>${E(r.shown)}</strong><div style="color:var(--text2);font-size:11px;">${notes.join('<br>')}</div></td>` +
         `<td>${actions.join(' ')}</td></tr>`;
     }).join('');
@@ -104,11 +115,13 @@
     const top = [];
     if (!frozen) top.push(button('freeze', '', T('done_when_freeze', 'Fix this list')));
     if (frozen) top.push(button('cover', 'list', T('done_when_cover', 'Confirm the list covers the ask')));
+    if (frozen && (view.rollup || {}).status === 'met_on_changed_list') top.push(button('changes', 'changes', T('done_when_review_changes', 'I reviewed the changes')));
     top.push(button('edit', '', T('done_when_edit', 'Edit')));
     top.push(button('all', '', T('done_when_all', 'All lists')));
     return `<div class="done-when">
       <h3 style="margin:0 0 4px;">${E(T('done_when_title', 'Done when'))}</h3>
-      <div data-dw-status="${E((view.rollup || {}).status)}"><strong>${E(statusText((view.rollup || {}).status))}</strong></div>
+      <div data-dw-status="${E((view.rollup || {}).status)}"><strong>${E(readsText(view.rollup))}</strong></div>
+      ${(view.rollup || {}).for_operator ? `<div style="color:var(--warning);font-size:12px;">${E(T('done_when_for_operator', 'Waits for you:'))} ${E(view.rollup.for_operator)}</div>` : ''}
       <div style="margin:6px 0;">${top.join(' ')}</div>
       ${flagRows ? `<ul style="color:var(--warning);font-size:12px;">${flagRows}</ul>` : ''}
       <div style="overflow-x:auto;"><table style="width:100%;font-size:12px;">
@@ -122,7 +135,7 @@
 
   function allHtml(data) {
     const ov = (data && data.overview) || {};
-    const lists = (ov.lists || []).map(l => `<tr><td><code>${E(l.request_id)}</code></td><td>${E(statusText(l.status))}</td><td>${E(l.open_items)}</td>` +
+    const lists = (ov.lists || []).map(l => `<tr><td><code>${E(l.request_id)}</code></td><td>${E(readsText(l))}</td><td>${E(l.open_items)}</td>` +
       `<td>${E(l.due === 'overdue' ? T('done_when_overdue', 'overdue') : l.due === 'due_soon' ? T('done_when_due_soon', 'due soon') : '')}</td><td>${E(l.yours || '')}</td></tr>`).join('');
     const groups = (ov.groups || []).map(g => `<li>${E(g.count)} · ${E(g.source)} · ${E(g.reason)}</li>`).join('');
     if (!lists) return `<p>${E(T('done_when_none', 'No "done when" lists yet.'))}</p>`;
@@ -144,7 +157,7 @@
     const words = (values.words || '').trim();
     if (words) body.words = words;
     if (action === 'freeze') return { path: '/api/acceptance/edit', body: Object.assign(body, { freeze: true, hash }) };
-    if (action === 'yes' || action === 'no' || action === 'cover') {
+    if (action === 'yes' || action === 'no' || action === 'cover' || action === 'changes') {
       if (!words) return { error: T('done_when_need_words', 'The words that were said are required.') };
       return { path: '/api/acceptance/confirm', body: Object.assign(body, { item, answer: action === 'no' ? 'no' : 'yes', hash }) };
     }

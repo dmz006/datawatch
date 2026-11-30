@@ -6752,5 +6752,10 @@
   "settings_acceptance_infra_retries": "Nouvelles tentatives après une panne d’infrastructure (0 = 2)",
   "settings_acceptance_check_timeout_seconds": "Limite par vérification en secondes (0 = 600)",
   "settings_acceptance_freshness_seconds": "Âge maximal d’une réponse en secondes (0 = 300)",
-  "settings_acceptance_warn_hours": "Avertir ce nombre d’heures avant l’échéance (0 = 24)"
+  "settings_acceptance_warn_hours": "Avertir ce nombre d’heures avant l’échéance (0 = 24)",
+  "settings_acceptance_reviewer_model": "Modèle de relecture : Sonnet ou Haiku, jamais Opus (vide = aucun relecteur ; sans effet tant que le service ne peut pas lancer de relectures)",
+  "done_when_finished_not_accepted": "terminé, non accepté",
+  "done_when_for_operator": "En attente de votre décision :",
+  "done_when_review_changes": "J’ai relu les changements",
+  "done_when_ask_says": "La demande dit :"
 }

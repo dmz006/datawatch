@@ -2,6 +2,7 @@ package acceptance
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -117,6 +118,19 @@ func (l *List) textToCover() string {
 		later = append(later, ad.Text)
 	}
 	return strings.Join(later, "\n")
+}
+
+// askSentencesQuoted returns the sentences of the ask that from quotes words
+// of, as the ask has them. Words that are not in the ask give nothing.
+func askSentencesQuoted(a Ask, from string) []string {
+	parts := AskSentences(from)
+	var out []string
+	for _, s := range AskSentences(askFullText(a)) {
+		if slices.ContainsFunc(parts, func(p string) bool { return covers(s, p) || covers(p, s) }) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // unmappedAsks returns the sentences of text that no item other than the

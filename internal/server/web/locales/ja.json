@@ -6752,5 +6752,10 @@
   "settings_acceptance_infra_retries": "基盤障害後の再試行回数（0 = 2）",
   "settings_acceptance_check_timeout_seconds": "チェックの制限時間（秒、0 = 600）",
   "settings_acceptance_freshness_seconds": "情報源の回答の有効時間（秒、0 = 300）",
-  "settings_acceptance_warn_hours": "期限の何時間前に警告するか（0 = 24）"
+  "settings_acceptance_warn_hours": "期限の何時間前に警告するか（0 = 24）",
+  "settings_acceptance_reviewer_model": "レビュー用モデル：Sonnet または Haiku（Opus は不可）。空欄はレビュアーなし。デーモンがレビューを開始できるようになるまで効果はありません",
+  "done_when_finished_not_accepted": "完了報告あり・未承認",
+  "done_when_for_operator": "あなたの判断待ち：",
+  "done_when_review_changes": "変更内容を確認しました",
+  "done_when_ask_says": "依頼の原文:"
 }

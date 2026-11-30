@@ -65,6 +65,15 @@ These replace the matching words above. Each is the stricter reading.
 - **Proof lines (rule 2):** a pass line, and the start run's failing line, must start an output line and carry no skip or to-do words.
 - **Replacement (rule 14):** replacing the unit drops answers, acceptances, readings and holders; the earlier holders stay doers.
 
+### Build B: the reviewer (2026-11-27)
+
+- **Rule 10** is applied by the evaluator, not by the reviewer, so no reviewer can skip it. Every citation of a "met" must be found; cut or missing input is cannot tell.
+- **Material** is built by datawatch from the change since the version at fixing plus its own check output, whole or not at all. A one-shot reviewer opens nothing else, so an item that needs an unchanged file will read cannot tell or not met.
+- **Models:** Claude Sonnet or Haiku only. The run reports which model answered.
+- **Changed lists** (choice 5, answered by the written rules): removed or weakened items are the operator's, decided by datawatch where it can see it (method, place, quoted words, proof asked, saved check) and otherwise by the reviewer; other changes need the reviewer's or a non-worker's review. **Added items (owner, 2026-11-30):** a list where items were only added needs no review of the changes; the final expectation of `TestASessionChangesItsListAndNoPlainDoneAppears` changed with it. An added "or", a later change or removal of an added item, new words in the ask and a standing "no" are still reviewed. **Drafted items (owner, 2026-11-30):** the ask's own sentence is shown beside the drafter's wording.
+- **Gaps** go to the project's supervisor; with none, a defined one is started unless it is not set up, any pause or a spending hold applies; otherwise they wait, then are the operator's. Chosen here, not by the operator: pickup wait 1 hour, at most 2 starts.
+- **Not built:** folding the list check into the plan-review judge, planner-emitted items from decompose, a reviewer backend, delivery of gaps. All need the request sources (job 5).
+
 ## 3. No stalls, storms or runaway cost
 
 - A judged result binds to the **content judged**. Only deterministic checks run again at the effect. A done request closes with its versions; unrelated commits start no reviewer.

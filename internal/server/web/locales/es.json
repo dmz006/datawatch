@@ -6752,5 +6752,10 @@
   "settings_acceptance_infra_retries": "Reintentos tras un fallo de infraestructura (0 = 2)",
   "settings_acceptance_check_timeout_seconds": "Límite por comprobación en segundos (0 = 600)",
   "settings_acceptance_freshness_seconds": "Antigüedad máxima de una respuesta en segundos (0 = 300)",
-  "settings_acceptance_warn_hours": "Avisar estas horas antes del plazo (0 = 24)"
+  "settings_acceptance_warn_hours": "Avisar estas horas antes del plazo (0 = 24)",
+  "settings_acceptance_reviewer_model": "Modelo revisor: Sonnet o Haiku, nunca Opus (vacío = sin revisor; sin efecto hasta que el servicio pueda iniciar revisiones)",
+  "done_when_finished_not_accepted": "terminado, no aceptado",
+  "done_when_for_operator": "Espera tu decisión:",
+  "done_when_review_changes": "He revisado los cambios",
+  "done_when_ask_says": "La petición dice:"
 }

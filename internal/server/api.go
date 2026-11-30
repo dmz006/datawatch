@@ -7263,6 +7263,7 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 			"check_timeout_seconds": s.cfg.Acceptance.CheckTimeoutSeconds,
 			"freshness_seconds":     s.cfg.Acceptance.FreshnessSeconds,
 			"warn_hours":            s.cfg.Acceptance.WarnHours,
+			"reviewer_model":        s.cfg.Acceptance.ReviewerModel,
 			"defaults_file":         s.cfg.Acceptance.DefaultsFile,
 		},
 		"orchestrator": map[string]interface{}{
@@ -10282,6 +10283,13 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 		case "acceptance.warn_hours":
 			if n, ok := toInt(v); ok && n >= 0 {
 				cfg.Acceptance.WarnHours = n
+			}
+		case "acceptance.reviewer_model":
+			// Empty turns the reviewer off; only Sonnet or Haiku is stored.
+			if m, ok := v.(string); ok {
+				if m = strings.TrimSpace(m); m == "" || acceptance.ValidateReviewerModel(m) == nil {
+					cfg.Acceptance.ReviewerModel = m
+				}
 			}
 		case "pause.start_paused":
 			// Read once at daemon start (a saved pause state wins over it).

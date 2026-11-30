@@ -43,6 +43,8 @@ type Summary struct {
 	Due       string    `json:"due,omitempty"`
 	NeededBy  time.Time `json:"needed_by,omitempty"`
 	Yours     string    `json:"yours,omitempty"`
+	// FinishedNotAccepted: reported finished and not done.
+	FinishedNotAccepted bool `json:"finished_not_accepted,omitempty"`
 }
 
 // Overview is every list in short, with the grouped open items and counters.
@@ -71,6 +73,10 @@ func overview(lists []*List, now time.Time, warn time.Duration) Overview {
 		r := Read(l)
 		sum := Summary{RequestID: l.RequestID, Kind: l.Kind, Source: l.Source, Status: r.Status, Label: r.Label, Done: r.Done,
 			Items: len(l.Items), Due: Due(l, now, warn), NeededBy: l.NeededBy, Yours: l.Yours}
+		sum.FinishedNotAccepted = r.FinishedNotAccepted
+		if sum.Yours == "" {
+			sum.Yours = r.ForOperator
+		}
 		o.Statuses[r.Status]++
 		for _, it := range r.Items {
 			switch {
@@ -149,7 +155,7 @@ func findings(d data) []Finding {
 		r := Read(l)
 		claimed := !l.ClaimedDoneAt.IsZero()
 		if claimed && !r.Done {
-			add(CheckDoneIsProven, id, "", "reported done, but the list reads %q", r.Label)
+			add(CheckDoneIsProven, id, "", "reported done, but the list reads %q: %s", r.Label, statusLabels[r.Status])
 		}
 		if claimed || r.Done || !l.ClosedAt.IsZero() {
 			for _, it := range l.Items {

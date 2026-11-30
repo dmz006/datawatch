@@ -55,6 +55,8 @@ type ReviewRequest struct {
 	Item      Item
 	Ask       string
 	Subject   Subject
+	// Doers may not review.
+	Doers []string
 }
 
 // ReviewReply is a reviewer's answer on one item.
@@ -63,6 +65,9 @@ type ReviewReply struct {
 	Value    ResultValue
 	Reason   string
 	Evidence []Evidence
+	// InputCut says the reviewer did not get everything it had to judge. Its
+	// answer then says nothing about the item.
+	InputCut bool
 }
 
 // Reviewer starts an independent reviewer run. datawatch only ever reads runs
@@ -84,6 +89,8 @@ type Verdict struct {
 	Reason   string      `json:"reason,omitempty"`
 	Evidence []Evidence  `json:"evidence,omitempty"`
 	At       time.Time   `json:"at"`
+	// Run is the reviewer run that gave it, when the reviewer reports one.
+	Run *ReviewRun `json:"run,omitempty"`
 }
 
 // Settings are the runtime values of the acceptance configuration.
@@ -126,6 +133,8 @@ type evaluator struct {
 	probes   map[string]Probe
 	reviewer Reviewer
 	verdicts map[string]Verdict
+	// batched holds what this run's one reviewer run found, by item id.
+	batched map[string]Result
 }
 
 func cannot(reason string, a ...any) Result {
@@ -827,14 +836,27 @@ func (e *evaluator) evalReview(ctx context.Context, l *List, it Item, st *ItemSt
 	if e.reviewer == nil {
 		return cannot("no reviewer")
 	}
+	if why := unavailable(e.reviewer); why != "" {
+		return cannot("no reviewer: %s", why)
+	}
 	sub, err := e.subjectFor(ctx, l, it)
 	if err != nil {
 		return cannot("%v", err)
 	}
 	st.CurrentSubject = sub.Commit
+	if r, ok := e.batched[it.ID]; ok {
+		return r
+	}
 	settings := e.reviewer.Settings()
 	key := verdictKey(it, sub.Commit, settings)
 	if v, ok := e.verdicts[key]; ok {
+		if v.Run != nil {
+			if why := notIndependent(*v.Run, doers(l)); why != "" {
+				r := cannot("%s", why)
+				r.Subject = sub.Commit
+				return r
+			}
+		}
 		return e.fromVerdict(v, key)
 	}
 	if reason, until, held := e.reviewer.Held(); held {
@@ -845,7 +867,10 @@ func (e *evaluator) evalReview(ctx context.Context, l *List, it Item, st *ItemSt
 	if r, ok := e.cached(st, key); ok {
 		return r
 	}
-	reply, err := e.reviewer.Review(ctx, ReviewRequest{RequestID: l.RequestID, Item: it, Ask: askFullText(l.Ask), Subject: sub})
+	if _, ok := e.reviewer.(RunReviewer); ok {
+		return cannot("the reviewer gave no answer for this item")
+	}
+	reply, err := e.reviewer.Review(ctx, ReviewRequest{RequestID: l.RequestID, Item: it, Ask: askFullText(l.Ask), Subject: sub, Doers: doers(l)})
 	var fault string
 	switch {
 	case err != nil:
@@ -861,9 +886,7 @@ func (e *evaluator) evalReview(ctx context.Context, l *List, it Item, st *ItemSt
 		e.store(st, key, r)
 		return r
 	}
-	if reply.Value == ResultMet && len(reply.Evidence) == 0 {
-		reply.Value, reply.Reason = ResultCannotTell, "the reviewer said met without evidence datawatch can open"
-	}
+	reply = e.checkReply(ctx, reply, sub, nil)
 	v := Verdict{TextHash: verdictTextHash(it), Subject: sub.Commit, Settings: settings, Value: reply.Value, Reason: reply.Reason, Evidence: reply.Evidence, At: e.now()}
 	e.verdicts[key] = v
 	return e.fromVerdict(v, key)
@@ -872,6 +895,10 @@ func (e *evaluator) evalReview(ctx context.Context, l *List, it Item, st *ItemSt
 func (e *evaluator) fromVerdict(v Verdict, key string) Result {
 	r := Result{Value: v.Value, Reason: v.Reason, Subject: v.Subject, RunKey: key, At: v.At, Evidence: v.Evidence}
 	if v.Value != ResultMet {
+		return r
+	}
+	if !quoted(v.Evidence) {
+		r.Value, r.Reason = ResultCannotTell, noOpenEvidence
 		return r
 	}
 	for _, other := range e.verdicts {
@@ -935,7 +962,11 @@ func (e *evaluator) recheckVersions(ctx context.Context, l *List) {
 // of them is not met.
 func (e *evaluator) run(ctx context.Context, l *List) {
 	failed := false
+	e.batched = nil
 	for _, deterministic := range []bool{true, false} {
+		if rr, ok := e.reviewer.(RunReviewer); ok && !deterministic && !failed {
+			e.judge(ctx, l, rr)
+		}
 		for _, it := range l.Items {
 			base, _ := it.methodBase()
 			if base == MethodConfirm {

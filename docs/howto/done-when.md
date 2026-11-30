@@ -111,7 +111,8 @@ datawatch acceptance accept caterer d-answers --reason "no reviewer yet" --words
 | failure now reported, still broken | an item only reports the failure |
 | the list is too thin for the ask | only default or receipt items |
 | met, but nobody has checked that the list covers the ask | coverage is unconfirmed |
-| met on a changed list | the list changed after it was fixed. It is not plain done; how it should read is still an open operator choice |
+| met on a changed list | the list changed after it was fixed and the changes still wait for a review, or drop or weaken part of the request and wait for the operator. It is not done |
+| finished, not accepted | something reported the work finished and the list does not read done. A report of "done", from the worker or anything else, never makes a list done |
 | the ask changed | later words were added and the list has not been revised |
 | delivered / filed | receipt only, on a delivery list datawatch made. Neither means done. A list you make never reads this way |
 | no criteria | there is no list, or it has no items |
@@ -189,6 +190,94 @@ of those sources. `datawatch acceptance catalog` shows the default items.
 `acceptance.defaults_file` (config file only) replaces a kind's list or adds a
 pack; the `software` pack is opt-in.
 
+## The independent reviewer
+
+The reviewer is built and **not connected**: the daemon has no way to start a
+reviewer run yet, so every item that needs one reads cannot tell ("no
+reviewer") and stays not done. What follows is how it behaves once connected.
+It has been tested only with a stand-in model.
+
+- **Model:** `acceptance.reviewer_model`, a Claude Sonnet or Haiku name. Never
+  Opus or any other model. Empty (the default) means no reviewer. A run that
+  reports another model than the one asked for is not used.
+- **Who:** a run datawatch starts. A session that holds or held the work, wrote
+  or changed the list, or a session started by one of those, cannot review it.
+- **One run for a request:** it judges all judged items together and has to
+  answer every one of them. A reply that misses one, names an unknown one or
+  cannot be read gives no result.
+- **What it is shown:** datawatch builds it: the files the work changed, the
+  difference from the version at the start and the output of datawatch's own
+  checks. If that cannot be handed over whole (over 200,000 bytes, over 200
+  files, a file that is not text, no recorded start, or no change at all) no run
+  starts and the items read cannot tell. It cannot open anything else.
+- **Quotes:** a "met" counts only when datawatch itself finds every quoted line
+  at the cited place: a file at the judged version, or a text datawatch saved.
+  One wrong quote voids that item's "met". A true quote that is beside the
+  point, and instructions planted in the work, are **not** caught by this.
+- **One verdict** for each item text, version and reviewer setting. It is asked
+  again only after a run that failed, within `acceptance.infra_retries`. A
+  usage hold reads waiting.
+- **What has no item:** when nothing else is open, the reviewer answers each
+  sentence of the ask and says what no item asks for. Only a complete answer
+  marks the list reviewed, and one that found a gap is not undone by asking
+  again.
+- **Drafting:** before a list is fixed it may propose items. It can only add:
+  review, confirm or a registered project check, each quoting the ask word for
+  word. It cannot replace or remove an item or supply a command. Its wording is
+  a suggestion: the sentence of the ask it quotes is shown beside it (`ask_says`
+  on REST and MCP, "The ask says" in the web table and in chat, except on an
+  encrypted install, where chat carries no words).
+
+## A list changed after it was fixed
+
+**Adding items needs no review of the changes.** The added items still have to
+be met, they stay shown beside the reading, and the changed list needs its
+coverage confirmed or checked again. The changes are still reviewed when
+anything else happened:
+
+- an item of the first list was changed or removed;
+- an item added later was afterwards changed or removed (if that leaves the
+  list exactly as first fixed, there is no change left to review);
+- words were added to the ask, or the reviewer setting changed;
+- a new item offers an alternative: its statement says "or", "otherwise",
+  "else" or "failing that" (other wordings of an alternative are not seen);
+- a counted "no" on the changes was given and no counted "yes" has taken it
+  back, or a reviewer found that a change asks for less.
+
+Any change to a check's method, place, quoted words or proof needs a review,
+even one that asks for more. A list changed in those ways reads done again only
+after someone other than the worker reviews it.
+
+- **Removed or weakened** items (checked another way or in another place, fewer
+  words of the ask covered, less to prove) are the **operator's**. No session
+  or model clears them. So is rewording an item made from your own sentence, or
+  leaving words of the ask with no item.
+- A counted **no**, on coverage or on the changes, stands for that exact list.
+  A reviewer or a claim cannot overrule it, and a session cannot overrule the
+  operator's.
+- **Other changes** (rewording, or a change that asks for more) are cleared by
+  the reviewer finding that the list still asks for everything, or by the
+  `changes` answer below. A reviewer that finds a reduction sends it to the
+  operator.
+
+```bash
+datawatch acceptance confirm caterer changes --answer yes --hash <hash> --words "I reviewed the changes"
+```
+
+The answer is tied to the list as read: another change needs another review.
+datawatch takes an answer from neither a session nor a model tool as the
+operator's. That is recorded, not verified.
+
+## Where a list's gaps go
+
+Part of the ask with no item, an item with no usable check and a list nobody has
+reviewed are for the project's supervisor, never the session doing the work.
+datawatch can decide where they go: to the session holding the supervisor role;
+with none, to a newly started supervisor unless it is not set up, anything is
+paused or a spending hold is on; otherwise they wait, and after the pickup
+deadline they are the operator's. **Nothing delivers or starts anything yet.**
+A supervisor reviewing a list approves no action.
+
 ## Receipt
 
 A receipt item is met only when all of these hold:
@@ -225,4 +314,4 @@ proof or on a changed list (I19) and changes without a record or without words
 | Command line | `datawatch acceptance list`, `show`, `edit`, `freeze`, `confirm`, `accept`, `report`, `catalog` |
 | REST | `GET /api/acceptance`, `POST /api/acceptance/edit`, `/confirm`, `/accept`, `GET /api/acceptance/report`, `/catalog` |
 | MCP | `acceptance_view`, `acceptance_edit`, `acceptance_confirm`, `acceptance_accept`, `acceptance_report`, `acceptance_catalog` |
-| Chat | `acceptance`, `acceptance show <id>`, `acceptance confirm <id> <item> yes <words>` (ids and results only on an encrypted install). The word is a command only while the setting is `report`; otherwise such a message is an ordinary message |
+| Chat | `acceptance`, `acceptance show <id>`, `acceptance confirm <id> <item> yes <words>`, `acceptance confirm <id> list\|changes yes <hash> <words>` (ids and results only on an encrypted install). The word is a command only while the setting is `report`; otherwise such a message is an ordinary message |

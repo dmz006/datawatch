@@ -34,6 +34,20 @@ func acceptanceSettings(cfg *config.Config) acceptance.Settings {
 	}
 }
 
+// acceptanceReviewBackend is where a way to start reviewer runs is plugged in.
+// There is none yet: it is built with the request sources, and until then
+// every item that needs a reviewer reads "cannot tell: no reviewer".
+var acceptanceReviewBackend acceptance.ReviewBackend
+
+// acceptanceReviewer is the reviewer and drafter on backend, using the model
+// the live setting names. Nil without a backend.
+func acceptanceReviewer(cfg *config.Config, backend acceptance.ReviewBackend) *acceptance.ModelReviewer {
+	if backend == nil {
+		return nil
+	}
+	return acceptance.NewModelReviewer(backend, func() string { return cfg.Acceptance.ReviewerModel })
+}
+
 // wireAcceptance opens the lists and wires them to the web server. Only the
 // request sources create lists from real requests, and datawatch runs no
 // command check: command items read "cannot tell". A damaged store leaves the

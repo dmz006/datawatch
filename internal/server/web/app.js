@@ -27318,6 +27318,7 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'acceptance.check_timeout_seconds', label: '', labelKey: 'settings_acceptance_check_timeout_seconds', type: 'number', placeholder: '600', min: 0, step: 1 },
     { key: 'acceptance.freshness_seconds', label: '', labelKey: 'settings_acceptance_freshness_seconds', type: 'number', placeholder: '300', min: 0, step: 1 },
     { key: 'acceptance.warn_hours', label: '', labelKey: 'settings_acceptance_warn_hours', type: 'number', placeholder: '24', min: 0, step: 1 },
+    { key: 'acceptance.reviewer_model', label: '', labelKey: 'settings_acceptance_reviewer_model', type: 'text', placeholder: 'haiku / sonnet' },
   ]},
   { id: 'costreport', sectionKey: 'settings_cost_report', section: 'Cost Report', docs: 'datawatch-definitions.md', fields: [
     { key: 'cost_report.default_group_by', label: 'Default group by', labelKey: 'settings_cost_report_default_group_by', type: 'select', options: ['automaton','automation','backend','week'] },

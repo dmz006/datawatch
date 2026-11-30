@@ -222,9 +222,10 @@ func (s *Server) acceptanceViewOf(l *acceptance.List) acceptanceView {
 			checks[name] = acceptance.ProjectCheck{}
 		}
 	}
+	reviewer := s.acceptance != nil && s.acceptance.HasReviewer()
 	v := acceptanceView{
 		Mode: acceptance.ModeReport, Secure: s.acceptanceSecure, Rollup: acceptance.Read(l),
-		Flags: acceptance.Flags(l, checks, false), Changes: l.ChangesSinceFirst(), Hash: l.Hash(),
+		Flags: acceptance.Flags(l, checks, reviewer), Changes: l.ChangesSinceFirst(), Hash: l.Hash(),
 	}
 	// The hash and the roll-up are computed before the text is hidden.
 	hideCheckText(l.Items)
