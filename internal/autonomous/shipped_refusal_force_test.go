@@ -159,7 +159,7 @@ func TestForceCoversOnlyTheNamedCommit(t *testing.T) {
 	if _, err := m.ForceClosedWork(prd.ID, "alice", "on purpose"); err != nil {
 		t.Fatal(err)
 	}
-	m.Store().MutatePRD(prd.ID, func(p *PRD) bool { p.MergeCommit = "ffffffffffffffff"; return true })
+	m.Store().MutatePRD(prd.ID, func(p *PRD) bool { p.MergeCommit, p.MergedInRelease = "ffffffffffffffff", "v9.9.9"; return true })
 	if err := (&API{M: m}).Run(prd.ID); err == nil || !strings.Contains(err.Error(), "already shipped") {
 		t.Fatalf("Run with a new shipped commit = %v, want refused again", err)
 	}

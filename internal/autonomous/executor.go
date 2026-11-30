@@ -2813,7 +2813,12 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// as the legacy exhaustion path does.
 		m.relocateCheckpoint(prd, t)
 		if docsSetEmptyDiffFinishable(prd, t, hint) {
-			return m.completeDocsSetNothingToDocument(prd, t, hint)
+			if m.checkNothingToDocument(ctx, prd, t, hint, verify) {
+				return m.completeDocsSetNothingToDocument(prd, t, hint)
+			}
+			if ctx.Err() != nil {
+				return nil // a stop cut the checker short: not its answer
+			}
 		}
 		return m.holdTaskForReview(prd, t, lastFailureCategory, hint)
 	}

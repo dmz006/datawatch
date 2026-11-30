@@ -124,6 +124,7 @@ func TestArchivedWorkMergedButNotPushedStaysFlagged(t *testing.T) {
 	}
 	prd.Landing = &Landing{State: LandingPending, Actor: "autonomous", At: old48h()}
 	prd.Story = completedTaskStory(prd, "")
+	prd.Story[0].Tasks[0].AttemptCommitSHAs = []string{strings.TrimSpace(gitCmd(t, repo, "rev-parse", archivedTestBranch))}
 	if err := m.Store().SavePRD(prd); err != nil {
 		t.Fatal(err)
 	}

@@ -3598,6 +3598,15 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 				if current.BackendFamily == "claude-code" && m.endIfLaunchFailed(fullID) {
 					continue
 				}
+				// A non-zero claude exit ends the session failed, never
+				// complete. Read on every tick: the proof that the agent is
+				// gone can come after the line.
+				if current.BackendFamily == "claude-code" {
+					if status, failed := lastClaudeExitFailure(strings.Split(StripANSI(capture), "\n")); failed &&
+						m.endIfClaudeExitedNonZero(fullID, status) {
+						return
+					}
+				}
 				// Only send if content changed
 				if capture != lastCapture {
 					lastCapture = capture //nolint:staticcheck
@@ -8893,6 +8902,18 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	isSelfUpdateNotice := m.matchesSelfUpdateDialog(line)
 	if isSelfUpdateNotice {
 		m.noteSelfUpdateDialog(sess.FullID)
+	}
+
+	// The claude launch command's failure line. Not read just after a restart,
+	// when old output can be drawn again; the screen watcher still reads it.
+	if status, failed := claudeExitFailure(line); failed && sess.BackendFamily == "claude-code" {
+		m.mu.Lock()
+		restartTime, wasRestarted := m.restartedAt[sess.FullID]
+		m.mu.Unlock()
+		if (!wasRestarted || m.now().Sub(restartTime) >= m.restartGraceWindow()) &&
+			m.endIfClaudeExitedNonZero(sess.FullID, status) {
+			return
+		}
 	}
 
 	// For structured channel backends (MCP/ACP), keep ACP-specific status detection

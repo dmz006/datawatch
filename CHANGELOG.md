@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Work is no longer marked done without proof: a task with no check script that changed nothing, a read-only report with no script and a "nothing to document" docs task now need the AI checker's yes; an empty or refresh-only branch no longer reads as landed; an Automaton with a reopened task is no longer finished from an old merge commit; a forced run moves the old shipped record into history; and when Claude Code exits with an error the session ends failed instead of printing the "claude done" line (a resume that works no longer starts Claude a second time afterwards).
 
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
 

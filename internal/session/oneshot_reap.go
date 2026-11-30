@@ -104,6 +104,10 @@ func (m *Manager) oneShotFinishReason(sess *Session) string {
 	if sess.BackendFamily == "shell" && showsShellScriptFailure(lines) {
 		return ""
 	}
+	// Nor is a claude run whose launch command ended with the failure line.
+	if _, failed := lastClaudeExitFailure(lines); failed && sess.BackendFamily == "claude-code" {
+		return ""
+	}
 	for _, line := range lines {
 		l := strings.TrimSpace(line)
 		if strings.HasPrefix(l, piFailureMarker) {

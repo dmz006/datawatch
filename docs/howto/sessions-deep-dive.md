@@ -1004,7 +1004,9 @@ into a Claude session, datawatch looks for two signs:
 
 - the visible screen shows the line printed after Claude Code exits: a line that
   reads `DATAWATCH_COMPLETE: claude done` after any leading spaces and non-ASCII
-  marks such as `⎿` or `●`;
+  marks such as `⎿` or `●`. When Claude Code exits with a status other than 0,
+  the line is `DATAWATCH_CLAUDE_FAILED: claude exited with status N` instead,
+  and it counts the same way;
 - the terminal's own shell is the only thing reading the keyboard.
 
 If either shows, that attempt types nothing.

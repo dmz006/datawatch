@@ -15,6 +15,7 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -27,13 +28,49 @@ var ErrAgentLeft = errors.New("not typed: Claude has left this session's termina
 // launch command types after the agent: it says the agent exited.
 const claudeExitSummary = "claude done"
 
-// isAgentExitLine reports whether l is the line the claude-code launch command
-// prints once the agent has exited. The typed command and its wrapped tail end
-// with a quote and are not that line.
+// isAgentExitLine reports whether l is a line the claude-code launch command
+// prints once the agent has exited: the completion line, or the failure line
+// of a non-zero exit. The typed command and its wrapped tail are neither.
 func isAgentExitLine(l string) bool {
 	l = strings.TrimSpace(StripANSI(l))
+	if _, failed := claudeExitFailure(l); failed {
+		return true
+	}
 	return matchesCompletionPattern(l, oneShotCompletionMarker) &&
 		completionSummary(l, oneShotCompletionMarker) == claudeExitSummary
+}
+
+// claudeFailureMarker starts the line the claude-code launch command prints in
+// place of the completion line when the agent exits non-zero.
+const claudeFailureMarker = "DATAWATCH_CLAUDE_FAILED:"
+
+var claudeFailureLine = regexp.MustCompile(`^DATAWATCH_CLAUDE_FAILED: claude exited with status ([0-9]+)$`)
+
+// claudeExitFailure reads the exit status from a claude failure line. Only the
+// whole line counts, and only with a number: the typed command has "$_dw_rc"
+// in that place.
+func claudeExitFailure(l string) (int, bool) {
+	l = strings.TrimSpace(StripANSI(l))
+	if !matchesCompletionPattern(l, claudeFailureMarker) {
+		return 0, false
+	}
+	found := claudeFailureLine.FindStringSubmatch(l[strings.Index(l, claudeFailureMarker):])
+	if found == nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(found[1])
+	return n, err == nil
+}
+
+// lastClaudeExitFailure reports whether the last exit line in lines is the
+// failure line, and its status.
+func lastClaudeExitFailure(lines []string) (int, bool) {
+	for i := len(lines) - 1; i >= 0; i-- {
+		if isAgentExitLine(lines[i]) {
+			return claudeExitFailure(lines[i])
+		}
+	}
+	return 0, false
 }
 
 // agentExitIndex is the index of the exit line in lines, or -1.
