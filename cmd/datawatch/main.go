@@ -2035,60 +2035,18 @@ func runStart(cmd *cobra.Command, _ []string) error {
 
 	// Fallback chain: when a session hits rate limit, start a fallback session with
 	// the next profile in the chain if configured.
+	// The fallback holds an automated session to the allowed uses. The registry
+	// and the alert store are built later, so both are read when it fires.
+	var fallbackRegistry atomic.Pointer[inference.Registry]
+	var fallbackAlerts atomic.Pointer[alertspkg.Store]
+	fallbackAlert := func(sessionID, title, body string) {
+		if st := fallbackAlerts.Load(); st != nil {
+			st.Add(alertspkg.LevelWarn, title, body, sessionID)
+		}
+	}
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
-		mgr.SetOnRateLimitFallback(func(sess *session.Session) {
-			// Find which profile to use next
-			chain := claudeFallbackChain
-			currentProfile := sess.Profile
-			nextIdx := 0
-			if currentProfile != "" {
-				for i, p := range chain {
-					if p == currentProfile {
-						nextIdx = i + 1
-						break
-					}
-				}
-			}
-			if nextIdx >= len(chain) {
-				fmt.Printf("[fallback] no more profiles in chain for session %s (exhausted %d profiles)\n", sess.ID, len(chain))
-				return
-			}
-			profileName := chain[nextIdx]
-			profile, ok := cfg.Profiles[profileName]
-			if !ok {
-				fmt.Printf("[fallback] profile %q not found in config\n", profileName)
-				return
-			}
-			fmt.Printf("[fallback] rate limit on %s, falling back to profile %q (backend: %s)\n", sess.ID, profileName, profile.Backend)
-			// Start a new session with the fallback profile
-			opts := &session.StartOptions{
-				Backend: profile.Backend,
-				Name:    sess.Name,
-				Env:     profile.Env,
-				OneShot: sess.OneShot, // inherit one-shot mode from the original session
-				// Inherit the write scope too, so the fallback session's
-				// automatic commit stays staged to the same directories
-				// (auto-commit leak fix) instead of widening to `git add -A`.
-				WriteScope: sess.WriteScope,
-				// Retry/resume start keeps the original session's owner.
-				PRDID:       sess.PRDID,
-				TaskID:      sess.TaskID,
-				StoryID:     sess.StoryID,
-				AutomatonID: sess.AutomatonID,
-				SpendRole:   sess.SpendRole,
-			}
-			// A worker keeps the worker class and re-enters the queue at the head.
-			opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
-			newSess, err := mgr.Start(context.Background(), sess.Task, "", sess.ProjectDir, opts)
-			if err != nil {
-				fmt.Printf("[fallback] failed to start fallback session: %v\n", err)
-				return
-			}
-			newSess.FallbackOf = sess.FullID
-			newSess.Profile = profileName
-			_ = mgr.SaveSession(newSess)
-			fmt.Printf("[fallback] started fallback session %s (profile: %s, backend: %s)\n", newSess.ID, profileName, profile.Backend)
-		})
+		mgr.SetOnRateLimitFallback(rateLimitFallback(mgr, cfg, claudeFallbackChain,
+			fallbackRegistry.Load, fallbackAlert))
 	}
 
 	// Handle SIGINT / SIGTERM gracefully
@@ -2348,6 +2306,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}
 	// BL226 — register global so any package can call alerts.EmitSystem
 	alertspkg.SetGlobal(alertStore)
+	fallbackAlerts.Store(alertStore)
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
@@ -4028,6 +3987,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					disp.SetServerStore(st)
 				}
 				httpServer.SetInference(llmReg, disp)
+				fallbackRegistry.Store(llmReg)
 				inferenceDispatcher = disp
 				// Classify runtime: the classifier.* config keys feed the client
 				// built for each verification; the status view shares its prober.
@@ -20053,6 +20013,7 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 		StoryID:     sess.StoryID,
 		AutomatonID: sess.AutomatonID,
 		SpendRole:   sess.SpendRole,
+		ModelUse:    sess.ModelUse,
 	}
 	// A worker keeps the worker class and re-enters the queue at the head.
 	opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)

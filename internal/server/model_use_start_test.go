@@ -113,3 +113,37 @@ func TestLLMUsesRESTRoundTrip(t *testing.T) {
 		t.Errorf("bad use accepted: %d", w.Code)
 	}
 }
+
+// A marked start records the use on the session, so a later rate-limit move is
+// held to it. An operator's start records none.
+func TestStartSession_ModelUse_RecordsTheUseOnTheSession(t *testing.T) {
+	srv := newLLMServer(t)
+	srv.manager.WithFakeTmux()
+	if err := srv.inferenceReg.Add(&inference.LLM{Name: "sh", Kind: inference.KindShell, Uses: []string{"check"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, use := range []string{string(inference.UseCheck), ""} {
+		launch, backend := "", "shell"
+		if use != "" {
+			backend = "sh"
+			launch = InternalLaunchValue(capacity.ClassWorker)
+		}
+		w := startForUse(t, srv, map[string]any{"backend": backend}, launch, use)
+		if w.Code != http.StatusOK {
+			t.Fatalf("use %q: status %d %s", use, w.Code, w.Body.String())
+		}
+		var out struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		sess, ok := srv.manager.GetSession(out.ID)
+		if !ok {
+			t.Fatalf("use %q: session %q not found", use, out.ID)
+		}
+		if sess.ModelUse != use {
+			t.Errorf("session use = %q, want %q", sess.ModelUse, use)
+		}
+	}
+}

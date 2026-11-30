@@ -5710,6 +5710,8 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, http.StatusForbidden, err.Error())
 			return
 		}
+		// Kept on the session: a later move to another backend is held to it.
+		opts.ModelUse = use
 	}
 	capacityHolder := ""
 	// Admission class is decided by how the daemon launched this start (the

@@ -300,6 +300,12 @@ entry in a verifier pool, a judge or verifier policy, a pool fall-through or
 the lane fill pair is skipped, so an allowed entry in the same list is picked.
 In a planning ladder, the ladder moves to its next planner.
 
+**Rate-limit fallback.** `session.fallback_chain` is held to the same lists. A
+session datawatch started for an Automaton or another automated job is not moved
+to a profile whose backend does not allow its work. You get a **Rate-limit
+fallback not started** alert on that session, with the refusal, and the session
+stays rate limited.
+
 **Not limited:** a session you start yourself, your own `ask`, and Council runs.
 Reading images has its own `vision.*` settings, not a registry entry, so no
 list applies to it.
