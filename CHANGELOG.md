@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- datawatch no longer types scheduled, automated or session-to-session messages into an input box not known to be empty: they wait and are typed once (always held for terminal agents other than Claude Code and pi), a one-shot worker that has said it is finished is refused instead, and Claude Code sessions datawatch starts have free-text prompt suggestions turned off.
+
 
 ## v9.187.62 — Refuse messages to finished workers; usage limit fix
 

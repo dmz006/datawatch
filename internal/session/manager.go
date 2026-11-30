@@ -3443,7 +3443,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		m.saveBackendState(sess)
 	} else {
 		// Fallback: run LLM binary directly (legacy path, no configured backend)
-		llmCmd := fmt.Sprintf("cd %s && NO_COLOR=1 %s --add-dir %s %q", projectDir, m.llmBin, projectDir, launchTask)
+		llmCmd := fmt.Sprintf("cd %s && %s NO_COLOR=1 %s --add-dir %s %q", projectDir, llm.ClaudeSuggestionsOff, m.llmBin, projectDir, launchTask)
 		if err := m.tmux.SendKeys(tmuxSession, llmCmd); err != nil {
 			m.abortLaunch(sess, tmuxSession, "spawn aborted: sending the LLM command failed")
 			return nil, fmt.Errorf("send LLM command: %w", err)

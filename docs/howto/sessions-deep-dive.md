@@ -1301,7 +1301,7 @@ not checked.
 
 | Agent | Can datawatch tell? |
 |---|---|
-| `claude-code` | Yes, from the input box on screen. A bare cursor is empty. A dim suggestion is empty. datawatch starts Claude Code with `NO_COLOR=1`, which removes the dimming, so there only the CLI's own placeholders (`Try "…"` examples and the queued-message hints) count as empty. Any other grey suggestion looks exactly like typed text and **holds** the message. |
+| `claude-code` | Yes, from the input box on screen. A bare cursor is empty. A dim suggestion is empty. datawatch starts Claude Code with `NO_COLOR=1`, which removes the dimming, so there only the CLI's own placeholders (`Try "…"` examples and the queued-message hints) count as empty. Any other grey suggestion looks exactly like typed text and **holds** the message. datawatch therefore starts its Claude Code sessions with `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`, which stops Claude writing free-text suggestions there. It is set for that command only, so a `claude` you start yourself is unchanged, and a session already running when you upgrade keeps its old setting until it is restarted. |
 | `pi` | Yes, from the input box on screen: empty is the cursor alone. |
 | `pi-prompt` and other `-prompt` adapters, one-command sessions | No input box: always held. |
 | Every other agent (`shell`, `opencode`, `goose`, `aider`, `gemini`, `ollama`, …) in a terminal | Cannot tell: always held. |
@@ -1335,6 +1335,10 @@ alone; their clocks start again once the task is typed. Attempt limits you have
 set (`autonomous.task_max_attempt_seconds`, `autonomous.task_no_progress_seconds`)
 still apply. A task whose screen shows no input box at all is handled as before:
 delivery gives up and ends the session.
+
+**A one-shot worker that has said it is finished** is held nothing. A new message
+to it is refused with that reason, also when an earlier one is already waiting. A
+message that was waiting is not typed into it and ends as a failed schedule.
 
 If other text appears in the box while datawatch is typing, Enter is not pressed:
 nothing is submitted, the text stays in the box, and the send is reported as failed.
