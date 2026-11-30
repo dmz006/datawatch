@@ -15,6 +15,7 @@ package session
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // ErrNothingTyped wraps every refusal that proves no key reached the session.
@@ -84,7 +85,7 @@ func (m *Manager) CanTypeRequestNotice(fullID string) error {
 func (m *Manager) typeForRequest(fullID, input, source, record string, content bool) error {
 	what := input
 	if record != "" {
-		what = record
+		what = strings.TrimSuffix(record, " typed") // nothing was typed
 	}
 	if err := m.RefuseIfFinishing(fullID, source, what); err != nil {
 		return nothingTyped(err)
