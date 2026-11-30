@@ -17,7 +17,7 @@ datawatch/
 │   │   └── store.go            # Alert, Store — persistent system alert log
 │   ├── config/
 │   │   ├── config.go           # Config struct, Load(), Save(), LoadSecure(), SaveSecure(), applyDefaults()
-│   │   └── encrypt.go          # AES-256-GCM encryption helpers (IsEncrypted, Encrypt, Decrypt, DeriveKey, LoadOrGenerateSalt)
+│   │   └── encrypt.go          # AES-256-GCM encryption helpers (IsEncrypted, Encrypt, Decrypt, DeriveKey); datasalt.go keeps the data key salt
 │   ├── secfile/
 │   │   └── secfile.go          # AES-256-GCM file encryption helpers (Encrypt/Decrypt/ReadFile/WriteFile)
 │   ├── llm/

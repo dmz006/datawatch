@@ -618,28 +618,55 @@ func loadConfigDeriveKeys(withPassword func(*config.Config, []byte) error) (*con
 		return nil, nil, err
 	}
 	// Derive data store key using salt embedded in the encrypted config file.
-	// This eliminates the need for a separate enc.salt file.
+	// While the config file is plain, the salt comes from enc.salt, and
+	// nothing in the config says whether the password is right: it is proven
+	// before anything is written.
+	plainConfigEntry = nil
 	encData, readErr := os.ReadFile(path)
 	if readErr != nil {
 		zeroBytes(pw)
 		return cfg, nil, fmt.Errorf("read config for salt: %w", readErr)
 	}
-	salt, saltErr := config.ExtractSalt(encData)
+	dataDir := expandHome(cfg.DataDir)
+	sealed := config.IsEncrypted(encData)
+	var salt []byte
+	var saltErr error
+	if sealed {
+		salt, saltErr = config.ExtractSalt(encData)
+	} else {
+		salt, saltErr = config.PlainDataSalt(dataDir)
+	}
 	if saltErr != nil {
-		// Fallback: try legacy enc.salt file for backward compat
-		dataDir := expandHome(cfg.DataDir)
-		salt, saltErr = config.LoadOrGenerateSalt(dataDir)
-		if saltErr != nil {
-			zeroBytes(pw)
-			return cfg, nil, fmt.Errorf("derive data key: %w", saltErr)
-		}
+		zeroBytes(pw)
+		return cfg, nil, fmt.Errorf("derive data key: %w", saltErr)
 	}
 	key := config.DeriveKey(pw, salt)
+	if !sealed {
+		if err := provePlainConfigEntry(cfg, pw, key); err != nil {
+			zeroBytes(pw)
+			return nil, nil, err
+		}
+	}
 	if withPassword != nil {
 		if err := withPassword(cfg, pw); err != nil {
 			zeroBytes(pw)
 			return nil, nil, err
 		}
+	}
+	if sealed {
+		// The config decrypted, so this is the password and the salt in use.
+		kept, err := config.KeepHeaderSalt(dataDir, salt)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[warn] could not keep the data key salt in %s; a saved setting is refused until it can be kept: %v\n", dataDir, err)
+		} else if kept != "" {
+			fmt.Fprintln(os.Stderr, config.SaltConflictWarning(dataDir, kept))
+		}
+	} else {
+		if err := config.KeepDataSalt(dataDir, salt); err != nil {
+			zeroBytes(pw)
+			return cfg, nil, fmt.Errorf("derive data key: write salt: %w", err)
+		}
+		plainConfigEntry = append([]byte{}, pw...)
 	}
 	zeroBytes(pw)
 	return cfg, key, nil
@@ -655,7 +682,11 @@ func saveConfigSecure(cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("read password: %w", err)
 	}
-	err = config.SaveSecure(cfg, path, pw)
+	if err := proveSaveEntry(cfg, path, pw); err != nil {
+		zeroBytes(pw)
+		return err
+	}
+	err = config.SaveSecureKeepingSalt(cfg, path, pw)
 	zeroBytes(pw)
 	return err
 }
@@ -663,28 +694,39 @@ func saveConfigSecure(cfg *config.Config) error {
 // promptPassword reads a password from the terminal without echo.
 // If confirm is true, asks twice and verifies they match.
 func promptPassword(confirm bool) ([]byte, error) {
-	fmt.Print("Config password: ")
-	pw, err := term.ReadPassword(int(syscall.Stdin))
-	fmt.Println()
+	pw, err := readTypedPassword("Config password: ")
 	if err != nil {
 		return nil, err
 	}
 	if !confirm {
 		return pw, nil
 	}
-	fmt.Print("Confirm password: ")
-	pw2, err := term.ReadPassword(int(syscall.Stdin))
-	fmt.Println()
-	if err != nil {
+	if err := confirmTypedPassword(pw); err != nil {
+		zeroBytes(pw)
 		return nil, err
 	}
-	if string(pw) != string(pw2) {
-		zeroBytes(pw)
-		zeroBytes(pw2)
-		return nil, fmt.Errorf("passwords do not match")
-	}
-	zeroBytes(pw2)
 	return pw, nil
+}
+
+// confirmTypedPassword asks for pw a second time.
+func confirmTypedPassword(pw []byte) error {
+	pw2, err := readTypedPassword("Confirm password: ")
+	if err != nil {
+		return err
+	}
+	defer zeroBytes(pw2)
+	if string(pw) != string(pw2) {
+		return fmt.Errorf("passwords do not match")
+	}
+	return nil
+}
+
+// readTypedPassword reads one typed line without echo. A variable for tests.
+var readTypedPassword = func(prompt string) ([]byte, error) {
+	fmt.Print(prompt)
+	pw, err := term.ReadPassword(int(syscall.Stdin))
+	fmt.Println()
+	return pw, err
 }
 
 // zeroBytes overwrites a byte slice with zeros to clear sensitive data from memory.
@@ -1023,18 +1065,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 
 	// If --secure is active but config file is plaintext, encrypt it now (migration).
 	if encKey != nil {
-		cfgPath := resolveConfigPath()
-		if !isConfigEncrypted(cfgPath) {
-			pw, _ := getSecurePassword(false)
-			if pw != nil {
-				if err := config.SaveSecure(cfg, cfgPath, pw); err != nil {
-					fmt.Printf("[warn] could not encrypt config: %v\n", err)
-				} else {
-					fmt.Println("[secure] Config file encrypted.")
-				}
-				zeroBytes(pw)
-			}
-		}
+		sealPlainConfigAtStart(cfg, resolveConfigPath())
 		// Migrate plaintext session files to encrypted
 		trackingFull := cfg.Session.SecureTracking == "full"
 		if err := secfile.MigratePlaintextToEncrypted(expandHome(cfg.DataDir), encKey, trackingFull); err != nil {
@@ -2339,6 +2370,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	cmdLib, err := newCmdLibrary(filepath.Join(expandHome(cfg.DataDir), "commands.json"))
 	if err != nil {
 		return fmt.Errorf("open command library: %w", err)
+	}
+	// The stores opened with this key: keep the check value that proves it at
+	// a later start over a plain config.
+	if encKey != nil {
+		if err := recordDataKeyCheck(expandHome(cfg.DataDir), encKey); err != nil {
+			fmt.Printf("[warn] data key check value: %v\n", err)
+		}
 	}
 
 	// Create alert store
@@ -12480,7 +12518,7 @@ You only need to run this once per machine.`,
 func runLink(_ *cobra.Command, _ []string) error {
 	cfg, err := loadConfig()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return fmt.Errorf("load config (nothing was written): %w", err)
 	}
 
 	// Check if Signal is already linked by looking for existing account data
@@ -13131,7 +13169,7 @@ func newConfigInitCmd() *cobra.Command {
 func runConfigInit(_ *cobra.Command, _ []string) error {
 	cfg, err := loadConfigSecure()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return fmt.Errorf("load config (nothing was written): %w", err)
 	}
 
 	reader := bufio.NewReader(os.Stdin)
@@ -16326,7 +16364,7 @@ func setupLoadOrInit() (*config.Config, error) {
 	path := resolveConfigPath()
 	cfg, err := loadConfigSecure()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return nil, fmt.Errorf("load config (nothing was written): %w", err)
 	}
 	if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
 		if saveErr := config.Save(cfg, path); saveErr != nil {

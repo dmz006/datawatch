@@ -46,6 +46,10 @@ const adoptMarker = HeartbeatDir + "/.adopt-plain"
 // ErrStoreKey wraps every reason the delivery key cannot be used.
 var ErrStoreKey = errors.New("delivery store key")
 
+// ErrStorePassword is the ErrStoreKey reason that the password does not open a
+// sound key file.
+var ErrStorePassword = errors.New("wrong password for the delivery store key")
+
 const (
 	keyFileVersion = 1
 	keyKDF         = "argon2id"
@@ -127,7 +131,7 @@ func OpenStoreKey(dataDir string, password []byte, params KeyParams) (*StoreKey,
 		}
 		key := deriveStoreKey(password, kf.Salt, kf.KeyParams)
 		if got, err := secfile.Decrypt([]byte(kf.Test), key); err != nil || string(got) != keyTestValue {
-			return refuse("the password does not open %s (wrong password?)", path)
+			return nil, &passwordError{path: path}
 		}
 		return &StoreKey{path: path, marker: marker, key: key}, nil
 	}
@@ -161,6 +165,15 @@ func OpenStoreKey(dataDir string, password []byte, params KeyParams) (*StoreKey,
 	}
 	return &StoreKey{path: path, marker: marker, key: key, pending: pending}, nil
 }
+
+// passwordError is both ErrStoreKey and ErrStorePassword.
+type passwordError struct{ path string }
+
+func (e *passwordError) Error() string {
+	return fmt.Sprintf("%v: the password does not open %s (wrong password?)", ErrStoreKey, e.path)
+}
+
+func (e *passwordError) Unwrap() []error { return []error{ErrStoreKey, ErrStorePassword} }
 
 func deriveStoreKey(password, salt []byte, p KeyParams) []byte {
 	return argon2.IDKey(password, salt, p.Time, p.MemoryKiB, p.Threads, 32)

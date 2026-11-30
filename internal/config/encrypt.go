@@ -6,8 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -119,26 +117,6 @@ func ExtractSalt(data []byte) ([]byte, error) {
 	}
 	salt := make([]byte, saltLen)
 	copy(salt, combined[:saltLen])
-	return salt, nil
-}
-
-// LoadOrGenerateSalt reads a 16-byte salt from dataDir/enc.salt (legacy support).
-// New installations use ExtractSalt from the encrypted config instead.
-func LoadOrGenerateSalt(dataDir string) ([]byte, error) {
-	saltPath := filepath.Join(dataDir, "enc.salt")
-	if data, err := os.ReadFile(saltPath); err == nil && len(data) == saltLen {
-		return data, nil
-	}
-	salt := make([]byte, saltLen)
-	if _, err := rand.Read(salt); err != nil {
-		return nil, fmt.Errorf("generate salt: %w", err)
-	}
-	if err := os.MkdirAll(dataDir, 0700); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(saltPath, salt, 0600); err != nil {
-		return nil, fmt.Errorf("write salt: %w", err)
-	}
 	return salt, nil
 }
 

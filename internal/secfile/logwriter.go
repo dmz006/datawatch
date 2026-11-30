@@ -205,34 +205,53 @@ func NewEncryptedLogReader(path string, key []byte) (*EncryptedLogReader, error)
 func (r *EncryptedLogReader) ReadAll() ([]byte, error) {
 	var result []byte
 	for {
-		var lenBuf [4]byte
-		if _, err := io.ReadFull(r.f, lenBuf[:]); err != nil {
-			if err == io.EOF || err == io.ErrUnexpectedEOF {
-				break
-			}
-			return nil, err
+		pt, err := r.ReadBlock()
+		if err == io.EOF || err == errTornLength {
+			break
 		}
-		blockLen := binary.LittleEndian.Uint32(lenBuf[:])
-		if blockLen > 10*1024*1024 { // 10MB sanity check
-			return nil, fmt.Errorf("secfile: block too large (%d bytes)", blockLen)
-		}
-		block := make([]byte, blockLen)
-		if _, err := io.ReadFull(r.f, block); err != nil {
-			return nil, fmt.Errorf("secfile: read block: %w", err)
-		}
-		ns := r.aead.NonceSize()
-		if len(block) < ns+1 {
-			return nil, fmt.Errorf("secfile: block too short")
-		}
-		nonce := block[:ns]
-		ct := block[ns:]
-		pt, err := r.aead.Open(nil, nonce, ct, nil)
 		if err != nil {
-			return nil, fmt.Errorf("secfile: decrypt block: %w", err)
+			return nil, err
 		}
 		result = append(result, pt...)
 	}
 	return result, nil
+}
+
+// errTornLength is a log that ends inside a block's length.
+var errTornLength = fmt.Errorf("secfile: log ends inside a block length: %w", io.ErrUnexpectedEOF)
+
+// ReadBlock decrypts the next block. io.EOF means there is none; an error that
+// is io.ErrUnexpectedEOF, that the log ends inside one.
+func (r *EncryptedLogReader) ReadBlock() ([]byte, error) {
+	var lenBuf [4]byte
+	if _, err := io.ReadFull(r.f, lenBuf[:]); err != nil {
+		if err == io.ErrUnexpectedEOF {
+			return nil, errTornLength
+		}
+		return nil, err
+	}
+	blockLen := binary.LittleEndian.Uint32(lenBuf[:])
+	if blockLen > 10*1024*1024 { // 10MB sanity check
+		return nil, fmt.Errorf("secfile: block too large (%d bytes)", blockLen)
+	}
+	block := make([]byte, blockLen)
+	if _, err := io.ReadFull(r.f, block); err != nil {
+		if err == io.EOF {
+			err = io.ErrUnexpectedEOF
+		}
+		return nil, fmt.Errorf("secfile: read block: %w", err)
+	}
+	ns := r.aead.NonceSize()
+	if len(block) < ns+1 {
+		return nil, fmt.Errorf("secfile: block too short")
+	}
+	nonce := block[:ns]
+	ct := block[ns:]
+	pt, err := r.aead.Open(nil, nonce, ct, nil)
+	if err != nil {
+		return nil, fmt.Errorf("secfile: decrypt block: %w", err)
+	}
+	return pt, nil
 }
 
 // Close closes the underlying file.
