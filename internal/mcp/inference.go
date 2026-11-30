@@ -42,6 +42,7 @@ func (s *Server) toolLLMAdd() mcpsdk.Tool {
 		mcpsdk.WithString("fallthrough_target", mcpsdk.Description("true/false — allow autonomous workers to fall through to this LLM when their requested pool is full (needs autonomous.capacity_fallthrough on; default false; omit on update to keep the stored value)")),
 		llmBudgetOption(),
 		llmRolesOption(),
+		llmUsesOption(),
 		// Session-backend fields
 		mcpsdk.WithString("binary", mcpsdk.Description("path to CLI binary (session-backend kinds)")),
 		mcpsdk.WithString("console_cols", mcpsdk.Description("terminal width override")),
@@ -79,6 +80,7 @@ func (s *Server) toolLLMUpdate() mcpsdk.Tool {
 		mcpsdk.WithString("fallthrough_target", mcpsdk.Description("true/false — allow autonomous workers to fall through to this LLM when their requested pool is full (needs autonomous.capacity_fallthrough on; default false; omit on update to keep the stored value)")),
 		llmBudgetOption(),
 		llmRolesOption(),
+		llmUsesOption(),
 		// Session-backend fields
 		mcpsdk.WithString("binary", mcpsdk.Description("path to CLI binary (session-backend kinds)")),
 		mcpsdk.WithString("console_cols", mcpsdk.Description("terminal width override")),
@@ -141,6 +143,9 @@ func (s *Server) handleLLMAddMCP(_ context.Context, req mcpsdk.CallToolRequest) 
 	if err := attachRoles(body, req); err != nil {
 		return toolError("llm_add", err), nil
 	}
+	if err := attachUses(body, req); err != nil {
+		return toolError("llm_add", err), nil
+	}
 	out, err := s.proxyJSON("POST", "/api/llms", body)
 	if err != nil {
 		return nil, err
@@ -157,6 +162,9 @@ func (s *Server) handleLLMUpdateMCP(_ context.Context, req mcpsdk.CallToolReques
 		return toolError("llm_update", err), nil
 	}
 	if err := attachRoles(body, req); err != nil {
+		return toolError("llm_update", err), nil
+	}
+	if err := attachUses(body, req); err != nil {
 		return toolError("llm_update", err), nil
 	}
 	out, err := s.proxyJSON("PUT", "/api/llms/"+mustString(req, "name"), body)

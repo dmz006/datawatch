@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -284,6 +285,11 @@ type LLM struct {
 	// is full, the daemon may admit the worker on this entry instead. Default
 	// false, so no entry is a target until the operator marks it.
 	FallthroughTarget bool `yaml:"fallthrough_target,omitempty" json:"fallthrough_target,omitempty"`
+
+	// Uses lists the automated work this entry may be picked for: plan, task,
+	// check, helper. Empty means the default for its kind (see DefaultUses). An
+	// operator's own session start is not limited by it.
+	Uses []string `yaml:"uses,omitempty" json:"uses,omitempty"`
 }
 
 // EffectiveVerificationMode returns the entry's verification mode, with an
@@ -451,6 +457,11 @@ func (l *LLM) Validate() error {
 		return fmt.Errorf("llm: %w", err)
 	}
 	l.Roles = roles
+	uses, err := normalizeUses(l.Uses)
+	if err != nil {
+		return fmt.Errorf("llm: %w", err)
+	}
+	l.Uses = uses
 	// BillingGroup: trim on save, then check shape. Empty stays valid and
 	// means "no group".
 	l.BillingGroup = strings.TrimSpace(l.BillingGroup)
@@ -581,6 +592,35 @@ func (r *Registry) MigrateAutoTags() int {
 	return touched
 }
 
+// clone returns a copy of l that shares nothing with it. Callers edit what the
+// registry hands them (a JSON decode writes into the lists and values it finds),
+// and an edit that is refused must leave the stored entry as it was.
+func (l *LLM) clone() *LLM {
+	cp := *l
+	cp.ComputeNodes = slices.Clone(l.ComputeNodes)
+	cp.Roles = slices.Clone(l.Roles)
+	cp.Tags = slices.Clone(l.Tags)
+	cp.AutoTags = slices.Clone(l.AutoTags)
+	cp.FallbackChain = slices.Clone(l.FallbackChain)
+	cp.Uses = slices.Clone(l.Uses)
+	cp.Models = slices.Clone(l.Models)
+	for i := range cp.Models {
+		m := &cp.Models[i]
+		for _, rate := range []**float64{&m.InPerK, &m.OutPerK, &m.CacheReadPerK, &m.CacheWritePerK} {
+			if *rate != nil {
+				v := **rate
+				*rate = &v
+			}
+		}
+	}
+	if l.Budget != nil {
+		b := *l.Budget
+		b.PeerWindow = slices.Clone(l.Budget.PeerWindow)
+		cp.Budget = &b
+	}
+	return &cp
+}
+
 // secretRefPattern matches a whole-string "${secret:name}" reference.
 var secretRefPattern = regexp.MustCompile(`^\$\{secret:[a-zA-Z0-9_.\-]+\}$`)
 
@@ -632,8 +672,7 @@ func (r *Registry) List() []*LLM {
 		if l.Tombstoned {
 			continue
 		}
-		cp := *l
-		out = append(out, &cp)
+		out = append(out, l.clone())
 	}
 	sortLLMs(out)
 	return out
@@ -661,8 +700,7 @@ func (r *Registry) Get(name string) (*LLM, error) {
 	if !ok || l.Tombstoned {
 		return nil, ErrNotFound
 	}
-	cp := *l
-	return &cp, nil
+	return l.clone(), nil
 }
 
 // Exists reports whether name is tracked in the registry, including

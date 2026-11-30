@@ -476,6 +476,9 @@ type Session struct {
 	// ledger. TaskID (above) is the owning task.
 	AutomatonID string `json:"automaton_id,omitempty"`
 	SpendRole   string `json:"spend_role,omitempty"`
+	// ModelUse is the automated work (plan, task, check) the daemon started this
+	// session for. Empty for an operator's own session.
+	ModelUse string `json:"model_use,omitempty"`
 	// SpendProject is the project a supervisor session belongs to.
 	SpendProject string `json:"spend_project,omitempty"`
 	TaskID       string `json:"task_id,omitempty"`

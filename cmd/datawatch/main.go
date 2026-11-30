@@ -2035,60 +2035,23 @@ func runStart(cmd *cobra.Command, _ []string) error {
 
 	// Fallback chain: when a session hits rate limit, start a fallback session with
 	// the next profile in the chain if configured.
+	// The fallback holds an automated session to the allowed uses. The registry
+	// and the alert store are built later, so both are read when it fires.
+	var fallbackRegistry atomic.Pointer[inference.Registry]
+	var fallbackAlerts atomic.Pointer[alertspkg.Store]
+	fallbackAlert := func(sessionID, title, body string) {
+		if st := fallbackAlerts.Load(); st != nil {
+			st.Add(alertspkg.LevelWarn, title, body, sessionID)
+		}
+	}
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
-		mgr.SetOnRateLimitFallback(func(sess *session.Session) {
-			// Find which profile to use next
-			chain := claudeFallbackChain
-			currentProfile := sess.Profile
-			nextIdx := 0
-			if currentProfile != "" {
-				for i, p := range chain {
-					if p == currentProfile {
-						nextIdx = i + 1
-						break
-					}
-				}
-			}
-			if nextIdx >= len(chain) {
-				fmt.Printf("[fallback] no more profiles in chain for session %s (exhausted %d profiles)\n", sess.ID, len(chain))
-				return
-			}
-			profileName := chain[nextIdx]
-			profile, ok := cfg.Profiles[profileName]
-			if !ok {
-				fmt.Printf("[fallback] profile %q not found in config\n", profileName)
-				return
-			}
-			fmt.Printf("[fallback] rate limit on %s, falling back to profile %q (backend: %s)\n", sess.ID, profileName, profile.Backend)
-			// Start a new session with the fallback profile
-			opts := &session.StartOptions{
-				Backend: profile.Backend,
-				Name:    sess.Name,
-				Env:     profile.Env,
-				OneShot: sess.OneShot, // inherit one-shot mode from the original session
-				// Inherit the write scope too, so the fallback session's
-				// automatic commit stays staged to the same directories
-				// (auto-commit leak fix) instead of widening to `git add -A`.
-				WriteScope: sess.WriteScope,
-				// Retry/resume start keeps the original session's owner.
-				PRDID:       sess.PRDID,
-				TaskID:      sess.TaskID,
-				StoryID:     sess.StoryID,
-				AutomatonID: sess.AutomatonID,
-				SpendRole:   sess.SpendRole,
-			}
-			// A worker keeps the worker class and re-enters the queue at the head.
-			opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
-			newSess, err := mgr.Start(context.Background(), sess.Task, "", sess.ProjectDir, opts)
-			if err != nil {
-				fmt.Printf("[fallback] failed to start fallback session: %v\n", err)
-				return
-			}
-			newSess.FallbackOf = sess.FullID
-			newSess.Profile = profileName
-			_ = mgr.SaveSession(newSess)
-			fmt.Printf("[fallback] started fallback session %s (profile: %s, backend: %s)\n", newSess.ID, profileName, profile.Backend)
-		})
+		mgr.SetOnRateLimitFallback(rateLimitFallback(cfg, claudeFallbackChain,
+			fallbackRegistry.Load, fallbackAlert, fallbackSessions{
+				start: func(task, projectDir string, opts *session.StartOptions) (*session.Session, error) {
+					return mgr.Start(context.Background(), task, "", projectDir, opts)
+				},
+				save: mgr.SaveSession,
+			}))
 	}
 
 	// Handle SIGINT / SIGTERM gracefully
@@ -2348,6 +2311,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}
 	// BL226 — register global so any package can call alerts.EmitSystem
 	alertspkg.SetGlobal(alertStore)
+	fallbackAlerts.Store(alertStore)
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
@@ -4028,6 +3992,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					disp.SetServerStore(st)
 				}
 				httpServer.SetInference(llmReg, disp)
+				fallbackRegistry.Store(llmReg)
 				inferenceDispatcher = disp
 				// Classify runtime: the classifier.* config keys feed the client
 				// built for each verification; the status view shares its prober.
@@ -5264,6 +5229,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 			return ans.Answer, nil
 		}
+		// Allowed uses: every model pick for automated work reads this.
+		modelRegistry := func() *inference.Registry { return autonomousInferenceReg }
+		decomposeFn = gatePlannerUse(modelRegistry, func() string { return liveAutonomousConfig().PlanningBackend }, decomposeFn)
 		// v4.0.1 — SpawnFn: POST /api/sessions/start loopback. Each
 		// autonomous Task becomes a real session.Manager session, so
 		// the existing F10 / session.Session / pipeline.Executor path
@@ -5471,6 +5439,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// The manager admitted this task before spawning: the daemon's own
 			// marker tells the handler, which ignores the body's one_shot.
 			httpReq.Header.Set(server.InternalLaunchHeader, server.InternalLaunchValue(capacity.ClassWorker))
+			// Session start checks the entry it resolves to allows task work.
+			httpReq.Header.Set(server.InternalModelUseHeader, string(inference.UseTask))
 			if cfg.Server.Token != "" {
 				httpReq.Header.Set("Authorization", "Bearer "+cfg.Server.Token)
 			}
@@ -6695,6 +6665,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					return verifierCapacityTryAdmit(ctx, backend, model, task.ID, prd.ID, task.SessionID)
 				}
 			}
+			// A pool or policy candidate that may not check work takes no slot.
+			verifierTryAdmit = gateTryAdmit(modelRegistry, inference.UseCheck, verifierTryAdmit)
 			// BL-stale-config tests (live_autonomous_config_test.go) pin
 			// this exact projection: pool / global backend / global model
 			// always come from the live snapshot, never a captured value.
@@ -6734,6 +6706,15 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				} else {
 					verifyModel = m
 				}
+			}
+			// The picked verifier must be allowed to check work. Checked before
+			// any capacity wait.
+			if refused := verifierUseRefusal(modelRegistry, vbackend); refused != nil {
+				if vsel.Release != nil {
+					vsel.Release()
+				}
+				vsel.stamp(refused)
+				return *refused, nil
 			}
 			release := vsel.Release
 			// vnode is the compute node the verifier's lease holds ("" for a
@@ -6839,6 +6820,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							withSessionProfile(autonomousMgrRef, launchTagsForVerify(prd.ID, task.StoryID), "verifier", prd, task))
 					},
 					func(backend string) (string, bool) {
+						if inference.CheckUse(modelRegistry(), backend, inference.UseCheck) != nil {
+							return "", false
+						}
 						if resolveAskBackend == nil {
 							return "", true
 						}
@@ -6975,6 +6959,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				req.GuardrailModel = ""
 			}
 			gkind, gmodel, _ := resolveAskBackend(gbackend)
+			if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, gbackend); refused != nil {
+				return *refused, nil
+			}
 
 			// Capacity admission: the guardrail judge acquires the backend+node
 			// pools as soon as backend and model are decided — before it
@@ -7087,6 +7074,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							parsed.Category = judgedGuardrailCategory(parsed.Category)
 							parsed.VerdictAt = time.Now()
 							return judgeVerdictWithSession(parsed, judgeID, outputFile), nil
+						}
+						// No project directory: the judge would move to Ollama.
+						if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, string(inference.KindOllama)); refused != nil {
+							return *refused, nil
 						}
 						gkind = "ollama"
 					}
@@ -7319,6 +7310,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// judge entry whose verification_mode is classify.
 			amgr.SetGuardrailClassify(verificationModeLookup(autonomousInferenceReg),
 				func(ctx context.Context, backend, model, prompt string) autonomouspkg.VerificationResult {
+					if refused := verifierUseRefusal(modelRegistry, backend); refused != nil {
+						return *refused
+					}
 					return runClassifyVerification(ctx, "", backend, model, prompt,
 						autonomouspkg.RecordScoresEnabled(cfg.Autonomous.VerificationRecordScores))
 				})
@@ -8350,7 +8344,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// wait until the server is accepting connections before spawning
 			// executor sessions (prevents "connection refused" on daemon restart).
 			aAPI.SetServerReadyCh(httpServer.ReadyCh())
-			aAPI.SetExecutors(autonomousSpawn, autonomousVerify)
+			aAPI.SetExecutors(gateSpawnUse(modelRegistry, func() string { return cfg.Session.LLMBackend }, autonomousSpawn), autonomousVerify)
 			// B165 — boot-resume gate: alert the operator when a PRD is
 			// parked (stale work or removed project dir) instead of resumed.
 			amgr.SetAlertFn(func(title, body string) {
@@ -8483,6 +8477,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				backend := liveAutonomousConfig().PlanningBackend
 				if backend == "" {
 					backend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), backend, inference.UseCheck); err != nil {
+					return "", err
 				}
 				body, _ := json.Marshal(map[string]any{"question": prompt, "backend": backend})
 				httpReq, err := http.NewRequest(http.MethodPost,
@@ -8914,6 +8911,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				gbackend := ocfg.GuardrailBackend
 				if !askCompatible(gbackend) {
 					gbackend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), gbackend, inference.UseCheck); err != nil {
+					return orchestratorpkg.Verdict{
+						Outcome: "block", Severity: "high",
+						Summary: "guardrail " + req.Guardrail + " could not run: " + err.Error(),
+					}, nil
 				}
 				askBody := map[string]any{
 					"question": prompt,
@@ -20015,6 +20018,7 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 		StoryID:     sess.StoryID,
 		AutomatonID: sess.AutomatonID,
 		SpendRole:   sess.SpendRole,
+		ModelUse:    sess.ModelUse,
 	}
 	// A worker keeps the worker class and re-enters the queue at the head.
 	opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)

@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - The weekly update's image list now works out versions that come from a Dockerfile's own build settings, so those images are checked too. This project's own base images are still not looked up.
+- Allowed uses: a model entry update that is refused now leaves the entry unchanged, and an automated session that hits a rate limit is no longer moved to a backend that does not allow its work (you get an alert on the session instead).
 
 ## v9.187.60 — Usage estimates reset with your week
 
