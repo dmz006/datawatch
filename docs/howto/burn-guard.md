@@ -269,10 +269,28 @@ average falls below the target by more than `margin_points`; a quiet last few ho
 release nothing by themselves. Without token data the average is taken up to the
 newest reading.
 
-The auto lane cap takes its lanes from this same week average (see
-[usage-calculator.md](usage-calculator.md#automatic-lane-count)), so the cap and the ladder
-agree while the guard runs. With the guard off there is no ladder figure, and the cap reads
-the usage advice's job limit instead. When a value is
+The auto lane cap (see
+[usage-calculator.md](usage-calculator.md#automatic-lane-count)) takes the first entry's
+points used (`job_limit.used_points`) and this week average from the guard's last tick. It
+does so only while the guard is on and that tick belongs to the current week. Otherwise
+(the guard off, before its first tick, after a weekly reset until the next tick, or an
+unknown burn) it reads the usage advice's job limit.
+
+The cap and the ladder read the same two figures but do not apply the same test:
+
+- The ladder compares its projection with its target, the ceiling (set by the entry's own
+  period target, if it has one) less `usage.calculator.safety_points`, and climbs or steps
+  back only beyond `margin_points`; its gap check, below, can also hold it back.
+- The cap picks a lane count for the usage policy: `use-all` fits it under the ceiling,
+  `pace` under the ceiling less `safety_points`, and `finish-early` always allows the
+  maximum. So the ladder can be over while the cap leaves every lane.
+- The cap splits the burn above the idle baseline over the lanes stamped on the newest
+  reading (`max_lanes` with no stamp). With a stamp of 0 lanes, the lane count sees only
+  the points used and the idle baseline, so it can allow more while the ladder is over.
+  With a burn under the idle baseline, or more lanes than the stamp that would not fit,
+  it can lower the cap while the ladder is under.
+
+When a value is
 not known, the burn guard's JSON leaves it out (`job_limit.unknown`,
 `burn_unknown`, `needs`, and `no_projection` on a decision) and the Prometheus
 gauges read `NaN`.

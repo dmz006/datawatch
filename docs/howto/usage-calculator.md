@@ -138,8 +138,8 @@ then, priced with the burn guard's cache prices and calibration (see
 - the CLI, the chat reply, the web app and the dashboard say the figure is
   estimated, and the web app leaves the reading form's percentage empty so the
   estimate cannot be saved as a reading;
-- with auto lanes on, the lane decision follows the week average of the tokens
-  since the reset, not the estimated recent burn.
+- with auto lanes on, the lane decision follows the points used and the week average
+  of the tokens since the reset, not the estimated recent burn.
 
 ### What a burn is based on
 
@@ -158,12 +158,17 @@ or `unknown`). When nothing measures a burn (a 0% reading with no token data, or
 a reading at the reset itself) it reads **unknown** (`advice.burn_unknown`), with
 no verdict; the lane table then assumes only the idle baseline.
 
-These burns, projections and lane suggestions are **estimates**. Only
+These burns, projections and lane suggestions are **estimates**. Of the advice's
+figures, only
 `advice.job_limit` (with `advice.advice.job_limit_lanes`) can restrict jobs,
 through the auto lane cap: it is the **week average**, the points used since the
 reset divided by the time up to the moment it is measured, treated as **at least 3 hours**.
-While the burn guard runs, the auto lane cap takes this figure from the ladder; with the
-guard off it reads the advice's own job limit. The
+While the burn guard is on and its last tick belongs to the current week, the auto lane
+cap takes the points used and this average from the guard. Otherwise it reads the advice's
+own job limit, which measures a reading above 0% only up to the time of that reading: the
+tokens count only after a reset with no new reading, or with a 0% reading. See
+[which figure can restrict jobs](burn-guard.md#which-figure-can-restrict-jobs) for how the
+cap and the ladder can differ. The
 web app, the CLI and the chat reply say so beside the estimates. With an unknown
 burn, `job_limit` leaves its two figures out. The other advice numbers stay in the
 JSON as before: read `burn_unknown` or `needs` before using them.
@@ -490,7 +495,8 @@ exactly where you have it.
 
 **The rule, in plain words.** Every hour the daemon works out three numbers:
 the lanes the active policy advises **at the week average** since the reset (at
-least 3 hours; `advice.advice.job_limit_lanes`, not `lanes_suggested`), the open Automata whose capacity priority
+least 3 hours; not `lanes_suggested`. They come from the burn guard's points used and week
+average while the guard is on and current, else they are `advice.advice.job_limit_lanes`), the open Automata whose capacity priority
 is at or above the special-priority setting (one lane each), and your maximum.
 The target is the first two added together, brought down to your maximum if it
 runs over, and up to one lane if it runs under. When the target differs from
