@@ -309,6 +309,7 @@ stays rate limited.
 **Not limited:** a session you start yourself, your own `ask`, and Council runs.
 Reading images has its own `vision.*` settings, not a registry entry, so no
 list applies to it.
+Schedules, pipelines and starts an agent makes are not covered yet.
 
 **Defaults that now need a choice.** With nothing configured, the planner, the
 verifier and the guardrail judge fall back to `ollama`, which may only do
