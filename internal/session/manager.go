@@ -527,6 +527,8 @@ type Manager struct {
 	// may take (the operator allowance); overSessionCap is told when one does.
 	operatorSlots  int
 	overSessionCap func(class string, overBy int)
+	// useCheck refuses a start whose model entry does not allow its use.
+	useCheck StartUseCheck
 	// schedFireMu makes concurrent FireDueSessions callers take turns.
 	schedFireMu sync.Mutex
 	// schedAlertHook and schedRearmPolicy are guarded by mu.
@@ -2408,6 +2410,14 @@ type StartOptions struct {
 	SpendRole   string
 	// ModelUse — see Session.ModelUse.
 	ModelUse string
+
+	// RequireUse is the model use this start needs, set by the daemon's
+	// schedule, pipeline and agent start paths. Start refuses it when the
+	// model entry does not allow the use, and records it as ModelUse. A start
+	// that runs only a command needs none. UseRef is the entry the caller
+	// chose when Backend holds only its kind.
+	RequireUse string
+	UseRef     string
 	// SpendProject is the project the session belongs to; recorded for
 	// supervisor sessions so their ledger entries carry it.
 	SpendProject string
@@ -2525,6 +2535,10 @@ func (m *Manager) Start(ctx context.Context, task, groupID, projectDir string, o
 	var opt *StartOptions
 	if len(opts) > 0 {
 		opt = opts[0]
+	}
+	// Before admission: a refused start must not first wait for capacity.
+	if err := m.CheckRequiredUse(opt); err != nil {
+		return nil, err
 	}
 	// Every start path ends here, so admission lives here: a start nobody
 	// admitted upstream takes its lease before any work and gives it back if
@@ -3028,6 +3042,9 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		}
 		sess.SpendRole = opt.SpendRole
 		sess.ModelUse = opt.ModelUse
+		if opt.RequireUse != "" && m.runsModel(opt) {
+			sess.ModelUse = opt.RequireUse
+		}
 		if opt.SpendRole == spendledger.RoleSupervisor {
 			sess.SpendProject = opt.SpendProject
 		}

@@ -134,6 +134,10 @@ const (
 	// HeaderRequestSurface says that a request call came from the command line
 	// or chat ("cli", "chat"). It is a label only: it never changes who called.
 	HeaderRequestSurface = "X-Datawatch-Request-Surface"
+	// HeaderAgentStart marks a loopback session start the daemon makes for an
+	// agent (a session's own tool call or chat command), which carries the
+	// daemon's token. It only ever restricts a start, so it needs no secret.
+	HeaderAgentStart = "X-Datawatch-Agent-Start"
 
 	// council
 	CapCouncilList = "council:list"

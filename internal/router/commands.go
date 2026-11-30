@@ -460,7 +460,10 @@ const (
 
 // Command is a parsed Signal message.
 type Command struct {
-	Type      CommandType
+	Type CommandType
+	// ByAgent is set by the surface when the command is sent for a session; it
+	// is never read from the text. A session it starts needs the task use.
+	ByAgent   bool
 	SessionID string // short or full ID
 	Text      string // for new: and send:
 	// RestartForce is set on a restart command whose message carries the word

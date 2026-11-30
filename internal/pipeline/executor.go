@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"sync"
@@ -199,6 +200,12 @@ func (e *Executor) run(p *Pipeline) {
 			sessionID, err := e.starter.StartSession(t.Title, p.ProjectDir, e.backend)
 			if err != nil {
 				p.MarkFailed(t.ID, err.Error())
+				// A refusal that no retry can pass is the owner's to fix.
+				var final interface{ NoRetry() bool }
+				if errors.As(err, &final) && final.NoRetry() {
+					alerts.EmitSystem(alerts.LevelWarn, "Pipeline task not started",
+						fmt.Sprintf("task %s in pipeline %s (%s) was not started: %v", t.ID, p.ID, p.Name, err))
+				}
 				if e.onUpdate != nil {
 					e.onUpdate(p)
 				}

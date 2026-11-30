@@ -306,10 +306,36 @@ to a profile whose backend does not allow its work. You get a **Rate-limit
 fallback not started** alert on that session, with the refusal, and the session
 stays rate limited.
 
+**Schedules, pipelines and agent starts** need the `task` use:
+
+- A scheduled session start (`spawn` or `new_session`), whoever made the
+  schedule. A refused one starts nothing. The schedule stops as `failed` under
+  every re-arm mode, with the refusal as its last error and an alert. Re-create
+  it after you change the entry or the schedule.
+- A pipeline task start, whoever started the pipeline. The pipeline stops as
+  `failed` with the refusal as its error, you get a **Pipeline task not
+  started** alert, and the task is not retried. Pipeline tasks run on
+  `session.llm_backend`.
+- A session an agent starts with its session's own credential, or with a
+  supervisor credential: MCP
+  `start_session` through the session's channel, `POST /api/sessions/start`,
+  `new:` on `/api/command` or `/api/test/message`, and the web socket. The
+  refusal is the reply; nothing starts. A different use named on the request
+  does not replace `task`.
+
+A start that runs only a command needs no use: a command schedule (text sent to
+a live session), a `subprocess` schedule and any start on the `shell` backend.
+When a start names an entry of the kind it runs, that entry's list decides;
+otherwise both what it names and what it runs must allow `task`.
+
+datawatch knows an agent by its credential. A call that uses the daemon's own
+token, such as the `datawatch` command run inside a session, counts as yours.
+So does a call another server forwards. Restarting an existing session is not
+a start here, and neither is spawning a container worker (`agent_spawn`).
+
 **Not limited:** a session you start yourself, your own `ask`, and Council runs.
 Reading images has its own `vision.*` settings, not a registry entry, so no
 list applies to it.
-Schedules, pipelines and starts an agent makes are not covered yet.
 
 **Defaults that now need a choice.** With nothing configured, the planner, the
 verifier and the guardrail judge fall back to `ollama`, which may only do

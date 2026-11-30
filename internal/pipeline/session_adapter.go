@@ -38,12 +38,15 @@ func (a *ManagerAdapter) StartSession(task, projectDir, backend string) (string,
 	// BL309 — if the backend name is a named LLM from the inference registry
 	// (not a raw adapter kind), resolve it to its kind so the session manager
 	// can find the correct launch function via llm.Get.
+	chosen := backend
 	if a.resolver != nil {
 		if kind, ok := a.resolver.ResolveKind(backend); ok {
 			backend = kind
 		}
 	}
-	opts := &session.StartOptions{Backend: backend, OneShot: true}
+	// A pipeline task is automated work, whoever started the pipeline.
+	opts := &session.StartOptions{Backend: backend, OneShot: true,
+		RequireUse: session.UseTaskWork, UseRef: chosen}
 	sess, err := a.mgr.Start(context.Background(), task, "", projectDir, opts)
 	if err != nil {
 		return "", err

@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- Model allowed uses now also limit scheduled session starts, pipeline tasks and sessions an agent starts with its session's own credential: each needs an entry that allows `task`, so a schedule or pipeline on opencode or another kind that allows nothing now stops (schedule `failed`, pipeline `failed`, with the reason and an alert, no retry); to go on, add the use with `datawatch llm update <name> --uses task`, then create the schedule again or start the pipeline again. Command schedules, `subprocess` schedules and the `shell` backend still run, and your own starts are not limited; a call using the daemon's own token, a session restart, a container worker spawn and a start forwarded by another server are not covered.
 
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
 

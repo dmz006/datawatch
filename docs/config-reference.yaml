@@ -1301,7 +1301,8 @@ profiles:
 #   check, helper. Empty or absent = the default for its kind:
 #   claude-code, pi, pi-prompt -> plan, task, check; ollama -> helper;
 #   every other kind -> nothing. A refused pick stops with "model use
-#   refused: ...". Your own session starts are not limited. Set it with
+#   refused: ...". Scheduled, pipeline and agent session starts need task.
+#   Your own session starts are not limited. Set it with
 #   `datawatch llm update <name> --uses plan,task` (`--uses=` restores the
 #   default), MCP llm_update, comm `llm update <name> uses=plan,task`, PUT on
 #   the LLM entry, or Allowed uses in the web app LLM settings.

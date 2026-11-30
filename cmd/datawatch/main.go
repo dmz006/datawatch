@@ -2077,6 +2077,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// The fallback holds an automated session to the allowed uses. The registry
 	// and the alert store are built later, so both are read when it fires.
 	var fallbackRegistry atomic.Pointer[inference.Registry]
+	// Scheduled, pipeline and agent starts are held to the same lists. A
+	// schedule can come due while start-up is still loading them: it waits.
+	var modelListSettled atomic.Bool
+	mgr.SetUseCheck(startUseCheck(fallbackRegistry.Load, modelListSettled.Load))
 	var fallbackAlerts atomic.Pointer[alertspkg.Store]
 	fallbackAlert := func(sessionID, title, body string) {
 		if st := fallbackAlerts.Load(); st != nil {
@@ -10180,6 +10184,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// the sessions found dead at start, and later ones for silent sessions.
 	reportSessionNotices(mgr)
 
+	// Start-up is done with the model list: loaded, or this daemon has none.
+	modelListSettled.Store(true)
+
 	// Start the scheduler goroutine (fires timed commands and on-input-prompt commands)
 	go runScheduler(ctx, schedStore, mgr)
 
@@ -15888,7 +15895,9 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 
 	// v7.0.0: claude binary path moved from SessionConfig to LLM registry.
 	mcpClaudeBin := "claude"
+	var mcpReg *inference.Registry
 	if r, err2 := inference.NewRegistryFromFile(filepath.Join(expandHome(cfg.DataDir), "inference", "llms.json")); err2 == nil {
+		mcpReg = r
 		if cl, err3 := r.Get("claude-code"); err3 == nil && cl != nil && cl.Binary != "" {
 			mcpClaudeBin = cl.Binary
 		}
@@ -15902,6 +15911,7 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 	mgr.SetFlushInterval(cfg.Session.EffectiveStoreFlushInterval())
 	mgr.SetArchiveAfter(time.Duration(cfg.Session.EffectiveStoreArchiveAfterDays()) * 24 * time.Hour)
 	mgr.SetFieldCap(cfg.Session.EffectiveStoreFieldCapKB() << 10)
+	mgr.SetUseCheck(startUseCheck(func() *inference.Registry { return mcpReg }, func() bool { return true }))
 	defer wireStandaloneInputAudit(mgr, cfg)()
 
 	ctx, cancel := context.WithCancel(context.Background())

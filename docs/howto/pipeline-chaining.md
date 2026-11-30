@@ -49,7 +49,10 @@ edges (`after:` declares ordering). Optionally per-step:
 
 ## Setup
 
-No setup beyond a backend.
+Pipeline tasks run on `session.llm_backend`. That model entry's allowed uses
+must include `task` (see [Allowed uses](llm-registry.md#allowed-uses-what-automated-work-an-entry-may-do));
+the `shell` backend needs no use. A refused task fails the pipeline with the
+reason, raises a **Pipeline task not started** alert and is not retried.
 
 ## Two happy paths
 

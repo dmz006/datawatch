@@ -298,7 +298,7 @@ func newLLMAddCmd(update bool) *cobra.Command {
 	addLLMBudgetFlags(cmd)
 	cmd.Flags().StringArrayVar(&roles, "role", nil, "workload role this LLM serves (repeatable). On update, omitting --role keeps the stored roles; a single empty --role=\"\" clears them")
 	cmd.Flags().BoolVar(&fallthroughTarget, "fallthrough-target", false, "allow autonomous workers to fall through to this LLM when their requested pool is full (needs autonomous.capacity_fallthrough on; default false; omit on update to keep the stored value, --fallthrough-target=false clears it)")
-	cmd.Flags().StringVar(&usesCSV, "uses", "", "automated work this LLM may be picked for, comma-separated: plan, task, check, helper (default by kind: claude-code, pi, pi-prompt plan,task,check; ollama helper; others nothing). Omit on update to keep the stored list; --uses= restores the default")
+	cmd.Flags().StringVar(&usesCSV, "uses", "", "automated work this LLM may be picked for, comma-separated: plan, task, check, helper; scheduled, pipeline and agent session starts need task (default by kind: claude-code, pi, pi-prompt plan,task,check; ollama helper; others nothing). Omit on update to keep the stored list; --uses= restores the default")
 	cmd.Flags().IntVar(&maxInflight, "max-inflight", 0, "explicit inflight cap on this LLM (>= 0; 0 = use the plan_tier table or the kind default; > 0 wins over both)")
 	return cmd
 }

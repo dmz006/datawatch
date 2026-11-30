@@ -120,15 +120,15 @@ type StartFailure struct {
 }
 
 // IsStartWait reports whether a start error means "no capacity right now": a
-// full session cap, the global rate-limit cooldown, a draining daemon or a
-// capacity wait that timed out. It also matches the same text arriving from a
-// peer. None of these is a schedule failure.
+// full session cap, the global rate-limit cooldown, a draining or still
+// starting daemon or a capacity wait that timed out. It also matches the same
+// text arriving from a peer. None of these is a schedule failure.
 func IsStartWait(err error) bool {
 	if err == nil {
 		return false
 	}
 	if errors.Is(err, ErrMaxSessions) || errors.Is(err, ErrGlobalCooldown) ||
-		errors.Is(err, ErrDaemonDraining) || errors.Is(err, capacity.ErrWaitTimeout) {
+		errors.Is(err, ErrDaemonDraining) || errors.Is(err, ErrStartingUp) || errors.Is(err, capacity.ErrWaitTimeout) {
 		return true
 	}
 	msg := strings.ToLower(err.Error())
@@ -355,7 +355,13 @@ func scheduleAlertDue(o StartFailure) bool {
 // RecordScheduleStartFailure records a failed or refused start of a due
 // schedule under the configured policy and raises the alert when due.
 func (m *Manager) RecordScheduleStartFailure(sc *ScheduledCommand, cause error) StartFailure {
-	out, err := m.schedStore.RecordStartFailure(sc.ID, cause, time.Now(), m.scheduleRearmPolicy())
+	policy := m.scheduleRearmPolicy()
+	// A final refusal (a model use) stops the schedule under every re-arm mode.
+	var final interface{ NoRetry() bool }
+	if errors.As(cause, &final) && final.NoRetry() {
+		policy.Mode = RearmStayFailed
+	}
+	out, err := m.schedStore.RecordStartFailure(sc.ID, cause, time.Now(), policy)
 	if err != nil {
 		fmt.Printf("[schedule] record start failure for %s: %v\n", sc.ID, err)
 		return out
@@ -419,6 +425,9 @@ func (m *Manager) fireDueSession(ctx context.Context, sc *ScheduledCommand) {
 		// A schedule of the supervisor role launches in the supervisor
 		// class; any other schedule is an operator start.
 		AdmitClass: AdmitClassForLaunchRole(ds.LaunchRole),
+		// Nobody is at the keyboard: a start that runs a model needs an
+		// entry that may do task work.
+		RequireUse: UseTaskWork,
 	}
 	task := ds.Task
 	if ds.LaunchRole != "" {

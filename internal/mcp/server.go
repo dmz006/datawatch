@@ -2095,7 +2095,7 @@ func (s *Server) handleSessionTagList(_ context.Context, _ mcpsdk.CallToolReques
 
 func (s *Server) toolStartSession() mcpsdk.Tool {
 	return mcpsdk.NewTool("start_session",
-		mcpsdk.WithDescription("Start a new AI coding session for a task. Returns the session ID."),
+		mcpsdk.WithDescription("Start a new AI coding session for a task. Returns the session ID. Called with a session's own credential, the model entry must allow the task use (the shell backend needs none), or the start is refused."),
 		mcpsdk.WithString("task",
 			mcpsdk.Required(),
 			mcpsdk.Description("Task description to send to the AI"),
@@ -2416,7 +2416,7 @@ func (s *Server) toolScheduleAdd() mcpsdk.Tool {
 // Schedules a fresh ephemeral one-shot session independent of any running session.
 func (s *Server) toolScheduleSpawn() mcpsdk.Tool {
 	return mcpsdk.NewTool("schedule_spawn",
-		mcpsdk.WithDescription("Schedule a fresh ephemeral session to spawn at a time or on a cron, independent of any running session. The session runs the task to completion then terminates. Ideal for periodic background tasks (e.g. hourly email checks, nightly reports)."),
+		mcpsdk.WithDescription("Schedule a fresh ephemeral session to spawn at a time or on a cron, independent of any running session. The session runs the task to completion then terminates. Ideal for periodic background tasks (e.g. hourly email checks, nightly reports). When it fires, the model entry must allow the task use (the shell backend needs none); a refused schedule stops as failed with an alert."),
 		mcpsdk.WithString("task",
 			mcpsdk.Required(),
 			mcpsdk.Description("Task prompt for the spawned session"),
@@ -2679,6 +2679,8 @@ func (s *Server) handleStartSession(ctx context.Context, req mcpsdk.CallToolRequ
 	callerID := req.GetString("caller_session_id", "")
 	killChildren := req.GetBool("kill_children", false)
 	killChildrenRecursive := req.GetBool("kill_children_recursive", false)
+	// A call made with a session's own credential is an agent's start.
+	_, byAgent := s.scopedCallerSessionID(ctx)
 	git := req.GetBool("git", false)
 	launchRole := strings.TrimSpace(req.GetString("launch_role", ""))
 	profileName := strings.TrimSpace(req.GetString("worker_profile_name", ""))
@@ -2755,6 +2757,9 @@ func (s *Server) handleStartSession(ctx context.Context, req mcpsdk.CallToolRequ
 			fmt.Sprintf("http://127.0.0.1:%d/api/sessions/start", s.webPort),
 			bytes.NewReader(bodyJSON))
 		sreq.Header.Set("Content-Type", "application/json")
+		if byAgent {
+			sreq.Header.Set(federation.HeaderAgentStart, "1")
+		}
 		resp, err := s.webDo(sreq)
 		if err != nil {
 			return toolError("start_session", err), nil
@@ -2796,6 +2801,9 @@ func (s *Server) handleStartSession(ctx context.Context, req mcpsdk.CallToolRequ
 		Name:           sessName,
 		Model:          model,
 		Effort:         effort,
+	}
+	if byAgent {
+		opts.RequireUse = session.UseTaskWork
 	}
 	sess, err := s.manager.Start(startCtx, task, "mcp", projectDir, opts)
 	if err != nil {
@@ -3734,7 +3742,7 @@ func (s *Server) handleScheduleSpawn(_ context.Context, req mcpsdk.CallToolReque
 
 func (s *Server) toolPipelineStart() mcpsdk.Tool {
 	return mcpsdk.NewTool("pipeline_start",
-		mcpsdk.WithDescription("Start a pipeline of chained tasks. Tasks run in dependency order with parallelism."),
+		mcpsdk.WithDescription("Start a pipeline of chained tasks. Tasks run in dependency order with parallelism. The model entry of session.llm_backend must allow the task use (the shell backend needs none), or the pipeline fails with the reason."),
 		mcpsdk.WithString("spec",
 			mcpsdk.Required(),
 			mcpsdk.Description("Pipeline spec: 'task1 -> task2 -> task3'"),
