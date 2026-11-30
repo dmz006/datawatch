@@ -120,8 +120,12 @@ class CodeQLTest(unittest.TestCase):
 FAKE_GOSEC = """#!/usr/bin/env python3
 import json, os, sys
 out = [a[len("-out="):] for a in sys.argv if a.startswith("-out=")][0]
-count = int(open("LOAD").read()) if os.path.exists("LOAD") else 0
-errors = {"example/pkg": [{"Err": "load"}] * count} if count else {}
+if os.path.exists("LOADTEXTS"):
+    texts = [line for line in open("LOADTEXTS").read().splitlines() if line]
+else:
+    count = int(open("LOAD").read()) if os.path.exists("LOAD") else 0
+    texts = ["load"] * count
+errors = {"example/pkg": [{"Err": text} for text in texts]} if texts else {}
 with open(out, "w") as fh:
     json.dump({"Stats": {"files": 3}, "Issues": [], "Golang errors": errors}, fh)
 """
@@ -186,6 +190,40 @@ class GosecLoadErrorTest(unittest.TestCase):
     def test_more_than_base_fails_even_with_findings_present(self):
         new, notes = self.check(head_errors=2, base_errors=1)
         self.assertEqual([f["rule"] for f in new], ["load-error"], notes)
+
+    def check_texts(self, head_texts, base_texts):
+        change = GosecLoadErrorChange(tempfile.mkdtemp(dir=self.tmp), None, None)
+        for side, texts in (("head", head_texts), ("base", base_texts)):
+            with open(os.path.join(change.dirs[side], "LOADTEXTS"), "w") as fh:
+                fh.write("\n".join(texts) + "\n")
+        notes = []
+        with mock.patch.object(vc, "tool", return_value=self.fake):
+            new, _ = vc.check_gosec(change, notes)
+        return new, notes
+
+    def test_one_error_swapped_for_a_different_one_fails(self):
+        # Same count on both sides, but the change's error text is not among the base's.
+        # Today's count-only comparison passes this; the text comparison must not.
+        new, notes = self.check_texts(
+            ["pkg/a.go:10:2: missing struct field"],
+            ["pkg/b.go:10:2: expected declaration, found 'x'"])
+        self.assertEqual(len(new), 1, notes)
+        self.assertEqual(new[0]["rule"], "load-error")
+        self.assertIn("missing struct field", new[0]["message"])
+
+    def test_same_text_passes_when_the_snapshot_folder_differs(self):
+        # The head and base snapshots live in different folders, so a path in the error text
+        # must be normalised before comparing, or the same error would count as new.
+        change = GosecLoadErrorChange(tempfile.mkdtemp(dir=self.tmp), None, None)
+        head_text = os.path.join(change.dirs["head"], "pkg", "foo.go") + ":10:2: expected declaration"
+        for side, text in (("head", head_text),
+                           ("base", head_text.replace(change.dirs["head"], change.dirs["base"]))):
+            with open(os.path.join(change.dirs[side], "LOADTEXTS"), "w") as fh:
+                fh.write(text + "\n")
+        notes = []
+        with mock.patch.object(vc, "tool", return_value=self.fake):
+            new, _ = vc.check_gosec(change, notes)
+        self.assertEqual(new, [], notes)
 
 
 if __name__ == "__main__":
