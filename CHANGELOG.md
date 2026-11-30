@@ -4,7 +4,7 @@ All notable changes to datawatch will be documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
-- Plans can now be held, dropped and released, each with a saved reason. A held plan reads as deferred and a dropped one as cancelled, and both are kept out of the roll-up for as long as the mark stands; releasing restores the plan's earlier state and its set-by-hand mark, and every one of the three operations writes its own audit line while a refusal writes nothing.
+- The plan store can now hold or drop a whole plan with a saved reason: a held plan reads deferred and can be released to its earlier state, a dropped plan reads cancelled, and the roll-up leaves both alone. Not yet offered in the web app, CLI, chat, REST or MCP.
 
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
 

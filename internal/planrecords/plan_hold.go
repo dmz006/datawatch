@@ -79,7 +79,7 @@ func (s *Store) HoldPlan(ref, reason, actor string) (Record, error) {
 // DropPlan drops the plan ref resolves to, with a saved reason. The plan
 // then reads as StateCancelled, a closed state, and is marked set by hand.
 // When the plan was held, the state recorded is the one from before the
-// hold, so a later ReleasePlanHold restores that.
+// hold. A dropped plan is closed and is not released.
 //
 // Refusals write nothing: a reference that is not a plan; a plan in a
 // closed state (a dropped plan reads cancelled, so it is closed). A held
@@ -132,12 +132,12 @@ func (s *Store) DropPlan(ref, reason, actor string) (Record, error) {
 	return next.clone(), nil
 }
 
-// ReleasePlanHold ends the hold or drop of the plan ref resolves to, with a
+// ReleasePlanHold ends the hold of the held plan ref resolves to, with a
 // saved release reason: it restores the state and set-by-hand mark the plan
 // had before the hold began and clears the mark from the record. Without it
 // a hold could never end.
 //
-// It is allowed only for a plan that carries a mark; a plan without one is
+// It is allowed only for a held plan; a dropped plan or one without a mark is
 // refused, and a refusal writes nothing. One audit line
 // (AuditPlanReleased) is written; it keeps the release reason.
 func (s *Store) ReleasePlanHold(ref, reason, actor string) (Record, error) {
