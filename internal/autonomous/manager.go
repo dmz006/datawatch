@@ -3198,7 +3198,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					if m.reattachVerifier(prd.ID, t.ID, t.VerifierSessionID) {
 						log.Printf("[autonomous] boot-resume: prd=%s task %s kept (was %s) on live verifier session %s. waiter attached, no verifier spawn, no retry counted", prd.ID, t.ID, prevStatus, t.VerifierSessionID)
 					} else {
-						log.Printf("[autonomous] boot-resume: prd=%s task %s kept (was %s) on live verifier session %s (waiter not yet wired)", prd.ID, t.ID, prevStatus, t.VerifierSessionID)
+						log.Printf("[autonomous] boot-resume: prd=%s task %s kept (was %s) on live verifier session %s (no waiter connected)", prd.ID, t.ID, prevStatus, t.VerifierSessionID)
 					}
 					continue
 				case VerifyingResumeConsume:
@@ -8046,9 +8046,13 @@ func (m *Manager) reconcileStuckTasks() {
 						// No second verifier is spawned, the worker is not reset and no
 						// retry is counted.
 						m.adoptCapacity(prd, t)
-						m.reattachVerifier(prd.ID, t.ID, t.VerifierSessionID)
-						log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying on live verifier session %s (waiter attached, no verifier spawn, no retry counted)",
-							prd.ID, t.ID, t.VerifierSessionID)
+						if m.reattachVerifier(prd.ID, t.ID, t.VerifierSessionID) {
+							log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying on live verifier session %s (waiter attached, no verifier spawn, no retry counted)",
+								prd.ID, t.ID, t.VerifierSessionID)
+						} else {
+							log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying on live verifier session %s (no waiter connected, no verifier spawn, no retry counted)",
+								prd.ID, t.ID, t.VerifierSessionID)
+						}
 						continue
 					case VerifyingResumeConsume:
 						// The verdict reached the result file even though the verifier
