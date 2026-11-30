@@ -304,14 +304,18 @@ func (s *ScheduleStore) checkNewLocked(runAfterID string) error {
 
 // checkTarget runs the target check for a schedule addressed by session id
 // alone; one with a session name waits for that name.
-func (s *ScheduleStore) checkTarget(sessionID, sessionName string) error {
+func (s *ScheduleStore) checkTarget(sessionID, sessionName, command string) error {
 	s.mu.Lock()
-	check := s.targetCheck
+	check, refused := s.targetCheck, s.refusedNew
 	s.mu.Unlock()
 	if check == nil || sessionName != "" || sessionID == "" {
 		return nil
 	}
-	return check(sessionID)
+	err := check(sessionID)
+	if refused != nil && errors.Is(err, ErrSessionFinishing) {
+		refused(sessionID, command)
+	}
+	return err
 }
 
 // EnableScheduleTargetCheck makes the schedule store refuse a schedule for a
@@ -321,6 +325,11 @@ func (m *Manager) EnableScheduleTargetCheck() {
 	if m.schedStore == nil {
 		return
 	}
+	m.schedStore.mu.Lock()
+	m.schedStore.refusedNew = func(sessionID, command string) {
+		_ = m.RefuseIfFinishing(sessionID, "schedule", command)
+	}
+	m.schedStore.mu.Unlock()
 	m.schedStore.SetTargetCheck(func(sessionID string) error {
 		sess, ok := m.GetSession(sessionID)
 		if !ok {

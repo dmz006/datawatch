@@ -174,6 +174,9 @@ type ScheduleStore struct {
 	settleHook func([]ScheduledCommand)
 	// targetCheck, when set, refuses new schedules that could never run.
 	targetCheck func(sessionID string) error
+	// refusedNew, when set, is told of a new command refused because its
+	// worker has said it is finished.
+	refusedNew func(sessionID, command string)
 	// fileSum and seen tell an outside change of the file from our own.
 	fileSum [32]byte
 	haveSum bool
@@ -228,7 +231,7 @@ func (s *ScheduleStore) save() error {
 
 // Add inserts a new scheduled command and returns it.
 func (s *ScheduleStore) Add(sessionID, command string, runAt time.Time, runAfterID string) (*ScheduledCommand, error) {
-	if err := s.checkTarget(sessionID, ""); err != nil {
+	if err := s.checkTarget(sessionID, "", command); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
@@ -270,7 +273,7 @@ type AddOptions struct {
 
 // AddFull inserts a scheduled command with all BL353 options.
 func (s *ScheduleStore) AddFull(opts AddOptions) (*ScheduledCommand, error) {
-	if err := s.checkTarget(opts.SessionID, opts.SessionName); err != nil {
+	if err := s.checkTarget(opts.SessionID, opts.SessionName, opts.Command); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()

@@ -208,3 +208,25 @@ func TestRateLimitResumeOfASignalledWorkerTypesNothingAndLetsItEnd(t *testing.T)
 		t.Fatalf("state = %s, want complete", got)
 	}
 }
+
+// A schedule made after the signal could never be typed: it is refused when it
+// is made, and what it would have sent is named too.
+func TestScheduleMadeForASignalledWorkerIsRefusedAndNamed(t *testing.T) {
+	mgr, _, sess, _ := startSignalSession(t, "pi", "do it", &StartOptions{OneShot: true})
+	store, err := NewScheduleStore(filepath.Join(t.TempDir(), "schedules.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr.SetScheduleStore(store)
+	mgr.EnableScheduleTargetCheck()
+	n := 0
+	mgr.SetNotDeliveredHook(func(string, string, string) { n++ })
+	writeSignal(t, mgr, sess, "done", time.Second)
+	_, err = store.AddFull(AddOptions{SessionID: sess.FullID, Command: "MSG-new-schedule", RunAt: time.Now().Add(time.Hour)})
+	if !errors.Is(err, ErrScheduleRefused) || !errors.Is(err, ErrSessionFinishing) {
+		t.Fatalf("AddFull = %v, want a refusal with the reason", err)
+	}
+	if n != 1 || !strings.Contains(timelineOf(t, mgr, sess), "MSG-new-schedule") {
+		t.Errorf("alerts = %d; timeline:\n%s", n, timelineOf(t, mgr, sess))
+	}
+}
