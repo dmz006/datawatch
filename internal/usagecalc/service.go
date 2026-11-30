@@ -155,7 +155,8 @@ type Service struct {
 }
 
 // WeekEstimator estimates the week that holds now from the daemon's token data, for a week
-// that has no reading yet. It returns nil when there is no token data to estimate from.
+// with no reading yet or whose newest reading is 0%. It returns nil when there is no token
+// data to estimate from.
 type WeekEstimator func(ctx context.Context, readings []Reading, reset ResetSpec, now time.Time) *WeekEstimate
 
 // WithWeekEstimator wires the estimate the advice uses once a weekly reset has passed since
@@ -291,10 +292,10 @@ func (s *Service) Advice(ctx context.Context, o Options) (*AdviceResult, error) 
 
 	// A reset since the newest reading: estimate the new week, and mark the series stale.
 	stale, staleReason := snap.Stale, snap.StaleReason
+	if s.estimator != nil && NeedsTokenEstimate(in.Readings, in.Reset, in.Now) {
+		in.SinceReset = s.estimator(ctx, in.Readings, in.Reset, in.Now)
+	}
 	if ResetPassed(in.Readings, in.Reset, in.Now) {
-		if s.estimator != nil {
-			in.SinceReset = s.estimator(ctx, in.Readings, in.Reset, in.Now)
-		}
 		stale = true
 		if staleReason != "" {
 			staleReason += "; "

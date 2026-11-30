@@ -25,11 +25,12 @@ import (
 var smokeNow = time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 
 // Recorded reading series, as percent of the weekly allowance at 48h, 24h and
-// 1h before smokeNow. The burn figure is the difference over time, so a flat
-// series is a light burn and a steep one is a heavy burn.
+// 1h before smokeNow. The cap is built from the week average: the newest
+// percentage over the time from the reset to it (75 hours with the UTC reset
+// the rig sets), so a low series is a light burn and a high one a heavy burn.
 var (
 	smokeLightBurn  = []float64{10, 11, 12} // advice suggests 3 lanes
-	smokeMediumBurn = []float64{10, 25, 40} // advice suggests 2 lanes
+	smokeMediumBurn = []float64{17, 32, 47} // advice suggests 2 lanes
 	smokeHeavyBurn  = []float64{20, 50, 80} // advice suggests 1 lane
 )
 
@@ -110,7 +111,7 @@ func newSmokeRig(t *testing.T, enabled bool, maximum, currentCap, special int, p
 	t.Helper()
 	r := &smokeRig{
 		src:     newSmokeSource(t),
-		cfg:     &config.UsageCalculatorConfig{AutoLanes: enabled, AutoLanesMax: maximum, AutoLanesSpecialPriority: 1},
+		cfg:     &config.UsageCalculatorConfig{AutoLanes: enabled, AutoLanesMax: maximum, AutoLanesSpecialPriority: 1, ResetZone: "UTC"},
 		entry:   &inference.LLM{Name: "cc", Kind: inference.KindClaudeCode, MaxInflight: currentCap},
 		writer:  &smokeWriter{},
 		special: &special,
@@ -174,6 +175,24 @@ func TestAutoLanesSmokeChoosesLaneCountFromReadings(t *testing.T) {
 				t.Errorf("log entry reason = %q, want it to name the advice reading", e.Reason)
 			}
 		})
+	}
+}
+
+// TestAutoLanesSmokeRecentBurstDoesNotLowerTheCap: 38 points between the last
+// two readings suggest 1 lane at the recent burn, but 40 points in 75 hours
+// leave room for 3, and the cap follows the week average.
+func TestAutoLanesSmokeRecentBurstDoesNotLowerTheCap(t *testing.T) {
+	r := newSmokeRig(t, true, 4, 3, 0, []float64{1, 2, 40})
+	res, err := r.wiring.advisor.Advice(context.Background(), usagecalc.Options{})
+	if err != nil || res.Advice.Advice.LanesSuggested != 1 {
+		t.Fatalf("the fixture's recent burn should suggest 1 lane: %v %+v", err, res)
+	}
+	r.pass()
+	if len(r.writer.calls) != 0 {
+		t.Fatalf("writer calls = %v, want the cap left at 3", r.writer.calls)
+	}
+	if entries := r.logs.Entries(); len(entries) != 1 || entries[0].To != 3 || !strings.Contains(entries[0].Reason, "week average") {
+		t.Fatalf("log = %+v, want one unchanged 3 -> 3 entry naming the week average", entries)
 	}
 }
 

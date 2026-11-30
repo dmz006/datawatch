@@ -12757,7 +12757,7 @@ paths:
         "503": {description: The calculator is not wired on this daemon}
   /api/usage/autolanes:
     get:
-      summary: Auto-lanes status — the usage.calculator.auto_lanes settings, the cap the daemon currently enforces, the auto-lanes decision for the current advice (same rule as the hourly loop), special items, the last change and the daemon's auto-lanes decisions newest first
+      summary: Auto-lanes status (the lane count is taken at the points used and the week average since the reset, over at least 3 hours, from the burn guard while it is on and its last tick belongs to the current week, else from the usage advice) — the usage.calculator.auto_lanes settings, the cap the daemon currently enforces, the auto-lanes decision for the current advice (same rule as the hourly loop), special items, the last change and the daemon's auto-lanes decisions newest first
       operationId: usageAutoLanesStatus
       tags: [Singletons]
       responses:
