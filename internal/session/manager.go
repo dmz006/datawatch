@@ -3626,6 +3626,19 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 				if current.BackendFamily == "claude-code" && m.endIfLaunchFailed(fullID) {
 					continue
 				}
+				// A non-zero claude exit ends the session failed, never
+				// complete. Read on every tick: the proof that the agent is
+				// gone can come after the line.
+				if current.BackendFamily == "claude-code" {
+					if status, failed := lastClaudeExitFailure(strings.Split(StripANSI(capture), "\n")); failed &&
+						m.endIfClaudeExitedNonZero(fullID, status) {
+						// This is the last tick: send the frame that shows why.
+						if capture != lastCapture && m.onScreenCapture != nil {
+							m.onScreenCapture(sess, strings.Split(capture, "\n"))
+						}
+						return
+					}
+				}
 				// Only send if content changed
 				if capture != lastCapture {
 					lastCapture = capture //nolint:staticcheck
@@ -5252,7 +5265,9 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	sess.AwaitingInputAfterRelaunch = true
 	// What the log holds now was written by earlier launches.
 	sess.LaunchLogStart = 0
-	if st, err := os.Stat(sess.LogFile); err == nil {
+	if data, encrypted := m.encryptedLog(sess.LogFile); encrypted {
+		sess.LaunchLogStart = int64(len(data))
+	} else if st, err := os.Stat(sess.LogFile); err == nil {
 		sess.LaunchLogStart = st.Size()
 	}
 	m.mu.Lock()
@@ -6897,7 +6912,7 @@ func (m *Manager) ReconnectBackends(reconnectFn func(sess *Session, bs *BackendS
 		}
 		// Verify tmux session still exists
 		if !m.tmux.SessionExists(sess.TmuxSession) {
-			if m.endIfLaunchFailed(sess.FullID) {
+			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 				continue
 			}
 			m.debugf("reconnect: tmux session %s gone, marking complete", sess.TmuxSession)
@@ -7254,7 +7269,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			// with a tmux-liveness false negative. Resurrecting those
 			// because a pane happens to still exist would override real
 			// intent instead of undoing a boot-time glitch.
-			if sess.State == StateFailed && sess.LaunchFailure == "" &&
+			if sess.State == StateFailed && sess.LaunchFailure == "" && !claudeExitStands(sess) &&
 				sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
 				recovering = true
 			} else {
@@ -7467,6 +7482,11 @@ func (m *Manager) tryTransitionToWaiting(fullID, matchedLine, promptCtx string, 
 	// read its pane: one completes it, and the other's delayed prompt check on the
 	// leftover shell must not undo that.
 	if current.OneShot && current.State.IsTerminal() {
+		return false
+	}
+	// Nor does a claude run that exited non-zero: the prompt on screen is the
+	// leftover shell's.
+	if claudeExitStands(current) {
 		return false
 	}
 
@@ -8111,7 +8131,7 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				continue // transient
 			}
-			if m.endIfLaunchFailed(sess.FullID) {
+			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 				continue
 			}
 			m.debugf("reconcile: session %s marked running but tmux gone — marking complete", sess.FullID)
@@ -8155,6 +8175,10 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 				}(sess)
 				continue
 			}
+			// A claude run that exited non-zero stays failed.
+			if claudeExitStands(sess) {
+				continue
+			}
 			// Session marked complete/failed but tmux is still alive — resume monitoring.
 			// Cancel any stale monitor first (goroutine may have exited without cleanup).
 			m.mu.Lock()
@@ -8190,6 +8214,12 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 				m.mu.Unlock()
 				m.goBG(func() { m.monitorOutput(monCtx, sess, projGit) })
 			}
+		}
+
+		// A claude failure line no watcher read (the daemon was down or had just
+		// restarted, and no screen watcher runs without a browser).
+		if isActive && tmuxAlive && m.endIfClaudeRunFailed(sess.FullID) {
+			continue
 		}
 
 		// BL355: probe whether Claude process is alive in the pane.
@@ -8827,7 +8857,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 			if !m.tmux.SessionExists(sess.TmuxSession) {
 				time.Sleep(500 * time.Millisecond)
 				if !m.tmux.SessionExists(sess.TmuxSession) {
-					if m.endIfLaunchFailed(sess.FullID) {
+					if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 						return
 					}
 					release, claimed := m.claimCompletion(sess.FullID)
@@ -8954,6 +8984,19 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	isSelfUpdateNotice := m.matchesSelfUpdateDialog(line)
 	if isSelfUpdateNotice {
 		m.noteSelfUpdateDialog(sess.FullID)
+	}
+
+	// The claude launch command's failure line. Not read just after a restart,
+	// when old output can be drawn again; the reconciler reads it from the
+	// terminal then (endIfClaudeRunFailed).
+	if status, failed := claudeExitFailure(line); failed && sess.BackendFamily == "claude-code" {
+		m.mu.Lock()
+		restartTime, wasRestarted := m.restartedAt[sess.FullID]
+		m.mu.Unlock()
+		if (!wasRestarted || m.now().Sub(restartTime) >= m.restartGraceWindow()) &&
+			m.endIfClaudeExitedNonZero(sess.FullID, status) {
+			return
+		}
 	}
 
 	// For structured channel backends (MCP/ACP), keep ACP-specific status detection

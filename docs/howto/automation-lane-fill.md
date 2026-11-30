@@ -541,6 +541,10 @@ Closed work (archived, cancelled, rejected) cannot be forced.
 | MCP | `autonomous_prd_run` with `force: true` and `reason` |
 | REST | `POST /api/autonomous/prds/{id}/run` with `{"force": true, "reason": "why"}` |
 
+A force moves the old completion proof (release, merge commit, merge time,
+source and a `landed` landing record) into `proof_history` on the record. A
+second force for the same commit is refused.
+
 The refusal reason shows wherever a start error shows (the CLI error, the chat
 reply, the MCP result, the REST 400 body and the web app's error toast), and
 `already_shipped` shows as the eligibility reason on a lane fill decision.

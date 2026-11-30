@@ -6463,7 +6463,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					// A read-only task writes no tree changes; its declared report
 					// file (under the tree-status-excluded .datawatch/) is the output.
 					reportPresent, reportDeclared := readOnlyReportPresent(task, taskDir)
-					if reportVerdict, handled := verdictForReadOnlyReport(reportPresent, reportDeclared); handled && reportVerdict.OK {
+					// A report with no script, and a "nothing to document"
+					// claim, are judged by the AI checker.
+					claimNote := checkerNoteForClaim(task, taskDir, reportPresent, reportDeclared, autonomouspkg.NothingToDocumentClaim(ctx))
+					if reportVerdict, handled := verdictForReadOnlyReport(reportPresent, reportDeclared); handled && reportVerdict.OK && claimNote == "" {
 						if strings.TrimSpace(task.VerificationScript) != "" {
 							out, code, rerr := autonomouspkg.RunVerificationScriptExit(task.VerificationScript, taskDir)
 							if rerr != nil || code != 0 {
@@ -6483,13 +6486,12 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					if alreadyLanded, ok := verdictForAlreadyLanded(task.VerificationScript, taskDir, task.PriorAttemptCount); ok {
 						return alreadyLanded, nil
 					}
-					// A note task that changes nothing by design passes on its
-					// exemption reason, if its first and only worker changed
-					// nothing. After a replaced worker the AI checker judges it.
-					// Without a reason the failure below stands.
-					exempt, exemptPass, checkerNote := exemptNoChange(task)
-					if exemptPass {
-						return exempt, nil
+					// A note task that changes nothing by design has no script:
+					// the AI checker judges it. Without a reason, and with no
+					// claim above, the failure below stands.
+					_, _, checkerNote := exemptNoChange(task)
+					if claimNote != "" {
+						checkerNote = claimNote
 					}
 					if checkerNote == "" {
 						category := ""

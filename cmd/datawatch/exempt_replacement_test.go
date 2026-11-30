@@ -7,9 +7,9 @@ import (
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 )
 
-// A task with a stated reason for having no script passes without a checker
-// only when its first and only worker changed nothing. A replacement worker
-// that changes nothing may have found an earlier worker's files already there.
+// A task with a stated reason for having no script never passes without a
+// checker. A replacement worker that changes nothing may have found an earlier
+// worker's files already there, and the checker is told so.
 func TestExemptNoChangeNeedsACheckerAfterAReplacedWorker(t *testing.T) {
 	const reason = "prose only"
 	for name, task := range map[string]autonomouspkg.Task{
@@ -29,8 +29,8 @@ func TestExemptNoChangeNeedsACheckerAfterAReplacedWorker(t *testing.T) {
 	}
 
 	first := autonomouspkg.Task{VerificationScriptReason: reason, WorkerLaunches: 1, AttemptsTotal: 1}
-	if v, pass, note := exemptNoChange(&first); !pass || !v.OK || note != "" {
-		t.Fatalf("first and only worker: verdict=%+v pass=%v note=%q, want the exemption", v, pass, note)
+	if v, pass, note := exemptNoChange(&first); pass || v.OK || !strings.Contains(note, reason) {
+		t.Fatalf("first and only worker: verdict=%+v pass=%v note=%q, want the checker", v, pass, note)
 	}
 	// No reason: not exempt, replaced or not. The no-output failure stands.
 	none := autonomouspkg.Task{WorkerLaunches: 2}

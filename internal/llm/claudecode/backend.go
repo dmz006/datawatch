@@ -484,6 +484,15 @@ func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, log
 	return b.LaunchWithProfile(ctx, b.workerProfile, task, tmuxSession, projectDir, logFile)
 }
 
+// exitTail ends the typed line, after the agent command(s). It keeps the
+// agent's exit status, runs cleanup, and prints the completion line only for
+// status 0. Any other status prints the failure line the session package reads
+// (DATAWATCH_CLAUDE_FAILED). The typed line itself carries "$_dw_rc", so its
+// echo in the pane never reads as that line.
+func exitTail(cleanup string) string {
+	return `_dw_rc=$?; ` + cleanup + `[ "$_dw_rc" = 0 ] || { echo "DATAWATCH_CLAUDE_FAILED: claude exited with status $_dw_rc"; false; } && echo 'DATAWATCH_COMPLETE: claude done'`
+}
+
 // LaunchWithProfile is Launch with the worker profile passed for this one
 // launch only. The backend is a shared instance, so nothing is stored on it:
 // concurrent launches each carry their own profile. A zero WorkerProfileLaunch
@@ -516,15 +525,15 @@ func (b *Backend) LaunchWithProfileFallback(ctx context.Context, w WorkerProfile
 
 	var cmd string
 	if task == "" || b.channelEnabled {
-		cmd = fmt.Sprintf("cd %s && NO_COLOR=1%s %s%s --add-dir %s%s; echo 'DATAWATCH_COMPLETE: claude done'",
-			shellQuote(projectDir), profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post)
+		cmd = fmt.Sprintf("cd %s && NO_COLOR=1%s %s%s --add-dir %s%s; %s",
+			shellQuote(projectDir), profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post, exitTail(""))
 	} else {
 		// Task is delivered via a scratch file ($(cat 'path')) so the typed
 		// line stays tmux-send-keys-friendly; rm -f cleanup runs right
 		// before the completion marker. See taskArgExpr.
 		argExpr, cleanup := taskArgExpr(tmuxSession, task)
-		cmd = fmt.Sprintf("cd %s && NO_COLOR=1%s %s%s --add-dir %s%s %s; %secho 'DATAWATCH_COMPLETE: claude done'",
-			shellQuote(projectDir), profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post, argExpr, cleanup)
+		cmd = fmt.Sprintf("cd %s && NO_COLOR=1%s %s%s --add-dir %s%s %s; %s",
+			shellQuote(projectDir), profileEnv(w, profileFlags), b.binaryPath, pre, shellQuote(projectDir), post, argExpr, exitTail(cleanup))
 	}
 
 	if err := llm.SendKeys(ctx, tmuxSession, cmd); err != nil {
@@ -588,7 +597,10 @@ func (b *Backend) LaunchResumeWithProfileFallback(ctx context.Context, w WorkerP
 	resumeCmd := fmt.Sprintf("%s %s --resume %s %s", base, claudeBase, quotedUUID, argExpr)
 	fallbackCmd := fmt.Sprintf("%s %s --session-id %s %s", base, claudeBase, quotedUUID, argExpr)
 
-	cmd := fmt.Sprintf("%s || %s; %secho 'DATAWATCH_COMPLETE: claude done'", resumeCmd, fallbackCmd, cleanup)
+	// The braces matter: without them "cd && resume || cd && fresh" also
+	// starts the fresh launch after a resume that worked, and that launch's
+	// exit status would be the one reported.
+	cmd := fmt.Sprintf("%s || { %s; }; %s", resumeCmd, fallbackCmd, exitTail(cleanup))
 	if err := llm.SendKeys(ctx, tmuxSession, cmd); err != nil {
 		return fallbackReason, fmt.Errorf("resume claude-code in %s: %w", tmuxSession, err)
 	}

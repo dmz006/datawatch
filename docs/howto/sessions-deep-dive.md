@@ -1065,7 +1065,15 @@ into a Claude session, datawatch looks for two signs:
 
 - the visible screen shows the line printed after Claude Code exits: a line that
   reads `DATAWATCH_COMPLETE: claude done` after any leading spaces and non-ASCII
-  marks such as `⎿` or `●`;
+  marks such as `⎿` or `●`. When Claude Code exits with a status other than 0,
+  the line is `DATAWATCH_CLAUDE_FAILED: claude exited with status N` instead,
+  and it counts the same way. The session then ends **failed** and stays failed
+  until you restart it, even when the failure happened while datawatch was down
+  or restarting, and also after you close the leftover shell. Two known exceptions can still read complete:
+  with `--secure`, a failure while datawatch is down or just after it restarts,
+  followed by closing the shell at once; and a worker that signalled it was
+  finished, then exited with an error and left a command running in the leftover
+  shell;
 - the terminal's own shell is the only thing reading the keyboard.
 
 If either shows, that attempt types nothing.

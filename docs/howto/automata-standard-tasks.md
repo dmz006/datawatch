@@ -655,7 +655,10 @@ for that task to describe and it would only end with an empty change. The plan s
 skip, so the story simply has no docs set task and nothing is hidden.
 
 For any other Automaton the docs set task still runs. If its attempts all end with an empty
-diff while every other task of its story completed, the task is finished as **nothing to document**. The verifier summary is recorded on the task as a note, and the task is not held after three tries. Any other failure of the docs set task is still held for operator review.
+diff while every other task of its story completed, the AI verifier is asked whether there is
+really nothing to document. If it agrees, the task is finished as **nothing to document**: the
+failed attempts' summary is recorded on the task as a note, and the task is not held after three
+tries. If it says no or cannot answer, the task is held. Any other failure of the docs set task is still held for operator review.
 
 ## Troubleshooting
 
