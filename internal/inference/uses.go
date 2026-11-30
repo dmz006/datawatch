@@ -1,6 +1,7 @@
 // Allowed uses: what automated work a model entry may be picked for. Every
-// place the daemon picks a model for automated work asks CheckUse. It does not
-// limit a session an operator starts themselves, or an operator's own ask.
+// place the daemon picks a model for automated work asks CheckUse, and a session
+// start from a schedule, a pipeline or an agent asks CheckStartUse. Neither
+// limits a session an operator starts themselves, or an operator's own ask.
 
 package inference
 
@@ -84,6 +85,9 @@ type UseRefusedError struct{ reason string }
 
 func (e *UseRefusedError) Error() string { return useRefusedMarker + e.reason }
 
+// NoRetry marks a refusal as final: trying the same start again cannot pass.
+func (e *UseRefusedError) NoRetry() bool { return true }
+
 // IsUseRefused reports whether err is a CheckUse refusal.
 func IsUseRefused(err error) bool {
 	if err == nil {
@@ -129,4 +133,34 @@ func CheckUse(reg *Registry, ref string, use Use) error {
 	}
 	return &UseRefusedError{fmt.Sprintf("model entry %q (kind %s) is not allowed for %s; its allowed uses are: %s. To go on, %s",
 		entry.Name, entry.Kind, useWords[use], strings.Join(allowed, ", "), fix)}
+}
+
+// CheckStartUse is CheckUse for a session start. launches is the backend the
+// start really runs; chosen is the entry or kind the caller named, "" for none.
+// A start that runs the shell backend runs a command and no model, so it needs
+// no use. A named entry of the launched kind is checked by itself; any other
+// named choice must pass as well as what is launched.
+func CheckStartUse(reg *Registry, chosen, launches string, use Use) error {
+	kindOf := func(ref string) (Kind, bool) {
+		if reg != nil {
+			if l, err := reg.Get(ref); err == nil && l != nil {
+				return l.Kind, true
+			}
+		}
+		return Kind(ref), false
+	}
+	launchKind, _ := kindOf(launches)
+	if launchKind == KindShell {
+		return nil
+	}
+	if chosen == "" || chosen == launches {
+		return CheckUse(reg, launches, use)
+	}
+	if err := CheckUse(reg, chosen, use); err != nil {
+		return err
+	}
+	if k, registered := kindOf(chosen); registered && k == launchKind {
+		return nil
+	}
+	return CheckUse(reg, launches, use)
 }

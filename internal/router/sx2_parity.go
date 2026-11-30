@@ -12,6 +12,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/mergeshadow"
 	"io"
 	"net/http"
@@ -77,6 +78,21 @@ func (r *Router) commGet(path string, q url.Values) (string, error) {
 
 // commJSON sends method+jsonBody to the loopback.
 func (r *Router) commJSON(method, path, jsonBody string) (string, error) {
+	return r.commSend(method, path, jsonBody, nil)
+}
+
+// commStart is the loopback session start; byAgent marks it as an agent's, which
+// the daemon's token alone would hide.
+func (r *Router) commStart(jsonBody string, byAgent bool) (string, error) {
+	var hdr http.Header
+	if byAgent {
+		hdr = http.Header{}
+		hdr.Set(federation.HeaderAgentStart, "1")
+	}
+	return r.commSend("POST", "/api/sessions/start", jsonBody, hdr)
+}
+
+func (r *Router) commSend(method, path, jsonBody string, hdr http.Header) (string, error) {
 	if r.webPort == 0 {
 		return "", fmt.Errorf("REST loopback not configured")
 	}
@@ -91,6 +107,9 @@ func (r *Router) commJSON(method, path, jsonBody string) (string, error) {
 	}
 	if jsonBody != "" {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range hdr {
+		req.Header[k] = v
 	}
 	return r.commDo(req)
 }

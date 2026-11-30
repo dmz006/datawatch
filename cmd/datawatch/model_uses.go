@@ -1,8 +1,9 @@
 // Where the daemon picks a model for automated work, it asks the entry's
 // allowed uses (inference.CheckUse). Local sessions are checked at session
-// start, on the backend the start finally resolves to; these gates cover the
-// picks that start no local session, and keep blocked entries out of the
-// candidate lists so an allowed one is picked instead.
+// start, on the backend the start finally resolves to (startUseCheck for
+// schedules, pipelines and agent starts); the other gates cover the picks that
+// start no local session, and keep blocked entries out of the candidate lists
+// so an allowed one is picked instead.
 
 package main
 
@@ -13,6 +14,7 @@ import (
 
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/inference"
+	"github.com/dmz006/datawatch/internal/session"
 )
 
 // useRegistry reads the LLM registry at call time; it is built after some of
@@ -134,6 +136,20 @@ func entriesAllowing(use inference.Use, entries func() []inference.LLM) func() [
 			}
 		}
 		return out
+	}
+}
+
+// startUseCheck is the session manager's check for a scheduled, pipeline or
+// agent start. Until settled says start-up has loaded the model list, a missing
+// list is a wait, not a refusal.
+func startUseCheck(reg useRegistry, settled func() bool) session.StartUseCheck {
+	return func(chosen, launches, use string) error {
+		ready := settled()
+		list := reg()
+		if list == nil && !ready {
+			return session.ErrStartingUp
+		}
+		return inference.CheckStartUse(list, chosen, launches, inference.Use(use))
 	}
 }
 

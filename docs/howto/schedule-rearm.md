@@ -35,6 +35,7 @@ Some refusals only mean "no room right now":
 - the global rate-limit cooldown is active
 - the daemon is shutting down
 - a capacity wait timed out
+- the daemon is still starting and has not loaded its model list
 
 For these the schedule is **never marked failed**, whatever the settings below say, and
 a recurring schedule is never left behind. It stays scheduled and tries again after a
@@ -65,6 +66,16 @@ When the policy gives up you get an **error** alert naming the schedule, the num
 failures and the last reason, and the schedule stays `failed` until you re-create it. In
 `next_fire` mode the first failure and every 24th after it also raise a warn alert. One
 successful start clears the counters, the re-arm state and the last error.
+
+## A model that may not do task work
+
+A scheduled start that runs a model needs a model entry whose allowed uses
+include `task` (see [Allowed uses](llm-registry.md#allowed-uses-what-automated-work-an-entry-may-do)).
+That refusal is final: the schedule stays `failed` under every re-arm mode, with
+the reason as its last error, and you get an **error** alert. It is not tried
+again, so re-create it after the fix. A start that comes due while the daemon is
+still loading its model list waits like a capacity refusal. Command schedules,
+`subprocess` schedules and the `shell` backend run no model and are not checked.
 
 ## Reading the state
 

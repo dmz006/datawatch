@@ -2429,6 +2429,7 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cmd := router.Parse(req.Text)
+	cmd.ByAgent = agentStart(r)
 	origin := fmt.Sprintf("REST POST /api/command requested by %s", s.auditActor(r.Context()))
 	result := s.executeCommand(cmd, req.Text, origin)
 
@@ -2519,6 +2520,9 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 			ParentID:              cmd.ParentID,
 			KillChildren:          cmd.KillChildren,
 			KillChildrenRecursive: cmd.KillChildrenRecursive,
+		}
+		if cmd.ByAgent {
+			newOpts.RequireUse = session.UseTaskWork
 		}
 		sess, err := s.manager.Start(context.Background(), cmd.Text, "", cmd.ProjectDir, newOpts)
 		if err != nil {
@@ -2612,6 +2616,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// The actor names who opened the socket; a command sent over it records
 	// that actor as the end reason of any session it kills.
 	wsOrigin := fmt.Sprintf("WebSocket command requested by %s", s.auditActor(r.Context()))
+	wsByAgent := agentStart(r)
 	var wsGranted []string
 	if wsPeer != nil {
 		var custom map[string]*federation.CapabilityGroup
@@ -2747,6 +2752,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			var d CommandData
 			json.Unmarshal(inMsg.Data, &d) //nolint:errcheck
 			cmd := router.Parse(d.Text)
+			cmd.ByAgent = wsByAgent
 			if cmd.Type == router.CmdSend && strings.Contains(d.Text, "[image:") {
 				// Offload: expandImageTags can take seconds per image while the
 				// vision backend describes, so it runs on this connection's
@@ -2779,6 +2785,9 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 				Name:     d.Name,
 				Backend:  d.Backend,
 				ResumeID: d.ResumeID,
+			}
+			if wsByAgent {
+				opts.RequireUse = session.UseTaskWork
 			}
 			if d.ProjectDir == "" {
 				d.ProjectDir, _ = os.UserHomeDir()
@@ -5721,6 +5730,18 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 		}
 		// Kept on the session: a later move to another backend is held to it.
 		opts.ModelUse = use
+	}
+	// A start an agent makes needs the task use, whatever use it names.
+	if agentStart(r) {
+		opts.RequireUse = session.UseTaskWork
+		if err := s.manager.CheckRequiredUse(opts); err != nil {
+			status := http.StatusForbidden
+			if errors.Is(err, session.ErrStartingUp) {
+				status = http.StatusServiceUnavailable
+			}
+			jsonError(w, status, err.Error())
+			return
+		}
 	}
 	capacityHolder := ""
 	// Admission class is decided by how the daemon launched this start (the

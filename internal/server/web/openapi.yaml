@@ -586,6 +586,9 @@ paths:
       description: |
         Start a new AI coding session with optional name, project directory, and backend override.
         This endpoint provides more control than the command-based `/api/command` endpoint.
+        A start made with a session's own credential needs a model entry that allows
+        the `task` use (the `shell` backend needs none); otherwise it is refused with
+        403 and a reason starting `model use refused:`.
       operationId: startSession
       tags: [Sessions]
       requestBody:

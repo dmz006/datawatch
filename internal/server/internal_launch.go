@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/capacity"
+	"github.com/dmz006/datawatch/internal/federation"
 )
 
 // InternalLaunchHeader marks a session start the daemon itself issued over its
@@ -21,6 +22,14 @@ const InternalLaunchHeader = "X-Datawatch-Internal-Launch"
 // for. A start that carries it is refused when the resolved model entry does
 // not allow that use. It only ever restricts a start, so it needs no token.
 const InternalModelUseHeader = "X-Datawatch-Model-Use"
+
+// agentStart reports whether a request starts sessions for an agent: it carries
+// a session's own credential, or it is a call the daemon makes for one
+// (federation.HeaderAgentStart). An agent using the daemon's token cannot be
+// told apart from the operator.
+func agentStart(r *http.Request) bool {
+	return sessionCapsFromContext(r.Context()) != nil || r.Header.Get(federation.HeaderAgentStart) != ""
+}
 
 var internalLaunchToken = func() string {
 	b := make([]byte, 24)

@@ -1431,6 +1431,7 @@ func (r *Router) processMessage(msg messaging.Message, at ConfigureAttribution) 
 	}
 
 	cmd := r.parseMessage(msg.Text)
+	cmd.ByAgent = strings.HasPrefix(at.Caller, "session:")
 
 	switch cmd.Type {
 	case CmdNew:
@@ -2166,7 +2167,7 @@ func (r *Router) handleNew(cmd Command) {
 			body["model"] = cmd.Model
 		}
 		bodyJSON, _ := json.Marshal(body)
-		out, err := r.commJSON("POST", "/api/sessions/start", string(bodyJSON))
+		out, err := r.commStart(string(bodyJSON), cmd.ByAgent)
 		if err != nil {
 			r.send(fmt.Sprintf("[%s] Failed to start session: %v", r.hostname, err))
 			return
@@ -2199,6 +2200,9 @@ func (r *Router) handleNew(cmd Command) {
 	}
 	if cmd.KillChildren {
 		startOpts.KillChildren = true
+	}
+	if cmd.ByAgent {
+		startOpts.RequireUse = session.UseTaskWork
 	}
 	startOpts.Priority = cmd.Priority
 	if cmd.Model != "" {

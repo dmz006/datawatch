@@ -7,7 +7,7 @@ import mcpsdk "github.com/mark3labs/mcp-go/mcp"
 
 func llmUsesOption() mcpsdk.ToolOption {
 	return mcpsdk.WithArray("uses",
-		mcpsdk.Description("Optional list of the automated work this LLM may be picked for: plan, task, check, helper. On llm_update, omit to keep the stored list; an empty list restores the kind's default (claude-code, pi, pi-prompt: plan, task, check; ollama: helper; other kinds: nothing). Anything else is refused."),
+		mcpsdk.Description("Optional list of the automated work this LLM may be picked for: plan, task, check, helper. Scheduled, pipeline and agent session starts need task. On llm_update, omit to keep the stored list; an empty list restores the kind's default (claude-code, pi, pi-prompt: plan, task, check; ollama: helper; other kinds: nothing). Anything else is refused."),
 		mcpsdk.WithStringItems(),
 	)
 }
