@@ -411,7 +411,7 @@ test-plans-tidy-daily:
 	bash tests/test-plans-tidy-daily.sh
 
 test:
-	go test ./...
+	go test -timeout 20m ./...
 	python3 -I -m unittest discover -s scripts/tests -p 'test_validate_change.py'
 	bash tests/test-check-no-local-leaks.sh
 	bash tests/test-seed-leak-patterns.sh

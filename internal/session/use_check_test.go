@@ -89,6 +89,18 @@ func TestScheduledStart_SubprocessNeedsNoUse(t *testing.T) {
 	if len(list) != 1 || got.LastFireResult != "spawned" || list[0].ModelUse != "" {
 		t.Fatalf("sessions=%d result=%q error=%q", len(list), got.LastFireResult, got.LastError)
 	}
+	// The command runs in the background and writes to the data folder until it
+	// ends; wait for that before the test's folders are removed.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if s, ok := m.GetSession(list[0].FullID); ok && (s.State == StateComplete || s.State == StateFailed) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the scheduled command never ended")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // A start that sets no RequireUse is the operator's and is never asked.
