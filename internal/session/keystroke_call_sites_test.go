@@ -30,7 +30,6 @@ var keystrokeCallSites = map[string]struct {
 	"internal/llm/backends/aider/backend.go":               {1, "backend launch/send in its own shell pane"},
 	"internal/llm/backends/gemini/backend.go":              {3, "backend launch and output echo in its own shell pane"},
 	"internal/llm/backends/goose/backend.go":               {3, "backend launch/send in its own shell pane"},
-	"internal/llm/backends/ollama/backend.go":              {2, "backend launch in its own shell pane"},
 	"internal/llm/backends/ollama/conversation.go":         {4, "output echo in its own shell pane"},
 	"internal/llm/backends/opencode/acpbackend.go":         {2, "backend launch in its own shell pane"},
 	"internal/llm/backends/opencode/backend.go":            {3, "backend launch in its own shell pane"},

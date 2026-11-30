@@ -41,13 +41,12 @@ Available backends: `claude-code`, `aider`, `goose`, `gemini`, `opencode`, `open
 | Shell | `shell` | **Yes** | Custom command | Bring-your-own; tmux pane stays attached so anything that reads stdin works. |
 | opencode-acp | `opencode-acp` | **Yes** | Configurable (anthropic / openai / others via opencode) | opencode driven over the Agent Coding Protocol (HTTP/SSE). Thinking + structured replies render in the chat panel. |
 | OpenWebUI (chat) | `openwebui` (chat mode) | **Yes** | OpenWebUI instance | The `InteractiveBackend` variant uses the OpenAI-compatible chat completions API; pure Go, no tmux. Picked when you start a session with the chat input mode. |
-| Ollama (chat) | `ollama` (chat mode) | **Yes** | Local Ollama server | `LaunchChat` mode streams replies into the PWA chat panel; tmux not used. Fully local, no API key. |
+| Ollama | `ollama` | **Yes** | Local Ollama server | Streams replies into the PWA chat panel. Fully local, no API key. |
 | aider | `aider` | No | Configurable (OpenAI, Anthropic, etc.) | Single-shot batch task; finishes when the prompt completes. Use schedules + filters for follow-ups. |
 | goose | `goose` | No | Configurable | Block's open-source agent. Single-shot. |
 | Gemini CLI | `gemini` | No | Google AI | Google's official CLI. Single-shot. |
 | opencode | `opencode` (TUI mode) | No | Configurable | SST's TUI agent run inside tmux. The interactive variant is **opencode-acp** (above). |
 | OpenWebUI (task) | `openwebui` (default) | No | OpenWebUI instance | Default `Backend` variant runs a single-shot OpenAI-compatible completion. |
-| Ollama (task) | `ollama` (default) | No | Local Ollama server | Default `Backend` variant runs a single-shot completion. |
 
 ---
 
@@ -101,7 +100,7 @@ Telegram replies):
   with thinking blocks rendered in the chat panel.
 - **`openwebui` (chat mode)** — `InteractiveBackend` variant using
   the OpenAI-compatible chat completions API.
-- **`ollama` (chat mode)** — `LaunchChat` variant streaming replies
+- **`ollama`** — chat API, streaming replies
   into the PWA chat panel.
 
 The other backends (`aider`, `goose`, `gemini`, `opencode` TUI,
@@ -968,16 +967,13 @@ ollama:
 
 ### How it runs
 
-```bash
-cd <project_dir> && ollama run <model> '<task>'
-```
+Each session talks to the Ollama chat API (`/api/chat`) on the configured host. No `ollama run` process and no tmux pane are started; replies stream into the PWA chat panel.
 
 ### Notes
 
 - Ollama runs locally — no internet connection required after model download
 - Model quality varies; `codellama`, `deepseek-coder`, or `qwen2.5-coder` are good for coding tasks
 - **Remote Ollama**: set `host` to your server URL (e.g. `http://203.0.113.100:11434`). The `ollama` binary does not need to be installed on the datawatch host — availability is checked via `GET /api/tags` on the remote server, not by running `ollama --version`
-- Interactive input is not supported via datawatch
 
 ### Recommended models
 
@@ -1055,20 +1051,27 @@ Backends that default to chat mode:
 | Backend | Default `output_mode` | Conversation Manager |
 |---------|----------------------|---------------------|
 | OpenWebUI | `chat` | Go HTTP (`/api/chat/completions`) |
-| Ollama | `chat` | Go HTTP (`/api/chat`) |
+| Ollama | `chat` (the only view) | Go HTTP (`/api/chat`) |
 | OpenCode-ACP | `chat` | SSE event stream (`/event`) |
 | Claude Code | `terminal` | N/A (TUI) |
 | OpenCode | `terminal` | N/A (TUI) |
 
-To override for any backend:
+To override for any backend except Ollama:
 ```yaml
-ollama:
-  output_mode: terminal  # disable chat, use raw terminal view
 opencode_acp:
   output_mode: log       # disable chat, use log view
 ```
 
 Any backend that supports interactive input can use the chat interface.
+
+Ollama sessions are chat only. There is no terminal or log view for Ollama and no
+`ollama.output_mode` setting; an older stored value is read as `chat`. An Ollama model
+entry saved with `terminal` or `log` is refused. A message sent to an Ollama session
+reaches the model through the chat conversation. OpenWebUI messages reach the model in
+every mode.
+
+An Ollama or OpenWebUI message is never typed into the session's terminal as input. With a working model conversation, a quoted `printf` line showing the message (shortened if long) is still typed there, and a program you started receives that line. Key presses (the terminal view and `sendkey`) are
+not messages and still go to the terminal.
 
 ### Notes
 

@@ -38,6 +38,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/gitguard"
@@ -113,7 +114,11 @@ func RelocateProjectFile(projectDir, srcName, scratchDir, destName string) (stri
 	}
 	if scratchDir != "" && destName != "" {
 		dst := filepath.Join(scratchDir, destName)
-		_ = os.WriteFile(dst, content, 0o600) // #nosec G304 G703 -- scratchDir/destName are built from internal identifiers (data dir + PRD/task IDs), not external input
+		if destName == decomposeOutputName {
+			writeRoundCopy(scratchDir, srcName, content)
+		} else {
+			_ = os.WriteFile(dst, content, 0o600) // #nosec G304 G703 -- scratchDir/destName are built from internal identifiers (data dir + PRD/task IDs), not external input
+		}
 	}
 	_ = os.Remove(src)
 	return string(content), true
@@ -122,6 +127,31 @@ func RelocateProjectFile(projectDir, srcName, scratchDir, destName string) (stri
 // decomposeOutputName is the artifact the decompose session's output is
 // relocated to (see RelocateProjectFile's destName in decomposeFnSession).
 const decomposeOutputName = "decompose-output.json"
+
+// decomposeOutputSourceName notes which planner output file the copy under
+// decomposeOutputName was moved from.
+const decomposeOutputSourceName = decomposeOutputName + ".source"
+
+// roundCopyMu keeps a copy and the note of its source together when two
+// planners of one Automaton deliver at once.
+var roundCopyMu sync.Mutex
+
+// writeRoundCopy keeps content, moved from the planner output file srcName, as
+// the round copy in scratchDir. The old copy goes first and the note is written
+// before the new one, so a kill never leaves a copy beside another file's note.
+// Best-effort: without the note no copy is written.
+func writeRoundCopy(scratchDir, srcName string, content []byte) {
+	roundCopyMu.Lock()
+	defer roundCopyMu.Unlock()
+	dst := filepath.Join(scratchDir, decomposeOutputName)
+	if err := os.Remove(dst); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err := os.WriteFile(filepath.Join(scratchDir, decomposeOutputSourceName), []byte(filepath.Base(srcName)), 0o600); err != nil { // #nosec G304 G703 -- scratchDir is built from internal identifiers
+		return
+	}
+	_ = os.WriteFile(dst, content, 0o600) // #nosec G304 G703 -- scratchDir is built from internal identifiers (data dir + PRD ID)
+}
 
 // decomposeOutputFailedName is where a decompose output that failed
 // validation is kept for forensics.
@@ -180,6 +210,9 @@ func RemoveDecomposeOutputArtifact(dataDir, prdID string) {
 	dir, err := scratchPRDDir(dataDir, prdID)
 	if err != nil {
 		return
+	}
+	if note, nerr := containedElement(dir, decomposeOutputSourceName); nerr == nil {
+		defer func() { _ = os.Remove(note) }() // after the copy, never before it
 	}
 	target, err := containedElement(dir, decomposeOutputName)
 	if err != nil {

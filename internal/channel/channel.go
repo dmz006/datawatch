@@ -21,7 +21,7 @@ var packageJSON = []byte(`{
   "version": "0.1.0",
   "type": "module",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.10.0"
+    "@modelcontextprotocol/sdk": "^1.32.0"
   }
 }
 `)

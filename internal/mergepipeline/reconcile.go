@@ -60,6 +60,28 @@ type journalledPush struct {
 	At          time.Time          `json:"at"`
 }
 
+// readsAsOption reports whether a value that is later given to git as an
+// argument starts with "-", which no record this package writes does.
+func (p journalledPush) readsAsOption() bool {
+	values := []string{p.Remote, p.Main, p.Base, p.Commit, p.Tag}
+	for _, b := range p.Branches {
+		values = append(values, b.Old, b.New)
+	}
+	for _, v := range values {
+		if strings.HasPrefix(v, "-") {
+			return true
+		}
+	}
+	return false
+}
+
+// pushedTipLanding is the optional Landing surface a repair uses when the
+// branch changed after its push: it records the landing for the exact tip that
+// was pushed, which the pushed commit must hold.
+type pushedTipLanding interface {
+	RecordMergeLandingOfPushedTip(ctx context.Context, id, release, commit, tip string, at time.Time) (*autonomous.PRD, error)
+}
+
 // ReconciledPush is what reconciling one journalled push found and did.
 type ReconciledPush struct {
 	RunID, AutomatonID, Commit string
@@ -130,7 +152,7 @@ func readJournal(dir string) ([]journalledPush, error) {
 			return nil, fmt.Errorf("read the push journal %s: %w", name, err)
 		}
 		var p journalledPush
-		if err := json.Unmarshal(data, &p); err != nil || p.RunID+".json" != filepath.Base(name) || p.Commit == "" {
+		if err := json.Unmarshal(data, &p); err != nil || p.RunID+".json" != filepath.Base(name) || p.Commit == "" || p.readsAsOption() {
 			return nil, fmt.Errorf("the push journal %s cannot be understood; check what it records, then remove it", name)
 		}
 		out = append(out, p)
@@ -245,19 +267,30 @@ func (r *Runner) reconcileOne(ctx context.Context, dir string, p journalledPush)
 		return out
 	}
 
-	var problems []string
+	var problems, newer []string
+	// pushedTip is set when a branch no longer is what was pushed.
+	pushedTip := ""
+	byTip, canRecordTip := r.Landing.(pushedTipLanding)
 	for _, b := range p.Branches {
 		cur, err := i.git.revParse(ctx, i.git.Dir, "refs/heads/"+b.Name)
 		switch {
-		case err != nil:
-			problems = append(problems, "branch "+b.Name+" cannot be read")
-		case cur == b.New:
-		case cur == b.Old:
+		case err == nil && cur == b.New:
+		case err == nil && cur == b.Old:
 			if _, err := i.git.gitOK(ctx, i.git.Dir, "update-ref", "refs/heads/"+b.Name, b.New, b.Old); err != nil {
 				problems = append(problems, "branch "+b.Name+" was not moved to what was pushed: "+err.Error())
 			}
 		default:
-			problems = append(problems, "branch "+b.Name+" has changed since the push")
+			// The branch took other work, or went away, after the push. It is
+			// left as it is, as it would be had the run finished first: what is
+			// recorded is the tip that was pushed, which the pushed commit must
+			// hold.
+			holds, herr := i.isAncestor(ctx, b.New, p.Commit)
+			if herr != nil || !holds || (r.Landing != nil && p.AutomatonID != "" && !canRecordTip) {
+				problems = append(problems, "branch "+b.Name+" has changed since the push")
+				continue
+			}
+			pushedTip = b.New
+			newer = append(newer, "branch "+b.Name+" no longer is what was pushed: it was left as it is, and any newer work on it was not part of this push")
 		}
 	}
 	main := r.mainBranch()
@@ -275,7 +308,13 @@ func (r *Runner) reconcileOne(ctx context.Context, dir string, p journalledPush)
 		_, _ = i.git.git(ctx, i.git.Dir, "update-ref", "-d", scratchTagMarks+p.Tag)
 	}
 	if r.Landing != nil && p.AutomatonID != "" {
-		if _, err := r.Landing.RecordMergeLanding(ctx, p.AutomatonID, p.Release, p.Commit, p.At); err != nil {
+		var err error
+		if pushedTip != "" && canRecordTip {
+			_, err = byTip.RecordMergeLandingOfPushedTip(ctx, p.AutomatonID, p.Release, p.Commit, pushedTip, p.At)
+		} else {
+			_, err = r.Landing.RecordMergeLanding(ctx, p.AutomatonID, p.Release, p.Commit, p.At)
+		}
+		if err != nil {
 			problems = append(problems, err.Error())
 		}
 	}
@@ -285,6 +324,9 @@ func (r *Runner) reconcileOne(ctx context.Context, dir string, p journalledPush)
 	}
 	remove()
 	out.Note = "the remote holds commit " + shortSHA(p.Commit) + ": branches, local " + main + " and the landing are recorded. No deploy or post-ship hook was run for it"
+	if len(newer) > 0 {
+		out.Note += ". " + strings.Join(newer, "; ")
+	}
 	return out
 }
 
@@ -330,6 +372,9 @@ func (r *Runner) sweepLeftovers(ctx context.Context, g *Merger) {
 // it at start and before it lists what is waiting to merge. With an empty
 // journal it does nothing and takes no lock.
 func (r *Runner) ReconcilePushes(ctx context.Context) ([]ReconciledPush, error) {
+	if err := readsAsOption("main branch name", r.mainBranch()); err != nil {
+		return nil, err
+	}
 	g := &Merger{Dir: r.Dir}
 	dir, err := journalDir(ctx, g)
 	if err != nil {
@@ -354,10 +399,12 @@ func (r *Runner) ReconcilePushes(ctx context.Context) ([]ReconciledPush, error) 
 }
 
 // pickRemote is origin when the repository has it, else its last remote.
+//
+// A name that starts with "-" is never picked: git would read it as an option.
 func pickRemote(listed string) string {
 	remote := ""
 	for _, n := range strings.Fields(listed) {
-		if remote == "" || n == "origin" {
+		if !strings.HasPrefix(n, "-") && (remote == "" || n == "origin") {
 			remote = n
 		}
 	}

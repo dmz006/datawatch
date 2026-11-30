@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/git"
 )
 
 // The release-bump validator checks, before a merge ships, that the release
@@ -78,6 +77,8 @@ func ValidateReleaseBump(ctx context.Context, in ValidateInput) autonomous.Merge
 	res := autonomous.MergeValidatorResult{CheckedAt: time.Now().UTC()}
 	if in.Dir == "" {
 		res.Checks = failAllChecks("no project directory is set")
+	} else if err := git.CheckRemoteName(in.Remote); err != nil {
+		res.Checks = failAllChecks(err.Error())
 	} else {
 		version, vc := checkVersionVariablesEqual(in)
 		res.Version = version
@@ -138,7 +139,7 @@ func readRepoFile(dir, rel string) ([]byte, error) {
 	if err := checkDir(rel); err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel))) // #nosec G304 -- relative path validated, joined under the repository
+	data, err := readFileInside(dir, rel)
 	if err != nil {
 		return nil, err
 	}

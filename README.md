@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.42 (2026-11-27).** Cleanup now treats archived Automata like completed and cancelled ones, removing no files or branches while cleanup is off or report-only, and the safe-to-delete report no longer lists an unmerged branch as safe when its base has not moved. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.61 (2026-11-30).** Turning on encryption no longer stops datawatch from starting again, more state survives a restart, and each model entry now says which automated work it may do. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 

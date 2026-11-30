@@ -16,7 +16,8 @@
 // While the previous Automaton from this schedule is not finished the pass
 // starts nothing and notes the skip in the Events record (the audit sink);
 // the run is not lost, the next poll after that Automaton finishes
-// starts it. The pass never reads, changes or removes any other Automaton
+// starts it. A run that cannot start (that skip, or a failure to create the
+// Automaton) raises one alert per scheduled time. The pass never reads, changes or removes any other Automaton
 // or any pull request.
 package autonomous
 
@@ -50,6 +51,9 @@ type dependencyUpdateState struct {
 	AutomatonID string `json:"automaton_id,omitempty"`
 	// Reported is true once the finished run's outcome was recorded.
 	Reported bool `json:"reported,omitempty"`
+	// CannotStartAlerted is the scheduled time last alerted as unable to
+	// start, so each one alerts once, also across restarts.
+	CannotStartAlerted time.Time `json:"cannot_start_alerted,omitempty"`
 	// History holds the reported runs, newest last, capped.
 	History []DependencyUpdateRunReport `json:"history,omitempty"`
 }
@@ -67,6 +71,8 @@ type DependencyUpdateRunInfo struct {
 	Finished bool
 	// Status is that Automaton's current status text; empty when unknown.
 	Status string
+	// Outcome is the reported outcome of that run; empty until it is reported.
+	Outcome DependencyUpdateOutcome
 	// Next is the next scheduled run; zero when the Automation is off or
 	// the schedule cannot be read.
 	Next time.Time
@@ -168,6 +174,8 @@ func (c *Coordinator) dependencyUpdatePass() {
 		return
 	}
 	if finished, status := c.dependencyUpdateFinished(st.AutomatonID); !finished {
+		c.dependencyUpdateAlertCannotStart(st, cfg.EffectiveSchedule(), now, fmt.Sprintf(
+			"the Automaton of the last run, %s, is still %s. No new run starts until it is finished.", st.AutomatonID, status))
 		c.mu.Lock()
 		noted := c.dependencyUpdateSkipNoted
 		c.dependencyUpdateSkipNoted = true
@@ -191,6 +199,8 @@ func (c *Coordinator) dependencyUpdatePass() {
 	prd, err := c.m.InstantiateFromTemplateStore(TemplateDependencyUpdate, vars, "", "", "")
 	if err != nil {
 		c.audit("dependency_update_failed", map[string]any{"error": err.Error()})
+		c.dependencyUpdateAlertCannotStart(st, cfg.EffectiveSchedule(), now,
+			"the Automaton could not be created: "+err.Error())
 		return
 	}
 	title := prd.Title
@@ -203,6 +213,24 @@ func (c *Coordinator) dependencyUpdatePass() {
 	c.mu.Unlock()
 	c.dependencyUpdateStore(st)
 	c.audit("dependency_update_started", map[string]any{"automaton": title})
+}
+
+// dependencyUpdateAlertCannotStart raises the could-not-start alert once for
+// the latest scheduled time at or before now.
+func (c *Coordinator) dependencyUpdateAlertCannotStart(st dependencyUpdateState, schedule string, now time.Time, why string) {
+	loc := c.dependencyUpdateZone()
+	wd, h, m, err := parseSchedule(schedule, loc)
+	if err != nil {
+		return
+	}
+	at, ok := previousDependencyUpdateRun(wd, h, m, now, loc)
+	if !ok || at.Equal(st.CannotStartAlerted) {
+		return
+	}
+	st.CannotStartAlerted = at
+	c.dependencyUpdateStore(st)
+	c.alert("warn", "Dependency update could not start",
+		fmt.Sprintf("The weekly dependency update scheduled for %s could not start: %s", at.Format("2006-01-02 15:04 MST"), why))
 }
 
 // dependencyUpdateStore keeps st in memory and writes it to disk.
@@ -228,6 +256,10 @@ func (c *Coordinator) DependencyUpdateRun() DependencyUpdateRunInfo {
 	info := DependencyUpdateRunInfo{At: st.LastRun, AutomatonTitle: st.Title}
 	if !st.LastRun.IsZero() {
 		info.Finished, info.Status = c.dependencyUpdateFinished(st.AutomatonID)
+	}
+	// Reported is set together with the newest history entry.
+	if st.Reported && len(st.History) > 0 {
+		info.Outcome = st.History[len(st.History)-1].Report.Outcome
 	}
 	cfg := c.m.Config().Automation.DependencyUpdate
 	if cfg.EffectiveEnabled() {

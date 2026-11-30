@@ -282,17 +282,28 @@ type ProtectedPathHold struct {
 
 // PRD is the operator-supplied feature description.
 type PRD struct {
+	// PlanRanAt is when an executor last ran the current plan. A new plan or
+	// a reset to draft sets the zero time (replaced, not run). Approve starts
+	// work only after a run; nil is a record saved before the field existed
+	// (see planRan).
+	PlanRanAt *time.Time `json:"plan_ran_at,omitempty"`
 	// Archive is the marker of an archived Automaton: its bulky parts (decision
 	// log, session history, raw judge text) live in the archive file the marker
 	// names. Nil on every live record. See prd_archive.go.
 	Archive *ArchiveRef `json:"archive,omitempty"`
 	// Truncated is set only on the capped copy the default detail GET
 	// returns (see CapPRDText). It is never stored.
-	Truncated  []TruncatedField `json:"truncated,omitempty"`
-	ID         string           `json:"id"`   // 8-hex
-	Spec       string           `json:"spec"` // raw operator input
-	Title      string           `json:"title,omitempty"`
-	ProjectDir string           `json:"project_dir"`
+	Truncated []TruncatedField `json:"truncated,omitempty"`
+	ID        string           `json:"id"`   // 8-hex
+	Spec      string           `json:"spec"` // raw operator input
+	Title     string           `json:"title,omitempty"`
+	// TitleKind records who wrote Title: TitleKindTyped when a person typed it
+	// (at creation or by editing it), TitleKindPlanned when planning named the
+	// Automaton. Planning never replaces a typed title; a planned one may be
+	// replaced on re-plan. Empty on records saved before the field existed,
+	// which behave as planned. See planning_title.go.
+	TitleKind  string `json:"title_kind,omitempty"`
+	ProjectDir string `json:"project_dir"`
 	// Project is the explicit project link: the name of a configured project.
 	// When set it decides which project this Automaton belongs to, ahead of any
 	// directory match. Empty on older records.
@@ -316,6 +327,15 @@ type PRD struct {
 	// under it, and otherwise the path as recorded. A restart reads it to
 	// re-attach to the plan the session is producing.
 	PlannerOutputFile string `json:"planner_output_file,omitempty"`
+	// PlannerRunOwnsCopy says the planner output copy kept under the data
+	// folder belongs to the planning run in flight: it is set with the run's
+	// first planner record, once any earlier copy was removed, and cleared with
+	// the record. A restart uses the copy only while it is set, so a copy an
+	// earlier run left (older versions do not mark theirs) is never used.
+	PlannerRunOwnsCopy bool `json:"planner_run_owns_copy,omitempty"`
+	// PlannerRunOutputs names the planner output files of the run in flight.
+	// The round copy is used only when it came from one of them.
+	PlannerRunOutputs []string `json:"planner_run_outputs,omitempty"`
 	// PlanningRestartedOnce is set when a boot-resume restarted planning for
 	// this Automaton (planning_restart_policy restart, or a planner that left
 	// no usable output). It is never cleared, so a second restart cannot loop:
@@ -1306,7 +1326,13 @@ type Task struct {
 	CompletedAt   *time.Time           `json:"completed_at,omitempty"`
 	Error         string               `json:"error,omitempty"`
 	Verification  *VerificationResult  `json:"verification,omitempty"`
-	RetryCount    int                  `json:"retry_count,omitempty"`
+	// PostVerify is the daemon's record of the checks still owed after
+	// Verification was saved. See PostVerify.
+	PostVerify *PostVerify `json:"post_verify,omitempty"`
+	// PreWork is what the task's checks compare with, recorded before its
+	// worker was launched. See PreWorkBaseline.
+	PreWork    *PreWorkBaseline `json:"pre_work,omitempty"`
+	RetryCount int              `json:"retry_count,omitempty"`
 	// PriorAttemptCount (v9.2.1) — how many times this task has been reset
 	// and re-queued (ResetTask) for a fresh attempt. Unlike RetryCount
 	// (which ResetTask zeroes to start the next attempt's auto-retry budget
@@ -1476,6 +1502,10 @@ type Task struct {
 	// infrastructure retry, a session that never started, a restart) and an
 	// adopted session after a restart are not counted again.
 	AttemptsTotal int `json:"attempts_total,omitempty"`
+	// WorkerLaunches counts the worker launches begun for this task. It is
+	// saved before each launch, so a daemon killed during one still knows a
+	// worker may have run. Nothing clears it. See HadEarlierWorker.
+	WorkerLaunches int `json:"worker_launches,omitempty"`
 	// AttemptNotBefore is the earliest time the next attempt may start, set
 	// when an attempt ends and the attempt cap's back-off applies. Nil means
 	// no wait. It is stored, so a daemon restart does not shorten the wait.

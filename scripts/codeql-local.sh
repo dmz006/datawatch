@@ -12,7 +12,7 @@ set -euo pipefail
 
 # Pinned CodeQL bundle version: the one default setup last used (re-pin after
 # `--check-version` reports drift).
-CODEQL_VERSION="2.27.3"
+CODEQL_VERSION="2.27.6"
 
 DEFAULT_LANGUAGES="actions go javascript-typescript python"
 
@@ -176,6 +176,20 @@ if [ -n "$installed" ] && [ "$installed" != "$CODEQL_VERSION" ]; then
 fi
 
 mkdir -p "$CODEQL_HOME/db" "$CODEQL_HOME/out"
+
+# One run per CodeQL home: a second run deletes the first one's databases and
+# results. DATAWATCH_CODEQL_LOCK_HELD names the lock a caller already holds.
+if [ "${DATAWATCH_CODEQL_LOCK_HELD:-}" != "$CODEQL_HOME/run.lock" ] && command -v flock >/dev/null 2>&1; then
+  exec 8>"$CODEQL_HOME/run.lock"
+  if ! flock -w 3600 8; then
+    echo "codeql-local: another run held $CODEQL_HOME/run.lock for an hour" >&2
+    exit 4
+  fi
+fi
+
+# Optional memory (MB) and thread limits for both CodeQL steps.
+limit_args=()
+[ -z "${DATAWATCH_CODEQL_RAM_MB:-}" ] || limit_args+=("--ram=${DATAWATCH_CODEQL_RAM_MB}")
 rm -f "$CODEQL_HOME"/out/*.sarif
 
 # Keep a CodeQL home that sits inside the source root out of extraction
@@ -205,14 +219,16 @@ for lang in $languages; do
   echo "== $lang: database create (build mode $build_mode)"
   t0=$(date +%s)
   if ! run_codeql database create "$db" --language="$lang" --build-mode="$build_mode" \
-      --source-root=. --codescanning-config="$config_file" --overwrite; then
+      --source-root=. --codescanning-config="$config_file" --overwrite \
+      --threads="${DATAWATCH_CODEQL_THREADS:-1}" ${limit_args[@]+"${limit_args[@]}"}; then
     echo "codeql-local: database create failed for $lang" >&2
     exit 4
   fi
   t1=$(date +%s)
   echo "== $lang: database analyze ($pack:codeql-suites/$suite)"
   if ! run_codeql database analyze "$db" "$pack:codeql-suites/$suite" \
-      --format=sarifv2.1.0 --output="$sarif" --threads=0; then
+      --format=sarifv2.1.0 --output="$sarif" --threads="${DATAWATCH_CODEQL_THREADS:-0}" \
+      ${limit_args[@]+"${limit_args[@]}"}; then
     echo "codeql-local: database analyze failed for $lang" >&2
     exit 4
   fi

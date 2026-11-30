@@ -170,15 +170,15 @@ var (
 	})
 	BurnGuardProjectedPercent = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "datawatch_burn_guard_projected_percent",
-		Help: "Weekly usage percentage projected at the reset at the current burn",
+		Help: "Estimate: weekly usage percentage projected at the reset at the current burn (restricts nothing; NaN when unknown)",
 	})
 	BurnGuardOverByPoints = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "datawatch_burn_guard_over_by_points",
-		Help: "Projected percentage minus the target (negative when under)",
+		Help: "Estimate: projected percentage minus the target, negative when under (restricts nothing; the ladder uses the week average; NaN when unknown)",
 	})
 	BurnGuardPointsPerHour = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "datawatch_burn_guard_points_per_hour",
-		Help: "Weekly points burned per hour over the trailing window",
+		Help: "Estimate: weekly points burned per hour over the trailing window (restricts nothing; NaN when unknown)",
 	})
 	BurnGuardTicksTotal = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "datawatch_burn_guard_ticks_total",

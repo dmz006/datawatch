@@ -72,7 +72,9 @@ func RegisterAll(m *Manager) {
 func loadAndSave(cfgPath string, patch func(*config.Config)) error {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
-		cfg = config.DefaultConfig()
+		// Never save defaults over a config that could not be read, such as
+		// an encrypted one.
+		return fmt.Errorf("load config (nothing was written): %w", err)
 	}
 	patch(cfg)
 	return config.Save(cfg, cfgPath)

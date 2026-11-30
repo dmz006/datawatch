@@ -76,13 +76,24 @@ func TestStartSupervisorWakeFollowsConfigAndRunsLoop(t *testing.T) {
 	rec := supervisorloop.NewWakeRecord(supervisorLoopClock{}, 0)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	// The wake controller reads the block from its own goroutine.
+	var cfgMu sync.Mutex
+	setBlock := func(block config.SupervisorLoopConfig) {
+		cfgMu.Lock()
+		defer cfgMu.Unlock()
+		cfg.Autonomous.SupervisorLoop = block
+	}
 	ctl := startSupervisorWake(ctx, supervisorWakeDeps{
 		Subscriber: src,
-		Settings:   func() supervisorloop.Settings { return supervisorLoopSettingsFrom(cfg) },
-		Run:        func(supervisorloop.WakeBatch) { runs.Add(1) },
-		Sessions:   sessions,
-		Record:     rec,
-		Clock:      supervisorLoopClock{},
+		Settings: func() supervisorloop.Settings {
+			cfgMu.Lock()
+			defer cfgMu.Unlock()
+			return supervisorLoopSettingsFrom(cfg)
+		},
+		Run:      func(supervisorloop.WakeBatch) { runs.Add(1) },
+		Sessions: sessions,
+		Record:   rec,
+		Clock:    supervisorLoopClock{},
 	}, 5*time.Millisecond)
 	defer ctl.Close()
 
@@ -96,12 +107,12 @@ func TestStartSupervisorWakeFollowsConfigAndRunsLoop(t *testing.T) {
 	}
 
 	// Turn it on the way an operator does: the supervisor_loop config block.
-	cfg.Autonomous.SupervisorLoop = config.SupervisorLoopConfig{
+	setBlock(config.SupervisorLoopConfig{
 		supervisorloop.KeyWakeEnabled:         true,
 		supervisorloop.KeyWakeKinds:           []string{autonomouspkg.KindAutomatonStuckRunning},
 		supervisorloop.KeyWakeCoalesceSeconds: 0,
 		supervisorloop.KeyWakeSession:         "host-sup1",
-	}
+	})
 	deadline := time.Now().Add(5 * time.Second)
 	for !ctl.Active() && time.Now().Before(deadline) {
 		time.Sleep(2 * time.Millisecond)
@@ -125,7 +136,7 @@ func TestStartSupervisorWakeFollowsConfigAndRunsLoop(t *testing.T) {
 	}
 
 	// Turn it back off: the set is removed and an event does nothing again.
-	cfg.Autonomous.SupervisorLoop = config.SupervisorLoopConfig{supervisorloop.KeyWakeEnabled: false}
+	setBlock(config.SupervisorLoopConfig{supervisorloop.KeyWakeEnabled: false})
 	for ctl.Active() && time.Now().Before(deadline) {
 		time.Sleep(2 * time.Millisecond)
 	}

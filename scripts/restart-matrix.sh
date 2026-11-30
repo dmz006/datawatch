@@ -23,6 +23,11 @@
 #   RM_KILL_MODE    what a restart ends, mirroring the unit's KillMode:
 #                   control-group (default) TERMs the daemon pid and, by pid, its
 #                   direct children; process TERMs the daemon pid only
+#   RM_STOP_SIGNAL  TERM (default, a clean stop) or KILL (a crash or an
+#                   out-of-memory kill: no shutdown path runs)
+#   RM_LAYOUT       direct (default) or service: the sandbox daemon and its
+#                   multiplexer server as two transient user units with their
+#                   own limits (see restart-matrix/lib-service.sh)
 #
 # Output: PASS or FAIL per criterion on stdout, one JSON record per state and a
 # combined summary.json under <work root>/records. Exit status: 0 measured (or
@@ -39,6 +44,7 @@ RM_ENTRY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # owns (see --only below) and shares this entry point's work root and summary.
 RM_STATE_FILES=(
   states-session.sh # in-flight PRD work: planning, worker, verifier, script states
+  states-planning.sh # the planning paths and restarts at random moments
   states-other.sh   # capacity, external wait, final gate, git, automations, schedules, WebSocket
 )
 

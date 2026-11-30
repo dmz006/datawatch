@@ -416,7 +416,7 @@ func (m *Manager) acceptHeldTask(prdID, taskID, actor, note string) (*PRD, error
 		if err := m.store.SavePRD(cur); err != nil {
 			log.Printf("[autonomous] prd=%s record accept decision: %v", prdID, err)
 		}
-		dec := lastDecision(cur, reviewDecisionKind)
+		dec := m.lastDecisionLocked(cur, reviewDecisionKind)
 		m.emitPendingTaskEvents(cur, []pendingTaskEvent{ev}, dec)
 	}
 	m.withdrawInfraHoldQuestions(prdID, taskID, actor, "task accepted by "+actor+" without answering the question")

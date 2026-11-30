@@ -71,6 +71,13 @@ was a fixed value before this setting existed. See
 
 When a task's worker session ends, the worker's capacity slot is released and the verifier takes a slot of its own. A task shows `verifying` from the moment its worker has started, so the slot stays held while that session runs (except while the task is parked on a question or an outside wait). A slow verification therefore does not keep a lane shut for other work. The slot is not handed over. See [howto/automata-capacity.md](howto/automata-capacity.md#the-worker-slot-at-verification).
 
+## Allowed uses
+
+The automated work a model entry may be picked for (`plan`, `task`, `check`,
+`helper`). Empty means the default for the entry's kind. datawatch refuses any
+other automated use. See
+[howto/llm-registry.md](howto/llm-registry.md#allowed-uses-what-automated-work-an-entry-may-do).
+
 ## Allowed fall-through target
 
 An LLM entry setting (`fallthrough_target`, default off). With pool

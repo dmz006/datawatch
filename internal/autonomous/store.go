@@ -67,6 +67,9 @@ type Store struct {
 	// taskSaveHook is test-only: it runs before mutateTaskSaved saves, with
 	// the changed task.
 	taskSaveHook func(t *Task)
+	// mutateSaveHook is test-only: it runs before MutatePRD saves, with the
+	// changed record and the store lock held.
+	mutateSaveHook func(p *PRD)
 
 	// objectTagDeriver, when wired (NewManager does), re-derives the
 	// object system tags under the live tags.placement block and replaces
@@ -233,6 +236,39 @@ func (s *Store) DeletePRD(id string) error {
 // updated PRD. Refuses to edit a PRD that's currently `running` to
 // avoid racing the executor walk.
 func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
+	return s.updatePRDFields(id, title, spec, titleMarkKeep)
+}
+
+// UpdatePRDFieldsDatawatch is UpdatePRDFields for a title datawatch itself
+// writes (a defect batch or a tiny-fix Automaton), not one a person typed. A
+// non-blank title it writes is never marked typed, and a typed mark the record
+// held is cleared, so planning can name the Automaton again. The title and its
+// kind are saved in one write.
+func (s *Store) UpdatePRDFieldsDatawatch(id, title, spec string) (*PRD, error) {
+	return s.updatePRDFields(id, title, spec, titleMarkDatawatch)
+}
+
+// titleMark says how a title write sets TitleKind. It is applied inside the
+// same locked write that saves the title, so a forced stop can never leave a
+// new title saved without its kind.
+type titleMark int
+
+const (
+	// titleMarkKeep leaves TitleKind as it is (UpdatePRDFields).
+	titleMarkKeep titleMark = iota
+	// titleMarkEdit is an operator's edit: a changed title is typed, a blank
+	// one clears a typed mark, and a title resent unchanged keeps its kind.
+	titleMarkEdit
+	// titleMarkDatawatch is a title datawatch writes: a non-blank one is never
+	// typed and clears a typed mark.
+	titleMarkDatawatch
+)
+
+// updatePRDFields sets the title and spec of a non-running PRD and applies
+// mark to its TitleKind, then saves once. Title, kind and revision reach disk
+// together. A title write that marks the record bumps its revision, as
+// SavePRD did before the kind moved into this write.
+func (s *Store) updatePRDFields(id, title, spec string, mark titleMark) (*PRD, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
@@ -242,11 +278,29 @@ func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
 	if p.Status == PRDRunning {
 		return nil, fmt.Errorf("prd %q is running; cancel first", id)
 	}
+	before := p.Title
 	if title != "" {
 		p.Title = title
 	}
 	if spec != "" {
 		p.Spec = spec
+	}
+	switch mark {
+	case titleMarkEdit:
+		switch trimmed := strings.TrimSpace(title); {
+		case trimmed == "":
+			if title != "" && p.TitleKind == TitleKindTyped {
+				p.TitleKind = ""
+			}
+		case trimmed != strings.TrimSpace(before):
+			p.TitleKind = TitleKindTyped
+		}
+		p.Rev++
+	case titleMarkDatawatch:
+		if strings.TrimSpace(title) != "" && p.TitleKind == TitleKindTyped {
+			p.TitleKind = ""
+		}
+		p.Rev++
 	}
 	p.UpdatedAt = time.Now()
 	if err := s.persistPRD(id); err != nil {
@@ -486,6 +540,12 @@ func (s *Store) storiesSnapshot(prdID string) []Story {
 
 // SetStories replaces a PRD's story list (post-decompose).
 func (s *Store) SetStories(prdID string, stories []Story) error {
+	return s.setStoriesIf(prdID, stories, nil)
+}
+
+// setStoriesIf is SetStories that stores nothing, and returns errPlanRunEnded,
+// unless allowed (nil: always) holds under the store lock.
+func (s *Store) setStoriesIf(prdID string, stories []Story, allowed func() bool) error {
 	carried, missing := planIDs(stories)
 	var left idLeftovers
 	if missing {
@@ -493,6 +553,9 @@ func (s *Store) SetStories(prdID string, stories []Story) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if allowed != nil && !allowed() {
+		return errPlanRunEnded
+	}
 	prd, ok := s.prds[prdID]
 	if !ok {
 		return fmt.Errorf("prd %q not found", prdID)
@@ -557,6 +620,7 @@ func (s *Store) SetStories(prdID string, stories []Story) error {
 		}
 	}
 	prd.Story = stories
+	prd.PlanRanAt = planNotRun() // a new plan has not run
 	prd.UpdatedAt = time.Now()
 	return s.persistPRD(prdID)
 }
@@ -896,18 +960,28 @@ func (s *Store) MutateTask(id string, f func(*Task)) bool {
 // concurrent reader is involved — e.g. setPRDWaitReason racing a status poll
 // during a run). Mirrors MutateTask at the PRD level.
 func (s *Store) MutatePRD(id string, f func(p *PRD) bool) bool {
+	ok, _ := s.MutatePRDErr(id, f)
+	return ok
+}
+
+// MutatePRDErr is MutatePRD that also returns the error of the write. The
+// change is made in memory whether or not the write succeeds, as with
+// MutatePRD; the error is nil when nothing changed.
+func (s *Store) MutatePRDErr(id string, f func(p *PRD) bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
 	if !ok {
-		return false
+		return false, nil
 	}
 	if !f(p) {
-		return false
+		return false, nil
 	}
 	p.UpdatedAt = time.Now()
-	_ = s.persistPRD(id)
-	return true
+	if s.mutateSaveHook != nil {
+		s.mutateSaveHook(p)
+	}
+	return true, s.persistPRD(id)
 }
 
 // reindexPRDLocked rebuilds the s.stories/s.tasks lookup maps for every

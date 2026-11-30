@@ -387,13 +387,24 @@ func (m *Manager) taskCancelled(id string) bool {
 	return false
 }
 
+// setWaiting shows the task as waiting. A cancelled task is left as it is:
+// the wait callbacks look for a cancel before they call this, and one that
+// lands after that look must not be overwritten. The status is judged inside
+// the same store write that changes it.
 func (m *Manager) setWaiting(t *Task, reason string) {
 	var old TaskStatus
+	cancelled := false
 	applied := m.store.MutateTask(t.ID, func(c *Task) {
 		old = c.Status
+		if cancelled = c.Status == TaskCancelled; cancelled {
+			return
+		}
 		c.Status = TaskWaitingCapacity
 		c.WaitReason = reason
 	})
+	if cancelled {
+		return
+	}
 	if applied {
 		m.emitTaskStatus(nil, t, old, nil, nil)
 	}
@@ -517,7 +528,9 @@ func (m *Manager) admitPreferring(ctx context.Context, prd *PRD, t *Task, backen
 // here (instead of trusting the persisted value) keeps the ledger in sync
 // with a live table change without re-writing the PRD record.
 func (m *Manager) capacityPriorityOf(prd *PRD) int {
-	p, _ := ResolvePriority(prd, m.PriorityByKind())
+	byKind := m.PriorityByKind()
+	var p int
+	m.readLocked(func() { p, _ = ResolvePriority(prd, byKind) })
 	return p
 }
 
@@ -545,8 +558,10 @@ func (m *Manager) acquireLease(ctx context.Context, prd *PRD, t *Task, backend, 
 	rec := m.capacityAudit()
 	var waitStart time.Time
 	var lastCause WaitCause
+	stamp := led.PriorityStamp() // before the priority is read
 	req := capacity.Request{
-		Holder: t.ID, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, ExcludeNodes: exclude, PreferNode: prefer, Model: model, Role: role, Consumer: consumerSessionSpawn,
+		PriorityStamp: stamp,
+		Holder:        t.ID, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, ExcludeNodes: exclude, PreferNode: prefer, Model: model, Role: role, Consumer: consumerSessionSpawn,
 	}
 	// A pinned worker may only be placed on its node. A pin that cannot be
 	// honoured fails the admission here, naming the node, so the task never
@@ -759,8 +774,9 @@ func (m *Manager) replaceStaleLease(ctx context.Context, prd *PRD, t *Task, back
 
 // waitPlannerUnpaused blocks while the Automaton's project is paused, showing
 // the pause as its wait reason. A cancelled Automaton ends the wait with
-// errDecomposeCancelled.
-func (m *Manager) waitPlannerUnpaused(prd *PRD) error {
+// errDecomposeCancelled, and so does a run that is no longer current (cancel,
+// reject, reset, delete or a later run), at once.
+func (m *Manager) waitPlannerUnpaused(prd *PRD, run uint64) error {
 	dir := m.planDirOf(prd.ID)
 	b, blocked := m.pauseBlock(dir)
 	if !blocked {
@@ -769,16 +785,26 @@ func (m *Manager) waitPlannerUnpaused(prd *PRD) error {
 	defer m.clearPRDWaitReason(prd.ID)
 	poll := m.pauseWaitPoll()
 	clock := m.spawnWaitClock()
+	var ended <-chan struct{}
+	if run != 0 {
+		_, ended = m.planRuns.latest(prd.ID)
+	}
 	shown := ""
 	for blocked {
 		if m.plannerCancelled(prd.ID) {
 			return errDecomposeCancelled
 		}
+		if !m.planRunCurrent(prd.ID, run) {
+			return errPlanRunEnded
+		}
 		if reason := b.Message(); reason != shown {
 			m.setPRDWaitReason(prd.ID, reason)
 			shown = reason
 		}
-		<-clock.After(poll)
+		select {
+		case <-ended:
+		case <-clock.After(poll):
+		}
 		b, blocked = m.pauseBlock(dir)
 	}
 	return nil
@@ -812,24 +838,43 @@ func (m *Manager) waitPlannerUnpaused(prd *PRD) error {
 // task path's taskCancelled) instead of holding its queue position until the
 // global capacity wait timeout. With capacity off the attempt runs unchanged.
 func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req DecomposeRequest) (string, error) {
+	out, err := m.decomposeLeased(prd, backend, model, req)
+	// Whatever the planner ended with, a run that is no longer current ends
+	// here: its answer is not checked, retried or saved.
+	if !m.planRunCurrent(prd.ID, req.run) {
+		return "", errPlanRunEnded
+	}
+	return out, err
+}
+
+// startPlanner runs the planner for req, unless its run is no longer current.
+func (m *Manager) startPlanner(req DecomposeRequest) (string, error) {
+	if !m.planRunCurrent(req.PRDID, req.run) {
+		return "", errPlanRunEnded
+	}
+	return m.decompose(req)
+}
+
+// decomposeLeased is decomposeAdmitted without the check of the answer.
+func (m *Manager) decomposeLeased(prd *PRD, backend, model string, req DecomposeRequest) (string, error) {
 	if req.OnPlannerSpawned == nil {
 		// Name the planner session on the PRD as soon as it is spawned, so a
 		// daemon restart can find it (see RecordPlannerSession).
-		prdID := prd.ID
+		prdID, run := prd.ID, req.run
 		req.OnPlannerSpawned = func(sessionID, outputFile string) {
-			m.RecordPlannerSession(prdID, sessionID, outputFile)
+			m.recordPlannerSession(prdID, sessionID, outputFile, run)
 		}
 	}
 	// A start the engine made waits for an operator pause before each planner
 	// session, retries included. An operator's own decompose does not.
 	engine := m.enginePlanning(prd.ID)
 	if engine {
-		if err := m.waitPlannerUnpaused(prd); err != nil {
+		if err := m.waitPlannerUnpaused(prd, req.run); err != nil {
 			return "", err
 		}
 	}
 	if !m.capacityOn() {
-		return m.decompose(req)
+		return m.startPlanner(req)
 	}
 	m.mu.Lock()
 	led, keysFn, choicesFn := m.capacity, m.capacityKeys, m.capacityChoices
@@ -838,11 +883,13 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 	pools := decomposePools(allPools)
 	choices := nodeChoicesFor(choicesFn, backend, model)
 	if len(pools) == 0 && len(choices) == 0 {
-		return m.decompose(req)
+		return m.startPlanner(req)
 	}
 	holder := "plan:" + prd.ID
+	stamp := led.PriorityStamp() // before the priority is read
 	lreq := capacity.Request{
-		Holder: holder, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, Model: model, Role: capacity.RolePlanner, Consumer: consumerSessionSpawn,
+		PriorityStamp: stamp,
+		Holder:        holder, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, Model: model, Role: capacity.RolePlanner, Consumer: consumerSessionSpawn,
 	}
 	// An operator-started plan skips the automatic-only blocks (usage
 	// back-off, burn guard, usage hold), as an operator session start does.
@@ -869,7 +916,7 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 		fell = alt
 		return altReq, true
 	}
-	err := led.AcquireRechecking(context.Background(), lreq, m.capacityWait(), func() bool { return m.plannerCancelled(prd.ID) }, func(reason string) {
+	err := led.AcquireRechecking(context.Background(), lreq, m.capacityWait(), func() bool { return m.plannerCancelled(prd.ID) || !m.planRunCurrent(prd.ID, req.run) }, func(reason string) {
 		m.setPRDWaitReason(prd.ID, reason)
 	}, recheck)
 	if err != nil {
@@ -888,7 +935,7 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 		if _, blocked := m.pauseBlock(m.planDirOf(prd.ID)); blocked {
 			// Paused while queued: give the slot back and wait for the resume.
 			led.Release(holder)
-			return m.decomposeAdmitted(prd, backend, model, req)
+			return m.decomposeLeased(prd, backend, model, req)
 		}
 	}
 	defer led.Release(holder)
@@ -903,13 +950,13 @@ func (m *Manager) decomposeAdmitted(prd *PRD, backend, model string, req Decompo
 			return true
 		})
 		req.Backend, req.Model = fell.Backend, fell.Model
-		return m.decompose(req)
+		return m.startPlanner(req)
 	}
 	// Planning requeue (planning_requeue.go): the PRD's decomposition pair
 	// can change while this admission was queued — the queue entry is
 	// retargeted onto this pool — so the execution must carry the pair the
 	// PRD holds NOW, not the one resolved before the capacity wait.
-	return m.decompose(m.planningRequestAtGrant(prd, req))
+	return m.startPlanner(m.planningRequestAtGrant(prd, req))
 }
 
 // decomposePools drops the "host" pool from a decompose lease. The
@@ -933,11 +980,8 @@ func decomposePools(pools []string) []string {
 // PRD can also be gone; that is not a cancel (the waiter simply finishes and
 // the LLM call fails on the missing PRD, same as before capacity existed).
 func (m *Manager) plannerCancelled(prdID string) bool {
-	prd, ok := m.store.GetPRD(prdID)
-	if !ok {
-		return false
-	}
-	return prd.Status == PRDCancelled || prd.Status == PRDRejected
+	status, ok := m.prdStatusOf(prdID)
+	return ok && (status == PRDCancelled || status == PRDRejected)
 }
 
 // setPRDWaitReason persists why the planner is queued on the PRD and emits a

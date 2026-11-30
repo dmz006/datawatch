@@ -16,6 +16,7 @@ import (
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/deploy"
+	"github.com/dmz006/datawatch/internal/genartifacts"
 	"github.com/dmz006/datawatch/internal/git"
 )
 
@@ -269,6 +270,9 @@ func (r *Runner) scriptDir() string {
 
 // runState is one run in progress.
 type runState struct {
+	// base is the run's context without its cancellation, for the reads made
+	// where no context is passed: it keeps what that context carries.
+	base   context.Context
 	r      *Runner
 	m      *Merger
 	req    RunRequest
@@ -389,7 +393,7 @@ func (s *runState) record() {
 // always carries the steps that ran.
 func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	res, rerr := r.resolve()
-	st := &runState{r: r, req: req, source: string(res.Source)}
+	st := &runState{base: context.WithoutCancel(ctx), r: r, req: req, source: string(res.Source)}
 	st.run = autonomous.MergePipelineRun{
 		ID: newRunID(), Project: r.Project, Branches: append([]string{}, req.Branches...),
 		Source: st.source, Reason: redact(res.Reason), Start: r.now(),
@@ -410,6 +414,9 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	}
 	if len(req.Branches) == 0 {
 		return finish(autonomous.MergeRunFailed, errors.New("at least one branch is required"))
+	}
+	if err := readsAsOption("main branch name", r.mainBranch()); err != nil {
+		return finish(autonomous.MergeRunFailed, err)
 	}
 	if r.Locks != nil {
 		holder := autonomous.MergeLockHolder{RunID: st.run.ID, AutomatonID: req.AutomatonID, Branches: req.Branches}
@@ -450,7 +457,7 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 			st.run.Reason = redact(err.Error())
 			return finish(autonomous.MergeRunFailed, err)
 		}
-		defer st.closeIsolation()
+		defer st.closeIsolation(ctx)
 		if err := st.openIsolation(ctx); err != nil {
 			st.run.Reason = redact(err.Error())
 			return finish(autonomous.MergeRunFailed, err)
@@ -545,7 +552,9 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 		}
 		failures++
 		st.failedSteps++
-		if step.EffectiveOnFailure() != OnFailureContinue {
+		// A makefile link out of the project stops the run whatever the step's
+		// on_failure says; other failures follow on_failure.
+		if step.EffectiveOnFailure() != OnFailureContinue || errors.Is(err, errMakefileLinksOut) {
 			return finish(autonomous.MergeRunFailed, fmt.Errorf("step %s failed: %w", step.Name, err))
 		}
 		i++
@@ -730,11 +739,23 @@ func (s *runState) builtinPostShipHook(ctx context.Context, builtin, version str
 	return "", builtinErr("unknown built-in post-ship hook %q", builtin)
 }
 
+// noMakeTargetNote begins the account of a step left out for a missing make
+// target.
+const noMakeTargetNote = "the project's Makefile has no "
+
 // execute performs the step and returns its result and a short account. The
 // caller bounds it with the step's timeout.
 func (s *runState) execute(ctx context.Context, step Step) (string, string, error) {
-	if step.RequiresMakeTarget != "" && !makefileHasTarget(s.r.Dir, step.RequiresMakeTarget) {
-		return autonomous.MergeStepSkipped, "the project's Makefile has no " + step.RequiresMakeTarget + " target", nil
+	if step.RequiresMakeTarget != "" {
+		// A makefile link out of the project fails the step; it is not
+		// skipped as a missing target would be.
+		if name, out := makefileLinksOut(s.r.Dir); out {
+			note := makefileLinkNote(name, step.RequiresMakeTarget)
+			return autonomous.MergeStepFailed, note, fmt.Errorf("%w: %s", errMakefileLinksOut, note)
+		}
+		if !makefileHasTarget(s.r.Dir, step.RequiresMakeTarget) {
+			return autonomous.MergeStepSkipped, noMakeTargetNote + step.RequiresMakeTarget + " target", nil
+		}
 	}
 	// The release gate applies to every step that leaves the machine, and
 	// only to those: it is decided at most once per run, before the first
@@ -852,6 +873,9 @@ func (s *runState) command(ctx context.Context, step Step) (string, error) {
 	if err != nil {
 		return tail(res.Out, 2000), fmt.Errorf("did not finish: %w", err)
 	}
+	if res.Limit != "" {
+		return res.Limit + "\n" + tail(res.Out, 2000), errors.New(res.Limit)
+	}
 	if res.Code != 0 {
 		return fmt.Sprintf("exit %d\n%s", res.Code, tail(res.Out, 2000)), fmt.Errorf("exit %d", res.Code)
 	}
@@ -875,7 +899,6 @@ func (s *runState) hook(ctx context.Context, step Step) (string, error) {
 
 // action runs a built-in action.
 func (s *runState) action(ctx context.Context, step Step) (string, error) {
-	r := s.r
 	switch step.Action {
 	case ActionRebaseOntoMain:
 		return s.rebaseOntoMain(ctx)
@@ -890,7 +913,7 @@ func (s *runState) action(ctx context.Context, step Step) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return r.insertChangelog(v, s.req.Title)
+		return s.insertReleaseEntry(v)
 	case ActionSetReadmeReleaseLine:
 		return s.setReadmeReleaseLine()
 	case ActionCommitReleaseBump:
@@ -981,15 +1004,9 @@ func (s *runState) fetchMain(ctx context.Context, main string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	names := strings.Fields(out)
-	if len(names) == 0 {
+	remote := pickRemote(out)
+	if remote == "" {
 		return "", nil
-	}
-	remote := names[0]
-	for _, n := range names {
-		if n == "origin" {
-			remote = n
-		}
 	}
 	if _, err := s.m.gitOK(ctx, s.r.Dir, "fetch", "--quiet", remote, main); err != nil {
 		return "", fmt.Errorf("fetch %s from %s: %w", main, remote, err)
@@ -1007,16 +1024,16 @@ func (s *runState) rebaseBranch(ctx context.Context, branch, old, main string) e
 		return err
 	}
 	defer func() {
-		_, _ = s.m.git(context.Background(), s.r.Dir, "worktree", "remove", "--force", tmp)
+		_, _ = s.m.git(context.WithoutCancel(ctx), s.r.Dir, "worktree", "remove", "--force", tmp)
 		_ = os.RemoveAll(tmp)
-		_, _ = s.m.git(context.Background(), s.r.Dir, "worktree", "prune")
+		_, _ = s.m.git(context.WithoutCancel(ctx), s.r.Dir, "worktree", "prune")
 	}()
 	if _, err := s.m.gitOK(ctx, s.r.Dir, "worktree", "add", "--quiet", "--detach", tmp, old); err != nil {
 		return err
 	}
 	res, err := s.m.git(ctx, tmp, "rebase", "refs/heads/"+main)
 	if err != nil || res.Code != 0 {
-		_, _ = s.m.git(context.Background(), tmp, "rebase", "--abort")
+		_, _ = s.m.git(context.WithoutCancel(ctx), tmp, "rebase", "--abort")
 		if err != nil {
 			return err
 		}
@@ -1078,6 +1095,11 @@ func (s *runState) mergeBranches(ctx context.Context) (string, error) {
 			}
 		}
 		out, err := s.m.MergeBranch(ctx, req)
+		if len(out.Files) > 0 {
+			s.run.Conflicts = append(s.run.Conflicts, autonomous.MergeRunConflict{
+				Branch: b, Files: append([]string(nil), out.Files...), Asked: out.Status == StatusAsked, Note: redact(out.Summary),
+			})
+		}
 		if err != nil && s.shadow() && errors.Is(err, ErrNoQuestionChannel) {
 			err = fmt.Errorf("shadow run: this conflict would be put to the operator. %s", out.Summary)
 		}
@@ -1600,13 +1622,16 @@ func shortSHA(sha string) string {
 var versionLine = regexp.MustCompile(`(?m)^var Version = "([^"]*)"`)
 var semver3 = regexp.MustCompile(`^([0-9]+)\.([0-9]+)\.([0-9]+)$`)
 
-func (r *Runner) readInside(rel string) (string, []byte, error) {
+func (r *Runner) readInside(rel string) ([]byte, error) {
 	if err := checkDir(rel); err != nil {
-		return "", nil, fmt.Errorf("%s: %w", rel, err)
+		return nil, fmt.Errorf("%s: %w", rel, err)
 	}
-	p := filepath.Join(r.Dir, filepath.FromSlash(rel))
-	data, err := os.ReadFile(p) // #nosec G304 -- relative path validated, joined under the project
-	return p, data, err
+	return readFileInside(r.Dir, rel)
+}
+
+// writeInside writes the new text of a file readInside read.
+func (r *Runner) writeInside(rel string, data []byte) error {
+	return writeFileInside(r.Dir, rel, data, 0o644)
 }
 
 // currentVersion reads the version from the first version file.
@@ -1614,7 +1639,7 @@ func (r *Runner) currentVersion() (string, error) {
 	if len(r.versionFiles()) == 0 {
 		return "", errNoVersionFiles
 	}
-	_, data, err := r.readInside(r.versionFiles()[0])
+	data, err := r.readInside(r.versionFiles()[0])
 	if err != nil {
 		return "", err
 	}
@@ -1675,7 +1700,7 @@ func (r *Runner) versionFilesCarry(v string) (bool, error) {
 		return false, errNoVersionFiles
 	}
 	for _, f := range r.versionFiles() {
-		_, data, err := r.readInside(f)
+		data, err := r.readInside(f)
 		if err != nil {
 			return false, err
 		}
@@ -1702,17 +1727,17 @@ func (r *Runner) writeVersion(v string) error {
 		return errNoVersionFiles
 	}
 	for _, f := range r.versionFiles() {
-		p, data, err := r.readInside(f)
+		data, err := r.readInside(f)
 		if err != nil {
 			return err
 		}
 		if !versionLine.Match(data) {
 			return fmt.Errorf("no `var Version = \"...\"` line in %s; nothing changed", f)
 		}
-		out = append(out, pending{p, versionLine.ReplaceAll(data, []byte(`var Version = "`+v+`"`))})
+		out = append(out, pending{f, versionLine.ReplaceAll(data, []byte(`var Version = "`+v+`"`))})
 	}
 	for _, o := range out {
-		if err := os.WriteFile(o.path, o.data, 0o644); err != nil { // #nosec G306 -- source file, normal mode
+		if err := r.writeInside(o.path, o.data); err != nil {
 			return err
 		}
 	}
@@ -1722,7 +1747,7 @@ func (r *Runner) writeVersion(v string) error {
 // insertChangelog adds `## vX.Y.Z — title` under the first unreleased heading
 // unless a heading for that version is already there.
 func (r *Runner) insertChangelog(version, title string) (string, error) {
-	p, data, err := r.readInside(r.changelog())
+	data, err := r.readInside(r.changelog())
 	if err != nil {
 		return "", err
 	}
@@ -1745,10 +1770,73 @@ func (r *Runner) insertChangelog(version, title string) (string, error) {
 	}
 	ins := []string{"", "## v" + version + " — " + title, ""}
 	lines = append(lines[:at+1], append(ins, lines[at+1:]...)...)
-	if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644); err != nil { // #nosec G306 -- changelog, normal mode
+	if err := r.writeInside(r.changelog(), []byte(strings.Join(lines, "\n"))); err != nil {
 		return "", err
 	}
 	return "inserted the heading for v" + version, nil
+}
+
+// changelogDraft is the changelog entry the Automaton drafted, as the
+// candidate holds it, without a version heading of its own; "" when there is
+// none.
+func (s *runState) changelogDraft() string {
+	id := s.req.AutomatonID
+	if !automatonFileID.MatchString(id) {
+		return ""
+	}
+	rel := strings.ReplaceAll(genartifacts.DefaultPaths()[genartifacts.ChangelogDraft], genartifacts.IDPlaceholder, id)
+	data, err := s.r.readInside(rel)
+	if err != nil || len(data) > maxChangelogDraftBytes {
+		return ""
+	}
+	body := strings.TrimSpace(strings.ReplaceAll(string(data), "\r\n", "\n"))
+	if strings.HasPrefix(body, "## ") {
+		_, body, _ = strings.Cut(body, "\n")
+		body = strings.TrimSpace(body)
+	}
+	// A second release heading would be a second release.
+	for _, l := range strings.Split(body, "\n") {
+		if strings.HasPrefix(l, "## ") {
+			return ""
+		}
+	}
+	return body
+}
+
+var automatonFileID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+const maxChangelogDraftBytes = 64 << 10
+
+// insertReleaseEntry writes the release's changelog heading and, under it, the
+// Automaton's drafted entry when the candidate holds one.
+func (s *runState) insertReleaseEntry(version string) (string, error) {
+	note, err := s.r.insertChangelog(version, s.req.Title)
+	if err != nil || !strings.HasPrefix(note, "inserted") {
+		return note, err
+	}
+	body := s.changelogDraft()
+	if body == "" {
+		return note + "; no changelog draft was found, so it has no text", nil
+	}
+	data, err := s.r.readInside(s.r.changelog())
+	if err != nil {
+		return "", err
+	}
+	head := "## v" + version + " — " + s.req.Title + "\n"
+	// The entry sits as one block: a blank line before it and one before
+	// the next release.
+	gap := "\n\n"
+	if !strings.Contains(string(data), head+gap) {
+		return "", fmt.Errorf("the heading for v%s was not found to put the drafted entry under", version)
+	}
+	if strings.Contains(string(data), head+"\n\n\n") {
+		gap = "\n\n\n"
+	}
+	text := strings.Replace(string(data), head+gap, head+"\n"+body+"\n\n", 1)
+	if err := s.r.writeInside(s.r.changelog(), []byte(text)); err != nil {
+		return "", err
+	}
+	return note + " with the Automaton's drafted entry", nil
 }
 
 // readmeReleaseShape matches the version and date on a Current release: line,
@@ -1766,7 +1854,7 @@ func (s *runState) setReadmeReleaseLine() (string, error) {
 		return "", err
 	}
 	name := s.r.readme()
-	p, data, err := s.r.readInside(name)
+	data, err := s.r.readInside(name)
 	if err != nil {
 		return "", err
 	}
@@ -1791,7 +1879,7 @@ func (s *runState) setReadmeReleaseLine() (string, error) {
 	}
 	date := s.r.now().Format("2006-01-02")
 	lines[at] = line[:loc[2]] + v + line[loc[3]:loc[4]] + date + line[loc[5]:]
-	if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644); err != nil { // #nosec G306 -- README, normal mode
+	if err := s.r.writeInside(name, []byte(strings.Join(lines, "\n"))); err != nil {
 		return "", err
 	}
 	return "set the " + currentReleasePrefix + " line in " + name + " to v" + v + " (" + date + ")", nil
@@ -1842,8 +1930,21 @@ func (e ExecShipRunner) run(ctx context.Context, dir, name string, args ...strin
 	return redact(tail(res.Out, 500)), nil
 }
 
+// readsAsOption is the refusal of a value git would get as an argument of its
+// own and read as an option, because it starts with "-". It returns nil for
+// any other value.
+func readsAsOption(what, value string) error {
+	if strings.HasPrefix(value, "-") {
+		return fmt.Errorf("invalid %s %q: it starts with \"-\"", what, value)
+	}
+	return nil
+}
+
 // Tag implements ShipRunner.
 func (e ExecShipRunner) Tag(ctx context.Context, dir, tag, message string) error {
+	if err := readsAsOption("tag name", tag); err != nil {
+		return err
+	}
 	_, err := e.run(ctx, dir, "git", "tag", "-a", tag, "-m", message)
 	return err
 }
@@ -1875,6 +1976,12 @@ func (e ExecShipRunner) push(ctx context.Context, dir, src, headRev, branch, tag
 	remote := e.Remote
 	if remote == "" {
 		remote = "origin"
+	}
+	if err := git.CheckRemoteName(remote); err != nil {
+		return fmt.Errorf("push %s: %w", branch, err)
+	}
+	if err := errors.Join(readsAsOption("branch name", branch), readsAsOption("commit", headRev)); err != nil {
+		return err
 	}
 	if hasRemote, err := e.hasRemotes(ctx, m, dir); err != nil {
 		return err
@@ -1915,6 +2022,9 @@ func (e ExecShipRunner) checkFastForward(ctx context.Context, m *Merger, dir, re
 		return nil
 	}
 	remoteHead := fields[0]
+	if !git.IsObjectID(remoteHead) {
+		return fmt.Errorf("list %s on %s: git's answer does not start with a commit id", branch, remote)
+	}
 	if _, err := m.gitOK(ctx, dir, "fetch", "--quiet", remote, branch); err != nil {
 		return fmt.Errorf("fetch %s from %s: %w", branch, remote, err)
 	}

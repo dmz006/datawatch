@@ -210,7 +210,7 @@ type mcpBridgeAPI interface {
 var startTime = time.Now()
 
 // Version is set at build time. The server package uses this for /api/health and /api/info.
-var Version = "9.187.42"
+var Version = "9.187.61"
 
 // broadcastSessionsAsync pushes the session-list change to every client
 // without blocking the caller. The default-view sessions are selected with
@@ -281,6 +281,7 @@ type Server struct {
 	schedStore         *session.ScheduleStore
 	exitHookStore      *session.ExitHookStore      // BL356
 	queueStore         *session.QueueStore         // BL357
+	requests           delivery.RequestService     // delivery job 4; nil until wired
 	discussionSubStore *session.DiscussionSubStore // BL358
 	resultStore        *session.ResultStore        // BL360
 	// scheduleResultStore — per-schedule structured result history backing
@@ -414,7 +415,8 @@ type Server struct {
 	// pauseStore is the operator pause service (see pause.go); nil = not wired.
 	pauseStore *pause.Store
 	// delivery is the delivery check (see delivery.go); nil = not wired. The
-	// daemon wires it after the web server is serving, so deliveryMu guards it.
+	// daemon wires it after the web server is serving, so deliveryMu guards it,
+	// and requests too.
 	deliveryMu sync.RWMutex
 	delivery   delivery.Service
 	// backoffReserve is the review-reserve gate (nil = not wired); the usage
@@ -1439,7 +1441,16 @@ func (s *Server) handleOpenWebUIModels(w http.ResponseWriter, r *http.Request) {
 func (s *Server) SetMCPDocsFunc(fn func() interface{}) { s.mcpDocsFunc = fn }
 
 // SetMCPBridge wires the daemon MCP server for /api/mcp/tools and /api/mcp/call.
-func (s *Server) SetMCPBridge(b mcpBridgeAPI) { s.mcpBridge = b }
+func (s *Server) SetMCPBridge(b mcpBridgeAPI) {
+	s.mcpBridge = b
+	// The request tools run in this process and write the same audit line as
+	// the request routes for an ID datawatch does not have.
+	if a, ok := b.(interface {
+		SetRequestAudit(func(delivery.Caller, string, string))
+	}); ok {
+		a.SetRequestAudit(s.auditRequestUnknown)
+	}
+}
 
 // SetSessionTokenStore wires the Design A3 per-session scoped-credential
 // store so fedAuthMiddleware can recognize a session's token as a
@@ -5641,6 +5652,9 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 				if llmEntry.OutputMode != "" && opts.OutputMode == "" {
 					opts.OutputMode = llmEntry.OutputMode
 				}
+				if llmEntry.Kind == inference.KindOllama {
+					opts.OutputMode = "chat" // Ollama sessions are chat only
+				}
 				if llmEntry.InputMode != "" && opts.InputMode == "" {
 					opts.InputMode = llmEntry.InputMode
 				}
@@ -5679,6 +5693,26 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 	// double-acquire the same pool and could deadlock a node capped at 1.
 	// Short timeout (a few seconds, not the autonomous path's hours-long
 	// default) because this blocks a synchronous HTTP request.
+	// A start the daemon marked with a use is held to the entry's allowed uses.
+	// Checked here, after every default and override has chosen the backend.
+	if use := r.Header.Get(InternalModelUseHeader); use != "" {
+		ref := resolvedLLMRef
+		if ref == "" || opts.Backend != req.Backend {
+			ref = opts.Backend
+		}
+		if ref == "" && s.cfg != nil {
+			ref = s.cfg.Session.LLMBackend
+		}
+		if ref == "" {
+			ref = string(inference.KindClaudeCode)
+		}
+		if err := inference.CheckUse(s.inferenceReg, ref, inference.Use(use)); err != nil {
+			jsonError(w, http.StatusForbidden, err.Error())
+			return
+		}
+		// Kept on the session: a later move to another backend is held to it.
+		opts.ModelUse = use
+	}
 	capacityHolder := ""
 	// Admission class is decided by how the daemon launched this start (the
 	// internal marker), never by a request field: one_shot is accepted and
@@ -6625,7 +6659,6 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 			"host":         s.cfg.Ollama.Host,
 			"console_cols": s.cfg.Ollama.ConsoleCols,
 			"console_rows": s.cfg.Ollama.ConsoleRows,
-			"output_mode":  s.cfg.Ollama.OutputMode,
 			"input_mode":   s.cfg.Ollama.InputMode,
 		},
 		"opencode": map[string]interface{}{
@@ -7308,6 +7341,8 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 		},
 		// delivery check: effective values (unset keys read their defaults).
 		"delivery": deliveryConfigSurface(s.cfg.Delivery),
+		// request settings (delivery job 4): every one at its value in force.
+		"delivery_requests": requestSettingsSurface(s.cfg.Delivery),
 		// scheduled-jobs results: per-schedule result history store.
 		"results": map[string]interface{}{
 			"schedule_history_limit": s.cfg.Results.EffectiveScheduleHistoryLimit(),
@@ -10080,8 +10115,6 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 			cfg.OpenCodeACP.OutputMode = toString(v)
 		case "opencode_prompt.output_mode":
 			cfg.OpenCodePrompt.OutputMode = toString(v)
-		case "ollama.output_mode":
-			cfg.Ollama.OutputMode = toString(v)
 		case "openwebui.output_mode":
 			cfg.OpenWebUI.OutputMode = toString(v)
 		case "aider.output_mode":
@@ -14232,6 +14265,16 @@ func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	if !s.checkProxyAuth(w, r, serverName) {
 		return
 	}
+	// Tracked requests to or from another computer (an agent worker too) are
+	// not supported: nothing is sent.
+	forwarded := remotePath
+	if serverName == "agent" {
+		_, rest, _ := strings.Cut(strings.TrimPrefix(remotePath, "/"), "/")
+		forwarded = "/" + rest
+	}
+	if refuseCrossHostRequest(w, r, forwarded) {
+		return
+	}
 
 	// Agent-worker namespace: /api/proxy/agent/<id>/...
 	// Strip one more segment to get the worker ID, hand off to the
@@ -16261,7 +16304,11 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 		// GET /api/queue — list
 		role := r.URL.Query().Get("role")
 		state := r.URL.Query().Get("state")
-		items := s.queueStore.List(role, state)
+		items, err := listQueue(s.queueStore, role, state)
+		if err != nil {
+			http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusServiceUnavailable)
+			return
+		}
 		writeJSONOK(w, items)
 
 	case r.Method == http.MethodPost && sub == "push":
@@ -16287,7 +16334,6 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && sub == "claim":
 		var req struct {
 			Role         string `json:"role"`
-			ClaimedBy    string `json:"claimed_by"`
 			LeaseSeconds int    `json:"lease_seconds"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -16298,7 +16344,8 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"error":"role is required"}`, http.StatusBadRequest)
 			return
 		}
-		it, err := s.queueStore.Claim(req.Role, req.ClaimedBy, req.LeaseSeconds)
+		// Who claims comes from the credential; the body's claimed_by is not used.
+		it, err := s.queueStore.Claim(req.Role, delivery.QueueClaimant(s.requestCaller(r)), req.LeaseSeconds)
 		if err != nil {
 			http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusInternalServerError)
 			return
@@ -16318,6 +16365,13 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"error":"id is required"}`, http.StatusBadRequest)
 			return
 		}
+		if delivery.IsRequestID(req.ID) {
+			s.queueRequest(w, r, req.ID, delivery.VerbReport, func(svc delivery.RequestService, c delivery.Caller) error {
+				_, err := svc.Report(context.WithoutCancel(r.Context()), c, req.ID, delivery.ReportInput{Text: delivery.QueueResultText(req.Result)})
+				return err
+			})
+			return
+		}
 		if err := s.queueStore.Complete(req.ID, req.Result); err != nil {
 			http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusInternalServerError)
 			return
@@ -16335,6 +16389,13 @@ func (s *Server) handleQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.ID == "" {
 			http.Error(w, `{"error":"id is required"}`, http.StatusBadRequest)
+			return
+		}
+		if delivery.IsRequestID(req.ID) {
+			s.queueRequest(w, r, req.ID, delivery.VerbDecline, func(svc delivery.RequestService, c delivery.Caller) error {
+				_, err := svc.Decline(context.WithoutCancel(r.Context()), c, req.ID, delivery.DeclineInput{ReasonCode: delivery.WhyDeclined, Text: req.Error})
+				return err
+			})
 			return
 		}
 		if err := s.queueStore.Fail(req.ID, req.Error); err != nil {

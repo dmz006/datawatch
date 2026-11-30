@@ -48,6 +48,7 @@
 package autonomous
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -184,6 +185,11 @@ func (m *Manager) decomposeLintHook(prd *PRD, title, raw string, stories []Story
 	for i := 0; st.mode == config.DecomposeLintModeEnforce && SummaryOf(findingsSet).Block > 0 && i < st.maxRetries; i++ {
 		attempts++
 		nextTitle, nextRaw, nextStories, rerr := retry(decomposeLintFeedback(findingsSet))
+		if errors.Is(rerr, errPlanRunEnded) {
+			// The Automaton moved on: nothing is recorded, since saving a
+			// deleted record would bring it back. The caller ends the run.
+			return title, raw, stories
+		}
 		if rerr != nil || len(nextStories) == 0 {
 			// A failed, unparseable or empty retry keeps the last good
 			// plan — decompose never fails because of the lint check.
@@ -244,7 +250,7 @@ func (m *Manager) decomposeLintTemplateCfg() *config.Config {
 // retryDecomposeWithFeedback runs one enforce-mode retry attempt: the
 // decomposer with the feedback block appended to the original prompt,
 // parsed. Shared by both decompose twins' decomposeLintHook call.
-func (m *Manager) retryDecomposeWithFeedback(prd *PRD, backend, model string, effort Effort, spec string) (string, string, []Story, error) {
+func (m *Manager) retryDecomposeWithFeedback(prd *PRD, backend, model string, effort Effort, spec string, run uint64) (string, string, []Story, error) {
 	m.mu.Lock()
 	timeout := m.cfg.PlanningTimeoutSeconds
 	m.mu.Unlock()
@@ -257,6 +263,7 @@ func (m *Manager) retryDecomposeWithFeedback(prd *PRD, backend, model string, ef
 		ScopeBlock:     ScopeBlock(prd),
 		PRDID:          prd.ID,
 		TimeoutSeconds: timeout,
+		run:            run,
 	})
 	if derr != nil {
 		return "", "", nil, derr

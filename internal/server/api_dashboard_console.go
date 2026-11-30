@@ -295,6 +295,11 @@ func (s *Server) buildLanes(context.Context) (int, string, error) {
 	return count, strings.Join(parts, "; "), nil
 }
 
+// overTargetNote says an estimate over the target restricts no job: only the week average can.
+func overTargetNote() string {
+	return "projected over target (an estimate that restricts no job; only the week average can)"
+}
+
 // buildUsage rolls up the burn guard state and the usage advice projection;
 // the count is the weekly usage percent at the reading when the advice is
 // usable. The section is available when at least one of the two subsystems
@@ -313,7 +318,7 @@ func (s *Server) buildUsage(ctx context.Context) (int, string, error) {
 				line += fmt.Sprintf(", target %.0f%%", p.Target)
 			}
 			if p.Over {
-				line += ", projected over target"
+				line += ", " + overTargetNote()
 			}
 		}
 		if pc := st.Pace; pc != nil {

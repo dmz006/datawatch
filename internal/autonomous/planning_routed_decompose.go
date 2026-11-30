@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/inference"
 )
 
 // routedPlan is the planner resolution both decompose twins share (see
@@ -42,7 +43,7 @@ func (rp routedPlan) plainRecord(now time.Time) *PlanningRecord {
 // the single-attempt loop. Each planner call keeps the single-attempt
 // behaviour: admission (decomposeAdmitted), cancel, and the bounded infra
 // retry. It returns the finalized PRD and the stored stories.
-func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prompt string, effort Effort) (*PRD, []Story, error) {
+func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prompt string, effort Effort, run uint64) (*PRD, []Story, error) {
 	for {
 		ctx, cancel := context.WithCancel(context.Background())
 		var (
@@ -66,11 +67,11 @@ func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prom
 				if prd.LastDecomposeFailure != nil {
 					attemptPrompt += fmt.Sprintf("\n\nYour previous attempt failed: %s\nFix this in your next response.", prd.LastDecomposeFailure.Detail)
 				}
-				r, derr := m.decomposeAdmitted(prd, backend, model, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: model, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds})
+				r, derr := m.decomposeAdmitted(prd, backend, model, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: model, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds, run: run})
 				if derr != nil {
 					// A record closed during planning gets no further planner,
 					// on this rung or the next.
-					if errors.Is(derr, errDecomposeCancelled) || m.closedToRecoveryID(prd.ID) {
+					if errors.Is(derr, errDecomposeCancelled) || m.closedToRecoveryID(prd.ID) || m.planningInterrupted(derr) {
 						fatal = derr
 						cancel()
 						return "", derr
@@ -83,7 +84,7 @@ func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prom
 						}
 						continue
 					}
-					if m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
+					if !inference.IsUseRefused(derr) && m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
 						continue
 					}
 					// Budget spent for this planner: let the ladder escalate.
@@ -102,6 +103,9 @@ func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prom
 		cancel()
 		if fatal != nil {
 			return nil, nil, fatal
+		}
+		if !m.planRunCurrent(prdID, run) {
+			return nil, nil, errPlanRunEnded
 		}
 		rec := NewPlanningRecordFromLadder(*rp.Decision, lr, time.Now())
 		if len(lr.FinalStories) == 0 {
@@ -122,7 +126,7 @@ func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prom
 			return nil, nil, cause
 		}
 		s := lr.FinalStories
-		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s); outcome {
+		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s, run); outcome {
 		case decomposeAttemptRetry:
 			continue
 		case decomposeAttemptTerminal:
@@ -130,7 +134,7 @@ func (m *Manager) decomposeViaLadder(prd *PRD, prdID string, rp routedPlan, prom
 			return nil, nil, oerr
 		default:
 			backend := lr.Planner.Backend
-			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, lastRaw, lastTitle, s, rec)
+			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, lastRaw, lastTitle, s, rec, run)
 			if ferr != nil {
 				return nil, nil, ferr
 			}

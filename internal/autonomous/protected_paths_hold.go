@@ -74,7 +74,7 @@ func protectedPathsQuestionText(prd *PRD, t *Task, paths []string) string {
 		}
 		fmt.Fprintf(&head, "\n- %s", p)
 	}
-	tail := "\n\nApprove keeps the change and the task completes; the approval covers only these paths for this task." +
+	tail := "\n\nApprove keeps the change; the remaining checks then run and the task completes only if they pass. The approval covers only these paths for this task." +
 		" Reject puts the listed paths back to their state before the task, in a new commit, and runs the task again." +
 		" Change the spec keeps the task blocked so you can edit its instructions, then reset it." +
 		"\n\nNothing changes until you answer."
@@ -105,7 +105,7 @@ func protectedPathsQuestion(prd *PRD, t *Task, paths []string, baseCommit string
 		Text:      protectedPathsQuestionText(prd, t, paths),
 		Default:   protectedPathsQuestionDefault,
 		Options: []QuestionOption{
-			{ID: ProtectedPathsOptionApprove, Label: "Approve this change", Tradeoffs: "The task keeps the change and completes; the approval covers only these paths for this task."},
+			{ID: ProtectedPathsOptionApprove, Label: "Approve this change", Tradeoffs: "The task keeps the change; it completes only if the remaining checks pass. The approval covers only these paths for this task."},
 			{ID: ProtectedPathsOptionReject, Label: "Reject it", Tradeoffs: "The listed paths are put back to their state before the task, in a new commit, and the task runs again."},
 			{ID: ProtectedPathsOptionChangeSpec, Label: "Change the spec", Tradeoffs: "The task stays blocked so you can edit its instructions, then reset it."},
 		},

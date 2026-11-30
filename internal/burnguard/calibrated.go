@@ -51,8 +51,15 @@ type CalibratedBurn struct {
 // ComputeCalibratedBurn works out the calibrated burn at now, from the newest reading readAt.
 // Readings after now are ignored. through is where the token data ends (see Usage.Through).
 func ComputeCalibratedBurn(buckets []Bucket, readings []usagecalc.Reading, readAt, now, through time.Time, coef Coefficients) CalibratedBurn {
-	rs := percentReadingsUpTo(readings, now)
-	out := CalibratedBurn{Ratio: calibrationRatio(buckets, readingsAtOrBefore(readings, now), through, coef)}
+	ratio := calibrationRatio(buckets, readingsAtOrBefore(readings, now), through, coef, usagecalc.ResetSpec{})
+	return calibratedBurn(buckets, readings, readAt, now, through, coef, ratio)
+}
+
+// calibratedBurn blends the two rates with an already measured calibration ratio. The
+// reading rate is taken from rateReadings alone.
+func calibratedBurn(buckets []Bucket, rateReadings []usagecalc.Reading, readAt, now, through time.Time, coef Coefficients, ratio float64) CalibratedBurn {
+	rs := percentReadingsUpTo(rateReadings, now)
+	out := CalibratedBurn{Ratio: ratio}
 	out.ReadingRate, out.HasReadingRate = readingRate(rs)
 	out.TokenRate, out.HasTokenRate = tokenRate(buckets, readAt, now, through, coef, out.Ratio)
 	switch {
@@ -78,9 +85,16 @@ func CalibrationSince(readings []usagecalc.Reading, now time.Time) time.Time {
 }
 
 // calibrationRatio is the points the readings moved over the token estimate of the same
-// intervals, across the newest CalibrationIntervals of them.
-func calibrationRatio(buckets []Bucket, readings []usagecalc.Reading, through time.Time, coef Coefficients) float64 {
-	ivs := Intervals(buckets, readings, through)
+// intervals, across the newest CalibrationIntervals of them. An interval with a reset of
+// reset inside it is left out: its rise is not the usage of its tokens. A reset that does not
+// parse leaves every interval in.
+func calibrationRatio(buckets []Bucket, readings []usagecalc.Reading, through time.Time, coef Coefficients, reset usagecalc.ResetSpec) float64 {
+	var ivs []Interval
+	for _, iv := range Intervals(buckets, readings, through) {
+		if last, err := reset.LastReset(iv.To); err != nil || !last.After(iv.From) {
+			ivs = append(ivs, iv)
+		}
+	}
 	if len(ivs) < 2 {
 		return 1
 	}

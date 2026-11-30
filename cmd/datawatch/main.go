@@ -128,7 +128,7 @@ import (
 )
 
 // Version is set at build time via -ldflags.
-var Version = "9.187.42"
+var Version = "9.187.61"
 
 // writeMigrationStatus persists the v7-migration result to a JSON
 // file the PWA reads via /api/migration/status to surface a one-time
@@ -267,9 +267,18 @@ func answerLiveStartupDialog(m *session.Manager, sessID string) bool {
 
 // answerStartupDialog sends the answer to dialog a.
 func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDialogAction) bool {
+	sent, _ := tryStartupAnswer(m, sessID, a)
+	return sent
+}
+
+// tryStartupAnswer is answerStartupDialog that also reports an attempt: the
+// dialog had no answer, so the send was made, whether or not it went through
+// (an Enter held back, say).
+func tryStartupAnswer(m *session.Manager, sessID string, a session.StartupDialogAction) (sent, tried bool) {
 	// One answer for each dialog, whichever responder sends it.
 	answer := func(send func() error) (sent bool, err error) {
 		err = m.AnswerStartupScreen(sessID, a.Kind, func() error {
+			tried = true
 			if !a.Retry && a.Kind != session.StartupDialogTrustFolder {
 				// Enter is checked against the screen just before it is
 				// pressed.
@@ -284,7 +293,7 @@ func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDia
 	}
 	switch a.Kind {
 	case session.StartupDialogNone:
-		return false
+		return false, false
 	case session.StartupDialogTrustFolder:
 		// Arrow-key TUI ("❯ No, exit" pre-selected): Down moves the selector
 		// onto the accept option, Enter confirms.
@@ -292,12 +301,12 @@ func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDia
 		if err != nil {
 			fmt.Printf("[claude] trust-dialog accept failed %s: %v\n", sessID, err)
 		}
-		return sent
+		return sent, tried
 	case session.StartupDialogUnknownConfirm:
 		// The classifier declined to guess: send nothing and let the
 		// silent-start detector flag the session as a start failure.
 		fmt.Printf("[claude] unrecognised startup dialog on %s — sending nothing\n", sessID)
-		return false
+		return false, false
 	}
 	if a.Retry {
 		// Unsafe dialog (confirm-unsafe / update-prompt): decline with
@@ -308,17 +317,17 @@ func answerStartupDialog(m *session.Manager, sessID string, a session.StartupDia
 		} else if sent {
 			fmt.Printf("[claude] declined %q startup dialog on %s (sent esc)\n", a.Kind, sessID)
 		}
-		return sent
+		return sent, tried
 	}
 	text := session.StartupDialogSendText(a)
 	if text == "" {
-		return false
+		return false, false
 	}
 	sent, err := answer(func() error { return m.SendInput(sessID, text, "auto-accept-disclaimer") })
 	if err != nil {
 		fmt.Printf("[claude] auto-accept disclaimer send failed for %s: %v\n", sessID, err)
 	}
-	return sent
+	return sent, tried
 }
 
 // claudeStartupAccepted tracks sessions whose startup auto-accept goroutine
@@ -421,6 +430,7 @@ to AI coding tmux sessions. Send commands to start, monitor, and interact with A
 		newAcceptanceCmd(),     // "done when" lists
 		newResumeCmd(),         // operator pause
 		newDeliveryCmd(),       // delivery check
+		newRequestCmd(),        // delivery requests
 		newUsageBackoffCmd(),   // BL428 Phase 4
 		newStaleCmd(),          // BL40
 		newCostCmd(),           // BL6
@@ -608,28 +618,55 @@ func loadConfigDeriveKeys(withPassword func(*config.Config, []byte) error) (*con
 		return nil, nil, err
 	}
 	// Derive data store key using salt embedded in the encrypted config file.
-	// This eliminates the need for a separate enc.salt file.
+	// While the config file is plain, the salt comes from enc.salt, and
+	// nothing in the config says whether the password is right: it is proven
+	// before anything is written.
+	plainConfigEntry = nil
 	encData, readErr := os.ReadFile(path)
 	if readErr != nil {
 		zeroBytes(pw)
 		return cfg, nil, fmt.Errorf("read config for salt: %w", readErr)
 	}
-	salt, saltErr := config.ExtractSalt(encData)
+	dataDir := expandHome(cfg.DataDir)
+	sealed := config.IsEncrypted(encData)
+	var salt []byte
+	var saltErr error
+	if sealed {
+		salt, saltErr = config.ExtractSalt(encData)
+	} else {
+		salt, saltErr = config.PlainDataSalt(dataDir)
+	}
 	if saltErr != nil {
-		// Fallback: try legacy enc.salt file for backward compat
-		dataDir := expandHome(cfg.DataDir)
-		salt, saltErr = config.LoadOrGenerateSalt(dataDir)
-		if saltErr != nil {
-			zeroBytes(pw)
-			return cfg, nil, fmt.Errorf("derive data key: %w", saltErr)
-		}
+		zeroBytes(pw)
+		return cfg, nil, fmt.Errorf("derive data key: %w", saltErr)
 	}
 	key := config.DeriveKey(pw, salt)
+	if !sealed {
+		if err := provePlainConfigEntry(cfg, pw, key); err != nil {
+			zeroBytes(pw)
+			return nil, nil, err
+		}
+	}
 	if withPassword != nil {
 		if err := withPassword(cfg, pw); err != nil {
 			zeroBytes(pw)
 			return nil, nil, err
 		}
+	}
+	if sealed {
+		// The config decrypted, so this is the password and the salt in use.
+		kept, err := config.KeepHeaderSalt(dataDir, salt)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[warn] could not keep the data key salt in %s; a saved setting is refused until it can be kept: %v\n", dataDir, err)
+		} else if kept != "" {
+			fmt.Fprintln(os.Stderr, config.SaltConflictWarning(dataDir, kept))
+		}
+	} else {
+		if err := config.KeepDataSalt(dataDir, salt); err != nil {
+			zeroBytes(pw)
+			return cfg, nil, fmt.Errorf("derive data key: write salt: %w", err)
+		}
+		plainConfigEntry = append([]byte{}, pw...)
 	}
 	zeroBytes(pw)
 	return cfg, key, nil
@@ -645,7 +682,11 @@ func saveConfigSecure(cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("read password: %w", err)
 	}
-	err = config.SaveSecure(cfg, path, pw)
+	if err := proveSaveEntry(cfg, path, pw); err != nil {
+		zeroBytes(pw)
+		return err
+	}
+	err = config.SaveSecureKeepingSalt(cfg, path, pw)
 	zeroBytes(pw)
 	return err
 }
@@ -653,28 +694,39 @@ func saveConfigSecure(cfg *config.Config) error {
 // promptPassword reads a password from the terminal without echo.
 // If confirm is true, asks twice and verifies they match.
 func promptPassword(confirm bool) ([]byte, error) {
-	fmt.Print("Config password: ")
-	pw, err := term.ReadPassword(int(syscall.Stdin))
-	fmt.Println()
+	pw, err := readTypedPassword("Config password: ")
 	if err != nil {
 		return nil, err
 	}
 	if !confirm {
 		return pw, nil
 	}
-	fmt.Print("Confirm password: ")
-	pw2, err := term.ReadPassword(int(syscall.Stdin))
-	fmt.Println()
-	if err != nil {
+	if err := confirmTypedPassword(pw); err != nil {
+		zeroBytes(pw)
 		return nil, err
 	}
-	if string(pw) != string(pw2) {
-		zeroBytes(pw)
-		zeroBytes(pw2)
-		return nil, fmt.Errorf("passwords do not match")
-	}
-	zeroBytes(pw2)
 	return pw, nil
+}
+
+// confirmTypedPassword asks for pw a second time.
+func confirmTypedPassword(pw []byte) error {
+	pw2, err := readTypedPassword("Confirm password: ")
+	if err != nil {
+		return err
+	}
+	defer zeroBytes(pw2)
+	if string(pw) != string(pw2) {
+		return fmt.Errorf("passwords do not match")
+	}
+	return nil
+}
+
+// readTypedPassword reads one typed line without echo. A variable for tests.
+var readTypedPassword = func(prompt string) ([]byte, error) {
+	fmt.Print(prompt)
+	pw, err := term.ReadPassword(int(syscall.Stdin))
+	fmt.Println()
+	return pw, err
 }
 
 // zeroBytes overwrites a byte slice with zeros to clear sensitive data from memory.
@@ -983,13 +1035,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		cfg = config.DefaultConfig()
 	} else {
 		var err error
-		cfg, encKey, err = loadConfigDeriveKeys(deliveryWire.openKey)
+		cfg, encKey, err = loadConfigDeriveKeys(deliveryWire.openKeyAtStart)
 		if err != nil {
 			return fmt.Errorf("load config: %w", err)
 		}
 		if encKey == nil {
 			// A sealed delivery store refuses a non-secure start.
-			if err := deliveryWire.openKey(cfg, nil); err != nil {
+			if err := deliveryWire.openKeyAtStart(cfg, nil); err != nil {
 				return fmt.Errorf("load config: %w", err)
 			}
 		}
@@ -1013,18 +1065,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 
 	// If --secure is active but config file is plaintext, encrypt it now (migration).
 	if encKey != nil {
-		cfgPath := resolveConfigPath()
-		if !isConfigEncrypted(cfgPath) {
-			pw, _ := getSecurePassword(false)
-			if pw != nil {
-				if err := config.SaveSecure(cfg, cfgPath, pw); err != nil {
-					fmt.Printf("[warn] could not encrypt config: %v\n", err)
-				} else {
-					fmt.Println("[secure] Config file encrypted.")
-				}
-				zeroBytes(pw)
-			}
-		}
+		sealPlainConfigAtStart(cfg, resolveConfigPath())
 		// Migrate plaintext session files to encrypted
 		trackingFull := cfg.Session.SecureTracking == "full"
 		if err := secfile.MigratePlaintextToEncrypted(expandHome(cfg.DataDir), encKey, trackingFull); err != nil {
@@ -1048,6 +1089,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			{filepath.Join(dataDir, "skills.json"), "skills.json"},
 			{filepath.Join(dataDir, "compute", "nodes.json"), "compute/nodes.json"},
 			{filepath.Join(dataDir, "inference", "llms.json"), "inference/llms.json"},
+			{filepath.Join(dataDir, "algorithm_state.json"), "algorithm_state.json"},
+			{filepath.Join(dataDir, "cooldown.json"), "cooldown.json"},
+			{filepath.Join(dataDir, server.PushRegistrationsFile), server.PushRegistrationsFile},
 		} {
 			if err := secfile.MigrateJSONStore(store.path, store.label, encKey); err != nil {
 				fmt.Printf("[warn] %s migration: %v\n", store.label, err)
@@ -1513,11 +1557,16 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		identityMgr.SetBackupsToKeep(func() int { return cfg.Identity.EffectiveBackupsToKeep() })
 	}
 
-	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker. In-memory; one
-	// state machine per session ID. State is operator-driven (manual
+	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker; one state machine
+	// per session ID, saved so that it survives a daemon restart (sealed
+	// when encryption is on). State is operator-driven (manual
 	// advance via REST/MCP/CLI/comm/PWA) for v6.9.0; auto-detection
 	// from LLM output is a follow-up.
-	algorithmTracker := algorithm.NewTracker()
+	algorithmTracker, algorithmErr := algorithm.NewPersistentTracker(
+		filepath.Join(expandHome(cfg.DataDir), "algorithm_state.json"), encKey)
+	if algorithmErr != nil {
+		fmt.Printf("[warn] %v\n", algorithmErr)
+	}
 
 	// BL259 P1 v6.10.0 — Evals framework runner. Suites live at
 	// ~/.datawatch/evals/<name>.yaml; runs persisted under
@@ -1635,6 +1684,18 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// <dataDir>/.mcp.json (see instance_mcp_wiring.go): nil when the channel
 	// is off (also for the shutdown path below).
 	var instanceMCP *channel.InstanceMCPConfig
+	// A pi session gets its own credential for requests with or without
+	// Claude's channel.
+	piLaunch := piPreLaunch{cfg: cfg, wire: wirePiDelivery,
+		setEnv: func(tmuxSession, key, value string) error {
+			return mgr.SetPaneEnv(tmuxSession, map[string]string{key: value})
+		}}
+	if sessionTokenStore != nil {
+		piLaunch.revoke = sessionTokenStore.Revoke
+		piLaunch.mint = func(sessionID string) (string, error) {
+			return sessionTokenStore.Mint(sessionID, instanceSessionGrantCaps(cfg.Session.Capabilities, cfg.MCP.SelfConfigEnabled()))
+		}
+	}
 	if claudeChannelEnabled {
 		channelJSPath := filepath.Join(expandHome(cfg.DataDir), "channel", "channel.js")
 		// The shared instance env carries NO token: the instance .mcp.json
@@ -1804,6 +1865,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				},
 			})
 
+			piLaunch.run(sess, sessionChannelEnv["DATAWATCH_TOKEN"])
+
 			if sess.BackendFamily != "claude-code" {
 				return
 			}
@@ -1872,6 +1935,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		})
 		wireSessionEndReap(mgr)
 		mgr.SetOnSessionEnd(func(sess *session.Session) {
+			deliveryWire.sessionEnded(sess.FullID)
 			// Shell sessions: report the command's exit code from the
 			// daemon's own session record to the trace recorder.
 			if traceObserver != nil && sess.BackendFamily == "shell" && sess.TmuxSession != "" {
@@ -2004,64 +2068,29 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				autonomousFilesHook(sess)
 			}
 		})
+	} else {
+		deliveryWire.hooksWithoutChannel(mgr, piLaunch)
 	}
 
 	// Fallback chain: when a session hits rate limit, start a fallback session with
 	// the next profile in the chain if configured.
+	// The fallback holds an automated session to the allowed uses. The registry
+	// and the alert store are built later, so both are read when it fires.
+	var fallbackRegistry atomic.Pointer[inference.Registry]
+	var fallbackAlerts atomic.Pointer[alertspkg.Store]
+	fallbackAlert := func(sessionID, title, body string) {
+		if st := fallbackAlerts.Load(); st != nil {
+			st.Add(alertspkg.LevelWarn, title, body, sessionID)
+		}
+	}
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
-		mgr.SetOnRateLimitFallback(func(sess *session.Session) {
-			// Find which profile to use next
-			chain := claudeFallbackChain
-			currentProfile := sess.Profile
-			nextIdx := 0
-			if currentProfile != "" {
-				for i, p := range chain {
-					if p == currentProfile {
-						nextIdx = i + 1
-						break
-					}
-				}
-			}
-			if nextIdx >= len(chain) {
-				fmt.Printf("[fallback] no more profiles in chain for session %s (exhausted %d profiles)\n", sess.ID, len(chain))
-				return
-			}
-			profileName := chain[nextIdx]
-			profile, ok := cfg.Profiles[profileName]
-			if !ok {
-				fmt.Printf("[fallback] profile %q not found in config\n", profileName)
-				return
-			}
-			fmt.Printf("[fallback] rate limit on %s, falling back to profile %q (backend: %s)\n", sess.ID, profileName, profile.Backend)
-			// Start a new session with the fallback profile
-			opts := &session.StartOptions{
-				Backend: profile.Backend,
-				Name:    sess.Name,
-				Env:     profile.Env,
-				OneShot: sess.OneShot, // inherit one-shot mode from the original session
-				// Inherit the write scope too, so the fallback session's
-				// automatic commit stays staged to the same directories
-				// (auto-commit leak fix) instead of widening to `git add -A`.
-				WriteScope: sess.WriteScope,
-				// Retry/resume start keeps the original session's owner.
-				PRDID:       sess.PRDID,
-				TaskID:      sess.TaskID,
-				StoryID:     sess.StoryID,
-				AutomatonID: sess.AutomatonID,
-				SpendRole:   sess.SpendRole,
-			}
-			// A worker keeps the worker class and re-enters the queue at the head.
-			opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
-			newSess, err := mgr.Start(context.Background(), sess.Task, "", sess.ProjectDir, opts)
-			if err != nil {
-				fmt.Printf("[fallback] failed to start fallback session: %v\n", err)
-				return
-			}
-			newSess.FallbackOf = sess.FullID
-			newSess.Profile = profileName
-			_ = mgr.SaveSession(newSess)
-			fmt.Printf("[fallback] started fallback session %s (profile: %s, backend: %s)\n", newSess.ID, profileName, profile.Backend)
-		})
+		mgr.SetOnRateLimitFallback(rateLimitFallback(cfg, claudeFallbackChain,
+			fallbackRegistry.Load, fallbackAlert, fallbackSessions{
+				start: func(task, projectDir string, opts *session.StartOptions) (*session.Session, error) {
+					return mgr.Start(context.Background(), task, "", projectDir, opts)
+				},
+				save: mgr.SaveSession,
+			}))
 	}
 
 	// Handle SIGINT / SIGTERM gracefully
@@ -2285,7 +2314,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}
 
 	// BL357 — durable role-based work queue.
-	queueStore, err := session.NewQueueStore(queueStorePath(cfg))
+	queueStore, err := openStartupQueue(queueStorePath(cfg))
 	if err != nil {
 		return fmt.Errorf("open queue store: %w", err)
 	}
@@ -2313,6 +2342,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("open command library: %w", err)
 	}
+	// The stores opened with this key: keep the check value that proves it at
+	// a later start over a plain config.
+	if encKey != nil {
+		if err := recordDataKeyCheck(expandHome(cfg.DataDir), encKey); err != nil {
+			fmt.Printf("[warn] data key check value: %v\n", err)
+		}
+	}
 
 	// Create alert store
 	alertStore, err := newAlertStore(filepath.Join(expandHome(cfg.DataDir), "alerts.json"))
@@ -2321,6 +2357,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}
 	// BL226 — register global so any package can call alerts.EmitSystem
 	alertspkg.SetGlobal(alertStore)
+	fallbackAlerts.Store(alertStore)
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
@@ -2770,10 +2807,14 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// to start in loaded environments). Answers any dialog the
 		// classifier recognises — not only the trust dialog:
 		// trust arrow keys, Enter-type accepts, or a single Esc for unsafe
-		// dialogs.
+		// dialogs. It keeps watching after an answer, answers one screen
+		// twice at most and warns when it leaves a dialog for a person
+		// (see startPoller). The extra loop time is for its final check.
 		if claudeAutoAccept && sess.BackendFamily == "claude-code" {
-			go pollStartupDialog(sess.FullID, func(id string) bool { return answerLiveStartupDialog(mgr, id) },
-				500*time.Millisecond, 45*time.Second, mgr.StartupOver)
+			const window = 45 * time.Second
+			respond, atEnd := startWindowPoller(mgr, window)
+			go pollStartupDialog(sess.FullID, respond,
+				500*time.Millisecond, window+startPollEndTime, mgr.StartupOver, atEnd)
 		}
 		// Memory context is not put into the session here. Typing it into the
 		// pane leaves it, unsent, in front of the next thing that is typed:
@@ -2807,6 +2848,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	liveRestartSettings := func() restartPolicySettings { return restartSettingsFrom(cfg.Autonomous) }
 	// The stop path waits for running gates the same way a restart does.
 	stopDrain := func() {
+		// From here on a planning run that fails was interrupted by this stop.
+		if autonomousMgrRef != nil {
+			autonomousMgrRef.BeginShutdown()
+		}
 		drainGatesBeforeExit(context.Background(), liveRestartManager(), autonomouspkg.RealClock(), func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
 	}
 	stopGateDrain.Store(&stopDrain)
@@ -3654,6 +3699,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		if encKey != nil {
 			httpServer.SetEncKey(encKey)
 		}
+		// Mobile push registrations saved before a restart; sealed when
+		// --secure.
+		if err := server.OpenPushStore(expandHome(cfg.DataDir), encKey); err != nil {
+			fmt.Printf("[warn] %v\n", err)
+		}
 		// v5.26.24 — wire the BL113 broker adapter (captured earlier
 		// during agent-manager auth setup) into the daemon-side clone
 		// path so handleStartSession with project_profile mints/revokes
@@ -3993,6 +4043,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					disp.SetServerStore(st)
 				}
 				httpServer.SetInference(llmReg, disp)
+				fallbackRegistry.Store(llmReg)
 				inferenceDispatcher = disp
 				// Classify runtime: the classifier.* config keys feed the client
 				// built for each verification; the status view shares its prober.
@@ -5229,6 +5280,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 			return ans.Answer, nil
 		}
+		// Allowed uses: every model pick for automated work reads this.
+		modelRegistry := func() *inference.Registry { return autonomousInferenceReg }
+		decomposeFn = gatePlannerUse(modelRegistry, func() string { return liveAutonomousConfig().PlanningBackend }, decomposeFn)
 		// v4.0.1 — SpawnFn: POST /api/sessions/start loopback. Each
 		// autonomous Task becomes a real session.Manager session, so
 		// the existing F10 / session.Session / pipeline.Executor path
@@ -5436,6 +5490,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// The manager admitted this task before spawning: the daemon's own
 			// marker tells the handler, which ignores the body's one_shot.
 			httpReq.Header.Set(server.InternalLaunchHeader, server.InternalLaunchValue(capacity.ClassWorker))
+			// Session start checks the entry it resolves to allows task work.
+			httpReq.Header.Set(server.InternalModelUseHeader, string(inference.UseTask))
 			if cfg.Server.Token != "" {
 				httpReq.Header.Set("Authorization", "Bearer "+cfg.Server.Token)
 			}
@@ -6296,16 +6352,14 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				for _, f := range task.PreTaskUntrackedFiles {
 					preUntracked[f] = struct{}{}
 				}
+				// The checker's own .verify-output-*.json is left out (see
+				// verifierNewUntrackedFiles): a checker that finished around a
+				// restart leaves it behind, and it must not change this list.
 				var newUntrackedFiles []string
 				if curOut, err := exec.CommandContext(ctx, "git", "-C", taskDir,
 					"ls-files", "--others", "--exclude-standard").Output(); err == nil {
-					for _, f := range strings.Split(strings.TrimSpace(string(curOut)), "\n") {
-						if f != "" {
-							if _, existed := preUntracked[f]; !existed {
-								newUntrackedFiles = append(newUntrackedFiles, f)
-							}
-						}
-					}
+					newUntrackedFiles = verifierNewUntrackedFiles(
+						strings.Split(strings.TrimSpace(string(curOut)), "\n"), task.PreTaskUntrackedFiles)
 				}
 				// B87 — detect pre-existing untracked files that the task may have
 				// overwritten. Such files appear in neither git diff (not tracked) nor
@@ -6414,30 +6468,36 @@ func runStart(cmd *cobra.Command, _ []string) error {
 						return alreadyLanded, nil
 					}
 					// A note task that changes nothing by design passes on its
-					// exemption reason; without a reason the failure below stands.
-					if exempt, handled := verdictForExemptNoChange(task.VerificationScriptReason, task.VerificationScript); handled {
+					// exemption reason, if its first and only worker changed
+					// nothing. After a replaced worker the AI checker judges it.
+					// Without a reason the failure below stands.
+					exempt, exemptPass, checkerNote := exemptNoChange(task)
+					if exemptPass {
 						return exempt, nil
 					}
-					category := ""
-					summary := "verifier: no changes detected (diff empty and no new files); task produced no output"
-					if reportDeclared != "" {
-						// Read-only task whose declared report is absent or empty.
-						missing, _ := verdictForReadOnlyReport(false, reportDeclared)
-						summary = missing.Summary
+					if checkerNote == "" {
+						category := ""
+						summary := "verifier: no changes detected (diff empty and no new files); task produced no output"
+						if reportDeclared != "" {
+							// Read-only task whose declared report is absent or empty.
+							missing, _ := verdictForReadOnlyReport(false, reportDeclared)
+							summary = missing.Summary
+						}
+						if crashLine := detectHarnessCrash(mgr.TailOutput, task.SessionID); crashLine != "" {
+							category = "infra"
+							summary = "verifier: harness crashed mid-run (" + crashLine + "); diff empty — not a content judgment, retrying as infra"
+						}
+						return autonomouspkg.VerificationResult{
+							OK: false, Severity: "medium",
+							Summary:    summary,
+							VerifiedAt: time.Now(),
+							Category:   category,
+							// A crashed worker harness is the worker's fault: it
+							// runs again.
+							WorkerFault: category == "infra",
+						}, nil
 					}
-					if crashLine := detectHarnessCrash(mgr.TailOutput, task.SessionID); crashLine != "" {
-						category = "infra"
-						summary = "verifier: harness crashed mid-run (" + crashLine + "); diff empty — not a content judgment, retrying as infra"
-					}
-					return autonomouspkg.VerificationResult{
-						OK: false, Severity: "medium",
-						Summary:    summary,
-						VerifiedAt: time.Now(),
-						Category:   category,
-						// A crashed worker harness is the worker's fault: it
-						// runs again.
-						WorkerFault: category == "infra",
-					}, nil
+					retryNote = checkerNote
 				}
 				maxBytes := liveCfg.VerifierDiffMaxBytes
 				if maxBytes <= 0 {
@@ -6656,6 +6716,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					return verifierCapacityTryAdmit(ctx, backend, model, task.ID, prd.ID, task.SessionID)
 				}
 			}
+			// A pool or policy candidate that may not check work takes no slot.
+			verifierTryAdmit = gateTryAdmit(modelRegistry, inference.UseCheck, verifierTryAdmit)
 			// BL-stale-config tests (live_autonomous_config_test.go) pin
 			// this exact projection: pool / global backend / global model
 			// always come from the live snapshot, never a captured value.
@@ -6695,6 +6757,15 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				} else {
 					verifyModel = m
 				}
+			}
+			// The picked verifier must be allowed to check work. Checked before
+			// any capacity wait.
+			if refused := verifierUseRefusal(modelRegistry, vbackend); refused != nil {
+				if vsel.Release != nil {
+					vsel.Release()
+				}
+				vsel.stamp(refused)
+				return *refused, nil
 			}
 			release := vsel.Release
 			// vnode is the compute node the verifier's lease holds ("" for a
@@ -6800,6 +6871,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							withSessionProfile(autonomousMgrRef, launchTagsForVerify(prd.ID, task.StoryID), "verifier", prd, task))
 					},
 					func(backend string) (string, bool) {
+						if inference.CheckUse(modelRegistry(), backend, inference.UseCheck) != nil {
+							return "", false
+						}
 						if resolveAskBackend == nil {
 							return "", true
 						}
@@ -6936,6 +7010,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				req.GuardrailModel = ""
 			}
 			gkind, gmodel, _ := resolveAskBackend(gbackend)
+			if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, gbackend); refused != nil {
+				return *refused, nil
+			}
 
 			// Capacity admission: the guardrail judge acquires the backend+node
 			// pools as soon as backend and model are decided — before it
@@ -7048,6 +7125,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							parsed.Category = judgedGuardrailCategory(parsed.Category)
 							parsed.VerdictAt = time.Now()
 							return judgeVerdictWithSession(parsed, judgeID, outputFile), nil
+						}
+						// No project directory: the judge would move to Ollama.
+						if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, string(inference.KindOllama)); refused != nil {
+							return *refused, nil
 						}
 						gkind = "ollama"
 					}
@@ -7280,6 +7361,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// judge entry whose verification_mode is classify.
 			amgr.SetGuardrailClassify(verificationModeLookup(autonomousInferenceReg),
 				func(ctx context.Context, backend, model, prompt string) autonomouspkg.VerificationResult {
+					if refused := verifierUseRefusal(modelRegistry, backend); refused != nil {
+						return *refused
+					}
 					return runClassifyVerification(ctx, "", backend, model, prompt,
 						autonomouspkg.RecordScoresEnabled(cfg.Autonomous.VerificationRecordScores))
 				})
@@ -7943,8 +8027,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				}, amgr)
 			var requestWatchReader requestwatch.Reader = requestWatcher
 			httpServer.SetRequestWatch(requestWatchReader, requestWatchCfg)
-			wirePause(cfg, amgr, httpServer)
-			wireAcceptance(cfg, encKey, httpServer)
+			if ps := wirePause(cfg, amgr, httpServer); ps != nil {
+				deliveryWire.pause = ps
+			}
 			capLedger := wireCapacity(context.Background(), cfg, mgr, amgr, httpServer, headroom.Gate, func(title, body string) {
 				alertStore.AddSystem(alertspkg.LevelWarn, title, body)
 			}, alertStore)
@@ -8310,7 +8395,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// wait until the server is accepting connections before spawning
 			// executor sessions (prevents "connection refused" on daemon restart).
 			aAPI.SetServerReadyCh(httpServer.ReadyCh())
-			aAPI.SetExecutors(autonomousSpawn, autonomousVerify)
+			aAPI.SetExecutors(gateSpawnUse(modelRegistry, func() string { return cfg.Session.LLMBackend }, autonomousSpawn), autonomousVerify)
 			// B165 — boot-resume gate: alert the operator when a PRD is
 			// parked (stale work or removed project dir) instead of resumed.
 			amgr.SetAlertFn(func(title, body string) {
@@ -8443,6 +8528,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				backend := liveAutonomousConfig().PlanningBackend
 				if backend == "" {
 					backend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), backend, inference.UseCheck); err != nil {
+					return "", err
 				}
 				body, _ := json.Marshal(map[string]any{"question": prompt, "backend": backend})
 				httpReq, err := http.NewRequest(http.MethodPost,
@@ -8874,6 +8962,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				gbackend := ocfg.GuardrailBackend
 				if !askCompatible(gbackend) {
 					gbackend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), gbackend, inference.UseCheck); err != nil {
+					return orchestratorpkg.Verdict{
+						Outcome: "block", Severity: "high",
+						Summary: "guardrail " + req.Guardrail + " could not run: " + err.Error(),
+					}, nil
 				}
 				askBody := map[string]any{
 					"question": prompt,
@@ -10093,7 +10187,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// failed earlier has written none of its records. It reports only.
 	if workerBootstrap == nil {
 		if _, err := deliveryWire.start(ctx, deliveryDeps{cfg: cfg, sessions: mgr, schedules: schedStore,
-			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer}); err != nil {
+			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer,
+			alert: func(title, body string) {
+				alertStore.AddSystem(alertspkg.LevelError, title, body)
+			}, queue: queueStore}); err != nil {
 			return fmt.Errorf("start the delivery check: %w", err)
 		}
 	}
@@ -10177,6 +10274,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			os.Exit(0)
 		}, liveRestartManager, liveRestartSettings),
 	})
+	if reqs := deliveryWire.requestStore(); reqs != nil {
+		mcpSrv.SetRequests(reqs)
+	}
 	mcpSrv.SetChannelStats(chanTracker.Get("mcp"))
 	mcpSrv.SetWebPort(cfg.Server.Port)
 	mcpSrv.SetToken(cfg.Server.Token)
@@ -10231,6 +10331,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// the same dispatcher as persisted subscriptions (no-op when off).
 	if autonomousMgrRef != nil {
 		mcpSrv.SetLifecycleBus(autonomousMgrRef)
+		// dependency_update_status reads the weekly pass's last run.
+		wireDependencyUpdateStatus(mcpSrv, autonomousMgrRef)
 	}
 
 	// BL302 S4 — register MCP prompts when prompts enabled.
@@ -10905,32 +11007,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				opencode.ReconnectACP(sess.TmuxSession, sess.FullID, bs.ACPBaseURL, bs.ACPSessionID, sess.LogFile)
 				fmt.Printf("[reconnect] ACP session %s reconnected on %s\n", sess.FullID, bs.ACPBaseURL)
 			}
-		case "ollama":
-			if bs.OllamaHost != "" && bs.OllamaModel != "" {
-				// Restore conversation history and re-register backend
-				b, _ := llm.Get("ollama")
-				ob, _ := b.(*ollama.Backend)
-				if ob == nil {
-					// Create a fresh backend if registry doesn't have one
-					ob = ollama.NewWithHost(bs.OllamaModel, "ollama", bs.OllamaHost).(*ollama.Backend)
-				}
-				var msgs []ollama.ChatMessage
-				for _, cm := range bs.ConversationHistory {
-					msgs = append(msgs, ollama.ChatMessage{Role: cm.Role, Content: cm.Content})
-				}
-				ollama.RestoreConversation(sess.TmuxSession, msgs, ob)
-				fmt.Printf("[reconnect] Ollama session %s restored (%d messages)\n", sess.FullID, len(msgs))
-			}
-		case "openwebui":
-			if bs.OpenWebUIBaseURL != "" {
-				// Restore conversation history
-				var msgs []openwebui.ChatMessage
-				for _, cm := range bs.ConversationHistory {
-					msgs = append(msgs, openwebui.ChatMessage{Role: cm.Role, Content: cm.Content})
-				}
-				openwebui.RestoreConversation(sess.TmuxSession, msgs)
-				fmt.Printf("[reconnect] OpenWebUI session %s restored (%d messages)\n", sess.FullID, len(msgs))
-			}
+		case "ollama", "openwebui":
+			restoreChatConversation(sess, bs)
 		}
 	})
 
@@ -12456,7 +12534,7 @@ You only need to run this once per machine.`,
 func runLink(_ *cobra.Command, _ []string) error {
 	cfg, err := loadConfig()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return fmt.Errorf("load config (nothing was written): %w", err)
 	}
 
 	// Check if Signal is already linked by looking for existing account data
@@ -13107,7 +13185,7 @@ func newConfigInitCmd() *cobra.Command {
 func runConfigInit(_ *cobra.Command, _ []string) error {
 	cfg, err := loadConfigSecure()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return fmt.Errorf("load config (nothing was written): %w", err)
 	}
 
 	reader := bufio.NewReader(os.Stdin)
@@ -14258,24 +14336,11 @@ func runSessionStatus(cfg *config.Config, id string) error {
 }
 
 func runSessionSend(cfg *config.Config, id, text string) error {
-	// Try dedicated send endpoint first (v8.12.9+) — bypasses text command parsing,
-	// uses scheduleSettleMs settle time, returns structured JSON error.
-	sendBody, _ := json.Marshal(map[string]string{"session_id": id, "text": text, "source": "cli"})
-	sendURL := strings.TrimSuffix(daemonAPIURL(cfg), "/api/command") + "/api/sessions/send"
-	reached, err := tryDaemonRequest(cfg, sendURL, sendBody)
+	answered, err := sendThroughDaemon(cfg, id, text)
 	if err != nil {
 		return err
 	}
-	if reached {
-		fmt.Printf("Input sent to session %s\n", id)
-		return nil
-	}
-	// Fall back to /api/command text format (pre-v8.12.9 daemons).
-	reached, err = tryDaemonCommand(cfg, fmt.Sprintf("send %s: %s", id, text))
-	if err != nil {
-		return err
-	}
-	if reached {
+	if answered {
 		fmt.Printf("Input sent to session %s\n", id)
 		return nil
 	}
@@ -14292,6 +14357,11 @@ func runSessionSend(cfg *config.Config, id, text string) error {
 	}
 	if !ok {
 		return fmt.Errorf("session not found: %s", id)
+	}
+	// A chat backend's message goes to its model through the daemon, never
+	// into the terminal.
+	if session.IsChatBackend(sess.BackendFamily) {
+		return session.ErrNoChatRoute
 	}
 
 	// Two-step send: literal text first (-l preserves special chars), then Enter
@@ -15850,7 +15920,7 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 	mcpSchedStore, _ := session.NewScheduleStore(schedStorePath(cfg))
 	mcpCmdLib, _ := session.NewCmdLibrary(cmdLibPath(cfg))
 	mcpAlertStore, _ := alertspkg.NewStore(filepath.Join(expandHome(cfg.DataDir), "alerts.json"))
-	mcpQueueStore, _ := session.NewQueueStore(queueStorePath(cfg))                            // BL357
+	mcpQueueStore := daemonQueue()                                                            // BL357: the daemon's queue; no file is opened
 	mcpSubStore, _ := session.NewDiscussionSubStore(discussionSubStorePath(cfg))              // BL358
 	mcpResultStore, _ := session.NewResultStore(resultStorePath(cfg))                         // BL360 (standalone stdio MCP: its own opener, safe through the locked re-read and merge in Put and Delete)
 	mcpScheduleResultStore, _ := session.NewScheduleResultStore(scheduleResultStorePath(cfg)) // result panel (GH#204)
@@ -16310,7 +16380,7 @@ func setupLoadOrInit() (*config.Config, error) {
 	path := resolveConfigPath()
 	cfg, err := loadConfigSecure()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return nil, fmt.Errorf("load config (nothing was written): %w", err)
 	}
 	if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
 		if saveErr := config.Save(cfg, path); saveErr != nil {
@@ -19999,6 +20069,7 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 		StoryID:     sess.StoryID,
 		AutomatonID: sess.AutomatonID,
 		SpendRole:   sess.SpendRole,
+		ModelUse:    sess.ModelUse,
 	}
 	// A worker keeps the worker class and re-enters the queue at the head.
 	opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
@@ -20042,19 +20113,12 @@ func newQueueCmd() *cobra.Command {
 		Use:   "push",
 		Short: "Push a new work item onto the queue",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			role, _ := cmd.Flags().GetString("role")
 			payloadStr, _ := cmd.Flags().GetString("payload")
 			if role == "" {
 				return fmt.Errorf("--role is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			var payload map[string]any
 			if payloadStr != "" {
 				if err := json.Unmarshal([]byte(payloadStr), &payload); err != nil {
@@ -20077,20 +20141,13 @@ func newQueueCmd() *cobra.Command {
 		Use:   "claim",
 		Short: "Claim the oldest pending item for a role",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			role, _ := cmd.Flags().GetString("role")
 			claimedBy, _ := cmd.Flags().GetString("claimed-by")
 			lease, _ := cmd.Flags().GetInt("lease")
 			if role == "" {
 				return fmt.Errorf("--role is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			it, err := qs.Claim(role, claimedBy, lease)
 			if err != nil {
 				return err
@@ -20112,19 +20169,12 @@ func newQueueCmd() *cobra.Command {
 		Use:   "complete",
 		Short: "Mark a claimed item as complete",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			id, _ := cmd.Flags().GetString("id")
 			resultStr, _ := cmd.Flags().GetString("result")
 			if id == "" {
 				return fmt.Errorf("--id is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			var result map[string]any
 			if resultStr != "" {
 				if err := json.Unmarshal([]byte(resultStr), &result); err != nil {
@@ -20146,19 +20196,12 @@ func newQueueCmd() *cobra.Command {
 		Use:   "fail",
 		Short: "Mark a claimed item as failed",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
 			id, _ := cmd.Flags().GetString("id")
 			errMsg, _ := cmd.Flags().GetString("error")
 			if id == "" {
 				return fmt.Errorf("--id is required")
 			}
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
+			qs := daemonQueue()
 			if err := qs.Fail(id, errMsg); err != nil {
 				return err
 			}
@@ -20174,17 +20217,13 @@ func newQueueCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List work queue items",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := loadConfig()
+			role, _ := cmd.Flags().GetString("role")
+			state, _ := cmd.Flags().GetString("state")
+			qs := daemonQueue()
+			items, err := qs.ListErr(role, state)
 			if err != nil {
 				return err
 			}
-			role, _ := cmd.Flags().GetString("role")
-			state, _ := cmd.Flags().GetString("state")
-			qs, err := session.NewQueueStore(queueStorePath(cfg))
-			if err != nil {
-				return fmt.Errorf("open queue store: %w", err)
-			}
-			items := qs.List(role, state)
 			if len(items) == 0 {
 				fmt.Println("No queue items found.")
 				return nil
@@ -20202,7 +20241,7 @@ func newQueueCmd() *cobra.Command {
 	listCmd.Flags().String("role", "", "Filter by role")
 	listCmd.Flags().String("state", "", "Filter by state (pending|claimed|complete|failed)")
 
-	cmd.AddCommand(pushCmd, claimCmd, completeCmd, failCmd, listCmd)
+	cmd.AddCommand(pushCmd, claimCmd, completeCmd, failCmd, listCmd, newQueueExportCmd())
 	return cmd
 }
 

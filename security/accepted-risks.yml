@@ -3039,6 +3039,74 @@ entries:
     reason: >-
       false positive -- see impact.analysis for the full dismissal record
 
+  - id: code-scanning/905
+    kind: code-scanning
+    package: "go/command-injection"
+    path: "internal/git/limits_unix.go"
+    severity: critical
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Independent review on 2026-11-27 of main 05f9dd44ed (a code trace of
+        the callers and values, plus function-level tests on git 2.53 with
+        made-up repositories and harmless marker commands, with no network).
+        The same tests were run again on the 10.0 security fix branch and
+        passed. Not covered: a full merge or shadow run through a daemon, and
+        the Windows form of the git memory limit.
+      analysis: >-
+        Line 23 is the plain git call, with git's name fixed and each argument a separate value. Only the merge shadow sets a process limit, so only
+        it reaches these lines. The script is fixed text, and git's arguments
+        are passed as positional parameters ("$@"), which the shell does not
+        expand again: values containing shell syntax reached git unchanged.
+        Replay inputs (73 git calls), 22 merge runs (493 calls) and the later
+        merge steps run alone (171 calls) were given option-like and
+        shell-like values: none ran anything and none stood where git reads an
+        option. Shipped-record text starting "-" is refused before git runs,
+        and the settings the shadow copies come from the project's own
+        configuration, not from a request (both by code trace).
+    first_added: "2026-11-27"
+    added: "2026-11-27"
+    expires: "2027-01-02"
+    validated_by: "claude-session"
+    reason: >-
+      false positive (operator decision 2026-11-27) -- see impact.analysis for
+      the traced and tested record
+
+  - id: code-scanning/906
+    kind: code-scanning
+    package: "go/command-injection"
+    path: "internal/git/limits_unix.go"
+    severity: critical
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Independent review on 2026-11-27 of main 05f9dd44ed (a code trace of
+        the callers and values, plus function-level tests on git 2.53 with
+        made-up repositories and harmless marker commands, with no network).
+        The same tests were run again on the 10.0 security fix branch and
+        passed. Not covered: a full merge or shadow run through a daemon, and
+        the Windows form of the git memory limit.
+      analysis: >-
+        Line 25 is the call to sh that sets the memory limit and then becomes git. Only the merge shadow sets a process limit, so only
+        it reaches these lines. The script is fixed text, and git's arguments
+        are passed as positional parameters ("$@"), which the shell does not
+        expand again: values containing shell syntax reached git unchanged.
+        Replay inputs (73 git calls), 22 merge runs (493 calls) and the later
+        merge steps run alone (171 calls) were given option-like and
+        shell-like values: none ran anything and none stood where git reads an
+        option. Shipped-record text starting "-" is refused before git runs,
+        and the settings the shadow copies come from the project's own
+        configuration, not from a request (both by code trace).
+    first_added: "2026-11-27"
+    added: "2026-11-27"
+    expires: "2027-01-02"
+    validated_by: "claude-session"
+    reason: >-
+      false positive (operator decision 2026-11-27) -- see impact.analysis for
+      the traced and tested record
+
   - id: code-scanning/903
     kind: code-scanning
     package: "go/disabled-certificate-check"
@@ -3050,6 +3118,29 @@ entries:
       method: >-
         Code read of the schedule command on 9.187.39 and 9.187.40.
       analysis: >-
+        Not a false positive. The schedule commands do not verify the server
+        certificate of the address they use. Operator accepted the risk for
+        10.0; the change is planned with the 11.0 authentication and
+        authorization work.
+    first_added: "2026-11-27"
+    added: "2026-11-27"
+    expires: "2027-01-02"
+    validated_by: "claude-session"
+    reason: >-
+      accepted risk (operator decision 2026-11-27): fix planned for 11.0
+  - id: code-scanning/944
+    kind: code-scanning
+    package: "go/disabled-certificate-check"
+    path: "cmd/datawatch/schedule_cli.go"
+    severity: high
+    impact:
+      traced: true
+      reachable: "yes"
+      method: >-
+        Code read of the schedule command on 9.187.39 and 9.187.40.
+      analysis: >-
+        Same finding as code-scanning/903: on 2026-11-27 only the comment on the
+        flagged line changed, the code did not, and GitHub gave it a new number.
         Not a false positive. The schedule commands do not verify the server
         certificate of the address they use. Operator accepted the risk for
         10.0; the change is planned with the 11.0 authentication and
@@ -4409,3 +4500,109 @@ entries:
     expires: "2026-12-22"
     validated_by: "claude-session"
     reason: "The blocking Trivy scan of the agent-base staging image in the image-refresh workflow lists CVE-2026-69260 (HIGH) on git-lfs 3.3.0-1+deb12u2 as affected with no fixed version; the Debian security tracker (read 2026-11-22) lists it vulnerable in bookworm and trixie, fixed only in forky and sid; untraced so the 30-day cap applies; the image's apt-get upgrade picks up a Debian fix when it ships, so remove this entry then; near expiry, renew, or drop git-lfs from the image if the agent tooling does not need it."
+  - id: code-scanning/942
+    kind: code-scanning
+    package: "go/incorrect-integer-conversion"
+    path: "internal/server/requests_settings.go"
+    severity: high
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Validation on 2026-11-27 of the 10.0 candidate by a session that wrote
+        neither the check nor its first trace. The exact text of the function
+        was run on amd64 and 386 against exact arithmetic, and its callers
+        were listed from the source.
+      analysis: >-
+        The conversion on the flagged line follows a refusal of fractions, not-a-number,
+        negatives, values above the caller's limit and values above the largest
+        int. About 9.6 million calls per architecture gave no wrong result.
+        Without the last term, 386 stored wrong numbers. The three callers pass
+        a limit of 2147483647 or 9223372036. Not covered: a future caller that
+        passes the largest 64-bit number as its limit, and a run of the whole
+        server package on 386.
+    first_added: "2026-11-27"
+    added: "2026-11-27"
+    expires: "2027-01-02"
+    validated_by: "claude-session"
+    reason: >-
+      false positive -- see impact.analysis
+
+  - id: code-scanning/943
+    kind: code-scanning
+    package: "go/command-injection"
+    path: "internal/acceptance/command.go"
+    severity: critical
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Validation on 2026-11-27 of the 10.0 candidate by a session that wrote
+        neither the code nor its first trace: every caller of the flagged
+        function was read, and function-level tests ran on git 2.53 with
+        made-up repositories and harmless marker programs, with no network.
+      analysis: >-
+        git's name is fixed and no shell is used. All callers are in one file.
+        Request text is a version name, refused if it starts with "-", or a file
+        path placed after "--"; other values are ids git printed or paths
+        datawatch made. The folder is also named by the request, and git reads
+        that folder's settings: each of 1084 setting names built from git's own
+        list, set one at a time to a marker program in an ordinary and in a
+        partial clone, ran nothing in version reads, file reads or the clean
+        copy. Not covered: combinations of settings beyond one sample, git
+        versions other than 2.53, Windows and macOS, and which callers may name
+        a folder (planned for 11.0).
+    first_added: "2026-11-27"
+    added: "2026-11-27"
+    expires: "2027-01-02"
+    validated_by: "claude-session"
+    reason: >-
+      false positive for command injection through this line -- see
+      impact.analysis for what is not covered
+
+  - id: code-scanning/904
+    kind: code-scanning
+    package: "go/command-injection"
+    path: "internal/git/limits.go"
+    severity: critical
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Validation on 2026-11-27 by a session that wrote neither the code nor its
+        earlier checks. A call-graph listing of the exported functions in
+        internal/git and internal/mergepipeline that lead to git.Command, the
+        only way to this line and used only in those two packages. Function-level
+        tests on a copy that logged what reached the line, on git 2.53 (Linux
+        amd64) with made-up repositories, harmless marker programs and controls.
+      analysis: >-
+        git's name is fixed and no shell is used. 22 listed functions were
+        tested (3 others start only fixed non-git programs; git.Command passes
+        on what these packages give it; the merge shadow takes only the
+        memory-limited branch beside this line). 20336 cases set one string
+        field at a time to 31 values, with and without matching refs and
+        remotes; 2441 more used option-like names from branches, tags, remotes,
+        files and folders, through merges, conflict resolution, runs and pushes.
+        git ran no marker (a configured hook command, a shell command by design,
+        did). Exception: a relative folder value starting with "-" (the exported
+        scratch folder, which the daemon builds from data_dir in its config
+        file, or a project folder in a run without isolation, which the daemon
+        does not start: code read) can be read as options of git worktree add or
+        remove. git 2.53 lists no program-naming option for either; in tests it
+        mostly failed, and two values made an unexpected branch and worktree.
+        Results rest on git's default transport policy: some exported or
+        recorded remote values reach git without a configured-remote check (no
+        daemon request or setting route found: code read). Not covered: two
+        hostile values at once; callback results, pipeline records, empty lists
+        and function-valued settings; a looser transport policy; the project
+        folder's own git settings and hooks; which callers may name folders or
+        start runs (planned for 11.0); other git versions; Windows and macOS; a
+        full run through a daemon.
+    first_added: "2026-11-27"
+    added: "2026-11-27"
+    expires: "2027-01-02"
+    validated_by: "claude-session"
+    reason: >-
+      false positive for command injection through this line -- see
+      impact.analysis for the exception and what is not covered
+

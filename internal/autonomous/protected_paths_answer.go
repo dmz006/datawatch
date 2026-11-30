@@ -6,9 +6,10 @@
 // match the hold (the hold was cleared, replaced or already resolved) is stale
 // and is recorded as a no-op that changes nothing on the task.
 //
-//	approve      adds the held paths to the task's approved paths and completes
-//	             the task. The approval covers this task only; the Automaton's
-//	             authorised paths are not touched.
+//	approve      adds the held paths to the task's approved paths and clears the
+//	             hold. The checks after it then run, and the task completes
+//	             only if they pass. The approval covers this task only; the
+//	             Automaton's authorised paths are not touched.
 //	reject       puts every listed path back to its state at the hold's base
 //	             commit and commits that as a new commit (history is never
 //	             rewritten), then runs the task again. No auto-fix retry budget
@@ -160,11 +161,12 @@ func (m *Manager) resolveProtectedPaths(c QuestionChange) (prdID string, resolve
 	return prd.ID, resolved
 }
 
-// answerProtectedPathsApprove approves the held paths for this task and
-// completes it the way the commit answer completes a held uncommitted-work
-// task: CompletedAt, the post-verify SHA from HEAD, TaskCompleted, and a
-// blocked Automaton reopened so the next run rolls it up. The Automaton's
-// authorised paths are not changed.
+// answerProtectedPathsApprove approves the held paths for this task, which
+// clears this hold only: the task goes back to verifying and the checks after
+// the hold run on its saved verdict (see oweChecksAfterApproval). A task with
+// no saved verdict has no check left and is completed here: CompletedAt, the
+// post-verify SHA from HEAD, TaskCompleted. A blocked Automaton is reopened so
+// the next run goes on. The Automaton's authorised paths are not changed.
 func (m *Manager) answerProtectedPathsApprove(ctx context.Context, r *protectedPathsAnswer) bool {
 	prd, t := r.prd, r.t
 	postSHA := CapturePostVerifySHA(ctx, r.dir, m.driftGit)
@@ -178,9 +180,11 @@ func (m *Manager) answerProtectedPathsApprove(ctx context.Context, r *protectedP
 		if t.FailureReason != nil && strings.HasPrefix(t.FailureReason.Source, "protected-paths") {
 			t.FailureReason = nil
 		}
-		t.CompletedAt = &done
-		t.PostVerifySHA = postSHA
-		t.Status = TaskCompleted
+		if !oweChecksAfterApproval(t, postCheckProtectedPaths) {
+			t.CompletedAt = &done
+			t.PostVerifySHA = postSHA
+			t.Status = TaskCompleted
+		}
 		t.UpdatedAt = done
 	})
 	m.appendProtectedPathsDecision(r, protectedPathsApprovedDecisionKind,
@@ -190,7 +194,7 @@ func (m *Manager) answerProtectedPathsApprove(ctx context.Context, r *protectedP
 	}
 	m.reopenAfterProtectedPathsAnswer(prd)
 	m.auditProtectedPathsAnswer(r)
-	m.emitTaskStatus(prd, t, old, lastDecision(prd, protectedPathsApprovedDecisionKind), nil)
+	m.emitTaskStatus(prd, t, old, m.lastDecisionLocked(prd, protectedPathsApprovedDecisionKind), nil)
 	log.Printf("[autonomous] %s/%s protected-paths: approved %d path(s)", prd.ID, t.ID, len(r.hold.Paths))
 	return true
 }
@@ -213,7 +217,7 @@ func (m *Manager) reopenAfterProtectedPathsAnswer(prd *PRD) {
 		log.Printf("[autonomous] %s protected-paths: save Automaton: %v", prd.ID, err)
 	}
 	if changed {
-		m.emitPRDStatus(prd, old, lastDecision(prd, protectedPathsApprovedDecisionKind), nil)
+		m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, protectedPathsApprovedDecisionKind), nil)
 	}
 }
 

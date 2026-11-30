@@ -131,8 +131,21 @@ func (m *Manager) ReconcileVerifiers(host VerifierHost) []VerifierAction {
 		}
 		return VerifierTaskInfo{PRDID: t.PRDID, Status: t.Status, VerifierSessionID: t.VerifierSessionID}, true
 	}
+	neverStarted := m.checkerNeverStarted()
+	var live []VerifierSession
+	var actions []VerifierAction
+	bare := map[string]bool{}
+	for _, s := range host.LiveVerifiers() {
+		if s.TaskID == "" || !neverStarted(s.ID) {
+			live = append(live, s)
+			continue
+		}
+		bare[s.ID] = true
+		actions = append(actions, VerifierAction{Kind: verifierActionEnd, SessionID: s.ID, TaskID: s.TaskID,
+			Reason: checkerNeverStartedReason})
+	}
 	var done []VerifierAction
-	for _, a := range PlanVerifierReconcile(host.LiveVerifiers(), lookup) {
+	for _, a := range append(actions, PlanVerifierReconcile(live, lookup)...) {
 		if held, ok := lookup(a.TaskID); ok && m.prdIsHeld(held.PRDID) {
 			continue // a held Automaton's tasks and record are left exactly as they are
 		}
@@ -144,6 +157,14 @@ func (m *Manager) ReconcileVerifiers(host VerifierHost) []VerifierAction {
 			if err := host.End(a.SessionID, a.Reason); err != nil {
 				log.Printf("[autonomous] verifier-reconcile: end session %s (task %s): %v", a.SessionID, a.TaskID, err)
 				continue
+			}
+			if bare[a.SessionID] {
+				// The task must not wait on it: it is verified again.
+				m.store.MutateTask(a.TaskID, func(t *Task) {
+					if t.VerifierSessionID == a.SessionID {
+						t.VerifierSessionID = ""
+					}
+				})
 			}
 		case verifierActionAdopt:
 			host.BindLease(VerifyHolder(a.TaskID), a.SessionID)

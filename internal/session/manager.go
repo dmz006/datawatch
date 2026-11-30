@@ -366,10 +366,11 @@ type Manager struct {
 
 	hostname       string
 	dataDir        string
-	llmBin         string      // fallback binary path (legacy; prefer launchFn)
-	llmBackend     string      // active backend name
-	launchFn       LaunchFunc  // active backend launch function
-	backendObj     llm.Backend // backend object for optional interface dispatch
+	pruneRemoveAll func(dir string) error // PruneSessionFolders' delete; nil means os.RemoveAll
+	llmBin         string                 // fallback binary path (legacy; prefer launchFn)
+	llmBackend     string                 // active backend name
+	launchFn       LaunchFunc             // active backend launch function
+	backendObj     llm.Backend            // backend object for optional interface dispatch
 	maxSessions    int
 	workspaceRoot  string // F10: container/PVC base for relative project_dirs
 	store          *Store
@@ -858,7 +859,7 @@ func NewManager(hostname, dataDir, llmBin string, idleTimeout time.Duration, enc
 		fmt.Printf("[warn] ensureClaudeTUISetting: %v\n", err)
 	}
 
-	return &Manager{
+	m := &Manager{
 		hostname:          hostname,
 		dataDir:           dataDir,
 		llmBin:            llmBin,
@@ -886,7 +887,9 @@ func NewManager(hostname, dataDir, llmBin string, idleTimeout time.Duration, enc
 		summaries:         make(map[string]SessionSummary),
 		sendQueues:        make(map[string]*sessionSendQueue),
 		lastRawInputAt:    make(map[string]time.Time),
-	}, nil
+	}
+	m.loadCooldown()
+	return m, nil
 }
 
 // DataDir returns the data directory the manager was initialised
@@ -1194,6 +1197,11 @@ func (m *Manager) BackfillOutputMode() {
 				sess.OutputMode = mode
 				changed = true
 			}
+		}
+		// Ollama sessions are chat only; an older stored view is read as chat.
+		if sess.BackendFamily == "ollama" && sess.OutputMode != "chat" {
+			sess.OutputMode = "chat"
+			changed = true
 		}
 		// Also backfill input_mode from config
 		if sess.InputMode == "" {
@@ -2398,6 +2406,8 @@ type StartOptions struct {
 	// spend ledger entry.
 	AutomatonID string
 	SpendRole   string
+	// ModelUse — see Session.ModelUse.
+	ModelUse string
 	// SpendProject is the project the session belongs to; recorded for
 	// supervisor sessions so their ledger entries carry it.
 	SpendProject string
@@ -2796,6 +2806,9 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		safeDir = checked
 	}
 	projectDir = safeDir
+	if err := checkTypedDir(projectDir); err != nil {
+		return nil, err
+	}
 
 	// An Automaton-owned worktree must already exist: never recreate it as
 	// an empty directory (and never git-init it below).
@@ -3014,6 +3027,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 			sess.AutomatonID = opt.PRDID
 		}
 		sess.SpendRole = opt.SpendRole
+		sess.ModelUse = opt.ModelUse
 		if opt.SpendRole == spendledger.RoleSupervisor {
 			sess.SpendProject = opt.SpendProject
 		}
@@ -3142,6 +3156,9 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	} else if m.cfg != nil {
 		sess.OutputMode = m.cfg.GetOutputMode(backendName)
 	}
+	if backendName == "ollama" {
+		sess.OutputMode = "chat" // Ollama sessions are chat only, whatever the request says
+	}
 	if opt != nil && opt.InputMode != "" {
 		sess.InputMode = opt.InputMode
 	} else if m.cfg != nil {
@@ -3234,6 +3251,8 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	if nh, ok := backendObj.(interface{ SetNodeHost(string) }); ok {
 		nh.SetNodeHost(sess.NodeAddress)
 	}
+	// pi: the delivery extension of this launch, if the hook wired one.
+	setLaunchDeliveryExtension(backendObj, sess)
 
 	// Pi family: pass the configured thinking level (pi.thinking_level) to
 	// any backend that supports pi's own --thinking flag. "" = leave unset
@@ -4433,16 +4452,26 @@ func (m *Manager) ClaimTaskDelivery(fullID string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sess, ok := m.store.Get(fullID)
-	if !ok || (sess.LaunchFailure != "" && sess.State.IsTerminal()) {
+	if !ok {
 		return false
 	}
-	if _, inMem := m.taskDeliveredAt[fullID]; inMem || sess.TaskDeliveredAt != nil {
-		return false
-	}
+	_, inMem := m.taskDeliveredAt[fullID]
 	now := m.now()
-	sess.TaskDeliveredAt = &now
-	sess.TaskDeliveryUnverified = true
-	sess.TaskVerifiedAt = nil
+	// The store's writer and readers copy the record under the store lock,
+	// and a launch failure ends a session under it too.
+	claimed := false
+	m.store.writeFields(func() {
+		if inMem || sess.TaskDeliveredAt != nil || (sess.LaunchFailure != "" && sess.State.IsTerminal()) {
+			return
+		}
+		claimed = true
+		sess.TaskDeliveredAt = &now
+		sess.TaskDeliveryUnverified = true
+		sess.TaskVerifiedAt = nil
+	})
+	if !claimed {
+		return false
+	}
 	// Arm the task-echo suppression from the moment the claim is won, so the
 	// echo of the task while it is being typed cannot read as a completion.
 	m.taskDeliveredAt[fullID] = now
@@ -4530,10 +4559,19 @@ func (m *Manager) ReleaseTaskDelivery(fullID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.taskDeliveredAt, fullID)
-	if sess, ok := m.store.Get(fullID); ok && sess.TaskDeliveredAt != nil {
-		sess.TaskDeliveredAt = nil
-		sess.TaskDeliveryUnverified = false
-		sess.TaskVerifiedAt = nil
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return
+	}
+	released := false
+	m.store.writeFields(func() {
+		if released = sess.TaskDeliveredAt != nil; released {
+			sess.TaskDeliveredAt = nil
+			sess.TaskDeliveryUnverified = false
+			sess.TaskVerifiedAt = nil
+		}
+	})
+	if released {
 		_ = m.store.Save(sess)
 	}
 }
@@ -4803,7 +4841,15 @@ func (m *Manager) SendInput(fullID, input, source string) error {
 
 // sendInput is SendInput and SendToolInput. guarded holds the input to the
 // prompt rules; tool words a refusal for the AI session that called the tool.
-func (m *Manager) sendInput(fullID, input, source string, guarded, tool bool) (err error) {
+func (m *Manager) sendInput(fullID, input, source string, guarded, tool bool) error {
+	return m.sendInputRecorded(fullID, input, source, "", guarded, tool)
+}
+
+// sendInputRecorded is sendInput for input whose words datawatch must not
+// keep: a non-empty record is all the tracker and the session record say of it.
+// Only the keystroke path below honors record, so its one caller refuses every
+// session that is reached another way (see request_typed.go).
+func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarded, tool bool) (err error) {
 	id := fullID
 	defer func() {
 		if err == nil {
@@ -4925,7 +4971,7 @@ func (m *Manager) sendInput(fullID, input, source string, guarded, tool bool) (e
 		m.debugf("SendInput openwebui conversation not active, falling back to tmux send-keys")
 	}
 	// For ollama chat-mode sessions, route through Go API conversation manager.
-	if snap.BackendFamily == "ollama" && snap.OutputMode == "chat" {
+	if snap.BackendFamily == "ollama" {
 		if ollama.SendMessageOllama(snap.TmuxSession, input) {
 			m.debugf("SendInput routed via ollama Go conversation manager")
 			routedDelivered()
@@ -4946,6 +4992,14 @@ func (m *Manager) sendInput(fullID, input, source string, guarded, tool bool) (e
 			m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: fullID, Source: source, FilterID: filterID, Length: len(input), Reason: err.Error()})
 			return err
 		}
+	}
+	// No source may type a chat backend's message into a shell.
+	if err := m.refuseChatTextIntoShell(&snap); err != nil {
+		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: fullID, Source: source, FilterID: filterID, Length: len(input), Reason: err.Error()})
+		if snap.OutputMode == "chat" && m.onChatMessage != nil {
+			m.onChatMessage(strings.TrimPrefix(snap.TmuxSession, "cs-"), "system", err.Error(), false)
+		}
+		return err
 	}
 	if source != StartupAcceptSource {
 		m.noteInputSent(fullID) // before the keys: a failed send may have typed
@@ -4982,7 +5036,13 @@ func (m *Manager) sendInput(fullID, input, source string, guarded, tool bool) (e
 	tracker := m.trackers[fullID]
 	m.mu.Unlock()
 	if tracker != nil {
-		if err := tracker.RecordInputSent(input, source); err != nil {
+		var err error
+		if record != "" {
+			err = tracker.RecordRequestTyped(record)
+		} else {
+			err = tracker.RecordInputSent(input, source)
+		}
+		if err != nil {
 			fmt.Printf("[warn] tracker.RecordInputSent: %v\n", err)
 		}
 	}
@@ -4997,6 +5057,9 @@ func (m *Manager) sendInput(fullID, input, source string, guarded, tool bool) (e
 			sess.RateLimitResetAt = nil
 		}
 		sess.LastInput = truncateStr(input, 100) // for alert logging
+		if record != "" {
+			sess.LastInput = record
+		}
 		sess.UpdatedAt = time.Now()
 		// BL266 / v6.11.24 — operator input counts as activity for the
 		// channel-state watcher; without this the gap watcher would
@@ -5078,7 +5141,11 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 
 	// A refused relaunch changes nothing: asked before the leftover pane is
 	// closed or the record is touched.
-	if err := m.checkLaunch(sess); err != nil {
+	relaunchErr := checkTypedDir(sess.ProjectDir)
+	if relaunchErr == nil {
+		relaunchErr = m.checkLaunch(sess)
+	}
+	if err := relaunchErr; err != nil {
 		m.mu.Lock()
 		delete(m.restartTaskOverride, sess.FullID)
 		m.mu.Unlock()
@@ -5226,6 +5293,8 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	if nh, ok := backendObj.(interface{ SetNodeHost(string) }); ok {
 		nh.SetNodeHost(sess.NodeAddress)
 	}
+	// pi: the delivery extension of this launch, if the hook wired one.
+	setLaunchDeliveryExtension(backendObj, sess)
 
 	// BL363 T2+T3 — re-inject goose config on restart (same as initial launch path).
 	switch backendName {
@@ -6262,10 +6331,13 @@ func panePromptReady(content string) bool {
 const taskEchoWindow = 10 * time.Second
 
 // awaitTaskEcho polls the pane (virtual-time friendly) until the typed task is
-// visible — its first line, or claude's collapsed "[Pasted text" chip for a
-// long paste — or the session has ended. It reports false when taskEchoWindow
-// elapses first. The session state is deliberately not consulted: typing the
-// task flips it to running even when the keystrokes were swallowed.
+// visible — its first line, its end, or claude's collapsed "[Pasted text" chip
+// for a long paste — or the session has ended. The end counts because Claude
+// Code draws on the alternate screen: a sent task taller than the pane leaves
+// only its end on screen and none of it in the terminal history. It reports
+// false when taskEchoWindow elapses first. The session state is deliberately
+// not consulted: typing the task flips it to running even when the keystrokes
+// were swallowed.
 func (m *Manager) awaitTaskEcho(fullID, input string) bool {
 	snippet := ""
 	for _, l := range strings.Split(input, "\n") {
@@ -6276,6 +6348,10 @@ func (m *Manager) awaitTaskEcho(fullID, input string) bool {
 	}
 	if r := []rune(snippet); len(r) > 30 {
 		snippet = string(r[:30])
+	}
+	ending := ""
+	if r := []rune(strings.ToLower(strings.Join(strings.Fields(input), " "))); len(r) > 60 {
+		ending = string(r[len(r)-30:])
 	}
 	deadline := m.now().Add(taskEchoWindow)
 	for {
@@ -6291,7 +6367,8 @@ func (m *Manager) awaitTaskEcho(fullID, input string) bool {
 		}
 		if content, err := m.tmux.CapturePaneVisible(sess.TmuxSession); err == nil {
 			pane := strings.ToLower(strings.Join(strings.Fields(StripANSI(content)), " "))
-			if snippet == "" || strings.Contains(pane, snippet) || strings.Contains(pane, "[pasted text") {
+			if snippet == "" || strings.Contains(pane, snippet) || strings.Contains(pane, "[pasted text") ||
+				(ending != "" && strings.Contains(pane, ending)) {
 				return true
 			}
 		}
@@ -7328,6 +7405,12 @@ func (m *Manager) tryTransitionToWaiting(fullID, matchedLine, promptCtx string, 
 		return false
 	}
 	if current.LaunchFailure != "" && current.State.IsTerminal() {
+		return false
+	}
+	// A finished one-shot session waits for nothing. After a restart two watchers
+	// read its pane: one completes it, and the other's delayed prompt check on the
+	// leftover shell must not undo that.
+	if current.OneShot && current.State.IsTerminal() {
 		return false
 	}
 
