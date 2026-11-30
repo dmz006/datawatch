@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The decompose-lint smoke test rule now warns, not blocks, when the Automaton's project folder can be read and simply has no smoke script (`scripts/release-smoke.sh` is not in it). It still blocks when the project has a smoke script, and when there is no folder or it cannot be read the check looks in neither and blocks as before.
+
 
 ## v9.187.60 — Usage estimates reset with your week
 
