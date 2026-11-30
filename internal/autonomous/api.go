@@ -87,6 +87,9 @@ func (a *API) SetExecutors(spawn SpawnFn, verify VerifyFn) {
 	a.spawnFn = spawn
 	a.verify = verify
 	a.M.SetStuckRunningHooks(a.refireRollup, a.executorLive)
+	// A child Automaton the operator approved and ran itself reopens the
+	// parent task that waits on it.
+	a.M.Subscribe(LifecycleFilter{Level: LevelPRD, Kinds: []string{PRDStatusKind(PRDCompleted)}}, a.onChildCompleted)
 	// The scan-fix loop's run step needs the same executor pair (scan_fix_loop.go).
 	a.M.SetFixLoopRun(func(ctx context.Context, prdID string) error {
 		return a.M.Run(ctx, prdID, a.spawnFn, a.verify)
@@ -96,6 +99,27 @@ func (a *API) SetExecutors(spawn SpawnFn, verify VerifyFn) {
 		defer a.execWG.Done()
 		a.resumeRunningPRDs()
 	}()
+}
+
+// onChildCompleted relaunches the parent waiting on a completed child
+// Automaton. A live executor is woken and no second one is started.
+func (a *API) onChildCompleted(ev LifecycleEvent) {
+	if ev.ParentPRDID == "" {
+		return
+	}
+	parentID := a.M.releaseWaitingParent(ev.PRDID)
+	if parentID == "" {
+		return
+	}
+	a.M.EmitPRDUpdate(parentID)
+	a.runMu.Lock()
+	if _, live := a.runCancels[parentID]; live {
+		a.reviewWake.signal(parentID)
+	}
+	a.runMu.Unlock()
+	if err := a.Run(parentID); err != nil {
+		log.Printf("[autonomous] prd=%s run after child %s completed: %v", parentID, ev.PRDID, err)
+	}
 }
 
 // refireRollup re-launches the executor for a running PRD whose tasks are all
@@ -127,8 +151,8 @@ type planningResumeHooks struct {
 // productionPlanningResumeHooks wires the real seams for the running daemon.
 func (a *API) productionPlanningResumeHooks() planningResumeHooks {
 	return planningResumeHooks{
-		readOutput: readPlannerOutput,
-		ingest:     a.M.IngestPlannerOutput,
+		readOutput: a.M.readPlannerRound,
+		ingest:     a.ingestRecoveredRound,
 		startDecompose: func(prdID string) {
 			// Called from the boot-resume scan, which itself holds an execWG
 			// count, so this Add cannot race a Wait that has already returned.
@@ -176,16 +200,30 @@ func (a *API) bootResumePlanningWith(prd *PRD, h planningResumeHooks) {
 		// A planner that ended with a complete, parsable plan is ingested as a
 		// normal decompose result; the Automaton moves on without a new planner.
 		if raw := h.readOutput(prd, outputFile); ClassifyPlannerOutput(raw) == OutputCompleteParsable {
-			if err := h.ingest(prd.ID, string(raw)); err == nil {
-				a.M.ClearPlannerSession(prd.ID)
-				orphans := a.M.killOrphanDecomposeSessions(prd.ID)
+			// Orphans first: a further round this ingest starts is not one.
+			orphans := a.M.killOrphanDecomposeSessions(prd.ID)
+			err := h.ingest(prd.ID, string(raw))
+			continues := errors.Is(err, errPlanningContinues)
+			if err == nil || continues {
+				how := "so it was ingested as a normal decompose result and no new planner ran"
+				if continues {
+					// The loop owns the planner record from here: it still
+					// names the finished round if the daemon stops again.
+					how = "so it was ingested as a normal decompose result; the plan checks asked for another planner round, which is running"
+				} else {
+					a.M.ClearPlannerSession(prd.ID)
+				}
 				h.recordDecision(BootResumeEntry{
 					PRDID: prd.ID, Outcome: "planning_ingested", At: time.Now(),
-					Reason: fmt.Sprintf("plan recovered from the planner output file %s: the planner session had ended with complete, parsable output, so it was ingested as a normal decompose result and no new planner ran. %s", outputFile, orphanNote(orphans)),
+					Reason: fmt.Sprintf("plan recovered from the planner output file %s: the planner session had ended with complete, parsable output, %s. %s", outputFile, how, orphanNote(orphans)),
 				})
 				return
-			} else {
-				fmt.Printf("[autonomous] boot-resume: prd=%s: ingest of the recorded planner output failed: %v\n", prd.ID, err)
+			}
+			fmt.Printf("[autonomous] boot-resume: prd=%s: ingest of the recorded planner output failed: %v\n", prd.ID, err)
+			if errors.Is(err, errDecomposeCancelled) {
+				// The Automaton was moved on, or a later run is planning it:
+				// the scan leaves its planners and its record alone.
+				return
 			}
 		}
 	}
@@ -206,15 +244,23 @@ func (a *API) bootResumePlanningWith(prd *PRD, h planningResumeHooks) {
 	a.restartPlanningOnBoot(prd, h, reason, policy)
 }
 
-// restartPlanningOnBoot starts planning again for prd, exactly once: it kills
-// any live planner session no reader owns, clears the planner record, sets
-// PlanningRestartedOnce so a later boot cannot restart it again, records the
-// decision and starts the decompose.
+// restartPlanningOnBoot starts planning again for prd: it kills any live
+// planner session no reader owns, removes an output file that was cut off,
+// clears the planner record, records the decision and starts the decompose. It
+// does so after every restart that interrupts planning: the start the restart
+// cut short is given back to the automatic planning limit, so restarts alone
+// never hold an Automaton. PlanningRestartedOnce only records that it happened.
 func (a *API) restartPlanningOnBoot(prd *PRD, h planningResumeHooks, reason, policy string) {
 	orphans := a.M.killOrphanDecomposeSessions(prd.ID)
+	var outputFile string
+	a.M.store.WithLock(func() { outputFile = prd.PlannerOutputFile })
+	removePartialPlannerOutput(prd, outputFile)
 	a.M.ClearPlannerSession(prd.ID)
 	a.M.store.MutatePRD(prd.ID, func(p *PRD) bool {
 		p.PlanningRestartedOnce = true
+		if p.AutoPlanStarts > 0 {
+			p.AutoPlanStarts--
+		}
 		return true
 	})
 	h.recordDecision(BootResumeEntry{
@@ -450,6 +496,9 @@ func (a *API) resumeRunningPRDs() {
 		}
 	}
 	fmt.Printf("[autonomous] boot-resume: resumed %d, parked %d\n", resumed, parked)
+
+	// A plan stored just before the stop may still wait for its review.
+	a.resumePendingPlanReviews()
 
 	// Last, so a daemon-killed member has been recovered above and is not
 	// routed down on_failed: ready the coordinator and reconcile Automations.
@@ -1099,7 +1148,8 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 			prd.Status = PRDRunning
 		}
 	})
-	replay := judgeTimeoutHoldReplayable(prd)
+	var replay bool
+	a.M.readLocked(func() { replay = judgeTimeoutHoldReplayable(prd) })
 	if old != PRDApproved && old != PRDActive && old != PRDRunning && !replay {
 		release()
 		return false, fmt.Errorf("prd %q status %q is not runnable; call /approve first (a needs_review Automaton held by a judge timeout can be run to replay its completion review)", id, old)
@@ -1112,6 +1162,12 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 		}
 	} else {
 		if err := a.M.Store().SavePRD(prd); err != nil {
+			// Nothing starts, so the record must not stay running.
+			a.M.Store().WithLock(func() {
+				if prd.Status == PRDRunning {
+					prd.Status = old
+				}
+			})
 			release()
 			return false, err
 		}
@@ -1131,6 +1187,11 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 		runCtx := withReviewWake(ctx, a.reviewWake.arm(id))
 		for {
 			if err := a.M.Run(runCtx, id, a.spawnFn, a.verify); err != nil {
+				// A cancelled context is a cancel or a shutdown, not a failure.
+				failed := ctx.Err() == nil
+				if failed {
+					log.Printf("[autonomous] %s: run stopped with an error: %v", id, err)
+				}
 				if p, ok := a.M.Store().GetPRD(id); ok {
 					// If cancelled by operator, leave status as cancelled.
 					// Otherwise revert to PRDApproved so they can retry.
@@ -1139,13 +1200,18 @@ func (a *API) runLocked(id string, prep func() bool) (started bool, err error) {
 					a.M.Store().WithLock(func() {
 						// A closed record keeps its status: reverting it to
 						// approved would reopen it.
-						if closedRecordReason(p) == "" && !judgeTimeoutHoldReplayable(p) {
+						if p.Status != PRDPaused && p.Status != PRDHeld && closedRecordReason(p) == "" && !judgeTimeoutHoldReplayable(p) {
 							revert = true
 							old = p.Status
 							p.Status = PRDApproved
 						}
 					})
 					if revert {
+						// Recorded before the status event, so whoever
+						// reacts to it sees why.
+						if failed {
+							a.M.noteStartProblem(id, decisionRunFailed, err.Error())
+						}
 						if a.M.Store().SavePRD(p) == nil {
 							a.M.emitPRDStatus(p, old, nil, nil)
 						}
@@ -1186,12 +1252,19 @@ func (a *API) Pause(id, actor string) (any, error) {
 // then relaunches the executor exactly as a.Run already does — reusing
 // its runCancels idempotency/goroutine-launch logic unchanged, since
 // Resume leaves the PRD in PRDRunning, which Run's own gate accepts.
+// An executor still draining from the pause keeps the run slot, so it is
+// woken first (as ResolveTaskReview does) and walks again before it exits.
 func (a *API) Resume(id, actor string) (any, error) {
 	updated, err := a.M.Resume(id, actor)
 	if err != nil {
 		return nil, err
 	}
 	a.M.EmitPRDUpdate(id)
+	a.runMu.Lock()
+	if _, live := a.runCancels[id]; live {
+		a.reviewWake.signal(id)
+	}
+	a.runMu.Unlock()
 	if err := a.Run(id); err != nil {
 		return nil, err
 	}
@@ -1294,6 +1367,7 @@ func (a *API) cancel(id string, in OutcomeInput) error {
 		prd.Status = PRDCancelled
 		prd.UpdatedAt = now
 		clearPlannerFields(prd) // cancel ends any planning in flight
+		a.M.endPlanRun(id)
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "cancel", Actor: "operator"})
 		if in.Outcome != "" || outcomeMode != ClosedOutcomeOff {
 			a.M.setOutcomeLocked(prd, in, "operator", now, outcomeMode)
@@ -1302,7 +1376,7 @@ func (a *API) cancel(id string, in OutcomeInput) error {
 	if err := a.M.Store().SavePRD(prd); err != nil {
 		return err
 	}
-	a.M.emitPRDStatus(prd, old, lastDecision(prd, "cancel"), nil)
+	a.M.emitPRDStatus(prd, old, a.M.lastDecisionLocked(prd, "cancel"), nil)
 	a.M.EmitPRDUpdate(id)
 	// Worktree cleanup — cancelled end path: release the work branch
 	// and its work tree if the work is on the base branch and the
@@ -1324,12 +1398,30 @@ func (a *API) ResetToDraft(id, actor string) (any, error) {
 // v5.24.0 — every mutating wrapper emits a PRD update so the PWA
 // can refresh the Autonomous tab over WS without operator action.
 
+// Approve records the approval and, when a run of the current plan really
+// happened and ended, starts the Automaton again (see startAfterApprove). It
+// replies with a copy taken before the start: the executor writes the stored
+// record while the caller encodes the reply. When a due start, or any start of
+// a live Automation member, does not happen the approval stands and the reply
+// carries the reason.
 func (a *API) Approve(id, actor, note string) (any, error) {
-	out, err := a.M.Approve(id, actor, note)
-	if err == nil {
-		a.M.EmitPRDUpdate(id)
+	out, err := a.M.approve(id, actor, note)
+	if err != nil {
+		return out, err
 	}
-	return out, err
+	a.M.EmitPRDUpdate(id)
+	snap, ok := a.M.Store().SnapshotPRD(id)
+	if !ok {
+		return nil, fmt.Errorf("prd %q not found", id)
+	}
+	if reason := a.startAfterApprove(id); reason != "" {
+		a.M.noteApproveNotStarted(id, reason)
+		a.M.EmitPRDUpdate(id)
+		if after, ok := a.M.Store().SnapshotPRD(id); ok {
+			snap = after
+		}
+	}
+	return snap, nil
 }
 func (a *API) Archive(id string) (any, error) {
 	out, err := a.M.ArchiveGuarded(id, "operator")

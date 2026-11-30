@@ -345,13 +345,17 @@ func (m *Manager) completeHeldTask(ctx context.Context, r *uncommittedAnswer, no
 	return m.finishHeldTask(ctx, r)
 }
 
-// finishHeldTask marks the held task completed the way the executor does
-// (CompletedAt, post-verify SHA from HEAD, TaskCompleted), clears the hold and
-// reopens a blocked Automaton so the next run rolls it up.
+// finishHeldTask clears the hold and reopens a blocked Automaton. With per-task
+// guardrails still to run, the task goes back to verifying and they run on its
+// saved verdict (see oweChecksAfterApproval). Otherwise no check is left and the
+// task is completed the way the executor does it (CompletedAt, post-verify SHA
+// from HEAD, TaskCompleted).
 func (m *Manager) finishHeldTask(ctx context.Context, r *uncommittedAnswer) bool {
 	prd, t := r.prd, r.t
 	postSHA := CapturePostVerifySHA(ctx, r.dir, m.driftGit)
 	done := time.Now()
+	// The uncommitted-work check is the last one before the guardrails.
+	guardrailsOwed := len(m.resolveGuardrails(prd, "task")) > 0
 	var old TaskStatus
 	m.store.WithLock(func() {
 		old = t.Status
@@ -360,9 +364,12 @@ func (m *Manager) finishHeldTask(ctx context.Context, r *uncommittedAnswer) bool
 		if t.FailureReason != nil && t.FailureReason.Source == "uncommitted-work-hold" {
 			t.FailureReason = nil
 		}
-		t.CompletedAt = &done
-		t.PostVerifySHA = postSHA
-		t.Status = TaskCompleted
+		if !guardrailsOwed || !oweChecksAfterApproval(t, postCheckProtectedPaths, postCheckFileDrift,
+			postCheckUndeclared, postCheckGateRan, postCheckQualityGate, postCheckUncommitted) {
+			t.CompletedAt = &done
+			t.PostVerifySHA = postSHA
+			t.Status = TaskCompleted
+		}
 		t.UpdatedAt = done
 	})
 	if err := m.store.SaveTask(t); err != nil {
@@ -401,7 +408,7 @@ func (m *Manager) reopenAfterUncommittedAnswer(prd *PRD) {
 		log.Printf("[autonomous] %s uncommitted-work: save Automaton: %v", prd.ID, err)
 	}
 	if changed {
-		m.emitPRDStatus(prd, old, lastDecision(prd, uncommittedResolvedDecisionKind), nil)
+		m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, uncommittedResolvedDecisionKind), nil)
 	}
 }
 

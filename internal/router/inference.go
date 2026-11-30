@@ -62,6 +62,9 @@ Common kv pairs:
                                       caps its inflight unless max_inflight>0 wins)
   max_inflight=<N>        (explicit inflight cap on the LLM; N>=0, 0=unlimited,
                            wins over the plan_tier table and the kind default)
+  uses=plan,task,check,helper   (the automated work this LLM may be picked for;
+                           default by kind; uses= restores the default; update:
+                           omit keeps the stored list)
   fallthrough_target=true|false   (allow autonomous workers to fall through to this
                            LLM when their requested pool is full; needs
                            autonomous.capacity_fallthrough on; default false;
@@ -365,6 +368,16 @@ func parseLLMKVPairs(s string) map[string]any {
 			"budget_zone", "budget_allocation_pct", "budget_peer_window":
 			// Assembled into one "budget" object by parseLLMBudgetKV.
 			continue
+		case "uses":
+			// An explicit empty value is an empty list (the kind's default
+			// again); an absent key leaves the stored list untouched.
+			list := []string{}
+			for _, u := range strings.Split(v, ",") {
+				if u = strings.TrimSpace(u); u != "" {
+					list = append(list, u)
+				}
+			}
+			out[k] = list
 		case "plan_tier":
 			v = strings.TrimSpace(strings.ToLower(v))
 			if v == "" || v == "unset" || v == "none" {

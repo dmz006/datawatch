@@ -51,6 +51,9 @@ type autoLanesWiring struct {
 	logStore *usagecalc.AutoLanesLog
 	now      func() time.Time
 	logf     func(format string, args ...any)
+	// week is the burn guard ladder's points used and week average; nil or the zero value
+	// leaves the cap on the usage advice.
+	week func() usagecalc.WeekAverage
 }
 
 // note appends one daemon log line; silent when no sink is wired.
@@ -93,7 +96,11 @@ func (w *autoLanesWiring) runOnce(ctx context.Context) {
 		special = w.special(u.AutoLanesSpecialPriority)
 	}
 	current := entry.MaxInflight
-	d := usagecalc.DecideAutoLanes(advice.Advice.LanesSuggested, special, u.AutoLanesMax, current)
+	var week usagecalc.WeekAverage
+	if w.week != nil {
+		week = w.week()
+	}
+	d := usagecalc.DecideLaneCap(advice, week, special, u.AutoLanesMax, current)
 	w.note("%s %d -> %d: %s", d.Direction, current, d.Target, d.Reason)
 
 	running := 0
@@ -199,6 +206,7 @@ func startAutoLanesLoop(ctx context.Context, cfg *config.Config, httpServer *ser
 		logStore: logStore,
 		now:      time.Now,
 		logf:     log.Printf,
+		week:     httpServer.AutoLanesWeekAverage,
 	}
 	if svc != nil {
 		w.advisor = svc

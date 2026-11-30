@@ -459,7 +459,10 @@ func TestTaskAttempt_RecordsQueueWaitAndVerifySeconds(t *testing.T) {
 	pollUntil(t, 2*time.Second, "task waiting for its lease", func() bool {
 		return taskSnapshot(t, m, taskID).Status == TaskWaitingCapacity
 	})
-	clk.waitTimers(t, 1)
+	// Two timers: the wait's deadline and its poll tick. The tick is armed
+	// after the task shows as waiting; advancing before it exists would leave
+	// it in the future with nothing to move the clock again.
+	clk.waitTimers(t, 2)
 	clk.Advance(40 * time.Second)
 	deadline := time.After(15 * time.Second)
 	for running := true; running; {

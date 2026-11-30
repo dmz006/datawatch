@@ -96,6 +96,9 @@ func (s *Service) Summarize(ctx context.Context, text string) (string, error) {
 	if s.reg != nil {
 		llm, err := s.reg.Get(sc.LLMRef)
 		if err == nil && llm != nil {
+			if why := s.refusedForHelper(sc.LLMRef); why != "" {
+				return why, nil
+			}
 			var result string
 			switch llm.Kind {
 			case inference.KindOllama:
@@ -133,6 +136,17 @@ func (s *Service) Summarize(ctx context.Context, text string) (string, error) {
 	// TTS surfaces don't read a long fallback message.
 	log.Printf("[summarizer] LLM %q unavailable, returning stub summary", sc.LLMRef)
 	return "Summary unavailable — LLM offline.", nil
+}
+
+// refusedForHelper returns the summary to give when the entry named ref does
+// not allow helper jobs: the reason, in place of a summary. Empty means go on.
+func (s *Service) refusedForHelper(ref string) string {
+	err := inference.CheckUse(s.reg, ref, inference.UseHelper)
+	if err == nil {
+		return ""
+	}
+	log.Printf("[summarizer] %v", err)
+	return "Summary unavailable — " + err.Error()
 }
 
 // SummarizeDual generates both a short (3-sentence notification-safe) and a
@@ -187,6 +201,9 @@ func (s *Service) SummarizeDual(ctx context.Context, text string, prevShort stri
 	if s.reg != nil {
 		llm, err := s.reg.Get(sc.LLMRef)
 		if err == nil && llm != nil {
+			if why := s.refusedForHelper(sc.LLMRef); why != "" {
+				return why, "", nil
+			}
 			switch llm.Kind {
 			case inference.KindOllama:
 				raw, err = s.callOllama(ctx, llm, fullPrompt)

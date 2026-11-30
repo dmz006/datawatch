@@ -4,6 +4,8 @@
 package autonomous
 
 import (
+	"errors"
+	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -12,10 +14,11 @@ import (
 )
 
 // planCoverageCheck is one plan-level check: an id and a run function
-// over the stories, the PRD kind and the disabled rule ids.
+// over the stories, the PRD kind, the project folder and the disabled
+// rule ids.
 type planCoverageCheck struct {
 	id  string
-	run func(stories []Story, prdKind string, disabled []string) []LintFinding
+	run func(stories []Story, prdKind, projectDir string, disabled []string) []LintFinding
 }
 
 // planCoverageChecks is the registry of plan-level checks.
@@ -27,12 +30,18 @@ const ruleSmokeTaskRequired = "smoke_task_required"
 
 const smokeTaskRequiredMessage = "smoke_task_required: the plan changes code but has no task that adds or updates a smoke test and names its run command; add a section to scripts/release-smoke.sh or a story under scripts/test-stories and name the run command."
 
+// smokeTaskRequiredNoScriptMessage is the warn-only variant: the
+// project folder is readable and simply carries no smoke script, so
+// the plan is not expected to grow one.
+const smokeTaskRequiredNoScriptMessage = "smoke_task_required: the project has no smoke script — scripts/release-smoke.sh is absent from the project folder — so a plan without a smoke test is a warning here, not a block; give the project a smoke script and this rule blocks again."
+
 // RunPlanCoverageChecks runs every registered check not disabled. The
 // plan-level exemption reason comes from prd (may be nil).
 func RunPlanCoverageChecks(prd *PRD, stories []Story, disabled []string) []LintFinding {
-	kind, reason := "", ""
+	kind, reason, projectDir := "", "", ""
 	if prd != nil {
 		kind, reason = prd.Kind, strings.TrimSpace(prd.CoverageExemptionReason)
+		projectDir = strings.TrimSpace(prd.ProjectDir)
 	}
 	var out []LintFinding
 	for _, c := range planCoverageChecks {
@@ -45,7 +54,7 @@ func RunPlanCoverageChecks(prd *PRD, stories []Story, disabled []string) []LintF
 			}
 			continue
 		}
-		out = append(out, c.run(stories, kind, disabled)...)
+		out = append(out, c.run(stories, kind, projectDir, disabled)...)
 	}
 	return out
 }
@@ -143,7 +152,7 @@ func isCoverageSmokeTask(t Task) bool {
 		(strings.Contains(spec, "run-tests.sh") && regexp.MustCompile(`run-tests\.sh[^\n]*--story`).MatchString(spec))
 }
 
-func checkSmokeTaskRequired(stories []Story, _ string, _ []string) []LintFinding {
+func checkSmokeTaskRequired(stories []Story, _ string, projectDir string, _ []string) []LintFinding {
 	first := firstCodeChangingTask(stories)
 	if first == nil {
 		return nil
@@ -163,6 +172,19 @@ func checkSmokeTaskRequired(stories []Story, _ string, _ []string) []LintFinding
 			}
 		}
 	}
+	if projectHasNoSmokeScript(projectDir) {
+		// The project is readable and has no smoke script in it: the
+		// same finding, a warning, not a block. A missing or
+		// unreadable folder keeps the block below — the check could
+		// not look.
+		return []LintFinding{{
+			RuleID:   ruleSmokeTaskRequired,
+			Severity: config.DecomposeLintSeverityWarning,
+			Message:  smokeTaskRequiredNoScriptMessage,
+			Story:    first.story,
+			Task:     first.task,
+		}}
+	}
 	return []LintFinding{{
 		RuleID:   ruleSmokeTaskRequired,
 		Severity: config.DecomposeLintSeverityBlock,
@@ -170,4 +192,24 @@ func checkSmokeTaskRequired(stories []Story, _ string, _ []string) []LintFinding
 		Story:    first.story,
 		Task:     first.task,
 	}}
+}
+
+// projectHasNoSmokeScript reports whether the project folder can be
+// read and simply has no scripts/release-smoke.sh in it. An empty or
+// unreadable folder reports false — the "no smoke script" warning
+// must not fire when the check could not look (that case keeps its
+// block), and a folder that has the script keeps it (unchanged):
+// the plan then owes a smoke test.
+func projectHasNoSmokeScript(projectDir string) bool {
+	if projectDir == "" {
+		return false
+	}
+	fi, err := os.Stat(projectDir)
+	if err != nil || !fi.IsDir() {
+		return false
+	}
+	// Only "it is not there" counts: any other error (such as no permission)
+	// means the check could not look, so the block stays.
+	_, err = os.Stat(path.Join(projectDir, "scripts", "release-smoke.sh"))
+	return errors.Is(err, os.ErrNotExist)
 }

@@ -105,6 +105,9 @@ func (c *Coordinator) reconcileCursor(a *Automation, mem *AutomationMember) {
 	if !ok {
 		return
 	}
+	if mem.Status == MemberRunning && status == PRDApproved && c.m.approvedSince(mem.PRDID, mem.StartedAt) {
+		return // approved after its start and not run since: it waits for a run
+	}
 	if mem.Status == MemberRunning && status == PRDApproved && joinOf(a, mem.ID) != nil {
 		c.retryBranchStart(a, mem)
 		return

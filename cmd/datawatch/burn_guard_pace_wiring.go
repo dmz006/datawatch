@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/capacity"
 )
 
@@ -121,7 +122,7 @@ func paceHoldBackpressure(ph *paceHolds, inner func(pool string, role capacity.R
 	return func(pool string, role capacity.Role, heldByRole map[capacity.Role]int) (bool, string) {
 		if backend, ok := strings.CutPrefix(pool, "llm:"); ok && ph != nil && role == capacity.RoleWorker {
 			if blocked, why := ph.Blocked(backend); blocked {
-				return true, "backoff: " + why
+				return true, autonomous.BackoffGateWaitPrefix + why
 			}
 		}
 		if inner == nil {

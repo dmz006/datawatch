@@ -4,6 +4,8 @@
 // If the inline script-form command would exceed llm.MaxSendKeysCommand, the task
 // is written to a file in the project's .datawatch folder and the script receives
 // that file path as $1 instead. The command removes the file after the script exits.
+// A task holding tabs or other control characters also goes through a file, and
+// the command reads it back so the script still receives the text as $1.
 package shell
 
 import (
@@ -93,6 +95,19 @@ func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, log
 			// The file goes after the verdict, so rm cannot change it.
 			cmd = fmt.Sprintf("'%s' '%s' '%s' %s; rm -f '%s'",
 				escapedScript, escapedFile, escapedDir, verdictCommand, escapedFile)
+		} else if (llm.HasControlKeys(task) || strings.ContainsRune(task, '\r')) && !strings.ContainsRune(task, 0) {
+			// Typed inline, a tab or other control character acts as a key
+			// press. Read the task back from a file so the script still gets
+			// the text itself as $1. (A NUL cannot be an argument; it is left
+			// to SendKeys to refuse.)
+			path, err := writeTaskFile(projectDir, tmuxSession, task)
+			if err != nil {
+				return fmt.Errorf("shell launch: write task file: %w", err)
+			}
+			taskFile = path
+			escapedFile := strings.ReplaceAll(taskFile, "'", `'\''`)
+			cmd = fmt.Sprintf("'%s' \"$(cat '%s')\" '%s' %s; rm -f '%s'",
+				escapedScript, escapedFile, escapedDir, verdictCommand, escapedFile)
 		}
 	} else {
 		// Interactive shell: cd to project dir and start bash with a known prompt.
@@ -100,7 +115,8 @@ func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, log
 		// This ensures PS1 persists even if .bashrc would override it.
 		shell := b.resolveShell()
 		if task != "" {
-			escapedTask := strings.ReplaceAll(task, "'", `'\''`)
+			// The task is only shown as a note here; no program reads it.
+			escapedTask := strings.ReplaceAll(llm.PrintableText(task), "'", `'\''`)
 			cmd = fmt.Sprintf("cd '%s' && echo '# %s' && PROMPT_COMMAND='' PS1='datawatch:\\w$ ' %s --norc", escapedDir, escapedTask, shell)
 		} else {
 			cmd = fmt.Sprintf("cd '%s' && PROMPT_COMMAND='' PS1='datawatch:\\w$ ' %s --norc", escapedDir, shell)

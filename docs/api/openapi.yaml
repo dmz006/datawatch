@@ -1003,6 +1003,15 @@ paths:
         `delivery.interval_seconds` (whole seconds, 60 to 86400; 0 = the default, 300).
         GET returns their effective values under `delivery`.
 
+        Request keys (read live): `delivery.request_take_by_seconds`,
+        `delivery.request_due_seconds`, `delivery.reminder_interval_seconds`
+        (whole seconds, 0 = the default), `delivery.request_due_seconds_by_kind`
+        (an object of request kind to seconds, or kind=seconds pairs; empty
+        clears it), `delivery.reminders_per_session_hour` (default 2) and
+        `delivery.reminders_per_host_hour` (default 20; 0 = no reminders).
+        A negative value is refused. GET returns every one at its value in force
+        under `delivery_requests`, and the ones that are set under `delivery` too.
+
         Supported keys: `telegram.enabled`, `discord.enabled`, `slack.enabled`,
         `matrix.enabled`, `twilio.enabled`, `ntfy.enabled`, `email.enabled`,
         `webhook.enabled`, `github_webhook.enabled`, `server.enabled`,
@@ -5775,7 +5784,7 @@ paths:
       tags: [Autonomous]
       parameters:
         - {name: automation_id, in: query, required: false, description: Count only the Automata of this Automation, schema: {type: string}}
-        - {name: tag, in: query, required: false, description: Count only the Automata carrying this tag; repeat the parameter for several (or pass a comma list), combined with tag_match, schema: {type: string}}
+        - {name: tag, in: query, required: false, description: "Count only the Automata carrying this tag (name or id; an unknown tag is a 404, a name several tags share a 400); repeat the parameter for several (or pass a comma list), combined with tag_match", schema: {type: string}}
         - {name: tag_id, in: query, required: false, description: "Legacy single-tag spelling of tag", schema: {type: string}}
         - {name: tag_match, in: query, required: false, description: "Whether the listed tags must all be present (all) or any of them (any, the default)", schema: {type: string, enum: [any, all], default: any}}
         - {name: since, in: query, required: false, description: "First day counted, YYYY-MM-DD", schema: {type: string, format: date}}
@@ -5832,7 +5841,7 @@ paths:
       parameters:
         - {name: days, in: query, required: false, description: "How many days back to read, 1 to 365 (default 30)", schema: {type: integer, minimum: 1, maximum: 365, default: 30}}
         - {name: project, in: query, required: false, description: "Also return the daily counts of this project (use (none) for records with no project) as project and project_points", schema: {type: string}}
-        - {name: tag, in: query, required: false, description: Count only the Automata carrying this tag; repeat the parameter for several (or pass a comma list), combined with tag_match, schema: {type: string}}
+        - {name: tag, in: query, required: false, description: "Count only the Automata carrying this tag (name or id; an unknown tag is a 404, a name several tags share a 400); repeat the parameter for several (or pass a comma list), combined with tag_match", schema: {type: string}}
         - {name: tag_id, in: query, required: false, description: "Legacy single-tag spelling of tag", schema: {type: string}}
         - {name: tag_match, in: query, required: false, description: "Whether the listed tags must all be present (all) or any of them (any, the default)", schema: {type: string, enum: [any, all], default: any}}
       responses:
@@ -7607,7 +7616,7 @@ paths:
         records without a working branch, merged or empty branches,
         dropped branches, and whenever the state cannot be determined.
       parameters:
-        - {name: tag, in: query, required: false, schema: {type: string}, description: "Only Automata carrying this tag ID"}
+        - {name: tag, in: query, required: false, schema: {type: string}, description: "Only Automata carrying this tag (name or id; a tag nothing knows is a 404, a name several tags share a 400)"}
         - {name: include_sub, in: query, required: false, schema: {type: boolean, default: true}, description: "With tag: also include Automata carrying any descendant tag"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, default: 50}, description: "Page size. Summary form: at most 500. With full=true: at most 100, so one call cannot write hundreds of megabytes"}
         - {name: cursor, in: query, required: false, schema: {type: string}, description: "Opaque next_cursor from the previous page; a bad cursor is a 400"}
@@ -7629,6 +7638,7 @@ paths:
               required: [spec]
               properties:
                 spec: {type: string}
+                title: {type: string, description: "Optional typed title. Surrounding space is trimmed; blank means no title, and planning names the Automaton. A typed title is kept: planning and re-planning never replace it. A changed title is kept the same way when edited; resending the same title does not pin a planned one."}
                 project_dir: {type: string}
                 backend: {type: string}
                 effort: {type: string}
@@ -7925,7 +7935,8 @@ paths:
       summary: Edit a PRD's title and/or spec
       description: |
         Edits the PRD-level `title` and/or `spec` on a PRD that is not running;
-        an omitted field is left unchanged. Accepted while the Automaton is
+        an omitted field is left unchanged. A changed `title` is kept as typed;
+        resending the same title does not pin it. Accepted while the Automaton is
         needs_review, revisions_asked or cancelled; a running Automaton is
         rejected. A `spec` that carries the capped-view truncation marker
         (`…[truncated: kept N of M bytes]`) — a copy pasted from a capped view,
@@ -7940,7 +7951,7 @@ paths:
             schema:
               type: object
               properties:
-                title: {type: string, description: "New title; omit to keep the current title"}
+                title: {type: string, description: "New title; omit to keep the current title. A changed title is kept as typed, so planning and re-planning never replace it. Resending the same title (ignoring surrounding space) does not pin it. A blank title clears the typed mark so planning can name the Automaton again."}
                 spec: {type: string, description: "New spec text; omit to keep the current spec"}
                 actor: {type: string, description: "Defaults to operator"}
       responses:
@@ -8293,6 +8304,8 @@ paths:
           replaced (re-run this endpoint until it passes, or re-decompose).
         A reviewer outage or unparseable verdict is recorded with
         `reviewer_failed: true` and never blocks approval in any mode.
+        While a review runs on a newly saved plan the verdict reads
+        `pending: true`, and approval is refused in `warn` and `block` mode.
         Only the latest verdict counts — re-running or re-decomposing
         replaces the previous one. Reviewer cost/tokens appear on the
         verdict when the backend reports them (`est_cost_usd`,
@@ -12129,7 +12142,7 @@ paths:
           description: Per-task cost override (points/week) for the finish-early estimate
       responses:
         "200":
-          description: "The advice (numbers plus the selected rendering); carries X-Usage-Stale / X-Usage-Copied-At when the series is stale. After a weekly reset with no new reading, stale is true with stale_reason saying a reset passed since the newest reading, and advice.estimated is true with advice.estimate_note: advice.percent is then estimated from the tokens since the reset (advice.read_at stays the last reading's time). Without token data advice.needs is reading"
+          description: "The advice (numbers plus the selected rendering); carries X-Usage-Stale / X-Usage-Copied-At when the series is stale. After a weekly reset with no new reading, stale is true with stale_reason saying a reset passed since the newest reading, and advice.estimated is true with advice.estimate_note: advice.percent is then estimated from the tokens since the reset (advice.read_at stays the last reading's time). Without token data advice.needs is reading. Every burn counts only the time since the last reset: advice.burn_basis is tokens, readings, reading or unknown (since advice.last_reset_at), and with advice.burn_unknown true the burn and projection fields are no figures. A 0% newest reading takes its burns from the tokens since the reset. These burns, projections and lanes_suggested are estimates. Of the advice's figures, only advice.job_limit (burn_per_24h, projected_end; both left out with unknown true) and advice.advice.job_limit_lanes can restrict jobs, through the auto lane cap: the week average since the reset, over at least 3 hours (while the burn guard is on and its last tick belongs to the current week, the cap reads the guard's points used and week average instead)"
           content:
             application/json:
               schema:
@@ -12211,7 +12224,7 @@ paths:
         "503": {description: Autonomous is disabled}
   /api/usage/autolanes:
     get:
-      summary: Auto-lanes status — the usage.calculator.auto_lanes settings, the cap the daemon currently enforces, the auto-lanes decision for the current advice (same rule as the hourly loop), special items, the last change and the daemon's auto-lanes decisions newest first
+      summary: Auto-lanes status (the lane count is taken at the points used and the week average since the reset, over at least 3 hours, from the burn guard while it is on and its last tick belongs to the current week, else from the usage advice) — the usage.calculator.auto_lanes settings, the cap the daemon currently enforces, the auto-lanes decision for the current advice (same rule as the hourly loop), special items, the last change and the daemon's auto-lanes decisions newest first
       operationId: usageAutoLanesStatus
       tags: [Singletons]
       responses:
@@ -12286,8 +12299,8 @@ paths:
                   applied: {type: array, items: {type: string}, description: The rungs applied now}
                   line: {type: number, description: The pace line in weekly points}
                   margin: {type: number}
-                  last_projection: {type: object, description: "Projected weekly burn (projected), the pace line (line), the margin and how far it is over (over_by); estimated is true after a weekly reset with no new reading, when the base is 0 at the reset and the points come from the tokens"}
-                  last_decision: {type: object, description: "The last evaluation: direction (hold, climb, step_back, disabled), rung, level, previous and reason"}
+                  last_projection: {type: object, description: "Projected weekly burn (projected), the pace line (line), the margin and how far it is over (over_by); estimated is true after a weekly reset with no new reading, when the base is 0 at the reset and the points come from the tokens. rate_basis (tokens, readings, reading, readings_and_tokens or unknown), basis (the same as one line) and last_reset say what points_per_hour is based on; burn_unknown true means there is no rate or projection, and those fields are left out (with needs set, every figure is). projected and points_per_hour are estimates; job_limit (used_points, points_per_hour, projected, advice_projected, over_by, over, unknown, basis) is the week average since the reset, over at least 3 hours, and alone moves the ladder. A metered entry with no spend reading since the reset has needs reading and tokens_since_reset (used, per_hour, projected), which the guard does not act on"}
+                  last_decision: {type: object, description: "The last evaluation, on the week average (its figures are left out with no_projection or burn_unknown): direction (hold, climb, step_back, disabled), rung, level, previous and reason"}
                   pace:
                     type: object
                     description: "The pace policy (usage.burn_guard.mode). It holds new work at the window pause line (window_stop_percent) and at the weekly pace line plus week_tolerance, and lifts the hold when the reading drops or the window or the week resets. Running sessions finish and operator and supervisor sessions are never held. In shadow it only records what it would hold."
@@ -12444,6 +12457,7 @@ paths:
   /api/queue/claim:
     post:
       summary: Claim a queue item for processing
+      description: "Who claims comes from the credential: a session is its session id, the daemon token is admin-token. A claimed_by in the body is not used."
       operationId: queueClaim
       tags: [Queue]
       requestBody:
@@ -12452,10 +12466,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [role, claimed_by]
+              required: [role]
               properties:
                 role: {type: string}
-                claimed_by: {type: string}
+                claimed_by: {type: string, deprecated: true, description: "Not used"}
                 lease_seconds: {type: integer}
       responses:
         "200":
@@ -12469,6 +12483,7 @@ paths:
   /api/queue/complete:
     post:
       summary: Mark a queue item as complete
+      description: "With a request id (r-...) this is the holder report of that request: 403 for anyone but the holder, and it does not make the request done."
       operationId: queueComplete
       tags: [Queue]
       requestBody:
@@ -12485,6 +12500,7 @@ paths:
   /api/queue/fail:
     post:
       summary: Mark a queue item as failed
+      description: "With a request id (r-...) this is the holder decline of that request: 403 for anyone but the holder."
       operationId: queueFail
       tags: [Queue]
       requestBody:
@@ -13640,6 +13656,396 @@ paths:
         "405": {description: "Method not allowed", content: {"text/plain": {schema: {type: string}}}}
         "503": {description: "The delivery check is not available, or its records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
 
+  /api/requests:
+    get:
+      summary: "List requests, or read one with id"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content."
+      operationId: requestsList
+      tags: [Requests]
+      parameters:
+        - {name: id, in: query, required: false, schema: {type: string}}
+        - {name: state, in: query, required: false, schema: {type: string}}
+        - {name: kind, in: query, required: false, schema: {type: string}}
+        - {name: role, in: query, required: false, schema: {type: string}}
+        - {name: scope_kind, in: query, required: false, schema: {type: string}}
+        - {name: scope_id, in: query, required: false, schema: {type: string}}
+        - {name: holder, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "With id: one request view. Without: {requests: [view]}. A view has the index fields and label; only a proven one reads done"}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+    post:
+      summary: "Save a request addressed to a role on this computer"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content."
+      operationId: requestsCreate
+      tags: [Requests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, role, scope]
+              properties:
+                kind: {type: string, description: "Request kind, such as ask"}
+                role: {type: string}
+                scope: {type: object, required: [kind, id], properties: {kind: {type: string, enum: [task, automaton, automation, project, host, session]}, id: {type: string}}}
+                host: {type: string, description: "Empty or this computer"}
+                key: {type: string, description: "The creator id of this occurrence, kept as operator:<id>; the same key returns the request already made. Empty: a new one"}
+                source: {type: object, properties: {type: {type: string}, id: {type: string}}}
+                after: {type: string}
+                take_by: {type: integer, description: "Nanoseconds; 0 takes the setting"}
+                due: {type: integer, description: "Nanoseconds; 0 takes the setting"}
+                content: {type: object, additionalProperties: false, properties: {ask: {type: string}, detail: {type: string}, params: {type: object, additionalProperties: {type: string}}, items: {type: array, items: {type: object}, description: "Done-when items: id, statement, from, method (receipt, state:file, confirm, review), path, contains, effect, change, before, target. No commands are run"}, project_dir: {type: string}}}
+      responses:
+        "200": {description: "{request: view, created: boolean}"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/mine:
+    get:
+      summary: "Everything open the calling session holds (a session credential only)"
+      operationId: requestsMine
+      tags: [Requests]
+      responses:
+        "200": {description: "{session_id, items: [view], roles: [binding]}"}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/roles:
+    get:
+      summary: "Who holds which role"
+      operationId: requestsRoles
+      tags: [Requests]
+      responses:
+        "200": {description: "{roles: [binding]}"}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/roles/give:
+    post:
+      summary: "Give a role to a session: one holder per role and scope"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content."
+      operationId: requestsRoleGive
+      tags: [Requests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, scope, session_id]
+              properties:
+                role: {type: string}
+                scope: {type: object, required: [kind, id], properties: {kind: {type: string, enum: [task, automaton, automation, project, host, session]}, id: {type: string}}}
+                session_id: {type: string, description: "Full session id"}
+                force: {type: boolean}
+                reason_code: {type: string, description: "Needed with force"}
+      responses:
+        "200": {description: "The role binding"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The role has a live holder and force was not given with a reason", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/roles/release:
+    post:
+      summary: "Release a role"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content."
+      operationId: requestsRoleRelease
+      tags: [Requests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, scope]
+              properties:
+                role: {type: string}
+                scope: {type: object, required: [kind, id], properties: {kind: {type: string, enum: [task, automaton, automation, project, host, session]}, id: {type: string}}}
+                session_id: {type: string, description: "Full session id"}
+                force: {type: boolean}
+                reason_code: {type: string, description: "Needed with force"}
+      responses:
+        "200": {description: "{ok: true}"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/from-backlog:
+    post:
+      summary: "Turn one delivery list backlog entry into a request, once"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content."
+      operationId: requestsFromBacklog
+      tags: [Requests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entry_key, role, scope]
+              properties:
+                entry_key: {type: string}
+                role: {type: string}
+                scope: {type: object, required: [kind, id], properties: {kind: {type: string, enum: [task, automaton, automation, project, host, session]}, id: {type: string}}}
+                content: {type: object, additionalProperties: false, properties: {ask: {type: string}, detail: {type: string}, params: {type: object, additionalProperties: {type: string}}, items: {type: array, items: {type: object}, description: "Done-when items: id, statement, from, method (receipt, state:file, confirm, review), path, contains, effect, change, before, target. No commands are run"}, project_dir: {type: string}}}
+      responses:
+        "200": {description: "{request: view, created: boolean}"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/take:
+    post:
+      summary: "Fetch the content of a held request"
+      description: "Only the session that holds the request may do this, with its own session credential; the daemon token holds nothing. The same take again gives the same content and digest."
+      operationId: requestsTake
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                claimed_by: {type: string, description: "A claim only; it never makes the caller the holder"}
+                session_id: {type: string, description: "A claim only"}
+                via: {type: string, enum: [tool, program]}
+      responses:
+        "200": {description: "{request, content, digest, rules_version, open, repeat, resend_ok}"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/seen:
+    post:
+      summary: "A worker program reports that the exact served content was in a completed model call"
+      description: "Only the session that holds the request may do this, with its own session credential; the daemon token holds nothing. For the worker program only; there is no assistant tool for it."
+      operationId: requestsSeen
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [digest]
+              properties:
+                digest: {type: string, description: "SHA-256 of the served content"}
+                reporter_version: {type: string}
+                claimed_by: {type: string, description: "A claim only; it never makes the caller the holder"}
+                session_id: {type: string, description: "A claim only"}
+                via: {type: string, enum: [tool, program]}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/accept:
+    post:
+      summary: "The holder says it will do the request"
+      description: "Only the session that holds the request may do this, with its own session credential; the daemon token holds nothing. It does not say the work is done."
+      operationId: requestsAccept
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: {type: string, description: "Receipt code from the content"}
+                claimed_by: {type: string, description: "A claim only; it never makes the caller the holder"}
+                session_id: {type: string, description: "A claim only"}
+                via: {type: string, enum: [tool, program]}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/report:
+    post:
+      summary: "The holder says the work is finished"
+      description: "Only the session that holds the request may do this, with its own session credential; the daemon token holds nothing. It never makes the request done; only datawatch own check does."
+      operationId: requestsReport
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: {type: string}
+                result_id: {type: string}
+                rules_version: {type: string}
+                claimed_by: {type: string, description: "A claim only; it never makes the caller the holder"}
+                session_id: {type: string, description: "A claim only"}
+                via: {type: string, enum: [tool, program]}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/decline:
+    post:
+      summary: "The holder will not do the request"
+      description: "Only the session that holds the request may do this, with its own session credential; the daemon token holds nothing. "
+      operationId: requestsDecline
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: {type: string}
+                text: {type: string}
+                claimed_by: {type: string, description: "A claim only; it never makes the caller the holder"}
+                session_id: {type: string, description: "A claim only"}
+                via: {type: string, enum: [tool, program]}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/reissue:
+    post:
+      summary: "Make a new request from a failed, expired or cancelled one"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content."
+      operationId: requestsReissue
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: {type: string}
+                words: {type: string, description: "The words that were said"}
+                repeat_ok: {type: boolean, description: "The work may already have been done"}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "Not allowed in this state, or it may run twice and repeat_ok is not set", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/drop:
+    post:
+      summary: "Cancel or close a request"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content. A drop by a session stays listed."
+      operationId: requestsDrop
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: {type: string}
+                words: {type: string, description: "The words that were said"}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/force:
+    post:
+      summary: "Move a request off its holder; it may run twice"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content."
+      operationId: requestsForce
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: {type: string}
+                words: {type: string, description: "The words that were said"}
+                to_session: {type: string, description: "Empty: back to the role"}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
+  /api/requests/{id}/accept-unproven:
+    post:
+      summary: "Record a request as accepted without proof"
+      description: "A request is one saved thing that must happen, addressed to a role. The caller is taken from the credential only. Reading needs queue:read and every other call queue:write. Who may create or manage requests is recorded and not enforced. Listings hold no request content. It goes through the done-when list: a doer or unnamed session answer is only a claim. The list needs the words."
+      operationId: requestsAcceptUnproven
+      tags: [Requests]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code, words]
+              properties:
+                reason_code: {type: string}
+                words: {type: string, description: "The words that were said"}
+      responses:
+        "200": {description: "The request view"}
+        "400": {description: "Bad body or value; an unknown field is refused", content: {"text/plain": {schema: {type: string}}}}
+        "403": {description: "The credential lacks the capability, or the caller does not hold the request", content: {"text/plain": {schema: {type: string}}}}
+        "404": {description: "No such request; an audit line with identifiers only is written", content: {"text/plain": {schema: {type: string}}}}
+        "409": {description: "The request is not in a state that allows this", content: {"text/plain": {schema: {type: string}}}}
+        "422": {description: "Another datawatch computer: tracked requests there are not supported yet; nothing was saved", content: {"text/plain": {schema: {type: string}}}}
+        "503": {description: "Requests are not available, or the records cannot be read or saved", content: {"text/plain": {schema: {type: string}}}}
 components:
   securitySchemes:
     BearerToken:
@@ -15720,6 +16126,7 @@ components:
         tokens_out: {type: integer}
         est_cost_usd: {type: number}
         reviewer_failed: {type: boolean, description: "Reviewer outage / unparseable verdict; never blocks approval"}
+        pending: {type: boolean, description: "The plan is saved and its review has not finished: approval is refused in warn and block mode. A restart that interrupted the review runs it again"}
     PlanReviewFinding:
       type: object
       description: One concrete problem the reviewer located in the plan

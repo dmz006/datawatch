@@ -134,7 +134,7 @@ var noNodePollInterval = 2 * time.Second
 // noNodeWaitReason is the wait reason shown while a pi-family task has no
 // compute node of its LLM entry to run on.
 func noNodeWaitReason(backend, model string) string {
-	return fmt.Sprintf("waiting for a compute node: %s worker on model %s was granted capacity but no node of its LLM entry was leased", backend, model)
+	return fmt.Sprintf(noNodeWaitPrefix+"%s worker on model %s was granted capacity but no node of its LLM entry was leased", backend, model)
 }
 
 // awaitLeasedNode runs when requireLeasedNode refuses a launch because the

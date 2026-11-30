@@ -1,6 +1,11 @@
 package autonomous
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/dmz006/datawatch/internal/config"
+)
 
 func TestSmokeTaskRequired(t *testing.T) {
 	code := Task{ID: "t1", Title: "Add handler", Spec: "x", FilesPlanned: []string{"internal/foo/a.go"}}
@@ -61,6 +66,48 @@ func TestSmokeTaskRequired(t *testing.T) {
 	t.Run("disabled", func(t *testing.T) {
 		check(t, RunPlanCoverageChecks(nil, plan(code), []string{"smoke_task_required"}), 0, "", "", "")
 	})
+}
+
+// TestSmokeRuleWarnsWhenProjectHasNoSmokeScript runs the real
+// decompose-time plan-lint path (Manager.Decompose drives the
+// decompose-lint hook, which runs RunPlanCoverageChecks): when the
+// project folder can be read and simply has no
+// scripts/release-smoke.sh, the smoke finding stays but is a warning,
+// not a block.
+func TestSmokeRuleWarnsWhenProjectHasNoSmokeScript(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.DecomposeLint = config.DecomposeLintConfig{
+		Mode:       config.DecomposeLintModeShadow,
+		MaxRetries: config.DefaultDecomposeLintMaxRetries,
+	}
+	projectDir := t.TempDir() // readable; it has no scripts/release-smoke.sh
+	planJSON := `{"title":"Ship it","stories":[{"title":"S","tasks":[{"title":"Add handler","spec":"Add the handler","files":["internal/foo/a.go"],"verification_script":".datawatch/verify/hook-note.sh"}]}]}`
+	m, err := NewManager(t.TempDir(), cfg, func(req DecomposeRequest) (string, error) {
+		return planJSON, nil
+	})
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	prd, _ := m.CreatePRD("decompose the ship-it feature", projectDir, "", "", "")
+
+	updated, err := m.Decompose(prd.ID)
+	if err != nil {
+		t.Fatalf("Decompose: %v (plan lint findings must never fail the decompose)", err)
+	}
+	rec := updated.DecomposeLint
+	if rec == nil {
+		t.Fatal("PRD.DecomposeLint is nil, want the recorded pass")
+	}
+	f, ok := lintHookFindingRule(rec.Findings, "smoke_task_required")
+	if !ok {
+		t.Fatalf("record findings = %+v, want the smoke_task_required finding", rec.Findings)
+	}
+	if f.Severity != config.DecomposeLintSeverityWarning {
+		t.Fatalf("finding severity = %q (finding %+v), want warn — a readable project folder without scripts/release-smoke.sh warns, not blocks", f.Severity, f)
+	}
+	if !strings.Contains(strings.ToLower(f.Message), "no smoke script") {
+		t.Errorf("finding message = %q, want it to say the project has no smoke script", f.Message)
+	}
 }
 
 // TestSmokeTaskRequiredParsesExemption checks that the decompose JSON

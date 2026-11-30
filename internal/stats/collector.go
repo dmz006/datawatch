@@ -225,12 +225,16 @@ type SystemStats struct {
 	BurnGuardTarget        float64 `json:"burn_guard_target_percent,omitempty"`
 	BurnGuardOverBy        float64 `json:"burn_guard_over_by_points,omitempty"`
 	BurnGuardPointsPerHour float64 `json:"burn_guard_points_per_hour,omitempty"`
-	BurnGuardLastTickAge   int64   `json:"burn_guard_last_tick_age_seconds,omitempty"`
-	BurnGuardTicks         int64   `json:"burn_guard_ticks,omitempty"`
-	BurnGuardClimbs        int64   `json:"burn_guard_climbs,omitempty"`
-	BurnGuardStepBacks     int64   `json:"burn_guard_step_backs,omitempty"`
-	BurnGuardRefits        int64   `json:"burn_guard_refits,omitempty"`
-	BurnGuardErrors        int64   `json:"burn_guard_errors,omitempty"`
+	// With BurnGuardNoProjection the four figures above are not known; with
+	// BurnGuardBurnUnknown all but the target are not.
+	BurnGuardNoProjection bool  `json:"burn_guard_no_projection,omitempty"`
+	BurnGuardBurnUnknown  bool  `json:"burn_guard_burn_unknown,omitempty"`
+	BurnGuardLastTickAge  int64 `json:"burn_guard_last_tick_age_seconds,omitempty"`
+	BurnGuardTicks        int64 `json:"burn_guard_ticks,omitempty"`
+	BurnGuardClimbs       int64 `json:"burn_guard_climbs,omitempty"`
+	BurnGuardStepBacks    int64 `json:"burn_guard_step_backs,omitempty"`
+	BurnGuardRefits       int64 `json:"burn_guard_refits,omitempty"`
+	BurnGuardErrors       int64 `json:"burn_guard_errors,omitempty"`
 
 	// BL372 — web search MCP injection stats.
 	WebSearchEnabled      bool      `json:"web_search_enabled,omitempty"`

@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.45 (2026-11-27).** More of the files that merge steps and merge comparisons read and write are now kept inside a project that holds links; not every place is covered (see the changelog). Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.61 (2026-11-30).** Turning on encryption no longer stops datawatch from starting again, more state survives a restart, and each model entry now says which automated work it may do. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 

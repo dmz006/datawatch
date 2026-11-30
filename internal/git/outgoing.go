@@ -136,6 +136,15 @@ func effectiveScanPolicy(p SecretScanPolicy) SecretScanPolicy {
 
 // ---- git plumbing that ignores local rewriting ----
 
+// IsObjectID reports whether s is a full object id: 40 or 64 lowercase hex
+// digits. Such a value is never read by git as an option.
+func IsObjectID(s string) bool {
+	if len(s) != 40 && len(s) != 64 {
+		return false
+	}
+	return strings.Trim(s, "0123456789abcdef") == ""
+}
+
 // outgoingEnv is the environment for every read the check does: replace refs
 // and grafts are off, so the objects read are the objects a push sends.
 func outgoingEnv() []string {
@@ -223,8 +232,10 @@ func readRemote(ctx context.Context, dir, remote string) (st remoteState, out st
 			}
 			continue
 		}
-		if len(left) < 40 {
-			continue // a warning line on stderr, not a ref
+		// Anything else, such as a warning on stderr, is not a ref. Both
+		// values are given to git again later.
+		if !IsObjectID(left) || (name != "HEAD" && !strings.HasPrefix(name, "refs/")) {
+			continue
 		}
 		st.refs[name] = left
 		if strings.HasPrefix(name, "refs/heads/") {
@@ -634,13 +645,25 @@ func outgoingCommits(ctx context.Context, dir string, st remoteState, tips []str
 	return commits, nil
 }
 
+// commitParents returns the parents git itself counts: the consecutive
+// "parent <id>" header lines directly after the "tree" line, nothing a
+// hand-written object may add later in its header. It stops at the first
+// other line.
 func commitParents(raw string) []string {
 	header, _, _ := strings.Cut(raw, "\n\n")
+	lines := strings.Split(header, "\n")
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "tree ") {
+		return nil
+	}
 	var parents []string
-	for _, line := range strings.Split(header, "\n") {
-		if p, ok := strings.CutPrefix(line, "parent "); ok {
-			parents = append(parents, strings.TrimSpace(p))
+	for _, line := range lines[1:] {
+		p, ok := strings.CutPrefix(line, "parent ")
+		// git reads hex digits in either case.
+		p = strings.ToLower(strings.TrimSpace(p))
+		if !ok || !IsObjectID(p) {
+			break
 		}
+		parents = append(parents, p)
 	}
 	return parents
 }
@@ -847,7 +870,7 @@ func buildManifest(ctx context.Context, dir string, st remoteState, refs []check
 			}
 			m.tags = append(m.tags, outgoingTag{id: id, raw: raw})
 			next, ok := strings.CutPrefix(strings.SplitN(raw, "\n", 2)[0], "object ")
-			if !ok {
+			if !ok || !IsObjectID(strings.TrimSpace(next)) {
 				return nil, fmt.Errorf("tag object %s names no object", id)
 			}
 			id = strings.TrimSpace(next)

@@ -160,6 +160,23 @@ func (r *oneShotRig) runTimers() int {
 	return len(due)
 }
 
+// waitArmed blocks until a retry timer is armed. The delivery state reads
+// not_typed before the engine arms the first one, and retries run only what
+// is armed.
+func (r *oneShotRig) waitArmed(t *testing.T) {
+	t.Helper()
+	waitFor(t, "an armed retry timer", func() bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for _, tm := range r.timers {
+			if tm.f != nil {
+				return true
+			}
+		}
+		return false
+	})
+}
+
 func (r *oneShotRig) retries(n int) {
 	for i := 0; i < n; i++ {
 		r.runTimers()
@@ -232,7 +249,7 @@ func TestOneShotTheSessionCannotTakeIsKeptAnnouncedAndTypedOnce(t *testing.T) {
 	sub := r.add(t)
 	r.fire()
 	r.waitState(t, sub.ID, "not_typed")
-	settle()
+	r.waitArmed(t)
 	_, reason, text, _ := r.delivery(t, sub.ID)
 	if reason != "prompt_on_screen" || text != oneShotText {
 		t.Fatalf("kept reason=%q text=%q, want the message kept with its reason", reason, text)
@@ -268,6 +285,7 @@ func TestOneShotRetryBacksOffAndNeverGivesUp(t *testing.T) {
 	sub := r.add(t)
 	r.fire()
 	r.waitState(t, sub.ID, "not_typed")
+	r.waitArmed(t)
 	r.retries(25)
 	r.waitGone(t, sub.ID)
 	r.mu.Lock()

@@ -77,13 +77,17 @@ type Block struct {
 	At      time.Time
 }
 
+// MessagePrefix starts every Block.Message. A reader of a stored wait reason
+// recognises an operator pause by it.
+const MessagePrefix = "paused by operator ("
+
 // Message is the refusal text shown to whoever tried to start work.
 func (b Block) Message() string {
 	where := "all work"
 	if b.Scope == ScopeProject {
 		where = "project " + b.Project
 	}
-	return fmt.Sprintf("paused by operator (%s): %s (by %s since %s); the operator resumes it",
+	return fmt.Sprintf(MessagePrefix+"%s): %s (by %s since %s); the operator resumes it",
 		where, b.Reason, b.By, b.At.UTC().Format(time.RFC3339))
 }
 

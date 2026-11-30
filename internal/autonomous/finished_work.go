@@ -626,7 +626,9 @@ func (m *Manager) RunFinishedWorkSweep(ctx context.Context, now time.Time) Finis
 			m.finishedWorkLanded(sw, p.ID)
 		}
 	}
-	if pass.Capped || cursorWrapped(cands, last) {
+	// A pass that reached the end of the list starts over from the first
+	// Automaton next time, so the cursor is kept only when the pass was capped.
+	if pass.Capped {
 		sw.mu.Lock()
 		sw.cursor = last
 		sw.mu.Unlock()
@@ -640,10 +642,6 @@ func (m *Manager) RunFinishedWorkSweep(ctx context.Context, now time.Time) Finis
 	}
 	return pass
 }
-
-// cursorWrapped is false: a pass that reached the end of the list starts over
-// from the first Automaton next time.
-func cursorWrapped(cands []fwCandidate, last string) bool { return false }
 
 func (m *Manager) finishedWorkFinding(p *PRD, c fwCandidate, ahead int, now time.Time) FinishedWorkFinding {
 	f := FinishedWorkFinding{

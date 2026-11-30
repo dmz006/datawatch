@@ -13,5 +13,4 @@ func NewStreamingPipe(logPath string) (*StreamingPipe, error) {
 	return nil, errors.New("streaming pipe not available on Windows")
 }
 
-func (sp *StreamingPipe) FIFOPath() string { return "" }
-func (sp *StreamingPipe) Close()           {}
+func (sp *StreamingPipe) Close() {}

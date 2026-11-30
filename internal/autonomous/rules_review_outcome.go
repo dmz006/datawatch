@@ -47,7 +47,7 @@ func judgeOutcomeKind(v GuardrailVerdict) string {
 		return JudgeKindCouldNotStart
 	case IsJudgeTimeoutHold(v):
 		return JudgeKindTimedOut
-	case v.Outcome == "block" && v.Category != "infra" && v.Category != "invalid-response":
+	case v.Outcome == "block" && v.Category != "infra" && v.Category != "invalid-response" && v.Category != "setup":
 		// Any other block (content, policy, test, scope, verification, ...)
 		// is a judge that ran and found a problem.
 		return JudgeKindFoundProblem

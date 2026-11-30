@@ -5,13 +5,23 @@
 // active. CooldownStatus() returns the end time + remaining seconds
 // for ops surfaces. The actual auto-resume happens when callers next
 // observe the deadline elapsed; no goroutine is needed.
+//
+// The cooldown is saved in <data dir>/cooldown.json (sealed when
+// encryption is on) so that a daemon restart does not lift it.
 
 package session
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/secfile"
 )
 
 // ErrGlobalCooldown is returned by Start when a global cooldown is
@@ -33,6 +43,57 @@ type cooldownTracker struct {
 	reason string
 }
 
+const cooldownFileName = "cooldown.json"
+
+type savedCooldown struct {
+	Until  time.Time `json:"until"`
+	Reason string    `json:"reason,omitempty"`
+}
+
+// loadCooldown restores a saved cooldown that has not yet expired. A file
+// that cannot be read is reported and ignored.
+func (m *Manager) loadCooldown() {
+	data, err := secfile.ReadFile(filepath.Join(m.dataDir, cooldownFileName), m.encKey)
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	var saved savedCooldown
+	if err == nil {
+		err = json.Unmarshal(data, &saved)
+	}
+	if err != nil {
+		fmt.Printf("[warn] saved global cooldown not restored: %v\n", err)
+		return
+	}
+	if saved.Until.After(time.Now()) {
+		m.cooldown = &cooldownTracker{until: saved.Until, reason: saved.Reason}
+	}
+}
+
+// saveCooldownLocked writes the current cooldown, or removes the file when
+// there is none. The caller holds m.cooldown.mu.
+func (m *Manager) saveCooldownLocked() {
+	if m.dataDir == "" {
+		return
+	}
+	path := filepath.Join(m.dataDir, cooldownFileName)
+	var err error
+	if m.cooldown.until.IsZero() {
+		if err = os.Remove(path); errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+	} else {
+		var data []byte
+		data, err = json.Marshal(savedCooldown{Until: m.cooldown.until, Reason: m.cooldown.reason})
+		if err == nil {
+			err = secfile.WriteFile(path, data, 0600, m.encKey)
+		}
+	}
+	if err != nil {
+		fmt.Printf("[warn] global cooldown not saved; a daemon restart will not keep this change: %v\n", err)
+	}
+}
+
 // SetGlobalCooldown sets the manager-wide rate-limit pause until the
 // given absolute time. Reason is a human-readable string (e.g. the
 // backend name + retry-after header) surfaced via CooldownStatus.
@@ -45,6 +106,7 @@ func (m *Manager) SetGlobalCooldown(until time.Time, reason string) {
 	defer m.cooldown.mu.Unlock()
 	m.cooldown.until = until
 	m.cooldown.reason = reason
+	m.saveCooldownLocked()
 }
 
 // ClearGlobalCooldown removes any active cooldown immediately.

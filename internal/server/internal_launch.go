@@ -17,6 +17,11 @@ import (
 // body (one_shot included) has no say in admission.
 const InternalLaunchHeader = "X-Datawatch-Internal-Launch"
 
+// InternalModelUseHeader names the use (plan, task, check) a daemon start is
+// for. A start that carries it is refused when the resolved model entry does
+// not allow that use. It only ever restricts a start, so it needs no token.
+const InternalModelUseHeader = "X-Datawatch-Model-Use"
+
 var internalLaunchToken = func() string {
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
