@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The weekly update's image list now works out versions that come from a Dockerfile's own build settings, so those images are checked too. This project's own base images are still not looked up.
 
 ## v9.187.59 — Approve restarts a finished run; local checks like CI
 

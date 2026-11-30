@@ -29,6 +29,28 @@ badact="$(jq -c 'select(.ecosystem=="github-actions") | select((.hash|test("^[0-
 [[ -z "$badact" ]] && ok "actions have 40-char hash and version" || bad "bad action lines: $badact"
 jq -e 'select(.ecosystem=="docker" and .unresolved_arg==true)' "$out" >/dev/null 2>&1 \
     && ok "unresolved_arg reported" || bad "no unresolved_arg line"
+
+# Tags derived from ARG resolve using the same-file ARG defaults: every golang
+# pin must carry a digit tag, a present from_args, and no unresolved_arg.
+gall="$(jq -c 'select(.ecosystem=="docker" and .image=="golang")' "$out")"
+notag="$(jq -c 'select(.ecosystem=="docker" and .image=="golang" and ((.tag|test("^[0-9]"))|not))' "$out")"
+noargs="$(jq -c 'select(.ecosystem=="docker" and .image=="golang" and ((.from_args//[]|length)==0))' "$out")"
+gunres="$(jq -c 'select(.ecosystem=="docker" and .image=="golang" and (.unresolved_arg==true))' "$out")"
+if [[ -n "$gall" && -z "$notag" && -z "$noargs" && -z "$gunres" ]]; then
+    ok "arg-derived golang pins resolve (digit tag, from_args present, no unresolved_arg)"
+else
+    bad "golang pins: total=$(echo "$gall" | grep -c .) no-digit-tag=$(echo "$notag" | grep -c .) no-from_args=$(echo "$noargs" | grep -c .) unresolved=$(echo "$gunres" | grep -c .)"
+fi
+
+# Refs that mention the project's own registry are never resolved upstream.
+regall="$(jq -c 'select(.ecosystem=="docker" and ((.ref//"")|contains("${REGISTRY}")))' "$out")"
+regbad="$(jq -c 'select(.ecosystem=="docker" and ((.ref//"")|contains("${REGISTRY}")) and ((.unresolved_arg//false)==false))' "$out")"
+if [[ -n "$regall" && -z "$regbad" ]]; then
+    ok 'refs containing ${REGISTRY} remain unresolved_arg'
+else
+    bad "registry refs: total=$(echo "$regall" | grep -c .) not-unresolved=$(echo "$regbad" | grep -c .)"
+fi
+
 [[ "$(git status --porcelain)" == "$before" ]] && ok "read-only (git status unchanged)" || bad "git status changed"
 
 [[ $fails -eq 0 ]] && echo "all passed" || { echo "$fails failed" >&2; exit 1; }

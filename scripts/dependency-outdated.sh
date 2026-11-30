@@ -35,6 +35,10 @@ list_gomod() {
     done
 }
 
+arg_default() { # file name -> "NAME=default" from the first ARG line in the file with a default; nothing if none
+    awk -v n="$2" '$1 == "ARG" && $2 ~ "^" n "=" { print $2; exit }' "$1"
+}
+
 list_images() {
     local f
     for f in docker/dockerfiles/Dockerfile.* Dockerfile.dev; do
@@ -57,8 +61,44 @@ list_images() {
             image="${ref%:*}"
         fi
         if [[ "$ref" == *'$'* ]]; then
-            jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" --arg r "$ref" \
-                '{ecosystem:"docker",image:$i,tag:$t,file:$f,ref:$r,unresolved_arg:true}'
+            resolved=""; names=""; names_csv=""; ok=1
+            if [[ "$ref" == *'${REGISTRY}'* ]]; then
+                ok=0 # the project's own base image is never looked up upstream
+            else
+                resolved="$ref"; brace='${'; steps=0
+                while [[ "$resolved" == *"${brace}"* ]]; do
+                    (( ++steps > 20 )) && { ok=0; break; } # a default that refers to itself stays unresolved
+                    pre="${resolved%%"${brace}"*}"
+                    inner="${resolved#*"${brace}"}"
+                    if [[ "$inner" =~ ^([A-Za-z_][A-Za-z0-9_]*)\} ]]; then
+                        name="${BASH_REMATCH[1]}"
+                        rest="${inner:${#name}+1}"
+                    else
+                        ok=0; break
+                    fi
+                    pair="$(arg_default "$file" "$name")" || pair=""
+                    if [[ -z "$pair" ]]; then ok=0; break; fi
+                    if [[ " $names " != *" $name "* ]]; then
+                        names="$names $name"
+                        names_csv="${names_csv:+$names_csv,}$name"
+                    fi
+                    resolved="$pre${pair#*=}$rest"
+                done
+                [[ "$resolved" == *'$'* ]] && ok=0
+            fi
+            if (( ok )); then
+                image="$resolved"; tag="latest"
+                last="${resolved##*/}"
+                if [[ "$last" == *:* ]]; then
+                    tag="${last#*:}"
+                    image="${resolved%:*}"
+                fi
+                jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" --arg r "$ref" --arg ar "$names_csv" \
+                    '{ecosystem:"docker",image:$i,tag:$t,file:$f,ref:$r,from_args:($ar|split(","))}'
+            else
+                jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" --arg r "$ref" \
+                    '{ecosystem:"docker",image:$i,tag:$t,file:$f,ref:$r,unresolved_arg:true}'
+            fi
         else
             jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" \
                 '{ecosystem:"docker",image:$i,tag:$t,file:$f}'
