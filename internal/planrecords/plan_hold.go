@@ -151,8 +151,8 @@ func (s *Store) ReleasePlanHold(ref, reason, actor string) (Record, error) {
 	if err != nil {
 		return Record{}, err
 	}
-	if cur.Hold == nil {
-		return Record{}, invalid("plan %q is not held or dropped; there is no hold to release", cur.ID)
+	if cur.Hold == nil || cur.Hold.Kind != HoldKindHeld {
+		return Record{}, invalid("plan %q is not held; there is no hold to release", cur.ID)
 	}
 	next := cur.clone()
 	s.touch(&next)

@@ -133,7 +133,7 @@ func TestDropPlanNeedsReason(t *testing.T) {
 	}
 }
 
-func TestHeldPlanCanBeDroppedAndReleaseRestoresPreHoldState(t *testing.T) {
+func TestHeldPlanCanBeDroppedAndADroppedPlanIsNotReleased(t *testing.T) {
 	s, _, evs, _ := newTestStore(t, nil)
 	p := mustCreate(t, s, plan("Alpha"))
 	if _, err := s.HoldPlan(p.ID, "operator hold", "alice"); err != nil {
@@ -155,15 +155,13 @@ func TestHeldPlanCanBeDroppedAndReleaseRestoresPreHoldState(t *testing.T) {
 	if ev.details["from"] != string(StateOpen) {
 		t.Fatalf("drop audit from = %v, want the pre-hold state open", ev.details["from"])
 	}
-	if _, err := s.ReleasePlanHold(p.ID, "reversed in review", "carol"); err != nil {
-		t.Fatal(err)
+	// A dropped plan is not held: releasing it is refused and changes nothing.
+	if _, err := s.ReleasePlanHold(p.ID, "reversed in review", "carol"); err == nil {
+		t.Fatal("release of a dropped plan must be refused")
 	}
 	got = mustGet(t, s, p.ID)
-	if got.State != StateOpen || got.SetByHand || got.Hold != nil {
-		t.Fatalf("after release: state %q, set_by_hand %v, mark %v", got.State, got.SetByHand, got.Hold)
-	}
-	if got.ClosedAt != "" {
-		t.Fatal("release cleared the hold, so closed_at must be gone too")
+	if got.State != StateCancelled || got.Hold == nil || got.Hold.Kind != HoldKindDropped {
+		t.Fatalf("after the refused release: state %q, mark %v", got.State, got.Hold)
 	}
 }
 
