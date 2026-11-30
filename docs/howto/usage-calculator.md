@@ -489,18 +489,33 @@ By default the calculator advises only — you change the lane count yourself.
 that advice to the Claude lanes it runs: when it is on, a loop that runs once
 at daemon start and once every hour reads the freshest advice and sets the cap
 those lanes are held to at **the advice's lanes plus one lane for each open
-special item** — never above the operator maximum you set, and never below one
-lane. Off (the default), the loop does nothing and the lane count stays
-exactly where you have it.
+special item, never more than the week average allows** — never above the
+operator maximum you set, and never below one lane. Off (the default), the loop
+does nothing and the lane count stays exactly where you have it.
 
 **The rule, in plain words.** Every hour the daemon works out three numbers:
 the lanes the active policy advises **at the week average** since the reset (at
 least 3 hours; not `lanes_suggested`. They come from the burn guard's points used and week
 average while the guard is on and current, else they are `advice.advice.job_limit_lanes`), the open Automata whose capacity priority
 is at or above the special-priority setting (one lane each), and your maximum.
-The target is the first two added together, brought down to your maximum if it
-runs over, and up to one lane if it runs under. When the target differs from
+The target is the first two added together, brought down to the lanes the week
+average allows and to your maximum if it runs over either, and up to one lane if
+it runs under. The lanes the week average allows are worked out like the advised
+lanes, but counted up to your maximum even where that is above `max_lanes`;
+`finish-early` sets no such limit. When the target differs from
 the cap in force, the daemon sets it; when it is the same, the cap stays.
+
+**What special items still do.** While there is a week average, they raise the
+cap only when all of these hold: the advised lanes are `max_lanes` (the most the
+advice names), `auto_lanes_max` is above `max_lanes`, and the week average has
+room for the extra lanes too (under `finish-early` it always does). They then add
+one lane each, up to what fits. Otherwise they change nothing: with `max_lanes`
+at or above `auto_lanes_max` (the defaults are 3 and 2) they never change the cap
+while there is a week average. There is none when the burn guard gives none and
+the advice needs input (no usable reset setting, no reading, a newest reading
+with only a spend figure, or a passed reset with no token estimate); the cap is
+then one lane for each special item, at least one and at most your maximum.
+Special items are still counted and shown in every case.
 
 **What it touches.** The cap it sets is the `max_inflight` of the first enabled
 claude-code LLM entry — the value you would change in an LLM update, saved
@@ -558,7 +573,8 @@ newest 500 decisions. Each entry says:
 - `direction` — `up`, `down` or `unchanged`, always against the cap that was
   in force at the time;
 - `reason` — the plain-words line: the advice's lanes for the active policy,
-  the open special items, the sum, and the clamp to the operator maximum;
+  the open special items, and either the sum and the clamp to the operator
+  maximum, or that they cannot raise the cap above what the week average allows;
 - `policy`, `lanes_running` and `special_items` — the inputs of that pass.
 
 The read surfaces show the newest 50 of those entries: `datawatch usage

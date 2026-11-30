@@ -15,6 +15,7 @@ package session
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // ErrNothingTyped wraps every refusal that proves no key reached the session.
@@ -47,6 +48,11 @@ func (m *Manager) requestTarget(fullID, source string, content bool) (Session, e
 		return Session{}, nothingTyped(fmt.Errorf("session %s not found", fullID))
 	}
 	snap := m.store.Snapshot(sess)
+	// Asking whether text could be typed sends nothing, so nothing is noted:
+	// typeForRequest names a real send.
+	if err := m.FinishRefusal(fullID); err != nil {
+		return snap, nothingTyped(err)
+	}
 	switch {
 	case snap.State != StateWaitingInput && snap.State != StateRunning:
 		return snap, nothingTyped(fmt.Errorf("session %s takes no request input (state: %s)", fullID, snap.State))
@@ -77,6 +83,13 @@ func (m *Manager) CanTypeRequestNotice(fullID string) error {
 }
 
 func (m *Manager) typeForRequest(fullID, input, source, record string, content bool) error {
+	what := input
+	if record != "" {
+		what = strings.TrimSuffix(record, " typed") // nothing was typed
+	}
+	if err := m.RefuseIfFinishing(fullID, source, what); err != nil {
+		return nothingTyped(err)
+	}
 	if _, err := m.requestTarget(fullID, source, content); err != nil {
 		return err
 	}

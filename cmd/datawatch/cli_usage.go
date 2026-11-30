@@ -329,7 +329,7 @@ func newUsageAutoLanesCmd() *cobra.Command {
 	cmd.AddCommand(&cobra.Command{
 		Use:   "status",
 		Short: "Show the auto-lanes settings, current cap, decision target and recent changes",
-		Long:  "GETs /api/usage/autolanes and prints the body: whether auto-lanes is on (usage.calculator.auto_lanes), the policy and the operator maximum (usage.calculator.auto_lanes_max), the cap the daemon applies now (built from the week average since the reset, over at least 3 hours, not from the recent burn), the advice decision's target and direction when the advice is servable, the last change that moved the cap, and the loop's recent decisions, newest first.",
+		Long:  "GETs /api/usage/autolanes and prints the body: whether auto-lanes is on (usage.calculator.auto_lanes), the policy and the operator maximum (usage.calculator.auto_lanes_max), the cap the daemon applies now (built from the week average since the reset, over at least 3 hours, not from the recent burn; special items never raise it above what that average allows), the advice decision's target and direction when the advice is servable, the last change that moved the cap, and the loop's recent decisions, newest first.",
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return daemonJSON(http.MethodGet, "/api/usage/autolanes", nil)

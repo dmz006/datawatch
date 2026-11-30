@@ -128,7 +128,7 @@ import (
 )
 
 // Version is set at build time via -ldflags.
-var Version = "9.187.61"
+var Version = "9.187.62"
 
 // writeMigrationStatus persists the v7-migration result to a JSON
 // file the PWA reads via /api/migration/status to surface a one-time
@@ -4317,6 +4317,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// finding report (secret_scan_shadow) — emits one entry carrying
 		// the redacted findings only (count, detector, file:line,
 		// fingerprint; never the matched secret).
+		// A message refused because its one-shot worker has said it is
+		// finished is named in an alert on that session.
+		mgr.SetNotDeliveredHook(func(sessionID, title, body string) {
+			alertStore.Add(alertspkg.LevelWarn, title, body, sessionID)
+		})
 		// Text an output filter types, and every automated send refused
 		// because a prompt waits for a person, lands in the audit log.
 		mgr.SetInputAuditHook(func(ev session.InputAuditEvent) {
@@ -5694,6 +5699,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 								nudge.Close()
 							}
 							break waitLoop
+						}
+						// The worker said it believes it is finished: the session
+						// manager ends it within its grace and the checks then judge
+						// the work. Until then it is not stuck, so no detector and no
+						// attempt limit below may end it.
+						if mgr.FinishSignalled(task.SessionID) {
+							continue
 						}
 						// Design §6.ii — await-external: the worker emitted a
 						// DATAWATCH_AWAIT_EXTERNAL marker and parked on an external
@@ -7736,6 +7748,11 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						if !ok {
 							return "", 0, false
 						}
+						// A signalled one-shot's bridge would take the message
+						// and lose it; SendInput refuses it and says so.
+						if mgr.FinishRefusal(s.FullID) != nil {
+							return s.FullID, 0, true
+						}
 						return s.FullID, s.ChannelPort, true
 					},
 					// PostBridge left nil — the engine defaults to
@@ -8125,8 +8142,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return amgr.CountOpenPRDsWithPriority(threshold)
 			})
 			// Auto-lanes (usage.calculator.auto_lanes): the hourly loop applies the
-			// freshest advice lanes plus the special open Automata, clamped to
-			// auto_lanes_max, to the first enabled claude-code LLM entry's
+			// freshest advice lanes plus the special open Automata, held to what
+			// the week average allows and to auto_lanes_max, to the first enabled claude-code LLM entry's
 			// max_inflight — through the same registry save as the operator's LLM
 			// update, decision logged beside the usage series. When auto_lanes is
 			// false the loop does nothing. The call blocks for the daemon's lifetime
@@ -10663,7 +10680,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				// which the pane-watcher sees before the LLM has run.
 				task := sess.Task
 				if sess.Name != "autonomous:decompose" {
-					task += "\n\nWhen you have fully completed this task, output the following line as your final response (plain text, not in a code block):\nDATAWATCH_COMPLETE: <one-sentence summary of what was done, used as the commit message>"
+					task += tuiTaskSuffix()
 				}
 				go func() {
 					// For opencode TUI sessions: wait until the interactive
@@ -14364,6 +14381,10 @@ func runSessionSend(cfg *config.Config, id, text string) error {
 	// into the terminal.
 	if session.IsChatBackend(sess.BackendFamily) {
 		return session.ErrNoChatRoute
+	}
+	// A signalled one-shot takes no message, with or without a daemon.
+	if err := session.RefusedBySignal(cfg.DataDir, sess, "cli", text); err != nil {
+		return err
 	}
 
 	// Two-step send: literal text first (-l preserves special chars), then Enter

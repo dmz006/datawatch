@@ -227,6 +227,9 @@ func (m *Manager) retypeTask(ctx context.Context, fullID string) {
 		if snap.State.IsTerminal() || !snap.TaskDeliveryUnverified {
 			return
 		}
+		if m.settleSignalledDelivery(fullID) {
+			return
+		}
 		kind, pane, why := m.readTaskClaim(fullID)
 		if !m.settleTaskClaim(fullID, kind, why) {
 			return

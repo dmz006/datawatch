@@ -9,6 +9,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Work is no longer marked done without proof: a task with no check script that changed nothing, a read-only report with no script and a "nothing to document" docs task now need the AI checker's yes; an empty or refresh-only branch no longer reads as landed; an Automaton with a reopened task is no longer finished from an old merge commit; a forced run moves the old shipped record into history; and when Claude Code exits with an error the session ends failed instead of printing the "claude done" line (a resume that works no longer starts Claude a second time afterwards). A session that failed this way stays failed until you restart it, including when Claude failed while datawatch was down or restarting, and the "nothing to document" docs task now reaches the checker even when every attempt reports the same empty change.
 - Archive can now be refused where it used to pass: while an Automaton's landing is still pending, archive is refused if datawatch has no recorded task commit of its own on the branch, even when the branch is already on the default branch (for example, the worker made the commits itself, or you merged by hand). To archive it, record "keep" for its landing, then archive.
 
+## v9.187.62 — Refuse messages to finished workers; usage limit fix
+
+### Added
+- The plan store can now hold or drop a whole plan with a saved reason: a held plan reads deferred and can be released to its earlier state, a dropped plan reads cancelled, and the roll-up leaves both alone. Not yet offered in the web app, CLI, chat, REST or MCP.
+
+### Changed
+- A one-shot Claude Code or pi worker can now say it is finished, so its checks start at once; from then until its session ends, a message to it is refused with the reason (a schedule is marked failed), and the session timeline and an alert name what was not delivered, so send it to another session.
+- With auto-lanes on, special items no longer raise the lane cap above what the week average allows; they still add lanes above the calculator's `max_lanes` (up to `auto_lanes_max`) while the average has room, and set the cap alone while there is no week average.
+
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
 
 ### Added

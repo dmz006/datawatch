@@ -8712,8 +8712,8 @@ func (m *Manager) PriorityByKind() map[string]int {
 // count; completed, rejected, cancelled, archived and failed do not. This is
 // the special-item count of the auto-lanes rule
 // (usage.calculator.auto_lanes): an open Automaton whose priority is at or
-// above usage.calculator.auto_lanes_special_priority keeps a lane of its own
-// while the daemon weighs the advice. Each PRD is read under the Manager
+// above usage.calculator.auto_lanes_special_priority adds a lane of its own
+// while the daemon weighs the advice, up to what the week average allows. Each PRD is read under the Manager
 // mutex, exactly like the API's prdStatus, so Status and Priority are never
 // read while a concurrent Run() is mid-mutation.
 func (m *Manager) CountOpenPRDsWithPriority(minPriority int) int {

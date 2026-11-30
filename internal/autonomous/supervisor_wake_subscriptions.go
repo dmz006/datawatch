@@ -14,6 +14,7 @@
 package autonomous
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -211,12 +212,17 @@ func (s *SupervisorWakeSet) send(events []supervisorloop.WakeEvent) {
 	}
 	line := wakeBatchText(supervisorloop.WakeBatch{Events: news})
 	err := c.SendInput(sid, line)
-	if session.RefusedBeforeTyping(err) {
+	finishing := errors.Is(err, session.ErrSessionFinishing)
+	if finishing || session.RefusedBeforeTyping(err) {
 		log.Printf("[supervisor-wake] session %s: nothing typed, %d wake(s) waiting: %v", sid, len(pending), err)
 		if fresh {
 			s.memory.Owe()
 		}
-		s.wait(pending, "session "+sid+" shows a prompt or its screen cannot be read")
+		why := "session " + sid + " shows a prompt or its screen cannot be read"
+		if finishing {
+			why = "session " + sid + " has said it is finished"
+		}
+		s.wait(pending, why)
 		return
 	}
 	// Sent, or possibly in the session already: either way it is not typed

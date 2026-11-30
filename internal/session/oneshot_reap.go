@@ -148,6 +148,14 @@ func (m *Manager) ReapFinishedOneShots() []string {
 		if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 			continue
 		}
+		release, claimed := m.claimCompletion(sess.FullID)
+		if !claimed {
+			continue
+		}
+		if sess.State != StateRunning && sess.State != StateWaitingInput {
+			release()
+			continue
+		}
 		oldState := sess.State
 		// Read the reason while the session still reads live: a finished
 		// state has no finish reason.
@@ -173,6 +181,7 @@ func (m *Manager) ReapFinishedOneShots() []string {
 		m.killTmuxSessionFor(sess.FullID, reason)
 		removeOneShotScratch(sess.TmuxSession)
 		reaped = append(reaped, sess.FullID)
+		release()
 	}
 	return reaped
 }
@@ -187,6 +196,7 @@ func (m *Manager) ReapFinishedOneShots() []string {
 // process that only resumes monitors must never type a task.
 func (m *Manager) StartOneShotReaper(ctx context.Context) {
 	m.recoverUnverifiedDeliveries(ctx)
+	go m.watchFinishSignals(ctx)
 	go func() {
 		// The startup pass runs here, not inline: a reaped one-shot can run
 		// validation commands for minutes, and daemon boot must not wait on that.

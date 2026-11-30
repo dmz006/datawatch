@@ -58,7 +58,9 @@ func (s *Server) handleDiscussionWrite(_ context.Context, req mcpsdk.CallToolReq
 	}
 	// BL358: dispatch to subscribers asynchronously.
 	if s.subStore != nil && s.manager != nil {
+		refused := s.refusingSubscribers(id)
 		go s.dispatchDiscussionEntry(id, content)
+		out = withNotDelivered(out, refused)
 	}
 	return textOK(string(out)), nil
 }
