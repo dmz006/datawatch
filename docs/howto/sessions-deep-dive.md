@@ -1338,7 +1338,9 @@ delivery gives up and ends the session.
 
 **A one-shot worker that has said it is finished** is held nothing. A new message
 to it is refused with that reason, also when an earlier one is already waiting. A
-message that was waiting is not typed into it and ends as a failed schedule.
+message that was waiting is not typed into it. If datawatch tries it before the
+session has ended, its schedule fails with that reason; otherwise it ends with
+the session, like any other pending schedule.
 
 If other text appears in the box while datawatch is typing, Enter is not pressed:
 nothing is submitted, the text stays in the box, and the send is reported as failed.
