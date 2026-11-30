@@ -18,9 +18,20 @@ import (
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 )
 
+// defaultPlanningReattachTimeout is the reader's bound when no planning timeout
+// is configured: the default of the decompose session it replaces.
+const defaultPlanningReattachTimeout = 60 * time.Minute
+
 // planningReattachTimeout bounds how long a re-attached planner may run before
-// the reader gives up. It matches the timeout the original decompose used.
-const planningReattachTimeout = 60 * time.Minute
+// the reader gives up. It is the timeout the original decompose used,
+// autonomous.planning_timeout_seconds when set, so a restart never shortens the
+// time a planner has.
+func planningReattachTimeout(cfg *config.Config) time.Duration {
+	if cfg != nil && cfg.Autonomous.PlanningTimeoutSeconds > 0 {
+		return time.Duration(cfg.Autonomous.PlanningTimeoutSeconds) * time.Second
+	}
+	return defaultPlanningReattachTimeout
+}
 
 // wirePlanningReattach installs the re-attach reader on amgr. It is called once
 // at daemon start, next to the other decompose wiring.
@@ -44,18 +55,19 @@ func reattachPlanningReader(amgr *autonomouspkg.Manager, cfg *config.Config, prd
 	if path != "" && !filepath.IsAbs(path) && projectDir != "" {
 		path = filepath.Join(projectDir, path)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), planningReattachTimeout)
+	timeout := planningReattachTimeout(cfg)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	fmt.Printf("[%s] prd=%s re-attached to planner session %s (output=%s)\n", decomposeSessionName, prdID, sessionID, path)
 	relocate := oneShotOutputReader(cfg, prdID, decomposeSessionName, projectDir, path, "decompose-output.json", autonomouspkg.RelocateProjectFile)
 	content, _, err := waitOneShotJSONSession(ctx, cfg, prdID, decomposeSessionName, "", "", projectDir, path,
-		planningReattachTimeout, sessionID, time.Now(), relocate)
+		timeout, sessionID, time.Now(), relocate)
 	if err != nil {
 		fmt.Printf("[%s] prd=%s re-attached planner produced no output: %v\n", decomposeSessionName, prdID, err)
-		amgr.FailPlanningReattach(prdID, err)
+		amgr.FailPlanningReattachFrom(prdID, sessionID, err)
 		return
 	}
-	if err := amgr.IngestPlannerOutput(prdID, content); err != nil {
+	if err := amgr.IngestPlannerOutputFrom(prdID, sessionID, content); err != nil {
 		fmt.Printf("[%s] prd=%s re-attached planner output was not ingested: %v\n", decomposeSessionName, prdID, err)
 		return
 	}

@@ -86,6 +86,10 @@ func KnownStates() []State {
 
 // Session holds metadata about a single claude-code session.
 type Session struct {
+	// DeliveryExtension is the pi extension this launch loads, set by the
+	// pre-launch hook when it wired the session for requests. Never stored.
+	DeliveryExtension string `json:"-"`
+
 	ID          string    `json:"id"`             // 4-char hex
 	FullID      string    `json:"full_id"`        // hostname-id
 	Name        string    `json:"name,omitempty"` // optional human-readable name
@@ -861,6 +865,7 @@ func (s *Store) mergeFromSessionDirs(dataDir string) int {
 		if sess.FullID == "" {
 			sess.FullID = fullID
 		}
+		fillOutputPaths(&sess, dataDir, filepath.Join(sessRoot, fullID))
 		s.sessions[sess.FullID] = &sess
 		added++
 	}
@@ -953,6 +958,23 @@ func (s *Store) Save(sess *Session) error {
 		return s.flush(false)
 	}
 	return nil
+}
+
+// Matches reports whether the stored session still satisfies keep, read under
+// the store lock. A session the store no longer holds does not match.
+func (s *Store) Matches(fullID string, keep func(State, time.Time) bool) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	sess, ok := s.sessions[fullID]
+	return ok && keep(sess.State, sess.UpdatedAt)
+}
+
+// writeFields runs fn with the write lock held and marks nothing dirty: the
+// caller saves the changed session next. fn must not call the store.
+func (s *Store) writeFields(fn func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fn()
 }
 
 // Mutate runs fn with the store's write lock held. Session pointers are

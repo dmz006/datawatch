@@ -225,7 +225,7 @@ func TestFailureEscalation_OperatorCancelRollsUp(t *testing.T) {
 	if got := escalationTask(t, m, prd.ID); got.Status != TaskCancelled {
 		t.Fatalf("task status = %q, want %q", got.Status, TaskCancelled)
 	}
-	got, _ := m.Store().GetPRD(prd.ID)
+	got, _ := m.Store().SnapshotPRD(prd.ID)
 	if got.Status == PRDCompleted || got.Status == PRDFailed {
 		t.Fatalf("Automaton status = %q, want it open: no task completed", got.Status)
 	}

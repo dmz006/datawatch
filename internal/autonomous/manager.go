@@ -1723,6 +1723,12 @@ type Manager struct {
 	// Production never sets it.
 	savePRDHook func(*PRD) error
 
+	// placementAskParkedHook is a test seam: placementAsk calls it with the
+	// question id once an attempt has raised or joined the placement ask and
+	// is about to wait for the answer. Set before the Manager is used;
+	// production never sets it.
+	placementAskParkedHook func(questionID string)
+
 	// mergeResolveFn / mergeVerifyFn are the model and the verification the
 	// task merge uses for a conflict the mechanical pass cannot settle
 	// (task_merge.go). Guarded by mu. Nil means no model resolution.
@@ -1871,6 +1877,13 @@ type Manager struct {
 	// the numbers that path measured. The daemon records both on the session.
 	sessionKillerFn func(sessionID, caller, reason string) error
 
+	// bootPassMu lets one of the two boot passes (reconcileStuckTasks and the
+	// resume pass) act at a time. bootResumed, guarded by it, holds the Automata
+	// the resume pass took: reconcileStuckTasks leaves those to it, so it never
+	// writes over an attempt their executor has started.
+	bootPassMu  sync.Mutex
+	bootResumed map[string]bool
+
 	// sessionAliveFn — when set, reconcileStuckTasks uses it to skip
 	// tasks whose session is still running (B90). Nil = conservative:
 	// all stuck tasks are failed regardless of session state.
@@ -1886,6 +1899,8 @@ type Manager struct {
 	// the door of executeOne, so a restart drain lets running tasks finish
 	// without new ones starting. See restart_policy.go.
 	launchDraining atomic.Bool
+	// stopping is set once the daemon begins to stop. See BeginShutdown.
+	stopping atomic.Bool
 	// runningGates is the set of final gate checks running now; see
 	// running_gates.go.
 	runningGates runningGateRegistry
@@ -1962,6 +1977,8 @@ type Manager struct {
 	// planOrigins records who started each planning call in flight
 	// (planning_gate.go).
 	planOrigins planOrigins
+	// planRuns numbers the planning runs (planning_current_run.go).
+	planRuns planRuns
 	// attemptTimes holds the queue wait and verify time of each task's
 	// current attempt (failure_escalation_attempts.go).
 	attemptTimes attemptTimes
@@ -2520,7 +2537,7 @@ func (m *Manager) ConsumeVerifierResult(prdID, taskID string, verdict Verificati
 	if serr := m.store.SavePRD(prd); serr != nil {
 		log.Printf("[autonomous] verifier-resume: save prd=%s: %v", prdID, serr)
 	}
-	m.emitPendingTaskEvents(prd, []pendingTaskEvent{ev}, lastDecision(prd, verifyingResolution))
+	m.emitPendingTaskEvents(prd, []pendingTaskEvent{ev}, m.lastDecisionLocked(prd, verifyingResolution))
 	log.Printf("[autonomous] verifier-resume: prd=%s task %s (was %s) applied consumed verdict OK=%v", prdID, t.ID, prevStatus, verdict.OK)
 	return true
 }
@@ -2614,18 +2631,38 @@ func (m *Manager) LinkTaskSession(prdID, taskID, sessionID string) {
 // output file is stored relative to the PRD's project directory when it lies
 // under it, and otherwise as recorded. Unknown PRD ids are ignored.
 func (m *Manager) RecordPlannerSession(prdID, sessionID, outputFile string) {
+	m.recordPlannerSession(prdID, sessionID, outputFile, 0)
+}
+
+// recordPlannerSession is RecordPlannerSession for the planning run numbered
+// run: a run that is no longer current records nothing, so it never replaces a
+// later run's record.
+func (m *Manager) recordPlannerSession(prdID, sessionID, outputFile string, run uint64) {
 	if m == nil || m.store == nil || prdID == "" {
 		return
 	}
 	m.store.MutatePRD(prdID, func(p *PRD) bool {
+		if !m.planRunCurrentLocked(prdID, run) {
+			return false
+		}
+		// The first planner of a run: a round copy left by an earlier run
+		// is removed before the new record is saved, so a kill in between
+		// never leaves the record beside it.
+		// Only from here may a restart use the copy (PlannerRunOwnsCopy).
+		if p.PlannerSessionID == "" {
+			p.PlannerRunOwnsCopy = m.removeRoundCopy(prdID)
+		}
 		p.PlannerSessionID = sessionID
 		p.PlannerOutputFile = plannerOutputPath(p.ProjectDir, outputFile)
+		if name := filepath.Base(outputFile); outputFile != "" && !sessionIn(p.PlannerRunOutputs, name) {
+			p.PlannerRunOutputs = append(p.PlannerRunOutputs, name)
+		}
 		return true
 	})
 }
 
 // ClearPlannerSession empties the planner session and output file recorded on
-// prdID. It runs wherever planning ends (success, failure or cancel). Unknown
+// prdID, and with them the run's claim on the round copy. It runs wherever planning ends (success, failure or cancel). Unknown
 // PRD ids and PRDs with nothing recorded are left untouched.
 func (m *Manager) ClearPlannerSession(prdID string) {
 	if m == nil || m.store == nil || prdID == "" {
@@ -2637,11 +2674,13 @@ func (m *Manager) ClearPlannerSession(prdID string) {
 // clearPlannerFields empties the planner fields on p. The caller must hold the
 // store lock, or be inside Store.MutatePRD. It reports whether anything changed.
 func clearPlannerFields(p *PRD) bool {
-	if p.PlannerSessionID == "" && p.PlannerOutputFile == "" {
+	if p.PlannerSessionID == "" && p.PlannerOutputFile == "" && !p.PlannerRunOwnsCopy && len(p.PlannerRunOutputs) == 0 {
 		return false
 	}
 	p.PlannerSessionID = ""
 	p.PlannerOutputFile = ""
+	p.PlannerRunOwnsCopy = false
+	p.PlannerRunOutputs = nil
 	return true
 }
 
@@ -2991,12 +3030,19 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 	if prd == nil {
 		return
 	}
+	m.bootPassMu.Lock()
+	defer m.bootPassMu.Unlock()
+	if m.bootResumed == nil {
+		m.bootResumed = map[string]bool{}
+	}
+	m.bootResumed[prd.ID] = true
 	var reset []pendingTaskEvent
 	completedCount, requeuedCount := 0, 0
 	// Parked workers come last: every running worker is counted first.
 	for _, group := range parkedLast(prd) {
 		for _, t := range group {
 			prevStatus := t.Status
+			m.markInterrupted(t)
 			if t.Kind == TaskKindFinalGate && (prevStatus == TaskInProgress || prevStatus == TaskVerifying || prevStatus == TaskRunningTests) && m.holdFinalGateForRecord(prd, t) {
 				// The final gate outlived the daemon (or finished while it was
 				// down): put the task back to pending without a failure or a
@@ -3061,6 +3107,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					continue
 				}
 			case TaskInProgress:
+				if attemptRejected(t) {
+					break // the session is the rejected attempt's: requeue below
+				}
 				switch decideInProgressResume(aliveFn, agentStartedFn, outputFn, t.SessionID) {
 				case resumeAdopt:
 					// The worker's session outlived the daemon: keep it. Re-take
@@ -3105,6 +3154,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					continue
 				}
 				switch resume {
+				case VerifyingResumeFinishChecks:
+					log.Printf("[autonomous] boot-resume: prd=%s task %s kept verifying (was %s): verdict saved, the checks after it have not finished", prd.ID, t.ID, prevStatus)
+					continue
 				case VerifyingResumeStartFailed:
 					// Live bare shell: the worker's agent never launched, so the session is a
 					// boot-time launch failure. End it and requeue the task with the
@@ -3188,6 +3240,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 			oldSession := t.SessionID
 			m.releaseCapacity(t.ID)
 			m.store.WithLock(func() {
+				dropRejectedAttempt(t)
 				t.SessionID = ""
 				t.Status = TaskPending
 				t.Error = ""
@@ -3220,7 +3273,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 		log.Printf("[autonomous] boot-resume: save prd=%s: %v", prd.ID, err)
 		return
 	}
-	m.emitPendingTaskEvents(prd, reset, lastDecision(prd, verifyingResolution))
+	m.emitPendingTaskEvents(prd, reset, m.lastDecisionLocked(prd, verifyingResolution))
 }
 
 // resetKilledTasksForResume checks a PRDFailed PRD: if every failed task has
@@ -3320,7 +3373,7 @@ func (m *Manager) resetKilledTasksForResume(prd *PRD) bool {
 		log.Printf("[autonomous] boot-resume: save prd=%s: %v", prd.ID, err)
 		return false
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "boot_resume_recovery"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "boot_resume_recovery"), nil)
 	return true
 }
 
@@ -3574,7 +3627,11 @@ const (
 // resolution + validation). Each step keeps the exact retry-with-budget
 // (then draft-rollback) behavior the twins had, surfacing the retry/terminal
 // distinction to the caller as decomposeAttemptOutcome.
-func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story) (decomposeAttemptOutcome, error) {
+func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story, run uint64) (decomposeAttemptOutcome, error) {
+	// A run that is no longer current writes nothing, a failure included.
+	if !m.planRunCurrent(prdID, run) {
+		return decomposeAttemptTerminal, errPlanRunEnded
+	}
 	// A valid-JSON plan with no usable stories must not be stored as a
 	// finished decompose: a "content"-category failure, retryable within
 	// the RetryPolicy budget and recorded as terminal when that budget is
@@ -3637,7 +3694,10 @@ func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story) (decom
 	// the same retry-then-terminal path — the only other error it can
 	// return ("prd not found") cannot happen for a PRD loaded moments
 	// ago and alive for the duration of this call.
-	if err := m.store.SetStories(prdID, s); err != nil {
+	if err := m.store.setStoriesIf(prdID, s, func() bool { return m.planRunCurrentLocked(prdID, run) }); err != nil {
+		if errors.Is(err, errPlanRunEnded) {
+			return decomposeAttemptTerminal, err
+		}
 		if m.retryDecomposeFailure(prd, "content", "decompose-depends-on", err.Error()) {
 			return decomposeAttemptRetry, nil
 		}
@@ -3656,8 +3716,12 @@ func (m *Manager) validateAndStorePlan(prd *PRD, prdID string, s []Story) (decom
 // can't re-interpret this stored report), transitions the PRD to
 // needs_review with the decompose Decision + scope warnings, runs the
 // BL268 persist-check, and removes the scratch decompose artifact.
-func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, title string, s []Story, rec *PlanningRecord) (*PRD, error) {
+func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, title string, s []Story, rec *PlanningRecord, run uint64) (*PRD, error) {
+	current := false
 	m.store.WithLock(func() {
+		if current = m.planRunCurrentLocked(prdID, run); !current {
+			return
+		}
 		prd.LastDecomposeFailure = nil // success — clear the single-use hint
 		prd.DecomposeSessionFailures = 0
 		prd.AutoPlanStarts = 0
@@ -3667,12 +3731,20 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		}
 	})
 
+	if !current {
+		return nil, errPlanRunEnded
+	}
+
 	// Drop tasks whose whole purpose is an artefact the change record
 	// generates, so coverage and scope lint see the plan that will run.
 	var genDropNotes []string
 	if kept, notes := m.dropGeneratedPlanTasks(s); len(notes) > 0 {
 		s, genDropNotes = kept, notes
-		m.store.WithLock(func() { prd.Story = kept })
+		m.store.WithLock(func() {
+			if m.planRunCurrentLocked(prdID, run) {
+				prd.Story = kept
+			}
+		})
 	}
 
 	settings, serr := m.effectivePlanCoverage(prd)
@@ -3687,9 +3759,6 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 	// describes — in off/warn/block alike.
 	m.recordPlanCoverage(prd, s, settings)
 
-	if title != "" {
-		m.store.WithLock(func() { prd.Title = title })
-	}
 	// BL191 Q1: operator review/approve gate. Status lands in needs_review
 	// rather than active/running. Approve / Reject / RequestRevision are
 	// the explicit transitions out.
@@ -3701,10 +3770,26 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 	scopeWarnings := append(m.planScopeWarnings(prd, s), genDropNotes...)
 	scopeWarnings = append(scopeWarnings, LintCombinedDocs(s)...)
 	var reviewOld PRDStatus
+	reviewMode := m.effectivePlanReviewMode(prd)
 	m.store.WithLock(func() {
+		// Checked in the lock that ends the run: a cancel, reset or later run
+		// since the plan was stored keeps the Automaton out of needs_review.
+		if current = m.planRunCurrentLocked(prdID, run); !current {
+			return
+		}
+		applyPlannedTitle(prd, title)
 		ApplySmokeVerificationOverrides(prd, m.cfg.SmokeVerificationBackend, m.cfg.SmokeVerificationModel)
 		reviewOld = prd.Status
 		prd.Status = PRDNeedsReview
+		// The run ends with this save: its planner record goes in the same
+		// write as the plan, so no restart can take the plan for unfinished.
+		clearPlannerFields(prd)
+		if reviewMode != PlanReviewModeOff {
+			// Saved with the plan, so a restart during the review never
+			// leaves a plan that looks ready to approve, and the review of an
+			// earlier plan never stands for this one.
+			prd.PlanReview = &PlanReviewVerdict{Pending: true, Severity: "medium", Summary: planReviewPendingSummary, Mode: reviewMode, At: time.Now()}
+		}
 		prd.Decisions = append(prd.Decisions, Decision{
 			At:            time.Now(),
 			Kind:          "decompose",
@@ -3715,6 +3800,9 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		})
 		prd.ScopeWarnings = scopeWarnings
 	})
+	if !current {
+		return nil, errPlanRunEnded
+	}
 	// Task-type routing: every task the planner materialized gets the active
 	// profile's row (a no-op while routing is off), before approval.
 	m.ApplyTaskRoutingToPRD(prd)
@@ -3732,14 +3820,15 @@ func (m *Manager) finalizeDecomposedPlan(prd *PRD, prdID, backend, prompt, raw, 
 		m.failDecomposeAttempt(prd, "decompose-persist", perr)
 		return nil, perr
 	}
+	// Removed before the review, which can outlive the daemon.
+	RemoveDecomposeOutputArtifact(m.dataDir, prdID)
 	// Plan review (2026-10-17 gate): pre-approval judgment over the
 	// just-decomposed plan. Runs before the status emit so the verdict
 	// decision row lands right after the decompose row. Never fails
 	// Decompose — a reviewer outage is recorded as a verdict, not an
 	// error (see plan_review.go).
-	m.runPlanReview(prd, s, "")
-	RemoveDecomposeOutputArtifact(m.dataDir, prdID)
-	m.emitPRDStatus(prd, reviewOld, lastDecision(prd, "decompose"), nil)
+	m.runPlanReviewFor(prd, s, "", run)
+	m.emitPRDStatus(prd, reviewOld, m.lastDecisionLocked(prd, "decompose"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
 }
@@ -3906,11 +3995,20 @@ func routedPlanForDecompose(prd *PRD, auto *Automation, cfg Config) routedPlan {
 // Planning records a Decision row on the PRD with the LLM call
 // metadata (backend, prompt size, response size).
 func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
+	return m.decomposePlan(prdID, nil, nil)
+}
+
+// decomposePlan is the planning loop. With resume set it carries on a run a
+// restart interrupted: resume is the first round's outcome, judged exactly as
+// one the loop ran itself, and beforeRound (optional) is called before each
+// further planner it starts.
+func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound func()) (result *PRD, retErr error) {
+	resumed := resume != nil
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return nil, fmt.Errorf("prd %q not found", prdID)
 	}
-	if m.decompose == nil {
+	if m.decompose == nil && !resumed {
 		return nil, fmt.Errorf("decompose fn not configured")
 	}
 	if prd.IsTemplate {
@@ -3957,15 +4055,25 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 	// persist's JSON encoding (see Store.WithLock); the prior value is captured in
 	// the same critical section. SavePRD below keeps its Rev bump, test hooks and
 	// decision trims unchanged.
-	var planOld PRDStatus
-	m.store.WithLock(func() {
-		planOld = prd.Status
-		prd.Status = PRDPlanning
-		prd.UpdatedAt = time.Now()
-	})
+	// A new run carries nothing over from an earlier one. A resumed run keeps
+	// its record and round copy.
+	run, planOld, serr := m.startPlanRun(prd, resume)
+	if serr != nil {
+		return nil, serr
+	}
 	// Planning ends on every return path; drop any planner session it recorded.
-	defer m.ClearPlannerSession(prdID)
-	if m.store.SavePRD(prd) == nil {
+	// A run the daemon's stop interrupted has not ended: the next start needs
+	// the record to carry it on.
+	interrupted := false
+	defer func() {
+		if !m.planRunLatest(prdID, run) {
+			planRec = nil // the Automaton moved on: write nothing more
+		}
+		if !interrupted {
+			m.clearRunPlannerSession(prdID, run)
+		}
+	}()
+	if m.store.SavePRD(prd) == nil && planOld != PRDPlanning {
 		m.emitPRDStatus(prd, planOld, nil, nil)
 	}
 
@@ -3973,7 +4081,9 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 	// rules_context_record.go) before the prompt is built, so the plan it
 	// produces can be traced to the rules it was made under; a missing
 	// file is stated plainly in the record and on the decision timeline.
-	m.recordRulesContext(prd)
+	if !resumed {
+		m.recordRulesContext(prd)
+	}
 
 	// BL387 Phase 2a — enrich decomposer prompt with prior context from project-shared.
 	prompt := fmt.Sprintf(PlanningPrompt, prd.Spec)
@@ -4013,12 +4123,22 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 		m.failDecomposeAttempt(prd, "decompose-config", serr)
 		return nil, serr
 	}
-	if rp.UseLadder {
-		updated, _, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort)
+	// A recovered round is judged by the loop below; the ladder starts its
+	// own planners.
+	if rp.UseLadder && !resumed {
+		updated, _, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort, run)
 		if lerr != nil {
+			if m.planningInterrupted(lerr) {
+				interrupted, planRec = true, nil
+			}
 			return nil, lerr
 		}
 		return updated, nil
+	}
+	newRound := func() {
+		if resumed && beforeRound != nil {
+			beforeRound()
+		}
 	}
 	// BL410 remediation (2026-10-13) — bounded, hint-fed retry for an
 	// classified decompose failure, instead of immediately rolling back to
@@ -4035,12 +4155,26 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 		if prd.LastDecomposeFailure != nil {
 			attemptPrompt += fmt.Sprintf("\n\nYour previous attempt failed: %s\nFix this in your next response.", prd.LastDecomposeFailure.Detail)
 		}
-		r, derr := m.decomposeAdmitted(prd, backend, planModel, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds})
+		var r string
+		var derr error
+		recoveredRound := resume != nil
+		if resume != nil {
+			r, derr, resume = resume.raw, resume.err, nil
+		} else if m.decompose == nil {
+			derr = errors.New("decompose fn not configured")
+		} else {
+			newRound()
+			r, derr = m.decomposeAdmitted(prd, backend, planModel, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds, run: run})
+		}
 		if derr != nil {
 			if errors.Is(derr, errDecomposeCancelled) {
 				// Operator cancel/reject dropped the planner from the queue:
 				// the PRD already holds a terminal status, so no retry budget
 				// and no draft rollback (failDecomposeAttempt would clobber it).
+				return nil, derr
+			}
+			if m.planningInterrupted(derr) {
+				interrupted, planRec = true, nil
 				return nil, derr
 			}
 			if isOneShotNoOutput(derr) {
@@ -4055,10 +4189,25 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)
 			return nil, fmt.Errorf("LLM plan: %w", derr)
 		}
+		var stopped error
 		t, r, s, perr := m.parseAndLintDecompose(prd, r,
 			func(feedback string) (string, string, []Story, error) {
-				return m.retryDecomposeWithFeedback(prd, backend, planModel, effort, prompt+feedback)
+				newRound()
+				title, raw, stories, rerr := m.retryDecomposeWithFeedback(prd, backend, planModel, effort, prompt+feedback, run)
+				if m.planningInterrupted(rerr) || errors.Is(rerr, errDecomposeCancelled) {
+					stopped = rerr
+				}
+				return title, raw, stories, rerr
 			})
+		if stopped != nil {
+			// The lint keeps the last plan when its retry fails; a retry the
+			// stop or a cancel ended must not turn a refused plan into the
+			// saved one. Only a stopped run keeps its record.
+			if !errors.Is(stopped, errDecomposeCancelled) {
+				interrupted, planRec = true, nil
+			}
+			return nil, stopped
+		}
 		if perr != nil {
 			// Written-verdict class (2026-10-19 incident; same class as
 			// BL478's 28KB-discarded-plan bug): a parse failure means the
@@ -4073,8 +4222,11 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 			// A DecomposeOutputError (a panic, an over-size or empty output, or
 			// output that is not valid JSON) is terminal: nothing in it names a
 			// field the planner could fix, so it never takes the content retry.
+			// A recovered round is the exception: its parse failure is
+			// recorded as a content failure and ends the attempt, as an
+			// ingested plan always has.
 			if !errors.Is(perr, ErrDecomposeOutputUnparseable) &&
-				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) {
+				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) && !recoveredRound {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-parse", perr)
@@ -4094,13 +4246,13 @@ func (m *Manager) Decompose(prdID string) (result *PRD, retErr error) {
 		// the hint-fed retry above, terminal failures are already
 		// recorded and surface to the caller, and success finalizes
 		// through the shared tail (finalizeDecomposedPlan).
-		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s); outcome {
+		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s, run); outcome {
 		case decomposeAttemptRetry:
 			continue
 		case decomposeAttemptTerminal:
 			return nil, oerr
 		default: // decomposeAttemptStored — plan validated and stored.
-			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec)
+			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec, run)
 			if ferr != nil {
 				return nil, ferr
 			}
@@ -4174,14 +4326,21 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 	// Mark in-flight. Also persists the worktree assignment above.
 	// Same lock-ordered status bump as Decompose() (see Store.WithLock); the
 	// prior value is captured in the same critical section.
-	var planOld PRDStatus
-	m.store.WithLock(func() {
-		planOld = prd.Status
-		prd.Status = PRDPlanning
-		prd.UpdatedAt = time.Now()
-	})
+	run, planOld, serr := m.startPlanRun(prd, nil)
+	if serr != nil {
+		return nil, serr
+	}
 	// Planning ends on every return path; drop any planner session it recorded.
-	defer m.ClearPlannerSession(prdID)
+	// A run the daemon's stop interrupted keeps it — see decomposePlan.
+	interrupted := false
+	defer func() {
+		if !m.planRunLatest(prdID, run) {
+			planRec = nil
+		}
+		if !interrupted {
+			m.clearRunPlannerSession(prdID, run)
+		}
+	}()
 	if m.store.SavePRD(prd) == nil {
 		m.emitPRDStatus(prd, planOld, nil, nil)
 	}
@@ -4234,8 +4393,11 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 		return nil, serr
 	}
 	if rp.UseLadder {
-		updated, stories, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort)
+		updated, stories, lerr := m.decomposeViaLadder(prd, prdID, rp, prompt, effort, run)
 		if lerr != nil {
+			if m.planningInterrupted(lerr) {
+				interrupted, planRec = true, nil
+			}
 			return nil, lerr
 		}
 		if cb != nil {
@@ -4256,11 +4418,15 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 		if prd.LastDecomposeFailure != nil {
 			attemptPrompt += fmt.Sprintf("\n\nYour previous attempt failed: %s\nFix this in your next response.", prd.LastDecomposeFailure.Detail)
 		}
-		r, derr := m.decomposeAdmitted(prd, backend, planModel2, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel2, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds})
+		r, derr := m.decomposeAdmitted(prd, backend, planModel2, DecomposeRequest{Spec: attemptPrompt, Backend: backend, Effort: effort, Model: planModel2, ProjectDir: prd.ProjectDir, ScopeBlock: ScopeBlock(prd), PRDID: prd.ID, TimeoutSeconds: m.cfg.PlanningTimeoutSeconds, run: run})
 		if derr != nil {
 			if errors.Is(derr, errDecomposeCancelled) {
 				// Same as Decompose() above: a cancelled/rejected PRD is not a
 				// decompose failure — keep its terminal status, don't retry.
+				return nil, derr
+			}
+			if m.planningInterrupted(derr) {
+				interrupted, planRec = true, nil
 				return nil, derr
 			}
 			if isOneShotNoOutput(derr) {
@@ -4275,10 +4441,21 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)
 			return nil, fmt.Errorf("LLM plan: %w", derr)
 		}
+		var stopped error
 		t, r, s, perr := m.parseAndLintDecompose(prd, r,
 			func(feedback string) (string, string, []Story, error) {
-				return m.retryDecomposeWithFeedback(prd, backend, planModel2, effort, prompt+feedback)
+				title, raw, stories, rerr := m.retryDecomposeWithFeedback(prd, backend, planModel2, effort, prompt+feedback, run)
+				if m.planningInterrupted(rerr) || errors.Is(rerr, errDecomposeCancelled) {
+					stopped = rerr
+				}
+				return title, raw, stories, rerr
 			})
+		if stopped != nil {
+			if !errors.Is(stopped, errDecomposeCancelled) {
+				interrupted, planRec = true, nil
+			}
+			return nil, stopped
+		}
 		if perr != nil {
 			// See Decompose()'s identical branch: a parse failure is a
 			// written verdict (non-empty content only returns when the
@@ -4303,13 +4480,13 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 		// Same SHARED validation + store tail as Decompose (see
 		// validateAndStorePlan) — kept in one place rather than a second
 		// drifted copy; retry/terminal outcomes are handled identically.
-		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s); outcome {
+		switch outcome, oerr := m.validateAndStorePlan(prd, prdID, s, run); outcome {
 		case decomposeAttemptRetry:
 			continue
 		case decomposeAttemptTerminal:
 			return nil, oerr
 		default: // decomposeAttemptStored — plan validated and stored.
-			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec)
+			updated, ferr := m.finalizeDecomposedPlan(prd, prdID, backend, prompt, r, t, s, planRec, run)
 			if ferr != nil {
 				return nil, ferr
 			}
@@ -4356,6 +4533,22 @@ func (m *Manager) refuseHeld(prd *PRD) error {
 // Approve transitions a PRD from needs_review → approved so the loop /
 // Manager.Run is allowed to start workers. BL191 Q1.
 func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
+	prd, err := m.approve(prdID, actor, note)
+	if err == nil {
+		// This call starts nothing, which must not leave a live Automation
+		// member waiting in silence.
+		if view, ok := m.store.SnapshotPRD(prdID); ok {
+			if _, mem := m.liveMember(view); mem != nil {
+				m.noteApproveNotStarted(prdID, "this approval (such as a held-question answer) only records the approval")
+			}
+		}
+	}
+	return prd, err
+}
+
+// approve is Approve without the not-started record, for API.Approve, which
+// tries the start itself.
+func (m *Manager) approve(prdID, actor, note string) (*PRD, error) {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return nil, fmt.Errorf("prd %q not found", prdID)
@@ -4369,8 +4562,14 @@ func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
 	if err := m.refuseMainCheckout(prd); err != nil {
 		return nil, err
 	}
-	if prd.Status != PRDNeedsReview && prd.Status != PRDRevisionsAsked {
-		return nil, fmt.Errorf("prd %q status %q is not approvable", prdID, prd.Status)
+	// The checks below read a copy taken under the store lock: a plan review
+	// or a planning run may be writing the stored record.
+	view, ok := m.store.SnapshotPRD(prdID)
+	if !ok {
+		return nil, fmt.Errorf("prd %q not found", prdID)
+	}
+	if view.Status != PRDNeedsReview && view.Status != PRDRevisionsAsked {
+		return nil, fmt.Errorf("prd %q status %q is not approvable", prdID, view.Status)
 	}
 	// Plan-coverage gate (block mode = the demonstrated default): a
 	// stored, failing plan-coverage report blocks approval unless the
@@ -4378,7 +4577,7 @@ func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
 	// requirement set or structural findings are never approved past
 	// silently (see planCoverageApprovalGate and
 	// AcknowledgePlanCoverage).
-	if gerr := m.planCoverageApprovalGate(prdID, prd); gerr != nil {
+	if gerr := m.planCoverageApprovalGate(prdID, view); gerr != nil {
 		return nil, gerr
 	}
 	// Plan review gate (2026-10-17): in "block" mode a negative verdict
@@ -4387,8 +4586,11 @@ func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
 	// (reviewer outage / unparseable / skipped) never blocks. A plan review the
 	// judge held (it timed out on every backend) refuses approval in every mode,
 	// since no judge checked the plan.
-	if mode := m.effectivePlanReviewMode(prd); mode != PlanReviewModeOff {
-		if v := prd.PlanReview; v != nil && !v.Ok && !v.ReviewerFailed && (mode == PlanReviewModeBlock || v.Held) {
+	if mode := m.effectivePlanReviewMode(view); mode != PlanReviewModeOff {
+		if v := view.PlanReview; v != nil && v.Pending {
+			return nil, fmt.Errorf("plan review blocks approval of prd %q (mode %s): %s; wait for it, or run it again with plan-review", prdID, mode, planReviewPendingSummary)
+		}
+		if v := view.PlanReview; v != nil && !v.Ok && !v.ReviewerFailed && (mode == PlanReviewModeBlock || v.Held) {
 			msg := v.Summary
 			if cats := planReviewCategories(v.Findings); len(cats) > 0 {
 				msg = strings.Join(cats, ", ") + ": " + msg
@@ -4397,7 +4599,7 @@ func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
 		}
 	}
 	now := time.Now()
-	guidedByOperator := m.resolveGuidedModeSource(prd) == GuidedModeOperator
+	guidedByOperator := m.resolveGuidedModeSource(view) == GuidedModeOperator
 	perStoryApproval := m.cfg.PerStoryApproval
 	var old PRDStatus
 	var gated []pendingTaskEvent
@@ -4445,7 +4647,7 @@ func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
 		return nil, err
 	}
 	// BL427 — fired after the save.
-	m.emitPRDStatus(prd, old, lastDecision(prd, "approve"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "approve"), nil)
 	m.emitPendingTaskEvents(prd, gated, nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
@@ -4467,6 +4669,7 @@ func (m *Manager) Reject(prdID, actor, reason string) (*PRD, error) {
 	m.store.WithLock(func() {
 		old = prd.Status
 		prd.Status = PRDRejected
+		m.endPlanRun(prdID)
 		prd.RejectionReason = reason
 		prd.UpdatedAt = now
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "reject", Actor: actor, Note: reason})
@@ -4477,7 +4680,7 @@ func (m *Manager) Reject(prdID, actor, reason string) (*PRD, error) {
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "reject"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "reject"), nil)
 	// A rejected PRD never ran (or, if it was running, the operator
 	// has still declared it dead) — clean up any decompose-time
 	// worktree now rather than leave it orphaned until someone
@@ -4511,7 +4714,7 @@ func (m *Manager) RequestRevision(prdID, actor, note string) (*PRD, error) {
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "request_revision"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "request_revision"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
 }
@@ -4536,7 +4739,9 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 	m.store.WithLock(func() {
 		old = prd.Status
 		prd.Status = PRDDraft
+		m.endPlanRun(id)
 		prd.Story = nil
+		prd.PlanRanAt = planNotRun()
 		prd.ApprovedBy = ""
 		prd.ApprovedAt = nil
 		prd.RejectionReason = ""
@@ -4557,7 +4762,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "reset_to_draft"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "reset_to_draft"), nil)
 	updated, _ := m.store.GetPRD(id)
 	return updated, nil
 }
@@ -4590,6 +4795,10 @@ func (m *Manager) DeletePRD(id string) error {
 	}
 	if err := m.store.DeletePRD(id); err != nil {
 		return err
+	}
+	m.endPlanRun(id)
+	for _, child := range descendantsOf(id, all) {
+		m.endPlanRun(child.ID)
 	}
 	m.mu.Lock()
 	wtDir := m.cfg.WorktreeDir
@@ -4688,7 +4897,9 @@ func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
 			return nil, err
 		}
 	}
-	prd, err := m.store.UpdatePRDFields(id, title, spec)
+	// The title and its kind are saved together in updatePRDFields; this
+	// records the edit on the timeline and saves that.
+	prd, err := m.store.updatePRDFields(id, title, spec, titleMarkEdit)
 	if err != nil {
 		return nil, err
 	}
@@ -4917,7 +5128,7 @@ func (m *Manager) recoverPendingTask(prd *PRD, si int, taskID, actor string) (*P
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, kind), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, kind), nil)
 	updated, _ := m.store.GetPRD(prd.ID)
 	return updated, nil
 }
@@ -5075,6 +5286,11 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 							" Check the project directory's current state (git log, existing files) before redoing work — the previous attempt may have already produced correct output that only failed for an unrelated reason (e.g. the verifier itself erroring). If so, fix the specific issues above (or reconfirm correctness) by editing the actual required deliverable files themselves — do not run git add or git commit; your work is committed automatically when you finish. Verification only sees this run's own diff, so a checkpoint note or other side file alone will not satisfy it, even if the underlying content is already right."
 					}
 					wasWaiting = t.Status == TaskWaitingCapacity
+					// Asking for completed work again needs a new child
+					// Automaton; any other rerun reuses the one it has.
+					if t.Status == TaskCompleted {
+						t.ChildPRDID = ""
+					}
 					resetEv := pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID}
 					t.Status = ""
 					t.Error = ""
@@ -5090,6 +5306,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 					// BL427 — fired after the SavePRD below succeeds.
 					emitReset = func(dec *Decision) { m.emitPendingTaskEvents(prd, []pendingTaskEvent{resetEv}, dec) }
 					t.Verification = nil
+					t.PostVerify, t.PreWork = nil, nil
 					t.VerifierFaultRetries = 0
 					// A reset ends an uncommitted-work hold: the task runs again.
 					t.UncommittedWork = nil
@@ -5231,9 +5448,9 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 		return nil, err
 	}
 	if prd.Status != resetOld {
-		m.emitPRDStatus(prd, resetOld, lastDecision(prd, kind), nil)
+		m.emitPRDStatus(prd, resetOld, m.lastDecisionLocked(prd, kind), nil)
 	}
-	emitReset(lastDecision(prd, kind))
+	emitReset(m.lastDecisionLocked(prd, kind))
 	if clearedHold {
 		m.withdrawAttemptCapQuestions(prdID, taskID, actor, "the operator force-reset the task")
 		m.withdrawAttemptCapSeedQuestion(prdID, actor, "the operator force-reset the held tasks one by one")
@@ -5328,7 +5545,7 @@ func (m *Manager) CancelStory(prdID, storyID, actor, reason string) (*PRD, error
 	found := false
 	var cancelled []pendingTaskEvent
 	// BL427 — fired after the SavePRD below succeeds.
-	emitCancelled := func() { m.emitPendingTaskEvents(prd, cancelled, lastDecision(prd, "cancel_story")) }
+	emitCancelled := func() { m.emitPendingTaskEvents(prd, cancelled, m.lastDecisionLocked(prd, "cancel_story")) }
 	for si := range prd.Story {
 		if prd.Story[si].ID == storyID {
 			if terminalStory[prd.Story[si].Status] {
@@ -5422,7 +5639,7 @@ func (m *Manager) CancelTask(prdID, taskID, actor, reason string) (*PRD, error) 
 					t.UpdatedAt = now
 				})
 				// BL427 — fired after the SavePRD below succeeds.
-				emitCancelled = func() { m.emitTaskStatus(prd, t, oldStatus, lastDecision(prd, "cancel_task"), nil) }
+				emitCancelled = func() { m.emitTaskStatus(prd, t, oldStatus, m.lastDecisionLocked(prd, "cancel_task"), nil) }
 				found = true
 				break
 			}
@@ -5505,7 +5722,7 @@ func (m *Manager) reopenBlockedPRDWithNote(prdID, decisionNote string) {
 		return
 	}
 	if reopened {
-		m.emitPRDStatus(prd, old, lastDecision(prd, reviewDecisionKind), nil)
+		m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, reviewDecisionKind), nil)
 	}
 }
 
@@ -5970,7 +6187,7 @@ func (m *Manager) ApproveTask(prdID, taskID, actor string) (*PRD, error) {
 					if t.Status == TaskAwaitingApproval {
 						t.Status = TaskPending
 						// BL427 — fired after the SavePRD below succeeds.
-						emitPending = func() { m.emitTaskStatus(prd, t, TaskAwaitingApproval, lastDecision(prd, "approve_task"), nil) }
+						emitPending = func() { m.emitTaskStatus(prd, t, TaskAwaitingApproval, m.lastDecisionLocked(prd, "approve_task"), nil) }
 					}
 					// Operator-approved a blocked task: release it back to
 					// pending for re-run (matching checkForeignFileDrift's
@@ -5981,7 +6198,7 @@ func (m *Manager) ApproveTask(prdID, taskID, actor string) (*PRD, error) {
 					if t.Status == TaskBlocked {
 						t.Status = TaskPending
 						t.Error = ""
-						emitPending = func() { m.emitTaskStatus(prd, t, TaskBlocked, lastDecision(prd, "approve_task"), nil) }
+						emitPending = func() { m.emitTaskStatus(prd, t, TaskBlocked, m.lastDecisionLocked(prd, "approve_task"), nil) }
 					}
 					t.UpdatedAt = now
 					found = true
@@ -6855,10 +7072,10 @@ func (m *Manager) Pause(prdID, actor string) (*PRD, error) {
 	if !ok {
 		return nil, fmt.Errorf("prd %q not found", prdID)
 	}
-	if prd.Status != PRDRunning {
-		return nil, fmt.Errorf("prd %q status %q is not running; only a running PRD can be paused", prdID, prd.Status)
+	old := m.lockedStatus(prd)
+	if old != PRDRunning {
+		return nil, fmt.Errorf("prd %q status %q is not running; only a running PRD can be paused", prdID, old)
 	}
-	old := prd.Status
 	m.store.WithLock(func() {
 		prd.Status = PRDPaused
 		prd.UpdatedAt = time.Now()
@@ -6867,7 +7084,7 @@ func (m *Manager) Pause(prdID, actor string) (*PRD, error) {
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "pause"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "pause"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
 }
@@ -6887,10 +7104,10 @@ func (m *Manager) Resume(prdID, actor string) (*PRD, error) {
 	if err := m.refuseClosedOutcome(prd); err != nil {
 		return nil, err
 	}
-	if prd.Status != PRDPaused {
-		return nil, fmt.Errorf("prd %q status %q is not paused; nothing to resume", prdID, prd.Status)
+	old := m.lockedStatus(prd)
+	if old != PRDPaused {
+		return nil, fmt.Errorf("prd %q status %q is not paused; nothing to resume", prdID, old)
 	}
-	old := prd.Status
 	m.store.WithLock(func() {
 		prd.Status = PRDRunning
 		prd.UpdatedAt = time.Now()
@@ -6899,7 +7116,7 @@ func (m *Manager) Resume(prdID, actor string) (*PRD, error) {
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "resume"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "resume"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
 }
@@ -6947,7 +7164,7 @@ func (m *Manager) ResumeParked(prdID, actor, note string) (*PRD, error) {
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, PRDBlocked, lastDecision(prd, "resume"), nil)
+	m.emitPRDStatus(prd, PRDBlocked, m.lastDecisionLocked(prd, "resume"), nil)
 	reason := "operator resumed the parked PRD"
 	if note != "" {
 		reason += ": " + note
@@ -7543,7 +7760,7 @@ func (m *Manager) InstantiateTemplate(templateID string, vars map[string]string,
 	}
 	if newPRD.Status == PRDNeedsReview {
 		// Freshly created PRD: no prior status, so OldStatus is empty.
-		m.emitPRDStatus(newPRD, "", lastDecision(newPRD, "template_instantiate"), nil)
+		m.emitPRDStatus(newPRD, "", m.lastDecisionLocked(newPRD, "template_instantiate"), nil)
 	}
 	updated, _ := m.store.GetPRD(newPRD.ID)
 	return updated, nil
@@ -7787,8 +8004,13 @@ func (m *Manager) reconcileStuckTasks() {
 	outputFn := m.sessionOutputFn
 	m.mu.Unlock()
 
+	m.bootPassMu.Lock()
+	defer m.bootPassMu.Unlock()
 	prds := m.store.ListPRDs()
 	for _, prd := range prds {
+		if m.bootResumed[prd.ID] {
+			continue // the resume pass has it, and may be running it already
+		}
 		if prd.Status != PRDRunning && prd.Status != PRDActive {
 			continue
 		}
@@ -7805,10 +8027,14 @@ func (m *Manager) reconcileStuckTasks() {
 				if t.Status != TaskInProgress && t.Status != TaskVerifying && t.Status != TaskRunningTests {
 					continue
 				}
+				m.markInterrupted(t)
 				completing := false
 				startFailed := false
 				if t.Status == TaskVerifying || t.Status == TaskRunningTests {
 					switch ResolveVerifyingResume(aliveFn, stableAgentStarted(agentStartedFn), outputFn, func() (*VerificationResult, bool) { return m.verifierVerdict(prd.ID, t.ID) }, t) {
+					case VerifyingResumeFinishChecks:
+						log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying (verdict saved, the checks after it have not finished)", prd.ID, t.ID)
+						continue
 					case VerifyingResumeStartFailed:
 						// Live bare shell whose agent never started: never adopted. The reset
 						// below ends the session and requeues the task.
@@ -7856,6 +8082,18 @@ func (m *Manager) reconcileStuckTasks() {
 					}
 				} else if aliveFn != nil && t.SessionID != "" && aliveFn(t.SessionID) {
 					continue // session still live; leave it (TaskInProgress)
+				} else if !attemptRejected(t) && decideInProgressResume(aliveFn, nil, outputFn, t.SessionID) == resumeFinished {
+					// Finished while the daemon was down: to its checks, not run again.
+					m.adoptCapacity(prd, t)
+					oldStatus := t.Status
+					m.store.WithLock(func() {
+						t.Status = TaskVerifying
+						t.UpdatedAt = time.Now()
+					})
+					reset = append(reset, pendingTaskEvent{t: t, oldStatus: oldStatus, oldSession: t.SessionID})
+					adoptedAny = true
+					log.Printf("[autonomous] boot-reconcile: prd=%s task=%s (in_progress) finished while daemon was down (session %s), moved to verifying", prd.ID, t.ID, t.SessionID)
+					continue
 				}
 				// A live session may belong to this task even though its link is
 				// empty or dead (created just before the restart): adopt it
@@ -7910,6 +8148,7 @@ func (m *Manager) reconcileStuckTasks() {
 					m.releaseCapacity(t.ID)
 					m.store.WithLock(func() {
 						reset = append(reset, pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID})
+						dropRejectedAttempt(t)
 						t.Status = TaskPending
 						t.Error = ""
 						t.SessionID = ""
@@ -7949,7 +8188,7 @@ func (m *Manager) reconcileStuckTasks() {
 		if err := m.store.SavePRD(prd); err != nil {
 			log.Printf("[autonomous] boot-reconcile: save prd=%s: %v", prd.ID, err)
 		} else {
-			m.emitPendingTaskEvents(prd, reset, lastDecision(prd, "boot_reconcile"))
+			m.emitPendingTaskEvents(prd, reset, m.lastDecisionLocked(prd, "boot_reconcile"))
 		}
 	}
 }
@@ -8412,7 +8651,8 @@ func (m *Manager) SetPRDGitPush(prdID, policy string) (*PRD, error) {
 
 // SetPRDPriority sets the PRD's capacity-queue priority. The value is
 // recorded as explicitly set (PrioritySource "explicit"), so it outranks
-// the priority_by_kind table even when n is 0.
+// the priority_by_kind table even when n is 0. The Automaton's requests
+// already waiting for a slot move to it.
 func (m *Manager) SetPRDPriority(prdID string, n int) error {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
@@ -8423,7 +8663,20 @@ func (m *Manager) SetPRDPriority(prdID string, n int) error {
 		prd.PrioritySource = PrioritySourceExplicit
 		prd.UpdatedAt = time.Now()
 	})
-	return m.store.SavePRD(prd)
+	if err := m.store.SavePRD(prd); err != nil {
+		return err
+	}
+	m.setWaitingPriority(prdID, n)
+	return nil
+}
+
+// setWaitingPriority moves the Automaton's work already waiting for a slot to
+// priority n. Call it after the record is saved, holding neither m.mu nor the
+// store lock: the ledger's dispatch pass takes m.mu.
+func (m *Manager) setWaitingPriority(prdID string, n int) {
+	if led := m.Capacity(); led != nil {
+		led.SetPriority(prdID, n)
+	}
 }
 
 // SetPriorityByKind replaces the kind→priority table used by
@@ -8515,6 +8768,10 @@ func (m *Manager) SetPRDKind(prdID, kind string) error {
 		})
 		if !errors.Is(err, ErrPRDStale) {
 			if err == nil {
+				// Without an explicit priority the kind decides it.
+				if prd, ok := m.store.SnapshotPRD(prdID); ok {
+					m.setWaitingPriority(prdID, m.capacityPriorityOf(prd))
+				}
 				// Engine tags (auto_tags.go): the kind label may have
 				// moved, so the owning Automation's sync runs now; a
 				// same-label change is a no-op there.

@@ -287,8 +287,11 @@ func (m *Manager) placementAsk(ctx context.Context, t *Task, model, node string,
 	if fresh { // false: an open ask for this (task, model, node) already exists and is reused
 		m.emitPlacementAudit(audit.ActionPlacementAsked, model, node, config.ComputePlacementAsk, "awaiting the operator (question "+questionID+")")
 	}
-	m.setWaiting(t, "model placement awaiting approval")
+	m.setWaiting(t, PlacementApprovalWaitReason)
 	defer m.clearWaiting(t)
+	if hook := m.placementAskParkedHook; hook != nil {
+		hook(questionID)
+	}
 	return m.awaitPlacementDecision(ctx, t, raised.ID, timeout), questionID
 }
 

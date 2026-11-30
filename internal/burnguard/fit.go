@@ -118,7 +118,7 @@ func tokensBetween(buckets []Bucket, from, to, through time.Time) tokenSums {
 		return s
 	}
 	for _, b := range buckets {
-		start, end := b.Hour, b.Hour.Add(time.Hour)
+		start, end := b.Hour, b.end()
 		if !through.IsZero() && through.Before(end) {
 			end = through
 		}

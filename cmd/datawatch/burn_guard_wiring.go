@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -301,6 +302,7 @@ func fillBurnGuardStats(s *statspkg.SystemStats, g server.BurnGuardStats) {
 	s.BurnGuardTarget = g.Target
 	s.BurnGuardOverBy = g.OverBy
 	s.BurnGuardPointsPerHour = g.PointsPerHour
+	s.BurnGuardNoProjection, s.BurnGuardBurnUnknown = g.NoProjection, g.BurnUnknown
 	s.BurnGuardLastTickAge = g.LastTickAgeSec
 	s.BurnGuardTicks = g.Counters.Ticks
 	s.BurnGuardClimbs = g.Counters.Climbs
@@ -319,9 +321,17 @@ var burnGuardLast struct {
 // updateBurnGuardMetrics publishes the burn guard fields of a stats snapshot.
 func updateBurnGuardMetrics(s statspkg.SystemStats) {
 	metrics.BurnGuardLevel.Set(float64(s.BurnGuardLevel))
-	metrics.BurnGuardProjectedPercent.Set(s.BurnGuardProjected)
-	metrics.BurnGuardOverByPoints.Set(s.BurnGuardOverBy)
-	metrics.BurnGuardPointsPerHour.Set(s.BurnGuardPointsPerHour)
+	// A figure that is not known reads NaN, never 0.
+	known := func(v float64, unknown bool) float64 {
+		if unknown {
+			return math.NaN()
+		}
+		return v
+	}
+	noBurn := s.BurnGuardNoProjection || s.BurnGuardBurnUnknown
+	metrics.BurnGuardProjectedPercent.Set(known(s.BurnGuardProjected, noBurn))
+	metrics.BurnGuardOverByPoints.Set(known(s.BurnGuardOverBy, noBurn))
+	metrics.BurnGuardPointsPerHour.Set(known(s.BurnGuardPointsPerHour, noBurn))
 	l := &burnGuardLast
 	l.mu.Lock()
 	defer l.mu.Unlock()

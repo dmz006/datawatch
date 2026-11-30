@@ -1,6 +1,6 @@
 // Package ollama implements the LLM backend for Ollama local models.
-// It runs `ollama run <model> '<task>'` in a tmux session, optionally
-// setting OLLAMA_HOST so requests go to a remote server.
+// Sessions are chat only: they talk to the Ollama chat API (/api/chat)
+// on the configured host, optionally a remote server via host.
 package ollama
 
 import (
@@ -15,7 +15,7 @@ import (
 	"github.com/dmz006/datawatch/internal/llm"
 )
 
-// Backend runs an Ollama model in a tmux session.
+// Backend runs an Ollama model through the chat API.
 type Backend struct {
 	model  string
 	binary string
@@ -80,46 +80,19 @@ func (b *Backend) Version() string {
 	return strings.TrimSpace(string(out))
 }
 
-// Launch sends the ollama run command into the tmux session.
-// When the chat emitter is configured (output_mode=chat), routes to LaunchChat()
-// which uses the /api/chat HTTP endpoint for structured chat_message events.
+// Launch starts an Ollama chat session. It routes to LaunchChat(), which uses
+// the /api/chat HTTP endpoint for structured chat_message events.
 func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, logFile string) error {
-	model, err := b.runModel()
-	if err != nil {
+	if _, err := b.runModel(); err != nil {
 		return err
 	}
-	// Always register for the conversation manager — the session manager's
-	// SendInput decides whether to use it based on sess.OutputMode == "chat".
+	// Register for the conversation manager; SendInput routes Ollama input here.
 	registerBackend(tmuxSession, b)
 	conversations.Store(tmuxSession, &conversationState{})
 
-	// When chat emitter is configured, use the API-based conversation manager
-	// for structured chat messages instead of `ollama run` in tmux.
-	if chatEmitter != nil {
-		return b.LaunchChat(ctx, task, tmuxSession, projectDir)
-	}
-
-	projEscaped := strings.ReplaceAll(projectDir, "'", `'\''`)
-	hostEnv := ""
-	if b.host != "" {
-		hostEnv = fmt.Sprintf("OLLAMA_HOST=%s ", strings.ReplaceAll(b.host, "'", `'\''`))
-	}
-	// Start in interactive mode — send task as first prompt after launch.
-	// ollama shows ">>> " prompt when ready for input.
-	cmd := fmt.Sprintf("cd '%s' && %s%s run %s",
-		projEscaped, hostEnv, b.binary, model)
-	if err := exec.CommandContext(ctx, "tmux", "send-keys", "-t", tmuxSession, cmd, "Enter").Run(); err != nil {
-		return err
-	}
-	// If a task was provided, send it after a brief delay for the model to load
-	if task != "" {
-		go func() {
-			time.Sleep(2 * time.Second)
-			escaped := strings.ReplaceAll(task, "'", `'\''`)
-			_ = exec.Command("tmux", "send-keys", "-t", tmuxSession, escaped, "Enter").Run()
-		}()
-	}
-	return nil
+	// Ollama sessions are chat only: the API-based conversation manager
+	// carries the session. There is no `ollama run` in the pane.
+	return b.LaunchChat(ctx, task, tmuxSession, projectDir)
 }
 
 // ListModels queries the Ollama HTTP API for available models.

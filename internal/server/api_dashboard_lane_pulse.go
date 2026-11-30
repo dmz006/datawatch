@@ -82,15 +82,19 @@ type lanePulsePoint struct {
 // lanePulseBurn is the usage burn panel. Available is false when no usage
 // advice could be read; Reason then says why.
 type lanePulseBurn struct {
-	Available         bool             `json:"available"`
-	Reason            string           `json:"reason,omitempty"`
-	Stale             bool             `json:"stale,omitempty"`
-	Points            float64          `json:"points"`
-	PaceLine          float64          `json:"pace_line"`
-	AheadOfPace       bool             `json:"ahead_of_pace"`
-	BurnPer24h        float64          `json:"burn_per_24h"`
-	WeekAvgBurnPer24h float64          `json:"week_avg_burn_per_24h"`
-	Readings          []lanePulsePoint `json:"readings"`
+	Available         bool    `json:"available"`
+	Reason            string  `json:"reason,omitempty"`
+	Stale             bool    `json:"stale,omitempty"`
+	Points            float64 `json:"points"`
+	PaceLine          float64 `json:"pace_line"`
+	AheadOfPace       bool    `json:"ahead_of_pace"`
+	BurnPer24h        float64 `json:"burn_per_24h"`
+	WeekAvgBurnPer24h float64 `json:"week_avg_burn_per_24h"`
+	// BurnBasis and BurnUnknown are the advice's: with BurnUnknown the two burns above
+	// are no figures.
+	BurnBasis   string           `json:"burn_basis,omitempty"`
+	BurnUnknown bool             `json:"burn_unknown,omitempty"`
+	Readings    []lanePulsePoint `json:"readings"`
 }
 
 // lanePulseResponse is the body of GET /api/dashboard/lane-pulse.
@@ -262,6 +266,7 @@ func (s *Server) lanePulseBurnPanel(r *http.Request, from, now time.Time) lanePu
 		Available: true, Stale: res.Stale, Points: adv.Percent, PaceLine: adv.PaceLine,
 		AheadOfPace: adv.AheadOfPace, BurnPer24h: adv.RecentBurnPer24h,
 		WeekAvgBurnPer24h: adv.WeekAvgBurnPer24h, Readings: []lanePulsePoint{},
+		BurnBasis: adv.BurnBasis, BurnUnknown: adv.BurnUnknown,
 	}
 	for _, p := range adv.Series {
 		if p.At.Before(from) || p.At.After(now) {

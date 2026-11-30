@@ -236,7 +236,9 @@ head. The **rejudge** action asks for that same completion
 guardrail to run again — as a fresh judgment — without resetting or retrying
 any task:
 
-- The Automaton must be `blocked`, or `needs_review` held by a judge timeout
+- The Automaton must be `blocked` by the completion review itself (a block
+  made by anything else, such as uncommitted files or CI watch, is refused),
+  or `needs_review` held by a judge timeout
   (`judge_timeout_hold`) — that one replays on the same head with no new
   commit, and `prd-run` does the same — or held for review by a rules-review
   hold with its head moved, or `completed`/`archived` with its work branch not yet on the base branch
@@ -355,7 +357,9 @@ to the acting operator) **before** any status change:
 - **Pass** — the block records are cleared in the same step — the blocked
   reason, the structured review outcome, nothing to act on — and a blocked
   Automaton becomes `completed`. A completed or archived Automaton keeps its
-  status.
+  status. Before a blocked or held Automaton becomes `completed`, the project
+  rules, CI watch and uncommitted-files completion checks run; if one blocks,
+  the Automaton is `blocked` with that check's reason.
 - **Block** — the Automaton becomes or stays `blocked` (a finished record is
   flipped back by the verdict; a later pass is what lifts it again), and its
   blocked reason is updated from the new verdict.
@@ -482,13 +486,16 @@ with a live worker session. On boot, the resumed run looks at each
   id, keeps holding its capacity slot, and the resumed run simply waits for
   the worker to finish and then verifies its result. No second worker is
   spawned and no duplicate session appears for the same task.
-- **Sends the task straight to verification** when the worker session is
-  gone but its output already recorded a completion marker — the work
-  finished in the shutdown window, so verifying the existing output is
-  faster than re-running it.
-- **Resets the task to `pending`** only when the session is dead *and* no
-  completion marker exists, or when the live session is a bare shell whose
-  agent never started (see the next section). The old behavior was to reset unconditionally
+- **Sends the task straight to verification** when the worker finished while
+  the daemon was down: its output holds its completion line, and its session
+  is gone or only the pane's shell is left (a `pi-prompt` worker leaves its
+  shell open). The worker is not run again. The completion line never
+  completes the task by itself: the task still has to pass its checks. The typed launch command and the instruction template do
+  not count. When only the shell is left and the agent never started, the line
+  Claude Code's launch command prints as it leaves does not count either.
+- **Resets the task to `pending`** only when no completion line counts and
+  the session is dead, or is a bare shell whose agent never started (see the
+  next section). The old behavior was to reset unconditionally
   and kill the worker; that is no longer the case.
 
 This applies to every worker backend (`claude-code`, `opencode` and
@@ -514,14 +521,30 @@ running, or the verification script was — the restart does not redo the
 worker and does not count a retry. The daemon takes the task back in this
 order, stopping at the first hit:
 
-- **The verifier session is still alive** → the daemon re-attaches to it:
+- **The verdict is already saved, and the checks after it had not finished** →
+  the daemon saves a verifier's verdict as soon as it has it, with a record of
+  the checks still owed: protected paths, file drift, undeclared edits, the
+  quality gate, uncommitted work and the per-task guardrails. The task stays
+  `verifying` until they have all finished, so a restart never counts it
+  complete early. After the restart only the unfinished checks run, with no
+  worker and no verifier run. A check that was cut off runs again. A finished
+  guardrail is not judged again, and its recorded block still blocks the task.
+  A failed attempt that was already counted is not counted again, and the next
+  attempt gets its findings. The record is the task's `post_verify` field in
+  the raw JSON; the daemon writes and clears it.
+- **The verifier session is still alive and its agent had started** → the
+  daemon re-attaches to it:
   a new waiter reads the session and its verdict file, and the verdict that
   lands completes or fails the task as if the daemon had never restarted. The
-  verifier is not started a second time and the worker is not reset.
+  verifier is not started a second time and the worker is not reset. A session
+  whose agent never started (a hard kill while it was starting) is ended and
+  a new verifier is started. Guardrail judge sessions follow the same rule.
 - **The verifier session ended while the daemon was down, but its verdict is
-  on disk** → that verdict is used as the outcome. A pass completes the
-  task; a fail goes through the normal retry path. No new verification, no
-  worker re-run.
+  on disk** → the verdict is used: a pass completes the task and a fail goes
+  through the normal retry path, with no new verification. If the project's
+  files changed in between, the verifier can instead run again under a
+  different result file name, and the second verdict decides. The worker is
+  not re-run either way.
 - **The verification or final gate script is still running** (the run record
   shows a live process) → the daemon waits on it and takes its result when
   it ends. The script's timeout keeps being enforced from its recorded start
@@ -549,13 +572,8 @@ What you see: no extra verifier or judge session in the session list, the
 task's `session_id` still points at the original worker, and an undelivered
 run record of the same script does not cause a second run — a run left
 behind by an earlier attempt is retired before a fresh one starts, so its
-verdict is never consumed. The live verifier/judge adoption and the
-script-run pickup are the parts of this story still owed a live restart check
-on the build in use — and the restart matrix that would run them cannot run
-against this tree's build yet: its sandbox config lacks
-`server.allowed_project_roots`, so its states fail at Automaton creation (see
-*Current status* in restart-with-work-running.md). See the *Still to review
-(operator)* notes in [operations.md](../operations.md) and
+verdict is never consumed. The restart matrix (release check 80) covers live verifier
+adoption and the script-run pickup on sandbox daemons. See
 [restart-with-work-running.md](restart-with-work-running.md#verifying-judging-and-verification-scripts).
 
 ### A launch that was held at restart

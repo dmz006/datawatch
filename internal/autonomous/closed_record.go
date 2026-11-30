@@ -269,7 +269,7 @@ func (m *Manager) restoreClosedRecord(id string) bool {
 		}
 	}
 	if p, ok := m.store.GetPRD(id); ok {
-		m.emitPRDStatus(p, old, lastDecision(p, DecisionClosedRecordRestored), nil)
+		m.emitPRDStatus(p, old, m.lastDecisionLocked(p, DecisionClosedRecordRestored), nil)
 	}
 	m.EmitPRDUpdate(id)
 	return true

@@ -59,7 +59,12 @@ func runVerifyRecorded(argv []string, dir, scriptPath string, l *verifyLaunch) (
 		// resources.Watch starts the command in its own process group.
 		rec.PID = -1
 		_ = writeVerifyRecord(runDir, rec)
-		res, err := resources.Watch(ctx, cmd, l.CeilingMB)
+		// The record takes the process id while the run is live, so a
+		// restarted daemon waits on this run and starts no second copy.
+		res, err := resources.WatchStarted(ctx, cmd, l.CeilingMB, func(pid int) {
+			rec.PID = pid
+			_ = writeVerifyRecord(runDir, rec)
+		})
 		if err == resources.ErrNoCeiling {
 			l.Path, l.CeilingMB = VerifyCeilingNone, 0
 			watch = false

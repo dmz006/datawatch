@@ -232,7 +232,9 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 	}
 	// An Automaton held in needs_review by a judge timeout re-runs its
 	// completion review here; nothing is approved.
-	if judgeTimeoutHoldReplayable(prd) {
+	var replay bool
+	m.readLocked(func() { replay = judgeTimeoutHoldReplayable(prd) })
+	if replay {
 		_, err := m.RejudgeCompletionGuardrail(ctx, prdID, "operator", "")
 		return err
 	}
@@ -251,8 +253,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 	// read via the Manager's own mutex (does not address unsynchronized
 	// access to other PRD/Task fields elsewhere).
 	m.mu.Lock()
-	if prd.Status != PRDApproved && prd.Status != PRDActive && prd.Status != PRDRunning {
-		status := prd.Status
+	if status := m.lockedStatus(prd); status != PRDApproved && status != PRDActive && status != PRDRunning {
 		m.mu.Unlock()
 		return fmt.Errorf("prd %q status %q is not runnable; call /approve first (a needs_review Automaton held by a judge timeout can be run to replay its completion review)", prdID, status)
 	}
@@ -270,13 +271,25 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		m.mu.Unlock()
 		return err
 	}
-	isFirstRun := prd.Status == PRDApproved || prd.Status == PRDActive
-	runOld := prd.Status
-	m.store.WithLock(func() { prd.Status = PRDRunning })
+	// A pause, hold or cancel does not take m.mu, so one may have landed
+	// since the check above: running is written only over a status Run
+	// accepts, checked in the same lock, and otherwise nothing starts.
+	var runOld PRDStatus
+	var runnable bool
+	m.store.WithLock(func() {
+		runOld = prd.Status
+		if runnable = runOld == PRDApproved || runOld == PRDActive || runOld == PRDRunning; runnable {
+			prd.Status = PRDRunning
+		}
+	})
 	m.mu.Unlock()
+	if !runnable {
+		return nil
+	}
+	isFirstRun := runOld == PRDApproved || runOld == PRDActive
 	// BL427 — the running event fires only once the "run" Decision
 	// below is saved; an early return (worktree setup) emits nothing.
-	emitRunning := func() { m.emitPRDStatus(prd, runOld, lastDecision(prd, "run"), nil) }
+	emitRunning := func() { m.emitPRDStatus(prd, runOld, m.lastDecisionLocked(prd, "run"), nil) }
 	// BL407 Phase 1 — a PRD with no explicit ProjectDir/ProjectProfile/
 	// ClusterProfile never has to run bare in the daemon's own
 	// checkout: when the operator has configured WorktreeBaseRepo,
@@ -348,7 +361,9 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		}
 	}
 	m.store.WithLock(func() {
-		prd.Decisions = append(prd.Decisions, Decision{At: time.Now(), Kind: "run", Actor: "autonomous"})
+		now := time.Now()
+		prd.PlanRanAt = &now
+		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "run", Actor: "autonomous"})
 	})
 	if err := m.store.SavePRD(prd); err != nil {
 		return err
@@ -436,10 +451,10 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			// A hold that landed while a task ran stops the walk: nothing new
-			// starts, the status stays held and the completion rollup is not
-			// reached. The concurrent path drains the same way.
-			if st, ok := m.prdStatusOf(prdID); ok && st == PRDHeld {
+			// A pause or a hold that landed while a task ran stops the walk:
+			// nothing new starts, the status stays and the completion rollup is
+			// not reached. The concurrent path drains the same way.
+			if m.stoppedByOperator(prdID) {
 				return nil
 			}
 			// An operator review decision (a retry or a cancel) landed while
@@ -723,7 +738,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 
 		launch := func() {
 			for _, tid := range order {
-				if len(inFlight) >= concurrency {
+				if len(inFlight) >= concurrency || m.stoppedByOperator(prdID) {
 					break
 				}
 				if completedIDs[tid] || inFlight[tid] {
@@ -769,7 +784,10 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		// starts.
 		reviewDecisions := func() {
 			latest, _ := m.store.GetPRD(prdID)
-			if latest == nil || latest.Status == PRDPaused || latest.Status == PRDHeld {
+			if latest == nil {
+				return
+			}
+			if status := m.lockedStatus(latest); status == PRDPaused || status == PRDHeld {
 				// A paused or held Automaton launches nothing. The result path drains
 				// the tasks in flight and returns.
 				return
@@ -966,7 +984,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 					// skip autoFailDeps()/launch() so nothing new starts,
 					// and don't touch latest.Status — Pause() already set
 					// it and this loop must not race back to PRDRunning.
-					if latest.Status == PRDPaused || latest.Status == PRDHeld {
+					if status := m.lockedStatus(latest); status == PRDPaused || status == PRDHeld {
 						// A hold that lands while tasks run drains them the
 						// same way: nothing new starts and the status stays.
 						for len(inFlight) > 0 {
@@ -978,12 +996,15 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 					}
 					if lt := lookupTask(latest, r.tid); lt != nil {
 						// executeOne may have stored TaskFailed with nil error return.
-						if lt.Status == TaskFailed {
+						var ltStatus TaskStatus
+						m.readLocked(func() { ltStatus = lt.Status })
+						if ltStatus == TaskFailed {
 							failedIDs[r.tid] = true
 						}
-						if lt.Status == TaskBlocked {
-							old := latest.Status
+						if ltStatus == TaskBlocked {
+							var old PRDStatus
 							m.store.WithLock(func() {
+								old = latest.Status
 								latest.Status = PRDBlocked
 								latest.BlockedReason = blockedReasonFromVerdicts(lt.Verdicts)
 							})
@@ -1003,8 +1024,9 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 					if s := lookupStoryByTaskID(latest, r.tid); s != nil && m.storyDone(s) {
 						m.store.WithLock(func() { s.Status = storyRollupStatus(s) })
 						if s.Status == StoryFailed && !m.resolveContinueOnStoryFailure(latest) && m.nonTerminalRemain(latest) {
-							old := latest.Status
+							var old PRDStatus
 							m.store.WithLock(func() {
+								old = latest.Status
 								latest.Status = PRDBlocked
 							})
 							if m.store.SavePRD(latest) == nil {
@@ -1038,14 +1060,28 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		if !m.storyDone(s) {
 			continue
 		}
+		if m.stoppedByOperator(prd.ID) {
+			return m.store.SavePRD(prd)
+		}
 		if blocked, contentFixVerdict, err := m.runPerStoryGuardrails(ctx, prd, s); err != nil {
 			return err
 		} else if blocked {
-			old := prd.Status
+			// A pause or hold that landed while this story was judged
+			// stands. The verdict is recorded on the story, and the next
+			// run judges the story again.
+			var old PRDStatus
+			var stopped bool
 			m.store.WithLock(func() {
+				old = prd.Status
+				if stopped = old == PRDPaused || old == PRDHeld; stopped {
+					return
+				}
 				prd.Status = judgeHoldOrBlocked(lastBlockVerdict(s.Verdicts))
 				prd.BlockedReason = blockedReasonFromVerdicts(s.Verdicts)
 			})
+			if stopped {
+				return m.store.SavePRD(prd)
+			}
 			if m.store.SavePRD(prd) == nil {
 				m.emitPRDStatus(prd, old, nil, lastBlockVerdict(s.Verdicts))
 				m.EmitPRDUpdate(prd.ID)
@@ -1062,8 +1098,18 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 				return serr
 			}
 			_ = m.store.SavePRD(prd)
+			// Paused while the guardrail judged: the corrective task waits for
+			// Resume. Run would refuse the paused Automaton as not runnable.
+			if m.stoppedByOperator(prd.ID) {
+				return nil
+			}
 			return m.Run(ctx, prd.ID, spawn, verify)
 		}
+	}
+	// A pause or hold that landed during the story guardrails stands: the
+	// roll-up below must not write over it.
+	if m.stoppedByOperator(prd.ID) {
+		return m.store.SavePRD(prd)
 	}
 	// A task held for operator review keeps the Automaton open. Every task that
 	// can run has run by now, so the Automaton blocks until the operator acts,
@@ -1133,7 +1179,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		// status the task/story guardrail "block" outcome already
 		// uses above.
 		if old, ok := m.commitRollupStatus(prd, observed, expectedRev(), PRDBlocked, "project_rules_block", ""); ok {
-			m.emitPRDStatus(prd, old, lastDecision(prd, "project_rules_block"), nil)
+			m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "project_rules_block"), nil)
 		}
 		return nil
 	}
@@ -1212,7 +1258,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 			baseRev, _ = m.store.PRDRev(prd.ID)
 			baseOwn = m.rollupOwnSaves(prd.ID)
 			if old, ok := m.commitRollupStatus(prd, observed, expectedRev(), PRDNeedsReview, "rules_review_fix_failed", blockedReasonFromVerdicts(prd.Verdicts)); ok {
-				m.emitPRDStatus(prd, old, lastDecision(prd, "rules_review_fix_failed"), lastBlockVerdict(prd.Verdicts))
+				m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "rules_review_fix_failed"), lastBlockVerdict(prd.Verdicts))
 			}
 			return nil
 		}
@@ -1240,7 +1286,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 			if err := m.store.SavePRD(prd); err != nil {
 				return err
 			}
-			m.emitPRDStatus(prd, old, lastDecision(prd, "rules_review_fix_awaiting_approval"), lastBlockVerdict(prd.Verdicts))
+			m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "rules_review_fix_awaiting_approval"), lastBlockVerdict(prd.Verdicts))
 			return nil
 		}
 		_ = m.savePRDOwn(prd)
@@ -1292,7 +1338,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		return err
 	} else if blocked {
 		if old, ok := m.commitRollupStatus(prd, observed, expectedRev(), PRDBlocked, uncommittedRollupReason, uncommittedRollupBlockedReason(prd)); ok {
-			m.emitPRDStatus(prd, old, lastDecision(prd, uncommittedHeldDecisionKind), nil)
+			m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, uncommittedHeldDecisionKind), nil)
 		}
 		return nil
 	}
@@ -1570,6 +1616,12 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// A worker kept parked on a question across a restart is waited for as
 		// it is: parked, with no capacity lease, until its decision is typed.
 		keptRunning, keptParked := m.adoptedState(t)
+		// A verdict saved by the daemon before a restart, with checks still
+		// owed: only those checks run.
+		var storedVerdict *VerificationResult
+		if inheritedSession && t.Status == TaskVerifying {
+			storedVerdict = m.owedVerdict(t)
+		}
 		if !readOnly && t.Status != TaskVerifying && !keptParked {
 			adoptedLive = m.adoptLiveWorkerBeforeSpawn(prd, t, attempt, m.resolveTaskProjectDir(prd, t)) != ""
 			if adoptedLive {
@@ -1579,7 +1631,11 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		if adoptedLive {
 			keptRunning, keptParked = m.adoptedState(t)
 		}
-		if (attempt == 0 || adoptedLive) && t.SessionID != "" && (t.Status == TaskVerifying || keptRunning || keptParked) {
+		if storedVerdict != nil {
+			log.Printf("[autonomous] executeOne: task %s finishing the checks after its saved verdict (daemon restart)", t.ID)
+			skipSpawn = true
+			run.SessionID, run.Adopted = t.SessionID, true
+		} else if (attempt == 0 || adoptedLive) && t.SessionID != "" && (t.Status == TaskVerifying || keptRunning || keptParked) {
 			m.mu.Lock()
 			aliveFn, outputFn, waitFn := m.sessionAliveFn, m.sessionOutputFn, m.sessionWaitFn
 			m.mu.Unlock()
@@ -1715,6 +1771,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.store.WithLock(func() {
 				t.StartedAt = &now
 				t.Status = TaskVerifying
+				t.PostVerify, t.Verification = nil, nil // the earlier attempt's
 				t.RetryCount = attempt
 				t.PriorAttemptCount++
 			})
@@ -2028,6 +2085,12 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			if readOnly {
 				roBaseline, roBaselineOK = m.readOnlyTreeStatus(ctx, prd, t)
 			}
+			var roSaved *string
+			if roBaselineOK {
+				status := roBaseline
+				roSaved = &status
+			}
+			m.savePreWork(t, m.resolveTaskProjectDir(prd, t), qgBaselines, roSaved)
 			// BL447: lint against the task's own resolved dir/write scope.
 			// scope_lint decides what a hit does: enforce blocks the task,
 			// warn records it and spawns anyway, off skips the lint.
@@ -2049,8 +2112,10 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// Pre-start verifier check: a task whose verification script is
 			// missing, not executable, shebang-less or outside the project is
 			// blocked (mode on) before any worker starts.
-			if verr := m.gateVerifierPrestart(prd, t, taskDir); verr != nil {
-				return verr
+			if m.gateVerifierPrestart(prd, t, taskDir) != nil {
+				// The gate stored the block. Like the other holds it is not an
+				// execution error, which the walk would record as a failure.
+				return nil
 			}
 			// retryHint is the fix context this spawn carries (a failed
 			// verification, a guardrail's findings, or a prior attempt's
@@ -2078,6 +2143,17 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				ProjectProfile: snapProjectProfile,
 				WriteDirs:      snapWriteDirs,
 			})
+			// Saved before the launch: a daemon killed during it must still
+			// know that a worker may have run (see HadEarlierWorker). The last
+			// attempt's verdict is cleared in the same write: it must never
+			// count for, or against, the worker launched now.
+			m.store.WithLock(func() {
+				t.WorkerLaunches++
+				t.PostVerify, t.Verification = nil, nil
+			})
+			if serr := m.store.SaveTask(t); serr != nil {
+				log.Printf("[autonomous] prd=%s task=%s: save the worker launch: %v", prd.ID, t.ID, serr)
+			}
 			var sr SpawnResult
 			sr, err = spawn(ctx, SpawnRequest{
 				TaskID:               t.ID,
@@ -2161,6 +2237,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				t.SessionID = sr.SessionID
 				t.ComputeNode = placedNode
 				t.VerifierFaultRetries = 0 // a new worker result, not yet verified
+				t.PostVerify, t.Verification = nil, nil
 			})
 			// placement-tags: the session's system tags now say where it runs —
 			// which node, which backend and model, which lane and role, which
@@ -2228,7 +2305,9 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		}
 
 		var vr VerificationResult
-		if verify != nil {
+		if storedVerdict != nil {
+			vr = *storedVerdict
+		} else if verify != nil {
 			var idleHeld bool
 			vr, idleHeld, err = m.verifyRetryingFaults(ctx, prd, t, run, verify)
 			if err == nil {
@@ -2291,7 +2370,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				return fmt.Errorf("verify: %w", err)
 			}
 		} else {
-			vr = VerificationResult{OK: true, Summary: "no verifier configured", VerifiedAt: time.Now()}
+			vr = VerificationResult{OK: true, Summary: noVerifierSummary, VerifiedAt: time.Now()}
 		}
 		// A read-only task must leave the tree as it found it. Checked here, after
 		// verify has waited for the worker to finish: spawn only starts the session,
@@ -2300,6 +2379,11 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// beside this task on the same tree (no lock is held) can also make the
 		// status differ, which fails the task. Operators who flag a task read-only
 		// should not run writers on the same tree at the same time.
+		// A verification a restart picked up compares with the picture saved
+		// before the worker. With a saved verdict this check already passed.
+		if readOnly && !roBaselineOK && skipSpawn && storedVerdict == nil {
+			roBaseline, roBaselineOK = m.savedReadOnlyStatus(t)
+		}
 		if readOnly && roBaselineOK {
 			// Report files a read-only task left under docs/plans/reports/ are
 			// moved (or deleted, on a name clash) into .datawatch/reports/ first,
@@ -2324,11 +2408,13 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// storage write error, is still that incident. A content failure is never
 		// read as one, even when its text quotes such a phrase.
 		infraText := ""
-		if !vr.OK && vr.Category == "infra" && isInfraText(vr.Summary) {
+		if storedVerdict == nil && !vr.OK && vr.Category == "infra" && isInfraText(vr.Summary) {
 			infraText = vr.Summary
 		}
 		textCounted := false
-		if infraText != "" {
+		if storedVerdict != nil {
+			textCounted = m.infraAlreadyCounted(t) // decided before the restart
+		} else if infraText != "" {
 			act, ierr := m.handleInfraFailure(ctx, prd, t, run, errors.New(infraText))
 			switch act {
 			case infraFailureRetry:
@@ -2342,34 +2428,53 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.store.WithLock(func() { clearInfraRetryCount(t) })
 			m.resetNodeUnresponsive(t.ComputeNode)
 		}
-		vrFinal := vr
-		m.store.WithLock(func() { t.Verification = &vrFinal })
+		if storedVerdict == nil {
+			m.saveVerdict(t, vr, textCounted)
+		}
 		// Protected paths: deterministic, once per worker attempt, whatever
 		// the verifier said and in direct and worktree mode alike. A hold
 		// parks the task (the way the uncommitted-work hold does); the block
 		// action leaves it blocked with no question and the walk stops here,
 		// as it does for a file-drift block.
-		if held, perr := m.checkProtectedPaths(ctx, prd, t); perr != nil {
-			return perr
-		} else if held {
-			return nil
-		}
-		if m.protectedPathsBlockedTask(t) {
-			return m.store.SaveTask(t)
+		if !m.postCheckDone(t, postCheckProtectedPaths) {
+			if held, perr := m.checkProtectedPaths(ctx, prd, t); perr != nil {
+				return perr
+			} else if held {
+				return nil
+			}
+			if m.protectedPathsBlockedTask(t) {
+				return m.store.SaveTask(t)
+			}
+			if ctx.Err() != nil {
+				return nil // cut short: it runs again after the restart
+			}
+			m.markPostCheckDone(t, postCheckProtectedPaths)
 		}
 		// File drift: deterministic, once per worker attempt.
 		// Pre-existing findings block under DriftMode "block" (the default)
 		// unless the PRD/profile explicitly opts out; in-run findings
 		// (the worker's own commits) never block. A block halts the walk
 		// the same way a per-task guardrail block does below.
-		if m.checkForeignFileDrift(ctx, prd, t) {
-			return m.store.SaveTask(t)
+		if !m.postCheckDone(t, postCheckFileDrift) {
+			if m.checkForeignFileDrift(ctx, prd, t) {
+				return m.store.SaveTask(t)
+			}
+			if ctx.Err() != nil {
+				return nil
+			}
+			m.markPostCheckDone(t, postCheckFileDrift)
 		}
 		// Undeclared edits: the worker's own edits outside
 		// FilesPlanned ∪ FilesGenerated. Runs after the drift step, so a
 		// drift block fires first and this is not reached that attempt.
-		if m.checkUndeclaredEdits(ctx, prd, t) {
-			return m.store.SaveTask(t)
+		if !m.postCheckDone(t, postCheckUndeclared) {
+			if m.checkUndeclaredEdits(ctx, prd, t) {
+				return m.store.SaveTask(t)
+			}
+			if ctx.Err() != nil {
+				return nil
+			}
+			m.markPostCheckDone(t, postCheckUndeclared)
 		}
 		if vr.OK {
 			// BL367 — quality gate: run tests after verifier passes and
@@ -2377,7 +2482,8 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// BL447: run in the task's resolved dir against a baseline
 			// captured in that same dir (qualityGateBaselines.forDir).
 			qgDir := m.resolveTaskProjectDir(prd, t)
-			if base, ok := qgBaselines.forDir(qgDir); ok {
+			gateRef := m.gateBaselinesFor(t, qgDir, qgCfg, qgBaselines)
+			if base, ok := gateRef.forDir(qgDir); ok && !m.postCheckDone(t, postCheckQualityGate) {
 				// Gate scope: plan (final gate tasks and full scopes run the
 				// configured command with the full baseline; scoped plans run
 				// the scoped command against the restricted baseline, falling
@@ -2385,9 +2491,26 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				// evaluate, and for non-full scopes also run vet, folding new
 				// vet failures in as regressions. The plan is persisted on the
 				// result for later tracing (QualityGateResult.ScopePlan).
-				cmp := m.runScopedQualityGate(prd, t, qgDir, qgCfg, qgBaselines, base)
-				storedGate := cmp
-				m.store.WithLock(func() { t.QualityGateResult = &storedGate })
+				// A run that finished before a restart is not repeated: only
+				// what follows from its result is applied again.
+				var cmp pipeline.QualityGateResult
+				reused := false
+				if m.postCheckDone(t, postCheckGateRan) {
+					m.store.WithLock(func() {
+						if t.QualityGateResult != nil {
+							cmp, reused = *t.QualityGateResult, true
+						}
+					})
+				}
+				if !reused {
+					cmp = m.runScopedQualityGate(prd, t, qgDir, qgCfg, gateRef, base)
+					if ctx.Err() != nil {
+						return nil // cut short: it runs again after the restart
+					}
+					storedGate := cmp
+					m.store.WithLock(func() { t.QualityGateResult = &storedGate })
+					m.markPostCheckDone(t, postCheckGateRan)
+				}
 				log.Printf("[autonomous] %s/%s quality-gate: %s", prd.ID, t.ID, cmp.Summary)
 				metrics.QualityGateRunsTotal.Inc()
 				// The verifier PASSED, so whatever the gate reports
@@ -2454,6 +2577,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 						// Fold regression summary into retry hint so the next attempt
 						// knows what broke.
 						hint = "quality gate regression: " + cmp.Summary
+						m.rejectAttempt(t, hint)
 						m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Verification: vr, EndReason: attemptEndVerifierFailed})
 						if cp := m.relocateCheckpoint(prd, t); cp != "" {
 							hint += "\n\nCheckpoint from the previous attempt (context only):\n" + cp
@@ -2464,6 +2588,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				default:
 					metrics.QualityGatePassTotal.Inc()
 				}
+				m.markPostCheckDone(t, postCheckQualityGate)
 			}
 			// A task whose work is not committed is not complete. The check
 			// commits the task's own leftover files and holds the task (the
@@ -2471,10 +2596,16 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// auto_fix_retries budget) when files stay uncommitted. It runs
 			// before the post-verify SHA is captured so a rescue commit is
 			// the commit that gets pinned.
-			if held, herr := m.checkUncommittedWork(ctx, prd, t); herr != nil {
-				return herr
-			} else if held {
-				return nil
+			if !m.postCheckDone(t, postCheckUncommitted) {
+				if held, herr := m.checkUncommittedWork(ctx, prd, t); herr != nil {
+					return herr
+				} else if held {
+					return nil
+				}
+				if ctx.Err() != nil {
+					return nil
+				}
+				m.markPostCheckDone(t, postCheckUncommitted)
 			}
 			done := time.Now()
 			m.store.WithLock(func() {
@@ -2492,7 +2623,6 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.store.WithLock(func() {
 				t.PostVerifySHA = postSHA
 				preDoneStatus = t.Status
-				t.Status = TaskCompleted
 			})
 			// Sweep any leftover CHECKPOINT.md out of the shared
 			// project_dir now that the task is done — nothing will ever
@@ -2500,12 +2630,15 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			m.relocateCheckpoint(prd, t)
 			// BL191 Q6 (v5.10.0) — fire per-task guardrails before
 			// declaring the task done. A `block` verdict marks the task
-			// blocked + halts the PRD walk via the executor return.
+			// blocked + halts the PRD walk via the executor return. The task
+			// stays verifying until they have finished, so no save in between
+			// stores it as completed.
 			if blocked, contentHint, err := m.runPerTaskGuardrails(ctx, prd, t); err != nil {
 				return err
 			} else if blocked {
 				m.store.WithLock(func() {
 					t.Status = TaskBlocked
+					t.PostVerify = nil
 				})
 				if err := m.store.SaveTask(t); err != nil {
 					return err
@@ -2520,6 +2653,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				// quality-gate regression already does above.
 				lastFailureCategory = "" // BL410 Phase 3 — content
 				hint = contentHint
+				m.rejectAttempt(t, hint)
 				m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Verification: vr, EndReason: attemptEndVerifierFailed})
 				m.store.WithLock(func() {
 					t.Error = hint
@@ -2527,6 +2661,14 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				_ = m.store.SaveTask(t)
 				continue
 			}
+			if ctx.Err() != nil {
+				return nil // a stop cut a guardrail short: nothing is complete
+			}
+			// Every required check has finished.
+			m.store.WithLock(func() {
+				t.Status = TaskCompleted
+				t.PostVerify, t.PreWork = nil, nil
+			})
 			// Build and save the task's change record (never fails the task).
 			m.recordTaskChange(prd, t)
 			// BL386 Phase 2 — harvest session-local memories after task completes.
@@ -2638,6 +2780,18 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		if esc.Enabled {
 			if reason, noRetry := m.noRetryFailHold(prd, t, vr); noRetry {
 				return m.holdForNoRetry(ctx, prd, t, run, lastFailureCategory, vr.Summary, reason)
+			}
+		}
+		if attempt+1 < budget {
+			booked := vr.Summary
+			if len(vr.Issues) > 0 {
+				booked += "\nIssues:\n- " + joinLines(vr.Issues)
+			}
+			m.rejectAttempt(t, booked)
+			if textCounted {
+				if serr := m.store.SaveTask(t); serr != nil {
+					log.Printf("[autonomous] prd=%s task=%s: save rejected attempt: %v", prd.ID, t.ID, serr)
+				}
 			}
 		}
 		if !textCounted {
@@ -3026,6 +3180,21 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		return err
 	}
 
+	// A rerun reuses the child this task already opened: a completed child
+	// completes the task, and a child the operator still owns keeps it
+	// waiting. A child that was never planned or has ended without
+	// completing is replaced below.
+	if child, status := m.openedChild(parent, t); child != nil {
+		switch {
+		case status == PRDCompleted:
+			return m.completeFromChild(parent, t, child, emitSaved)
+		case (!m.cfg.AutoApproveChildren || status == PRDRunning || status == PRDPaused || status == PRDHeld) &&
+			status != PRDDraft && status != PRDFailed &&
+			status != PRDCancelled && status != PRDRejected && status != PRDArchived:
+			return m.waitForChild(t, child.ID, status, emitSaved)
+		}
+	}
+
 	now := time.Now()
 	m.store.WithLock(func() { t.StartedAt = &now })
 	old = t.Status
@@ -3124,15 +3293,9 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		}
 	} else {
 		// Operator-gated child: leave the child in needs_review and mark
-		// the parent task blocked. The operator approves the child via
-		// the usual /approve endpoint; the parent's loop tick re-checks
-		// child status and unblocks when the child reaches PRDCompleted.
-		old = t.Status
-		m.store.WithLock(func() {
-			t.Status = TaskBlocked
-			t.Error = fmt.Sprintf("waiting for operator approval on child PRD %s", child.ID)
-		})
-		return emitSaved(old)
+		// the parent task blocked. The operator approves and runs the
+		// child; its completion reopens the parent (releaseWaitingParent).
+		return m.waitForChild(t, child.ID, PRDNeedsReview, emitSaved)
 	}
 	runChild := func() error { return m.Run(ctx, child.ID, spawn, verify) }
 	if err := m.runEngineOpened(child.ID, waitChild, runChild); err != nil {
@@ -3149,6 +3312,13 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 
 	// Roll up child outcome onto the parent task.
 	updated, _ := m.store.GetPRD(child.ID)
+	// A paused child has not ended: the parent waits, and the child's
+	// completion after Resume reopens it.
+	var childPaused bool
+	m.store.WithLock(func() { childPaused = updated != nil && updated.Status == PRDPaused })
+	if childPaused {
+		return m.waitForChild(t, child.ID, PRDPaused, emitSaved)
+	}
 	done := time.Now()
 	m.store.WithLock(func() { t.CompletedAt = &done })
 	if updated == nil || updated.Status != PRDCompleted {
@@ -3159,20 +3329,145 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		})
 		return emitSaved(old)
 	}
-	old = t.Status
+	return m.completeFromChild(parent, t, updated, emitSaved)
+}
+
+// completeFromChild completes t from its completed child Automaton.
+func (m *Manager) completeFromChild(parent *PRD, t *Task, child *PRD, emitSaved func(TaskStatus) error) error {
+	now := time.Now()
+	var old TaskStatus
 	m.store.WithLock(func() {
+		old = t.Status
 		t.Status = TaskCompleted
+		t.Error = ""
+		t.CompletedAt = &now
+		t.Verification = &VerificationResult{
+			OK:         true,
+			Summary:    fmt.Sprintf("child PRD %s completed (%d stories)", child.ID, len(child.Story)),
+			VerifiedAt: now,
+		}
 	})
-	childVerification := &VerificationResult{
-		OK:         true,
-		Summary:    fmt.Sprintf("child PRD %s completed (%d stories)", child.ID, len(updated.Story)),
-		VerifiedAt: time.Now(),
-	}
-	m.store.WithLock(func() { t.Verification = childVerification })
 	// The parent completes by roll-up of the child: dependents that failed
 	// behind it release in the same step, for every failure class.
 	m.recoverDependencyDependents(parent)
 	return emitSaved(old)
+}
+
+// waitForChild parks t until its child Automaton, now in childStatus,
+// completes.
+func (m *Manager) waitForChild(t *Task, childID string, childStatus PRDStatus, emitSaved func(TaskStatus) error) error {
+	why := fmt.Sprintf("waiting for child PRD %s (%s) to complete", childID, childStatus)
+	if childStatus == PRDNeedsReview {
+		why = fmt.Sprintf("waiting for operator approval on child PRD %s", childID)
+	}
+	var old TaskStatus
+	m.store.WithLock(func() {
+		old = t.Status
+		t.Status = TaskBlocked
+		t.Error = why
+	})
+	return emitSaved(old)
+}
+
+// openedChild returns the child Automaton t opened earlier, with its status,
+// or nil when there is none.
+func (m *Manager) openedChild(parent *PRD, t *Task) (*PRD, PRDStatus) {
+	var id string
+	m.store.WithLock(func() { id = t.ChildPRDID })
+	if id == "" {
+		return nil, ""
+	}
+	child, ok := m.store.GetPRD(id)
+	if !ok {
+		return nil, ""
+	}
+	var status PRDStatus
+	var mine bool
+	m.store.WithLock(func() {
+		status = child.Status
+		mine = child.ParentPRDID == parent.ID && child.ParentTaskID == t.ID
+	})
+	if !mine {
+		return nil, ""
+	}
+	return child, status
+}
+
+// waitsOnChild reports whether t is parked until its child Automaton completes.
+func waitsOnChild(t *Task) bool {
+	return t.SpawnPRD && t.ChildPRDID != "" && t.Status == TaskBlocked
+}
+
+// releaseWaitingParent puts the parent task waiting on the completed child
+// childID back to pending and its Automaton back to running, so the walk
+// completes it from the child. It returns the parent's ID, or "" when nothing
+// was released. A held, closed or paused-project parent, and one another task
+// has blocked, is left as it is: a later reset and run reuses the child.
+func (m *Manager) releaseWaitingParent(childID string) string {
+	child, ok := m.store.GetPRD(childID)
+	if !ok {
+		return ""
+	}
+	var parentID, taskID string
+	var done bool
+	m.store.WithLock(func() {
+		parentID, taskID, done = child.ParentPRDID, child.ParentTaskID, child.Status == PRDCompleted
+	})
+	if !done || parentID == "" {
+		return ""
+	}
+	parent, ok := m.store.GetPRD(parentID)
+	if !ok {
+		return ""
+	}
+	for _, refuse := range []func(*PRD) error{m.refuseHeld, m.refuseClosedWork, m.refusePaused} {
+		if err := refuse(parent); err != nil {
+			log.Printf("[autonomous] child %s completed; parent %s not relaunched: %v", childID, parentID, err)
+			return ""
+		}
+	}
+	var task *Task
+	var old PRDStatus
+	m.store.WithLock(func() {
+		old = parent.Status
+		if old != PRDRunning && (old != PRDBlocked || isBootParked(parent)) {
+			return
+		}
+		var waiting *Task
+		for si := range parent.Story {
+			for ti := range parent.Story[si].Tasks {
+				t := &parent.Story[si].Tasks[ti]
+				switch {
+				case t.ID == taskID && t.ChildPRDID == childID && waitsOnChild(t):
+					waiting = t
+				case old == PRDBlocked && t.Status == TaskBlocked && !waitsOnChild(t):
+					return // another block stands
+				}
+			}
+		}
+		if waiting == nil {
+			return
+		}
+		task = waiting
+		task.Status = TaskPending
+		task.Error = ""
+		parent.Status = PRDRunning
+		parent.BlockedReason = ""
+		parent.Decisions = append(parent.Decisions, Decision{
+			At: time.Now(), Kind: "child_completed", Actor: "autonomous",
+			Note: fmt.Sprintf("child PRD %s completed; task %s runs again to take its result", childID, taskID),
+		})
+	})
+	if task == nil {
+		return ""
+	}
+	if err := m.store.SavePRD(parent); err != nil {
+		log.Printf("[autonomous] child %s completed; save parent %s: %v", childID, parentID, err)
+		return ""
+	}
+	m.emitTaskStatus(parent, task, TaskBlocked, nil, nil)
+	m.emitPRDStatus(parent, old, m.lastDecisionLocked(parent, "child_completed"), nil)
+	return parentID
 }
 
 func statusOrUnknown(p *PRD) PRDStatus {
@@ -3232,8 +3527,23 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		inv.GuardrailBackend, inv.GuardrailModel = gb, gm
 		inv.GuardrailPinned = pinned
 	}
-	inv.scriptLaunch = m.planVerifyLaunch(prd, t)
-	scriptPassed := prepareScriptEvidence(&inv, t.VerificationScript, inv.ProjectDir) // BL447
+	// Verdicts this attempt already has (a restart cut the checks short)
+	// stand; only the guardrails without one run.
+	recorded := m.recordedVerdicts(t)
+	if v, ok := recorded[lintGateName]; ok && v.Outcome == "block" {
+		return true, "", nil
+	}
+	owed := false
+	for _, g := range guardrails {
+		if _, ok := recorded[g]; !ok {
+			owed = true
+		}
+	}
+	scriptPassed := false
+	if owed {
+		inv.scriptLaunch = m.planVerifyLaunch(prd, t)
+		scriptPassed = prepareScriptEvidence(&inv, t.VerificationScript, inv.ProjectDir) // BL447
+	}
 	if inv.ScriptRan {
 		m.recordVerifyCeiling(t, inv.scriptLaunch)
 		m.noteTaskCommand(t.ID, t.VerificationScript, inv.ScriptExitCode, inv.ScriptOutput)
@@ -3247,16 +3557,15 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		}
 		if msg != "" {
 			v := lintGateBlockVerdict(msg)
-			if err := m.recordGuardrailVerdict(prd, t.ID, v); err != nil {
-				return false, "", err
-			}
-			m.store.WithLock(func() {
+			if err := m.recordGuardrailVerdict(prd, t.ID, v, func() {
 				t.Verdicts = append(t.Verdicts, v)
 				t.FailureReason = &FailureReason{
 					Category: "content", Detail: msg,
 					Source: "lint-gate", Retryable: false, OccurredAt: time.Now(),
 				}
-			})
+			}); err != nil {
+				return false, "", err
+			}
 			return true, "", nil
 		}
 	}
@@ -3264,7 +3573,10 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		inv.Guardrail = g
 		var v GuardrailVerdict
 		var verr error
-		if entry, ok := m.lookupGuardrailEntry(g); ok && entry.Type == "scan" {
+		prior, judged := recorded[g]
+		if judged {
+			v = prior
+		} else if entry, ok := m.lookupGuardrailEntry(g); ok && entry.Type == "scan" {
 			v, verr = m.invokeScanGuardrail(entry, inv)
 		} else if scriptPassed {
 			v = scriptPassVerdict(t.VerificationScript) // BL416 P3: no LLM call on a clean deterministic pass
@@ -3290,23 +3602,35 @@ func (m *Manager) runPerTaskGuardrails(ctx context.Context, prd *PRD, t *Task) (
 		if verr != nil {
 			return false, "", fmt.Errorf("guardrail %s on task %s: %w", g, t.ID, verr)
 		}
-		if v.VerdictAt.IsZero() {
-			v.VerdictAt = time.Now()
+		if !judged {
+			if ctx.Err() != nil && v.Outcome == "block" && v.Category == infraRetryFailureCategory {
+				// The stop ended the judge: no judgment was made, so none is
+				// recorded and the guardrail runs again.
+				return false, "", ctx.Err()
+			}
+			if v.VerdictAt.IsZero() {
+				v.VerdictAt = time.Now()
+			}
+			v.Guardrail = g
+			// One save holds the decision and the task's verdict.
+			if err := m.recordGuardrailVerdict(prd, t.ID, v, func() { t.Verdicts = append(t.Verdicts, v) }); err != nil {
+				return false, "", err
+			}
 		}
-		v.Guardrail = g
-		if err := m.recordGuardrailVerdict(prd, t.ID, v); err != nil {
-			return false, "", err
-		}
-		m.store.WithLock(func() { t.Verdicts = append(t.Verdicts, v) })
 		if v.Outcome == "block" {
+			if given, ok := m.autoFixGiven(t, g); ok {
+				contentHint = given // the budget was taken before the restart
+				continue
+			}
 			// BL410 Phase 2 — a content-category block (a real judgment,
 			// not an exhausted infra retry) gets one auto-fix attempt
 			// when enabled and budget remains: retry the SAME task with
 			// the guardrail's own findings as a hint, exactly the
 			// mechanism a failed verification already uses.
 			if v.Category == "" && m.resolveContentAutoFixEnabled(prd) && m.retryBudgetRemaining(prd, "content") {
-				_ = m.consumeRetryBudget(prd, "content")
 				contentHint = contentFixHint(v)
+				m.noteAutoFix(t, g, contentHint)
+				_ = m.consumeRetryBudget(prd, "content")
 				m.recordAutoRetryDecision(prd, t.ID, "content", prd.RetryCountsByCategory["content"], false)
 				continue
 			}
@@ -3487,6 +3811,12 @@ func scriptPassVerdict(script string) GuardrailVerdict {
 		Severity: "info",
 		Summary:  fmt.Sprintf("verification script %s passed (exit 0)", script),
 	}
+}
+
+// stoppedByOperator reports whether the Automaton is paused or held now.
+func (m *Manager) stoppedByOperator(prdID string) bool {
+	st, ok := m.prdStatusOf(prdID)
+	return ok && (st == PRDPaused || st == PRDHeld)
 }
 
 // isTaskTerminal returns true for states from which a task will not

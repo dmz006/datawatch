@@ -5,6 +5,225 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+
+## v9.187.60 — Usage estimates reset with your week
+
+### Changed
+- The burn guard ladder and the auto lane cap now act only on the week average: the points used since the configured reset divided by the time since it, treated as at least 3 hours. They no longer act on a recent burst, either to restrict or to release. For example, 0.37 points 5 minutes after a reset takes no step. A heavy recent burn late in a week whose average still fits takes no step either. Limits on points actually used (the pace policy) still apply at once. The ladder measures that average to now with its token data. While the burn guard is on and its last tick belongs to the current week, the auto lane cap takes the ladder's points used and week average; otherwise it reads the usage advice's. The cap picks lanes for the usage policy, which is not the ladder's over-target test, so the two can still differ (see the burn guard how-to).
+- Estimates still show at once with what they are based on. The web app, CLI and chat reply now also show the week-average figure and say it is the one that can restrict jobs. The burn guard's JSON carries it as `job_limit`, its last decision reports it, and the advice carries `job_limit` and `advice.job_limit_lanes`.
+- The projection gap check now compares two week averages. With the shipped 25 point limit, an old reading can hold the ladder back until a newer one is entered.
+- The burn guard's JSON now leaves out values that are not known instead of writing 0, and its projected, over-by and rate Prometheus gauges read `NaN`. The usage advice and dashboard numbers are unchanged and still need `burn_unknown` or `needs` to be read first.
+
+### Fixed
+- Burn rates and projections no longer count usage from before the last weekly reset. Until the 3 hour rate window has passed, the rate is the usage since the reset over the time passed (divided by at least one minute). The burn guard, the usage advice and metered entries all follow the configured reset, also when it falls in the middle of an hour. A pair of readings with a reset between them no longer gives a rate or calibrates the estimate.
+- A 0% reading no longer shows a burn and a projection of 0 while the tokens since the reset show usage. Every burn now says in one line what it is based on and since which reset, and a burn that nothing measures reads "unknown". A metered entry with no spend reading since the reset also shows what its tokens say; the burn guard still waits for a spend reading.
+
+## v9.187.59 — Approve restarts a finished run; local checks like CI
+
+### Added
+- `make validate-task` and `make validate-feature` check one change on your machine with the rules CI uses (format, lint, security, secret and dependency checks, plus one CodeQL scan for a finished feature) and fail only on problems the change adds.
+
+### Fixed
+- The approve command (web, REST, CLI, chat, MCP) on an Automaton whose current plan had already run now starts it again. Work that never ran, including a new or reset plan, still waits for Run. It is not started when it is paused, when work still waits for a story or task approval or a review, when its Automation is not active or has not started it, or when Run would refuse it (a held Automaton cannot be approved at all). Approving an Automation member no longer blocks the Automation. The reason is recorded on the Automaton, logged and raised as an alert when such a restart is refused, and when any approval of the member an Automation is currently on starts nothing, also for a plan that has not run or an approval made by a held-question answer. Nothing retries that approval: run the Automaton. There are two exceptions. The notice says the Automation starts a member it has not started yet only when it still can: while it is active or paused, or blocked by a budget stop or on the pending item that member was (a paused or blocked one starts it once resumed; a budget stop refuses the resume while still over budget). In every other case where the member's Automation is blocked, the notice says it is blocked and will not start it. A run that stops with an error and goes back to approved is recorded and alerted too. Answering a revision question with resume approves only, and its answer now says so; for a standalone Automaton that answer text is the only notice.
+- The weekly dependency update status now shows the daemon's last run and its reported outcome (it was always empty), and a scheduled run that cannot start (the last run's Automaton is not finished, or a new one cannot be created) now raises one alert for each scheduled time.
+
+## v9.187.58 — Freeze and data race fixes; safer encrypted logs
+
+### Fixed
+- The encrypted log writer (used for the encrypted daemon log and session output) no longer empties an existing file when it cannot read it, for example after a disk read error or a permission error. It now returns the error and leaves the file as it is.
+- Fixed two cases where datawatch could freeze when it recorded that a finished task's branch could not be merged: while a status request ran at the same moment, or every time for an Automaton that uses a named retry profile.
+- Fixed several cases where two parts of datawatch used the same Automaton, capacity or session record at once, which could give a wrong reading or crash the daemon.
+
+### Security
+- The aider agent image no longer ships the unused pip that came with its Python, which carried an old copy of setuptools code (CVE-2025-47273) and failed the daily image security check.
+
+## v9.187.57 — Priority, session start errors, release test
+
+### Fixed
+- Changing an Automaton's priority or kind now also moves its planning and worker work that is already waiting for a slot. Checker and review waits keep their own priority.
+- The release test can now start its sessions when it runs from a deep folder (its private tmux socket path was too long), and a shell session that fails to start is reported as a failure with the reason instead of a skip. Run from inside tmux, it no longer uses that tmux server, and pressing Ctrl-C while it cleans up no longer leaves a test server and folders behind.
+- When a session cannot start, the error now includes the terminal program's own message instead of only an exit code.
+
+## v9.187.56 — Pause and block fixes; messages reach Claude
+
+### Fixed
+- Pausing a running Automaton now stops it when tasks run one at a time, and Resume during the wind-down no longer leaves it running with nothing working on it.
+- A task the pre-start verifier check blocks now stays blocked and blocks its Automaton, instead of showing as failed while later work carried on.
+- With child approval required, a completed child Automaton now lets its waiting parent finish, and rerunning the parent task reuses the child.
+- Re-judge now refuses a block the completion review did not make, and a passing re-judge of a blocked or held Automaton still runs the later completion checks.
+- A pause or hold that lands as a run starts, between task launches or during a story review is now kept, and so is a cancel that lands as a run starts.
+- With several child Automata paused, resuming one no longer opens a second child for the others.
+- Re-judge also refuses a story review's block, no longer writes over a hold, cancel or new block that lands while it runs, and records a pass once.
+- Messages sent to a Claude Code session through the datawatch channel could stay buffered inside the channel bridge and never reach Claude, while the send reported success. The bridge now answers the connection handshake that Claude Code uses, so a session's own bridge delivers them, and a copy of another session's bridge no longer announces itself for that session. The bridge's internal send answer now says "sent" or "buffered". That answer is the bridge's own only: datawatch's reply to the caller is unchanged, and "sent" means the message was handed to the bridge's connection, not that Claude received it. Tested with the bridge binary and a test client; not yet checked live with Claude Code.
+- The "revisions requested" and "task queued" notices no longer say that datawatch will plan the work again or queue it by itself.
+- Updates from a connected datawatch computer saying work is held, needs review or waits for a decision are now accepted instead of refused.
+
+### Changed
+- In an Automation, a task blocked by the pre-start verifier check now follows the on-blocked path, not the on-failed path.
+
+## v9.187.55 — Messages reach Claude sessions; titles save in one step
+
+### Fixed
+- A forced stop while an edited title was being saved could leave it unmarked, so planning could later replace it. The title and who wrote it are now saved together.
+- Claude Code sessions were started with `--channels` as well as `--dangerously-load-development-channels`, and a message datawatch sent through its channel was accepted but never shown. They are now started with the development flag alone. With that line a test message server delivered (Claude Code 2.1.332); delivery through datawatch itself is not yet confirmed.
+
+## v9.187.54 — Restart safety: planning and checks carry on after a restart
+
+- A restart during Claude or pi planning carries on a finished planner round instead of planning again (except that a round 9.187.42 had already read is planned again, and a recovered plan that cannot be parsed returns to draft); plan checks may start another round.
+- A plan is saved only by the current planning run while the Automaton is still in planning. After a cancel, reject, reset, delete or a second plan run, nothing from the earlier run is saved, and a restarted round waiting for a pause ends without planning.
+- With plan review on, a plan cannot be approved while its review is unfinished; a restart resumes the review. As before, an unavailable reviewer does not block approval.
+- On SIGTERM/SIGINT, a launch refused by the stop is not booked as a planning failure and does not save a plan the checks refused.
+- Restarts no longer use up the automatic planning limit. Repeated restarts can keep starting planners; no limit reliably stops this.
+- A re-attached planner gets the full planning timeout, counted from each restart.
+- A restart no longer starts a second copy of a memory-watched verification script.
+- Known, also before: cancel does not stop a running planner; it runs until it ends.
+- Known, also before (from code reading): a planner session's output file is named after the exact request, so a later run that sends the identical request (unchanged spec, same project folder), after cancel and reset or as a second plan run, can still save the answer an earlier planner wrote. Check such a plan after the old planner ends, or end the old planner session before planning again.
+- A restart no longer skips the checks that follow a verifier's verdict (protected paths, file drift, undeclared edits, quality gate, uncommitted work, per-task guardrails). The verdict is saved at once and a task is stored as completed only after the last check. After a restart only the unfinished checks run, without running the worker or the AI verifier again; a finished guardrail and its block are kept.
+- A verdict saved for one attempt is cleared before the next worker is launched: after a restart it can no longer complete the next attempt, or end a live retry worker.
+- The read-only check and the quality gate now compare with a picture saved before the worker started. Before, a restart skipped the first and let the second take a new baseline that already held the task's work.
+- Tasks already in flight when this version is installed have nothing saved before their worker: on the first restart onto this version the old behaviour applies to them, and a worker launch cut off by the older daemon is not on record. Install when no task is running or verifying. Also wait for guardrail judges to finish: 9.187.48 shows a task completed while its per-task guardrails still run, and installing then leaves it completed with no guardrail verdict. A reboot, which loses the sessions, runs the cut-off worker or checker again.
+- Release check 80 now restarts with the shipped service setting, KillMode=process, and has a new case: a pi-prompt worker that finishes while datawatch is down.
+- A restart takes over an AI verifier or guardrail judge session only if its agent started. Before, after a hard kill while one was starting, the daemon waited on a session with no agent in it until the checker time limit. A checker or guardrail judge that already finished and exited is not taken over either, and the log then says its agent never started although it ran; where it left a verdict file under the same name, that verdict is used without starting its agent again.
+- A task with a stated reason for having no verification script no longer passes without the AI checker after its worker was replaced (restart or crash, lost session, retry). Before, the replacement found the earlier worker's files already there, changed nothing and completed the task unchecked. The checker is told to read the project; a checker that cannot read files may reject such a task, which then follows the normal retry or review path.
+- Unchanged: such a task still passes without the AI checker when its first and only worker changed nothing.
+- Approving a protected-paths hold now clears that hold only. Before, it stored the task completed without file drift, undeclared edits, the quality gate, uncommitted work or the per-task guardrails, even when the AI checker had rejected the result. The task is now verifying again while the unfinished checks run on the saved verdict, without running the worker or the AI checker again for them, and any of them can hold, block or fail it; a rejected result then takes the normal retry or review path.
+- Committing from an uncommitted-work hold now runs the per-task guardrails before the task completes (before, they were skipped). With no per-task guardrails it completes at once, as before.
+- A hold raised before this version was installed gets the same checks on approval, but has no saved before-work picture, so a quality gate run then compares with a tree that already holds the task's work (from code reading).
+- A worker that finished while datawatch was down is no longer run again. Both start-up passes read its completion line before deciding that its agent never started, and send the task to its checks; the line never completes a task by itself. The typed launch command and the instruction template do not count; where only the shell is left and the agent never started, Claude Code's own exit line does not count either. pi-prompt was the case seen: its command leaves the shell open.
+- A finished one-shot session is no longer put back to waiting for input by the shell prompt left in its pane. Without this, a pi-prompt task that finished during a restart stayed verifying and no checker started (seen on a sandbox daemon).
+- A session record lost in a hard kill and rebuilt from the session folder keeps its log file and folder, so its output is piped there again and can be read. Before, the output was piped to nothing and a later restart could run a finished worker again. Missing paths are filled only for a session's own folder in datawatch's session storage (`<data_dir>/sessions/<full session id>`) that is a real folder, not itself a link, and the log file only when its `output.log` is a regular file. `session import` follows the same rule: a folder from anywhere else is added with only the paths its `session.json` states, so one that states none gets no log file or folder. Copying an outside folder into storage is not part of this release (deferred to 11.0).
+- The two start-up recovery passes now act one at a time, and the older one leaves alone an Automaton the resume pass has taken. Before, when a worker had not finished, it could write `pending` over the replacement attempt that had just started (seen on a sandbox daemon), and by its code could also end the new session.
+- A restart during verification now uses the verdict an AI verifier left: datawatch leaves its own `.verify-output-*.json` out of the checker's new-file list, so the project no longer has to ignore it. If the project's files change in between, the result file name can still differ and a second verifier's verdict decides (from code reading).
+- Known gaps (partly from code reading): without KillMode=process a restart can run a gate or verification script again; a restart can repeat or lose other follow-up work; a picked-up script has no memory ceiling; pipelines are not resumed; council, eval and algorithm runs are lost.
+- After a restart a quality gate's test command can run again, including a new run baseline; the interrupted task is still judged against the one saved before its worker.
+- Also lost on restart: running council and eval runs, algorithm state, the global cooldown, push registrations and a supervisor-loop run in flight. Pipelines are saved and listed as interrupted only with the delivery check on. (From reading the code.)
+- `session import` reads session.json from the folder the caller names; the linked-folder rule limits only which output paths are filled.
+
+## v9.187.53 — Ollama chat only, clearer offline and disabled screens
+
+- Ollama sessions are chat only. The unused terminal and log views and the `ollama.output_mode` setting are removed, and Ollama model entries set to terminal or log are refused.
+
+### Fixed
+- Switching Automata sub-tabs while offline or disconnected showed the stored list as if current, so an empty one read "No automata" with no failure. The list is now requested again and the failure shows with Retry.
+- With operator questions off (the default), the Automation Inbox showed "Failed to load held questions" with Retry. The held-questions card now says operator questions are disabled; other errors keep Retry.
+- A title typed when creating or editing an Automaton was lost or could be replaced by planning. It is now saved, and planning keeps it. A title that is not text is now refused.
+
+### Known limitations
+- With a server token set, observer peers cannot push stats, and the command line's retry-profile and guardrail commands are answered as unauthorized (some still exit as success).
+
+## v9.187.52 — Security: chat messages are never typed into a shell
+
+- Chat messages sent to ollama and openwebui sessions are never typed into the session's terminal as input. When there is no way to reach the model, the message is refused with the reason and nothing is typed. This covers sends from the web, the command line, chat commands, MCP (including a separate `datawatch mcp` process), schedules and saved commands. A refused message no longer reaches a program you started in the terminal. With a working model conversation, a quoted copy of each message is still typed there.
+- After a restart, ollama and openwebui conversations that use the default server address are restored again.
+- The command line reports a refused send as an error, and the web alert quick send shows a refusal as an error.
+
+## v9.187.51 — Security: typed chat text stays text; channel component updates; smoke and phone fixes
+
+- Chat text with apostrophes or other punctuation now displays correctly in openwebui and ollama sessions, long replies are shown in full across several lines, and tasks with tabs reach shell scripts unchanged. Control characters are no longer typed into launch lines; project folder paths containing them are not accepted.
+- Channel server components are updated to their fixed versions. A new install now requires the fixed channel SDK; existing installs keep the components they already have.
+- A task cancelled just as it began a capacity wait could go back to waiting; the cancel now stands.
+- Phones: the top bar now fits while datawatch is paused (the tags button and connection dot were off the screen).
+- Phones: the count badges in a session's header are no longer cut off, the two counted buttons are smaller so the whole row fits, and action buttons keep their icons only after live updates.
+- The web speed checks no longer depend on code the page's security policy blocks.
+
+## v9.187.50 — Session log paths are passed to tmux literally
+
+### Security
+- A session's log path is now passed to tmux literally, so a path with special characters can no longer be misread.
+
+## v9.187.49 — Fixes: secret scan, Archive button, usage back-off card, long Claude tasks and pi startup
+
+### Fixed
+- The secret scan now counts a commit's parents the same way git does.
+- The Archive button on one Automaton works: it was answered "method not allowed".
+- The usage back-off card now calls the address the server has.
+- A typed Claude task taller than the terminal (40 rows by default) was reported as never delivered: it was typed again, then the session was ended. Its first line scrolls off at once and Claude keeps no terminal history. datawatch now also accepts the end of the task on screen as proof it arrived. The check still looks at only one end of the task, so it cannot tell that the rest arrived; that end can now be the last one.
+- An interactive pi session now starts when the session name has spaces or other characters pi rejects, and a failed pi run is no longer reported as complete.
+
+## v9.187.48 — Dashboard and Automata pages stay visible with automatic work off
+
+### Fixed
+- Turning automatic Automata work off (`autonomous.enabled: false`) no longer hides the web app's pages. The Automata and Dashboard buttons, the Automation tab, remembered views and Automation links now work as when it is on, so stored work can be read. They stay hidden only when the app cannot read the setting. Opening these pages starts no work. What their buttons do is unchanged, and now easier to reach: with automatic work off, Run, Resume, task Retry and activating an Automation can still start agent sessions, and Plan still calls the planning model. A restart also still carries on recently active Automata that were left running. To hold agent work, use Pause automation work: Run is then refused and tasks wait until you remove the pause, while Plan still works.
+- Work finished by hand now reads done. A record with a shipped record, or one cancelled, rejected or archived with outcome delivered, counts as done in progress, shows completed on the timeline, is found by the list's Completed filter and gets the Completed chip in the web app. Its unfinished tasks are no longer counted as work left. Held records never read done: before, a held record with a shipped record was listed as completed. A record you forced to run again past its shipped record does not read done until it ends. The web app's Completed filter now also keeps cancelled records that shipped; before, it dropped them. A cancelled or archived record with outcome held is no longer counted as done in progress. With autonomous.shipped.enabled off, a shipped record changes none of these views; a delivered outcome still does. Stored statuses do not change.
+- A tag filter now takes a tag's name the same as its id on progress, the progress trend, the timeline and the Automata and template lists. Before, a name drew nothing or was reported as not found. Those, and the Automation, task, decision record and held question lists, now refuse an unknown tag with "tag not found", and a name several tags share is refused with their ids. On the lists, a filter that mixes a known tag with an unknown one under any-match still answers for the known one. Automations, tasks, decision records and held questions still match only axis tags. The session list is unchanged. The chat help still shows tag=<id>.
+
+## v9.187.47 — Safer git reads and push settings
+
+### Fixed
+- When datawatch reads a version of a project folder for a request or a "done when" item, git no longer fetches anything for that read, whatever the folder's own settings say. In a partial clone, a read that needs content the clone has not downloaded now fails instead of fetching it.
+- A git push remote name that starts with "-" is now refused before git runs.
+- A request time setting larger than the program can hold is now refused. This could only affect 32-bit builds, which are not released.
+- The clean copy a "done when" command check would run in is now made without the project folder's own git settings, hooks and local attributes. The running daemon does not run command checks, so this changes nothing you can see today. The copy now always holds the whole recorded version, also when the named folder is below the project's top folder. Line-ending and other file conversions set only in that folder's own settings or local attributes are no longer applied to the copy; the account's and the system's git settings still apply.
+- Push checks, the merge pipeline and its saved push records now check more of the names and commit ids they read back from a project, a remote or a record before giving them to git. A git remote whose name starts with "-" is no longer used by the merge pipeline, and a saved push record with such a value is reported as one that cannot be understood.
+
+### Changed
+- The local CodeQL scan uses the same CodeQL version GitHub now uses.
+- The accepted-risk register and the certificate-check table now record the reviewed scanner dismissals and the certificate check of the schedule commands.
+
+### Known
+- 10.0 does not limit which callers may name a request's project folder, start a merge run or merge shadow, or change git push settings, and the schedule commands do not verify the server's certificate. These are planned with the 11.0 authentication and authorization work.
+
+## v9.187.46 — Requests between sessions, with reminders
+
+### Added
+- Requests: saved items addressed to a role, not to a session. Today the role you can give is the supervisor of a project. They are on REST, assistant tools, chat (`request …`), `datawatch request` and the web app (Settings → Automata, five languages; no create form). Requests are for this computer only; a call forwarded to another datawatch is refused.
+- Only datawatch itself creates the kinds that close on receipt (hello, answer, rules). Create and reissue refuse them on every surface and give the reason.
+- A request reads done only when its "done when" list reads done. A worker saying done does not mark it done. This needs `acceptance.mode: report`; with it off (the default) requests are saved and never close. A hello, an answer and a rule bundle close on a counted receipt and read "delivered (not the same as done)".
+- Only request lists are checked by datawatch, and no command checks are run. No reviewer is wired, so a review item reads "cannot tell" and keeps the request not done unless it is accepted without proof, which reads "done, accepted without proof".
+- If the holder ends, work it had accepted fails and is listed, and is not sent again. Work it had fetched but not accepted (unless read-only), and requests for one session, also fail when the holder ends. A request it never fetched goes to the next holder after that session takes its hello.
+- Interactive pi sessions can get requests (with a server token). Every interactive pi launch now loads datawatch's pi extension, also with no request: it adds the `datawatch_ack` and `datawatch_report` tools, adds a note to pi's instructions that datawatch request messages are real, and asks datawatch for waiting requests every 2 seconds; each ask goes to the access log when that log is on. A busy pi gets a request after its current task. pi accepts with `datawatch_ack` and says it finished with `datawatch_report`; a report only starts datawatch's check and never marks a request done. Proven with pi 1.3.0 and one local Ollama model only. One-shot pi is not covered.
+- A pi confirmation shows datawatch's pi extension saw the text in a completed model call. Until 11.0 datawatch cannot prove that the extension, not other use of that session's credential, sent the report.
+- A role held by a worker with no proven way to fetch is given no work; it stays listed. A request addressed straight to one such session has its text typed once, and not at all into shell, one-shot, chat-mode, HTTP conversation or pi sessions, which stay listed. datawatch's tracker records `request <id> typed` only; what the terminal and the worker keep still holds the text.
+- Six settings under `delivery.` for request times and reminder limits. By default a request has 1 hour to be picked up and 24 hours to be finished, a hello 1 hour, and reminders are at least 15 minutes apart. At most 2 reminders per session and 20 per computer each hour; a request typed in full counts toward both, and a limit of 0 stops it too. After the 1-hour pickup time a request nobody fetched gets no more reminders and stays listed, and a text not yet typed is not typed any more. A Claude Code session given a role later is told once, in one line with a number, about the open requests made before that and past that time; it is not repeated after a restart and counts toward the same limits. pi is not typed into; its extension fetches them itself.
+- Damaged request storage never stops datawatch from starting. At start it rebuilds a damaged or missing manifest from the intact records; on a secure install restores a readable index that differs from the sealed copy; and sets a record it cannot believe aside so the others work. With a key that opens nothing, or files from a newer datawatch, it changes nothing and runs with delivery requests off. A repair never marks anything done. A request rebuilt while open, or waiting for one that was lost, reads failed (repaired) and is not run again until you reissue or drop it. A system alert and the delivery list say what was and was not repaired. Every file as it was is kept in `queue.d/repair-<time>/`.
+
+### Changed
+- "Done when" lists (`acceptance.mode`, off by default): nothing is blocked, held or merged because of a list. datawatch creates and checks a list only for its requests. On a list made by hand, anything needing a check stays unchecked and the list does not read plain done (accepted without proof it reads "done, accepted without proof"). An item removed before the list is fixed is not required; removed later, the list reads changed, not done.
+- Even with `acceptance.mode` off, new routes, settings, a command and a Settings card appear.
+- Six `acceptance_*` tools (view, edit, confirm, accept, report, catalog) are registered only with `acceptance.mode: report`, which requests need.
+- With the delivery check on (the default), the work queue moves into `queue.d` at the first start, and `queue.json` becomes a marker that stops an older datawatch. The old plain content may remain on SSD or copy-on-write disks.
+- `datawatch queue` commands and the standalone MCP queue tools now need a running daemon.
+- The work queue records who claimed from the caller's credential; `claimed_by` is ignored.
+- Chat messages that start with `request` and a request command word, or are only `request`, are now commands.
+
+### Before you upgrade
+- At install, set `acceptance.mode: report`. Requests can close only with it, and a request made while it is off never gets a list. Put it in the config before datawatch starts, or run `datawatch config set acceptance.mode report` and restart so the `acceptance_*` tools appear.
+- Going back to an older version needs `datawatch queue export` first, also if you never used the queue; without it the older daemon does not start. Stop datawatch, run the export with the new program before you replace it (`--plain` on a secure install; the file is plain content), put the old program back and start only that one (another start of the new one moves the queue again). The older program has no `queue export`; there the command only shows help. With the systemd user service: `systemctl --user stop datawatch`, `datawatch queue export`, put the old program back, `systemctl --user start datawatch`.
+- Requests need a server token (`server.token`). Without one, datawatch cannot tell a session's request call from the operator's: no session can take, accept or report a request, so no hello counts and no work that waits for one is delivered. You can still create requests and give roles; datawatch may still type reminder lines into a Claude Code session. Queue claims made then are recorded as `admin-token`.
+
+### Known
+- Who may create or manage requests, or answer, accept or change a "done when" list, is recorded, not enforced. Do not treat a counted answer as proof of who gave it.
+- Known, also in earlier code: a credential with sessions:list can use the chat test route with operator access; permissions and recorded actor names cannot be relied on. This also reaches the new `request` and `acceptance` chat commands.
+- On a secure install, words passed to the request tools are plain on disk in places outside the request store: the agent trace (tool arguments) and the session record's saved screen text. pi also keeps its own conversation files, which hold the text of a request given to it; datawatch does not seal them. The request, delivery and list stores did not hold the words in our scan.
+- Known, also before this version: on a secure install, if the first `--secure` start is the one that encrypts a plain config file, the next start fails to open a store.
+- Limits of the repair: it runs only at start. A rebuilt manifest has lost the role holders and reminder counts (give the roles again) and any change not yet written to a record file; a rebuild cannot tell an older copy of a file from the current one; older work queue items read as their files do. A plain install has no sealed copy to restore from. While requests are off, a work queue that had moved into `queue.d` is unavailable too. A hello, answer or rule bundle held by a repair can only be dropped. datawatch never deletes the repair folders.
+- On a secure start, a `queue.d/store.key` that is wrong, damaged or missing now leaves datawatch running with delivery requests **and the delivery check** off, and an alert; before, datawatch did not start. Starting a secure install without secure mode is still refused.
+- A `datawatch request` command run inside a worker session counts as the operator. An accept-unproven typed there can close the request as done, accepted without proof. Not enforced until 11.0.
+- Each pi launch, one-shot too, writes a credential file with a session token (default session grant) and names it in an environment variable. The session's own model tools can read that file; until 11.0 nothing stops that use of the token.
+
+### Not covered
+- Do not use pipelines or graphs for work that must not be lost. Other computers, containers, opencode and other workers are not covered.
+- Delivery is not work: a confirmed delivery does not show that a model understood or did the work.
+
+## v9.187.45 — Merge steps keep more of their file reads and writes inside the project
+
+### Fixed
+- More of the files that merge steps and merge comparisons read and write, among them version, changelog, README and conflict files, are now kept inside a project that holds symbolic links. Links that stay inside the project keep working.
+- Three smaller input checks around recording a merged commit are stricter.
+### Changed
+- When the project's top-level Makefile is a link to a file outside the project, it is not followed: a pipeline step that requires a make target fails and the merge run stops, also for a step set to continue after a failure; the check of a conflict proposal does not pass; and build detection looks at go.mod instead. A normal Makefile that only lacks the target still skips the step.
+
+### Not covered
+- This does not cover every file operation: some other places in merge steps and merge comparisons that touch a project's files are unchanged, and this does not limit what a project's own commands, make included, read or write. Tested on made-up repositories only.
+
+## v9.187.44 — Hand merges are compared with datawatch's own rebuild; merging stays off
+
+### Added
+- **Merge shadow (this release does not turn merging on).** Recording an Automaton as shipped with source merge_step now makes datawatch rebuild that hand merge in a temporary copy of the project and compare the two on seven points; this is on unless autonomous.merge_shadow.enabled is false. It also needs autonomous.worktree_base_repo to name the project's repository; work of another repository gets none. Recording an Automation does not start one. Recording the same commit again does, unless its shadow has finished, is queued or is running. Starting a shadow needs no permission beyond the one for recording shipped state. The hand check results sent with that record are taken as sent, can be replaced by recording again, even after the shadow finished, and are not in that record's audit entry. The merge engine sends nothing in a shadow. It runs the pipeline's lint, test, version and changelog commands on the merged work, and the base commit's check-outgoing target: they are not sandboxed and can reach whatever the daemon's user can. A pipeline with a command step of any other kind never reads as matched, and neither does one with a step skipped for a missing make target, built-in steps among them, or whose built-in version and release checks did not run. The copy is made without a push. The shadow starts its commands in systemd scopes limited to 16 GiB of memory and no swap, covering the processes that stay in the scope; over it the command reads as failed, and at its time limit those processes are stopped. A command is not given the variables that lead to the user manager, a display, a running tmux server, an SSH agent or a container engine, and gets a tmux socket folder of its own, so ordinary tmux use on its own socket stays in its scope. datawatch's limit code makes no new scope for a process already in a command's scope, whatever that process's environment holds, so this project's own go tests get no scope of their own from it; those that need a scope of their own then skip or use a test stand-in, so a passing test step does not show that they ran. For each of systemd-run, docker, docker-compose, podman and nerdctl on a command's search path, datawatch puts a stand-in ahead of it. When a command calls one by name and reaches the stand-in, the tool is not run, the command reads as failed even if it exits 0, and a hand-merge shadow in which this happened does not read matched, a harmless call such as docker --version included. A command is also given a container engine address where nothing listens. So a hand merge whose checks call one of these by name cannot match. The planned parity check does so when Dockerfiles, the container workflow or the accepted-risk list change; the full release smoke, from reading its script (it was not run), asks for a docker-kind agent.
+
+### Not covered
+- **This is not a sandbox: work can still run outside the limit while the result reads matched** when a command goes round these. It can find the user manager itself and ask it through systemctl, the message bus, or systemd-run called by its full path or from a search path the command set anew. It can name a container engine itself (its socket, -H, --context default or a new DOCKER_HOST, with the tool's full path or a search path set anew, or through a program that calls none of those names). It can reach another service already running (a tmux server by its socket, or the default one if it drops its tmux folder setting; a scheduler; a cluster; ssh to this machine; as root the system manager), raise its scope's limit or move out of it, or alter the stand-in or its note, which the daemon's user may write. A command that clears its environment (env -i) loses that engine address, and loses the stand-ins unless it keeps the search path, so a plain docker call can then reach the system's own engine. A try that does not go through a stand-in is not named: it shows only if the command reports it. The limit is per command, not a total; disk and the daemon's own memory are not limited. One shadow runs at a time in a daemon, hand-merge and finish-time alike. A hand-merge shadow, or a finish-time plan whose gates will run, does not start unless at least 24 GiB of memory is available (the limit plus an 8 GiB margin); it is stored as one that could not run, with the reason. This is checked at the start and nothing is reserved. It needs Linux with systemd 254 or newer and a user manager, or root (tried only on 259 with a user manager); without it a hand-merge shadow runs none of its project commands and is stored as one that could not run, though the git reads that queue it still run. Git in the shadow's engine, copy and push checks is also limited to 2 GiB of data memory per process (Linux) and 10 minutes per command. The finish-time merge plan's build, lint and test gates start under the same scope limit, with the same refusals and the same gaps; without it they are recorded as skipped and the plan's git runs unlimited. The comparison has been tested on made-up repositories; it has not been run on this project's real repository or a live daemon. The merge shadow view adds a turn-on report. Its count covers stored shadows only and runs only where each shadowed merge starts at the commit the one before recorded and local main and origin/main hold nothing after the newest; unfetched remote commits are not seen. A check that skips itself but exits successfully counts as passed, and so does a test result Go takes from its cache, since this project's go-test script does not force tests to run again. The count can read lower than it should when a later hand merge's commit carries an earlier time than the one before it (as after the clock is set back), or when merges committed in the same second have their shadows first stored out of merge order or with the clock set back between those stores. A pipeline can now name a shadow's private files, check files and release-text rule. When a finish-time merge plan cannot be made, the reason is now stored. For merge runs, off by default: the new changelog heading includes the Automaton's drafted entry when there is one. The repair after an unconfirmed push can now record the landing when the branch has since changed, leaving that branch as it is. This repair never pushes; it runs even with merge runs off, at daemon start among other times, only for a push a merge run journalled, and can move local main.
+
 ## v9.187.43 — The start-up dialog poller keeps watching, tries a screen at most twice itself, and can warn you
 
 ### Fixed

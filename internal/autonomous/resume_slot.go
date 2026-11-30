@@ -83,7 +83,7 @@ func releaseResumeGrant(led *capacity.Ledger, holder, sessionID string) {
 // still lists it.
 func (m *Manager) resumeRequest(prd *PRD, t *Task, sessionID, prefer string, stay bool) (capacity.Request, bool, error) {
 	m.mu.Lock()
-	keysFn, choicesFn, sessionBackend := m.capacityKeys, m.capacityChoices, m.sessionBackend
+	led, keysFn, choicesFn, sessionBackend := m.capacity, m.capacityKeys, m.capacityChoices, m.sessionBackend
 	fallback := executionFallbackBackend(m.cfg, prd)
 	m.mu.Unlock()
 	story := findStory(prd, t.StoryID)
@@ -115,8 +115,10 @@ func (m *Manager) resumeRequest(prd *PRD, t *Task, sessionID, prefer string, sta
 			}
 		}
 	}
+	stamp := led.PriorityStamp() // before the priority is read
 	req := capacity.Request{
-		Holder: t.ID, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, ExcludeNodes: exclude, PreferNode: prefer, Model: model, Role: capacity.RoleWorker, Consumer: consumerSessionSpawn,
+		PriorityStamp: stamp,
+		Holder:        t.ID, PRDID: prd.ID, Priority: m.capacityPriorityOf(prd), Pools: pools, Node: node, NodeChoices: choices, ExcludeNodes: exclude, PreferNode: prefer, Model: model, Role: capacity.RoleWorker, Consumer: consumerSessionSpawn,
 	}
 	// A pinned worker resumes on its pinned node only.
 	pin := m.workerNodePin(prd, t, capacity.RoleWorker)

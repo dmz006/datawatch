@@ -34,6 +34,9 @@ a running session.`,
 		Use:   "status",
 		Short: "Show the guard's state, rung, last projection (line and margin), last decision and the pace policy",
 		Long: `Show the guard's state, rung, last projection (line and margin) and last decision.
+last_projection.projected and points_per_hour are estimates. Only job_limit, the
+week average since the reset over at least 3 hours, moves the ladder; limits on
+points actually used (the pace policy) apply at once.
 The pace block is the pace policy: its mode (off, shadow or on), whether new work
 is held now and on which rule (window_pause_line or weekly_pace_line), and the
 recent decisions that changed the verdict or the hold, each with the evidence it

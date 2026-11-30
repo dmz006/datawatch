@@ -22,14 +22,17 @@
 package git
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/proclimit"
 )
 
 // PushPolicy is the wire format of a push-on-complete policy. It is
@@ -119,6 +122,12 @@ type PushResult struct {
 	// the secret_found refusal in enforce mode. Findings never hold,
 	// and never render, the matched secret itself.
 	SecretFindings []SecretFinding
+	// ProjectCheckRan says the project's own check target ran over the push,
+	// and ProjectCheckOutput is the end of its output with secrets removed.
+	// SecretScanned says the secret scan ran.
+	ProjectCheckRan    bool
+	ProjectCheckOutput string
+	SecretScanned      bool
 }
 
 // pushTimeout caps every individual git call, on top of the
@@ -151,11 +160,18 @@ func gitEnv() []string {
 func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, pushTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd, done := Command(ctx, args...)
+	defer done()
 	cmd.Dir = dir
 	cmd.Env = gitEnv()
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := proclimit.Run(ctx, cmd)
+	var over *proclimit.LimitError
+	if errors.As(err, &over) {
+		out.WriteString("\n" + over.Why)
+	}
+	return out.String(), err
 }
 
 // redactCreds strips embedded user:pass pairs from any URL in text,
@@ -214,8 +230,24 @@ func failedPush(out, remote, ref string) PushResult {
 	}
 }
 
+// ErrRemoteName is the refusal of a remote name that starts with "-": git
+// reads such a value as an option, not as a name.
+var ErrRemoteName = errors.New(`git: unsafe remote name: it starts with "-"`)
+
+// CheckRemoteName returns ErrRemoteName for such a name. A caller that gives
+// a remote name to git itself calls it before any git runs.
+func CheckRemoteName(remote string) error {
+	if strings.HasPrefix(remote, "-") {
+		return ErrRemoteName
+	}
+	return nil
+}
+
 // remoteExists reports whether dir already has a remote of that name.
 func remoteExists(ctx context.Context, dir, remote string) bool {
+	if CheckRemoteName(remote) != nil {
+		return false
+	}
 	out, err := runGit(ctx, dir, "remote", "get-url", remote)
 	return err == nil && strings.TrimSpace(out) != ""
 }
@@ -284,9 +316,14 @@ func pushBranch(ctx context.Context, dir, remote, branch string, rules pushRules
 //  3. `main` and then `master`, each accepted only if that ref is
 //     actually advertised by the remote (`git ls-remote --refs`) —
 //     this package never invents a branch name.
+//
+// A remote name that starts with "-" is refused before git runs.
 func DefaultBranch(ctx context.Context, dir, remote string) (string, error) {
 	if remote == "" {
 		remote = "origin"
+	}
+	if err := CheckRemoteName(remote); err != nil {
+		return "", err
 	}
 
 	// 1. Cached symref from a previous clone/fetch.
@@ -393,6 +430,9 @@ func UnpushedCommits(ctx context.Context, dir, remote string) (count int, branch
 	if remote == "" {
 		remote = "origin"
 	}
+	if err := CheckRemoteName(remote); err != nil {
+		return 0, "", err
+	}
 	out, e := runGit(ctx, dir, "rev-list", "--count", "HEAD", "--not", "--remotes="+remote)
 	if e != nil {
 		return 0, "", fmt.Errorf("count unpushed commits vs %q: %s", remote, tailReason(out))
@@ -418,6 +458,9 @@ func UnpushedCommits(ctx context.Context, dir, remote string) (count int, branch
 func ForeignUnpushedCommits(ctx context.Context, dir, remote string) (int, error) {
 	if remote == "" {
 		remote = "origin"
+	}
+	if err := CheckRemoteName(remote); err != nil {
+		return 0, err
 	}
 	if _, err := runGit(ctx, dir, "remote", "get-url", remote); err != nil {
 		// No such remote: a push fails on its own with a clear reason and

@@ -208,7 +208,7 @@ func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, log
 	env := b.gooseEnvPrefix()
 	var cmd string
 	if b.sessionName != "" {
-		escapedName := strings.ReplaceAll(b.sessionName, "'", `'\''`)
+		escapedName := strings.ReplaceAll(llm.PrintableText(b.sessionName), "'", `'\''`)
 		cmd = fmt.Sprintf("cd '%s' && GOOSE_CLI_THEME=plain %s%s session start --name '%s'",
 			escapedDir, env, b.binary, escapedName)
 	} else {
@@ -228,7 +228,7 @@ func (b *Backend) LaunchResume(ctx context.Context, task, tmuxSession, projectDi
 	}
 	var cmd string
 	if name != "" {
-		escapedName := strings.ReplaceAll(name, "'", `'\''`)
+		escapedName := strings.ReplaceAll(llm.PrintableText(name), "'", `'\''`)
 		cmd = fmt.Sprintf("cd '%s' && GOOSE_CLI_THEME=plain %s%s session resume '%s'",
 			escapedDir, env, b.binary, escapedName)
 	} else {

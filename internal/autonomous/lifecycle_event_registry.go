@@ -51,7 +51,7 @@ func buildEventKindRegistry() []EventKindInfo {
 		PRDDraft:          "An Automaton was created or returned to draft.",
 		PRDPlanning:       "An Automaton started decomposing its spec into tasks.",
 		PRDApproved:       "An Automaton was approved and may run.",
-		PRDRevisionsAsked: "Revisions were requested and the Automaton will be decomposed again.",
+		PRDRevisionsAsked: "Revisions were requested. Nothing plans it again by itself: you start a new plan, or approve the plan as it is.",
 		PRDActive:         "An Automaton entered the legacy active state.",
 		PRDRunning:        "An Automaton started running its tasks.",
 		PRDCompleted:      "An Automaton finished with every task done.",
@@ -73,7 +73,7 @@ func buildEventKindRegistry() []EventKindInfo {
 
 	taskDesc := map[TaskStatus]string{
 		TaskPending:      "A task was created and is not yet queued.",
-		TaskQueued:       "A task was queued to start.",
+		TaskQueued:       "A task was marked queued. No separate queue holds it; it waits to be picked up.",
 		TaskInProgress:   "A task started working.",
 		TaskRunningTests: "A task started running its tests.",
 		TaskVerifying:    "A task started its verification step.",

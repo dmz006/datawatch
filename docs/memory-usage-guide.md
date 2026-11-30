@@ -168,7 +168,7 @@ Found in session [a3f2]: "Fixed race condition in session store by switching fro
 
 ## Using Memory in the Rich Chat UI
 
-Any session with `output_mode: chat` (OpenWebUI, Ollama, and OpenCode-ACP by default)
+Any session with `output_mode: chat` (OpenWebUI and OpenCode-ACP by default; Ollama is always chat)
 gets the rich chat interface with built-in memory features:
 
 ### Memory command quick bar
@@ -201,7 +201,7 @@ System: [myserver] Research: authentication patterns
 ```
 
 ### Backends with chat enabled by default
-OpenWebUI, Ollama, and OpenCode-ACP default to `output_mode: chat`. To enable for others:
+OpenWebUI and OpenCode-ACP default to `output_mode: chat`; Ollama is always chat. To enable for others:
 ```yaml
 aider:
   output_mode: chat    # enables rich chat for Aider sessions

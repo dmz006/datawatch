@@ -44,7 +44,7 @@ func newReattachFixture(t *testing.T, plannerID, outputFile string, live []strin
 
 func (f *reattachFixture) status(t *testing.T) PRDStatus {
 	t.Helper()
-	p, ok := f.m.Store().GetPRD(f.prdID)
+	p, ok := f.m.Store().SnapshotPRD(f.prdID)
 	if !ok {
 		t.Fatalf("prd %s missing", f.prdID)
 	}

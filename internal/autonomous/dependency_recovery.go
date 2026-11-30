@@ -179,7 +179,7 @@ func (m *Manager) recoverDependencyDependents(prd *PRD) []string {
 	if err := m.store.SavePRD(prd); err != nil {
 		log.Printf("[autonomous] prd=%s: save recovered dependents: %v", prd.ID, err)
 	}
-	dec := lastDecision(prd, dependentsRecoveredKind)
+	dec := m.lastDecisionLocked(prd, dependentsRecoveredKind)
 	ids := make([]string, 0, len(resets))
 	for _, r := range resets {
 		ids = append(ids, r.t.ID)

@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.43 (2026-11-27).** With auto-accept on, the start-up dialog poller of a new Claude session no longer stops after its own first answer; it makes at most two attempts on one screen (other start-up checks do not share this limit and can send more) and raises at most one warning, for only some dialogs left for you; tested with stand-in terminals only. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.60 (2026-11-29).** Usage burn and projections now start at your configured weekly reset, say what they are based on, and job limits act on the week's average instead of a short burst. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 
