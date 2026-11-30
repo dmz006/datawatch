@@ -57,6 +57,7 @@ func TestRule10AnUnprovenQuoteNeverReadsMet(t *testing.T) {
 		"a file the version lacks":        {cite("work:other.go", 1, "func Export(rows []Row) error {")},
 		"a quote from an older version":   {cite("work:old.go", 1, "func Removed() error { return nil }")},
 		"too little to show anything":     {cite("work:export.go", 6, "}")},
+		"a short wordy quote":             {cite("work:export.go", 4, "func")},
 		"only spaces and signs":           {cite("work:export.go", 6, "   }   \n   ")},
 		"the ask quoted back":             {cite("ask:", 1, oneAsk)},
 		"a saved source nobody saved":     {cite("source:check:fix", 1, "--- PASS: TestX")},
