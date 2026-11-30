@@ -6,6 +6,25 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
+
+### Added
+- Each model entry now has allowed uses: the automated work datawatch may pick it for. `plan` is planning an Automaton, `task` is doing a task, `check` is checking work (verifiers, guardrail judges, scan grading, the supervisor loop's model jobs and the merge conflict model) and `helper` is session summaries. By default a Claude Code, pi or pi-prompt entry plans, does tasks and checks work; an ollama entry does helper jobs; every other kind does no automated work. datawatch refuses any other pick and says why. Where a list has more candidates, a blocked one is skipped; a refused final pick stops the work. Your own sessions are not limited.
+- After upgrading, a planner, verifier or guardrail judge that was left unset falls back to ollama, and that is now refused: a refused plan returns its Automaton to draft, a refused task fails with the reason, and a refused verifier or judge blocks the task. Tasks on opencode entries are refused too. To allow the work again, point `autonomous.planning_backend` or `autonomous.verification_backend` at an entry that allows it, or add the use to the entry with `datawatch llm update <name> --uses plan,task` (`--uses=` restores the kind's default). The REST API, MCP, the comm channel and the web app's LLM form change the same list.
+- Not covered yet: Council runs, schedules, pipelines and starts an agent makes. Further controls are planned for 11.0.
+
+### Changed
+- The decompose-lint smoke test rule now warns, not blocks, when the Automaton's project folder can be read and simply has no smoke script (`scripts/release-smoke.sh` is not in it). It still blocks when the project has a smoke script, and when there is no folder or it cannot be read the check looks in neither and blocks as before.
+
+### Fixed
+- With encryption on, the data key now stays the same when datawatch first encrypts the config, when `setup` or `config init` saves it, and after a setting is changed while it runs, so saved data is readable at the next `--secure` start. An install that already fails to start with "decrypt failed" is not repaired by this.
+- A `--secure` start with a wrong or mistyped password over a plain config no longer encrypts the config with it, which locked the right password out. The password is first checked against the existing sealed data or a check value (`enc.check`); if it does not fit, datawatch stops and leaves the config, the salt and the saved data as they were. On a first start with nothing to check against, a typed password must be entered twice the same, and the config is encrypted with that entry. A damaged `enc.salt` is no longer replaced.
+- `config init` and `setup` no longer save default settings over a config they could not load (this includes `setup signal`, `link` and the setup wizard), and refuse to save an encrypted config under another password.
+- If `enc.salt` and the salt of the encrypted config differ, a settings change now keeps the config's salt in `enc.salt.config-<id>` and warns. See [docs/encryption.md](docs/encryption.md).
+- A daemon restart no longer drops the global rate-limit cooldown (an expired one stays gone), Algorithm Mode progress, or mobile push registrations. They are saved in the data folder, and sealed when encryption is on.
+- The weekly update's image list now works out versions that come from a Dockerfile's own build settings, and it gets an anonymous pull token for images on ghcr.io, so those images are checked too. This project's own base images are still not looked up.
+- Allowed uses: a model entry update that is refused now leaves the entry unchanged, and an automated session that hits a rate limit is no longer moved to a backend that does not allow its work (you get an alert on the session instead).
+
 ## v9.187.60 — Usage estimates reset with your week
 
 ### Changed
