@@ -94,6 +94,17 @@ const (
 // ValidPlanKind reports whether k is a known plan kind marker.
 func ValidPlanKind(k PlanKind) bool { return k == PlanKindOrdinary || k == PlanKindRelease }
 
+// HoldKind is the kind of hold saved on a plan by HoldPlan, DropPlan and
+// ReleasePlanHold (plan_hold.go). A held plan is carried as StateDeferred;
+// a dropped one reads as the closed StateCancelled.
+type HoldKind string
+
+// Kinds of hold mark.
+const (
+	HoldKindHeld    HoldKind = "held"
+	HoldKindDropped HoldKind = "dropped"
+)
+
 // Theme groups items a release plan already holds. An item (an Automaton or an
 // Automation of the plan) is in at most one theme of its plan.
 type Theme struct {
@@ -180,12 +191,39 @@ type Record struct {
 	ArchivedAt    string `json:"archived_at,omitempty"`
 	ArchiveReason string `json:"archive_reason,omitempty"`
 
+	// Hold is the saved mark of a plan that was held or dropped: what
+	// happened to it and why, and the state and set-by-hand mark it had
+	// before (so release restores both). It changes only through the
+	// store's HoldPlan, DropPlan and ReleasePlanHold methods (plan_hold.go).
+	Hold *PlanHold `json:"hold,omitempty"`
+
 	// Finding fields (kind finding only): what the finding is attached to.
 	AttachKind string `json:"attach_kind,omitempty"`
 	AttachRef  string `json:"attach_ref,omitempty"`
 
 	// Actor names who made the change for the audit event. It is never stored.
 	Actor string `json:"-"`
+}
+
+// PlanHold is the saved mark of a held or dropped plan. It sits on plans
+// only, and the state of the marked plan must match its kind: a held plan
+// reads as StateDeferred, a dropped one as the closed StateCancelled.
+type PlanHold struct {
+	// Kind is the kind of hold: held (carried as deferred) or
+	// dropped (read as cancelled).
+	Kind HoldKind `json:"kind"`
+	// Reason is the trimmed reason given to hold, drop or release,
+	// at most MaxReasonRunes characters.
+	Reason string `json:"reason"`
+	// Actor names who made the hold, drop or release.
+	Actor string `json:"actor"`
+	// At is when the hold, drop or release last happened (RFC 3339).
+	At string `json:"at"`
+	// PriorState and PriorSetByHand are the state and set-by-hand
+	// mark the plan carried before the hold began; dropping a held
+	// plan keeps the state recorded when the hold began.
+	PriorState     State `json:"prior_state"`
+	PriorSetByHand bool  `json:"prior_set_by_hand"`
 }
 
 // Patch is a partial update; a nil field is left alone. Project and kind
@@ -406,6 +444,9 @@ func (r *Record) validatePlanFields() error {
 	if err := r.validateArchive(); err != nil {
 		return err
 	}
+	if err := r.validatePlanHold(); err != nil {
+		return err
+	}
 	for name, ids := range map[string][]string{"automations": r.Automations, "automata": r.Automata, "findings": r.Findings} {
 		if err := validateRefList(name, ids); err != nil {
 			return err
@@ -439,6 +480,43 @@ func (r *Record) validateArchive() error {
 	}
 	if runesOver(r.ArchiveReason, MaxArchiveReasonRunes) {
 		return invalid("archive reason longer than %d characters", MaxArchiveReasonRunes)
+	}
+	return nil
+}
+
+// validatePlanHold checks the saved hold mark. It applies to a plan only;
+// while it is there the state must match its kind (held reads deferred,
+// dropped reads cancelled), the reason follows the same rules as other
+// reasons, and the plan is set by hand. That is what stops Store.Update
+// from moving a held or dropped plan to another state or clearing the mark
+// — release the hold first, through ReleasePlanHold.
+func (r *Record) validatePlanHold() error {
+	if r.Hold == nil {
+		return nil
+	}
+	if r.Kind != KindPlan {
+		return invalid("hold, drop and release marks apply to a plan only")
+	}
+	if strings.TrimSpace(r.Hold.Reason) == "" {
+		return invalid("a hold or drop mark needs a reason")
+	}
+	if runesOver(r.Hold.Reason, MaxReasonRunes) {
+		return invalid("hold reason longer than %d characters", MaxReasonRunes)
+	}
+	switch r.Hold.Kind {
+	case HoldKindHeld:
+		if r.State != StateDeferred {
+			return invalid("a held plan must read deferred; release the hold first")
+		}
+	case HoldKindDropped:
+		if r.State != StateCancelled {
+			return invalid("a dropped plan must read cancelled; release the hold first")
+		}
+	default:
+		return invalid("hold kind must be %q or %q, got %q", HoldKindHeld, HoldKindDropped, r.Hold.Kind)
+	}
+	if !r.SetByHand {
+		return invalid("a held or dropped plan is set by hand; release the hold first")
 	}
 	return nil
 }
@@ -548,6 +626,10 @@ func (r Record) clone() Record {
 			m[k] = v
 		}
 		r.LinkInfo = m
+	}
+	if r.Hold != nil {
+		h := *r.Hold
+		r.Hold = &h
 	}
 	return r
 }
