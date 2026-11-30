@@ -1058,6 +1058,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			{filepath.Join(dataDir, "skills.json"), "skills.json"},
 			{filepath.Join(dataDir, "compute", "nodes.json"), "compute/nodes.json"},
 			{filepath.Join(dataDir, "inference", "llms.json"), "inference/llms.json"},
+			{filepath.Join(dataDir, "algorithm_state.json"), "algorithm_state.json"},
 		} {
 			if err := secfile.MigrateJSONStore(store.path, store.label, encKey); err != nil {
 				fmt.Printf("[warn] %s migration: %v\n", store.label, err)
@@ -1523,11 +1524,16 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		identityMgr.SetBackupsToKeep(func() int { return cfg.Identity.EffectiveBackupsToKeep() })
 	}
 
-	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker. In-memory; one
-	// state machine per session ID. State is operator-driven (manual
+	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker; one state machine
+	// per session ID, saved so that it survives a daemon restart (sealed
+	// when encryption is on). State is operator-driven (manual
 	// advance via REST/MCP/CLI/comm/PWA) for v6.9.0; auto-detection
 	// from LLM output is a follow-up.
-	algorithmTracker := algorithm.NewTracker()
+	algorithmTracker, algorithmErr := algorithm.NewPersistentTracker(
+		filepath.Join(expandHome(cfg.DataDir), "algorithm_state.json"), encKey)
+	if algorithmErr != nil {
+		fmt.Printf("[warn] %v\n", algorithmErr)
+	}
 
 	// BL259 P1 v6.10.0 — Evals framework runner. Suites live at
 	// ~/.datawatch/evals/<name>.yaml; runs persisted under
