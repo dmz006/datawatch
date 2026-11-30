@@ -8123,8 +8123,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return amgr.CountOpenPRDsWithPriority(threshold)
 			})
 			// Auto-lanes (usage.calculator.auto_lanes): the hourly loop applies the
-			// freshest advice lanes plus the special open Automata, clamped to
-			// auto_lanes_max, to the first enabled claude-code LLM entry's
+			// freshest advice lanes plus the special open Automata, held to what
+			// the week average allows and to auto_lanes_max, to the first enabled claude-code LLM entry's
 			// max_inflight — through the same registry save as the operator's LLM
 			// update, decision logged beside the usage series. When auto_lanes is
 			// false the loop does nothing. The call blocks for the daemon's lifetime

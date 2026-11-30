@@ -422,6 +422,10 @@ type Advice struct {
 	JobLimit *JobLimit `json:"job_limit,omitempty"`
 
 	Advice PolicyAdvice `json:"advice"`
+
+	// week is the figures JobLimit's lane count came from, which the auto lane cap holds
+	// the special items to; not Known while the advice needs input.
+	week WeekAverage
 }
 
 // settings holds Input after defaults and limits are applied.
@@ -670,8 +674,8 @@ func Advise(in Input) Advice {
 	}
 	out.setProjections(cfg, percent, at, anchor.loc)
 	out.setLanes(cfg, percent, at, anchor.loc)
-	limit, limitLanes := out.jobLimit(cfg, used, asOf, last, next, anchor.loc)
-	out.JobLimit = limit
+	limit, limitLanes, week := out.jobLimit(cfg, used, asOf, last, next, anchor.loc)
+	out.JobLimit, out.week = limit, week
 
 	out.Advice = adviseByPolicy(cfg, &out, at, anchor.loc)
 	out.Advice.JobLimitLanes = &limitLanes

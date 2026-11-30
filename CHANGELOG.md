@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- With auto-lanes on, special items no longer raise the lane cap above what the week average allows; they still add lanes above the calculator's `max_lanes` (up to `auto_lanes_max`) while the average has room, and set the cap alone while there is no week average.
 
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
 

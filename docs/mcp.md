@@ -3279,7 +3279,8 @@ calculator's lane advice to the lanes it runs, capped by the operator maximum
 in `usage.calculator.auto_lanes_max`): whether it is enabled, the policy in
 force, the operator maximum, the cap currently applied, what a fresh advice's
 decision would do to that cap (target and direction), the settings' last
-change, and the loop's recent decisions, newest first.
+change, and the loop's recent decisions, newest first. Special items
+(`special_items`) never raise the target above what the week average allows.
 
 **Parameters:** none.
 
