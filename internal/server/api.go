@@ -2496,6 +2496,9 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 			if !ok {
 				return fmt.Sprintf("Session %s not found", sessID)
 			}
+			if err := s.manager.RefuseIfFinishing(sess.FullID, "sendkey", "keys "+keyName); err != nil {
+				return "Error: " + err.Error()
+			}
 			// Split into individual keys and send sequentially
 			keys := strings.Fields(keyName)
 			for _, k := range keys {
@@ -2820,7 +2823,13 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if ok {
-					_ = s.manager.SendRawKeys(sess.FullID, d.Text)
+					// Keys arrive one at a time: one view is told once.
+					if err := s.manager.SendRawKeys(sess.FullID, d.Text); errors.Is(err, session.ErrSessionFinishing) && c.refusedKeys != sess.FullID {
+						c.refusedKeys = sess.FullID
+						noteRaw, _ := json.Marshal(NotificationData{Message: "Error: " + err.Error()})
+						note, _ := json.Marshal(WSMessage{Type: MsgNotification, Data: noteRaw, Timestamp: time.Now()})
+						c.safeSend(note)
+					}
 				}
 			} else {
 				cmd := router.Command{Type: router.CmdSend, SessionID: d.SessionID, Text: d.Text}
@@ -15536,7 +15545,22 @@ func (s *Server) handleChannelSend(w http.ResponseWriter, r *http.Request) {
 	// (30 s gap, 90 s deadline) before injecting. Multiple messages that arrive
 	// while the operator is typing are batched and sent in arrival order once
 	// idle is confirmed; messages after the first in a batch skip the idle wait.
+	// A one-shot worker that has signalled takes no more messages. Asked here
+	// and again after the wait below.
+	refuse := func() error {
+		if body.SessionID == "" {
+			return nil
+		}
+		return s.manager.RefuseIfFinishing(body.SessionID, "channel", body.Text)
+	}
+	if err := refuse(); err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
 	doSend := func() error {
+		if err := refuse(); err != nil {
+			return err
+		}
 		url := fmt.Sprintf("http://127.0.0.1:%d/send", channelPort)
 		payload, _ := json.Marshal(map[string]string{
 			"text":       body.Text,
@@ -15556,6 +15580,10 @@ func (s *Server) handleChannelSend(w http.ResponseWriter, r *http.Request) {
 		sendErr = s.manager.QueueChannelSend(body.SessionID, doSend)
 	} else {
 		sendErr = doSend()
+	}
+	if errors.Is(sendErr, session.ErrSessionFinishing) {
+		http.Error(w, sendErr.Error(), http.StatusConflict)
+		return
 	}
 	if sendErr != nil {
 		http.Error(w, fmt.Sprintf("channel server unreachable: %v", sendErr), http.StatusBadGateway)

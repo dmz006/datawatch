@@ -15266,7 +15266,10 @@ function sendChannelMessage() {
     headers,
     body: JSON.stringify({ text, session_id: state.activeSession }),
   })
-    .then(r => r.ok ? null : showError('Channel send failed — message could not be delivered'))
+    // 409 carries the reason the session refused the message.
+    .then(r => r.ok ? null : (r.status === 409
+      ? r.text().then(why => showError(why.trim()))
+      : showError('Channel send failed — message could not be delivered')))
     .catch(() => showError('Channel send failed — message could not be delivered'));
   inputEl.value = '';
 }

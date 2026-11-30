@@ -154,6 +154,9 @@ type client struct {
 	closed         bool                          // true after send channel is closed
 	subscribed     map[string]bool               // session IDs this client is subscribed to
 	captureCancels map[string]context.CancelFunc // per-session screen capture cancel funcs
+	// refusedKeys is the signalled session this client was last told takes no
+	// terminal keys. Only the read loop uses it.
+	refusedKeys string
 	// inputMux guards the field group below: the per-connection FIFO queue
 	// that runs slow input work (expandImageTags) on a worker goroutine so
 	// the connection read loop keeps reading (see handleWS in api.go).

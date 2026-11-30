@@ -4317,6 +4317,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// finding report (secret_scan_shadow) — emits one entry carrying
 		// the redacted findings only (count, detector, file:line,
 		// fingerprint; never the matched secret).
+		// A message refused because its one-shot worker has said it is
+		// finished is named in an alert on that session.
+		mgr.SetNotDeliveredHook(func(sessionID, title, body string) {
+			alertStore.Add(alertspkg.LevelWarn, title, body, sessionID)
+		})
 		// Text an output filter types, and every automated send refused
 		// because a prompt waits for a person, lands in the audit log.
 		mgr.SetInputAuditHook(func(ev session.InputAuditEvent) {
@@ -7740,6 +7745,11 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						}
 						if !ok {
 							return "", 0, false
+						}
+						// A signalled one-shot's bridge would take the message
+						// and lose it; SendInput refuses it and says so.
+						if mgr.FinishRefusal(s.FullID) != nil {
+							return s.FullID, 0, true
 						}
 						return s.FullID, s.ChannelPort, true
 					},
@@ -14369,6 +14379,10 @@ func runSessionSend(cfg *config.Config, id, text string) error {
 	// into the terminal.
 	if session.IsChatBackend(sess.BackendFamily) {
 		return session.ErrNoChatRoute
+	}
+	// A signalled one-shot takes no message, with or without a daemon.
+	if err := session.RefusedBySignal(cfg.DataDir, sess, "cli", text); err != nil {
+		return err
 	}
 
 	// Two-step send: literal text first (-l preserves special chars), then Enter

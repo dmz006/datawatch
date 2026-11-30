@@ -48,7 +48,7 @@ func finishSignalOffered(sess *Session) bool {
 // FinishSignalPath is the file sess writes to signal. It has a folder of its
 // own under the session's folder.
 func (m *Manager) FinishSignalPath(sess *Session) string {
-	return filepath.Join(m.dataDir, "sessions", sess.FullID, "finish", "finished")
+	return finishSignalFile(m.dataDir, sess.FullID)
 }
 
 // armFinishSignal prepares one launch: it removes what an earlier launch of this

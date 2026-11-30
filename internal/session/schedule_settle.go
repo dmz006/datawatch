@@ -329,6 +329,9 @@ func (m *Manager) EnableScheduleTargetCheck() {
 		if state := m.store.Snapshot(sess).State; state.IsTerminal() {
 			return fmt.Errorf("%w: session %q has ended (%s)", ErrScheduleRefused, sessionID, state)
 		}
+		if err := m.FinishRefusal(sessionID); err != nil {
+			return fmt.Errorf("%w: %w", ErrScheduleRefused, err)
+		}
 		return nil
 	})
 }

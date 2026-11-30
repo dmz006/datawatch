@@ -152,6 +152,15 @@ func (t *Tracker) RecordInputSent(input, source string) error {
 	return t.commitAll("session: input sent")
 }
 
+// RecordNotDelivered records a message datawatch refused to send. what is the
+// one line the record shows of it.
+func (t *Tracker) RecordNotDelivered(what, source string) error {
+	if err := t.appendTimeline(fmt.Sprintf("%s | input-not-delivered | source:%s | the worker said it is finished | %s", timestamp(), source, what)); err != nil {
+		return err
+	}
+	return t.commitAll("session: input not delivered")
+}
+
 // RecordRequestTyped records that datawatch typed a request's text. line says
 // which request and nothing of its words.
 func (t *Tracker) RecordRequestTyped(line string) error {
