@@ -55,8 +55,9 @@ func (m *Manager) HoldToolIfBusy(id, input, source string, send func() error) er
 
 func (m *Manager) holdIfBusy(id, input, source string, guarded bool, send func() error) error {
 	if guarded && m.schedStore != nil {
-		// A later message does not overtake one that is already waiting.
-		if sess, ok := m.resolveSessionID(id); ok {
+		// A later message does not overtake one that is already waiting. A
+		// signalled worker is held nothing: send refuses it (finish_signal_send.go).
+		if sess, ok := m.resolveSessionID(id); ok && m.FinishRefusal(id) == nil {
 			snap := m.store.Snapshot(sess)
 			if needsFreeBox(source, guarded, &snap) && takesInput(snap.State) && m.schedStore.hasHeld(snap.FullID) {
 				return m.holdInput(snap.FullID, input, source, "an earlier message is still waiting for this session")
@@ -172,7 +173,7 @@ func (s *ScheduleStore) addHeld(fullID, input, source, filterID string, now time
 		}
 	}
 	s.mu.Unlock()
-	if err := s.checkTarget(fullID, ""); err != nil {
+	if err := s.checkTarget(fullID, "", input); err != nil {
 		return ScheduledCommand{}, err
 	}
 	s.mu.Lock()

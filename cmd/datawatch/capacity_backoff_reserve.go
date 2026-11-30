@@ -56,7 +56,7 @@ func backoffReserveBackpressure(bo *autonomouspkg.Backoff, gate *autonomouspkg.B
 			return false, ""
 		}
 		if !autonomouspkg.ReserveRole(role) {
-			return true, "backoff: " + why
+			return true, autonomouspkg.BackoffGateWaitPrefix + why
 		}
 		held := heldByRole[capacity.RoleVerifier] + heldByRole[capacity.RolePlanner]
 		admit, reason := gate.Admit(backend, role, held)

@@ -174,6 +174,12 @@ func WatchGroup(done <-chan struct{}, r ProcReader, pgid, daemonPgid, ceilingMB 
 // starting the command; the caller raises an Events entry. The caller owns
 // the scope probe: call Watch only when ScopeAvailable() is false.
 func Watch(ctx context.Context, cmd *exec.Cmd, ceilingMB int) (Result, error) {
+	return WatchStarted(ctx, cmd, ceilingMB, nil)
+}
+
+// WatchStarted is Watch that calls started with the child's process id as soon
+// as it is running, so a caller can record it. A nil started is ignored.
+func WatchStarted(ctx context.Context, cmd *exec.Cmd, ceilingMB int, started func(pid int)) (Result, error) {
 	r := ProcFS{Root: "/proc"}
 	st := SelectStatus(false, r.Exists())
 	if st == StatusNone {
@@ -187,6 +193,9 @@ func Watch(ctx context.Context, cmd *exec.Cmd, ceilingMB int) (Result, error) {
 		return Result{Status: st}, err
 	}
 	pgid := cmd.Process.Pid // Setpgid with Pgid 0 makes the child its own leader
+	if started != nil {
+		started(pgid)
+	}
 	dpg := daemonGroup()
 	done := make(chan struct{})
 	var res Result

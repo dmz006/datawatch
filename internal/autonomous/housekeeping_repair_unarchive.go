@@ -379,7 +379,7 @@ func (o ManagerUnarchiveOps) Restore(ctx context.Context, c UnarchiveCandidate) 
 	if err := m.store.SavePRD(p); err != nil {
 		return fmt.Errorf("could not save the record: %w", err)
 	}
-	m.emitPRDStatus(p, old, lastDecision(p, unarchiveDecisionKind), nil)
+	m.emitPRDStatus(p, old, m.lastDecisionLocked(p, unarchiveDecisionKind), nil)
 	title := p.Title
 	if title == "" {
 		title = p.ID

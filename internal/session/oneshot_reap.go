@@ -144,6 +144,14 @@ func (m *Manager) ReapFinishedOneShots() []string {
 		if m.endIfLaunchFailed(sess.FullID) {
 			continue
 		}
+		release, claimed := m.claimCompletion(sess.FullID)
+		if !claimed {
+			continue
+		}
+		if sess.State != StateRunning && sess.State != StateWaitingInput {
+			release()
+			continue
+		}
 		oldState := sess.State
 		// Read the reason while the session still reads live: a finished
 		// state has no finish reason.
@@ -169,6 +177,7 @@ func (m *Manager) ReapFinishedOneShots() []string {
 		m.killTmuxSessionFor(sess.FullID, reason)
 		removeOneShotScratch(sess.TmuxSession)
 		reaped = append(reaped, sess.FullID)
+		release()
 	}
 	return reaped
 }
@@ -183,6 +192,7 @@ func (m *Manager) ReapFinishedOneShots() []string {
 // process that only resumes monitors must never type a task.
 func (m *Manager) StartOneShotReaper(ctx context.Context) {
 	m.recoverUnverifiedDeliveries(ctx)
+	go m.watchFinishSignals(ctx)
 	go func() {
 		// The startup pass runs here, not inline: a reaped one-shot can run
 		// validation commands for minutes, and daemon boot must not wait on that.
@@ -257,20 +267,31 @@ func (m *Manager) PruneSessionFolders(now time.Time) []string {
 	}
 	cutoff := now.Add(-time.Duration(m.sessionRetentionDays()) * 24 * time.Hour)
 	var removed []string
-	for _, sess := range m.store.List() {
-		switch sess.State {
+	// Copies taken under the store lock: other goroutines change a session's
+	// state and update time while this pass runs.
+	expired := func(state State, updated time.Time) bool {
+		switch state {
 		case StateComplete, StateKilled, StateFailed:
-		default:
-			continue
+			return !updated.IsZero() && !updated.After(cutoff)
 		}
-		if sess.UpdatedAt.IsZero() || sess.UpdatedAt.After(cutoff) {
-			continue
-		}
+		return false
+	}
+	old, _ := m.store.SnapshotFiltered(expired)
+	removeAll := os.RemoveAll
+	if m.pruneRemoveAll != nil {
+		removeAll = m.pruneRemoveAll
+	}
+	for _, sess := range old {
 		dir := filepath.Join(m.dataDir, "sessions", sess.FullID)
 		if _, err := os.Stat(dir); err != nil {
 			continue
 		}
-		if err := os.RemoveAll(dir); err == nil {
+		// Deleting the earlier folders took time: this session may have been
+		// restarted since the list was made, so ask the store again.
+		if !m.store.Matches(sess.FullID, expired) {
+			continue
+		}
+		if err := removeAll(dir); err == nil {
 			removed = append(removed, sess.FullID)
 		}
 	}

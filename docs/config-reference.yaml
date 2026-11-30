@@ -1297,6 +1297,17 @@ profiles:
 # planning with independent verification. Disabled by default.
 # See docs/api/autonomous.md for the full contract.
 # LLM registry entries (the `llms:` list; manage with `datawatch llm ...`).
+# uses: the automated work an entry may be picked for, any of plan, task,
+#   check, helper. Empty or absent = the default for its kind:
+#   claude-code, pi, pi-prompt -> plan, task, check; ollama -> helper;
+#   every other kind -> nothing. A refused pick stops with "model use
+#   refused: ...". Your own session starts are not limited. Set it with
+#   `datawatch llm update <name> --uses plan,task` (`--uses=` restores the
+#   default), MCP llm_update, comm `llm update <name> uses=plan,task`, PUT on
+#   the LLM entry, or Allowed uses in the web app LLM settings.
+#   llms:
+#     - name: <llm-name>
+#       uses: [plan, task, check]
 # Each entry may carry a per-LLM verification_mode key and a
 # fallthrough_target key:
 #   llms:
@@ -4131,10 +4142,9 @@ autonomous:
   # (GET /api/autonomous/restart-interruptions reads the same count).
   restart_policy: immediate
   # What a daemon restart does to an Automaton still in planning (decompose
-  # running). "reattach" (default) keeps planning running across the restart.
-  # "restart" restarts planning once and records a decision saying so. "draft"
-  # resets the Automaton to draft, as the daemon did before this setting.
-  # Unset or unrecognised reads as reattach.
+  # running). Values: "reattach" (default), "restart", "draft". As built, all
+  # three behave as reattach: planning is carried on or started again. Unset or
+  # unrecognised reads as reattach.
   planning_restart_policy: reattach
   restart_quiet_timeout_seconds: 600   # wait_quiet only; 0 or unset => 600
   restart_on_timeout: proceed          # wait_quiet only: "proceed" or "abort"
@@ -5754,8 +5764,10 @@ usage:
     # is on, even when the advice asks for more. 1 to 8, default 2.
     auto_lanes_max: 2
     # An open automaton whose capacity priority is at or above this value
-    # counts as a special item while auto-lanes weighs the lanes. A whole
-    # number 0 or above (0 makes every open automaton special). Default 1.
+    # counts as a special item while auto-lanes weighs the lanes. Each adds one
+    # lane, never above what the week average allows; with no week average they
+    # alone set the lanes, up to auto_lanes_max. A whole number 0 or above
+    # (0 makes every open automaton special). Default 1.
     auto_lanes_special_priority: 1
     # When the weekly allowance resets: a weekday (sunday..saturday), a local
     # 24-hour HH:MM clock time and an IANA zone name. The zone's own rules are

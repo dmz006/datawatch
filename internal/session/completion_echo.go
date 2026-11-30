@@ -109,6 +109,12 @@ func isShellSourceTail(s string) bool {
 	return strings.Count(s, string(q))%2 == 1
 }
 
+// IsShellSourceSummary reports a completion summary that is the end of the
+// typed launch command, not output (see isShellSourceTail).
+func IsShellSourceSummary(summary string) bool {
+	return isShellSourceTail(summary)
+}
+
 // isRealCompletionLine reports whether l is a genuine completion line for pat:
 // it matches the marker, is not an instruction placeholder, and carries a
 // non-empty summary that is not an angle-bracket placeholder or the wrapped

@@ -451,7 +451,8 @@ func (m *Manager) SendAutomatedRawKeys(fullID, data, source string) error {
 		return err
 	}
 	snap := m.store.Snapshot(sess)
-	if snap.OutputMode != "chat" {
+	// A signalled worker's box is not looked at: SendRawKeys refuses it as that.
+	if snap.OutputMode != "chat" && m.FinishRefusal(sess.FullID) == nil {
 		defer m.lockTyping(sess.FullID)()
 		if err := m.inputBoxCheck(&snap); err != nil {
 			m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: source, Length: len(data), Reason: err.Error()})

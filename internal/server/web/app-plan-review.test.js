@@ -65,6 +65,19 @@ test('renderPRDPlanReview renders findings and escapes hostile detail text on a 
   assert.match(html, /block/);
 });
 
+test('renderPRDPlanReview shows a review that has not finished as running, not failed', () => {
+  const sandbox = loadAppJS();
+  const html = call(sandbox, 'renderPRDPlanReview', {
+    id: 'p-pending',
+    status: 'needs_review',
+    plan_review: { ok: false, pending: true, severity: 'medium', summary: 'the plan review has not finished', mode: 'warn' },
+  });
+  assert.match(html, /prd_plan_review_pending/);
+  assert.doesNotMatch(html, /prd_plan_review_fail/);
+  assert.doesNotMatch(html, /#ef4444/);
+  assert.match(html, /prdrPlanReviewReRun/);
+});
+
 test('renderPRDPlanReview is empty when the PRD has no verdict', () => {
   const sandbox = loadAppJS();
   assert.equal(call(sandbox, 'renderPRDPlanReview', { id: 'p-none' }), '');

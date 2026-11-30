@@ -2,9 +2,10 @@
 // (usage.calculator.auto_lanes).
 //
 // The usage calculator's advice suggests a lane count for the active policy,
-// and the pure rule DecideAutoLanes turns that into a concrete in-flight cap
-// for this daemon: the advice lanes plus the open Automata whose capacity
-// priority is at or above usage.calculator.auto_lanes_special_priority,
+// and DecideLaneCap turns that into a concrete in-flight cap for this daemon:
+// the advice lanes plus the open Automata whose capacity priority is at or
+// above usage.calculator.auto_lanes_special_priority, held to what the week
+// average allows when there is one,
 // clamped to at most usage.calculator.auto_lanes_max and to at least 1. When
 // usage.calculator.auto_lanes is true, this loop runs once at daemon start and
 // once every hour after: it reads the freshest advice through the same
@@ -51,6 +52,9 @@ type autoLanesWiring struct {
 	logStore *usagecalc.AutoLanesLog
 	now      func() time.Time
 	logf     func(format string, args ...any)
+	// week is the burn guard ladder's points used and week average; nil or the zero value
+	// leaves the cap on the usage advice.
+	week func() usagecalc.WeekAverage
 }
 
 // note appends one daemon log line; silent when no sink is wired.
@@ -62,7 +66,7 @@ func (w *autoLanesWiring) note(format string, args ...any) {
 
 // runOnce is one hourly pass: advice → special items → decision → (when the
 // target moved) registry save. It never raises the cap above the operator
-// maximum — DecideAutoLanes clamps — and it appends the decision to the log
+// maximum — DecideLaneCap clamps — and it appends the decision to the log
 // before it applies anything, so a failed save still leaves the record.
 func (w *autoLanesWiring) runOnce(ctx context.Context) {
 	if w.advisor == nil {
@@ -93,7 +97,11 @@ func (w *autoLanesWiring) runOnce(ctx context.Context) {
 		special = w.special(u.AutoLanesSpecialPriority)
 	}
 	current := entry.MaxInflight
-	d := usagecalc.DecideAutoLanes(advice.Advice.LanesSuggested, special, u.AutoLanesMax, current)
+	var week usagecalc.WeekAverage
+	if w.week != nil {
+		week = w.week()
+	}
+	d := usagecalc.DecideLaneCap(advice, week, special, u.AutoLanesMax, current)
 	w.note("%s %d -> %d: %s", d.Direction, current, d.Target, d.Reason)
 
 	running := 0
@@ -199,6 +207,7 @@ func startAutoLanesLoop(ctx context.Context, cfg *config.Config, httpServer *ser
 		logStore: logStore,
 		now:      time.Now,
 		logf:     log.Printf,
+		week:     httpServer.AutoLanesWeekAverage,
 	}
 	if svc != nil {
 		w.advisor = svc

@@ -46,7 +46,7 @@ func TestFailureEscalation_AcceptCompletesTask(t *testing.T) {
 	if audited != "autonomous_review_accept:alice" {
 		t.Fatalf("audit = %q", audited)
 	}
-	cur, _ := m.store.GetPRD(prd.ID)
+	cur, _ := m.store.SnapshotPRD(prd.ID)
 	found := false
 	for _, d := range cur.Decisions {
 		if d.Kind == reviewDecisionKind && strings.Contains(d.Note, "accepted by alice") {

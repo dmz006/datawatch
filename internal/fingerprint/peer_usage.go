@@ -1,6 +1,7 @@
 package fingerprint
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -25,6 +26,10 @@ type peerUsageEntry struct {
 	held    map[string]int
 	pools   []PoolUsage
 	fetched time.Time
+	// waiting is the peer's waiting list from the same good read; known is
+	// false when the reply's waiting list was missing or malformed.
+	waiting      []PeerWaiter
+	waitingKnown bool
 }
 
 // PeerUsageCache keeps the last known held counts of federated peers so
@@ -121,6 +126,48 @@ func (c *PeerUsageCache) Pools(peer string) ([]PoolUsage, bool) {
 	return append([]PoolUsage(nil), e.pools...), true
 }
 
+// PeerWaiter is one request a peer's capacity ledger reports as waiting. The
+// text is another computer's data: it is stored and returned, never run or logged.
+type PeerWaiter struct {
+	Holder   string    `json:"holder"`
+	PRDID    string    `json:"prd_id"`
+	Pools    []string  `json:"pools"`
+	Priority int       `json:"priority"`
+	Since    time.Time `json:"since"`
+	Reason   string    `json:"reason"`
+	Cause    string    `json:"cause"`
+	Nodes    []string  `json:"nodes"`
+}
+
+// PeerWaitingView is what a peer's last good read said about its waiting list.
+type PeerWaitingView struct {
+	ReadAt  time.Time    // when that good read was made
+	Fresh   bool         // ReadAt is within the same age rule Pools uses
+	Known   bool         // the peer sent a well-formed waiting list; false = not known
+	Waiting []PeerWaiter // a copy owned by the caller; nil when not Known
+}
+
+// Waiting returns peer's waiting list from its last good read. It is a pure
+// in-memory read and still answers, marked not Fresh, after the data is too
+// old. A peer never read successfully gives (zero, false).
+func (c *PeerUsageCache) Waiting(peer string) (PeerWaitingView, bool) {
+	c.mu.Lock()
+	e, ok := c.entries[peer]
+	c.mu.Unlock()
+	if !ok {
+		return PeerWaitingView{}, false
+	}
+	v := PeerWaitingView{
+		ReadAt: e.fetched,
+		Fresh:  c.now().Sub(e.fetched) <= c.maxAge(),
+		Known:  e.waitingKnown,
+	}
+	if e.waitingKnown {
+		v.Waiting = copyPeerWaiters(e.waiting)
+	}
+	return v, true
+}
+
 // stale reports whether peer has no entry or one older than the TTL.
 func (c *PeerUsageCache) stale(peer string) bool {
 	c.mu.Lock()
@@ -163,49 +210,53 @@ func (c *PeerUsageCache) Refresh(ctx context.Context, peer PeerRef) error {
 // fetch runs a claimed fetch and releases the claim.
 func (c *PeerUsageCache) fetch(ctx context.Context, peer PeerRef) error {
 	defer c.release(peer.Name)
-	held, pools, err := c.get(ctx, peer)
+	entry, err := c.get(ctx, peer)
 	if err != nil {
 		c.failOnce(peer.Name, err)
 		return err
 	}
+	entry.fetched = c.now()
 	c.mu.Lock()
 	if c.entries == nil {
 		c.entries = make(map[string]peerUsageEntry)
 	}
-	c.entries[peer.Name] = peerUsageEntry{held: held, pools: pools, fetched: c.now()}
+	c.entries[peer.Name] = entry
 	delete(c.unreachable, peer.Name)
 	c.mu.Unlock()
 	return nil
 }
 
-// get performs the HTTP request and parses the pools.
-func (c *PeerUsageCache) get(ctx context.Context, peer PeerRef) (map[string]int, []PoolUsage, error) {
+// get performs the HTTP request and parses the pools and the waiting list.
+// Only a malformed top-level body fails the read; a bad waiting list is kept
+// as not known and never stops the pools from being stored.
+func (c *PeerUsageCache) get(ctx context.Context, peer PeerRef) (peerUsageEntry, error) {
 	url := strings.TrimSuffix(peer.URL, "/") + "/api/capacity"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, nil, err
+		return peerUsageEntry{}, err
 	}
 	if peer.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+peer.Token)
 	}
 	resp, err := c.clientFor(peer).Do(req)
 	if err != nil {
-		return nil, nil, err
+		return peerUsageEntry{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, resp.Body)
-		return nil, nil, fmt.Errorf("status %d", resp.StatusCode)
+		return peerUsageEntry{}, fmt.Errorf("status %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, nil, err
+		return peerUsageEntry{}, err
 	}
 	var view struct {
-		Pools []capacityPoolView `json:"pools"`
+		Pools   []capacityPoolView `json:"pools"`
+		Waiting json.RawMessage    `json:"waiting"`
 	}
 	if err := json.Unmarshal(body, &view); err != nil {
-		return nil, nil, err
+		return peerUsageEntry{}, err
 	}
 	held := make(map[string]int, len(view.Pools))
 	pools := make([]PoolUsage, 0, len(view.Pools))
@@ -213,7 +264,47 @@ func (c *PeerUsageCache) get(ctx context.Context, peer PeerRef) (map[string]int,
 		held[p.Name] = p.Held
 		pools = append(pools, PoolUsage{Name: p.Name, Limit: p.Limit, Held: p.Held, External: p.External, Over: p.Over})
 	}
-	return held, pools, nil
+	waiting, known := parsePeerWaiting(view.Waiting)
+	return peerUsageEntry{held: held, pools: pools, waiting: waiting, waitingKnown: known}, nil
+}
+
+// parsePeerWaiting decodes a raw waiting list. A missing key, null, a value
+// that is not a list, a list holding anything but objects, or an entry with a
+// wrong-typed field gives (nil, false): not known. An empty list gives
+// (empty, true). Nothing here is logged or run.
+func parsePeerWaiting(raw json.RawMessage) ([]PeerWaiter, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return nil, false
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(trimmed, &items); err != nil {
+		return nil, false
+	}
+	out := make([]PeerWaiter, 0, len(items))
+	for _, item := range items {
+		it := bytes.TrimSpace(item)
+		if len(it) == 0 || it[0] != '{' {
+			return nil, false
+		}
+		var w PeerWaiter
+		if err := json.Unmarshal(it, &w); err != nil {
+			return nil, false
+		}
+		out = append(out, w)
+	}
+	return out, true
+}
+
+// copyPeerWaiters returns a deep copy, so a caller cannot change the cache.
+func copyPeerWaiters(src []PeerWaiter) []PeerWaiter {
+	out := make([]PeerWaiter, len(src))
+	for i, w := range src {
+		w.Pools = append([]string(nil), w.Pools...)
+		w.Nodes = append([]string(nil), w.Nodes...)
+		out[i] = w
+	}
+	return out
 }
 
 // RefreshAll refreshes every opted-in peer; peers not opted in get no call.

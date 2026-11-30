@@ -58,9 +58,21 @@ const (
 	EstimateNoteText = "Estimated from tokens since the reset; enter a reading to correct it."
 	// noEstimateText is the headline when there is no token data to estimate from.
 	noEstimateText = "A weekly reset passed since the newest reading and there is no token data to estimate the new week from; enter a weekly reading."
-	// estimateMinDays is the shortest span the week average of an estimate is taken over,
-	// so the first minutes of a week do not read as a very high daily burn.
-	estimateMinDays = 3.0 / 24
+)
+
+// MinRateSpan is the shortest span any burn is divided by. A rate is the usage since the
+// reset over the time actually passed; this only guards a division by nearly zero.
+const MinRateSpan = time.Minute
+
+// What a burn is based on (Advice.BurnBasis). Every one covers only the time since the
+// last reset.
+const (
+	BasisTokens   = "tokens"   // the tokens used since the reset
+	BasisReadings = "readings" // two or more readings since the reset
+	BasisReading  = "reading"  // the newest reading over the time passed since the reset
+	BasisUnknown  = "unknown"  // nothing to measure a burn from yet
+	// BasisReadingsAndTokens is the burn guard's blend of the two.
+	BasisReadingsAndTokens = "readings_and_tokens"
 )
 
 // WeekEstimate is what the token data say about a week that has no reading yet: the points
@@ -69,6 +81,21 @@ const (
 type WeekEstimate struct {
 	Points        float64 `json:"points"`
 	PointsPerHour float64 `json:"points_per_hour"`
+}
+
+// NeedsTokenEstimate reports whether the advice at now needs the token estimate of the week:
+// no reading belongs to that week (ResetPassed), or its newest reading says 0%, which tells
+// nothing of how fast the usage below one point is going.
+func NeedsTokenEstimate(readings []Reading, reset ResetSpec, now time.Time) bool {
+	if ResetPassed(readings, reset, now) {
+		return true
+	}
+	rs := validReadings(readings)
+	if len(rs) == 0 {
+		return false
+	}
+	p := rs[len(rs)-1].Percent
+	return p != nil && *p == 0
 }
 
 // ResetPassed reports whether a weekly reset at or before now follows the newest usable
@@ -203,8 +230,9 @@ type Input struct {
 	// Now is used for Advice.LatestAgeHours, and to tell whether a weekly reset has passed
 	// since the newest reading. The zero value means no reset has.
 	Now time.Time `json:"now"`
-	// SinceReset is the token estimate of the week that holds Now. It is read only when a
-	// reset has passed since the newest reading; nil then leaves the advice needing one.
+	// SinceReset is the token estimate of the week that holds Now. It is read when a reset
+	// has passed since the newest reading (nil then leaves the advice needing one) and when
+	// the newest reading is 0% (see NeedsTokenEstimate).
 	SinceReset *WeekEstimate `json:"since_reset,omitempty"`
 	// PointValue is the billing profile's estimated value of a point and of a
 	// week of the allowance; nil leaves the advice without one.
@@ -268,6 +296,9 @@ type PolicyAdvice struct {
 	Notes          []string `json:"notes"`
 	Finish         *Finish  `json:"finish"`
 	PolicyTarget   *float64 `json:"policy_target"`
+	// JobLimitLanes is LanesSuggested at the week average (Advice.JobLimit), the count the
+	// auto lane cap reads; nil while the advice needs input.
+	JobLimitLanes *int `json:"job_limit_lanes,omitempty"`
 }
 
 // WorkResult reports which remaining-work figure is in use.
@@ -352,6 +383,12 @@ type Advice struct {
 	PaceLine        float64 `json:"pace_line"`
 	Headroom        float64 `json:"headroom"`
 
+	// BurnBasis says what the burns are based on (the Basis values), counted from
+	// LastResetAt. BurnUnknown is true when nothing measures a burn: the burn and
+	// projection fields then carry no figure and every surface says unknown.
+	BurnBasis   string `json:"burn_basis,omitempty"`
+	BurnUnknown bool   `json:"burn_unknown,omitempty"`
+
 	RecentBurnPer24h   float64 `json:"recent_burn_per_24h"`
 	WeekAvgBurnPer24h  float64 `json:"week_avg_burn_per_24h"`
 	RecentFallback     bool    `json:"recent_fallback"`
@@ -380,7 +417,15 @@ type Advice struct {
 	Series        []SeriesPoint `json:"series"`
 	Daily         []DayUse      `json:"daily"`
 
+	// JobLimit is the figure at the week average, the only one of the advice that can
+	// restrict jobs; nil while the advice needs input.
+	JobLimit *JobLimit `json:"job_limit,omitempty"`
+
 	Advice PolicyAdvice `json:"advice"`
+
+	// week is the figures JobLimit's lane count came from, which the auto lane cap holds
+	// the special items to; not Known while the advice needs input.
+	week WeekAverage
 }
 
 // settings holds Input after defaults and limits are applied.
@@ -603,17 +648,42 @@ func Advise(in Input) Advice {
 	out.Headroom = out.PaceLine - percent
 	out.AheadOfPace = percent > out.PaceLine
 
-	if rolled {
+	tokens := in.SinceReset != nil && finite(in.SinceReset.Points)
+	// used is the points used since the reset as measured at asOf, for the week average.
+	used, asOf := percent, at
+	switch {
+	case rolled:
 		// No daily split: there is no reading in the week to split.
-		out.setEstimatedBurns(percent, in.SinceReset.PointsPerHour)
-	} else {
+		out.setTokenBurns(percent, out.DaysSinceReset, in.SinceReset.PointsPerHour)
+	case percent == 0 && tokens:
+		// The readings show nothing used; the tokens since the reset say how much.
+		to := at
+		if in.Now.After(to) && in.Now.Before(next) {
+			to = in.Now
+		}
+		used, asOf = clampPoints(in.SinceReset.Points, 0), to
+		out.setTokenBurns(used, to.Sub(last).Hours()/24, in.SinceReset.PointsPerHour)
+		out.Daily = dailyUse(anchor, out.Series, at)
+	default:
 		out.setBurns(readings, percent, at, last)
 		out.Daily = dailyUse(anchor, out.Series, at)
+		// One 0% reading, or a reading at the reset itself, measures no burn.
+		if out.DaysSinceReset <= 0 || (percent == 0 && out.RecentFallback) {
+			out.setUnknownBurn()
+		}
 	}
 	out.setProjections(cfg, percent, at, anchor.loc)
 	out.setLanes(cfg, percent, at, anchor.loc)
+	limit, limitLanes, week := out.jobLimit(cfg, used, asOf, last, next, anchor.loc)
+	out.JobLimit, out.week = limit, week
 
 	out.Advice = adviseByPolicy(cfg, &out, at, anchor.loc)
+	out.Advice.JobLimitLanes = &limitLanes
+	if out.BurnUnknown {
+		out.Verdict, out.VerdictAvg = "", ""
+		out.Advice.Headline = "The burn since the reset is unknown, so the lane figures assume only the idle baseline of " +
+			formatPoints(cfg.baseline) + " points per day."
+	}
 	if in.Reset.FellBack {
 		// After the policy notes: the daemon's local zone could not be resolved
 		// and the reset ran in UTC, so the operator must pin the zone.
@@ -653,8 +723,9 @@ func seriesSince(readings []Reading, last time.Time, loc *time.Location) []Serie
 // newest one; otherwise the week average stands in and the result says why.
 func (a *Advice) setBurns(readings []Reading, percent float64, readAt, last time.Time) {
 	if a.DaysSinceReset > 0 {
-		a.WeekAvgBurnPer24h = percent / a.DaysSinceReset
+		a.WeekAvgBurnPer24h = percent / spanDays(a.DaysSinceReset)
 	}
+	a.BurnBasis = BasisReading
 	a.RecentBurnPer24h = a.WeekAvgBurnPer24h
 	a.RecentFallback = true
 	a.FallbackReason = FallbackNoPrevious
@@ -664,6 +735,7 @@ func (a *Advice) setBurns(readings []Reading, percent float64, readAt, last time
 			a.RecentBurnPer24h = math.Max((percent-*prev.Percent)/gap*24, 0)
 			a.RecentFallback = false
 			a.FallbackReason = ""
+			a.BurnBasis = BasisReadings
 		} else {
 			a.FallbackReason = FallbackGapUnder2h
 		}
@@ -673,12 +745,27 @@ func (a *Advice) setBurns(readings []Reading, percent float64, readAt, last time
 	}
 }
 
-// setEstimatedBurns fills the burns of an estimated week: the week average from the estimate
-// since the reset, and the recent burn from the token burn now.
-func (a *Advice) setEstimatedBurns(percent, pointsPerHour float64) {
-	a.WeekAvgBurnPer24h = percent / math.Max(a.DaysSinceReset, estimateMinDays)
+// setTokenBurns fills the burns from the tokens: the week average from the points used over
+// the days passed since the reset, and the recent burn from the token burn now.
+func (a *Advice) setTokenBurns(points, days, pointsPerHour float64) {
+	if days <= 0 {
+		a.setUnknownBurn()
+		return
+	}
+	a.WeekAvgBurnPer24h = points / spanDays(days)
 	a.RecentBurnPer24h = clampPoints(pointsPerHour, 0) * 24
+	a.BurnBasis = BasisTokens
 }
+
+// setUnknownBurn marks that nothing measures a burn.
+func (a *Advice) setUnknownBurn() {
+	a.WeekAvgBurnPer24h, a.RecentBurnPer24h = 0, 0
+	a.FallbackNotice = ""
+	a.BurnBasis, a.BurnUnknown = BasisUnknown, true
+}
+
+// spanDays is days, held to MinRateSpan at least.
+func spanDays(days float64) float64 { return math.Max(days, MinRateSpan.Hours()/24) }
 
 // previousPercentReading is the newest percentage reading before the newest reading; spend
 // readings in between are skipped.

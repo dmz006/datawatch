@@ -113,6 +113,67 @@ datawatch config set session.finalise_interval_minutes 2
 
 The details of how a record is judged and what each run covers follow below.
 
+## How a one-shot Claude Code or pi worker says it is finished
+
+A one-shot Claude Code or pi session has `DATAWATCH_FINISH_FILE` in its
+environment. When the worker believes its work is finished it writes one line
+to that file:
+
+```bash
+echo "wrote the report" > "$DATAWATCH_FINISH_FILE"
+```
+
+Automaton workers, and a task datawatch types into a one-shot pi window, are
+told to do this. A one-shot Claude Code or `pi-prompt` session you start
+yourself has the variable but is not told: put the instruction in its task if
+you want it.
+datawatch then ends the session the same way it does on a completion line, so
+the checks start. **It does not mark the work done**: an Automaton task still
+has to pass its checks.
+
+- The session ends at once when a stop is recorded after the file is written:
+  Claude Code's Stop hook, or datawatch itself reading the session as waiting
+  for input (Claude Code and pi). A stop with no signal ends nothing. On a
+  datawatch with a server token, Claude Code's own hook posts are refused, so
+  only the second one applies.
+- Otherwise it ends 30 seconds after the file is written.
+- Until then an Automaton does not stop the worker as stuck or over an attempt
+  limit.
+- Reading the screen and the log for the completion line still works, and is
+  the backup when a worker does not write the file.
+- A file written while datawatch is stopped is acted on after it starts again.
+  Starting the same session again removes the old file.
+
+Interactive sessions get no such variable.
+
+### No messages after the signal
+
+From the moment the file is written until the session ends, the worker takes no
+more messages: anything typed then would be lost with the session. Send the
+message to another session.
+
+- Refused: `session send` and the send API, the MCP send tools and
+  `reply_to_parent`, chat commands and replies, the web terminal, quick replies,
+  `sendkey` and the channel tab, schedules, output filters, discussion pushes,
+  subscription pushes to a session, request text and reminders, and the lines
+  datawatch types on its own (nudges, answers, wakes, exit hook notices).
+  `session send` refuses even when the daemon is not running.
+- The sender gets the reason: `not delivered: this one-shot worker has said it
+  is finished and its session is ending; send the message to another session`.
+  A schedule that fires is marked failed with that reason, and a new schedule for
+  the session is refused. The answer to a discussion write lists the
+  subscribers that will not get the push in `not_delivered`.
+- The session's timeline gets an `input-not-delivered` line and the daemon
+  raises a **Message not delivered** alert. Both show the start of the message
+  (for a request, only its ID). The same text from the same sender is named
+  once.
+- This holds across a daemon restart.
+- A message that arrived **before** the signal is not held back or waited for. If
+  the worker is still working on it when it signals, the session ends as
+  described above and that work stops where it is.
+- Keys typed after `tmux attach` do not pass through datawatch and are not
+  refused.
+
 ## An interactive session that reports its work done
 
 A completion line such as `DATAWATCH_COMPLETE: wrote the report` ends a

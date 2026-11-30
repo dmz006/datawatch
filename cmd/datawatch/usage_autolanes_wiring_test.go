@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,11 +25,11 @@ import (
 type autoLanesTestAdvisor struct {
 	res   *usagecalc.AdviceResult
 	err   error
-	calls int
+	calls atomic.Int32 // counted on the loop's goroutine
 }
 
 func (a *autoLanesTestAdvisor) Advice(ctx context.Context, opts usagecalc.Options) (*usagecalc.AdviceResult, error) {
-	a.calls++
+	a.calls.Add(1)
 	return a.res, a.err
 }
 
@@ -121,6 +122,18 @@ func awaitAutoLanes(t *testing.T, cond func() bool, what string) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
+// startAutoLanes runs the loop and makes the test wait for it to end, so it
+// cannot still be running inside a later test.
+func startAutoLanes(t *testing.T, ctx context.Context, cancel context.CancelFunc, w *autoLanesWiring, tick <-chan time.Time) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() { w.Start(ctx, tick); close(done) }()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+}
+
 // TestAutoLanesRunsOnceAtStartAndEachHour pins the loop's rhythm: one pass
 // before the first tick, one pass per tick — each pass exactly one advice
 // call, so a hung or missing tick is visible as a missing pass.
@@ -132,13 +145,13 @@ func TestAutoLanesRunsOnceAtStartAndEachHour(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	tick := make(chan time.Time, 4)
-	go w.Start(ctx, tick)
+	startAutoLanes(t, ctx, cancel, w, tick)
 
-	awaitAutoLanes(t, func() bool { return advisor.calls == 1 }, "start pass")
+	awaitAutoLanes(t, func() bool { return advisor.calls.Load() == 1 }, "start pass")
 	tick <- time.Now()
-	awaitAutoLanes(t, func() bool { return advisor.calls == 2 }, "first tick pass")
+	awaitAutoLanes(t, func() bool { return advisor.calls.Load() == 2 }, "first tick pass")
 	tick <- time.Now()
-	awaitAutoLanes(t, func() bool { return advisor.calls == 3 }, "second tick pass")
+	awaitAutoLanes(t, func() bool { return advisor.calls.Load() == 3 }, "second tick pass")
 }
 
 // TestAutoLanesAppliesAdviceWithinOperatorMaximum pins the happy move: advice
@@ -240,14 +253,14 @@ func TestAutoLanesOffDoesNothing(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	tick := make(chan time.Time, 2)
-	go w.Start(ctx, tick)
+	startAutoLanes(t, ctx, cancel, w, tick)
 	tick <- time.Now()
 
 	// The off switch is a silent skip; give the (not-taken) path a moment to
 	// be visibly absent, and a real failure a moment to be visible.
 	time.Sleep(50 * time.Millisecond)
-	if advisor.calls != 0 {
-		t.Fatalf("advisor called %d time(s), want 0 while auto_lanes is false", advisor.calls)
+	if n := advisor.calls.Load(); n != 0 {
+		t.Fatalf("advisor called %d time(s), want 0 while auto_lanes is false", n)
 	}
 	if got := autoLanesGetMax(t, reg, "cc"); got != 0 {
 		t.Fatalf("cc max_inflight = %d, want 0 (never touched while auto_lanes is false)", got)

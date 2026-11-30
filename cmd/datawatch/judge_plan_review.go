@@ -69,7 +69,7 @@ func planReviewViaJudge(judge planReviewJudgeFn, projectDir func(prdID string) s
 // planReviewUnitID is the unit id of a plan-review judge: unique per Automaton,
 // so two reviews running together hold separate capacity leases.
 func planReviewUnitID(prdID string) string {
-	return planReviewGuardrailName + "-" + prdID
+	return autonomouspkg.PlanReviewUnitPrefix + prdID
 }
 
 // buildPlanReviewPrompt renders the plan-review prompt. The plan is data in

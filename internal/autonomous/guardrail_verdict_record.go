@@ -11,8 +11,9 @@ import (
 // judge output file is removed only after that save succeeds, so the file
 // backing a verdict is never deleted before the verdict is durable. A failed
 // save is returned and leaves the file in place. A failed removal is logged,
-// not returned, because the verdict is already recorded.
-func (m *Manager) recordGuardrailVerdict(prd *PRD, unitID string, v GuardrailVerdict) error {
+// not returned, because the verdict is already recorded. Each apply runs under
+// the same lock as the decision, so what it changes is saved with it.
+func (m *Manager) recordGuardrailVerdict(prd *PRD, unitID string, v GuardrailVerdict, apply ...func()) error {
 	d := Decision{
 		At:              time.Now(),
 		Kind:            "guardrail_verdict",
@@ -25,7 +26,12 @@ func (m *Manager) recordGuardrailVerdict(prd *PRD, unitID string, v GuardrailVer
 	if v.JudgeSessionID == "" {
 		d.Backend = v.Backend
 	}
-	m.store.WithLock(func() { prd.Decisions = append(prd.Decisions, d) })
+	m.store.WithLock(func() {
+		prd.Decisions = append(prd.Decisions, d)
+		for _, f := range apply {
+			f()
+		}
+	})
 	if err := m.savePRDOwn(prd); err != nil {
 		return err
 	}

@@ -560,6 +560,7 @@ _td_run_pre_stop_hook() {
 
 _td_on_exit() {
   TD_EXIT_STATUS="$?" # first line: $? is still the script's own pending status
+  trap '' INT TERM HUP # a second Ctrl-C must not stop the cleanup half way
   _td_run_pre_stop_hook
   td_stop_all
   # Story scripts may register their own cleanup (e.g. scratch dirs) here;

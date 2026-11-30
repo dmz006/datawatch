@@ -8,7 +8,8 @@
 //
 // RejudgeCompletionGuardrail is deliberately narrow in what it accepts:
 // the PRD must exist, have every task terminal, and be one of:
-//   - PRDBlocked (work done, the verdict blocked);
+//   - PRDBlocked by the completion review itself (completionReviewBlock);
+//     a block made by anything else is refused;
 //   - PRDNeedsReview held by a rules-review retries-spent or
 //     auto-fix-disabled decision;
 //   - completed or archived (PRDCompleted or PRDArchived) with its work
@@ -164,6 +165,9 @@ func recordedVerdictMatching(prd *PRD, v GuardrailVerdict, sha, fingerprint stri
 //  2. A "guardrail_rejudge" Decision (Actor = actor) names the outcome,
 //     carrying the same verdict detail (outcome, category, summary,
 //     judge session or backend) the guardrail_verdict Decision does.
+//     A blocked or held record never reached the roll-up checks that
+//     follow the review, so on a pass they run first (checksAfterReview);
+//     one that blocks keeps the Automaton PRDBlocked with its reason.
 //  3. Pass (Outcome != "block") — the verdict is appended to
 //     prd.Verdicts and the block records are cleared (BlockedReason,
 //     RulesReviewOutcome) in ONE store commit;
@@ -191,7 +195,16 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 	if !ok {
 		return nil, fmt.Errorf("rejudge completion guardrail: prd %q not found", prdID)
 	}
-	origStatus := prd.Status
+	var origStatus PRDStatus
+	var origReason string
+	m.store.WithLock(func() { origStatus, origReason = prd.Status, prd.BlockedReason })
+	// unchanged reports whether the status and block reason are still the
+	// ones this re-judge was asked about: a hold, a cancel or a new block
+	// that landed since stands. Call it under the store lock, in the same
+	// step as the write it guards.
+	unchanged := func(p *PRD) bool {
+		return p.Status == origStatus && (origStatus != PRDBlocked || p.BlockedReason == origReason)
+	}
 	heldReview := false
 	// A finished record (completed or archived) is re-judged only when
 	// its work has not landed and its review never passed on the current
@@ -234,6 +247,14 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 	}
 	if storyID, taskID, status := firstBlockingTask(prd); taskID != "" {
 		return nil, fmt.Errorf("rejudge completion guardrail: prd %s task %s (story %s) is %s, not completed; every task must be completed or cancelled, with at least one completed, before the completion guardrail can be re-run", prd.ID, taskID, storyID, status)
+	}
+	if origStatus == PRDBlocked {
+		var ours bool
+		var reason string
+		m.store.WithLock(func() { ours, reason = completionReviewBlock(prd), prd.BlockedReason })
+		if !ours {
+			return nil, fmt.Errorf("rejudge completion guardrail: prd %s is blocked, but not by its completion review (blocked reason %q); rejudge re-runs only that review, so it cannot clear this block", prd.ID, reason)
+		}
 	}
 	if m.recordCancelledTasksSkipped(prd) {
 		_ = m.savePRDOwn(prd)
@@ -426,12 +447,26 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 		if origStatus == PRDArchived {
 			passStatus = PRDArchived
 		}
+		if !finished {
+			var stale bool
+			m.store.WithLock(func() { stale = !unchanged(prd) })
+			if stale {
+				return nil, changedWhileRejudged(prd.ID)
+			}
+			reason, cerr := m.checksAfterReview(ctx, prd)
+			if cerr != nil {
+				return nil, fmt.Errorf("rejudge completion guardrail: prd %s: check after the review: %w", prd.ID, cerr)
+			}
+			if reason != "" {
+				return m.blockAfterPassingRejudge(prd, v, rej, reused, reason, unchanged)
+			}
+		}
 		rev, ok := m.store.PRDRev(prd.ID)
 		if !ok {
 			return nil, fmt.Errorf("rejudge completion guardrail: prd %q not found", prdID)
 		}
 		if cerr := m.store.CommitPRDIfRev(prd.ID, rev, func(p *PRD) bool {
-			if p.Status != origStatus || !prdAllTasksTerminal(p) {
+			if !unchanged(p) || !prdAllTasksTerminal(p) {
 				return false
 			}
 			if !reused || !verdictAlreadyRecorded(p, v) {
@@ -445,17 +480,13 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 		}); cerr != nil {
 			return nil, fmt.Errorf("rejudge completion guardrail: prd %s: commit re-judgment pass: %w", prd.ID, cerr)
 		}
-		old := origStatus
-		m.store.WithLock(func() {
-			if !reused || !verdictAlreadyRecorded(prd, v) {
-				prd.Verdicts = append(prd.Verdicts, v)
-			}
-			prd.Decisions = append(prd.Decisions, rej)
-			prd.Status = passStatus
-			prd.BlockedReason = ""
-			prd.RulesReviewOutcome = nil
-		})
-		m.emitPRDStatus(prd, old, lastDecision(prd, "guardrail_rejudge"), nil)
+		// The commit changed the stored record itself. Writing it again here
+		// would double the verdict, and would put the status back over a
+		// hold or cancel that landed since.
+		if cur, ok := m.store.GetPRD(prd.ID); ok {
+			prd = cur
+		}
+		m.emitPRDStatus(prd, origStatus, m.lastDecisionLocked(prd, "guardrail_rejudge"), nil)
 		m.recordProgressMilestone(prd.ID)
 		return prd, nil
 	}
@@ -468,13 +499,20 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 	// would otherwise survive the save). A block flips a completed or
 	// archived record back to blocked: the work is still not judged
 	// clean, and a pass on a later re-judgment is what lifts it again.
+	// When the status or reason changed during the judgment, the block
+	// verdict still goes on the record, and nothing else moves.
 	var old PRDStatus
+	var stale bool
 	m.store.WithLock(func() {
+		stale = !unchanged(prd)
 		old = prd.Status
 		if !reused || !verdictAlreadyRecorded(prd, v) {
 			prd.Verdicts = append(prd.Verdicts, v)
 		}
 		prd.Decisions = append(prd.Decisions, rej)
+		if stale {
+			return
+		}
 		// Another judge timeout keeps the Automaton held in needs_review.
 		prd.Status = judgeHoldOrBlocked(&v)
 		if prd.Status == PRDBlocked {
@@ -484,9 +522,122 @@ func (m *Manager) RejudgeCompletionGuardrail(ctx context.Context, prdID, actor, 
 	if serr := m.store.SavePRD(prd); serr != nil {
 		return nil, fmt.Errorf("rejudge completion guardrail: prd %s: record block outcome: %w", prd.ID, serr)
 	}
-	if bl := lastBlockVerdict(prd.Verdicts); bl != nil {
-		m.emitPRDStatus(prd, old, lastDecision(prd, "guardrail_rejudge"), bl)
+	if stale {
+		return nil, changedWhileRejudged(prd.ID)
 	}
+	if bl := lastBlockVerdict(prd.Verdicts); bl != nil {
+		m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "guardrail_rejudge"), bl)
+	}
+	m.EmitPRDUpdate(prd.ID)
+	return prd, nil
+}
+
+// completionReviewBlock reports whether the completion review is what holds
+// the blocked Automaton: its reason is that review's block, or the review
+// passed on an earlier rejudge and nothing has been recorded since. An
+// uncommitted-files hold or an unmerged conflict is never the review's.
+func completionReviewBlock(prd *PRD) bool {
+	if prd.UncommittedWork != nil {
+		return false
+	}
+	for si := range prd.Story {
+		for ti := range prd.Story[si].Tasks {
+			if prd.Story[si].Tasks[ti].MergeState == MergeStateConflict {
+				return false
+			}
+		}
+	}
+	// A story guardrail of the same name makes a reason that reads like the
+	// review's own.
+	for si := range prd.Story {
+		if storyReviewBlocks(&prd.Story[si], prd.BlockedReason) {
+			return false
+		}
+	}
+	if strings.HasPrefix(prd.BlockedReason, "guardrail rules-review returned block") {
+		return true
+	}
+	nv, nd := len(prd.Verdicts), len(prd.Decisions)
+	return nv > 0 && prd.Verdicts[nv-1].Guardrail == "rules-review" && prd.Verdicts[nv-1].Outcome != "block" &&
+		nd > 0 && prd.Decisions[nd-1].Kind == "guardrail_rejudge" &&
+		!strings.HasPrefix(prd.BlockedReason, "security failure in ")
+}
+
+// storyReviewBlocks reports whether the story's newest rules-review verdict is
+// a block that reads as reason. A story judged again and passed owns no block.
+func storyReviewBlocks(s *Story, reason string) bool {
+	for i := len(s.Verdicts) - 1; i >= 0; i-- {
+		if v := s.Verdicts[i]; v.Guardrail == "rules-review" {
+			return v.Outcome == "block" && blockedReasonFor(v) == reason
+		}
+	}
+	return false
+}
+
+// checksAfterReview runs the roll-up checks a review block kept the
+// Automaton from reaching, and the project rules again for the work as it is
+// now. It returns the reason the first one blocks with, or "" when all pass.
+func (m *Manager) checksAfterReview(ctx context.Context, prd *PRD) (string, error) {
+	if blocked, err := m.runPRDCompletionProjectRulesCheck(prd); err != nil {
+		return "", err
+	} else if blocked {
+		return "the completion project rules check found a blocking finding", nil
+	}
+	blocked, fix, err := m.runPRDCompletionCIWatch(ctx, prd)
+	if err != nil {
+		return "", err
+	}
+	if fix != nil {
+		// No executor runs here, so the corrective work is not created.
+		return blockedReasonFor(*fix), nil
+	}
+	if blocked {
+		return "the CI watch blocked completion", nil
+	}
+	if blocked, err = m.checkWorktreeUncommittedAtFinish(ctx, prd); err != nil {
+		return "", err
+	} else if blocked {
+		return uncommittedRollupBlockedReason(prd), nil
+	}
+	return "", nil
+}
+
+// changedWhileRejudged is the answer when the Automaton moved on while a
+// re-judge ran.
+func changedWhileRejudged(id string) error {
+	return fmt.Errorf("rejudge completion guardrail: prd %s changed while it was re-judged; its status was left as it is", id)
+}
+
+// blockAfterPassingRejudge records a passing re-judge verdict and keeps the
+// Automaton blocked on the later check that failed. The later checks can take
+// long, so unchanged is asked again in the same lock as the write.
+func (m *Manager) blockAfterPassingRejudge(prd *PRD, v GuardrailVerdict, rej Decision, reused bool, reason string, unchanged func(*PRD) bool) (*PRD, error) {
+	var old PRDStatus
+	var stale bool
+	m.store.WithLock(func() {
+		if stale = !unchanged(prd); stale {
+			return
+		}
+		old = prd.Status
+		if !reused || !verdictAlreadyRecorded(prd, v) {
+			prd.Verdicts = append(prd.Verdicts, v)
+		}
+		// The later check's own Decision comes last, so this block is not
+		// read as the review's.
+		prd.Decisions = append(prd.Decisions, rej, Decision{
+			At: time.Now(), Kind: "rejudge_later_check_block", Actor: "autonomous", Note: reason,
+		})
+		prd.Status = PRDBlocked
+		prd.BlockedReason = reason
+		prd.RulesReviewOutcome = nil
+	})
+	if stale {
+		return nil, changedWhileRejudged(prd.ID)
+	}
+	if err := m.store.SavePRD(prd); err != nil {
+		return nil, fmt.Errorf("rejudge completion guardrail: prd %s: record later check block: %w", prd.ID, err)
+	}
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "rejudge_later_check_block"), nil)
 	m.EmitPRDUpdate(prd.ID)
 	return prd, nil
 }

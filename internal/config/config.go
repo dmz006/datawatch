@@ -1433,8 +1433,7 @@ type OllamaConfig struct {
 	Detection   DetectionConfig `yaml:"detection,omitempty"`
 	ConsoleCols int             `yaml:"console_cols,omitempty"`
 	ConsoleRows int             `yaml:"console_rows,omitempty"`
-	OutputMode  string          `yaml:"output_mode,omitempty"` // "terminal" (default) or "log"
-	InputMode   string          `yaml:"input_mode,omitempty"`  // "tmux" (default) or "none"
+	InputMode   string          `yaml:"input_mode,omitempty"` // "tmux" (default) or "none"
 }
 
 // OpenWebUIConfig holds OpenWebUI backend configuration.
@@ -8883,10 +8882,9 @@ func (c *Config) GetOutputMode(backend string) string {
 	case "opencode-prompt":
 		mode = c.OpenCodePrompt.OutputMode
 	case "ollama":
-		mode = c.Ollama.OutputMode
-		if mode == "" {
-			return "chat" // Ollama defaults to chat UI (BL77)
-		}
+		// Ollama sessions are chat only (no terminal or log view). A value
+		// stored by an older release is ignored.
+		return "chat"
 	case "openwebui":
 		mode = c.OpenWebUI.OutputMode
 		if mode == "" {
@@ -9842,7 +9840,28 @@ func LoadSecure(path string, password []byte) (*Config, error) {
 }
 
 // SaveSecure writes config to path, encrypting if password is non-nil.
+// The encryption takes a new salt, and so the data key that comes from it
+// changes: a write of an install that has data uses SaveSecureKeepingSalt.
 func SaveSecure(cfg *Config, path string, password []byte) error {
+	return writeSealedConfig(cfg, path, password, func(data []byte) ([]byte, error) {
+		return Encrypt(data, password)
+	})
+}
+
+// SaveSecureKeepingSalt is SaveSecure that keeps the salt the data stores are
+// keyed from. The nonce of every write is still new.
+func SaveSecureKeepingSalt(cfg *Config, path string, password []byte) error {
+	return writeSealedConfig(cfg, path, password, func(data []byte) ([]byte, error) {
+		salt, err := dataSaltInUse(path, cfg.DataDir)
+		if err != nil {
+			return nil, err
+		}
+		return EncryptWithSalt(data, password, salt)
+	})
+}
+
+// writeSealedConfig writes config to path, sealed with seal when password is non-nil.
+func writeSealedConfig(cfg *Config, path string, password []byte, seal func([]byte) ([]byte, error)) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return fmt.Errorf("create config dir: %w", err)
 	}
@@ -9851,7 +9870,7 @@ func SaveSecure(cfg *Config, path string, password []byte) error {
 		return fmt.Errorf("marshal config: %w", err)
 	}
 	if password != nil {
-		data, err = Encrypt(data, password)
+		data, err = seal(data)
 		if err != nil {
 			return fmt.Errorf("encrypt config: %w", err)
 		}
@@ -9876,6 +9895,12 @@ func Save(cfg *Config, path string) error {
 	data, err := yaml.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("marshal config: %w", err)
+	}
+
+	// This write is plain: over an encrypted config it drops the salt in the
+	// header, which stays on disk first.
+	if err := keepSaltOfSealedConfig(cfg.DataDir, path); err != nil {
+		return fmt.Errorf("config %s not written: keep the salt of the encrypted config: %w", path, err)
 	}
 
 	if err := os.WriteFile(path, data, 0600); err != nil {

@@ -551,7 +551,7 @@ func backoffBackpressure(bo *autonomous.Backoff) func(pool, model string) (bool,
 			return false, ""
 		}
 		if blocked, why := bo.BlockedModel(backend, model); blocked {
-			return true, "backoff: " + why
+			return true, autonomous.BackoffGateWaitPrefix + why
 		}
 		return false, ""
 	}
@@ -601,7 +601,7 @@ func sharedNodeBackpressure() func(pool string, held, limit int) (bool, string) 
 		// limit come from the ledger as arguments; reading the ledger back
 		// here would deadlock it.
 		if why := fingerprintPeerGate.ReasonWithHeld(node, held, limit); why != "" {
-			return true, "shared node: " + why
+			return true, autonomous.SharedNodeGateWaitPrefix + why
 		}
 		return false, ""
 	}
@@ -853,7 +853,7 @@ func gpuNodeBackpressure(limitPct func() int, mu *sync.Mutex, util map[string]fl
 		u, ok := util[strings.TrimPrefix(pool, "node:")]
 		mu.Unlock()
 		if ok && u >= float64(limit) {
-			return true, fmt.Sprintf("GPU %.0f%% busy (limit %d%%)", u, limit)
+			return true, fmt.Sprintf("%s%.0f%s%d%%)", autonomous.GPUGateWaitPrefix, u, autonomous.GPUGateWaitInfix, limit)
 		}
 		return false, ""
 	}
@@ -1065,6 +1065,8 @@ func syncVerifierPools(led *capacity.Ledger, cache *verifierNodeCache, gate veri
 // backpressure, reaps leaked leases and raises long-wait alerts. It returns
 // the ledger so the pin keepers can tell when a node is in use.
 func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager, amgr *autonomous.Manager, httpServer *server.HTTPServer, gate verifierCapGate, alertFn func(title, body string), nodeAlerts autonomous.NodeLoadAlerts) *capacity.Ledger {
+	// Checker sessions older than this were left by an earlier daemon.
+	daemonUp := time.Now()
 	var gpuMu sync.Mutex
 	gpuUtil := map[string]float64{}
 	// servedModel is the size of the model each node last had loaded. syncPools
@@ -1170,7 +1172,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	// when autonomous.capacity_fallthrough is on.
 	amgr.SetCapacityAlternates(capacityAlternatesFor(capacityAlternatesSource{
 		LaneFill: func() autonomous.LaneFillConfig { return amgr.Config().LaneFill },
-		Entries:  registryEntries(httpServer.InferenceRegistry),
+		Entries:  entriesAllowing(inference.UseTask, registryEntries(httpServer.InferenceRegistry)),
 		Caps: newLaneFillCapSource(httpServer.InferenceRegistry,
 			func() map[string]int { return cfg.Autonomous.PlanTierMaxInflight }),
 		Inflight: ledgerInflight(led),
@@ -1334,6 +1336,8 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	judges := newVerifierRegistry()
 	_, _, judgeStartedFn := judgeAdmitters(led, judges, keys, amgr.CapacityWaitDuration(), choices)
 	wireJudgeAdmission(amgr, judges)
+	// A judge candidate that may not check work is never picked by the policy.
+	judgeCapacityTryAdmit = gateJudgeProbe(httpServer.InferenceRegistry, judgeCapacityTryAdmit)
 	judgeSessionStarted = judgeStartedFn
 	// Adopt, never double-spawn: on a daemon restart a guardrail-judge
 	// session may still be live while the capacity ledger is empty, so the
@@ -1341,19 +1345,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	// already-running judge named exactly "autonomous:guardrail:<unit id>"
 	// instead of spawning a second one. See judgeLiveSession in
 	// session_judgment.go (it is consulted only for judge session names).
-	judgeLiveSession = func(sessionName string) string {
-		var bestID string
-		var bestAt time.Time
-		for _, s := range mgr.ListSessions() {
-			if s.Name != sessionName || !sessionRunning(mgr, s.FullID) {
-				continue
-			}
-			if bestID == "" || s.CreatedAt.After(bestAt) {
-				bestID, bestAt = s.FullID, s.CreatedAt
-			}
-		}
-		return bestID
-	}
+	judgeLiveSession = checkerLookup(mgr, daemonUp)
 	// Judge leases ("judge:...") share the same live-session / spawn-grace
 	// treatment as verifier leases under the reaper; the judges registry
 	// also backs the startup guardrail-judge reconcile host.
@@ -1413,19 +1405,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	// exactly "autonomous:verify:<task id>" instead of spawning a second
 	// one — the verifier twin of the judgeLiveSession guard above (it is
 	// consulted only for verifier session names).
-	verifierLiveSession = func(sessionName string) string {
-		var bestID string
-		var bestAt time.Time
-		for _, s := range mgr.ListSessions() {
-			if s.Name != sessionName || !sessionRunning(mgr, s.FullID) {
-				continue
-			}
-			if bestID == "" || s.CreatedAt.After(bestAt) {
-				bestID, bestAt = s.FullID, s.CreatedAt
-			}
-		}
-		return bestID
-	}
+	verifierLiveSession = checkerLookup(mgr, daemonUp)
 
 	wireVerifierAdmission(amgr, func(id string) int { return sessionPriority(mgr, id) }, verifiers)
 
@@ -1810,7 +1790,8 @@ func interactiveAdmitRequest(holder string, pools []string, node, model string, 
 }
 
 func councilAdmitRequest(holder, prdID string, pools []string, node, model string, priority int) capacity.Request {
-	return capacity.Request{Holder: holder, PRDID: prdID, Pools: pools, Node: node, Model: model, Priority: priority}
+	// A council run waits at its session's priority, not the Automaton's.
+	return capacity.Request{Holder: holder, PRDID: prdID, Pools: pools, Node: node, Model: model, Priority: priority, OwnPriority: true}
 }
 
 // sessionComputeNode builds the resolver that names the compute node a session

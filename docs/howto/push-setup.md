@@ -166,10 +166,12 @@ The Android `UnifiedPushSseService` implements this flow:
 
 - **401 on registration.** All push endpoints require `Authorization: Bearer
   <token>` when `server.token` is set. Ensure the Android app sends the token.
-- **Registration lost after daemon restart.** Registrations are in-memory.
-  The Android app should re-register on connection loss or after a
-  daemon restart (monitor the daemon version via `/api/version` and
-  re-register when it changes).
+- **After a daemon restart.** Registrations are saved in
+  `<data_dir>/push_registrations.json` and loaded again at startup, so the
+  app does not have to register again. The file holds the endpoint tokens
+  and keys: it is sealed when `--secure` is on, and plain (mode 0600)
+  otherwise. If the daemon cannot read it, it logs a warning, leaves the
+  file as it is and keeps new registrations only until the next restart.
 - **Endpoint URL must be HTTPS.** The daemon will POST to the registered
   URL; ensure it is reachable over HTTPS. Plain HTTP endpoints are accepted
   for local testing but not recommended in production.

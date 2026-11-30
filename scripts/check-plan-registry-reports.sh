@@ -7,6 +7,8 @@
 #   plan-registry-reconciliation-list.md
 #   plan-registry-reconciliation-batch-01.md .. batch-06.md
 #   plan-registry-reconciliation-summary.md
+# A batch report the age tidy moved to archive/<month>/ under the reports
+# directory is read from there; every check below applies to it unchanged.
 #
 # and fails (non-zero exit, one clear message per problem) when any of
 # these is false:
@@ -35,6 +37,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPORTS_DIR="${1:-$ROOT/docs/plans/reports}"
 
 python3 - "$REPORTS_DIR" <<'PY'
+import glob
 import os
 import re
 import sys
@@ -48,6 +51,10 @@ BATCHES = [f"plan-registry-reconciliation-batch-0{i}.md" for i in range(1, 7)]
 
 def read(name):
     path = os.path.join(base, name)
+    if name in BATCHES and not os.path.isfile(path):
+        archived = glob.glob(os.path.join(glob.escape(base), "archive", "*", name))
+        if len(archived) == 1:
+            path = archived[0]
     if not os.path.isfile(path):
         problems.append(f"{name}: file not found in {base}")
         return None

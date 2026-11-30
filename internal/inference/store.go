@@ -41,6 +41,14 @@ func newRegistryFromFile(path string, key []byte) (*Registry, error) {
 					stored[i].Name, string(stored[i].VerificationMode))
 			}
 		}
+		// Ollama is chat only: an output_mode stored by an older release
+		// (terminal or log) is read as chat before the registry is loaded,
+		// so the entry stays updatable (Validate refuses terminal and log).
+		for i := range stored {
+			if stored[i].Kind == KindOllama && (stored[i].OutputMode == "terminal" || stored[i].OutputMode == "log") {
+				stored[i].OutputMode = "chat"
+			}
+		}
 		r.LoadSnapshot(stored)
 	} else if err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("llm registry: read: %w", err)
@@ -221,6 +229,12 @@ func (r *Registry) BackfillSessionDefaults() []string {
 		changed := false
 		if llm.OutputMode == "" {
 			llm.OutputMode = KindDefaultOutputMode(llm.Kind)
+			changed = true
+		}
+		// Ollama is chat only; an output_mode stored by an older release
+		// (terminal or log) is read as chat.
+		if llm.Kind == KindOllama && llm.OutputMode != "chat" {
+			llm.OutputMode = "chat"
 			changed = true
 		}
 		if llm.InputMode == "" {

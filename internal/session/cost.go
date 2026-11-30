@@ -177,12 +177,16 @@ func (m *Manager) addUsage(sessID string, tokensIn, tokensOut int, override Cost
 		}
 	}
 	deltaUSD := EstimateCost(rate, tokensIn, tokensOut)
-	sess.TokensIn += tokensIn
-	sess.TokensOut += tokensOut
-	sess.EstCostUSD += deltaUSD
-	if setTracker != nil {
-		setTracker(sess)
-	}
+	// The session pointer is shared with readers that copy it under the store
+	// lock. setTracker only sets fields: it must not call the store.
+	m.store.writeFields(func() {
+		sess.TokensIn += tokensIn
+		sess.TokensOut += tokensOut
+		sess.EstCostUSD += deltaUSD
+		if setTracker != nil {
+			setTracker(sess)
+		}
+	})
 	if err := m.SaveSession(sess); err != nil {
 		return err
 	}

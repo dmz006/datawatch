@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/usagecalc"
 )
 
 // DefaultWorkerMarker is the part of a transcript directory name that marks a session run in
@@ -32,11 +34,59 @@ func (t Tokens) Add(o Tokens) Tokens {
 }
 
 // Bucket is the tokens of one clock hour, split between worker/verifier sessions and the
-// rest. Hour is the start of the hour in UTC.
+// rest. Hour is the start of the hour in UTC. A cut inside an hour (ReadOptions.Cuts, a
+// reset) makes two buckets of it: Hour is then where each starts and Until where it ends.
 type Bucket struct {
 	Hour   time.Time `json:"hour"`
+	Until  time.Time `json:"until,omitzero"`
 	Worker Tokens    `json:"worker"`
 	Other  Tokens    `json:"other"`
+}
+
+// end is where the bucket stops: Until, or an hour after Hour.
+func (b Bucket) end() time.Time {
+	if b.Until.IsZero() {
+		return b.Hour.Add(time.Hour)
+	}
+	return b.Until
+}
+
+// bucketSpan is the bucket that holds at: its clock hour, split at any cut inside it.
+func bucketSpan(at time.Time, cuts []time.Time) (start, until time.Time) {
+	hour := at.Truncate(time.Hour)
+	start, until = hour, hour.Add(time.Hour)
+	for _, c := range cuts {
+		c = c.UTC()
+		switch {
+		case !c.After(start) || !c.Before(until):
+		case at.Before(c):
+			until = c
+		default:
+			start = c
+		}
+	}
+	if until.Equal(start.Add(time.Hour)) {
+		return start, time.Time{}
+	}
+	return start, until
+}
+
+// ResetCuts are the reset instants from since to the first one after now: where the hourly
+// buckets are split, so no figure since a reset counts the tokens before it.
+func ResetCuts(reset usagecalc.ResetSpec, since, now time.Time) []time.Time {
+	next, err := reset.NextReset(now)
+	if err != nil {
+		return nil
+	}
+	cuts := []time.Time{next}
+	for at := now; ; {
+		last, err := reset.LastReset(at)
+		if err != nil || last.Before(since) {
+			return cuts
+		}
+		cuts = append(cuts, last)
+		at = last.Add(-time.Second)
+	}
 }
 
 // Total is the worker and other tokens together.
@@ -67,6 +117,8 @@ type ReadOptions struct {
 	// WorkerMarker is the text in a project directory name that marks a worker or verifier
 	// session. Empty means DefaultWorkerMarker.
 	WorkerMarker string
+	// Cuts are instants no bucket may span (see ResetCuts).
+	Cuts []time.Time
 }
 
 // transcriptLine is the part of a transcript line the reader needs.
@@ -120,7 +172,7 @@ func ReadDir(dir string, opts ReadOptions) (*Usage, error) {
 			}
 		}
 		worker := strings.Contains(filepath.Base(filepath.Dir(f)), marker)
-		if err := readFile(f, worker, opts.Since, u, seen, hours); err != nil {
+		if err := readFile(f, worker, opts, u, seen, hours); err != nil {
 			continue
 		}
 		u.Files++
@@ -133,7 +185,7 @@ func ReadDir(dir string, opts ReadOptions) (*Usage, error) {
 	return u, nil
 }
 
-func readFile(path string, worker bool, since time.Time, u *Usage, seen map[string]bool, hours map[time.Time]*Bucket) error {
+func readFile(path string, worker bool, opts ReadOptions, u *Usage, seen map[string]bool, hours map[time.Time]*Bucket) error {
 	fh, err := os.Open(path)
 	if err != nil {
 		return err
@@ -144,7 +196,7 @@ func readFile(path string, worker bool, since time.Time, u *Usage, seen map[stri
 	for {
 		raw, err := r.ReadBytes('\n')
 		if len(strings.TrimSpace(string(raw))) > 0 {
-			countLine(raw, worker, since, u, seen, hours)
+			countLine(raw, worker, opts, u, seen, hours)
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
@@ -155,7 +207,7 @@ func readFile(path string, worker bool, since time.Time, u *Usage, seen map[stri
 	}
 }
 
-func countLine(raw []byte, worker bool, since time.Time, u *Usage, seen map[string]bool, hours map[time.Time]*Bucket) {
+func countLine(raw []byte, worker bool, opts ReadOptions, u *Usage, seen map[string]bool, hours map[time.Time]*Bucket) {
 	var l transcriptLine
 	if err := json.Unmarshal(raw, &l); err != nil {
 		u.Malformed++
@@ -180,14 +232,14 @@ func countLine(raw []byte, worker bool, since time.Time, u *Usage, seen map[stri
 		}
 		seen[id] = true
 	}
-	if !since.IsZero() && at.Before(since) {
+	if !opts.Since.IsZero() && at.Before(opts.Since) {
 		return
 	}
 	at = at.UTC()
-	hour := at.Truncate(time.Hour)
+	hour, until := bucketSpan(at, opts.Cuts)
 	b := hours[hour]
 	if b == nil {
-		b = &Bucket{Hour: hour}
+		b = &Bucket{Hour: hour, Until: until}
 		hours[hour] = b
 	}
 	use := l.Message.Usage

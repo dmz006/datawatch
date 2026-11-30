@@ -173,6 +173,9 @@ func (m *Manager) refuseTypingWithoutAgent(snap *Session) error {
 // mayTypeRateLimitResume holds the line that resumes a rate-limited session,
 // which goes to tmux directly, to the typing guard.
 func (m *Manager) mayTypeRateLimitResume(sess *Session, msg string) bool {
+	if m.RefuseIfFinishing(sess.FullID, "rate-limit-resume", msg) != nil {
+		return false
+	}
 	snap := m.store.Snapshot(sess)
 	if err := m.refuseTypingWithoutAgent(&snap); err != nil {
 		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: "rate-limit-resume", Length: len(msg), Reason: err.Error()})

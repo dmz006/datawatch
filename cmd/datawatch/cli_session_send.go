@@ -3,10 +3,8 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
-	"io"
+	"errors"
 	"net/http"
 	"os"
 
@@ -23,42 +21,39 @@ func cliSendSource() string {
 	return "cli"
 }
 
-// sendReply is the answer of POST /api/sessions/send.
-type sendReply struct {
+// sendAnswer is the answer of POST /api/sessions/send.
+type sendAnswer struct {
 	OK    bool   `json:"ok"`
 	Held  bool   `json:"held"`
 	Error string `json:"error"`
 }
 
+// noSendEndpoint is a refusal that says the daemon has no send endpoint.
+type noSendEndpoint struct{ refusal error }
+
+func (e *noSendEndpoint) Error() string { return e.refusal.Error() }
+
 // trySessionSend posts to the send endpoint. reached is false when no daemon
 // answered. A daemon that did not type the text is an error, except a held
 // message, which is reported in held.
 func trySessionSend(cfg *config.Config, url string, body []byte) (reached bool, held string, err error) {
-	client, token := daemonHTTPClient(cfg)
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
-	if err != nil {
+	reply, reached := postSend(cfg, url, body)
+	if !reached {
 		return false, "", nil
 	}
-	req.Header.Set("Content-Type", "application/json")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+	var a sendAnswer
+	parsed := json.Unmarshal(reply.body, &a) == nil
+	if parsed && a.Held {
+		return true, a.Error, nil
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return false, "", nil
+	if err := reply.refusal(); err != nil {
+		if reply.status == http.StatusNotFound {
+			err = &noSendEndpoint{err}
+		}
+		return true, "", err
 	}
-	defer func() { _ = resp.Body.Close() }()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	var r sendReply
-	if json.Unmarshal(raw, &r) != nil {
-		// Not this endpoint's answer: left as before.
-		return true, "", nil
-	}
-	switch {
-	case r.Held:
-		return true, r.Error, nil
-	case !r.OK && r.Error != "":
-		return true, "", fmt.Errorf("%s", r.Error)
+	if parsed && !a.OK && a.Error != "" {
+		return true, "", errors.New(a.Error)
 	}
 	return true, "", nil
 }

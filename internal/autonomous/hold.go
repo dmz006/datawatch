@@ -152,7 +152,7 @@ func (m *Manager) Hold(prdID string, req HoldRequest, actor string) (*PRD, error
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, old, lastDecision(prd, "hold"), nil)
+	m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "hold"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
 }
@@ -204,7 +204,7 @@ func (m *Manager) ExtendHold(prdID string, req HoldRequest, actor string) (*PRD,
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, PRDHeld, lastDecision(prd, "hold_extend"), nil)
+	m.emitPRDStatus(prd, PRDHeld, m.lastDecisionLocked(prd, "hold_extend"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
 }
@@ -244,7 +244,7 @@ func (m *Manager) ReleaseHold(prdID, actor, note string) (*PRD, error) {
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
-	m.emitPRDStatus(prd, PRDHeld, lastDecision(prd, "hold_release"), nil)
+	m.emitPRDStatus(prd, PRDHeld, m.lastDecisionLocked(prd, "hold_release"), nil)
 	updated, _ := m.store.GetPRD(prdID)
 	return updated, nil
 }

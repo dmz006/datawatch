@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -57,7 +58,7 @@ func (m *Manager) mergeHoldReason(prd *PRD, t *Task) string {
 				}
 				if x.WorktreeBranch != "" && x.Status == TaskCompleted &&
 					(x.MergeState == "" || x.MergeState == MergeStatePending) {
-					reason = fmt.Sprintf("waiting for the merge of task %s into the Automaton branch", x.ID)
+					reason = fmt.Sprintf(mergeHoldNotePrefix+"%s into the Automaton branch", x.ID)
 					return
 				}
 			}
@@ -91,8 +92,7 @@ func (m *Manager) mergeHold(prd *PRD, t *Task) bool {
 
 // isMergeHoldNote reports whether s is a note written by mergeHold.
 func isMergeHoldNote(s string) bool {
-	const p = "waiting for the merge of task "
-	return len(s) >= len(p) && s[:len(p)] == p
+	return strings.HasPrefix(s, mergeHoldNotePrefix)
 }
 
 // mergeHoldPending reports whether any task of prd that has not started is

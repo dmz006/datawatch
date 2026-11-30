@@ -210,7 +210,7 @@ type mcpBridgeAPI interface {
 var startTime = time.Now()
 
 // Version is set at build time. The server package uses this for /api/health and /api/info.
-var Version = "9.187.46"
+var Version = "9.187.62"
 
 // broadcastSessionsAsync pushes the session-list change to every client
 // without blocking the caller. The default-view sessions are selected with
@@ -2496,6 +2496,9 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 			if !ok {
 				return fmt.Sprintf("Session %s not found", sessID)
 			}
+			if err := s.manager.RefuseIfFinishing(sess.FullID, "sendkey", "keys "+keyName); err != nil {
+				return "Error: " + err.Error()
+			}
 			// Split into individual keys and send sequentially
 			keys := strings.Fields(keyName)
 			for _, k := range keys {
@@ -2820,7 +2823,13 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if ok {
-					_ = s.manager.SendRawKeys(sess.FullID, d.Text)
+					// Keys arrive one at a time: one view is told once.
+					if err := s.manager.SendRawKeys(sess.FullID, d.Text); errors.Is(err, session.ErrSessionFinishing) && c.refusedKeys != sess.FullID {
+						c.refusedKeys = sess.FullID
+						noteRaw, _ := json.Marshal(NotificationData{Message: "Error: " + err.Error()})
+						note, _ := json.Marshal(WSMessage{Type: MsgNotification, Data: noteRaw, Timestamp: time.Now()})
+						c.safeSend(note)
+					}
 				}
 			} else {
 				cmd := router.Command{Type: router.CmdSend, SessionID: d.SessionID, Text: d.Text}
@@ -5658,6 +5667,9 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 				if llmEntry.OutputMode != "" && opts.OutputMode == "" {
 					opts.OutputMode = llmEntry.OutputMode
 				}
+				if llmEntry.Kind == inference.KindOllama {
+					opts.OutputMode = "chat" // Ollama sessions are chat only
+				}
 				if llmEntry.InputMode != "" && opts.InputMode == "" {
 					opts.InputMode = llmEntry.InputMode
 				}
@@ -5696,6 +5708,26 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 	// double-acquire the same pool and could deadlock a node capped at 1.
 	// Short timeout (a few seconds, not the autonomous path's hours-long
 	// default) because this blocks a synchronous HTTP request.
+	// A start the daemon marked with a use is held to the entry's allowed uses.
+	// Checked here, after every default and override has chosen the backend.
+	if use := r.Header.Get(InternalModelUseHeader); use != "" {
+		ref := resolvedLLMRef
+		if ref == "" || opts.Backend != req.Backend {
+			ref = opts.Backend
+		}
+		if ref == "" && s.cfg != nil {
+			ref = s.cfg.Session.LLMBackend
+		}
+		if ref == "" {
+			ref = string(inference.KindClaudeCode)
+		}
+		if err := inference.CheckUse(s.inferenceReg, ref, inference.Use(use)); err != nil {
+			jsonError(w, http.StatusForbidden, err.Error())
+			return
+		}
+		// Kept on the session: a later move to another backend is held to it.
+		opts.ModelUse = use
+	}
 	capacityHolder := ""
 	// Admission class is decided by how the daemon launched this start (the
 	// internal marker), never by a request field: one_shot is accepted and
@@ -6642,7 +6674,6 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 			"host":         s.cfg.Ollama.Host,
 			"console_cols": s.cfg.Ollama.ConsoleCols,
 			"console_rows": s.cfg.Ollama.ConsoleRows,
-			"output_mode":  s.cfg.Ollama.OutputMode,
 			"input_mode":   s.cfg.Ollama.InputMode,
 		},
 		"opencode": map[string]interface{}{
@@ -10098,8 +10129,6 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 			cfg.OpenCodeACP.OutputMode = toString(v)
 		case "opencode_prompt.output_mode":
 			cfg.OpenCodePrompt.OutputMode = toString(v)
-		case "ollama.output_mode":
-			cfg.Ollama.OutputMode = toString(v)
 		case "openwebui.output_mode":
 			cfg.OpenWebUI.OutputMode = toString(v)
 		case "aider.output_mode":
@@ -15522,7 +15551,22 @@ func (s *Server) handleChannelSend(w http.ResponseWriter, r *http.Request) {
 	// (30 s gap, 90 s deadline) before injecting. Multiple messages that arrive
 	// while the operator is typing are batched and sent in arrival order once
 	// idle is confirmed; messages after the first in a batch skip the idle wait.
+	// A one-shot worker that has signalled takes no more messages. Asked here
+	// and again after the wait below.
+	refuse := func() error {
+		if body.SessionID == "" {
+			return nil
+		}
+		return s.manager.RefuseIfFinishing(body.SessionID, "channel", body.Text)
+	}
+	if err := refuse(); err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
 	doSend := func() error {
+		if err := refuse(); err != nil {
+			return err
+		}
 		url := fmt.Sprintf("http://127.0.0.1:%d/send", channelPort)
 		payload, _ := json.Marshal(map[string]string{
 			"text":       body.Text,
@@ -15542,6 +15586,10 @@ func (s *Server) handleChannelSend(w http.ResponseWriter, r *http.Request) {
 		sendErr = s.manager.QueueChannelSend(body.SessionID, doSend)
 	} else {
 		sendErr = doSend()
+	}
+	if errors.Is(sendErr, session.ErrSessionFinishing) {
+		http.Error(w, sendErr.Error(), http.StatusConflict)
+		return
 	}
 	if sendErr != nil {
 		http.Error(w, fmt.Sprintf("channel server unreachable: %v", sendErr), http.StatusBadGateway)
