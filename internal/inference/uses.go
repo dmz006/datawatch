@@ -21,7 +21,7 @@ const (
 	UseTask Use = "task"
 	// UseCheck is checking work: verifiers, judges and graders.
 	UseCheck Use = "check"
-	// UseHelper is a helper job: session summaries and reading images.
+	// UseHelper is a helper job: session summaries.
 	UseHelper Use = "helper"
 )
 
