@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -221,11 +222,48 @@ func reductions(l *List, c Changes, hash string) []string {
 // tool. It is what 10.0 can record about who answered; it is not proof.
 func byOperator(c Caller) bool { return c.SessionID == "" && !c.ViaTool }
 
+// alternativeWords mark a new item that offers another way out.
+var alternativeWords = regexp.MustCompile(`(?i)\b(or|otherwise|else|failing that)\b`)
+
+// onlyAdds reports whether adding items is all that was done to a fixed list,
+// which needs no review. It is not so when: anything of the first list, the
+// ask or the reviewer settings changed; an item added later was changed or
+// removed afterwards; a new item offers an alternative ("or"); or a "no" on
+// the changes, or a reviewer's finding of a reduction, was ever recorded and
+// still stands.
+func onlyAdds(l *List, c Changes) bool {
+	if len(c.Added) == 0 || len(c.Removed) > 0 || len(c.Altered) > 0 || c.AskText || c.Reviewer {
+		return false
+	}
+	added := map[string]bool{}
+	for _, id := range c.Added {
+		added[id] = true
+		if _, it := l.item(id); it == nil || alternativeWords.MatchString(it.Statement) {
+			return false
+		}
+	}
+	first := map[string]bool{}
+	for _, it := range l.Revisions[0].Items {
+		first[it.ID] = true
+	}
+	for _, rev := range l.Revisions[1:] {
+		for _, was := range rev.Items {
+			if first[was.ID] {
+				continue
+			}
+			if _, is := l.item(was.ID); !added[was.ID] || itemHash(*is) != itemHash(was) || is.Revision != was.Revision {
+				return false
+			}
+		}
+	}
+	return !slices.ContainsFunc(l.Refusals, func(r Refusal) bool { return r.Item == changesItem }) &&
+		!slices.ContainsFunc(l.ChangeChecks, func(c ChangeCheck) bool { return len(c.Reduces) > 0 })
+}
+
 // changesPending says why a changed list still waits for a review, or "" when
-// someone other than the worker has reviewed it. forOperator is set when a
-// change drops or weakens part of the request: only the operator clears that.
-//
-// Added items are held to the same review for now; see the design.
+// nothing but items was added, or someone other than the worker has reviewed
+// the changes. forOperator is set when a change drops or weakens part of the
+// request: only the operator clears that.
 func changesPending(l *List, c Changes) (why, forOperator string) {
 	if !c.Any() {
 		return "", ""
@@ -243,7 +281,7 @@ func changesPending(l *List, c Changes) (why, forOperator string) {
 		forOperator = "a change drops or weakens part of the request, so it is the operator's: " + strings.Join(r, ", ")
 		return forOperator, forOperator
 	}
-	if current {
+	if current || onlyAdds(l, c) {
 		return "", ""
 	}
 	keeps, other := false, false

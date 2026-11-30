@@ -1040,7 +1040,17 @@ func TestASessionChangesItsListAndNoPlainDoneAppears(t *testing.T) {
 	if r := Read(l); r.Done || r.PlainDone || read(l, "extra").Claim == "" {
 		t.Fatalf("%+v", r)
 	}
-	// Even with the operator answering everything, the changed list is shown.
+	// Adding an item needs no review of the changes: with the operator
+	// answering everything, the list reads done only once a run has closed it,
+	// and the addition stays shown.
 	must[*List](t)(w.svc.Confirm("r1", "extra", true, "yes", "", "", operator))
+	wantStatus(t, w.cover("r1"), StatusNeedsRun)
+	l = w.work("r1", "c1")
+	wantStatus(t, l, StatusDone)
+	if got := Read(l).Reasons; len(got) != 1 || got[0] != "added extra" {
+		t.Fatalf("the change is no longer shown: %v", got)
+	}
+	// Taking an item away is not adding: no plain done appears.
+	must[*List](t)(w.svc.Edit(context.Background(), EditInput{RequestID: "r1", Remove: []string{"fix"}}, worker))
 	wantStatus(t, w.cover("r1"), StatusChangedList)
 }
