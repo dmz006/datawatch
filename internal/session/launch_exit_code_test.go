@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -157,5 +158,23 @@ func TestDeclinedDialogWithFailureLineIsALaunchFailure(t *testing.T) {
 	claudeLogLine(l, failLine7)
 	if s := l.snap(); s.State != StateFailed || !strings.HasPrefix(s.LaunchFailure, launchFailedPrefix) {
 		t.Fatalf("state=%s launch failure=%q", s.State, s.LaunchFailure)
+	}
+}
+
+// The frame that shows why the run failed still reaches the web terminal.
+func TestFailureFrameStillReachesTheTerminal(t *testing.T) {
+	l := newLaunch(t, nil)
+	var mu sync.Mutex
+	var frames []string
+	l.mgr.SetScreenCaptureHandler(func(_ *Session, lines []string) {
+		mu.Lock()
+		defer mu.Unlock()
+		frames = append(frames, strings.Join(lines, "\n"))
+	})
+	exitReaders["screen watcher"](l, failLine7, paneBareShell)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(frames) == 0 || !strings.Contains(frames[len(frames)-1], failLine7) {
+		t.Fatalf("the last frame sent does not show the failure line: %q", frames)
 	}
 }

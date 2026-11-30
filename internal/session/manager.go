@@ -3604,6 +3604,10 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 				if current.BackendFamily == "claude-code" {
 					if status, failed := lastClaudeExitFailure(strings.Split(StripANSI(capture), "\n")); failed &&
 						m.endIfClaudeExitedNonZero(fullID, status) {
+						// This is the last tick: send the frame that shows why.
+						if capture != lastCapture && m.onScreenCapture != nil {
+							m.onScreenCapture(sess, strings.Split(capture, "\n"))
+						}
 						return
 					}
 				}
