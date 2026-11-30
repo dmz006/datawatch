@@ -73,6 +73,7 @@
         value: r.accepted_without_proof ? 'accepted' : (result.value || 'unchecked'),
         shown, reason: result.reason || '', claim: r.claim || '', changed: r.changed || '',
         alreadyTrue: !!result.already_true,
+        askSays: r.ask_says || [],
         canConfirm: it.method === 'confirm' && !!list.frozen_at && !/^0001-/.test(list.frozen_at),
       };
     });
@@ -101,7 +102,11 @@
         actions.push(button('no', r.id, T('done_when_confirm_no', 'Not met')));
       }
       if (frozen && r.value !== 'met' && r.value !== 'accepted') actions.push(button('accept', r.id, T('done_when_accept', 'Accept without proof')));
-      return `<tr data-dw-row="${E(r.id)}"><td>${E(r.statement)}</td><td>${E(r.method)}</td><td>${E(r.effect)}</td>` +
+      // A drafted item's wording is a suggestion: the ask's own sentence stays beside it.
+      const asked = r.askSays.length
+        ? `<div style="color:var(--text2);font-size:11px;">${E(T('done_when_ask_says', 'The ask says:'))} ${r.askSays.map(s => '“' + E(s) + '”').join('; ')}</div>`
+        : '';
+      return `<tr data-dw-row="${E(r.id)}"><td>${E(r.statement)}${asked}</td><td>${E(r.method)}</td><td>${E(r.effect)}</td>` +
         `<td data-dw-value="${E(r.value)}"><strong>${E(r.shown)}</strong><div style="color:var(--text2);font-size:11px;">${notes.join('<br>')}</div></td>` +
         `<td>${actions.join(' ')}</td></tr>`;
     }).join('');

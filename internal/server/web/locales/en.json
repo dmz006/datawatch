@@ -6756,5 +6756,6 @@
   "settings_acceptance_reviewer_model": "Reviewer model: Sonnet or Haiku, never Opus (empty = no reviewer; no effect until the daemon can start reviewer runs)",
   "done_when_finished_not_accepted": "finished, not accepted",
   "done_when_for_operator": "Waits for you:",
-  "done_when_review_changes": "I reviewed the changes"
+  "done_when_review_changes": "I reviewed the changes",
+  "done_when_ask_says": "The ask says:"
 }

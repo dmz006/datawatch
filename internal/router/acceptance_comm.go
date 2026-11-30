@@ -80,8 +80,9 @@ type acceptanceCommView struct {
 			Result struct {
 				Value string `json:"value"`
 			} `json:"result"`
-			Accepted bool   `json:"accepted_without_proof"`
-			Claim    string `json:"claim"`
+			Accepted bool     `json:"accepted_without_proof"`
+			Claim    string   `json:"claim"`
+			AskSays  []string `json:"ask_says"`
 		} `json:"items"`
 	} `json:"rollup"`
 }
@@ -112,6 +113,9 @@ func formatAcceptanceView(body string) string {
 		fmt.Fprintf(&b, "\n  %s: %s", it.ID, result)
 		if s := statements[it.ID]; s != "" {
 			fmt.Fprintf(&b, " — %s", s)
+		}
+		if !v.Secure && len(it.AskSays) > 0 {
+			fmt.Fprintf(&b, " (the ask says: \"%s\")", strings.Join(it.AskSays, `"; "`))
 		}
 	}
 	fmt.Fprintf(&b, "\nlist hash: %s", v.Hash)

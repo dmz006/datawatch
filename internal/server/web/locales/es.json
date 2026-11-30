@@ -6756,5 +6756,6 @@
   "settings_acceptance_reviewer_model": "Modelo revisor: Sonnet o Haiku, nunca Opus (vacío = sin revisor; sin efecto hasta que el servicio pueda iniciar revisiones)",
   "done_when_finished_not_accepted": "terminado, no aceptado",
   "done_when_for_operator": "Espera tu decisión:",
-  "done_when_review_changes": "He revisado los cambios"
+  "done_when_review_changes": "He revisado los cambios",
+  "done_when_ask_says": "La petición dice:"
 }

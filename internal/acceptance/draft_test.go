@@ -3,6 +3,7 @@ package acceptance
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -132,4 +133,41 @@ func TestDraftingNeedsAnAllowedReviewerModel(t *testing.T) {
 	if _, _, err := m.svc.Draft(context.Background(), "r1"); !errors.Is(err, ErrNoReviewer) {
 		t.Fatalf("%v", err)
 	}
+}
+
+// The operator's own sentence stays beside a drafter's suggested wording.
+func TestADraftedItemKeepsTheOperatorsSentenceBesideIt(t *testing.T) {
+	m := newModelWorld(t)
+	m.back.replies["draft"] = draftJSON(
+		proposal("export", "the export writes every row", "Make the export", "review"),
+		proposal("both", "nothing is lost", twoAsks, "confirm"),
+	)
+	draftList(m)
+	_, rejected, err := m.svc.Draft(context.Background(), "r1")
+	if err != nil || len(rejected) != 0 {
+		t.Fatalf("%v %+v", err, rejected)
+	}
+	// An item sent as drafted cannot put words of its own there.
+	l := must[*List](t)(m.svc.Edit(context.Background(), EditInput{RequestID: "r1", Upsert: []Item{
+		{ID: "made-up", Statement: "fine", From: "Delete the old files", Source: SourcePlanner, Method: MethodConfirm},
+		{ID: "own", Statement: "my own item", From: oneAsk, Method: MethodConfirm},
+	}}, worker))
+	check := func(l *List) {
+		t.Helper()
+		got := map[string]string{}
+		for _, r := range Read(l).Items {
+			if len(r.AskSays) > 0 {
+				got[r.ID] = strings.Join(r.AskSays, " | ")
+			}
+		}
+		want := map[string]string{
+			"export": "Make the export work",
+			"both":   "Make the export work | Keep the old files",
+		}
+		if !maps.Equal(got, want) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	check(l)
+	check(must[*List](t)(m.svc.Freeze(context.Background(), "r1", l.Hash(), operator, "")))
 }

@@ -89,3 +89,17 @@ test('the module is loaded, cached and mounted', () => {
   assert.ok(read('sw.js').includes("'/app-done-when.js'"));
   assert.ok(read('app.js').includes('window.doneWhen.mount(body, id)'));
 });
+
+test('a drafted item shows the sentence of the ask beside the suggested wording, escaped', () => {
+  const html = dw.tableHtml({
+    ...view,
+    list: { ...view.list, items: [{ id: 'd', statement: 'suggested wording', method: 'review', source: 'planner' }] },
+    rollup: { status: 'open', items: [{ id: 'd', result: { value: 'unchecked' }, ask_says: ['Keep the <old> files', 'Make it work'] }] },
+  });
+  const cell = html.slice(html.indexOf('<tr data-dw-row="d">'), html.indexOf('</td>', html.indexOf('<tr data-dw-row="d">')));
+  assert.ok(cell.includes('suggested wording'), cell);
+  assert.ok(cell.includes('The ask says:'), cell);
+  assert.ok(cell.includes('Keep the &lt;old&gt; files'), cell);
+  assert.ok(cell.includes('Make it work'), cell);
+  assert.ok(!dw.tableHtml(view).includes('The ask says:'));
+});

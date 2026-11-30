@@ -60,6 +60,9 @@ type ItemRead struct {
 	// cannot show it came from someone other than the doer.
 	Claim   string `json:"claim,omitempty"`
 	Changed string `json:"changed,omitempty"` // added or altered since revision 1
+	// AskSays are the sentences of the ask a drafted item quotes, as the ask
+	// has them, to be shown beside the drafter's suggested wording.
+	AskSays []string `json:"ask_says,omitempty"`
 }
 
 // Rollup is the reading of a whole list.
@@ -276,6 +279,9 @@ func rollUp(l *List) Rollup {
 			r.Changed = "added"
 		case altered[it.ID]:
 			r.Changed = "altered"
+		}
+		if it.Source == SourcePlanner {
+			r.AskSays = askSentencesQuoted(l.Ask, it.From)
 		}
 		items = append(items, r)
 		if reportOnly(it) {

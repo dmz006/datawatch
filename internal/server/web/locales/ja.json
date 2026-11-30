@@ -6756,5 +6756,6 @@
   "settings_acceptance_reviewer_model": "レビュー用モデル：Sonnet または Haiku（Opus は不可）。空欄はレビュアーなし。デーモンがレビューを開始できるようになるまで効果はありません",
   "done_when_finished_not_accepted": "完了報告あり・未承認",
   "done_when_for_operator": "あなたの判断待ち：",
-  "done_when_review_changes": "変更内容を確認しました"
+  "done_when_review_changes": "変更内容を確認しました",
+  "done_when_ask_says": "依頼の原文:"
 }

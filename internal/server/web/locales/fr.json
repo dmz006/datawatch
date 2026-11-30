@@ -6756,5 +6756,6 @@
   "settings_acceptance_reviewer_model": "Modèle de relecture : Sonnet ou Haiku, jamais Opus (vide = aucun relecteur ; sans effet tant que le service ne peut pas lancer de relectures)",
   "done_when_finished_not_accepted": "terminé, non accepté",
   "done_when_for_operator": "En attente de votre décision :",
-  "done_when_review_changes": "J’ai relu les changements"
+  "done_when_review_changes": "J’ai relu les changements",
+  "done_when_ask_says": "La demande dit :"
 }

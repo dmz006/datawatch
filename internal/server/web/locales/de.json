@@ -6756,5 +6756,6 @@
   "settings_acceptance_reviewer_model": "Prüfermodell: Sonnet oder Haiku, nie Opus (leer = kein Prüfer; ohne Wirkung, bis der Dienst Prüfläufe starten kann)",
   "done_when_finished_not_accepted": "fertig, nicht abgenommen",
   "done_when_for_operator": "Wartet auf dich:",
-  "done_when_review_changes": "Ich habe die Änderungen geprüft"
+  "done_when_review_changes": "Ich habe die Änderungen geprüft",
+  "done_when_ask_says": "In der Anfrage steht:"
 }
