@@ -9840,7 +9840,28 @@ func LoadSecure(path string, password []byte) (*Config, error) {
 }
 
 // SaveSecure writes config to path, encrypting if password is non-nil.
+// The encryption takes a new salt, and so the data key that comes from it
+// changes: a write of an install that has data uses SaveSecureKeepingSalt.
 func SaveSecure(cfg *Config, path string, password []byte) error {
+	return writeSealedConfig(cfg, path, password, func(data []byte) ([]byte, error) {
+		return Encrypt(data, password)
+	})
+}
+
+// SaveSecureKeepingSalt is SaveSecure that keeps the salt the data stores are
+// keyed from. The nonce of every write is still new.
+func SaveSecureKeepingSalt(cfg *Config, path string, password []byte) error {
+	return writeSealedConfig(cfg, path, password, func(data []byte) ([]byte, error) {
+		salt, err := dataSaltInUse(path, cfg.DataDir)
+		if err != nil {
+			return nil, err
+		}
+		return EncryptWithSalt(data, password, salt)
+	})
+}
+
+// writeSealedConfig writes config to path, sealed with seal when password is non-nil.
+func writeSealedConfig(cfg *Config, path string, password []byte, seal func([]byte) ([]byte, error)) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return fmt.Errorf("create config dir: %w", err)
 	}
@@ -9849,7 +9870,7 @@ func SaveSecure(cfg *Config, path string, password []byte) error {
 		return fmt.Errorf("marshal config: %w", err)
 	}
 	if password != nil {
-		data, err = Encrypt(data, password)
+		data, err = seal(data)
 		if err != nil {
 			return fmt.Errorf("encrypt config: %w", err)
 		}

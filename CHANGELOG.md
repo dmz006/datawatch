@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- With encryption on, the data key now stays the same when datawatch first encrypts the config, when `setup` or `config init` saves it, and after a setting is changed while it runs, so saved data is readable at the next `--secure` start. An install that already fails to start with "decrypt failed" is not repaired by this.
 
 ## v9.187.60 — Usage estimates reset with your week
 

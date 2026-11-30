@@ -257,8 +257,8 @@ datawatch security wipe-plaintext --confirm
 ### Data Key
 
 Every store other than the config file uses a 32-byte **data key** derived from
-the same password and the salt in the config header (a legacy `enc.salt` file is
-the fallback), with Argon2id at the older, weaker setting: time=1, memory=64 MiB,
+the same password and the salt in the config header (while the config file is
+plain, the salt in `enc.salt` in the data directory), with Argon2id at the older, weaker setting: time=1, memory=64 MiB,
 threads=4. The stores carry no version marker, so strengthening this setting
 needs a key-rotation migration that does not exist yet. The key lives in process
 memory and is zeroed on exit.
@@ -304,8 +304,8 @@ are used in the at-rest encryption path.
 ## Key Management
 
 - **Source:** Argon2id applied to the operator's `--secure` password and the salt from the encrypted config header
-- **Salt location:** Embedded in the `config.yaml` header (a legacy `enc.salt` file is only a fallback)
-- **Backup:** datawatch backs up nothing. Keep a copy of `config.yaml` — it contains the salt. Without it the key cannot be derived and all encrypted data is unrecoverable. Remember that, until the runtime config write gap above is closed, a copy taken after a settings change may be plain.
+- **Salt location:** Embedded in the `config.yaml` header. A secure start also records it in `enc.salt` in the data directory if that file does not exist, and uses `enc.salt` while the config file is plain (for example after a settings change). datawatch keeps the salt when it encrypts the config again. Do not delete or replace `enc.salt`. An `enc.salt` that already exists is not updated, even if it differs from the header.
+- **Backup:** datawatch backs up nothing. Keep a copy of the encrypted `config.yaml` and of `enc.salt` — they hold the salt. Without it the key cannot be derived and all encrypted data is unrecoverable. Remember that, until the runtime config write gap above is closed, a copy taken after a settings change may be plain.
 - **In-memory lifetime:** the key lives in process memory during daemon runtime and is zeroed on exit
 - **Rotation / password change:** **not available.** There is no command to change the password or rotate the data key. `datawatch security` offers only `encryption status`, `encryption migrate`, `wipe-plaintext` and `logs`. A password change today means exporting what you need and starting a new data directory under the new password.
 - **Vault key:** separate from the `--secure` password; see [Secrets Vault](#secrets-vault-secretsdb).

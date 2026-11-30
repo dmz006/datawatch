@@ -618,7 +618,7 @@ func loadConfigDeriveKeys(withPassword func(*config.Config, []byte) error) (*con
 		return nil, nil, err
 	}
 	// Derive data store key using salt embedded in the encrypted config file.
-	// This eliminates the need for a separate enc.salt file.
+	// While the config file is plain, the salt comes from enc.salt.
 	encData, readErr := os.ReadFile(path)
 	if readErr != nil {
 		zeroBytes(pw)
@@ -633,6 +633,8 @@ func loadConfigDeriveKeys(withPassword func(*config.Config, []byte) error) (*con
 			zeroBytes(pw)
 			return cfg, nil, fmt.Errorf("derive data key: %w", saltErr)
 		}
+	} else if err := config.KeepDataSalt(expandHome(cfg.DataDir), salt); err != nil {
+		fmt.Fprintf(os.Stderr, "[warn] could not keep the data key salt in enc.salt; a saved setting may leave the data unreadable at the next start: %v\n", err)
 	}
 	key := config.DeriveKey(pw, salt)
 	if withPassword != nil {
@@ -655,7 +657,7 @@ func saveConfigSecure(cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("read password: %w", err)
 	}
-	err = config.SaveSecure(cfg, path, pw)
+	err = config.SaveSecureKeepingSalt(cfg, path, pw)
 	zeroBytes(pw)
 	return err
 }
@@ -1027,7 +1029,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		if !isConfigEncrypted(cfgPath) {
 			pw, _ := getSecurePassword(false)
 			if pw != nil {
-				if err := config.SaveSecure(cfg, cfgPath, pw); err != nil {
+				if err := config.SaveSecureKeepingSalt(cfg, cfgPath, pw); err != nil {
 					fmt.Printf("[warn] could not encrypt config: %v\n", err)
 				} else {
 					fmt.Println("[secure] Config file encrypted.")
