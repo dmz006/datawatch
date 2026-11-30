@@ -9897,6 +9897,12 @@ func Save(cfg *Config, path string) error {
 		return fmt.Errorf("marshal config: %w", err)
 	}
 
+	// This write is plain: over an encrypted config it drops the salt in the
+	// header, which stays on disk first.
+	if err := keepSaltOfSealedConfig(cfg.DataDir, path); err != nil {
+		return fmt.Errorf("config %s not written: keep the salt of the encrypted config: %w", path, err)
+	}
+
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		return fmt.Errorf("write config %s: %w", path, err)
 	}

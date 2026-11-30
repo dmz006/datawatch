@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - With encryption on, the data key now stays the same when datawatch first encrypts the config, when `setup` or `config init` saves it, and after a setting is changed while it runs, so saved data is readable at the next `--secure` start. An install that already fails to start with "decrypt failed" is not repaired by this.
+- A `--secure` start with a wrong or mistyped password over a plain config no longer encrypts the config with it, which locked the right password out. The password is first checked against the existing sealed data or a check value (`enc.check`); if it does not fit, datawatch stops and leaves the config, the salt and the saved data as they were. On a first start with nothing to check against, a typed password must be entered twice the same, and the config is encrypted with that entry. A damaged `enc.salt` is no longer replaced.
+- `config init` and `setup` no longer save default settings over a config they could not load (this includes `setup signal`, `link` and the setup wizard), and refuse to save an encrypted config under another password.
+- If `enc.salt` and the salt of the encrypted config differ, a settings change now keeps the config's salt in `enc.salt.config-<id>` and warns. See [docs/encryption.md](docs/encryption.md).
 
 ## v9.187.60 — Usage estimates reset with your week
 

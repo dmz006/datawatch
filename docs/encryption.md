@@ -46,6 +46,40 @@ environment. That puts the password wherever the environment comes from (a
 service unit, a shell profile), and anyone who can read the process
 environment as the same user can read it. Protect that source accordingly.
 
+### Which password is accepted
+
+While `config.yaml` is encrypted, only the password that decrypts it is
+accepted. While it is plain (before the first `--secure` start, or after a
+settings change), the file itself cannot tell, so a `--secure` start, and every
+command that needs the data key, first proves the password against what is on
+disk. The first of these that is there decides:
+
+1. `enc.check` in the data directory: a fixed text sealed with the data key,
+   written by a daemon start once its command library has opened. The password,
+   together with `enc.salt`, must open it.
+2. Without a sealed `enc.check`: the sealed stores listed under
+   [What Gets Encrypted](#what-gets-encrypted) (the memory database is not
+   looked at). If any are there, the data key must open at least one.
+3. Without those: the delivery key file `queue.d/store.key`, if there is one.
+   The password must open it.
+
+If the proof fails, datawatch stops with `password refused` and does not write
+`config.yaml`, `enc.salt` or any store. This applies to the typed password and
+to `DATAWATCH_SECURE_PASSWORD`. If there is nothing to prove it against (a
+first `--secure` start), a typed password is asked for twice and both entries
+must match. A password from `DATAWATCH_SECURE_PASSWORD` is taken as it is, so
+check it before that first start. The start encrypts a plain `config.yaml` with
+the same entry that made the data key; it does not ask again.
+
+If `enc.check` is there but you removed the sealed data on purpose to start
+over, remove `enc.check` too. An `enc.salt` that cannot be read or is not 16
+bytes stops a start over a plain config; datawatch never replaces it.
+
+`config init` and the `setup` commands ask for the password again when they save
+an encrypted config, and refuse one that does not pass the same test (or does
+not decrypt the config that is there). If they, or the setup wizard, cannot load
+the existing config, they stop and save nothing.
+
 ### Auto-Detection
 
 If `config.yaml` is already encrypted (a `DWATCH1`, `DWATCH2` or `DWATCH3`
@@ -63,7 +97,8 @@ plain.
 
 | File | Format | Notes |
 |------|--------|-------|
-| `config.yaml` | `DWATCH3` | XChaCha20-Poly1305 + Argon2id. Written encrypted at startup. **Known limitation:** the code path used when a setting is changed at runtime writes plain YAML, so a running secure daemon appears to leave `config.yaml` unencrypted after its first settings change. This was found by reading the code and not reproduced. After changing settings, check with `datawatch security encryption status`. |
+| `config.yaml` | `DWATCH3` | XChaCha20-Poly1305 + Argon2id. Written encrypted at startup. **Known limitation:** the code path used when a setting is changed at runtime writes plain YAML, so a running secure daemon leaves `config.yaml` unencrypted from its first settings change until the next `--secure` start encrypts it again. After changing settings, check with `datawatch security encryption status`. |
+| `enc.check` | `DWDAT2` | A fixed text, used to [prove the password](#which-password-is-accepted) while the config is plain |
 | `sessions.d/p.<id>.rec` | `DWDAT2` | Session records, one file per session. A record is encrypted when it is next written, so a quiet old record stays plain until then. (`sessions.json` is the legacy single-file store, only read for migration.) |
 | `sessions-archive.jsonl` | `DWDAT2` per line | Archived sessions. Only the id and timestamp stay readable. Old plain lines stay plain. |
 | `sessions/<id>/fields/<field>.txt` | `DWDAT2` | Long session fields kept outside the record |
@@ -304,7 +339,8 @@ are used in the at-rest encryption path.
 ## Key Management
 
 - **Source:** Argon2id applied to the operator's `--secure` password and the salt from the encrypted config header
-- **Salt location:** Embedded in the `config.yaml` header. A secure start also records it in `enc.salt` in the data directory if that file does not exist, and uses `enc.salt` while the config file is plain (for example after a settings change). datawatch keeps the salt when it encrypts the config again. Do not delete or replace `enc.salt`. An `enc.salt` that already exists is not updated, even if it differs from the header.
+- **Salt location:** Embedded in the `config.yaml` header. A secure start also records it in `enc.salt` in the data directory if that file does not exist, and uses `enc.salt` while the config file is plain (for example after a settings change). datawatch keeps the salt when it encrypts the config again. Do not delete or replace `enc.salt`. datawatch does not update an `enc.salt` that already exists, even if it differs from the header.
+- **If `enc.salt` and the header differ:** the header is used while the config is encrypted. The daemon, and any save that would write the config plain, first keep the header salt in `enc.salt.config-<id>` beside `enc.salt` and print a warning. If it cannot be kept, the plain save is refused. A plain config makes datawatch use `enc.salt`, and datawatch does not pick the other salt by itself. If your data was sealed under the header salt and `enc.check` was written under it, the next start stops with `password refused`. To use the kept one: stop datawatch, make a copy of the data directory and `config.yaml`, copy `enc.salt.config-<id>` over `enc.salt` yourself, and start with `--secure`. Without `enc.check` (a config that an earlier version already left plain, with its header gone) older files sealed under `enc.salt` can pass the password test; the start then fails to open a store, or comes up with stores it cannot read.
 - **Backup:** datawatch backs up nothing. Keep a copy of the encrypted `config.yaml` and of `enc.salt` — they hold the salt. Without it the key cannot be derived and all encrypted data is unrecoverable. Remember that, until the runtime config write gap above is closed, a copy taken after a settings change may be plain.
 - **In-memory lifetime:** the key lives in process memory during daemon runtime and is zeroed on exit
 - **Rotation / password change:** **not available.** There is no command to change the password or rotate the data key. `datawatch security` offers only `encryption status`, `encryption migrate`, `wipe-plaintext` and `logs`. A password change today means exporting what you need and starting a new data directory under the new password.

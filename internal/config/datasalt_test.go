@@ -93,3 +93,72 @@ func envelopeNonce(t *testing.T, data []byte) []byte {
 	}
 	return raw[saltLen : saltLen+chacha20poly1305.NonceSizeX]
 }
+
+// A plain save over an encrypted config drops its header. The salt in it stays
+// on disk: in enc.salt, or beside an enc.salt that holds another one.
+func TestPlainSaveKeepsTheHeaderSalt(t *testing.T) {
+	for name, old := range map[string][]byte{"no enc.salt": nil, "another salt": []byte("0123456789abcdef"), "damaged": []byte("short")} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "config.yaml")
+			cfg := DefaultConfig()
+			cfg.DataDir = dir
+			if err := SaveSecure(cfg, path, []byte("pw")); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			header, err := ExtractSalt(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saltPath := filepath.Join(dir, dataSaltFile)
+			if old != nil {
+				if err := os.WriteFile(saltPath, old, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := Save(cfg, path); err != nil {
+				t.Fatal(err)
+			}
+			want := saltPath
+			if old != nil {
+				if got, _ := os.ReadFile(saltPath); !bytes.Equal(got, old) {
+					t.Fatal("enc.salt was rewritten")
+				}
+				kept, _ := filepath.Glob(saltPath + ".config-*")
+				if len(kept) != 1 {
+					t.Fatalf("not kept: %v", kept)
+				}
+				want = kept[0]
+			}
+			if got, _ := os.ReadFile(want); !bytes.Equal(got, header) {
+				t.Fatalf("%s does not hold the header salt", want)
+			}
+		})
+	}
+}
+
+// If the salt cannot be kept, the encrypted config stays as it is.
+func TestPlainSaveThatCannotKeepTheSaltWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	notAFolder := filepath.Join(dir, "file")
+	if err := os.WriteFile(notAFolder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := DefaultConfig()
+	cfg.DataDir = notAFolder
+	if err := SaveSecure(cfg, path, []byte("pw")); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(path)
+	if err := Save(cfg, path); err == nil {
+		t.Fatal("no error")
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Fatal("the encrypted config was written over")
+	}
+}
