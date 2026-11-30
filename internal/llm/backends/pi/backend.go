@@ -428,7 +428,11 @@ func buildInteractiveCmdWithAgentDir(binary, model, thinkingLevel, sessionID, ta
 	// after pi, before any cleanup runs. A task-file "rm -f" (or an agent
 	// directory "rm -rf") in between left $? holding rm's status (0), so a
 	// failed pi still printed DATAWATCH_COMPLETE and exited 0.
-	return fmt.Sprintf(`cd '%s' && %s --approve %s%s%s%s; pi_status=$?; %s%secho; if [ "$pi_status" -eq 0 ]; then echo 'DATAWATCH_COMPLETE: pi session ended'; else echo "DATAWATCH_PI_FAILED: pi exited with status $pi_status"; fi; exit "$pi_status"`,
+	// The typed text splits both markers ('DATAWATCH_''COMPLETE' and
+	// "DATAWATCH_""PI_FAILED") so a terminal wrap of this echoed line can never
+	// show a row that starts with a literal marker. The shell joins the pieces,
+	// so the printed output is unchanged.
+	return fmt.Sprintf(`cd '%s' && %s --approve %s%s%s%s; pi_status=$?; %s%secho; if [ "$pi_status" -eq 0 ]; then echo 'DATAWATCH_''COMPLETE: pi session ended'; else echo "DATAWATCH_""PI_FAILED: pi exited with status $pi_status"; fi; exit "$pi_status"`,
 		escapedDir, piInvocation(binary, agentDir), modelFlag, thinkingFlag, sessionFlag, argExpr, cleanup, agentDirCleanup(agentDir)), nil
 }
 

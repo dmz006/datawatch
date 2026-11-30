@@ -259,7 +259,7 @@ func TestBuildInteractiveCmd_NoSessionWithModel(t *testing.T) {
 	}
 	// BL468 — the completion marker is gated on pi's zero exit status; the
 	// command captures pi's status, gates the marker on it, and propagates it.
-	if !strings.Contains(cmd, "echo 'DATAWATCH_COMPLETE: pi session ended'") {
+	if !strings.Contains(cmd, "echo 'DATAWATCH_''COMPLETE: pi session ended'") {
 		t.Errorf("expected the completion marker in the command, got: %s", cmd)
 	}
 	if !strings.Contains(cmd, `[ "$pi_status" -eq 0 ]`) {
