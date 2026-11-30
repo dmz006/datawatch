@@ -25,6 +25,7 @@ import (
 	"github.com/dmz006/datawatch/internal/autonomous/scan"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/git"
+	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/metrics"
 	"github.com/dmz006/datawatch/internal/pipeline"
 	"github.com/dmz006/datawatch/internal/resources"
@@ -3198,7 +3199,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					if m.reattachVerifier(prd.ID, t.ID, t.VerifierSessionID) {
 						log.Printf("[autonomous] boot-resume: prd=%s task %s kept (was %s) on live verifier session %s. waiter attached, no verifier spawn, no retry counted", prd.ID, t.ID, prevStatus, t.VerifierSessionID)
 					} else {
-						log.Printf("[autonomous] boot-resume: prd=%s task %s kept (was %s) on live verifier session %s (waiter not yet wired)", prd.ID, t.ID, prevStatus, t.VerifierSessionID)
+						log.Printf("[autonomous] boot-resume: prd=%s task %s kept (was %s) on live verifier session %s (no waiter connected)", prd.ID, t.ID, prevStatus, t.VerifierSessionID)
 					}
 					continue
 				case VerifyingResumeConsume:
@@ -4182,7 +4183,7 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 				}
 				continue
 			}
-			if m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
+			if !inference.IsUseRefused(derr) && m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)
@@ -4434,7 +4435,7 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 				}
 				continue
 			}
-			if m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
+			if !inference.IsUseRefused(derr) && m.retryDecomposeFailure(prd, "infra", "decompose-llm", derr.Error()) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-llm", derr)
@@ -8046,9 +8047,13 @@ func (m *Manager) reconcileStuckTasks() {
 						// No second verifier is spawned, the worker is not reset and no
 						// retry is counted.
 						m.adoptCapacity(prd, t)
-						m.reattachVerifier(prd.ID, t.ID, t.VerifierSessionID)
-						log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying on live verifier session %s (waiter attached, no verifier spawn, no retry counted)",
-							prd.ID, t.ID, t.VerifierSessionID)
+						if m.reattachVerifier(prd.ID, t.ID, t.VerifierSessionID) {
+							log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying on live verifier session %s (waiter attached, no verifier spawn, no retry counted)",
+								prd.ID, t.ID, t.VerifierSessionID)
+						} else {
+							log.Printf("[autonomous] boot-reconcile: prd=%s task=%s kept verifying on live verifier session %s (no waiter connected, no verifier spawn, no retry counted)",
+								prd.ID, t.ID, t.VerifierSessionID)
+						}
 						continue
 					case VerifyingResumeConsume:
 						// The verdict reached the result file even though the verifier

@@ -198,7 +198,7 @@ func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Ma
 	}
 	// Model jobs: oneshot calls go through the decision assistant's call path
 	// (and its timeout) onto the LLM registry; session style starts a session.
-	amgr.SetDecisionAssistantModelFn(supervisorLoopAskFn(cfg, reg))
+	amgr.SetDecisionAssistantModelFn(gateModelCall(func() *inference.Registry { return reg }, inference.UseCheck, supervisorLoopAskFn(cfg, reg)))
 	engine.Client = autonomouspkg.NewSupervisorModelClient(amgr, supervisorLoopSessionFn(cfg))
 	jobs := &supervisorloop.ModelJobs{Engine: engine, SettingsFn: settings}
 	amgr.SetSupervisorModelJobs(jobs)

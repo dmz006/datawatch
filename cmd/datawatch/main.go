@@ -128,7 +128,7 @@ import (
 )
 
 // Version is set at build time via -ldflags.
-var Version = "9.187.60"
+var Version = "9.187.61"
 
 // writeMigrationStatus persists the v7-migration result to a JSON
 // file the PWA reads via /api/migration/status to surface a one-time
@@ -618,28 +618,55 @@ func loadConfigDeriveKeys(withPassword func(*config.Config, []byte) error) (*con
 		return nil, nil, err
 	}
 	// Derive data store key using salt embedded in the encrypted config file.
-	// This eliminates the need for a separate enc.salt file.
+	// While the config file is plain, the salt comes from enc.salt, and
+	// nothing in the config says whether the password is right: it is proven
+	// before anything is written.
+	plainConfigEntry = nil
 	encData, readErr := os.ReadFile(path)
 	if readErr != nil {
 		zeroBytes(pw)
 		return cfg, nil, fmt.Errorf("read config for salt: %w", readErr)
 	}
-	salt, saltErr := config.ExtractSalt(encData)
+	dataDir := expandHome(cfg.DataDir)
+	sealed := config.IsEncrypted(encData)
+	var salt []byte
+	var saltErr error
+	if sealed {
+		salt, saltErr = config.ExtractSalt(encData)
+	} else {
+		salt, saltErr = config.PlainDataSalt(dataDir)
+	}
 	if saltErr != nil {
-		// Fallback: try legacy enc.salt file for backward compat
-		dataDir := expandHome(cfg.DataDir)
-		salt, saltErr = config.LoadOrGenerateSalt(dataDir)
-		if saltErr != nil {
-			zeroBytes(pw)
-			return cfg, nil, fmt.Errorf("derive data key: %w", saltErr)
-		}
+		zeroBytes(pw)
+		return cfg, nil, fmt.Errorf("derive data key: %w", saltErr)
 	}
 	key := config.DeriveKey(pw, salt)
+	if !sealed {
+		if err := provePlainConfigEntry(cfg, pw, key); err != nil {
+			zeroBytes(pw)
+			return nil, nil, err
+		}
+	}
 	if withPassword != nil {
 		if err := withPassword(cfg, pw); err != nil {
 			zeroBytes(pw)
 			return nil, nil, err
 		}
+	}
+	if sealed {
+		// The config decrypted, so this is the password and the salt in use.
+		kept, err := config.KeepHeaderSalt(dataDir, salt)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[warn] could not keep the data key salt in %s; a saved setting is refused until it can be kept: %v\n", dataDir, err)
+		} else if kept != "" {
+			fmt.Fprintln(os.Stderr, config.SaltConflictWarning(dataDir, kept))
+		}
+	} else {
+		if err := config.KeepDataSalt(dataDir, salt); err != nil {
+			zeroBytes(pw)
+			return cfg, nil, fmt.Errorf("derive data key: write salt: %w", err)
+		}
+		plainConfigEntry = append([]byte{}, pw...)
 	}
 	zeroBytes(pw)
 	return cfg, key, nil
@@ -655,7 +682,11 @@ func saveConfigSecure(cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("read password: %w", err)
 	}
-	err = config.SaveSecure(cfg, path, pw)
+	if err := proveSaveEntry(cfg, path, pw); err != nil {
+		zeroBytes(pw)
+		return err
+	}
+	err = config.SaveSecureKeepingSalt(cfg, path, pw)
 	zeroBytes(pw)
 	return err
 }
@@ -663,28 +694,39 @@ func saveConfigSecure(cfg *config.Config) error {
 // promptPassword reads a password from the terminal without echo.
 // If confirm is true, asks twice and verifies they match.
 func promptPassword(confirm bool) ([]byte, error) {
-	fmt.Print("Config password: ")
-	pw, err := term.ReadPassword(int(syscall.Stdin))
-	fmt.Println()
+	pw, err := readTypedPassword("Config password: ")
 	if err != nil {
 		return nil, err
 	}
 	if !confirm {
 		return pw, nil
 	}
-	fmt.Print("Confirm password: ")
-	pw2, err := term.ReadPassword(int(syscall.Stdin))
-	fmt.Println()
-	if err != nil {
+	if err := confirmTypedPassword(pw); err != nil {
+		zeroBytes(pw)
 		return nil, err
 	}
-	if string(pw) != string(pw2) {
-		zeroBytes(pw)
-		zeroBytes(pw2)
-		return nil, fmt.Errorf("passwords do not match")
-	}
-	zeroBytes(pw2)
 	return pw, nil
+}
+
+// confirmTypedPassword asks for pw a second time.
+func confirmTypedPassword(pw []byte) error {
+	pw2, err := readTypedPassword("Confirm password: ")
+	if err != nil {
+		return err
+	}
+	defer zeroBytes(pw2)
+	if string(pw) != string(pw2) {
+		return fmt.Errorf("passwords do not match")
+	}
+	return nil
+}
+
+// readTypedPassword reads one typed line without echo. A variable for tests.
+var readTypedPassword = func(prompt string) ([]byte, error) {
+	fmt.Print(prompt)
+	pw, err := term.ReadPassword(int(syscall.Stdin))
+	fmt.Println()
+	return pw, err
 }
 
 // zeroBytes overwrites a byte slice with zeros to clear sensitive data from memory.
@@ -1023,18 +1065,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 
 	// If --secure is active but config file is plaintext, encrypt it now (migration).
 	if encKey != nil {
-		cfgPath := resolveConfigPath()
-		if !isConfigEncrypted(cfgPath) {
-			pw, _ := getSecurePassword(false)
-			if pw != nil {
-				if err := config.SaveSecure(cfg, cfgPath, pw); err != nil {
-					fmt.Printf("[warn] could not encrypt config: %v\n", err)
-				} else {
-					fmt.Println("[secure] Config file encrypted.")
-				}
-				zeroBytes(pw)
-			}
-		}
+		sealPlainConfigAtStart(cfg, resolveConfigPath())
 		// Migrate plaintext session files to encrypted
 		trackingFull := cfg.Session.SecureTracking == "full"
 		if err := secfile.MigratePlaintextToEncrypted(expandHome(cfg.DataDir), encKey, trackingFull); err != nil {
@@ -1058,6 +1089,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			{filepath.Join(dataDir, "skills.json"), "skills.json"},
 			{filepath.Join(dataDir, "compute", "nodes.json"), "compute/nodes.json"},
 			{filepath.Join(dataDir, "inference", "llms.json"), "inference/llms.json"},
+			{filepath.Join(dataDir, "algorithm_state.json"), "algorithm_state.json"},
+			{filepath.Join(dataDir, "cooldown.json"), "cooldown.json"},
+			{filepath.Join(dataDir, server.PushRegistrationsFile), server.PushRegistrationsFile},
 		} {
 			if err := secfile.MigrateJSONStore(store.path, store.label, encKey); err != nil {
 				fmt.Printf("[warn] %s migration: %v\n", store.label, err)
@@ -1523,11 +1557,16 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		identityMgr.SetBackupsToKeep(func() int { return cfg.Identity.EffectiveBackupsToKeep() })
 	}
 
-	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker. In-memory; one
-	// state machine per session ID. State is operator-driven (manual
+	// BL258 v6.9.0 — Algorithm Mode 7-phase tracker; one state machine
+	// per session ID, saved so that it survives a daemon restart (sealed
+	// when encryption is on). State is operator-driven (manual
 	// advance via REST/MCP/CLI/comm/PWA) for v6.9.0; auto-detection
 	// from LLM output is a follow-up.
-	algorithmTracker := algorithm.NewTracker()
+	algorithmTracker, algorithmErr := algorithm.NewPersistentTracker(
+		filepath.Join(expandHome(cfg.DataDir), "algorithm_state.json"), encKey)
+	if algorithmErr != nil {
+		fmt.Printf("[warn] %v\n", algorithmErr)
+	}
 
 	// BL259 P1 v6.10.0 — Evals framework runner. Suites live at
 	// ~/.datawatch/evals/<name>.yaml; runs persisted under
@@ -2035,60 +2074,23 @@ func runStart(cmd *cobra.Command, _ []string) error {
 
 	// Fallback chain: when a session hits rate limit, start a fallback session with
 	// the next profile in the chain if configured.
+	// The fallback holds an automated session to the allowed uses. The registry
+	// and the alert store are built later, so both are read when it fires.
+	var fallbackRegistry atomic.Pointer[inference.Registry]
+	var fallbackAlerts atomic.Pointer[alertspkg.Store]
+	fallbackAlert := func(sessionID, title, body string) {
+		if st := fallbackAlerts.Load(); st != nil {
+			st.Add(alertspkg.LevelWarn, title, body, sessionID)
+		}
+	}
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
-		mgr.SetOnRateLimitFallback(func(sess *session.Session) {
-			// Find which profile to use next
-			chain := claudeFallbackChain
-			currentProfile := sess.Profile
-			nextIdx := 0
-			if currentProfile != "" {
-				for i, p := range chain {
-					if p == currentProfile {
-						nextIdx = i + 1
-						break
-					}
-				}
-			}
-			if nextIdx >= len(chain) {
-				fmt.Printf("[fallback] no more profiles in chain for session %s (exhausted %d profiles)\n", sess.ID, len(chain))
-				return
-			}
-			profileName := chain[nextIdx]
-			profile, ok := cfg.Profiles[profileName]
-			if !ok {
-				fmt.Printf("[fallback] profile %q not found in config\n", profileName)
-				return
-			}
-			fmt.Printf("[fallback] rate limit on %s, falling back to profile %q (backend: %s)\n", sess.ID, profileName, profile.Backend)
-			// Start a new session with the fallback profile
-			opts := &session.StartOptions{
-				Backend: profile.Backend,
-				Name:    sess.Name,
-				Env:     profile.Env,
-				OneShot: sess.OneShot, // inherit one-shot mode from the original session
-				// Inherit the write scope too, so the fallback session's
-				// automatic commit stays staged to the same directories
-				// (auto-commit leak fix) instead of widening to `git add -A`.
-				WriteScope: sess.WriteScope,
-				// Retry/resume start keeps the original session's owner.
-				PRDID:       sess.PRDID,
-				TaskID:      sess.TaskID,
-				StoryID:     sess.StoryID,
-				AutomatonID: sess.AutomatonID,
-				SpendRole:   sess.SpendRole,
-			}
-			// A worker keeps the worker class and re-enters the queue at the head.
-			opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
-			newSess, err := mgr.Start(context.Background(), sess.Task, "", sess.ProjectDir, opts)
-			if err != nil {
-				fmt.Printf("[fallback] failed to start fallback session: %v\n", err)
-				return
-			}
-			newSess.FallbackOf = sess.FullID
-			newSess.Profile = profileName
-			_ = mgr.SaveSession(newSess)
-			fmt.Printf("[fallback] started fallback session %s (profile: %s, backend: %s)\n", newSess.ID, profileName, profile.Backend)
-		})
+		mgr.SetOnRateLimitFallback(rateLimitFallback(cfg, claudeFallbackChain,
+			fallbackRegistry.Load, fallbackAlert, fallbackSessions{
+				start: func(task, projectDir string, opts *session.StartOptions) (*session.Session, error) {
+					return mgr.Start(context.Background(), task, "", projectDir, opts)
+				},
+				save: mgr.SaveSession,
+			}))
 	}
 
 	// Handle SIGINT / SIGTERM gracefully
@@ -2340,6 +2342,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("open command library: %w", err)
 	}
+	// The stores opened with this key: keep the check value that proves it at
+	// a later start over a plain config.
+	if encKey != nil {
+		if err := recordDataKeyCheck(expandHome(cfg.DataDir), encKey); err != nil {
+			fmt.Printf("[warn] data key check value: %v\n", err)
+		}
+	}
 
 	// Create alert store
 	alertStore, err := newAlertStore(filepath.Join(expandHome(cfg.DataDir), "alerts.json"))
@@ -2348,6 +2357,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}
 	// BL226 — register global so any package can call alerts.EmitSystem
 	alertspkg.SetGlobal(alertStore)
+	fallbackAlerts.Store(alertStore)
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
@@ -3689,6 +3699,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		if encKey != nil {
 			httpServer.SetEncKey(encKey)
 		}
+		// Mobile push registrations saved before a restart; sealed when
+		// --secure.
+		if err := server.OpenPushStore(expandHome(cfg.DataDir), encKey); err != nil {
+			fmt.Printf("[warn] %v\n", err)
+		}
 		// v5.26.24 — wire the BL113 broker adapter (captured earlier
 		// during agent-manager auth setup) into the daemon-side clone
 		// path so handleStartSession with project_profile mints/revokes
@@ -4028,6 +4043,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					disp.SetServerStore(st)
 				}
 				httpServer.SetInference(llmReg, disp)
+				fallbackRegistry.Store(llmReg)
 				inferenceDispatcher = disp
 				// Classify runtime: the classifier.* config keys feed the client
 				// built for each verification; the status view shares its prober.
@@ -5264,6 +5280,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 			return ans.Answer, nil
 		}
+		// Allowed uses: every model pick for automated work reads this.
+		modelRegistry := func() *inference.Registry { return autonomousInferenceReg }
+		decomposeFn = gatePlannerUse(modelRegistry, func() string { return liveAutonomousConfig().PlanningBackend }, decomposeFn)
 		// v4.0.1 — SpawnFn: POST /api/sessions/start loopback. Each
 		// autonomous Task becomes a real session.Manager session, so
 		// the existing F10 / session.Session / pipeline.Executor path
@@ -5471,6 +5490,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// The manager admitted this task before spawning: the daemon's own
 			// marker tells the handler, which ignores the body's one_shot.
 			httpReq.Header.Set(server.InternalLaunchHeader, server.InternalLaunchValue(capacity.ClassWorker))
+			// Session start checks the entry it resolves to allows task work.
+			httpReq.Header.Set(server.InternalModelUseHeader, string(inference.UseTask))
 			if cfg.Server.Token != "" {
 				httpReq.Header.Set("Authorization", "Bearer "+cfg.Server.Token)
 			}
@@ -6695,6 +6716,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					return verifierCapacityTryAdmit(ctx, backend, model, task.ID, prd.ID, task.SessionID)
 				}
 			}
+			// A pool or policy candidate that may not check work takes no slot.
+			verifierTryAdmit = gateTryAdmit(modelRegistry, inference.UseCheck, verifierTryAdmit)
 			// BL-stale-config tests (live_autonomous_config_test.go) pin
 			// this exact projection: pool / global backend / global model
 			// always come from the live snapshot, never a captured value.
@@ -6734,6 +6757,15 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				} else {
 					verifyModel = m
 				}
+			}
+			// The picked verifier must be allowed to check work. Checked before
+			// any capacity wait.
+			if refused := verifierUseRefusal(modelRegistry, vbackend); refused != nil {
+				if vsel.Release != nil {
+					vsel.Release()
+				}
+				vsel.stamp(refused)
+				return *refused, nil
 			}
 			release := vsel.Release
 			// vnode is the compute node the verifier's lease holds ("" for a
@@ -6839,6 +6871,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							withSessionProfile(autonomousMgrRef, launchTagsForVerify(prd.ID, task.StoryID), "verifier", prd, task))
 					},
 					func(backend string) (string, bool) {
+						if inference.CheckUse(modelRegistry(), backend, inference.UseCheck) != nil {
+							return "", false
+						}
 						if resolveAskBackend == nil {
 							return "", true
 						}
@@ -6975,6 +7010,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				req.GuardrailModel = ""
 			}
 			gkind, gmodel, _ := resolveAskBackend(gbackend)
+			if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, gbackend); refused != nil {
+				return *refused, nil
+			}
 
 			// Capacity admission: the guardrail judge acquires the backend+node
 			// pools as soon as backend and model are decided — before it
@@ -7087,6 +7125,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 							parsed.Category = judgedGuardrailCategory(parsed.Category)
 							parsed.VerdictAt = time.Now()
 							return judgeVerdictWithSession(parsed, judgeID, outputFile), nil
+						}
+						// No project directory: the judge would move to Ollama.
+						if refused := guardrailUseRefusal(modelRegistry, req.Guardrail, string(inference.KindOllama)); refused != nil {
+							return *refused, nil
 						}
 						gkind = "ollama"
 					}
@@ -7319,6 +7361,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// judge entry whose verification_mode is classify.
 			amgr.SetGuardrailClassify(verificationModeLookup(autonomousInferenceReg),
 				func(ctx context.Context, backend, model, prompt string) autonomouspkg.VerificationResult {
+					if refused := verifierUseRefusal(modelRegistry, backend); refused != nil {
+						return *refused
+					}
 					return runClassifyVerification(ctx, "", backend, model, prompt,
 						autonomouspkg.RecordScoresEnabled(cfg.Autonomous.VerificationRecordScores))
 				})
@@ -8350,7 +8395,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// wait until the server is accepting connections before spawning
 			// executor sessions (prevents "connection refused" on daemon restart).
 			aAPI.SetServerReadyCh(httpServer.ReadyCh())
-			aAPI.SetExecutors(autonomousSpawn, autonomousVerify)
+			aAPI.SetExecutors(gateSpawnUse(modelRegistry, func() string { return cfg.Session.LLMBackend }, autonomousSpawn), autonomousVerify)
 			// B165 — boot-resume gate: alert the operator when a PRD is
 			// parked (stale work or removed project dir) instead of resumed.
 			amgr.SetAlertFn(func(title, body string) {
@@ -8483,6 +8528,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				backend := liveAutonomousConfig().PlanningBackend
 				if backend == "" {
 					backend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), backend, inference.UseCheck); err != nil {
+					return "", err
 				}
 				body, _ := json.Marshal(map[string]any{"question": prompt, "backend": backend})
 				httpReq, err := http.NewRequest(http.MethodPost,
@@ -8914,6 +8962,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				gbackend := ocfg.GuardrailBackend
 				if !askCompatible(gbackend) {
 					gbackend = "ollama"
+				}
+				if err := inference.CheckUse(modelRegistry(), gbackend, inference.UseCheck); err != nil {
+					return orchestratorpkg.Verdict{
+						Outcome: "block", Severity: "high",
+						Summary: "guardrail " + req.Guardrail + " could not run: " + err.Error(),
+					}, nil
 				}
 				askBody := map[string]any{
 					"question": prompt,
@@ -12480,7 +12534,7 @@ You only need to run this once per machine.`,
 func runLink(_ *cobra.Command, _ []string) error {
 	cfg, err := loadConfig()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return fmt.Errorf("load config (nothing was written): %w", err)
 	}
 
 	// Check if Signal is already linked by looking for existing account data
@@ -13131,7 +13185,7 @@ func newConfigInitCmd() *cobra.Command {
 func runConfigInit(_ *cobra.Command, _ []string) error {
 	cfg, err := loadConfigSecure()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return fmt.Errorf("load config (nothing was written): %w", err)
 	}
 
 	reader := bufio.NewReader(os.Stdin)
@@ -16326,7 +16380,7 @@ func setupLoadOrInit() (*config.Config, error) {
 	path := resolveConfigPath()
 	cfg, err := loadConfigSecure()
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return nil, fmt.Errorf("load config (nothing was written): %w", err)
 	}
 	if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
 		if saveErr := config.Save(cfg, path); saveErr != nil {
@@ -20015,6 +20069,7 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 		StoryID:     sess.StoryID,
 		AutomatonID: sess.AutomatonID,
 		SpendRole:   sess.SpendRole,
+		ModelUse:    sess.ModelUse,
 	}
 	// A worker keeps the worker class and re-enters the queue at the head.
 	opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)

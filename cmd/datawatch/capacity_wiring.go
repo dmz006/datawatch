@@ -1172,7 +1172,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	// when autonomous.capacity_fallthrough is on.
 	amgr.SetCapacityAlternates(capacityAlternatesFor(capacityAlternatesSource{
 		LaneFill: func() autonomous.LaneFillConfig { return amgr.Config().LaneFill },
-		Entries:  registryEntries(httpServer.InferenceRegistry),
+		Entries:  entriesAllowing(inference.UseTask, registryEntries(httpServer.InferenceRegistry)),
 		Caps: newLaneFillCapSource(httpServer.InferenceRegistry,
 			func() map[string]int { return cfg.Autonomous.PlanTierMaxInflight }),
 		Inflight: ledgerInflight(led),
@@ -1336,6 +1336,8 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	judges := newVerifierRegistry()
 	_, _, judgeStartedFn := judgeAdmitters(led, judges, keys, amgr.CapacityWaitDuration(), choices)
 	wireJudgeAdmission(amgr, judges)
+	// A judge candidate that may not check work is never picked by the policy.
+	judgeCapacityTryAdmit = gateJudgeProbe(httpServer.InferenceRegistry, judgeCapacityTryAdmit)
 	judgeSessionStarted = judgeStartedFn
 	// Adopt, never double-spawn: on a daemon restart a guardrail-judge
 	// session may still be live while the capacity ledger is empty, so the

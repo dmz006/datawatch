@@ -20803,6 +20803,9 @@ function buildLLMForm(l) {
     ${llmEffectiveCapLine(l)}
     <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);margin-top:6px;"><input type="checkbox" id="fe_llm_fallthrough_target" ${l.fallthrough_target ? 'checked' : ''} /> ${escHtml(t('llm_field_fallthrough_target')||'Allowed fall-through target')}</label>
     <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_fallthrough_target_hint')||'When capacity fall-through is on and a worker\'s requested pool is full, the daemon may run it on this LLM instead.')}</div>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_uses')||'Allowed uses (plan, task, check, helper; empty = default for the kind)')}</label>
+    <input id="fe_llm_uses" class="form-input" placeholder="plan, task, check" value="${escHtml((l.uses||[]).join(', '))}" />
+    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_uses_hint')||'Automated work datawatch may pick this entry for; anything else is refused. Your own sessions are not limited.')}</div>
     ${buildLLMBudgetGroup(l)}
     <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_roles')||'Workload roles (comma-separated; empty = none)')}</label>
     <input id="fe_llm_roles" class="form-input" placeholder="planning, review" value="${escHtml((l.roles||[]).join(', '))}" />
@@ -20811,6 +20814,11 @@ function buildLLMForm(l) {
     <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_tags')||'Tags')}</label>
     ${renderBadgeInput('fe_llm_tags', (l.tags||[]).join(', '), { freeform: true, placeholder: 'fast, coding…' })}
   `;
+}
+
+// parseLLMUses turns the Allowed uses box into the list the daemon stores.
+function parseLLMUses(value) {
+  return String(value || '').split(',').map(u => u.trim()).filter(Boolean);
 }
 
 function collectLLMForm(originalRecord) {
@@ -20829,6 +20837,8 @@ function collectLLMForm(originalRecord) {
   out.max_inflight = parseInt((document.getElementById('fe_llm_max_inflight')||{}).value || '0', 10) || 0;
   out.plan_tier = (document.getElementById('fe_llm_plan_tier')||{}).value || '';
   out.fallthrough_target = !!(document.getElementById('fe_llm_fallthrough_target')||{}).checked;
+  // Always sent, so clearing the box restores the kind's default.
+  out.uses = parseLLMUses((document.getElementById('fe_llm_uses')||{}).value);
   out.budget = collectLLMBudget();
   // Roles: always sent, so clearing the box clears the stored list (an
   // omitted field would keep it).
@@ -21036,6 +21046,11 @@ window._renderLLMEditPanel = function(existing) {
           <span style="font-size:12px;color:var(--text);">${escHtml(t('llm_field_auto_add_models')||'Auto-enable new models discovered on these Compute Nodes')}</span>
           <label class="toggle-switch"><input type="checkbox" id="llmAutoAddModels" ${existing.auto_add_models ? 'checked' : ''} /><span class="toggle-slider"></span></label>
         </div>
+      </div>
+      <div class="wizard-field">
+        <label class="wizard-label">${escHtml(t('llm_field_uses')||'Allowed uses (plan, task, check, helper; empty = default for the kind)')}</label>
+        <input id="llmEditUses" class="form-input" placeholder="plan, task, check" value="${escHtml((existing.uses||[]).join(', '))}" />
+        <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_uses_hint')||'Automated work datawatch may pick this entry for; anything else is refused. Your own sessions are not limited.')}</div>
       </div>
       <div class="wizard-field" id="llmFallthroughTargetSect">
         <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -21400,6 +21415,7 @@ window._llmSaveDraft = function() {
   const payload = {
     name: isEdit ? editName : name, kind, models, model: firstModel,
     auto_add_models: autoAddModels, fallthrough_target: fallthroughTarget, compute_nodes: computeNodes, api_key_ref: apiKey,
+    uses: parseLLMUses((document.getElementById('llmEditUses')||{}).value),
     timeout_seconds: timeoutSec, max_inflight: maxInflight, plan_tier: planTier, verification_mode: verificationMode, tags,
     binary, console_cols: consoleCols, console_rows: consoleRows,
     output_mode: outputMode, input_mode: inputMode,

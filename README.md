@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.60 (2026-11-29).** Usage burn and projections now start at your configured weekly reset, say what they are based on, and job limits act on the week's average instead of a short burst. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.61 (2026-11-30).** Turning on encryption no longer stops datawatch from starting again, more state survives a restart, and each model entry now says which automated work it may do. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 

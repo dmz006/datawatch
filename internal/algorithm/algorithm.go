@@ -11,7 +11,8 @@
 //	Learn     — distill what was learned.
 //	Improve   — fold the lesson back into rules / docs / future approaches.
 //
-// State is stored in-memory per session ID. Operator advances through
+// State is kept per session ID (NewPersistentTracker saves it to a file so
+// that it survives a daemon restart). Operator advances through
 // phases via REST/MCP/CLI/comm/PWA. Phase output (free-form string) is
 // captured at each gate.
 //
@@ -75,14 +76,16 @@ type State struct {
 	Aborted   bool          `json:"aborted,omitempty"`
 }
 
-// Tracker maintains in-memory state for every session running in
-// Algorithm Mode. Concurrent-safe.
+// Tracker maintains the state of every session running in Algorithm Mode.
+// Concurrent-safe.
 type Tracker struct {
 	mu    sync.RWMutex
 	state map[string]*State
+	path  string // state file; empty keeps the state in memory only
+	key   []byte // non-nil seals the state file
 }
 
-// NewTracker creates an empty Tracker.
+// NewTracker creates an empty Tracker that keeps its state in memory only.
 func NewTracker() *Tracker {
 	return &Tracker{state: make(map[string]*State)}
 }
@@ -105,6 +108,7 @@ func (t *Tracker) Start(sessionID string) *State {
 		UpdatedAt: now,
 	}
 	t.state[sessionID] = s
+	t.saveLocked()
 	return s
 }
 
@@ -154,12 +158,14 @@ func (t *Tracker) Advance(sessionID string, output string) (*State, error) {
 	if !ok {
 		// Already at Improve — no-op; the operator can call Reset to start over.
 		s.UpdatedAt = now
+		t.saveLocked()
 		cp := *s
 		cp.History = append([]PhaseOutput(nil), s.History...)
 		return &cp, nil
 	}
 	s.Current = next
 	s.UpdatedAt = now
+	t.saveLocked()
 	cp := *s
 	cp.History = append([]PhaseOutput(nil), s.History...)
 	return &cp, nil
@@ -180,6 +186,7 @@ func (t *Tracker) Edit(sessionID string, output string) (*State, error) {
 	}
 	s.History[len(s.History)-1].Output = output
 	s.UpdatedAt = time.Now().UTC()
+	t.saveLocked()
 	cp := *s
 	cp.History = append([]PhaseOutput(nil), s.History...)
 	return &cp, nil
@@ -196,6 +203,7 @@ func (t *Tracker) Abort(sessionID string) (*State, error) {
 	}
 	s.Aborted = true
 	s.UpdatedAt = time.Now().UTC()
+	t.saveLocked()
 	cp := *s
 	cp.History = append([]PhaseOutput(nil), s.History...)
 	return &cp, nil
@@ -207,6 +215,7 @@ func (t *Tracker) Reset(sessionID string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	delete(t.state, sessionID)
+	t.saveLocked()
 }
 
 // nextPhase returns the next phase in canonical order, or false when

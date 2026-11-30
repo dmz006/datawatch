@@ -859,7 +859,7 @@ func NewManager(hostname, dataDir, llmBin string, idleTimeout time.Duration, enc
 		fmt.Printf("[warn] ensureClaudeTUISetting: %v\n", err)
 	}
 
-	return &Manager{
+	m := &Manager{
 		hostname:          hostname,
 		dataDir:           dataDir,
 		llmBin:            llmBin,
@@ -887,7 +887,9 @@ func NewManager(hostname, dataDir, llmBin string, idleTimeout time.Duration, enc
 		summaries:         make(map[string]SessionSummary),
 		sendQueues:        make(map[string]*sessionSendQueue),
 		lastRawInputAt:    make(map[string]time.Time),
-	}, nil
+	}
+	m.loadCooldown()
+	return m, nil
 }
 
 // DataDir returns the data directory the manager was initialised
@@ -2404,6 +2406,8 @@ type StartOptions struct {
 	// spend ledger entry.
 	AutomatonID string
 	SpendRole   string
+	// ModelUse — see Session.ModelUse.
+	ModelUse string
 	// SpendProject is the project the session belongs to; recorded for
 	// supervisor sessions so their ledger entries carry it.
 	SpendProject string
@@ -3023,6 +3027,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 			sess.AutomatonID = opt.PRDID
 		}
 		sess.SpendRole = opt.SpendRole
+		sess.ModelUse = opt.ModelUse
 		if opt.SpendRole == spendledger.RoleSupervisor {
 			sess.SpendProject = opt.SpendProject
 		}

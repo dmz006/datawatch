@@ -271,6 +271,64 @@ the comm channel `cost charts` verb and the MCP `cost_charts` tool; see
 | **PWA** | **Billing mode** on the Settings → Compute → LLM edit form | Four chart cards on the Automata page |
 | **Android, iPhone** | Tracked in the parity issue | Tracked in the parity issue |
 
+## Allowed uses: what automated work an entry may do
+
+Each entry says which automated work datawatch may pick it for. datawatch
+refuses everything else.
+
+| Use | Work |
+|---|---|
+| `plan` | Planning an Automaton |
+| `task` | Doing a task |
+| `check` | Checking work: verifiers, guardrail judges, scan grading, the supervisor loop's model jobs, the merge conflict model |
+| `helper` | Session summaries |
+
+An entry with no `uses` list gets the default for its kind:
+
+| Kind | Default |
+|---|---|
+| `claude-code`, `pi`, `pi-prompt` | `plan`, `task`, `check` |
+| `ollama` | `helper` |
+| Every other kind (`openwebui`, `opencode`, `opencode-acp`, `opencode-prompt`, `claude`, `aider`, `goose`, `gemini`, `shell`, `gemini-api`, `opencode-api`) | nothing |
+
+**What a refusal does.** The work stops and names the entry, the use, what the
+entry allows and the command that changes it. It starts with `model use
+refused:`. It is not retried, and datawatch does not put another model in its
+place. A refused task fails with that reason, a refused plan returns the
+Automaton to draft, and a refused verifier or judge blocks the task. A blocked
+entry in a verifier pool, a judge or verifier policy, a pool fall-through or
+the lane fill pair is skipped, so an allowed entry in the same list is picked.
+In a planning ladder, the ladder moves to its next planner.
+
+**Rate-limit fallback.** `session.fallback_chain` is held to the same lists. A
+session datawatch started for an Automaton or another automated job is not moved
+to a profile whose backend does not allow its work. You get a **Rate-limit
+fallback not started** alert on that session, with the refusal, and the session
+stays rate limited.
+
+**Not limited:** a session you start yourself, your own `ask`, and Council runs.
+Reading images has its own `vision.*` settings, not a registry entry, so no
+list applies to it.
+Schedules, pipelines and starts an agent makes are not covered yet.
+
+**Defaults that now need a choice.** With nothing configured, the planner, the
+verifier and the guardrail judge fall back to `ollama`, which may only do
+helper jobs. Point `autonomous.planning_backend` and
+`autonomous.verification_backend` at an entry that allows the work, or add the
+use to the entry you want.
+
+**Change a list.** The new list applies to the next pick. No restart is needed.
+
+| Surface | How |
+|---|---|
+| **CLI** | `datawatch llm update <name> --uses plan,task` (`--uses=` restores the kind's default; leaving the flag off keeps the list) |
+| **REST API** | `PUT /api/llms/<name>` with `{"uses": ["check"]}` (`[]` restores the default; omit to keep) |
+| **MCP** | `llm_update` or `llm_add` with `uses: ["plan","task"]` (an empty list restores the default) |
+| **Comm channel** | `llm update <name> uses=plan,task` (`uses=` restores the default) |
+| **YAML** | `uses: [plan, task]` on the entry in the `llms:` list |
+| **PWA** | **Allowed uses** on the LLM edit form in Settings → Compute (empty restores the default) |
+| **Android, iPhone** | Tracked in the parity issue |
+
 ## Tag roles on LLMs
 
 A role is a workload label on a registry entry, such as `planning` or
@@ -740,6 +798,8 @@ tmux process.
 
 ## Common pitfalls
 
+- **`model use refused`.** The entry's allowed uses do not include this work.
+  See [Allowed uses](#allowed-uses-what-automated-work-an-entry-may-do).
 - **LLM disabled.** Trying to start a session with a disabled LLM
   returns `"llm <name> is disabled (toggle on in Settings → Compute →
   LLMs)"`. Enable it with `datawatch llm enable <name>`.
