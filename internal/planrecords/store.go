@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dmz006/datawatch/internal/secfile"
+	"github.com/dmz006/datawatch/internal/statuslog"
 )
 
 // Audit action names emitted by every write. The audit hook receives the
@@ -114,6 +116,10 @@ type Store struct {
 	root   string
 	sealer Sealer
 	opts   Options
+	// statusLog, when attached (SetStatusLog), receives one entry per recorded
+	// plan change: creation, a state change, and a change of place in the
+	// plan list, the themes, or a theme's items. Nil: saves leave no entry.
+	statusLog *statuslog.Log
 
 	mu      sync.RWMutex
 	byUID   map[string]*Record
@@ -341,7 +347,176 @@ func (s *Store) writeFile(rec Record) error {
 		_ = os.Remove(tmpName)
 		return err
 	}
+	s.recordSaved(rec)
 	return nil
+}
+
+// SetStatusLog attaches the append-only status history log into which the
+// store records a plan's changes. A plan creation appends one created entry;
+// a save that changed the plan's state appends one status entry; a save that
+// archived the plan (removed it) appends one removed entry; a save that
+// changed the plan's place in the plan list, in its themes, or among one
+// theme's items appends one order entry. A save that changed none of those
+// appends none. Passing nil detaches the log. With no log attached the store
+// behaves exactly as before: saves leave no history entry.
+func (s *Store) SetStatusLog(lg *statuslog.Log) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.statusLog = lg
+}
+
+// recordStatus appends one entry to the attached status history log. An
+// error appending is reported on the store's log, never returned: the plan
+// itself is already saved, and a missing history entry must not fail the save.
+func (s *Store) recordStatus(e statuslog.Entry) {
+	if s.statusLog == nil {
+		return
+	}
+	if _, err := s.statusLog.Append(e); err != nil {
+		s.logf("planrecords: status history: %v", err)
+	}
+}
+
+// recordSaved appends the status history entries a saved plan deserves: one
+// created entry for a new plan, one status entry when its state changed, one
+// removed entry when the plan was archived, and one order entry when its
+// place among plans, its themes, or one theme's items changed. A save that
+// changed none of those appends none - including a save that restored an
+// archived plan - and a registry row or finding appends none.
+//
+// Every caller of writeFile holds the store's write lock, so the index still
+// holds the plan as it was before this save and doubles as its old state; for
+// a new plan the index has no entry yet.
+func (s *Store) recordSaved(rec Record) {
+	if rec.Kind != KindPlan {
+		return
+	}
+	old, existed := s.byUID[rec.UID]
+	if !existed {
+		s.recordStatus(statuslog.Entry{Type: statuslog.TypeCreated, Level: statuslog.LevelPlan, ObjectID: rec.ID, Title: rec.Title})
+		return
+	}
+	if rec.State != old.State {
+		s.recordStatus(statuslog.Entry{Type: statuslog.TypeStatus, Level: statuslog.LevelPlan, ObjectID: rec.ID, Title: rec.Title,
+			OldValue: string(old.State), NewValue: string(rec.State)})
+	}
+	if rec.Archived && !old.Archived {
+		e := statuslog.Entry{Type: statuslog.TypeRemoved, Level: statuslog.LevelPlan, ObjectID: rec.ID, Title: rec.Title}
+		if d, err := json.Marshal(removedDetail{Reason: rec.ArchiveReason}); err == nil {
+			e.Detail = d
+		}
+		s.recordStatus(e)
+	}
+	list := ""
+	switch {
+	case rec.Order != old.Order:
+		list = "plans"
+	case themesReordered(old.Themes, rec.Themes):
+		list = "themes"
+	case themeItemsReordered(old.Themes, rec.Themes):
+		list = "theme_items"
+	}
+	if list != "" {
+		detail := orderDetail{List: list}
+		if list == "plans" {
+			detail.Old, detail.New = old.Order, rec.Order
+		}
+		e := statuslog.Entry{Type: statuslog.TypeOrder, Level: statuslog.LevelPlan, ObjectID: rec.ID, Title: rec.Title}
+		if d, err := json.Marshal(detail); err == nil {
+			e.Detail = d
+		}
+		s.recordStatus(e)
+	}
+}
+
+// orderDetail is one order entry's detail: which list changed, and for the
+// plan list the plan's old and new place (1 first).
+type orderDetail struct {
+	List string `json:"list"`
+	Old  int    `json:"old,omitempty"`
+	New  int    `json:"new,omitempty"`
+}
+
+// removedDetail is one removed entry's detail: the archive reason, when one
+// was given.
+type removedDetail struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// sameIDSet reports whether a and b hold the same ids, each exactly once.
+func sameIDSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := make(map[string]int, len(a))
+	for _, v := range a {
+		seen[v]++
+	}
+	for _, v := range b {
+		seen[v]--
+		if seen[v] < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// listReordered reports whether a and b hold the same ids in a different
+// order, not one with items added, removed or replaced.
+func listReordered(a, b []string) bool {
+	return sameIDSet(a, b) && !slices.Equal(a, b)
+}
+
+// sameThemeSet reports whether a and b name the same set of theme ids.
+func sameThemeSet(a, b []Theme) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := make(map[string]int, len(a))
+	for _, t := range a {
+		seen[t.ID]++
+	}
+	for _, t := range b {
+		seen[t.ID]--
+		if seen[t.ID] < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// themesReordered reports whether the two theme lists hold the same themes in
+// a different order, not one with a theme renamed, added or removed.
+func themesReordered(a, b []Theme) bool {
+	if !sameThemeSet(a, b) {
+		return false
+	}
+	for i := range a {
+		if a[i].ID != b[i].ID {
+			return true
+		}
+	}
+	return false
+}
+
+// themeItemsReordered reports whether one of the shared themes' Automata or
+// Automations hold the same ids in a different order, not items placed or
+// unplaced.
+func themeItemsReordered(a, b []Theme) bool {
+	if !sameThemeSet(a, b) {
+		return false
+	}
+	byID := make(map[string]Theme, len(a))
+	for _, t := range a {
+		byID[t.ID] = t
+	}
+	for _, tb := range b {
+		ta := byID[tb.ID]
+		if listReordered(ta.Automata, tb.Automata) || listReordered(ta.Automations, tb.Automations) {
+			return true
+		}
+	}
+	return false
 }
 
 func titleKey(project, title string) string { return project + "\x00" + NormTitle(title) }
