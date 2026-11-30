@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+## v9.187.62 — Refuse messages to finished workers; usage limit fix
+
+### Added
+- The plan store can now hold or drop a whole plan with a saved reason: a held plan reads deferred and can be released to its earlier state, a dropped plan reads cancelled, and the roll-up leaves both alone. Not yet offered in the web app, CLI, chat, REST or MCP.
+
+### Changed
+- A one-shot Claude Code or pi worker can now say it is finished, so its checks start at once; from then until its session ends, a message to it is refused with the reason (a schedule is marked failed), and the session timeline and an alert name what was not delivered, so send it to another session.
+- With auto-lanes on, special items no longer raise the lane cap above what the week average allows; they still add lanes above the calculator's `max_lanes` (up to `auto_lanes_max`) while the average has room, and set the cap alone while there is no week average.
+
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
 
 ### Added
