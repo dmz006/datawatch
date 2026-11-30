@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.187.62 (2026-11-30).** A worker that says it is finished now refuses new messages with a reason, the weekly usage average also limits special items, and the plan store can hold or drop a plan. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.187.63 (2026-11-30).** Model allowed uses now limit scheduled, pipeline and agent-started sessions; the done-when reviewer is included but not connected. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 

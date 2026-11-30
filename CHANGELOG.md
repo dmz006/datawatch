@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+## v9.187.63 — Model limits for schedules, pipelines and agent starts
+
+### Changed
+- Model allowed uses now also limit scheduled session starts, pipeline tasks and sessions an agent starts with its session's own credential: each needs an entry that allows `task`, so a schedule or pipeline on a kind that allows no task work (opencode, Ollama or an unknown backend name) now stops (schedule `failed`, pipeline `failed`, with the reason and an alert, no retry). A Claude or pi entry changed to remove `task` stops these starts too, and a rate-limit fallback of these sessions is checked. To go on, add the use with `datawatch llm update <name> --uses task`, then create the schedule again or start the pipeline again. Command schedules, `subprocess` schedules and the `shell` backend still run, and your own starts are not limited; a call using the daemon's own token, a session restart, a container worker spawn and a start forwarded by another server are not covered.
+- "Done when" lists (only when switched on): a changed list can now read done (adding items needs no review; other changes need the new `changes` answer from someone other than the worker; removed or weaker items need the operator's), so a request whose list changed can now close. Known gap: an item added later and removed again leaves a plain done with no review. A "no" on whether a list covers the ask now stands for that list; a drafted item shows the ask's own sentence; the independent reviewer is included but not connected.
+
 ## v9.187.62 — Refuse messages to finished workers; usage limit fix
 
 ### Added
