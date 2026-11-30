@@ -35,8 +35,19 @@ list_gomod() {
     done
 }
 
-arg_default() { # file name -> "NAME=default" from the first ARG line in the file with a default; nothing if none
-    awk -v n="$2" '$1 == "ARG" && $2 ~ "^" n "=" { print $2; exit }' "$1"
+arg_default() { # file name -> "NAME=default" from the first ARG line in the file with a non-empty default;
+    # one matching pair of surrounding double or single quotes is stripped; nothing if none
+    local pair name def c
+    pair="$(awk -v n="$2" '$1 == "ARG" && $2 ~ "^" n "=" { print $2; exit }' "$1")"
+    name="${pair%%=*}"; def="${pair#*=}"
+    if (( ${#def} >= 2 )); then
+        c="${def:0:1}"
+        if [[ "$c" == '"' || "$c" == "'" ]] && [[ "${def: -1}" == "$c" ]]; then
+            def="${def:1:${#def}-2}"
+        fi
+    fi
+    [[ -n "$def" ]] && printf '%s=%s\n' "$name" "$def"
+    return 0
 }
 
 list_images() {

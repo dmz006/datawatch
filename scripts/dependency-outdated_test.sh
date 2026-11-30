@@ -51,6 +51,28 @@ else
     bad "registry refs: total=$(echo "$regall" | grep -c .) not-unresolved=$(echo "$regbad" | grep -c .)"
 fi
 
+# Quoted ARG defaults (ARG NAME="1.2" or ARG NAME='1.2') must lose exactly one matching
+# pair of surrounding quotes; an empty default after that is no default. The real
+# Dockerfiles carry no quoted defaults, so test arg_default directly: source just that
+# function out of the script and run it against a temporary Dockerfile.
+dfq="$(mktemp)"
+cat > "$dfq" <<'DFQEOF'
+ARG DD="1.2"
+ARG SS='3.4'
+ARG EQ=""
+ARG PLAIN=5.6
+DFQEOF
+. <(sed -n '/^arg_default()/,/^}/p' "$S")
+if [[ "$(arg_default "$dfq" DD)" == "DD=1.2" \
+    && "$(arg_default "$dfq" SS)" == "SS=3.4" \
+    && -z "$(arg_default "$dfq" EQ)" \
+    && "$(arg_default "$dfq" PLAIN)" == "PLAIN=5.6" ]]; then
+    ok "quoted ARG defaults lose one matching quote pair (empty default = no default)"
+else
+    bad "quoted ARG defaults: DD='$(arg_default "$dfq" DD)' SS='$(arg_default "$dfq" SS)' EQ='$(arg_default "$dfq" EQ)' PLAIN='$(arg_default "$dfq" PLAIN)'"
+fi
+rm -f "$dfq"
+
 [[ "$(git status --porcelain)" == "$before" ]] && ok "read-only (git status unchanged)" || bad "git status changed"
 
 [[ $fails -eq 0 ]] && echo "all passed" || { echo "$fails failed" >&2; exit 1; }
