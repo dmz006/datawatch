@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	mcpsdk "github.com/mark3labs/mcp-go/mcp"
 )
@@ -105,6 +106,39 @@ func (s *Server) handleDiscussionSubscriptions(_ context.Context, req mcpsdk.Cal
 		out = []byte("[]")
 	}
 	return textOK(string(out)), nil
+}
+
+// refusingSubscribers says, for each subscriber of discussionID that will
+// refuse this push, why: the writer is told in the answer to the write. The
+// push itself records the refusal on the subscriber's session.
+func (s *Server) refusingSubscribers(discussionID string) []string {
+	var out []string
+	for _, sname := range s.subStore.GetSubscribers(discussionID) {
+		sess, ok := s.manager.FindSessionByName(sname)
+		if !ok {
+			continue
+		}
+		if err := s.manager.FinishRefusal(sess.FullID); err != nil {
+			out = append(out, fmt.Sprintf("%s: %v", sname, err))
+		}
+	}
+	return out
+}
+
+// withNotDelivered adds the refused subscribers to the answer of a discussion
+// write. The entry itself is stored either way.
+func withNotDelivered(out []byte, refused []string) []byte {
+	if len(refused) == 0 {
+		return out
+	}
+	var answer map[string]any
+	if json.Unmarshal(out, &answer) == nil && answer != nil {
+		answer["not_delivered"] = refused
+		if merged, err := json.Marshal(answer); err == nil {
+			return merged
+		}
+	}
+	return append(out, []byte("\nnot_delivered: "+strings.Join(refused, "; "))...)
 }
 
 // ── dispatchDiscussionEntry ──────────────────────────────────────────────────

@@ -247,6 +247,10 @@ func (m *Manager) typeClaimed(store *ScheduleStore, fullID string, sc *Scheduled
 		return true, store.MarkDone(sc.ID, false)
 	case errors.Is(err, ErrPromptOnScreen):
 		return false, err
+	case errors.Is(err, ErrSessionFinishing) && sc.isRateLimitResume():
+		m.sendFailed(store, fullID, sc.ID, err)
+		m.resumeSignalledWithoutTyping(fullID)
+		return false, err
 	case errors.Is(err, ErrFilterInputNotAllowed):
 		store.CancelBySystem(sc.ID, settledFilterRefused)
 		return false, err
