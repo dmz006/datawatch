@@ -61,7 +61,8 @@ func (p Projection) WeekAverage() usagecalc.WeekAverage {
 	if p.JobLimit == nil || p.JobLimit.Unknown || p.Needs != "" {
 		return usagecalc.WeekAverage{}
 	}
-	return usagecalc.WeekAverage{Known: true, PointsPerHour: p.JobLimit.PointsPerHour, DaysLeft: p.HoursLeft / 24}
+	return usagecalc.WeekAverage{Known: true, UsedPoints: p.JobLimit.UsedPoints,
+		PointsPerHour: p.JobLimit.PointsPerHour, DaysLeft: p.HoursLeft / 24}
 }
 
 // against compares the figure with the target.

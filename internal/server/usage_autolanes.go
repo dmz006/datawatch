@@ -9,7 +9,7 @@
 //
 // The hourly loop and its decision log live in cmd/datawatch
 // (usage_autolanes_wiring.go). Both it and this handler recompute the
-// same pure decision (usagecalc.DecideAdviceLanes) from the same inputs,
+// same pure decision (usagecalc.DecideLaneCap) from the same inputs,
 // so the status always reflects exactly the rule the loop applies.
 // There is no write route here: changing the cap goes through the
 // operator's LLM update path, the same path the loop itself uses.
@@ -189,16 +189,31 @@ func (s *Server) handleUsageAutoLanes(w http.ResponseWriter, r *http.Request) {
 }
 
 // autoLanesWeekAverage is the burn guard ladder's week average the auto lane cap reads. The
-// zero value (no guard, or no projection yet) leaves the cap on the usage advice.
+// zero value leaves the cap on the usage advice: no guard, the guard switched off, no
+// projection yet, or a projection whose week has ended since the guard's last tick.
 func (s *Server) autoLanesWeekAverage() usagecalc.WeekAverage {
 	if s == nil || s.burnGuard == nil {
 		return usagecalc.WeekAverage{}
 	}
-	st := s.burnGuard.Status()
-	if st.LastProjection == nil {
+	return s.burnGuard.weekAverage()
+}
+
+// weekAverage is the first entry's week average while it may cap lanes. The guard is on only
+// when both the live setting and its last tick say so: a switch-off shows in the setting
+// before the next tick.
+func (g *BurnGuard) weekAverage() usagecalc.WeekAverage {
+	st := g.Status()
+	p := st.LastProjection
+	if !g.in.Config().Enabled || !st.Enabled || p == nil || !g.in.Now().Before(p.NextReset) {
 		return usagecalc.WeekAverage{}
 	}
-	return st.LastProjection.WeekAverage()
+	return p.WeekAverage()
+}
+
+// AutoLanesWeekAverage is the week average the hourly auto lane loop reads, the same one the
+// auto lanes status reads.
+func (s *HTTPServer) AutoLanesWeekAverage() usagecalc.WeekAverage {
+	return s.api.autoLanesWeekAverage()
 }
 
 // SetAutoLanesSpecialCounter wires the counter behind the auto-lanes

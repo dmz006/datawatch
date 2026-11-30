@@ -51,8 +51,8 @@ type autoLanesWiring struct {
 	logStore *usagecalc.AutoLanesLog
 	now      func() time.Time
 	logf     func(format string, args ...any)
-	// week is the burn guard ladder's week average; nil or the zero value leaves the cap on the
-	// usage advice.
+	// week is the burn guard ladder's points used and week average; nil or the zero value
+	// leaves the cap on the usage advice.
 	week func() usagecalc.WeekAverage
 }
 
@@ -206,13 +206,7 @@ func startAutoLanesLoop(ctx context.Context, cfg *config.Config, httpServer *ser
 		logStore: logStore,
 		now:      time.Now,
 		logf:     log.Printf,
-		week: func() usagecalc.WeekAverage {
-			st, ok := httpServer.BurnGuardStatus()
-			if !ok || st.LastProjection == nil {
-				return usagecalc.WeekAverage{}
-			}
-			return st.LastProjection.WeekAverage()
-		},
+		week:     httpServer.AutoLanesWeekAverage,
 	}
 	if svc != nil {
 		w.advisor = svc

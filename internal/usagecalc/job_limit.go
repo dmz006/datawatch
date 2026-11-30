@@ -56,7 +56,7 @@ func WithoutJSONKeys(b []byte, keys ...string) ([]byte, error) {
 func (a Advice) jobLimit(cfg settings, used float64, asOf, last, next time.Time, loc *time.Location) (limit *JobLimit, lanes int) {
 	perHour := WeekAverageRate(used, asOf.Sub(last))
 	daysLeft := max(next.Sub(asOf).Hours()/24, 0)
-	lanes = a.lanesAtWeekAverage(cfg, perHour, daysLeft)
+	lanes = a.lanesAtWeekAverage(cfg, used, perHour, daysLeft)
 	a.DaysLeft = daysLeft
 	a.RecentBurnPer24h = perHour * 24
 	return &JobLimit{
@@ -69,20 +69,23 @@ func (a Advice) jobLimit(cfg settings, used float64, asOf, last, next time.Time,
 // Known is false when the guard has no average (off, no projection, or an unknown burn); the
 // cap then reads the usage advice as before.
 type WeekAverage struct {
-	Known         bool
+	Known bool
+	// UsedPoints is the points used since the reset, which the average is taken of.
+	UsedPoints    float64
 	PointsPerHour float64
 	DaysLeft      float64
 }
 
-// lanesAtWeekAverage is the lane count the policy gives at a week average of perHour points
-// per hour with daysLeft days to the reset. It is the one lane formula both the advice's own
-// job limit and the auto lane cap use. a is copied; its figures are not touched. The read
-// time only sets the finish text, never the count, so none is passed.
-func (a Advice) lanesAtWeekAverage(cfg settings, perHour, daysLeft float64) int {
+// lanesAtWeekAverage is the lane count the policy gives with used points used since the reset
+// and a week average of perHour points per hour for the daysLeft days to the reset. It is
+// the one lane formula both the advice's own job limit and the auto lane cap use. a is
+// copied; its figures are not touched. The read time only sets the finish text, never the
+// count, so none is passed.
+func (a Advice) lanesAtWeekAverage(cfg settings, used, perHour, daysLeft float64) int {
 	b := a
 	b.DaysLeft = max(daysLeft, 0)
 	b.RecentBurnPer24h = perHour * 24
-	b.setLanes(cfg, a.Percent, time.Time{}, time.UTC)
+	b.setLanes(cfg, used, time.Time{}, time.UTC)
 	return adviseByPolicy(cfg, &b, time.Time{}, time.UTC).LanesSuggested
 }
 
@@ -101,7 +104,7 @@ func DecideLaneCap(a Advice, week WeekAverage, specialItems, operatorMaximum, cu
 	if !week.Known || a.Needs != "" {
 		return DecideAdviceLanes(a, specialItems, operatorMaximum, currentCap)
 	}
-	lanes := a.lanesAtWeekAverage(a.settingsOf(), week.PointsPerHour, week.DaysLeft)
+	lanes := a.lanesAtWeekAverage(a.settingsOf(), week.UsedPoints, week.PointsPerHour, week.DaysLeft)
 	d := DecideAutoLanes(lanes, specialItems, operatorMaximum, currentCap)
 	d.Reason += "; the lanes are those at the burn guard's week average since the reset, taken over at least 3 hours"
 	return d
