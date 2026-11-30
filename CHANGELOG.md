@@ -7,6 +7,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - datawatch no longer types scheduled, automated or session-to-session messages into an input box not known to be empty: they wait and are typed once (always held for terminal agents other than Claude Code and pi), a one-shot worker that has said it is finished is refused instead, and Claude Code sessions datawatch starts have free-text prompt suggestions turned off.
+- **Upgrade: commands into a shell session stop running.** A command scheduled into a `shell` session, and the task of a one-shot `shell` spawn schedule, ran before; now each is held, raises an alert and is never typed, and the spawn schedule still shows `done`. Spawns with `subprocess: true` still run. Commands scheduled into any other terminal session that is not Claude Code or pi (`opencode`, `goose`, `aider`, `gemini`, `ollama`, …) are held the same way.
+- **Upgrade: Claude sessions already running.** They keep suggestions on until restarted: while a grey suggestion that datawatch cannot tell from typed text is in the box, scheduled commands and messages from other sessions are held. Ending such a session to restart it cancels the messages waiting for it (with an alert): send them again.
 
 
 ## v9.187.62 — Refuse messages to finished workers; usage limit fix

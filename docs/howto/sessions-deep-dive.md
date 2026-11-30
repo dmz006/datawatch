@@ -1328,6 +1328,26 @@ MCP server retry runs again on the next failure report. Supervisor wake-ups,
 Automaton decision lines, one-time subscription messages, and request reminders
 and typed requests keep their own retry.
 
+**What stops on upgrade.** These were typed before and now are held:
+
+- A command scheduled into a `shell` session is never typed. It stays pending,
+  with an alert, until you cancel it or its session ends.
+- A one-shot `shell` spawn schedule starts its session, but its task is held
+  with an alert and never runs. The spawn schedule still shows `done`, so look
+  at the alert or the held schedule. A spawn with `subprocess: true` runs the
+  command without a terminal and still runs.
+- Commands scheduled into any other terminal session that is not `claude-code`
+  or `pi` (`opencode`, `goose`, `aider`, `gemini`, `ollama`, …) are held the
+  same way, as the table says. Chat mode, and agents fed over their own API,
+  are not checked.
+- A Claude Code session that was already running keeps suggestions on until it
+  is restarted. While a grey suggestion that datawatch cannot tell from typed
+  text is in its box, scheduled commands and sends from other sessions wait.
+  Restarting applies the setting, but ending the session **cancels** the held
+  messages and other pending schedules aimed at its ID (with an alert); they do
+  not move to the restarted session, so send them again. Schedules aimed at a
+  session name are not cancelled.
+
 **A task that waits.** Task delivery waits as long as the box holds text, and does
 not end the session. While an Automaton worker's task waits like this, also across
 a restart, the worker is not nudged, and the start check and idle stops leave it

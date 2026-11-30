@@ -193,7 +193,7 @@ func TestNameOnInputScheduleReachesNextHolderWhenItAsks(t *testing.T) {
 func TestNameScheduleNeverTypesIntoNewHoldersPrompt(t *testing.T) {
 	for label, pane := range map[string]string{
 		"approval":     approvalPane,
-		"folder trust": "Do you trust the files in this folder?\n ❯ 1. Yes, I trust this folder\n   2. No, exit\n Enter to confirm · Esc to cancel\n",
+		"folder trust": "Do you trust the files in this folder?\n ❯ 1. Yes, I trust this folder\n   2. No, exit\n Enter to confirm · Esc to cancel\n──────────\n❯ \n──────────\n",
 	} {
 		t.Run(label, func(t *testing.T) {
 			mgr, f, sched := newNameSchedEnv(t)

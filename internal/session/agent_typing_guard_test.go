@@ -47,8 +47,10 @@ var (
 )
 
 const (
-	// what the review left on screen: an old prompt row, then the exit line
-	leftScreen = "❯ /exit\n  made-up goodbye\nDATAWATCH_COMPLETE: claude done\nuser@host:~/made-up$ "
+	// what the review left on screen: an old prompt row, then the exit line. The
+	// framed, empty box would pass the input-box check: only the signs that the
+	// agent has left hold text back.
+	leftScreen = "❯ /exit\n  made-up goodbye\nDATAWATCH_COMPLETE: claude done\nuser@host:~/made-up$ \n──────────\n❯ \n──────────\n"
 	// the same after the exit line scrolled away
 	scrolledScreen = "made-up shell output\n❯ "
 	liveBox        = "──────────\n❯ \n──────────\n  ⏵⏵ bypass permissions on"

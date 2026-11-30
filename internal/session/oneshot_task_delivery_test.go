@@ -34,7 +34,10 @@ import (
 )
 
 const (
-	tdDisclaimerPane = "WARNING: Loading development channels outside local development is unsupported\n" +
+	// The framed, empty box above the dialog would pass the input-box check: only
+	// the screen reader holds the task. The dialog stays at the bottom.
+	tdDisclaimerPane = "──────────\n❯ \n──────────\n" +
+		"WARNING: Loading development channels outside local development is unsupported\n" +
 		"and may leak prompts and tool output.\n\n" +
 		"❯ 1. I am using this for local development\n  2. No, exit\n\nEnter to confirm · Esc to cancel"
 	tdIdlePane = "▐▛███▜▌  Claude Code v2.0.14\n\n" +
