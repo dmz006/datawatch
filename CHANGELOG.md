@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A pi interactive session whose launch line wrapped at 80 columns could be marked complete while pi was still running. The launch line no longer types the completion or failure marker in one piece, so the echoed command can't be read as the worker's result; the printed output is unchanged.
+
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 
