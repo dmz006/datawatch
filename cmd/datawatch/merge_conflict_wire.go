@@ -50,5 +50,13 @@ func wireMergeConflictModel(amgr *autonomouspkg.Manager, cfg *config.Config, reg
 		resp, err := disp.Call(ctx, entry, inference.Request{Prompt: prompt, Consumer: "ask"})
 		return resp.Text, err
 	}
-	amgr.SetMergeConflictModel(reg, mergeConflictCaller(reg, direct, supervisorLoopSessionFn(cfg)))
+	// The conflict model's answer is checked work, so it needs the check use
+	// (the same one its one-shot session is started with).
+	call := mergeConflictCaller(reg, direct, supervisorLoopSessionFn(cfg))
+	amgr.SetMergeConflictModel(reg, func(ctx context.Context, entry, prompt string) (string, error) {
+		if err := inference.CheckUse(reg, entry, inference.UseCheck); err != nil {
+			return "", err
+		}
+		return call(ctx, entry, prompt)
+	})
 }

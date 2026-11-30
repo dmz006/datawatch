@@ -2406,6 +2406,8 @@ type StartOptions struct {
 	// spend ledger entry.
 	AutomatonID string
 	SpendRole   string
+	// ModelUse — see Session.ModelUse.
+	ModelUse string
 	// SpendProject is the project the session belongs to; recorded for
 	// supervisor sessions so their ledger entries carry it.
 	SpendProject string
@@ -3025,6 +3027,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 			sess.AutomatonID = opt.PRDID
 		}
 		sess.SpendRole = opt.SpendRole
+		sess.ModelUse = opt.ModelUse
 		if opt.SpendRole == spendledger.RoleSupervisor {
 			sess.SpendProject = opt.SpendProject
 		}

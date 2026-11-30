@@ -5693,6 +5693,26 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 	// double-acquire the same pool and could deadlock a node capped at 1.
 	// Short timeout (a few seconds, not the autonomous path's hours-long
 	// default) because this blocks a synchronous HTTP request.
+	// A start the daemon marked with a use is held to the entry's allowed uses.
+	// Checked here, after every default and override has chosen the backend.
+	if use := r.Header.Get(InternalModelUseHeader); use != "" {
+		ref := resolvedLLMRef
+		if ref == "" || opts.Backend != req.Backend {
+			ref = opts.Backend
+		}
+		if ref == "" && s.cfg != nil {
+			ref = s.cfg.Session.LLMBackend
+		}
+		if ref == "" {
+			ref = string(inference.KindClaudeCode)
+		}
+		if err := inference.CheckUse(s.inferenceReg, ref, inference.Use(use)); err != nil {
+			jsonError(w, http.StatusForbidden, err.Error())
+			return
+		}
+		// Kept on the session: a later move to another backend is held to it.
+		opts.ModelUse = use
+	}
 	capacityHolder := ""
 	// Admission class is decided by how the daemon launched this start (the
 	// internal marker), never by a request field: one_shot is accepted and

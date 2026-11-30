@@ -540,6 +540,7 @@ func runOneShotJSONSessionWithSpawnHookAttr(attr sessionAttr, cfg *config.Config
 			}
 			httpReq.Header.Set("Content-Type", "application/json")
 			httpReq.Header.Set(server.InternalLaunchHeader, server.InternalLaunchValue(oneShotLaunchClass(launchTags)))
+			httpReq.Header.Set(server.InternalModelUseHeader, string(oneShotModelUse(sessionName)))
 			if cfg.Server.Token != "" {
 				httpReq.Header.Set("Authorization", "Bearer "+cfg.Server.Token)
 			}

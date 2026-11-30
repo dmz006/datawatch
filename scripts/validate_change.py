@@ -358,13 +358,18 @@ def check_lint(change, notes):
 
 
 def load_error_texts(directory, data):
-    """The load errors gosec printed for a snapshot, with its folder path normalised."""
+    """The load errors gosec printed for a snapshot, as "file: message" with its
+    folder path normalised. Line and column are left out: they move with any edit
+    above an old error, which does not make it a new one."""
     root = os.path.realpath(directory)
     out = []
-    for errors in (data.get("Golang errors") or {}).values():
+    for name, errors in (data.get("Golang errors") or {}).items():
         for item in errors or []:
-            text = item.get("Err", str(item)) if isinstance(item, dict) else str(item)
-            text = " ".join((text or "").split())
+            if isinstance(item, dict):
+                message = item.get("error") or item.get("Err") or str(item)
+            else:
+                message = str(item)
+            text = " ".join(("%s: %s" % (name, message)).split())
             for folder in (root + os.sep, root, directory + os.sep, directory):
                 text = text.replace(folder, "<root>")
             out.append(text)

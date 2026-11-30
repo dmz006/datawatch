@@ -24,11 +24,16 @@ func llmRolesOption() mcpsdk.ToolOption {
 // caller supplied one. Presence is what matters: an empty list must reach REST
 // so it can clear the stored roles.
 func rolesFromReq(req mcpsdk.CallToolRequest) ([]string, bool, error) {
+	return stringListFromReq(req, "roles")
+}
+
+// stringListFromReq reads one optional list-of-strings argument.
+func stringListFromReq(req mcpsdk.CallToolRequest, key string) ([]string, bool, error) {
 	args := req.GetArguments()
 	if args == nil {
 		return nil, false, nil
 	}
-	raw, ok := args["roles"]
+	raw, ok := args[key]
 	if !ok {
 		return nil, false, nil
 	}
@@ -42,7 +47,7 @@ func rolesFromReq(req mcpsdk.CallToolRequest) ([]string, bool, error) {
 		for _, e := range v {
 			str, isStr := e.(string)
 			if !isStr {
-				return nil, false, fmt.Errorf("roles: expected a list of strings, got element %T", e)
+				return nil, false, fmt.Errorf("%s: expected a list of strings, got element %T", key, e)
 			}
 			out = append(out, str)
 		}
@@ -55,11 +60,11 @@ func rolesFromReq(req mcpsdk.CallToolRequest) ([]string, bool, error) {
 		}
 		var list []string
 		if err := json.Unmarshal([]byte(text), &list); err != nil {
-			return nil, false, fmt.Errorf("roles: expected a list of strings: %v", err)
+			return nil, false, fmt.Errorf("%s: expected a list of strings: %v", key, err)
 		}
 		return list, true, nil
 	default:
-		return nil, false, fmt.Errorf("roles: expected a list of strings, got %T", raw)
+		return nil, false, fmt.Errorf("%s: expected a list of strings, got %T", key, raw)
 	}
 }
 

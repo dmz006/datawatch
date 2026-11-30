@@ -35,6 +35,21 @@ list_gomod() {
     done
 }
 
+arg_default() { # file name -> "NAME=default" from the first ARG line in the file with a non-empty default;
+    # one matching pair of surrounding double or single quotes is stripped; nothing if none
+    local pair name def c
+    pair="$(awk -v n="$2" '$1 == "ARG" && $2 ~ "^" n "=" { print $2; exit }' "$1")"
+    name="${pair%%=*}"; def="${pair#*=}"
+    if (( ${#def} >= 2 )); then
+        c="${def:0:1}"
+        if [[ "$c" == '"' || "$c" == "'" ]] && [[ "${def: -1}" == "$c" ]]; then
+            def="${def:1:${#def}-2}"
+        fi
+    fi
+    [[ -n "$def" ]] && printf '%s=%s\n' "$name" "$def"
+    return 0
+}
+
 list_images() {
     local f
     for f in docker/dockerfiles/Dockerfile.* Dockerfile.dev; do
@@ -57,8 +72,44 @@ list_images() {
             image="${ref%:*}"
         fi
         if [[ "$ref" == *'$'* ]]; then
-            jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" --arg r "$ref" \
-                '{ecosystem:"docker",image:$i,tag:$t,file:$f,ref:$r,unresolved_arg:true}'
+            resolved=""; names=""; names_csv=""; ok=1
+            if [[ "$ref" == *'${REGISTRY}'* ]]; then
+                ok=0 # the project's own base image is never looked up upstream
+            else
+                resolved="$ref"; brace='${'; steps=0
+                while [[ "$resolved" == *"${brace}"* ]]; do
+                    (( ++steps > 20 )) && { ok=0; break; } # a default that refers to itself stays unresolved
+                    pre="${resolved%%"${brace}"*}"
+                    inner="${resolved#*"${brace}"}"
+                    if [[ "$inner" =~ ^([A-Za-z_][A-Za-z0-9_]*)\} ]]; then
+                        name="${BASH_REMATCH[1]}"
+                        rest="${inner:${#name}+1}"
+                    else
+                        ok=0; break
+                    fi
+                    pair="$(arg_default "$file" "$name")" || pair=""
+                    if [[ -z "$pair" ]]; then ok=0; break; fi
+                    if [[ " $names " != *" $name "* ]]; then
+                        names="$names $name"
+                        names_csv="${names_csv:+$names_csv,}$name"
+                    fi
+                    resolved="$pre${pair#*=}$rest"
+                done
+                [[ "$resolved" == *'$'* ]] && ok=0
+            fi
+            if (( ok )); then
+                image="$resolved"; tag="latest"
+                last="${resolved##*/}"
+                if [[ "$last" == *:* ]]; then
+                    tag="${last#*:}"
+                    image="${resolved%:*}"
+                fi
+                jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" --arg r "$ref" --arg ar "$names_csv" \
+                    '{ecosystem:"docker",image:$i,tag:$t,file:$f,ref:$r,from_args:($ar|split(","))}'
+            else
+                jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" --arg r "$ref" \
+                    '{ecosystem:"docker",image:$i,tag:$t,file:$f,ref:$r,unresolved_arg:true}'
+            fi
         else
             jq -nc --arg i "$image" --arg t "$tag" --arg f "$file" \
                 '{ecosystem:"docker",image:$i,tag:$t,file:$f}'
@@ -118,7 +169,7 @@ latest_modules() {
 }
 
 registry_tags() { # image -> one tag per line
-    local image="$1" first="${1%%/*}" repo json
+    local image="$1" first="${1%%/*}" repo json token="" auth=()
     if [[ "$image" != */* ]]; then repo="library/$image"; first="docker.io"
     elif [[ "$first" != *.* && "$first" != *:* ]]; then repo="$image"; first="docker.io"
     else repo="${image#*/}"; fi
@@ -126,7 +177,13 @@ registry_tags() { # image -> one tag per line
         json="$(curl -fsS --max-time "$TIMEOUT" "https://hub.docker.com/v2/repositories/${repo}/tags?page_size=100&ordering=last_updated")" || return 1
         jq -r '.results[].name' <<<"$json"
     else
-        json="$(curl -fsS --max-time "$TIMEOUT" "https://${first}/v2/${repo}/tags/list")" || return 1
+        if [[ "$first" == "ghcr.io" ]]; then
+            # ghcr answers 401 to an anonymous tag list; its anonymous pull token opens it. The token is never printed.
+            token="$(curl -fsS --max-time "$TIMEOUT" "https://ghcr.io/token?scope=repository:${repo}:pull" | jq -r '.token // empty')" || return 1
+            [[ -n "$token" ]] || return 1
+            auth=(-H "Authorization: Bearer ${token}")
+        fi
+        json="$(curl -fsS --max-time "$TIMEOUT" "${auth[@]+"${auth[@]}"}" "https://${first}/v2/${repo}/tags/list")" || return 1
         jq -r '.tags[]' <<<"$json"
     fi
 }

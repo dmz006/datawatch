@@ -17699,6 +17699,10 @@ components:
         enabled: {type: boolean}
         plan_tier: {type: string}
         max_inflight: {type: integer, nullable: true}
+        uses:
+          type: array
+          items: {type: string, enum: [plan, task, check, helper]}
+          description: Automated work the entry may be picked for. Absent means the default for its kind (claude-code, pi, pi-prompt - plan, task, check; ollama - helper; every other kind - nothing).
         fallthrough_target:
           type: boolean
           description: Allowed fall-through target. When autonomous.capacity_fallthrough is on and a worker's requested pool is full, the daemon may admit the worker on this entry. Default false; omitted from the entry while false.
@@ -17717,6 +17721,10 @@ components:
       properties:
         name: {type: string}
         kind: {type: string}
+        uses:
+          type: array
+          items: {type: string, enum: [plan, task, check, helper]}
+          description: Automated work the entry may be picked for. On update, omit to keep the stored list; an empty list restores the kind's default.
         fallthrough_target:
           type: boolean
           description: Allowed fall-through target (default false). On update, omit to keep the stored value; false clears it.

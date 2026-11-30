@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/secfile"
+	"github.com/dmz006/datawatch/internal/statuslog"
 	"github.com/dmz006/datawatch/internal/workerprofile"
 )
 
@@ -475,6 +476,9 @@ type Session struct {
 	// ledger. TaskID (above) is the owning task.
 	AutomatonID string `json:"automaton_id,omitempty"`
 	SpendRole   string `json:"spend_role,omitempty"`
+	// ModelUse is the automated work (plan, task, check) the daemon started this
+	// session for. Empty for an operator's own session.
+	ModelUse string `json:"model_use,omitempty"`
 	// SpendProject is the project a supervisor session belongs to.
 	SpendProject string `json:"spend_project,omitempty"`
 	TaskID       string `json:"task_id,omitempty"`
@@ -656,12 +660,19 @@ type Store struct {
 	scan         bool                // a Mutate ran: compare every session to its last write
 	written      map[string][32]byte // FullID -> hash of the last persisted JSON
 	layoutReady  bool
-	bytesWritten atomic.Int64  // record bytes handed to the file system
-	recordWrites atomic.Int64  // record files written
-	arc          archiveState  // archive file and per-field cap (store_archive.go)
-	wake         chan struct{} // cap 1: "store went dirty"
-	stopCh       chan struct{}
-	doneCh       chan struct{}
+	bytesWritten atomic.Int64 // record bytes handed to the file system
+	recordWrites atomic.Int64 // record files written
+	arc          archiveState // archive file and per-field cap (store_archive.go)
+
+	// Optional usage history (uw-14). statusLog is nil unless SetStatusLog
+	// attached a log; while one is attached, lastState holds each session's
+	// last saved State. Both are guarded by mu.
+	statusLog *statuslog.Log
+	lastState map[string]State
+
+	wake   chan struct{} // cap 1: "store went dirty"
+	stopCh chan struct{}
+	doneCh chan struct{}
 }
 
 // DefaultFlushInterval is how long the background writer coalesces changes
@@ -932,6 +943,42 @@ func recoverSessionStore(data []byte) ([]*Session, int, error) {
 	return sessions, len(sessions), nil
 }
 
+// SetStatusLog attaches or detaches the optional session-status history
+// log. While a log is attached, a save whose State differs from the
+// session's last saved state appends one TypeStatus entry (level session,
+// object the session's full ID, old and new state as the values) after the
+// save succeeds; saving the same state appends nothing, and a failed save
+// appends nothing and leaves the recorded state unchanged. A new session's
+// first save has no last saved state to change, so it records nothing.
+// A save that is only deferred to the background writer records the entry
+// when Save returns, not when the write lands. A failed append never fails
+// the save: the log's own gap entries mark what it could not write. With
+// no log attached (the default), Save behaves exactly as before.
+//
+// Attaching while the store already holds sessions (a daemon restart loads
+// the sessions from disk before the log is attached) fills lastState from
+// the sessions the store already holds, so each one's first state change
+// after the attach records old and new correctly instead of having nothing
+// to change from. Detaching (nil) clears lastState so a later attach
+// starts fresh.
+func (s *Store) SetStatusLog(l *statuslog.Log) {
+	s.mu.Lock()
+	s.statusLog = l
+	if l == nil {
+		s.lastState = nil
+	} else {
+		if s.lastState == nil {
+			s.lastState = map[string]State{}
+		}
+		for id, sess := range s.sessions {
+			if sess != nil {
+				s.lastState[id] = sess.State
+			}
+		}
+	}
+	s.mu.Unlock()
+}
+
 // Save stores or updates a session. The write to disk is deferred to the
 // background writer (see SetFlushInterval); with a non-positive interval or
 // after Close it happens before Save returns.
@@ -949,15 +996,53 @@ func (s *Store) Save(sess *Session) error {
 		s.tagSigs[sess.FullID] = tagSig{prdID: sess.PRDID, tags: append([]string(nil), sess.SystemTags...)}
 		s.tagGen.Add(1)
 	}
+	// When a history log is attached, remember whether this save changes
+	// the session's last saved state. The previous value comes from
+	// lastState, not from s.sessions, because callers often mutate the
+	// stored pointer in place and the old state is gone by the time Save
+	// runs. A session that has never been saved records nothing: there is
+	// no change.
+	var entry statuslog.Entry
+	record := false
+	if s.statusLog != nil {
+		if old, ok := s.lastState[sess.FullID]; ok && old != sess.State {
+			record = true
+			entry = statuslog.Entry{
+				Type:     statuslog.TypeStatus,
+				Level:    statuslog.LevelSession,
+				ObjectID: sess.FullID,
+				OldValue: string(old),
+				NewValue: string(sess.State),
+			}
+		}
+	}
 	sess.trackIdle(activeClock())
 	s.sessions[sess.FullID] = sess
 	s.markRecordDirtyLocked(sess.FullID)
 	inline := s.markDirtyLocked()
+	hlog := s.statusLog // captured under mu; Append must run unlocked
 	s.mu.Unlock()
+	err := error(nil)
 	if inline {
-		return s.flush(false)
+		err = s.flush(false)
 	}
-	return nil
+	if err == nil && hlog != nil {
+		if record {
+			if _, aerr := hlog.Append(entry); aerr != nil {
+				// The session save has already succeeded; a missing history
+				// line must not undo it or block the caller. The log marks
+				// its own losses as gap entries.
+				fmt.Fprintf(os.Stderr, "[warn] session store: status history append: %v\n", aerr)
+			}
+		}
+		s.mu.Lock()
+		if s.lastState == nil {
+			s.lastState = map[string]State{}
+		}
+		s.lastState[sess.FullID] = sess.State
+		s.mu.Unlock()
+	}
+	return err
 }
 
 // Matches reports whether the stored session still satisfies keep, read under
