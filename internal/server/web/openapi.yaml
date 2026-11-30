@@ -12389,7 +12389,7 @@ paths:
       responses: {"200": {description: OK}}
   /api/acceptance:
     get:
-      summary: The "done when" lists. Without id, every list in short with open items grouped by reason; with id, one list and how each item reads. Answers {mode off} when acceptance.mode is not report. Saved command and script text is shown only as a hash
+      summary: The "done when" lists. Without id, every list in short with open items grouped by reason; with id, one list and how each item reads (a drafted item also carries ask_says, the sentences of the ask it quotes). Answers {mode off} when acceptance.mode is not report. Saved command and script text is shown only as a hash
       operationId: acceptanceView
       tags: [Singletons]
       parameters:

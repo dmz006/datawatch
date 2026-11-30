@@ -223,11 +223,30 @@ It has been tested only with a stand-in model.
   again.
 - **Drafting:** before a list is fixed it may propose items. It can only add:
   review, confirm or a registered project check, each quoting the ask word for
-  word. It cannot replace or remove an item or supply a command.
+  word. It cannot replace or remove an item or supply a command. Its wording is
+  a suggestion: the sentence of the ask it quotes is shown beside it (`ask_says`
+  on REST and MCP, "The ask says" in the web table and in chat, except on an
+  encrypted install, where chat carries no words).
 
 ## A list changed after it was fixed
 
-It reads done again only after someone other than the worker reviews it.
+**Adding items needs no review of the changes.** The added items still have to
+be met, they stay shown beside the reading, and the changed list needs its
+coverage confirmed or checked again. The changes are still reviewed when
+anything else happened:
+
+- an item of the first list was changed or removed;
+- an item added later was afterwards changed or removed (if that leaves the
+  list exactly as first fixed, there is no change left to review);
+- words were added to the ask, or the reviewer setting changed;
+- a new item offers an alternative: its statement says "or", "otherwise",
+  "else" or "failing that" (other wordings of an alternative are not seen);
+- a counted "no" on the changes was given and no counted "yes" has taken it
+  back, or a reviewer found that a change asks for less.
+
+Any change to a check's method, place, quoted words or proof needs a review,
+even one that asks for more. A list changed in those ways reads done again only
+after someone other than the worker reviews it.
 
 - **Removed or weakened** items (checked another way or in another place, fewer
   words of the ask covered, less to prove) are the **operator's**. No session
@@ -236,10 +255,10 @@ It reads done again only after someone other than the worker reviews it.
 - A counted **no**, on coverage or on the changes, stands for that exact list.
   A reviewer or a claim cannot overrule it, and a session cannot overrule the
   operator's.
-- **Added or reworded** items are cleared by the reviewer finding that the list
-  still asks for everything, or by the `changes` answer below. A reviewer that
-  finds a reduction sends it to the operator. (Added items are held to this too
-  for now.)
+- **Other changes** (rewording, or a change that asks for more) are cleared by
+  the reviewer finding that the list still asks for everything, or by the
+  `changes` answer below. A reviewer that finds a reduction sends it to the
+  operator.
 
 ```bash
 datawatch acceptance confirm caterer changes --answer yes --hash <hash> --words "I reviewed the changes"

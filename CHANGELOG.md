@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- "Done when" lists (report only, blocking nothing): the independent reviewer is built but not connected; a changed list can now read done once its changes are reviewed, adding items needs no such review, work reported finished and not done reads "finished, not accepted", there is a new `changes` review answer, and a drafted item shows the ask's own sentence beside it.
+
 
 ## v9.187.61 — Encryption start-up fix, saved restart state, model use limits
 

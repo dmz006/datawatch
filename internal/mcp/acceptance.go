@@ -112,7 +112,7 @@ func (s *Server) toolAcceptanceConfirm() mcpsdk.Tool {
 	return mcpsdk.NewTool("acceptance_confirm",
 		mcpsdk.WithDescription("Record a person's answer on a confirm item, on item \"list\" that the list covers the whole ask, or on item \"changes\" that the changes made since the list was fixed were reviewed (both need hash). A change that drops or weakens part of the request is the operator's to answer. The words that were said are required. An answer datawatch can see may be the doer's is kept as a claim and does not count; who is answering is not verified. This cannot set an item that is checked another way."),
 		mcpsdk.WithString("id", mcpsdk.Required(), mcpsdk.Description("Request id")),
-		mcpsdk.WithString("item", mcpsdk.Required(), mcpsdk.Description("Item id, or list")),
+		mcpsdk.WithString("item", mcpsdk.Required(), mcpsdk.Description("Item id, list or changes")),
 		mcpsdk.WithString("answer", mcpsdk.Required(), mcpsdk.Description("yes or no")),
 		mcpsdk.WithString("words", mcpsdk.Required(), mcpsdk.Description("The words that were said")),
 		mcpsdk.WithString("relayed_for", mcpsdk.Description("Who said it, when you are passing on an outside person's answer")),
