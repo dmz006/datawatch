@@ -2779,6 +2779,21 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// on; otherwise the task takes the ordinary retry/failed path.
 		if esc.Enabled {
 			if reason, noRetry := m.noRetryFailHold(prd, t, vr); noRetry {
+				// Every empty-diff attempt reports the same text, so for the
+				// docs set task this is where its "nothing to document" claim
+				// reaches the AI checker: no more workers, then its yes
+				// completes the task and anything else holds it.
+				if docsSetEmptyDiffFinishable(prd, t, vr.Summary) {
+					if m.checkNothingToDocument(ctx, prd, t, vr.Summary, verify) {
+						if !textCounted {
+							m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: vr.Summary, Verification: vr, EndReason: attemptEndVerifierFailed})
+						}
+						return m.completeDocsSetNothingToDocument(prd, t, vr.Summary)
+					}
+					if ctx.Err() != nil {
+						return nil // a stop cut the checker short: not its answer
+					}
+				}
 				return m.holdForNoRetry(ctx, prd, t, run, lastFailureCategory, vr.Summary, reason)
 			}
 		}
