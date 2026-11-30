@@ -145,7 +145,7 @@ func (m *Manager) ReapFinishedOneShots() []string {
 	m.failMissedShellScripts()
 	var reaped []string
 	for _, sess := range m.FinishedOneShots() {
-		if m.endIfLaunchFailed(sess.FullID) {
+		if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 			continue
 		}
 		oldState := sess.State

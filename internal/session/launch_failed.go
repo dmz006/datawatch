@@ -416,14 +416,28 @@ func (m *Manager) endIfClaudeExitedNonZero(fullID string, status int) bool {
 	}
 	snap := m.store.Snapshot(sess)
 	if snap.BackendFamily != "claude-code" || snap.Subprocess || snap.TmuxSession == "" ||
-		!isLive(snap.State) || !m.agentProvenGone(snap.TmuxSession) {
+		!liveForLaunch(snap.State) || !m.agentProvenGone(snap.TmuxSession) {
+		return false
+	}
+	return m.endClaudeRunFailed(fullID, status)
+}
+
+// endClaudeRunFailed records the non-zero exit once the agent is known to be
+// gone. It reports whether this call ended the session.
+func (m *Manager) endClaudeRunFailed(fullID string, status int) bool {
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return false
+	}
+	snap := m.store.Snapshot(sess)
+	if snap.BackendFamily != "claude-code" || !liveForLaunch(snap.State) {
 		return false
 	}
 	why := EndReason{Caller: callerAt(0), Reason: fmt.Sprintf("claude exited with status %d", status)}
 	var oldState State
 	ended := false
 	m.store.Mutate(func() {
-		if !isLive(sess.State) {
+		if !liveForLaunch(sess.State) {
 			return // another watcher ended it
 		}
 		oldState, ended = sess.State, true
@@ -460,6 +474,7 @@ func (m *Manager) LaunchFailed(fullID string) string {
 func (m *Manager) resetLaunchEvidence(sess *Session) {
 	m.store.Mutate(func() {
 		sess.LaunchFailure = ""
+		sess.FailureExitCode = 0
 		sess.StartupDecline = nil
 		sess.LaunchInputSent = false
 	})
