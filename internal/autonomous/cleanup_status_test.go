@@ -29,6 +29,52 @@ func (f fakeStatser) Stat(path string) (diskStat, error) {
 	return st, nil
 }
 
+// fixedStatser is a disk stand-in that reads the same usage for every
+// path, so a Manager-level test (whose disk check reads os.TempDir() and
+// the worktree base) gets one fixed reading instead of the host's disk.
+type fixedStatser diskStat
+
+func (f fixedStatser) Stat(string) (diskStat, error) { return diskStat(f), nil }
+
+// standInDisk gives one Manager its own 50%-full disk reading, so the
+// disk alert never fires and the test's own assertions decide the result,
+// not the host's real disk (which can sit anywhere from empty to over the
+// 80% temp-folder threshold). Every harness that builds a Manager calls it.
+func standInDisk(m *Manager) {
+	m.cleanupStatus.stat = fixedStatser{Blocks: 100000, Bavail: 50000}
+}
+
+// TestDiskAlertStandInFiresAt85NotAt50 proves the disk alert still works
+// through the real Manager path (CleanupDiskPass) and that the stand-in
+// reading is what drives it: a disk 85% full raises the alert, one 50%
+// full does not.
+func TestDiskAlertStandInFiresAt85NotAt50(t *testing.T) {
+	cases := []struct {
+		name    string
+		pct     uint64
+		wantDue bool
+	}{
+		{"85 percent full raises the alert", 85, true},
+		{"50 percent full does not", 50, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
+			if err != nil {
+				t.Fatalf("NewManager: %v", err)
+			}
+			m.cleanupStatus.stat = fixedStatser{Blocks: 100000, Bavail: 100000 * (100 - tc.pct) / 100}
+			due, st := m.CleanupDiskPass()
+			if due != tc.wantDue || st.DiskAlert != tc.wantDue {
+				t.Fatalf("due=%v DiskAlert=%v at %d%% full, want %v", due, st.DiskAlert, tc.pct, tc.wantDue)
+			}
+			if st.TempDisk == nil || st.TempDisk.Percent == nil || *st.TempDisk.Percent != int(tc.pct) {
+				t.Fatalf("temp disk reading = %+v, want %d%%", st.TempDisk, tc.pct)
+			}
+		})
+	}
+}
+
 // pinnedClock returns a recorder with a controllable clock, the
 // normal test seam the rate-limit bookkeeping checks against.
 func pinnedClockRecorder(t *testing.T, start time.Time) (*cleanupStatusRecorder, *time.Time) {
@@ -138,6 +184,11 @@ func TestCleanupStatusPersistenceRoundTrip(t *testing.T) {
 
 	// A fresh recorder over the same directory reads the record back.
 	r2 := newCleanupStatusRecorder(dir)
+	// Its own stand-in reading, the same 90% full as the first recorder, and
+	// the same pinned clock, so the rate-limit check below runs within the
+	// interval of the alert that r1 raised.
+	r2.stat = fakeStatser{"/base/repo": {Blocks: 100000, Bavail: 10000}}
+	r2.now = func() time.Time { return base }
 	st := r2.Snapshot()
 	if st.Worktrees.Removed != 1 || st.Worktrees.NetRemoved != 1 || st.Worktrees.BytesFreed != 777 {
 		t.Fatalf("worktrees after reload = %+v", st.Worktrees)
