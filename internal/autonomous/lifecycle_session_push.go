@@ -370,7 +370,7 @@ func (e *LifecycleSubscriptionEngine) resync() {
 			continue
 		}
 		var subCancel func()
-		if isOneTimeSession(sub) {
+		if isOneTimeSaved(sub) {
 			subCancel = e.m.subscribeAccepting(sub.Filter, func(ev LifecycleEvent) { e.acceptOneShot(sub.ID, ev) }, func(ev LifecycleEvent) { e.handle(sub, ev) })
 		} else {
 			subCancel = e.m.Subscribe(sub.Filter, func(ev LifecycleEvent) { e.handle(sub, ev) })
@@ -460,6 +460,7 @@ func (e *LifecycleSubscriptionEngine) resync() {
 func withoutDelivery(sub Subscription) Subscription {
 	sub.Delivery = nil
 	sub.Queued = nil
+	sub.Send = nil
 	return sub
 }
 
@@ -506,7 +507,7 @@ func isDeliverySink(sinkType string) bool {
 // executor's emit path — so slow targets (a stalled bridge, a busy
 // session) delay only this subscription's queue.
 func (e *LifecycleSubscriptionEngine) handle(sub Subscription, ev LifecycleEvent) {
-	if isOneTimeSession(sub) {
+	if isOneTimeSaved(sub) {
 		e.handleQueuedOneShot(sub, ev)
 		return
 	}
@@ -608,14 +609,13 @@ func (e *LifecycleSubscriptionEngine) deliverPeer(sub Subscription, ev Lifecycle
 	if !ok {
 		return // removed while this event was queued
 	}
-	if err := e.cfg.Forwarder.Forward(ctx, sub, ev); err != nil {
-		log.Printf("[autonomous] lifecycle sub %s: peer forward: %v", sub.ID, err)
+	send := func() error { return e.cfg.Forwarder.Forward(ctx, sub, ev) }
+	if sub.OneShot {
+		e.sendOneTime(ctx, sub, ev, send)
 		return
 	}
-	if sub.OneShot {
-		if derr := e.store.Delete(sub.ID); derr != nil {
-			log.Printf("[autonomous] lifecycle sub %s: one-shot removal: %v", sub.ID, derr)
-		}
+	if err := send(); err != nil {
+		log.Printf("[autonomous] lifecycle sub %s: peer forward: %v", sub.ID, err)
 	}
 }
 
@@ -634,14 +634,13 @@ func (e *LifecycleSubscriptionEngine) deliverWebhook(sub Subscription, ev Lifecy
 	if !ok {
 		return // removed while this event was queued
 	}
-	if err := e.cfg.Webhook.Deliver(ctx, sub, ev); err != nil {
-		log.Printf("[autonomous] lifecycle sub %s: webhook delivery: %v", sub.ID, err)
+	send := func() error { return e.cfg.Webhook.Deliver(ctx, sub, ev) }
+	if sub.OneShot {
+		e.sendOneTime(ctx, sub, ev, send)
 		return
 	}
-	if sub.OneShot {
-		if derr := e.store.Delete(sub.ID); derr != nil {
-			log.Printf("[autonomous] lifecycle sub %s: one-shot removal: %v", sub.ID, derr)
-		}
+	if err := send(); err != nil {
+		log.Printf("[autonomous] lifecycle sub %s: webhook delivery: %v", sub.ID, err)
 	}
 }
 

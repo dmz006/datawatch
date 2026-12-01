@@ -132,6 +132,9 @@ type Subscription struct {
 	// turned into a Delivery yet. It is saved on accept so a restart does not
 	// lose it. Only datawatch writes it.
 	Queued *LifecycleEvent `json:"queued_event,omitempty"`
+	// Send is the record of the outgoing call of a one-time webhook or peer
+	// subscription (lifecycle_sent_record.go). Only datawatch writes it.
+	Send *OneTimeSend `json:"send,omitempty"`
 }
 
 // ValidateSubscription checks a subscription for acceptance (called by

@@ -432,6 +432,9 @@ func (e *LifecycleSubscriptionEngine) handleQueuedOneShot(sub Subscription, ev L
 		if saved.ID == ev.ID {
 			return
 		}
+		if _, ok := e.store.Get(sub.ID); !ok {
+			return
+		}
 	}
 	e.handleEvent(sub, ev)
 }
@@ -440,8 +443,12 @@ func (e *LifecycleSubscriptionEngine) handleQueuedOneShot(sub Subscription, ev L
 // as sending may have been typed; the others never were.
 func (e *LifecycleSubscriptionEngine) resumeOneShots() {
 	for _, sub := range e.store.List("") {
+		if sub.Send != nil {
+			e.resumeSend(sub)
+			continue
+		}
 		if sub.Delivery == nil {
-			if sub.Queued != nil && isOneTimeSession(sub) {
+			if sub.Queued != nil && isOneTimeSaved(sub) {
 				go e.handleQueuedOneShot(sub, *sub.Queued)
 			}
 			continue
