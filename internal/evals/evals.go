@@ -20,6 +20,8 @@
 package evals
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -52,6 +54,12 @@ type Mode string
 const (
 	ModeCapability Mode = "capability" // ~70% pass target for new features
 	ModeRegression Mode = "regression" // ~99% pass target for existing features
+)
+
+// Run lifecycle values stored in Run.Status.
+const (
+	StatusRunning  = "running"  // some case may still be pending
+	StatusFinished = "finished" // every case graded and saved
 )
 
 // Grader holds the per-case grader spec.
@@ -92,15 +100,19 @@ type CaseResult struct {
 
 // Run is one suite execution.
 type Run struct {
-	ID         string       `json:"id"`
-	Suite      string       `json:"suite"`
-	Mode       Mode         `json:"mode"`
-	StartedAt  time.Time    `json:"started_at"`
-	FinishedAt time.Time    `json:"finished_at"`
-	PassRate   float64      `json:"pass_rate"`
-	Pass       bool         `json:"pass"` // pass_rate >= threshold
-	Threshold  float64      `json:"threshold"`
-	Results    []CaseResult `json:"results"`
+	ID          string       `json:"id"`
+	Suite       string       `json:"suite"`
+	Mode        Mode         `json:"mode"`
+	StartedAt   time.Time    `json:"started_at"`
+	FinishedAt  time.Time    `json:"finished_at"`
+	PassRate    float64      `json:"pass_rate"`
+	Pass        bool         `json:"pass"`                   // pass_rate >= threshold
+	Threshold   float64      `json:"threshold"`
+	Results     []CaseResult `json:"results"`
+	Status      string       `json:"status"`                // running | finished
+	Progress    int          `json:"progress"`              // cases saved so far
+	Fingerprint string       `json:"fingerprint,omitempty"` // suite shape at save time
+	RanAgain    bool         `json:"ran_again,omitempty"`   // re-ran after a restart
 }
 
 // Runner loads suites + executes them, persisting runs to disk.
@@ -178,35 +190,140 @@ func (r *Runner) ListSuites() ([]string, error) {
 	return out, nil
 }
 
-// Execute runs the suite, persisting the Run JSON. Returns the Run.
+// Execute runs the suite, persisting the Run as running at the start and
+// after every case so a restart mid-run leaves a resumable record. A
+// running run for the same suite continues from its first unsaved case;
+// if the suite changed, a fresh run is started and marked as a re-run.
 func (r *Runner) Execute(s *Suite) (*Run, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	run := &Run{
-		ID:        uuid.NewString(),
-		Suite:     s.Name,
-		Mode:      s.Mode,
-		StartedAt: time.Now().UTC(),
-		Threshold: s.PassThreshold,
-		Results:   make([]CaseResult, 0, len(s.Cases)),
-	}
-	passes := 0
-	for _, c := range s.Cases {
-		res := Grade(c)
-		if res.Pass {
-			passes++
+	fp := suiteFingerprint(s)
+
+	superseded := false
+	if prior, found := r.findRunningRun(s.Name); found {
+		if prior.Fingerprint != fp {
+			// The saved run no longer matches this suite, so it cannot
+			// continue: close it out and run the suite again.
+			prior.Status = StatusFinished
+			prior.FinishedAt = time.Now().UTC()
+			_ = r.persistRun(prior)
+			superseded = true
+		} else {
+			if err := r.resumeRun(prior, s); err != nil {
+				return prior, err
+			}
+			return prior, nil
 		}
-		run.Results = append(run.Results, res)
 	}
-	run.FinishedAt = time.Now().UTC()
-	if len(s.Cases) > 0 {
-		run.PassRate = float64(passes) / float64(len(s.Cases))
+
+	run := &Run{
+		ID:          uuid.NewString(),
+		Suite:       s.Name,
+		Mode:        s.Mode,
+		StartedAt:   time.Now().UTC(),
+		Threshold:   s.PassThreshold,
+		Fingerprint: fp,
+		Status:      StatusRunning,
+		RanAgain:    superseded,
+		Results:     make([]CaseResult, 0, len(s.Cases)),
 	}
-	run.Pass = run.PassRate >= run.Threshold
+	if err := r.persistRun(run); err != nil {
+		return run, err
+	}
+	if err := r.gradeFrom(run, s, 0, false); err != nil {
+		return run, err
+	}
+	finalizeRun(run)
 	if err := r.persistRun(run); err != nil {
 		return run, err
 	}
 	return run, nil
+}
+
+// resumeRun continues an in-flight run from its first unsaved case, re-
+// grading only pure cases. It stops and reports before re-grading a case
+// whose grader acts outside the process: that case may already have acted
+// before the restart, so re-running it could act twice.
+func (r *Runner) resumeRun(run *Run, s *Suite) error {
+	if err := r.gradeFrom(run, s, run.Progress, true); err != nil {
+		return err
+	}
+	finalizeRun(run)
+	if err := r.persistRun(run); err != nil {
+		return err
+	}
+	return nil
+}
+
+// gradeFrom grades cases from start onward, saving the run after each case.
+// When pauseOutside is set it stops at the first outside-effect case
+// instead of re-acting.
+func (r *Runner) gradeFrom(run *Run, s *Suite, start int, pauseOutside bool) error {
+	for i := start; i < len(s.Cases); i++ {
+		c := s.Cases[i]
+		if pauseOutside && hasOutsideEffect(c) {
+			return fmt.Errorf("evals: paused resuming suite %q at case %q: it runs a command that may already have run before the restart, so re-running it could act twice; finish or clear the run before continuing", s.Name, c.Name)
+		}
+		res := Grade(c)
+		run.Results = append(run.Results, res)
+		run.Progress = i + 1
+		if err := r.persistRun(run); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// finalizeRun computes the outcome from the saved case results and marks
+// the run finished.
+func finalizeRun(run *Run) {
+	passes := 0
+	for _, res := range run.Results {
+		if res.Pass {
+			passes++
+		}
+	}
+	if len(run.Results) > 0 {
+		run.PassRate = float64(passes) / float64(len(run.Results))
+	}
+	run.Pass = run.PassRate >= run.Threshold
+	run.Status = StatusFinished
+	run.FinishedAt = time.Now().UTC()
+}
+
+// findRunningRun returns the most recent run still in flight for a suite.
+func (r *Runner) findRunningRun(suite string) (*Run, bool) {
+	runs, err := r.ListRuns("", 0)
+	if err != nil {
+		return nil, false
+	}
+	var best *Run
+	for _, run := range runs {
+		if run.Suite != suite || run.Status != StatusRunning {
+			continue
+		}
+		if best == nil || run.StartedAt.After(best.StartedAt) {
+			best = run
+		}
+	}
+	return best, best != nil
+}
+
+// hasOutsideEffect reports whether grading the case acts outside the
+// process, so re-grading it after a restart could act twice.
+func hasOutsideEffect(c Case) bool {
+	return c.Grader.Type == GraderBinaryTest
+}
+
+// suiteFingerprint is a stable digest of the suite shape, used to tell a
+// suite-changed re-run from a plain continuation.
+func suiteFingerprint(s *Suite) string {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 func (r *Runner) persistRun(run *Run) error {
