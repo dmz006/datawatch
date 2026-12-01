@@ -117,7 +117,8 @@ func (m *Manager) oneShotFinishReason(sess *Session) string {
 		if strings.HasPrefix(l, piFailureMarker) {
 			continue
 		}
-		if strings.HasPrefix(l, oneShotCompletionMarker) && isRealCompletionLine(l, oneShotCompletionMarker) {
+		if strings.HasPrefix(l, oneShotCompletionMarker) && isRealCompletionLine(l, oneShotCompletionMarker) &&
+			m.piResultAllows(sess, l) {
 			return "one-shot completion marker found in the pane"
 		}
 	}

@@ -88,9 +88,11 @@ Each outcome is written to the daemon log as `task delivery for <id> ...`. A
 record saved before these two fields existed reads as verified, so an upgrade
 never retypes a task.
 
-A record whose process is gone is finalised as `complete` (its output
-ends with a `DATAWATCH_COMPLETE:` line) or `killed` (anything else).
-Such a record carries `ended_at` and the `end_note` `process gone, finalised`
+A record whose process is gone takes the result its run left: `failed` for a
+failed launch, a Claude Code or `pi` exit with an error, or a one-time shell
+with no verdict (with a verdict, the verdict's result). Otherwise it is
+finalised as `complete` (its output ends with a `DATAWATCH_COMPLETE:` line) or
+`killed` (anything else), and carries `ended_at` and the `end_note` `process gone, finalised`
 in the session JSON. The finaliser applies the rule to
 both the records the daemon holds and the saved `session.json` files. The
 daemon starts it at boot and runs it every `session.finalise_interval_minutes`

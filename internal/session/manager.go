@@ -3897,7 +3897,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 							break
 						}
 						for _, pat := range m.effectiveCompletionPatterns() {
-							if isRealCompletionLine(l, pat) {
+							if isRealCompletionLine(l, pat) && m.piResultAllows(sess, l) {
 								echoLocated = echoEnd >= 0
 								lRunes := []rune(l)
 								lastR := ""
@@ -3945,7 +3945,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 									break
 								}
 								for _, pat := range m.effectiveCompletionPatterns() {
-									if isRealCompletionLine(l, pat) {
+									if isRealCompletionLine(l, pat) && m.piResultAllows(sess, l) {
 										echoLocated = sbEchoEnd >= 0
 										sbRunes := []rune(l)
 										sbLast := ""
@@ -4742,6 +4742,10 @@ func (m *Manager) subprocessFinish(sess *Session, runErr error) {
 	}
 	snap := *current
 	oldState := snap.State
+	// A person's kill stands; its process exits afterwards.
+	if oldState.IsTerminal() {
+		return
+	}
 	if runErr != nil {
 		snap.State = StateFailed
 	} else {
@@ -6997,15 +7001,15 @@ func (m *Manager) ReconnectBackends(reconnectFn func(sess *Session, bs *BackendS
 		}
 		// Verify tmux session still exists
 		if !m.tmux.SessionExists(sess.TmuxSession) {
-			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
-				continue
-			}
-			m.debugf("reconnect: tmux session %s gone, marking complete", sess.TmuxSession)
-			// Commit the worker's work BEFORE the state is saved as Complete so
-			// no poller can observe Complete while changes are still uncommitted.
-			m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
-			m.markEnded(sess, StateComplete, EndReason{Caller: callerAt(0), Reason: "terminal gone when the daemon reconnected after a restart"})
-			_ = m.store.Save(sess)
+			caller := callerAt(0)
+			m.endGone(sess.FullID, func() {
+				m.debugf("reconnect: tmux session %s gone, marking complete", sess.TmuxSession)
+				// Commit the worker's work BEFORE the state is saved as Complete so
+				// no poller can observe Complete while changes are still uncommitted.
+				m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
+				m.markEnded(sess, StateComplete, EndReason{Caller: caller, Reason: "terminal gone when the daemon reconnected after a restart"})
+				_ = m.store.Save(sess)
+			})
 			continue
 		}
 		bs, err := LoadBackendState(sess.TrackingDir)
@@ -7396,16 +7400,18 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			if sess.Subprocess && m.reattachSubprocess(sess) {
 				continue
 			}
-			oldState := sess.State
-			sess.State = StateFailed
-			sess.UpdatedAt = time.Now()
-			_ = m.store.Save(sess)
-			m.noteEndedAtStart(sess, oldState)
-			if m.onStateChange != nil {
-				m.onStateChange(sess, oldState)
-			}
-			m.emitSessionEnd(sess)
-			m.triggerSummarize(sess.FullID, 200)
+			m.endGone(sess.FullID, func() {
+				oldState := sess.State
+				sess.State = StateFailed
+				sess.UpdatedAt = time.Now()
+				_ = m.store.Save(sess)
+				m.noteEndedAtStart(sess, oldState)
+				if m.onStateChange != nil {
+					m.onStateChange(sess, oldState)
+				}
+				m.emitSessionEnd(sess)
+				m.triggerSummarize(sess.FullID, 200)
+			})
 			continue
 		}
 		// Check if tmux session still exists (retry once to handle transient
@@ -7417,18 +7423,21 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				goto resumeSession // tmux recovered
 			}
-			if m.endIfLaunchFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
-				continue
+			was, caller := m.store.Snapshot(sess).State, callerAt(0)
+			m.endGone(sess.FullID, func() {
+				oldState := sess.State
+				m.markEnded(sess, StateFailed, EndReason{Caller: caller, Reason: "terminal gone after a daemon restart"})
+				_ = m.store.Save(sess)
+				m.noteEndedAtStart(sess, oldState)
+				if m.onStateChange != nil {
+					m.onStateChange(sess, oldState)
+				}
+				m.triggerSummarize(sess.FullID, 200)
+			})
+			// A run found to have exited with an error is still named at start.
+			if m.store.Snapshot(sess).FailureExitCode != 0 {
+				m.noteEndedAtStart(sess, was)
 			}
-			// Mark as failed — tmux session is confirmed gone
-			oldState := sess.State
-			m.markEnded(sess, StateFailed, EndReason{Caller: callerAt(0), Reason: "terminal gone after a daemon restart"})
-			_ = m.store.Save(sess)
-			m.noteEndedAtStart(sess, oldState)
-			if m.onStateChange != nil {
-				m.onStateChange(sess, oldState)
-			}
-			m.triggerSummarize(sess.FullID, 200)
 			continue
 		}
 
@@ -8224,29 +8233,27 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				continue // transient
 			}
-			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
-				continue
-			}
-			m.debugf("reconcile: session %s marked running but tmux gone — marking complete", sess.FullID)
-			oldState := sess.State
-			// Commit the worker's work BEFORE the state is saved as Complete so
-			// no poller can observe Complete while changes are still uncommitted.
-			m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
-			sess.State = StateComplete
-			sess.ClaudeAlive = nil // BL355: clear stale probe when session terminates
-			sess.UpdatedAt = time.Now()
-			_ = m.store.Save(sess)
-			if m.onStateChange != nil {
-				m.onStateChange(sess, oldState)
-			}
-			m.emitSessionEnd(sess)
-			// Cancel orphaned monitor if any
-			m.mu.Lock()
-			if cancel, ok := m.monitors[sess.FullID]; ok {
-				cancel()
-				delete(m.monitors, sess.FullID)
-			}
-			m.mu.Unlock()
+			m.endGone(sess.FullID, func() {
+				m.debugf("reconcile: session %s marked running but tmux gone — marking complete", sess.FullID)
+				oldState := sess.State
+				// Commit the worker's work BEFORE the state is saved as Complete so
+				// no poller can observe Complete while changes are still uncommitted.
+				m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
+				sess.State = StateComplete
+				sess.ClaudeAlive = nil // BL355: clear stale probe when session terminates
+				sess.UpdatedAt = time.Now()
+				_ = m.store.Save(sess)
+				if m.onStateChange != nil {
+					m.onStateChange(sess, oldState)
+				}
+				m.emitSessionEnd(sess)
+				m.mu.Lock()
+				if cancel, ok := m.monitors[sess.FullID]; ok {
+					cancel()
+					delete(m.monitors, sess.FullID)
+				}
+				m.mu.Unlock()
+			})
 		}
 
 		if !isActive && tmuxAlive && (sess.State == StateComplete || sess.State == StateFailed) {
@@ -8791,7 +8798,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 								break
 							}
 							for _, pat := range m.effectiveCompletionPatterns() {
-								if isRealCompletionLine(cl, pat) {
+								if isRealCompletionLine(cl, pat) && m.piResultAllows(sess, cl) {
 									completionFound = true
 									completionIsExit = isAgentExitLine(cl)
 									chEchoLocated = chEchoEnd >= 0
@@ -8821,7 +8828,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 										break
 									}
 									for _, pat := range m.effectiveCompletionPatterns() {
-										if isRealCompletionLine(cl, pat) {
+										if isRealCompletionLine(cl, pat) && m.piResultAllows(sess, cl) {
 											completionFound = true
 											chEchoLocated = sbChEchoEnd >= 0
 											break
@@ -8958,24 +8965,21 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 					if m.stalledPiPrompt(sess.FullID) {
 						return
 					}
-					if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
-						return
-					}
-					release, claimed := m.claimCompletion(sess.FullID)
-					if !claimed {
-						continue // the next tick sees how the other finisher left it
-					}
-					defer release()
-					current, ok := m.store.Get(sess.FullID)
-					if ok && (current.State == StateRunning || current.State == StateWaitingInput) {
+					busy := false
+					m.endGone(sess.FullID, func() {
+						release, claimed := m.claimCompletion(sess.FullID)
+						if !claimed {
+							busy = true
+							return
+						}
+						defer release()
+						current, ok := m.store.Get(sess.FullID)
+						if !ok || (current.State != StateRunning && current.State != StateWaitingInput) {
+							return
+						}
 						oldState := current.State
-						// Run the post-session commit/tag BEFORE the state is saved as
-						// Complete: a poller (e.g. the autonomous verifier) reads session
-						// state to decide when to compute its git diff, and must never see
-						// Complete while the worker's own changes are still uncommitted —
-						// that race produced spurious "no changes detected" verification
-						// failures against a file the worker had, in fact, just written and
-						// committed correctly.
+						// Commit before saving Complete: the verifier diffs the work as soon
+						// as it reads that state, and would find no changes.
 						m.commitOnCompletion(current, projGit)
 						current.State = StateComplete
 						current.UpdatedAt = time.Now()
@@ -8994,6 +8998,9 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 							m.onStateChange(current, oldState)
 						}
 						m.emitSessionEnd(current)
+					})
+					if busy {
+						continue // the next tick sees how the other finisher left it
 					}
 					return
 				}
@@ -9166,7 +9173,7 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 		completionLine := strings.TrimSpace(line)
 		for _, pat := range m.effectiveCompletionPatterns() {
 			if matchesCompletionPattern(completionLine, pat) {
-				if isCompletionPlaceholder(completionLine) {
+				if isCompletionPlaceholder(completionLine) || !m.piResultAllows(sess, completionLine) {
 					continue
 				}
 				// Post-restart grace window: when a session is restarted with
@@ -9420,7 +9427,8 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	completionLine := strings.TrimSpace(line)
 	for _, pat := range m.effectiveCompletionPatterns() {
 		// A one-time shell ends on its own verdict only (read above).
-		if matchesCompletionPattern(completionLine, pat) && !isCompletionPlaceholder(completionLine) && !m.isOneTimeShell(sess.FullID) {
+		if matchesCompletionPattern(completionLine, pat) && !isCompletionPlaceholder(completionLine) &&
+			!m.isOneTimeShell(sess.FullID) && m.piResultAllows(sess, completionLine) {
 			// Same post-restart grace window as the structured-channel path above.
 			m.mu.Lock()
 			restartTime, wasRestarted := m.restartedAt[sess.FullID]

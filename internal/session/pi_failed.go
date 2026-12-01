@@ -5,7 +5,10 @@
 
 package session
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // The wrapper's other exit lines. pi-prompt prints the two failures without a
 // status of pi's own and exits 1.
@@ -38,6 +41,32 @@ func lastPiExitFailure(lines []string) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// piResultAllows reports whether a printed completion line may end sess. For pi
+// the launch's own result wins over anything printed before it.
+func (m *Manager) piResultAllows(sess *Session, line string) bool {
+	snap := m.store.Snapshot(sess)
+	if !IsPiBackendFamily(snap.BackendFamily) || snap.Subprocess || snap.TmuxSession == "" {
+		return true
+	}
+	if m.jobHoldsTerminal(snap.TmuxSession) {
+		// Interactive pi stays open after a worker's report; pi-prompt returns.
+		return snap.BackendFamily == "pi" && !slices.Contains(piDoneLines, strings.TrimSpace(StripANSI(line)))
+	}
+	status, failed := lastPiExitFailure(m.launchLogLines(&snap))
+	return !failed || status == 0
+}
+
+// jobHoldsTerminal reports that something other than the pane's shell is shown
+// to be in the foreground. What cannot be read shows nothing.
+func (m *Manager) jobHoldsTerminal(tmuxSession string) bool {
+	shellPID, tty, procs, listed := m.paneProcesses(tmuxSession)
+	if !listed {
+		return false
+	}
+	shell, found := paneShellRow(shellPID, tty, procs)
+	return found && shell.tpgid > 0 && shell.tpgid != shell.pgid
 }
 
 // stalledPiPrompt reports a pi-prompt session marked stalled. The log monitor's

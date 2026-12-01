@@ -180,9 +180,22 @@ DATAWATCH_PI_FAILED: pi produced no output
 The launch command closes the terminal after a non-zero exit, on `pi-prompt` and
 on the interactive `pi` backend alike. If this launch's output log then ends in a
 failure line, datawatch does not read the closed terminal as complete: it ends
-the session `failed` with the exit status. A failed `pi-prompt` run that is
-marked `stalled` first, and that nothing is about to read as complete, stays
-`stalled`.
+the session `failed` with the exit status. A `pi-prompt` run can be marked
+`stalled` before its closed terminal is read, and the log monitor leaves such a
+run alone. It then reads `stalled` until the next
+[finaliser run](howto/sessions-deep-dive.md#the-finaliser) ends it `failed`: at
+daemon start, and every `session.finalise_interval_minutes` (default 10; at `0`
+only at daemon start).
+
+While pi is still running, a completion line it prints is not yet its result. On
+`pi-prompt` no completion line counts until pi has returned. On interactive `pi`
+the launch's own two lines (`DATAWATCH_COMPLETE: pi session ended` and
+`DATAWATCH_COMPLETE: pi done`) do not. datawatch sees that pi is still running
+in the terminal's process list; when it cannot read that list, the line counts.
+Two limits remain. Interactive `pi` stays open after a turn, so a worker's own
+report line still completes a one-shot, and an error exit after that is not
+seen. And a `DATAWATCH_PI_FAILED` line that pi prints itself can still fail a run
+that then exits `0`.
 
 When you see `DATAWATCH_PI_FAILED`, check these two things:
 

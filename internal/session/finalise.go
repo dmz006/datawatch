@@ -60,39 +60,38 @@ func (m *Manager) FinaliseGoneSessions(now time.Time) FinaliseResult {
 			res.Skipped++
 			continue
 		}
-		if m.endIfLaunchFailed(current.FullID) {
-			res.Finalised = append(res.Finalised, current.FullID)
-			if info, err := os.Stat(current.ProjectDir); err == nil && info.IsDir() {
-				res.Folders++
+		var saveErr error
+		m.endGone(current.FullID, func() {
+			snap := *current
+			oldState := snap.State
+			state, note := GoneFinalState(ReadOutputTail(snap.LogFile, goneTailBytes))
+			ended := now
+			snap.State = state
+			snap.EndedAt = &ended
+			snap.EndNote = note
+			snap.UpdatedAt = now
+			snap.ClaudeAlive = nil
+			if saveErr = m.store.Save(&snap); saveErr != nil {
+				return
 			}
-			continue
-		}
-		snap := *current
-		oldState := snap.State
-		state, note := GoneFinalState(ReadOutputTail(snap.LogFile, goneTailBytes))
-		ended := now
-		snap.State = state
-		snap.EndedAt = &ended
-		snap.EndNote = note
-		snap.UpdatedAt = now
-		snap.ClaudeAlive = nil
-		if err := m.store.Save(&snap); err != nil {
+			if m.onStateChange != nil {
+				m.onStateChange(&snap, oldState)
+			}
+			m.mu.Lock()
+			if cancel, has := m.monitors[snap.FullID]; has {
+				cancel()
+				delete(m.monitors, snap.FullID)
+			}
+			m.mu.Unlock()
+		})
+		if ended, ok := m.store.Get(rec.FullID); saveErr != nil || !ok || !m.store.Snapshot(ended).State.IsTerminal() {
 			res.Skipped++
 			continue
 		}
-		if m.onStateChange != nil {
-			m.onStateChange(&snap, oldState)
-		}
-		m.mu.Lock()
-		if cancel, has := m.monitors[snap.FullID]; has {
-			cancel()
-			delete(m.monitors, snap.FullID)
-		}
-		m.mu.Unlock()
 
-		res.Finalised = append(res.Finalised, snap.FullID)
-		if snap.ProjectDir != "" {
-			if info, err := os.Stat(snap.ProjectDir); err == nil && info.IsDir() {
+		res.Finalised = append(res.Finalised, rec.FullID)
+		if current.ProjectDir != "" {
+			if info, err := os.Stat(current.ProjectDir); err == nil && info.IsDir() {
 				res.Folders++
 			}
 		}

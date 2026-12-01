@@ -622,15 +622,29 @@ func (m *Manager) readOneTimeVerdict(fullID, text string) bool {
 	if !found {
 		return false
 	}
-	why := "the command exited 0"
-	if state == StateFailed {
-		why = "the command exited with an error"
-	}
 	now := time.Now()
 	if err := m.changeOneTime(fullID, func(r *OneTimeShell) { r.ReportedAt = &now }); err != nil {
 		fmt.Printf("[one-time-shell] %s: record the result: %v\n", fullID, err)
 	}
-	return m.endOneTimeShell(fullID, state, why)
+	return m.endOneTimeShell(fullID, state, oneTimeVerdictReason(state))
+}
+
+func oneTimeVerdictReason(state State) string {
+	if state == StateFailed {
+		return "the command exited with an error"
+	}
+	return "the command exited 0"
+}
+
+// oneTimeUnreported is why a one-time shell gone without a verdict failed.
+func oneTimeUnreported(rec *OneTimeShell) string {
+	switch {
+	case rec.TypedAt != nil:
+		return "the terminal closed before the command reported a result"
+	case rec.TypingAt != nil:
+		return "the terminal closed; datawatch never saw the command run"
+	}
+	return "the terminal closed and datawatch had never typed the command"
 }
 
 // recordedOneTimeVerdict reports a verdict in sess's recorded output.
@@ -654,9 +668,8 @@ func (m *Manager) settleOneTimeShell(fullID string) bool {
 	return found && m.readOneTimeVerdict(fullID, data)
 }
 
-// endOneTimeShellIfGone is asked before a session whose terminal has gone is
-// marked complete. For a one-time shell it reports true: without its verdict
-// the command is not known to have succeeded, or to have run.
+// endOneTimeShellIfGone reports true for any one-time shell and ends it: without
+// its verdict the command is not known to have succeeded, or to have run.
 func (m *Manager) endOneTimeShellIfGone(fullID string) bool {
 	_, rec := m.oneTimeRecord(fullID)
 	if rec == nil {
@@ -665,14 +678,7 @@ func (m *Manager) endOneTimeShellIfGone(fullID string) bool {
 	if m.settleOneTimeShell(fullID) {
 		return true
 	}
-	why := "the terminal closed and datawatch had never typed the command"
-	switch {
-	case rec.TypedAt != nil:
-		why = "the terminal closed before the command reported a result"
-	case rec.TypingAt != nil:
-		why = "the terminal closed; datawatch never saw the command run"
-	}
-	m.endOneTimeShell(fullID, StateFailed, why)
+	m.endOneTimeShell(fullID, StateFailed, oneTimeUnreported(rec))
 	return true
 }
 

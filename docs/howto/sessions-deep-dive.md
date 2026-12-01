@@ -82,9 +82,11 @@ judged here; that host's daemon owns them.
 
 **What the finaliser does.** The finaliser looks at every record that is not in
 a final state. If its terminal session and process are gone, the record is
-set to `killed`, or to `complete` when its output ends with the completion
-marker. It gets an end time (`ended_at`) and the note `process gone,
-finalised` (`end_note`). The record and its output are kept, so you can read
+first judged by [what the run left](#gone-session-records): a failed run ends
+`failed`. A record that left nothing of that kind is set to `killed`, or to
+`complete` when its output ends with the completion marker, and gets the note
+`process gone, finalised` (`end_note`). Either way it gets an end time
+(`ended_at`). The record and its output are kept, so you can read
 what happened. Records that are live, belong to another host or are already in
 a final state are left alone.
 
@@ -208,8 +210,16 @@ rule instead of one signal per caller. A record is:
   report path ends it (a virtual backend, or a session bound to an agent).
 - **gone** — not final, and none of those signs is present.
 
-A **gone** record is finalised from the end of its `output.log`. If the last
-non-empty line (colour codes stripped) begins with `DATAWATCH_COMPLETE:`, the
+Whatever notices that a record is **gone** first reads what the run left: the
+reconciler, the log monitor, a daemon start and the finaliser all ask the same
+list. A launch that failed, a Claude Code or `pi` exit with an error in this
+launch's output log, and a [one-time shell](#one-time-shells) that printed no
+verdict all end `failed`; a one-time shell's verdict decides its result. The
+end note then says which. A session already ended, for example by your kill,
+keeps that end.
+
+With none of those, the finaliser decides from the end of `output.log`. If the
+last non-empty line (colour codes stripped) begins with `DATAWATCH_COMPLETE:`, the
 record becomes `complete`. Otherwise it becomes `killed`: no marker, a marker
 followed by more output, or an empty or missing log all read as the process
 vanishing before it finished. The record also gets two fields in
@@ -1343,9 +1353,12 @@ one-shot start has just opened to run its task: a one-shot spawn schedule, or a
 `shell` start with `one_shot`. datawatch types the task there once, as a command:
 it runs in a child shell (`bash -c`) and the session ends **complete** on exit 0
 and **failed** otherwise. Only the verdict line datawatch adds, which carries a
-code for that run, ends it: a `DATAWATCH_COMPLETE:` line the command prints does
-not. No worker instructions are typed after the command. If the terminal closes
-before a verdict, the session is **failed**, never complete.
+code for that run, gives it a result: a `DATAWATCH_COMPLETE:` line the command
+prints does not. No worker instructions are typed after the command. If the
+terminal closes before a verdict, the session ends **failed**, whether that is
+noticed at once, by a finaliser run or after a daemon restart; it can read
+`stalled` for a short time first. A session you stop through datawatch reads
+**killed**.
 
 It is typed only while datawatch can show that nothing else has reached that
 shell. Otherwise it is held like any other message, with the reason, and is never
