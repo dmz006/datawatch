@@ -101,6 +101,7 @@ func startTriageSmoke(t *testing.T, dir string) *triageSmokeRun {
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
+	standInDisk(m)
 	fake := &fakeStarter{m: m}
 	c := NewCoordinator(m, fake)
 	if c == nil {
