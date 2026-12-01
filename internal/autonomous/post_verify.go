@@ -10,6 +10,7 @@ package autonomous
 import (
 	"log"
 	"slices"
+	"time"
 )
 
 // PostVerify is the saved record of one attempt's checks after its verdict.
@@ -17,7 +18,11 @@ import (
 // or the other, no longer needs it.
 type PostVerify struct {
 	// Done names the checks that finished and let the attempt through.
-	Done []string `json:"done,omitempty"`
+	Done        []string `json:"done,omitempty"`
+	GateStarted bool     `json:"gate_started,omitempty"`
+	// BaselineStarted: the lazily captured quality-gate baseline started, so a
+	// restart that cuts it off is told when the baseline runs again.
+	BaselineStarted bool `json:"baseline_started,omitempty"`
 	// VerdictsFrom is the number of guardrail verdicts the task already held:
 	// the verdicts after it are this attempt's, and are not judged again.
 	VerdictsFrom int `json:"verdicts_from,omitempty"`
@@ -96,6 +101,41 @@ func (m *Manager) markPostCheckDone(t *Task, name string) {
 	}
 	if err := m.store.SaveTask(t); err != nil {
 		log.Printf("[autonomous] prd=%s task=%s: record finished check %s: %v", t.PRDID, t.ID, name, err)
+	}
+}
+
+// markGateStarted is saved before the quality gate's test command runs. A start
+// already saved means a restart cut the earlier run off, so the command runs
+// again and the task's history says so.
+func (m *Manager) markGateStarted(t *Task) {
+	m.store.WithLock(func() {
+		if t.PostVerify == nil {
+			return
+		}
+		if t.PostVerify.GateStarted {
+			t.History = append(t.History, TaskHistoryEntry{At: time.Now(), Note: "quality-gate test command ran again after a restart cut off its earlier run"})
+		}
+		t.PostVerify.GateStarted = true
+	})
+	if err := m.store.SaveTask(t); err != nil {
+		log.Printf("[autonomous] prd=%s task=%s: record gate start: %v", t.PRDID, t.ID, err)
+	}
+}
+
+// markBaselineStarted saves the start of the task's lazily captured
+// quality-gate baseline, so a restart that cut it off is told when it runs again.
+func (m *Manager) markBaselineStarted(t *Task) {
+	m.store.WithLock(func() {
+		if t.PostVerify == nil {
+			return
+		}
+		if t.PostVerify.BaselineStarted {
+			t.History = append(t.History, TaskHistoryEntry{At: time.Now(), Note: "quality-gate baseline ran again after a restart; its earlier result was kept only in memory"})
+		}
+		t.PostVerify.BaselineStarted = true
+	})
+	if err := m.store.SaveTask(t); err != nil {
+		log.Printf("[autonomous] prd=%s task=%s: record baseline start: %v", t.PRDID, t.ID, err)
 	}
 }
 

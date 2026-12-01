@@ -2483,6 +2483,13 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// captured in that same dir (qualityGateBaselines.forDir).
 			qgDir := m.resolveTaskProjectDir(prd, t)
 			gateRef := m.gateBaselinesFor(t, qgDir, qgCfg, qgBaselines)
+			// A lazily captured baseline lives only in this process's memory, so
+			// save its start before it runs: a restart that cut it off is told.
+			if !m.postCheckDone(t, postCheckQualityGate) {
+				if base, _, _ := gateRef.peek(qgDir); base == nil {
+					m.markBaselineStarted(t)
+				}
+			}
 			if base, ok := gateRef.forDir(qgDir); ok && !m.postCheckDone(t, postCheckQualityGate) {
 				// Gate scope: plan (final gate tasks and full scopes run the
 				// configured command with the full baseline; scoped plans run
@@ -2503,6 +2510,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 					})
 				}
 				if !reused {
+					m.markGateStarted(t)
 					cmp = m.runScopedQualityGate(prd, t, qgDir, qgCfg, gateRef, base)
 					if ctx.Err() != nil {
 						return nil // cut short: it runs again after the restart
