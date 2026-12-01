@@ -68,7 +68,7 @@ type DefectBatch struct {
 	allowUnrelated bool
 }
 
-// RecomputePriority sets Priority from the members given a priority, by the batch's rule.
+// A member filed without a priority must not pull the batch to 0.
 func (b *DefectBatch) RecomputePriority() {
 	given := b.givenDefects()
 	if len(given) == 0 {
@@ -255,10 +255,11 @@ func buildDefectStory(prdID string, d QueueDefect) (PlanStory, []string) {
 		DefectID: d.ID,
 		Story: Story{
 			ID: sid, PRDID: prdID, Status: StoryPending,
-			Title:        fmt.Sprintf("Fix defect %s: %s", d.ID, d.Title),
-			Description:  d.Description,
-			Tasks:        tasks,
-			FilesPlanned: append([]string(nil), d.Files...),
+			Title:            fmt.Sprintf("Fix defect %s: %s", d.ID, d.Title),
+			Description:      d.Description,
+			Tasks:            tasks,
+			FilesPlanned:     append([]string(nil), d.Files...),
+			DefectNoPriority: d.NoPriority,
 		},
 	}, ids
 }
