@@ -7465,6 +7465,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				m.triggerSummarize(sess.FullID, 200)
 			})
 			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
+				m.markCutOffByRestart(sess)
 				m.noteEndedAtStart(sess, was)
 			}
 			continue
@@ -7493,6 +7494,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			})
 			// A run its own result shows failed is still named at start.
 			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
+				m.markCutOffByRestart(sess)
 				m.noteEndedAtStart(sess, was)
 			}
 			continue
