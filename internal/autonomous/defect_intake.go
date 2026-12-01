@@ -51,8 +51,10 @@ type DefectIntakeRecord struct {
 	// a not_configured record).
 	Automation string `json:"automation,omitempty"`
 	// Message carries the offer failure for an error record.
-	Message string    `json:"message,omitempty"`
-	At      time.Time `json:"at"`
+	Message string `json:"message,omitempty"`
+	// Attempts counts failed offers across re-records; a success keeps it.
+	Attempts int       `json:"attempts,omitempty"`
+	At       time.Time `json:"at"`
 }
 
 // Defect is what the intake sees of the filed Automaton: enough to place
@@ -179,8 +181,47 @@ func (m *Manager) intakeDefect(prd *PRD) {
 func (m *Manager) recordDefectIntake(prd *PRD, outcome, automation, message string) {
 	rec := &DefectIntakeRecord{Outcome: outcome, Automation: automation, Message: message, At: time.Now()}
 	m.store.WithLock(func() {
+		if prev := prd.DefectIntake; prev != nil {
+			rec.Attempts = prev.Attempts
+		}
+		if outcome == DefectIntakeError {
+			rec.Attempts++
+		}
 		prd.DefectIntake = rec
 		prd.UpdatedAt = rec.At
 	})
 	_ = m.store.SavePRD(prd)
+}
+
+// RetryFailedDefectIntakes offers again each kind-bug Automaton filed after
+// since whose intake failed, once it has waited at least wait and while it
+// has fewer than maxAttempts failed offers. Failures at the limit are
+// returned as exhausted and not offered. Nothing runs unless maxAttempts and
+// wait are both positive; an offered defect is never offered again.
+func (m *Manager) RetryFailedDefectIntakes(since, now time.Time, maxAttempts int, wait time.Duration) (retried, exhausted []string) {
+	if maxAttempts <= 0 || wait <= 0 {
+		return nil, nil
+	}
+	var failed []*PRD
+	for _, prd := range m.store.ListPRDs() {
+		m.store.WithLock(func() {
+			if rec := prd.DefectIntake; rec != nil && rec.Outcome == DefectIntakeError && prd.CreatedAt.After(since) {
+				failed = append(failed, prd)
+			}
+		})
+	}
+	for _, prd := range failed {
+		var rec DefectIntakeRecord
+		m.store.WithLock(func() { rec = *prd.DefectIntake })
+		if rec.Attempts >= maxAttempts {
+			exhausted = append(exhausted, prd.ID)
+			continue
+		}
+		if now.Sub(rec.At) < wait {
+			continue
+		}
+		m.intakeDefect(prd)
+		retried = append(retried, prd.ID)
+	}
+	return retried, exhausted
 }
