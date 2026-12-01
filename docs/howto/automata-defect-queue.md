@@ -95,6 +95,23 @@ raises the whole batch. With `first_member` it is the priority of the defect
 that started the batch. Higher numbers are more urgent. The priority is
 recomputed whenever a defect joins or is split out.
 
+**Leaving the priority out.** A priority is optional. Leave it out and the
+[kind table](autonomous-priority-by-kind.md) decides: a batch in which no
+defect was given a priority, or a tiny fix filed without one, is not pinned
+(`priority_source` is `kind`, or `default` when the table has no entry). A
+priority you do give pins it, `0` included, and only the defects given one
+count toward the batch's priority. Whether each defect was given one is saved
+with the defect, so after a split an Automaton is pinned by intake only if a
+defect it holds was given a priority; otherwise it follows the kind table. The
+number each defect was given is not saved: a side that stays pinned keeps the
+batch's number.
+
+A priority you set on the Automaton yourself stays: adding or splitting
+defects never clears or lowers it. Under `highest_member`, a defect given a
+higher number raises it, and the new pin then belongs to intake. Batches saved
+by an earlier version read as before: every defect in them counts as given,
+and their pin is kept like one you set.
+
 **Split-out of a failed story.** If one story fails, you do not have to hold
 the rest. Split it out: the story moves, with its own fix and test tasks, into
 a new batch of one (`batch-split-<defect-id>`) that gets its own gate,
@@ -227,8 +244,8 @@ $ datawatch autonomous defect split batch-D1 --story story-D2
 
 D2 now lives in its own Automaton `batch-split-D2` (priority 5, with its own
 gate, documentation and changelog tasks, no parity task). `batch-D1` keeps
-D1 and D5, its dependencies on the D2 tasks are removed, and its priority
-falls from 5 to 2 because D2 was the highest member. Both can now finish
+D1 and D5, its dependencies on the D2 tasks are removed. Its priority
+stays 5: the number each defect was given is not saved. Both can now finish
 independently.
 
 ## Settings
@@ -276,8 +293,10 @@ nothing, so it is safe to call before filing a defect. The web UI shows the
 settings above under Settings, Automata, **Defect queue**.
 
 The intake body is `{id, title, project, description?, files?, kind?, area?,
-priority?}`; `id`, `title` and `project` are required. The answer is the
-decision: `{route, batch_id?, reason, tiny_fix_refusal?}`.
+priority?}`; `id`, `title` and `project` are required. To use the kind table,
+leave `priority` out (no `--priority` on the CLI, no `priority=` on the comm
+channel); `0` is not the same as leaving it out. The answer is the decision:
+`{route, batch_id?, reason, tiny_fix_refusal?}`.
 
 ## Troubleshooting
 

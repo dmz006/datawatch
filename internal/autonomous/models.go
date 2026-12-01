@@ -733,6 +733,8 @@ type PRD struct {
 	// ResolvePriority/PrioritySource constants in priority_by_kind.go), or
 	// "default" (no explicit value and no table entry).
 	PrioritySource string `json:"priority_source,omitempty"`
+	// Tells an intake pin, which leaves with its defect, from an operator's, which stays.
+	PriorityFromIntake bool `json:"priority_from_intake,omitempty"`
 
 	// BL386 Phase 1 — warm-start seeding. When Enabled, the executor
 	// seeds each spawned task's session-local scope from project-shared,
@@ -1153,6 +1155,9 @@ type Story struct {
 	VerificationBackend string `json:"verification_backend,omitempty"`
 	VerificationModel   string `json:"verification_model,omitempty"`
 	VerificationEffort  Effort `json:"verification_effort,omitempty"`
+
+	// Saved with the defect: the batch's pin cannot say which member was given a priority.
+	DefectNoPriority bool `json:"defect_no_priority,omitempty"`
 
 	// Phase 4 (v5.26.64) — file association. FilesPlanned is
 	// LLM-extracted at decompose time (the decomposer prompt asks
