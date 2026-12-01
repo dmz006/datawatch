@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- A defect intake with no priority (CLI `--priority` omitted, REST `priority` absent, MCP `priority` omitted) now takes its priority from the kind table instead of pinning the batch or Automaton to 0. An explicit priority, 0 included, still pins it; a batch pins only when one of its defects was given a priority.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

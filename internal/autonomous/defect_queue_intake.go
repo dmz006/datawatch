@@ -45,12 +45,13 @@ type IntakeDefect struct {
 	Kind        string
 	Area        string
 	Priority    int
+	NoPriority  bool
 	Project     string
 }
 
 func (d IntakeDefect) asDefect() QueueDefect {
 	return QueueDefect{ID: d.ID, Title: d.Title, Description: d.Description, Priority: d.Priority,
-		Project: d.Project, Area: d.Area, Files: append([]string(nil), d.Files...)}
+		NoPriority: d.NoPriority, Project: d.Project, Area: d.Area, Files: append([]string(nil), d.Files...)}
 }
 
 // OpenBatch is a batch Automaton the store reports as not yet finished.
