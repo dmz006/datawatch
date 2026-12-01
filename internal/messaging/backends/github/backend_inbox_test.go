@@ -85,3 +85,38 @@ func TestWebhookAnswersErrorWhenQueueIsFull(t *testing.T) {
 		t.Fatalf("status=%d, want 503 at the bound", code)
 	}
 }
+
+func TestStartedWebhookIsPausedNotRunAgainAfterACrash(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "github_inbox.json")
+	q, _ := inboundq.Open(path, nil, 0)
+	b := New("127.0.0.1:0", "")
+	b.SetQueue(q)
+	postComment(b, "run it")
+	id := q.Pending()[0].ID
+	if err := q.Start(id); err != nil {
+		t.Fatal(err)
+	}
+	if got := runOnce(t, path); got != 0 {
+		t.Fatalf("a started message ran %d times after the crash, want 0", got)
+	}
+	q2, _ := inboundq.Open(path, nil, 0)
+	if pz := q2.Paused(); len(pz) != 1 || pz[0].ID != id {
+		t.Fatalf("started message must be paused, got %v", pz)
+	}
+}
+
+func TestUnreadableSavedMessageIsSetAsideAndOthersRun(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "github_inbox.json")
+	q, _ := inboundq.Open(path, nil, 0)
+	_, _ = q.Add("bad", []byte(`"not a message"`))
+	b := New("127.0.0.1:0", "")
+	b.SetQueue(q)
+	postComment(b, "run it")
+	if got := runOnce(t, path); got != 1 {
+		t.Fatalf("readable message ran %d times, want 1", got)
+	}
+	q2, _ := inboundq.Open(path, nil, 0)
+	if pz := q2.Paused(); len(pz) != 1 || pz[0].ID != "bad" {
+		t.Fatalf("unreadable message must be kept aside, got %v", pz)
+	}
+}

@@ -3598,6 +3598,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		if ghQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "github_inbox.json"), encKey, 0); qErr != nil {
 			log.Printf("[warn] github webhook inbox: %v", qErr)
 		} else {
+			ghQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
 			ghB.SetQueue(ghQueue)
 		}
 		r := newRouter(cfg.Hostname, "github", ghB)
@@ -7745,6 +7746,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				if fwdQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "forward_inbox.json"), encKey, 0); qErr != nil {
 					log.Printf("[warn] forwarded events inbox: %v", qErr)
 				} else {
+					fwdQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
 					amgr.SetForwardInbox(fwdQueue)
 				}
 				lifeSubEngine := autonomouspkg.NewLifecycleSubscriptionEngine(amgr, lifeSubStore, autonomouspkg.SessionPushConfig{

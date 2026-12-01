@@ -98,3 +98,41 @@ func TestForwardInbox_FullQueueIsAnError(t *testing.T) {
 		t.Fatalf("err=%v, want ErrForwardReceiveSave at the bound", err)
 	}
 }
+
+func TestForwardInbox_StartedEventIsPausedNotRunAgainAfterACrash(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "forward_inbox.json")
+	q, _ := inboundq.Open(path, nil, 0)
+	ev := recvPRDEvent()
+	ev.Host, ev.Forward = "daemon-a", &ForwardChain{OriginHost: "daemon-a", Hops: 1, Visited: []string{"daemon-a"}}
+	data, _ := json.Marshal(ev)
+	_, _ = q.Add(ev.ID, data)
+	if err := q.Start(ev.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	m, n := inboxManager(t, path, 0)
+	m.ReplayForwardInbox()
+	waitCount(t, n, 0)
+	q2, _ := inboundq.Open(path, nil, 0)
+	if pz := q2.Paused(); len(pz) != 1 || pz[0].ID != ev.ID {
+		t.Fatalf("started event must be paused, got %v", pz)
+	}
+}
+
+func TestForwardInbox_UnreadableSavedEventIsSetAsideAndOthersRun(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "forward_inbox.json")
+	q, _ := inboundq.Open(path, nil, 0)
+	_, _ = q.Add("bad", []byte(`"not an event"`))
+	ev := recvPRDEvent()
+	ev.Host, ev.Forward = "daemon-a", &ForwardChain{OriginHost: "daemon-a", Hops: 1, Visited: []string{"daemon-a"}}
+	data, _ := json.Marshal(ev)
+	_, _ = q.Add(ev.ID, data)
+
+	m, n := inboxManager(t, path, 0)
+	m.ReplayForwardInbox()
+	waitCount(t, n, 1)
+	q2, _ := inboundq.Open(path, nil, 0)
+	if pz := q2.Paused(); len(pz) != 1 || pz[0].ID != "bad" {
+		t.Fatalf("unreadable event must be kept aside, got %v", pz)
+	}
+}

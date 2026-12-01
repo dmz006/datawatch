@@ -100,8 +100,7 @@ func (b *Backend) Subscribe(ctx context.Context, handler func(messaging.Message)
 		case <-ctx.Done():
 			return nil
 		case msg := <-b.msgs:
-			b.markHandled(msg)
-			handler(msg)
+			b.run(msg, handler)
 		}
 	}
 }
@@ -180,14 +179,18 @@ func newMessageID() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
-// markHandled runs before the handler so a restart during handling does not
-// repeat an action a command already started.
-func (b *Backend) markHandled(msg messaging.Message) {
-	if b.queue == nil || msg.ID == "" {
-		return
+func (b *Backend) run(msg messaging.Message, handler func(messaging.Message)) {
+	if b.queue != nil && msg.ID != "" {
+		if err := b.queue.Start(msg.ID); err != nil {
+			fmt.Printf("[github webhook] could not record message start, not running it now: %v\n", err)
+			return
+		}
 	}
-	if err := b.queue.Done(msg.ID); err != nil {
-		fmt.Printf("[github webhook] could not mark message handled: %v\n", err)
+	handler(msg)
+	if b.queue != nil && msg.ID != "" {
+		if err := b.queue.Done(msg.ID); err != nil {
+			fmt.Printf("[github webhook] could not mark message handled: %v\n", err)
+		}
 	}
 }
 
@@ -195,16 +198,16 @@ func (b *Backend) replaySaved(handler func(messaging.Message)) {
 	if b.queue == nil {
 		return
 	}
-	for _, it := range b.queue.Pending() {
+	for _, it := range b.queue.Recover() {
 		var msg messaging.Message
 		if err := json.Unmarshal(it.Data, &msg); err != nil {
-			fmt.Printf("[github webhook] dropping unreadable saved message %s: %v\n", it.ID, err)
-			_ = b.queue.Done(it.ID)
+			if setErr := b.queue.SetAside(it.ID, "the saved message could not be read"); setErr != nil {
+				fmt.Printf("[github webhook] could not set aside unreadable message %s: %v\n", it.ID, setErr)
+			}
 			continue
 		}
 		msg.ID = it.ID
-		b.markHandled(msg)
-		handler(msg)
+		b.run(msg, handler)
 	}
 }
 

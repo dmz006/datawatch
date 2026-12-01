@@ -175,10 +175,10 @@ func (m *Manager) ReplayForwardInbox() {
 	if q == nil {
 		return
 	}
-	for _, it := range q.Pending() {
+	for _, it := range q.Recover() {
 		var ev LifecycleEvent
 		if err := json.Unmarshal(it.Data, &ev); err != nil {
-			_ = q.Done(it.ID)
+			_ = q.SetAside(it.ID, "the saved event could not be read")
 			continue
 		}
 		m.publishForwarded(q, ev)
@@ -187,6 +187,9 @@ func (m *Manager) ReplayForwardInbox() {
 
 // Not emit: emit would stamp this daemon's host over the origin host.
 func (m *Manager) publishForwarded(q *inboundq.Queue, ev LifecycleEvent) {
+	if err := q.Start(ev.ID); err != nil {
+		return
+	}
 	m.lifecycleBus().publish(ev)
 	_ = q.Done(ev.ID)
 }
