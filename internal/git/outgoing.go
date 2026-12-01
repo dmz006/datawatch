@@ -43,6 +43,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/gitguard"
 	"github.com/dmz006/datawatch/internal/proclimit"
 )
 
@@ -440,14 +441,13 @@ func materialize(ctx context.Context, dir, commit, dest string) error {
 // without anything that names a credential.
 func checkEnv(manifestDir, projectDir string) []string {
 	var env []string
-	for _, kv := range os.Environ() {
+	for _, kv := range gitguard.OwnRepoEnv(os.Environ()) {
 		name, _, _ := strings.Cut(kv, "=")
 		upper := strings.ToUpper(name)
 		switch {
 		case upper == "TMUX", upper == "TMUX_TMPDIR",
 			upper == "MAKEFLAGS", upper == "MFLAGS", upper == "MAKEFILES", upper == "MAKELEVEL",
 			upper == "SHELLOPTS", upper == "BASHOPTS", upper == "BASH_ENV", upper == "ENV",
-			upper == "GIT_DIR", upper == "GIT_WORK_TREE", upper == "GIT_INDEX_FILE",
 			strings.Contains(upper, "TOKEN"), strings.Contains(upper, "SECRET"), strings.Contains(upper, "PASSWORD"):
 			continue
 		}

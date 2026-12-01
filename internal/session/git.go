@@ -841,11 +841,21 @@ func (g *ProjectGit) refuseInSubfolder(op string) error {
 	if err != nil {
 		return fmt.Errorf("%s refused: cannot tell what kind of folder %s is: %w", op, g.dir, err)
 	}
-	// Folders below a .git-file top are an open owner question (C9).
-	if f.Kind == gitguard.FolderSubfolder && !f.TopGitIsFile {
-		return fmt.Errorf("%s refused: %s is a subfolder of the repository at %s", op, f.Dir, f.Top)
+	if f.Kind != gitguard.FolderSubfolder {
+		return nil
 	}
-	return nil
+	// Below a .git-file top that is not the home folder is an open owner question (C9).
+	if f.TopGitIsFile {
+		home, err := gitguard.IsHomeFolder(f.Top)
+		if err != nil {
+			return fmt.Errorf("%s refused: cannot tell whether %s is the home folder: %w", op, f.Top, err)
+		}
+		if !home {
+			return nil
+		}
+		return fmt.Errorf("%s refused: %s is a subfolder of the home folder repository at %s", op, f.Dir, f.Top)
+	}
+	return fmt.Errorf("%s refused: %s is a subfolder of the repository at %s", op, f.Dir, f.Top)
 }
 
 // TagCheckpoint (BL29) creates an annotated tag at HEAD pointing at
@@ -872,7 +882,8 @@ func (g *ProjectGit) TagCheckpoint(kind, sessionID, task string) error {
 	msg := fmt.Sprintf("datawatch %s-session checkpoint for %s: %s",
 		kind, sessionID, truncateStr(task, 60))
 	// The message travels on stdin (-F -) so task text never reaches git's argv.
-	return runGitStdin(g.dir, nil, msg, []string{"tag", "-f", "-a", "-F", "-", "--"}, tag)
+	_, err := runOwnRepoGit(g.dir, msg, []string{"tag", "-f", "-a", "-F", "-", "--"}, tag)
+	return err
 }
 
 // Rollback (BL29) hard-resets the working tree to the pre-session
@@ -890,13 +901,20 @@ func (g *ProjectGit) Rollback(sessionID string, force bool) error {
 	if err := validateGitRef("tag", tag); err != nil {
 		return err
 	}
-	if _, err := gitOutputOperands(g.dir, []string{"rev-parse", "--verify"}, tag); err != nil {
+	if _, err := runOwnRepoGit(g.dir, "", []string{"rev-parse", "--verify"}, tag); err != nil {
 		return fmt.Errorf("pre-session tag not found: %s", tag)
 	}
-	if !force && g.HasChanges() {
-		return fmt.Errorf("uncommitted changes present — pass force=true to discard")
+	if !force {
+		changes, err := runOwnRepoGit(g.dir, "", []string{"status", "--porcelain"})
+		if err != nil {
+			return fmt.Errorf("rollback: cannot check for uncommitted changes: %w", err)
+		}
+		if strings.TrimSpace(changes) != "" {
+			return fmt.Errorf("uncommitted changes present — pass force=true to discard")
+		}
 	}
-	return runGitEnv(g.dir, nil, []string{"reset", "--hard"}, tag)
+	_, err := runOwnRepoGit(g.dir, "", []string{"reset", "--hard"}, tag)
+	return err
 }
 
 // HasChanges returns true if there are uncommitted changes in dir.
@@ -1127,11 +1145,11 @@ func (g *ProjectGit) pushBranch(push branchPush, remoteName, branch, originURL, 
 	}
 
 	// Snapshot the current origin so we can restore it on exit.
-	prevURL, _ := gitOutputOperands(g.dir, []string{"remote", "get-url", "--"}, remoteName)
+	prevURL, _ := runOwnRepoGit(g.dir, "", []string{"remote", "get-url", "--"}, remoteName)
 	prevURL = strings.TrimSpace(prevURL)
 
 	authURL := injectTokenIntoHTTPS(originURL, token)
-	if err := runGitEnv(g.dir, nil, []string{"remote", "set-url", "--"}, remoteName, authURL); err != nil {
+	if _, err := runOwnRepoGit(g.dir, "", []string{"remote", "set-url", "--"}, remoteName, authURL); err != nil {
 		return fmt.Errorf("set credential URL: %w", err)
 	}
 	defer func() {
@@ -1141,7 +1159,7 @@ func (g *ProjectGit) pushBranch(push branchPush, remoteName, branch, originURL, 
 		if prevURL != "" {
 			restore = prevURL
 		}
-		_ = runGitEnv(g.dir, nil, []string{"remote", "set-url", "--"}, remoteName, restore)
+		_, _ = runOwnRepoGit(g.dir, "", []string{"remote", "set-url", "--"}, remoteName, restore)
 	}()
 
 	return g.checkedPush(push, remoteName, branch)
@@ -1250,6 +1268,31 @@ func runGitStdin(dir string, env []string, stdin string, args []string, operands
 		return fmt.Errorf("git %v in %s: %w\n%s", argv, dir, err, out)
 	}
 	return nil
+}
+
+// Tag, rollback and push must change only what refuseInSubfolder classified,
+// so none of their git commands may follow an inherited repository setting.
+func runOwnRepoGit(dir, stdin string, args []string, operands ...string) (string, error) {
+	if err := checkGitFixedArgs(args); err != nil {
+		return "", err
+	}
+	if err := checkGitOperands(operands); err != nil {
+		return "", err
+	}
+	argv := append(append([]string{}, args...), operands...)
+	cmd := exec.Command("git", argv...)
+	cmd.Dir = dir
+	cmd.Env = gitguard.OwnRepoEnv(os.Environ())
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return string(out), fmt.Errorf("git %v in %s: %w\n%s%s", argv, dir, err, out, stderr.String())
+	}
+	return string(out), nil
 }
 
 // gitOutput runs git with a fixed argument list and returns its stdout.
