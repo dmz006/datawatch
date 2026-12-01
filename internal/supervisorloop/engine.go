@@ -64,10 +64,19 @@ type Engine struct {
 	Store     Store
 	// Wakes, when set, is told about each scheduled check.
 	Wakes *WakeRecord
+	// Journal, when set, saves each step's start and end.
+	Journal *Journal
 }
 
 // ErrEscalated is returned when the job was handed to the Escalator.
 var ErrEscalated = errors.New("escalated to operator")
+
+// ErrStepAlreadyDone is returned for a step a resumed wake run already finished.
+var ErrStepAlreadyDone = errors.New("step already finished in this run")
+
+// ErrCutOff is returned by a step the daemon's own stop interrupted: it has no
+// result, so it is left open for the next start to settle.
+var ErrCutOff = errors.New("cut off by the daemon stopping")
 
 // ErrValidatorFailed is returned when retries ran out without escalation.
 var ErrValidatorFailed = errors.New("validator rejected every attempt")
@@ -76,18 +85,45 @@ var ErrValidatorFailed = errors.New("validator rejected every attempt")
 // up to ValidatorRetries times; after EscalateAfter failed attempts the
 // Escalator is called with an attempt summary and the output is not returned.
 func (e *Engine) Run(ctx context.Context, job Job, input string) (string, error) {
+	wakeRun, pass := passFrom(ctx)
+	if pass && e.Journal.StepDone(wakeRun, job.Name) {
+		return "", ErrStepAlreadyDone
+	}
 	if e.Wakes != nil {
 		e.Wakes.MarkScheduledCheck()
 	}
 	rec := RunRecord{Job: job.Name, Style: job.Style, Backend: job.Backend, Model: job.Model, Started: e.Clock.Now()}
 	var attempts []Attempt
-	out, err := e.loop(ctx, job, input, &rec, &attempts)
+	var out string
+	var err error
+	open := 0
+	if e.Journal != nil {
+		if why, held := e.Journal.held(job.Name); held && pass {
+			out = "held: " + why
+			rec.Outcome, rec.Detail = OutcomeOK, out
+		} else if open, err = e.Journal.begin(job.Name, wakeRun, rec.Started); err != nil {
+			err = fmt.Errorf("not run: cannot save that it started: %w", err)
+			rec.Outcome, rec.Detail = OutcomeError, err.Error()
+		}
+	}
+	if rec.Outcome == "" {
+		out, err = e.loop(ctx, job, input, &rec, &attempts)
+	}
+	// A pass step that failed because the daemon is stopping has no result.
+	if err != nil && (errors.Is(err, ErrCutOff) || pass && ctx.Err() != nil) {
+		return out, err
+	}
 	rec.Finished = e.Clock.Now()
 	rec.Duration = rec.Finished.Sub(rec.Started)
 	rec.Attempts = len(attempts)
 	if e.Store != nil {
 		if serr := e.Store.Append(rec); serr != nil && err == nil {
 			err = serr
+		}
+	}
+	if open != 0 {
+		if jerr := e.Journal.finish(open, !pass); jerr != nil && err == nil {
+			err = jerr
 		}
 	}
 	return out, err
