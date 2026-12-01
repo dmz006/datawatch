@@ -8910,6 +8910,9 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 			if !m.tmux.SessionExists(sess.TmuxSession) {
 				time.Sleep(500 * time.Millisecond)
 				if !m.tmux.SessionExists(sess.TmuxSession) {
+					if m.stalledPiPrompt(sess.FullID) {
+						return
+					}
 					if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 						return
 					}

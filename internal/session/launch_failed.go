@@ -433,7 +433,14 @@ func (m *Manager) endClaudeRunFailed(fullID string, status int) bool {
 	if snap.BackendFamily != "claude-code" || !liveForLaunch(snap.State) {
 		return false
 	}
-	why := EndReason{Caller: callerAt(0), Reason: fmt.Sprintf("claude exited with status %d", status)}
+	return m.endRunExitedNonZero(sess, "claude", status)
+}
+
+// endRunExitedNonZero ends sess as failed with its agent's exit status.
+func (m *Manager) endRunExitedNonZero(sess *Session, agent string, status int) bool {
+	fullID := sess.FullID
+	snap := m.store.Snapshot(sess)
+	why := EndReason{Caller: callerAt(0), Reason: fmt.Sprintf("%s exited with status %d", agent, status)}
 	var oldState State
 	ended := false
 	m.store.Mutate(func() {

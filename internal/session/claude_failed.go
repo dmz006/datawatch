@@ -33,12 +33,17 @@ func claudeExitStands(s *Session) bool {
 // complete: closing tmux's last session stops its server, which then cannot
 // answer. With no failure shown it reports false and the caller goes on as
 // before.
+//
+// A pi run is asked here too (endIfPiRunFailed).
 func (m *Manager) endIfClaudeRunFailed(fullID string) bool {
 	sess, ok := m.store.Get(fullID)
 	if !ok {
 		return false
 	}
 	snap := m.store.Snapshot(sess)
+	if IsPiBackendFamily(snap.BackendFamily) {
+		return m.endIfPiRunFailed(&snap)
+	}
 	if snap.BackendFamily != "claude-code" || snap.Subprocess || snap.TmuxSession == "" ||
 		!liveForLaunch(snap.State) {
 		return false

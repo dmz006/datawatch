@@ -4,6 +4,7 @@ package session
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -132,8 +133,14 @@ func TestReqTypedNothingIsTypedWhereItCouldDoHarm(t *testing.T) {
 		if err := m.CanTypeRequest(s.FullID); !errors.Is(err, ErrNothingTyped) {
 			t.Errorf("%s: readiness %v", name, err)
 		}
-		if err := m.SendRequestText(s.FullID, "r-1", reqMarker); !errors.Is(err, ErrNothingTyped) {
-			t.Errorf("%s: %v", name, err)
+		sendErr := m.SendRequestText(s.FullID, "r-1", reqMarker)
+		if !errors.Is(sendErr, ErrNothingTyped) {
+			t.Errorf("%s: %v", name, sendErr)
+		}
+		// The input-box check refuses a shell too: only the reason shows that
+		// the shell exclusion is what refused it.
+		if name == "a shell session" && !strings.Contains(fmt.Sprint(sendErr), "has no terminal agent to type to") {
+			t.Errorf("%s: refused for another reason: %v", name, sendErr)
 		}
 		if reqSentKeys(f) != 0 {
 			t.Errorf("%s: keys went: %+v", name, f.Calls)
