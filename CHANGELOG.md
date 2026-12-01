@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A one-time message to a session is no longer lost when datawatch stops before it handled the event that fires it: the event is saved when accepted, handled once after the restart, and never typed twice.
 - A one-time webhook, peer or mcp_queue subscription now saves the event it accepted and sends it once after a restart. A webhook or peer call is recorded as sending before it is made and as sent after, so a call that is recorded as sent is never made again, and one that was recorded as sending when datawatch stopped is not repeated: the subscription is paused with the reason and an alert until you delete it. Forwarded events and GitHub webhooks received are not covered.
 
+### Changed
+- An accepted GitHub webhook and an accepted forwarded event are now saved to disk before the sender gets success, and handled once after a restart if they were not yet handled; if the save fails or the saved queue (256 items) is full the sender gets 503 and can retry, and a forwarded event whose id was already saved or handled is ignored.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

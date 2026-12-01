@@ -27,6 +27,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/inboundq"
 )
 
 // ForwardedEnvelope is the envelope a peer sends to ForwardedEventsPath. It is
@@ -48,6 +50,7 @@ var (
 	ErrForwardReceiveDisabled = errors.New("forwarded events are not accepted by this daemon")
 	ErrForwardReceiveInvalid  = errors.New("invalid forwarded event")
 	ErrForwardReceiveLoop     = errors.New("forwarded event would loop")
+	ErrForwardReceiveSave     = errors.New("forwarded event could not be saved, retry")
 )
 
 // ForwardReceiveConfig wires the receiving side. Settings is the same live hook
@@ -138,10 +141,57 @@ func (m *Manager) ReceiveForwardedEventFrom(peer string, env ForwardedEnvelope) 
 	if ev.At.IsZero() {
 		ev.At = time.Now()
 	}
-	// Publish directly, not through emit: emit would stamp this daemon's own
-	// host name over the origin host, and the event is not a local write site.
+	if q := m.forwardInbox.Load(); q != nil {
+		raw, err := json.Marshal(ev)
+		if err != nil {
+			return ErrForwardReceiveSave
+		}
+		duplicate, err := q.Add(ev.ID, raw)
+		if err != nil {
+			return ErrForwardReceiveSave
+		}
+		if duplicate {
+			return nil
+		}
+		m.publishForwarded(q, ev)
+		return nil
+	}
 	m.lifecycleBus().publish(ev)
 	return nil
+}
+
+func (m *Manager) SetForwardInbox(q *inboundq.Queue) {
+	if m == nil {
+		return
+	}
+	m.forwardInbox.Store(q)
+}
+
+func (m *Manager) ReplayForwardInbox() {
+	if m == nil {
+		return
+	}
+	q := m.forwardInbox.Load()
+	if q == nil {
+		return
+	}
+	for _, it := range q.Recover() {
+		var ev LifecycleEvent
+		if err := json.Unmarshal(it.Data, &ev); err != nil {
+			_ = q.SetAside(it.ID, "the saved event could not be read")
+			continue
+		}
+		m.publishForwarded(q, ev)
+	}
+}
+
+// Not emit: emit would stamp this daemon's host over the origin host.
+func (m *Manager) publishForwarded(q *inboundq.Queue, ev LifecycleEvent) {
+	if err := q.Start(ev.ID); err != nil {
+		return
+	}
+	m.lifecycleBus().publish(ev)
+	_ = q.Done(ev.ID)
 }
 
 // checkForwardedEnvelope validates the envelope's shape and size, with no regard
