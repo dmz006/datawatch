@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The channel bridge test now fails if `server/discover` is answered with a result, so an MCP library upgrade cannot ship while Claude Code would skip the channel handshake.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 
