@@ -2503,6 +2503,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 					})
 				}
 				if !reused {
+					m.markGateStarted(t)
 					cmp = m.runScopedQualityGate(prd, t, qgDir, qgCfg, gateRef, base)
 					if ctx.Err() != nil {
 						return nil // cut short: it runs again after the restart

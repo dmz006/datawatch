@@ -5,6 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- A quality-gate test command cut off by a restart now runs again and the task's history says so, instead of the rerun going unrecorded.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 
