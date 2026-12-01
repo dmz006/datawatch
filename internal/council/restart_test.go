@@ -254,3 +254,37 @@ func TestACouncilRunCancelledInItsLastRoundIsSavedAsCancelled(t *testing.T) {
 		t.Fatalf("event=%s cancelled=%v running=%v", event, run.Cancelled, run.Running)
 	}
 }
+
+func TestACutOffCouncilRunThatCannotRunAtAllCanBeCancelled(t *testing.T) {
+	for name, breakIt := range map[string]func(t *testing.T, o *Orchestrator){
+		"no LLM setting": func(_ *testing.T, o *Orchestrator) { o.LLMRef = "" },
+		"no personas left": func(t *testing.T, o *Orchestrator) {
+			for _, p := range []string{"contrarian", "perf-hawk"} {
+				if err := o.RemovePersona(p); err != nil {
+					t.Fatal(err)
+				}
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			_, id := cutOffAfter(t, dir, 3, ModeDebate)
+			log := &callLog{}
+			o := restartOrch(dir, answering(log))
+			breakIt(t, o)
+			o.ResumeInterrupted()
+			if !o.Cancel(id) {
+				t.Fatal("cancel refused for a run shown as running")
+			}
+			o2 := restartOrch(dir, answering(log))
+			o2.ResumeInterrupted()
+			run, err := o2.LoadRun(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !run.Cancelled || run.Running || run.FinishedAt.IsZero() || len(log.all()) != 0 {
+				t.Fatalf("cancelled=%v running=%v calls=%d", run.Cancelled, run.Running, len(log.all()))
+			}
+		})
+	}
+}

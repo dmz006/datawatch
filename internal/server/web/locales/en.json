@@ -561,6 +561,8 @@
   "council_rendering": "Rendering…",
   "council_rounds_count": "rounds",
   "council_running": "Running council…",
+  "council_note_label": "Note",
+  "council_status_running": "running",
   "council_section_title": "Council Mode",
   "council_wizard_back_btn": "Back",
   "council_wizard_btn_title": "Launch the AI-assisted persona interview",

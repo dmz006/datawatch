@@ -1102,20 +1102,23 @@ func addNote(run *Run, note string) {
 // already finished (or was never registered).
 func (o *Orchestrator) Cancel(runID string) bool {
 	o.mu.Lock()
-	cancel, ok := o.cancels[runID]
+	cancel, registered := o.cancels[runID]
 	o.mu.Unlock()
-	if !ok {
-		return false
-	}
 	// Saved before the calls wind down, so a restart in between does not resume it.
+	// A run that could not restart has no cancel func, but it still shows as running.
+	marked := false
 	if run, err := o.LoadRun(runID); err == nil && run.Running {
 		run.Cancelled, run.Running, run.FinishedAt = true, false, time.Now().UTC()
 		if err := o.persistRun(run); err != nil {
 			log.Printf("[council] cancel %s: %v", runID, err)
+		} else {
+			marked = true
 		}
 	}
-	cancel()
-	return true
+	if registered {
+		cancel()
+	}
+	return registered || marked
 }
 
 func (o *Orchestrator) persistRun(run *Run) error {
