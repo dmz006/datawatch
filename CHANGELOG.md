@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - An accepted GitHub webhook and an accepted forwarded event are now saved to disk before the sender gets success, and handled once after a restart if they were not yet handled; if the save fails or the saved queue (256 items) is full the sender gets 503 and can retry, and a forwarded event whose id was already saved or handled is ignored.
+- Evaluation runs cut off by a restart now continue at start-up from the first unsaved case without repeating one; a run stopped before a command case that may already have run is paused with a reason and an alert, and a run whose suite changed is closed as "ran again, suite changed" and run again.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

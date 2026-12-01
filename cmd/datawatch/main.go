@@ -2368,6 +2368,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
+	go evalsRunner.ResumeInterrupted(func(title, body string) {
+		alertStore.AddSystem(alertspkg.LevelWarn, title, body)
+	})
 
 	// One-shot push-on-complete (session manager): ad-hoc one-shots (no
 	// PRD owner) push their finished work after their own validation is
