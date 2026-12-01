@@ -46,21 +46,22 @@ func BuildRulesBundle(ctx context.Context, inputs []RuleInput, uncovered []strin
 	var applying []rulesBundlePair
 	seen := map[string]bool{}
 
-	for _, in := range inputs {
+	for n, in := range inputs {
+		// A rejected ID may be free rule text, so errors give its position instead of the value.
 		if err := CheckScopeID(in.ID); err != nil {
-			return RulesBundle{}, fmt.Errorf("rules: input %s: id rejected: %w", in.ID, ErrRuleItem)
+			return RulesBundle{}, fmt.Errorf("rules: input %d: id rejected: %w", n, ErrRuleItem)
 		}
 		if in.Read == nil {
 			return RulesBundle{}, fmt.Errorf("rules: input %s: no reader: %w", in.ID, ErrRuleItem)
 		}
 		items, err := in.Read(ctx)
 		if err != nil {
-			// the read error's own text is deliberately not included
+			// A read error may quote rule words, which errors must not hold.
 			return RulesBundle{}, fmt.Errorf("rules: input %s: read failed: %w", in.ID, ErrRuleItem)
 		}
-		for _, it := range items {
+		for k, it := range items {
 			if err := CheckScopeID(it.ID); err != nil {
-				return RulesBundle{}, fmt.Errorf("rules: item %s: id rejected: %w", it.ID, ErrRuleItem)
+				return RulesBundle{}, fmt.Errorf("rules: input %s: item %d: id rejected: %w", in.ID, k, ErrRuleItem)
 			}
 			if !it.AllRoles && len(it.Roles) == 0 {
 				return RulesBundle{}, fmt.Errorf("rules: item %s: no audience: %w", it.ID, ErrRuleItem)
@@ -97,9 +98,9 @@ func BuildRulesBundle(ctx context.Context, inputs []RuleInput, uncovered []strin
 
 	unique := map[string]bool{}
 	uniq := make([]string, 0, len(uncovered))
-	for _, u := range uncovered {
+	for n, u := range uncovered {
 		if err := CheckScopeID(u); err != nil {
-			return RulesBundle{}, fmt.Errorf("rules: uncovered %s: id rejected: %w", u, ErrRuleItem)
+			return RulesBundle{}, fmt.Errorf("rules: uncovered %d: id rejected: %w", n, ErrRuleItem)
 		}
 		if !unique[u] {
 			unique[u] = true
