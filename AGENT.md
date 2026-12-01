@@ -33,10 +33,22 @@ This ensures rules are not forgotten over long sessions as context compresses.
 - Do not read, write, or execute files outside this repository unless explicitly instructed.
 - Do not modify system files, install packages, or change system configuration without user confirmation.
 
+## Comment Rule: Minimalist AI Commenting
+- Omit comments by default. Code must be self-documenting.
+- Never write "WHAT" comments that restate the code intent or logic flow.
+- Allow comments ONLY to explain the "WHY" behind non-obvious logic, hidden business constraints, or specific platform workarounds.
+- Keep allowed comments to a maximum of two lines.
+- Do not leave placeholder "TODO" markers, section headers, or blocks of commented-out code.
+
+Applies to all new and changed code. Existing comments are cleaned up before the 10.0
+release; do not mass-edit old comments as part of other work. Lines a tool or the law
+requires are not covered: compiler and lint directives (`//go:`, `//nolint`, `// #nosec`),
+generated files and licence headers.
+
 ## Code Quality Rules
 
 - All Go code must be syntactically valid and compile with `go build ./...`.
-- All new packages must have a `doc.go` or package-level comment explaining purpose.
+- A package needs no comment; if it has one, it follows the Comment Rule above.
 - The `SignalBackend` and `LLMBackend` interfaces must remain stable — changes are breaking.
 - Do not remove existing API endpoints or change their signatures without a major version bump.
 - All new config fields must have a corresponding entry in `docs/implementation.md`.
@@ -48,10 +60,8 @@ This ensures rules are not forgotten over long sessions as context compresses.
   and reused (see the B89–B97 and BL366/BL369 collisions found during the 2026-10-09/10
   backlog refactor), so baking one into a name just imports that fragility into the
   codebase itself, and it tells a future reader nothing about what the code does.
-  **Tracker IDs belong in comments and commit messages, not identifiers** — a
-  `// BL406 Phase 1 —` comment line at the top of a file or function is exactly the
-  right place for the cross-reference; the file/function name itself should not need
-  one. **Corrected 2026-10-10**: this had already drifted badly before the rule
+  **Tracker IDs belong in commit messages, not in identifiers or comments** (see the
+  Comment Rule). **Corrected 2026-10-10**: this had already drifted badly before the rule
   existed (`bl221_scan.go`, `bl369_injection_test.go`, `gh201_phase2_hopchain_test.go`,
   and many more) — those pre-existing files are not being renamed retroactively as a
   side effect of adding this rule (that's its own disruptive, out-of-scope cleanup),
@@ -1255,7 +1265,7 @@ KG cross-reference is the standard.
 - `memory_remember` for: irreversible decisions, traded-off
   approaches and *why* the trade fell that way, surprising
   failure modes, performance characteristics that aren't in the
-  code's comments. Skip the trivial — comments + commit messages
+  code's comments. Skip the trivial — the code and commit messages
   cover what the code does; memory is for what the code *would
   have done* if not for X.
 - `kg_add` for: subj-pred-obj triples that capture relationships
