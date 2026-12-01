@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Engine support to retry a failed bug intake up to a limit and then report it as used up. No timer, setting or command calls it yet, so behavior does not change. A retry is saved before it offers the defect; if a save fails, nothing is offered or counted unsaved and the error is returned.
+
 ### Changed
 - A defect intake with no priority (CLI `--priority` omitted, REST `priority` absent, MCP `priority` omitted) now takes its priority from the kind table instead of pinning the batch or Automaton to 0. An explicit priority, 0 included, still pins it; a batch pins only when one of its defects was given a priority. This is now saved with each defect, so after a split intake pins a side only if a defect in it was given a priority. A priority set directly on a batch is not cleared or lowered by intake or split (a higher explicit defect still raises it under `highest_member`). Batches saved earlier read as before: every defect counts as given and the pin stays.
 
