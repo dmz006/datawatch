@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -7071,7 +7072,21 @@ func (m *Manager) Close() error {
 	if m == nil || m.store == nil {
 		return nil
 	}
+	m.flushEncryptedOutput()
 	return m.store.Close()
+}
+
+// flushEncryptedOutput writes the output the encrypting pipes still hold in
+// memory, which would otherwise end with this process.
+func (m *Manager) flushEncryptedOutput() {
+	m.mu.Lock()
+	fifos := maps.Clone(m.encFIFOs)
+	m.mu.Unlock()
+	for id, fifo := range fifos {
+		if err := fifo.Flush(); err != nil {
+			fmt.Printf("[warn] save encrypted output for %s: %v\n", id, err)
+		}
+	}
 }
 
 // Store returns the manager's underlying session store. Tests use it with
@@ -7381,6 +7396,11 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
 				recovering = true
 			} else {
+				// A plain log's pipe outlives datawatch; the encrypting pipe's reader does not.
+				if m.encKey != nil && sess.State == StateStalled &&
+					sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
+					m.repipeEncrypted(sess)
+				}
 				continue
 			}
 		}
@@ -7482,17 +7502,12 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 		// fsnotify, but no new lines ever arrived because tmux was no
 		// longer piping. RepipeOutput unconditionally re-establishes
 		// the pipe regardless of which case applied.
-		//
-		// Encrypted-FIFO sessions need the FIFO re-created too (the old
-		// FIFO file is still on disk but nothing is reading from it).
-		// We skip re-pipe for encrypted sessions for now; operator will
-		// need to restart those manually until BL263 follow-up.
-		if m.encKey == nil {
-			if err := m.tmux.RepipeOutput(sess.TmuxSession, sess.LogFile); err != nil {
-				fmt.Printf("[warn] re-pipe tmux output for %s: %v\n", sess.FullID, err)
-			} else {
-				m.debugf("re-piped tmux session %q → %s after daemon restart", sess.TmuxSession, sess.LogFile)
-			}
+		if m.encKey != nil {
+			m.repipeEncrypted(sess)
+		} else if err := m.tmux.RepipeOutput(sess.TmuxSession, sess.LogFile); err != nil {
+			fmt.Printf("[warn] re-pipe tmux output for %s: %v\n", sess.FullID, err)
+		} else {
+			m.debugf("re-piped tmux session %q → %s after daemon restart", sess.TmuxSession, sess.LogFile)
 		}
 		// v6.12.2 — operator: "when the server restarts the session list
 		// is thinking that the session has stopped". Root cause: BL266
@@ -7538,6 +7553,30 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 		projGit := NewProjectGit(sess.ProjectDir)
 		m.goBG(func() { m.monitorOutput(monCtx, sess, projGit) })
 	}
+}
+
+// repipeEncrypted gives a pane that outlived datawatch a new encrypting pipe, which
+// appends to its log. On failure there is no log: never a plain one.
+func (m *Manager) repipeEncrypted(sess *Session) {
+	if sess.LogFile == "" {
+		return
+	}
+	fifo, err := secfile.NewEncryptingFIFO(sess.LogFile+".pipe", sess.LogFile+".enc", m.encKey)
+	if err == nil {
+		if err = m.tmux.RepipeOutput(sess.TmuxSession, fifo.FIFOPath()); err != nil {
+			_ = fifo.Close()
+		}
+	}
+	if err != nil {
+		fmt.Printf("[warn] re-pipe encrypted tmux output for %s: %v\n", sess.FullID, err)
+		return
+	}
+	m.mu.Lock()
+	if m.encFIFOs == nil {
+		m.encFIFOs = make(map[string]*secfile.EncryptingFIFO)
+	}
+	m.encFIFOs[sess.FullID] = fifo
+	m.mu.Unlock()
 }
 
 // StartReconciler launches a background goroutine that periodically checks for

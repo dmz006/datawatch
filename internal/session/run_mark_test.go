@@ -133,6 +133,9 @@ func TestACompleteRecordLoadsAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = store.Close() }()
+	if err := mgr.Close(); err != nil {
+		t.Fatal(err)
+	}
 	mgr.store = store
 	got, ok := mgr.store.Get("testhost-aa01")
 	if !ok || got.State != StateComplete {

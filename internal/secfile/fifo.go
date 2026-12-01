@@ -52,6 +52,9 @@ func (f *EncryptingFIFO) FIFOPath() string {
 	return f.fifoPath
 }
 
+// Flush writes what is held in memory to the output file.
+func (f *EncryptingFIFO) Flush() error { return f.writer.Flush() }
+
 // Close stops the reader goroutine, closes the writer, and removes the FIFO.
 func (f *EncryptingFIFO) Close() error {
 	close(f.stopCh)
