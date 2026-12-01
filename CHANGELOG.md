@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+- Ids used in file paths are now checked: council runs and eval runs are read and saved only under a plain id (no path parts). Any other id answers like a missing run and is logged without repeating it. Run ids that datawatch creates are unaffected.
+
 ### Fixed
 
 - Supervisor wakes, saved as soon as they arrive, and the record of what was already typed into each session are now kept in the data folder (encrypted in secure mode) and loaded at start, so a daemon restart keeps wakes that were not yet typed and does not make typed ones new again. A saved file that cannot be loaded is kept aside unchanged, with an alert.

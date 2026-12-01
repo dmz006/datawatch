@@ -1121,7 +1121,20 @@ func (o *Orchestrator) Cancel(runID string) bool {
 	return registered || marked
 }
 
+// A refused id reads as a missing run; it is not repeated in the log or error.
+func (o *Orchestrator) runPath(id string) (string, error) {
+	if pathsafe.ValidateRecordName(id) != nil {
+		log.Printf("[council] run id refused: not a plain name")
+		return "", os.ErrNotExist
+	}
+	return filepath.Join(o.RunsDir(), id+".json"), nil
+}
+
 func (o *Orchestrator) persistRun(run *Run) error {
+	path, err := o.runPath(run.ID)
+	if err != nil {
+		return err
+	}
 	dir := o.RunsDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -1131,7 +1144,6 @@ func (o *Orchestrator) persistRun(run *Run) error {
 		return err
 	}
 	// Written aside and renamed: a kill mid-write must not lose the saved rounds.
-	path := filepath.Join(dir, run.ID+".json")
 	if err := os.WriteFile(path+".tmp", b, 0o644); err != nil {
 		return err
 	}
@@ -1140,7 +1152,10 @@ func (o *Orchestrator) persistRun(run *Run) error {
 
 // LoadRun reads a persisted run by ID.
 func (o *Orchestrator) LoadRun(id string) (*Run, error) {
-	path := filepath.Join(o.RunsDir(), id+".json")
+	path, err := o.runPath(id)
+	if err != nil {
+		return nil, err
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -1149,6 +1164,7 @@ func (o *Orchestrator) LoadRun(id string) (*Run, error) {
 	if err := json.Unmarshal(b, &run); err != nil {
 		return nil, err
 	}
+	run.ID = id
 	return &run, nil
 }
 
