@@ -1,134 +1,188 @@
 package evals
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
-// cutOffRun builds and persists a run that was saved in-flight (a restart
-// hit before the last case was graded): status running, N cases already
-// saved, and a sentinel on the saved result so any re-grade is detectable.
-func cutOffRun(t *testing.T, r *Runner, id, suiteName string, fp string, progress int, saved []CaseResult) {
+type alertLog struct{ titles []string }
+
+func (a *alertLog) add(title, _ string) { a.titles = append(a.titles, title) }
+
+func countLines(t *testing.T, path string) int {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count(string(b), "\n")
+}
+
+func saveSuite(t *testing.T, r *Runner, s *Suite) *Suite {
+	t.Helper()
+	if err := os.MkdirAll(r.SuitesDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b, err := yaml.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r.SuitesDir(), s.Name+".yaml"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := r.LoadSuite(s.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loaded
+}
+
+func saveCutOff(t *testing.T, r *Runner, s *Suite, fingerprint string, saved []CaseResult) {
 	t.Helper()
 	cut := &Run{
-		ID:          id,
-		Suite:       suiteName,
-		Mode:        ModeCapability,
-		StartedAt:   time.Now().UTC(),
-		Threshold:   0.5,
-		Fingerprint: fp,
-		Status:      StatusRunning,
-		Progress:    progress,
-		Results:     saved,
+		ID: "cut-off", Suite: s.Name, Mode: s.Mode, StartedAt: time.Now().UTC(),
+		Threshold: s.PassThreshold, Fingerprint: fingerprint, Status: StatusRunning,
+		Progress: len(saved), Results: saved,
 	}
 	if err := r.persistRun(cut); err != nil {
-		t.Fatalf("persist cut-off run: %v", err)
+		t.Fatal(err)
 	}
+}
+
+func countingCase(name, file string) Case {
+	return Case{Name: name, Grader: Grader{Type: GraderBinaryTest, Command: "echo " + name + " >> " + file}}
 }
 
 func TestAnEvalRunCutOffByARestartContinuesWithoutGradingACaseTwice(t *testing.T) {
 	dir := t.TempDir()
+	counter := filepath.Join(dir, "count")
 	r := NewRunner(dir)
-	suite := &Suite{
+	suite := saveSuite(t, r, &Suite{
 		Name: "restart-smoke", Mode: ModeCapability, PassThreshold: 0.5,
 		Cases: []Case{
-			{Name: "a", Input: "hello world", Expected: "hello", Grader: Grader{Type: GraderStringMatch}},
+			countingCase("a", counter),
 			{Name: "b", Input: "result: 7", Grader: Grader{Type: GraderRegexMatch, Pattern: `result:\s*\d+`}},
-			{Name: "c", Input: "abc", Expected: "abc", Grader: Grader{Type: GraderStringMatch, Strict: true}},
+			countingCase("c", counter),
 		},
+	})
+	if err := os.WriteFile(counter, []byte("a\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	cutOffRun(t, r, "cut-off-run", suite.Name, suiteFingerprint(suite), 1,
-		[]CaseResult{{Name: "a", Pass: true, Score: 1.0, Feedback: "sentinel: graded before restart", Actual: "hello world"}})
+	saveCutOff(t, r, suite, suiteFingerprint(suite),
+		[]CaseResult{{Name: "a", Pass: true, Score: 1, Feedback: "saved before restart"}})
 
-	run, err := r.Execute(suite)
+	restarted := NewRunner(dir)
+	var alerts alertLog
+	restarted.ResumeInterrupted(alerts.add)
+
+	run, err := restarted.LoadRun("cut-off")
 	if err != nil {
-		t.Fatalf("execute resume: %v", err)
+		t.Fatal(err)
 	}
-	if run.ID != "cut-off-run" {
-		t.Errorf("should resume the same run, got id %q", run.ID)
+	if run.Status != StatusFinished || len(run.Results) != 3 {
+		t.Fatalf("status %q with %d results, want finished with 3", run.Status, len(run.Results))
 	}
-	if run.Status != StatusFinished {
-		t.Errorf("status: %q", run.Status)
+	if run.Results[0].Feedback != "saved before restart" {
+		t.Errorf("first case was graded again: %q", run.Results[0].Feedback)
 	}
-	if len(run.Results) != 3 {
-		t.Fatalf("results: %d (want 3)", len(run.Results))
+	if got := countLines(t, counter); got != 2 {
+		t.Errorf("command ran %d times in total, want 2 (a before the restart, c once)", got)
 	}
-	// The saved case must not have been re-graded.
-	if got := run.Results[0].Feedback; got != "sentinel: graded before restart" {
-		t.Errorf("first case was re-graded: %q", got)
+	if len(alerts.titles) != 0 {
+		t.Errorf("a plain continuation should not alert: %v", alerts.titles)
 	}
-	if !run.Results[1].Pass || !run.Results[2].Pass {
-		t.Errorf("remaining cases not graded: %+v", run.Results[1:])
+}
+
+func TestAnEvalRunCutOffBeforeACommandCasePausesInsteadOfRepeating(t *testing.T) {
+	dir := t.TempDir()
+	counter := filepath.Join(dir, "count")
+	r := NewRunner(dir)
+	suite := saveSuite(t, r, &Suite{
+		Name: "cmd", Mode: ModeCapability, PassThreshold: 0.5,
+		Cases: []Case{
+			{Name: "a", Input: "ok", Expected: "ok", Grader: Grader{Type: GraderStringMatch, Strict: true}},
+			countingCase("run", counter),
+		},
+	})
+	saveCutOff(t, r, suite, suiteFingerprint(suite), []CaseResult{{Name: "a", Pass: true, Score: 1}})
+
+	restarted := NewRunner(dir)
+	var alerts alertLog
+	restarted.ResumeInterrupted(alerts.add)
+
+	paused, err := restarted.LoadRun("cut-off")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if run.PassRate != 1.0 {
-		t.Errorf("pass_rate: %v (want 1.0)", run.PassRate)
+	if paused.Status != StatusPaused || paused.Reason == "" {
+		t.Fatalf("status %q reason %q, want paused with a reason", paused.Status, paused.Reason)
+	}
+	if got := countLines(t, counter); got != 0 {
+		t.Fatalf("the command ran %d times, want 0", got)
+	}
+	if len(alerts.titles) != 1 {
+		t.Errorf("want one alert, got %v", alerts.titles)
+	}
+	listed, err := restarted.ListRuns("cmd", 0)
+	if err != nil || len(listed) != 1 || listed[0].Reason != paused.Reason {
+		t.Errorf("the run list should show the paused run with its reason: %+v %v", listed, err)
+	}
+
+	fresh, err := restarted.Execute(suite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Status != StatusFinished || fresh.ID == "cut-off" {
+		t.Errorf("asking again should start a fresh finished run: %+v", fresh)
+	}
+	if got := countLines(t, counter); got != 1 {
+		t.Errorf("the command ran %d times after the person asked again, want 1", got)
+	}
+	closed, _ := restarted.LoadRun("cut-off")
+	if closed.Status != StatusClosed || closed.Reason != "replaced by a new run you asked for" {
+		t.Errorf("paused run: status %q reason %q", closed.Status, closed.Reason)
 	}
 }
 
 func TestAnEvalRunCutOffThenSuiteChangedRunsAgain(t *testing.T) {
 	dir := t.TempDir()
 	r := NewRunner(dir)
-	// The in-flight run was saved for a DIFFERENT suite shape than the one
-	// now being run, so it cannot continue.
-	cutOffRun(t, r, "old", "s", "stale-fingerprint", 0, []CaseResult{})
-
-	changed := &Suite{
+	suite := saveSuite(t, r, &Suite{
 		Name: "s", Mode: ModeCapability, PassThreshold: 0.5,
 		Cases: []Case{
 			{Name: "a", Input: "hello world", Expected: "hello", Grader: Grader{Type: GraderStringMatch}},
 			{Name: "b", Input: "x2", Expected: "x2", Grader: Grader{Type: GraderStringMatch, Strict: true}},
 		},
-	}
-	run, err := r.Execute(changed)
-	if err != nil {
-		t.Fatalf("execute: %v", err)
-	}
-	if run.ID == "old" {
-		t.Errorf("started a fresh run but kept the old id")
-	}
-	if !run.RanAgain {
-		t.Errorf("should record that it was run again: %+v", run)
-	}
-	if len(run.Results) != 2 {
-		t.Errorf("results: %d (want 2)", len(run.Results))
-	}
-	// The superseded in-flight run must no longer look in flight.
-	prior, err := r.LoadRun("old")
-	if err != nil {
-		t.Fatalf("load superseded: %v", err)
-	}
-	if prior.Status != StatusFinished {
-		t.Errorf("superseded run status: %q", prior.Status)
-	}
-}
+	})
+	saveCutOff(t, r, suite, "fingerprint-of-the-old-suite", nil)
 
-func TestAnEvalRunCutOffBeforeACommandCasePausesInsteadOfRepeating(t *testing.T) {
-	dir := t.TempDir()
-	r := NewRunner(dir)
-	suite := &Suite{
-		Name: "cmd", Mode: ModeCapability, PassThreshold: 0.5,
-		Cases: []Case{
-			{Name: "a", Input: "ok", Expected: "ok", Grader: Grader{Type: GraderStringMatch, Strict: true}},
-			{Name: "run", Grader: Grader{Type: GraderBinaryTest, Command: "true"}},
-		},
-	}
-	// Cut off after the pure case, before the command case was saved: the
-	// command may or may not have already run before the restart.
-	cutOffRun(t, r, "cmd-cut", suite.Name, suiteFingerprint(suite), 1,
-		[]CaseResult{{Name: "a", Pass: true, Score: 1.0, Feedback: "saved"}})
+	restarted := NewRunner(dir)
+	var alerts alertLog
+	restarted.ResumeInterrupted(alerts.add)
 
-	run, err := r.Execute(suite)
-	if err == nil {
-		t.Fatalf("expected a paused resume, got run %+v", run)
+	old, _ := restarted.LoadRun("cut-off")
+	if old.Status != StatusClosed || old.Reason != "ran again, suite changed" {
+		t.Errorf("cut-off run: status %q reason %q", old.Status, old.Reason)
 	}
-	if !strings.Contains(err.Error(), "twice") {
-		t.Errorf("error should say repeating could act twice: %v", err)
+	runs, _ := restarted.ListRuns("s", 0)
+	var again *Run
+	for _, run := range runs {
+		if run.ID != "cut-off" {
+			again = run
+		}
 	}
-	if run.Status != StatusRunning {
-		t.Errorf("paused run should stay in flight, got %q", run.Status)
+	if again == nil || !again.RanAgain || again.Status != StatusFinished || len(again.Results) != 2 {
+		t.Fatalf("want a finished run marked as run again with 2 results, got %+v", again)
 	}
-	if len(run.Results) != 1 {
-		t.Errorf("command case must not have been (re)graded: %+v", run.Results)
+	if len(alerts.titles) != 1 {
+		t.Errorf("want one alert, got %v", alerts.titles)
 	}
 }

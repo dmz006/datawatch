@@ -5,6 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- Evaluation runs cut off by a restart now continue at start-up from the first unsaved case without repeating one; a run stopped before a command case that may already have run is paused with a reason and an alert, and a run whose suite changed is closed as "ran again, suite changed" and run again.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 
