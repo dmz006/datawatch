@@ -6,6 +6,8 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/llm"
@@ -114,5 +116,50 @@ func TestARestartSavesTheRunMarkInTheFolder(t *testing.T) {
 	live := mgr.store.Snapshot(again)
 	if saved := readFolderSession(t, live.TrackingDir); live.RunToken == "" || saved.RunToken != live.RunToken {
 		t.Fatalf("record token %q, folder token %q", live.RunToken, saved.RunToken)
+	}
+}
+
+// Records that had already ended before the upgrade carry no proof and keep
+// their state when they are loaded.
+func TestACompleteRecordLoadsAsItWas(t *testing.T) {
+	mgr, _ := newTestManagerWithFake(t)
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	old := `[{"id":"aa01","full_id":"testhost-aa01","state":"complete","backend_family":"pi"}]`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	mgr.store = store
+	got, ok := mgr.store.Get("testhost-aa01")
+	if !ok || got.State != StateComplete {
+		t.Fatalf("found=%v state=%v, want it left complete", ok, got)
+	}
+	if err := store.Save(got); err != nil || got.State != StateComplete {
+		t.Fatalf("saved again: state=%s err=%v", got.State, err)
+	}
+}
+
+func TestARestartMarksAnOlderScriptShell(t *testing.T) {
+	script := shell.New("/opt/made-up/busy.sh")
+	older := &Session{BackendFamily: "shell", OneShot: true, Task: "made-up task"}
+	if proofRequired(older) {
+		t.Fatal("an unmarked script shell keeps the earlier rule")
+	}
+	armRunResult(older, script)
+	if !proofRequired(older) || older.RunToken == "" {
+		t.Fatalf("script_shell=%v token=%q after a launch", older.ScriptShell, older.RunToken)
+	}
+}
+
+func TestAPrintedLineCountsWhenTheProcessListCannotBeRead(t *testing.T) {
+	mgr, sess := piPane(t, "pi-prompt", piMadeUpReport+"\n", piMadeUpReport+"\r\n", nil)
+	mgr.paneProcsFn = func(string) (int, string, []paneProc, bool) { return 0, "", nil, false }
+	mgr.ReapFinishedOneShots()
+	if got := mgr.store.Snapshot(sess); got.State != StateComplete {
+		t.Fatalf("state=%s, want complete", got.State)
 	}
 }

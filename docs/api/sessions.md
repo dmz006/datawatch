@@ -93,7 +93,8 @@ failed launch or a Claude Code exit with an error. A `pi`, `pi-prompt`,
 one-time shell, one-shot script shell or `subprocess` run is `complete` only
 with its own success result and `failed` otherwise, also with no result at all
 ([runs that need proof](../howto/sessions-deep-dive.md#runs-that-need-proof);
-`run_token` and `script_shell` on the record are what mark them). Any other
+on the record, `script_shell` marks a script run and `run_token` is the code in
+a `pi` or script run's success line). Any other
 record is finalised as `complete` (its output ends with a `DATAWATCH_COMPLETE:` line) or
 `killed` (anything else), and carries `ended_at` and the `end_note` `process gone, finalised`
 in the session JSON. The finaliser applies the rule to
