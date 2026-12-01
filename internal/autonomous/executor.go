@@ -2483,11 +2483,8 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// captured in that same dir (qualityGateBaselines.forDir).
 			qgDir := m.resolveTaskProjectDir(prd, t)
 			gateRef := m.gateBaselinesFor(t, qgDir, qgCfg, qgBaselines)
-			// A lazily captured baseline lives only in this process's memory:
-			// save that it started before it runs, so a restart that cuts the
-			// run off is told in the task's history when the baseline runs
-			// again. A baseline already in the run's cache — or saved on the
-			// task — is not a run at all, and says nothing.
+			// A lazily captured baseline lives only in this process's memory, so
+			// save its start before it runs: a restart that cut it off is told.
 			if !m.postCheckDone(t, postCheckQualityGate) {
 				if base, _, _ := gateRef.peek(qgDir); base == nil {
 					m.markBaselineStarted(t)

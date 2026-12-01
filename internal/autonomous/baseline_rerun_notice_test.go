@@ -1,12 +1,5 @@
 package autonomous
 
-// The quality-gate baseline for a task's own project dir is captured lazily,
-// at the gate check, and kept only in the process's memory. A restart that
-// cuts that capture off owes the gate check again, so the baseline runs
-// again — and the task's history says so, the way it does for the gate's
-// test command. A normal first run, and a baseline that finished in this
-// same process, say nothing.
-
 import (
 	"path/filepath"
 	"strings"
@@ -21,15 +14,14 @@ func TestABaselineCommandCutOffByARestartRunsAgainAndTheTaskSaysSo(t *testing.T)
 	cfg.GateDisagreement = "block"
 	cfg.DefaultQualityGates = pipeline.QualityGateConfig{Enabled: true, TestCommand: "run-tests"}
 	r := newGatesRig(t, cfg, t.TempDir())
-	// The confirming run executes only under an allowed project root.
 	r.wire = func(m *Manager) { m.SetProjectRoots(func() []string { return []string{filepath.Dir(r.project)} }) }
-	// The task's own project dir: the gate has to capture its baseline
-	// lazily, because the PRD-level baseline is the PRD's dir's.
+	// The task's own project dir: its baseline is captured lazily at the gate
+	// check and kept only in this process's memory.
 	taskdir := filepath.Join(r.project, "sub")
 	clean := pipeline.TestResult{PassCount: 2, TestsFound: 2}
 	var gateMu sync.Mutex
 	var first *Manager
-	taskdirRuns := 0 // test-command runs in the task's dir, both daemons together
+	taskdirRuns := 0
 	old := runQualityGateTests
 	t.Cleanup(func() { runQualityGateTests = old })
 	runQualityGateTests = func(_ string, dir string, _ int, _ []string) pipeline.TestResult {
@@ -38,8 +30,7 @@ func TestABaselineCommandCutOffByARestartRunsAgainAndTheTaskSaysSo(t *testing.T)
 		if dir == taskdir {
 			taskdirRuns++
 			if first != nil {
-				// Cut the daemon off while the task's baseline capture runs:
-				// captured lazily, at the gate check, kept in memory only.
+				// Cut the daemon off while the task's baseline capture runs.
 				siblingSaveAndKill(r, first)
 				first = nil
 			}
@@ -68,8 +59,6 @@ func TestABaselineCommandCutOffByARestartRunsAgainAndTheTaskSaysSo(t *testing.T)
 	if tk.Status != TaskCompleted {
 		t.Fatalf("task after restart: status %q error %q", tk.Status, tk.Error)
 	}
-	// The worker and the verifier did not run again — only the owed baseline
-	// and gate did.
 	r.counts(t, 0, 0, nil)
 	said := 0
 	for _, h := range tk.History {

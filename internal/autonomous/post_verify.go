@@ -122,18 +122,15 @@ func (m *Manager) markGateStarted(t *Task) {
 	}
 }
 
-// markBaselineStarted is saved before the task's lazily captured quality-gate
-// baseline runs — a baseline kept only in this process's memory, unlike a
-// saved one, which a restart reuses as it is. A start already saved means a
-// restart cut the earlier capture off, so the baseline runs again and the
-// task's history says so.
+// markBaselineStarted saves the start of the task's lazily captured
+// quality-gate baseline, so a restart that cut it off is told when it runs again.
 func (m *Manager) markBaselineStarted(t *Task) {
 	m.store.WithLock(func() {
 		if t.PostVerify == nil {
 			return
 		}
 		if t.PostVerify.BaselineStarted {
-			t.History = append(t.History, TaskHistoryEntry{At: time.Now(), Note: "quality-gate baseline ran again after a restart cut off its earlier run"})
+			t.History = append(t.History, TaskHistoryEntry{At: time.Now(), Note: "quality-gate baseline ran again after a restart; its earlier result was kept only in memory"})
 		}
 		t.PostVerify.BaselineStarted = true
 	})
