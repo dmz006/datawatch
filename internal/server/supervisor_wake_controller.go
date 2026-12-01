@@ -16,6 +16,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -71,15 +72,31 @@ type SupervisorWakeController struct {
 func NewSupervisorWakeController(cfg SupervisorWakeControllerConfig) *SupervisorWakeController {
 	c := &SupervisorWakeController{cfg: cfg, memory: supervisorloop.NewWakeSendMemory()}
 	if cfg.MemoryPath != "" {
-		m, err := supervisorloop.NewPersistentWakeSendMemory(cfg.MemoryPath, cfg.MemoryKey)
-		if err != nil {
-			log.Printf("[supervisor-wake] restoring the wake memory failed, starting it empty: %v", err)
-		} else {
-			c.memory = m
-		}
+		c.memory = loadWakeMemory(cfg)
 	}
 	c.Reconcile()
 	return c
+}
+
+func loadWakeMemory(cfg SupervisorWakeControllerConfig) *supervisorloop.WakeSendMemory {
+	m, err := supervisorloop.NewPersistentWakeSendMemory(cfg.MemoryPath, cfg.MemoryKey)
+	if err == nil {
+		return m
+	}
+	said := func(body string) {
+		log.Printf("[supervisor-wake] %s", body)
+		autonomous.RaiseWakeAlert(cfg.Subscriber, "error", "Supervisor wake: saved wakes could not be read", body)
+	}
+	aside, moveErr := supervisorloop.SetAsideWakeMemory(cfg.MemoryPath, time.Now())
+	if moveErr == nil {
+		var fresh *supervisorloop.WakeSendMemory
+		if fresh, moveErr = supervisorloop.NewPersistentWakeSendMemory(cfg.MemoryPath, cfg.MemoryKey); moveErr == nil {
+			said(fmt.Sprintf("the saved wake memory could not be loaded: %v. The file is kept unchanged as %s. Its waiting wakes are not typed, and a wake typed before can be typed once more. New wakes are saved again.", err, aside))
+			return fresh
+		}
+	}
+	said(fmt.Sprintf("the saved wake memory could not be loaded: %v. It could not be set aside (%v), so it is left unchanged and wakes are not saved: a restart will lose them.", err, moveErr))
+	return supervisorloop.NewWakeSendMemory()
 }
 
 func sameWake(a, b supervisorloop.WakeSettings) bool {

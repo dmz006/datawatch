@@ -4742,6 +4742,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 		m.endPlanRun(id)
 		prd.Story = nil
 		prd.PlanRanAt = planNotRun()
+		prd.RunBaselineStarted, prd.RunBaselineLost = false, false
 		prd.ApprovedBy = ""
 		prd.ApprovedAt = nil
 		prd.RejectionReason = ""

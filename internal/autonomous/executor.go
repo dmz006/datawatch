@@ -405,6 +405,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 	qgCfg := m.resolveQualityGates(prd)
 	var qgBaseline *pipeline.TestResult
 	if qgCfg.Enabled && qgCfg.TestCommand != "" && prd.ProjectDir != "" {
+		m.markRunBaselineStarted(prd)
 		r := runQualityGateTests(qgCfg.TestCommand, prd.ProjectDir, qgCfg.EffectiveTimeout(), m.allowedProjectRoots())
 		qgBaseline = &r
 		log.Printf("[autonomous] %s quality-gate baseline: %d pass / %d fail", prdID, r.PassCount, r.FailCount)
@@ -2485,10 +2486,8 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			gateRef := m.gateBaselinesFor(t, qgDir, qgCfg, qgBaselines)
 			// A lazily captured baseline lives only in this process's memory, so
 			// save its start before it runs: a restart that cut it off is told.
-			if !m.postCheckDone(t, postCheckQualityGate) {
-				if base, _, _ := gateRef.peek(qgDir); base == nil {
-					m.markBaselineStarted(t)
-				}
+			if !m.postCheckDone(t, postCheckQualityGate) && gateRef.willCapture(qgDir) {
+				m.markBaselineStarted(t)
 			}
 			if base, ok := gateRef.forDir(qgDir); ok && !m.postCheckDone(t, postCheckQualityGate) {
 				// Gate scope: plan (final gate tasks and full scopes run the

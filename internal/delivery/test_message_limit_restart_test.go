@@ -63,9 +63,8 @@ func TestTheTestMessageIsRefusedWhenItsCountCannotBeSaved(t *testing.T) {
 	}
 }
 
-// While the record cannot be read the check is red and the test message is
-// refused without overwriting whatever the record is; it is the operator's to
-// repair.
+// A record that cannot be read refuses the test message and is not overwritten:
+// it is the operator's to repair.
 func TestTheTestMessageIsRefusedAndTheRecordIsKeptWhileBroken(t *testing.T) {
 	h := newHarness(t)
 	h.pass()

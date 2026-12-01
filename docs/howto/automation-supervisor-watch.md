@@ -430,7 +430,9 @@ finding that already alerted does not alert again after the restart.
 last woken for each Automaton) is kept in memory only. After a restart the first
 pass that finds a stall publishes its `priority_stall` event again, even if the
 same blocker was already woken before the restart. This is one extra wake per
-stalled Automaton, not a repeat every pass.
+stalled Automaton, not a repeat every pass. The supervisor loop's record of what
+it typed is saved, so an unchanged stall list is not typed into the supervisor
+session again (see [Event wake](supervisor-loop.md#event-wake)).
 
 **Audit.** The durable trace is the finding itself (first and last seen, the
 would-alert mark, the alert time), the triage-record notes and the comparison

@@ -66,8 +66,7 @@ const MaxWaitingWakes = 200
 
 // WakeSendMemory remembers what was typed into each session and which wakes
 // are still waiting to be typed. It is held by the owner of the wake set, so
-// replacing the set does not forget it. A persistent memory saves every change
-// to its file, so a daemon restart keeps the waiting wakes and what was typed.
+// replacing the set does not forget it.
 type WakeSendMemory struct {
 	mu      sync.Mutex
 	batches map[string]map[string]time.Time // session -> batch content -> typed at
@@ -76,8 +75,12 @@ type WakeSendMemory struct {
 	noticed bool                            // the current wait was reported
 	owed    bool                            // a waiting wake is not counted yet
 	dropped int
-	path    string
-	key     []byte
+	// arrived are wakes not yet through their quiet window and pass; restored
+	// are the ones a restart cut off, until a wake set takes them.
+	arrived  []WakeEvent
+	restored []WakeEvent
+	path     string
+	key      []byte
 }
 
 type wakeMemoryState struct {
@@ -87,6 +90,7 @@ type wakeMemoryState struct {
 	Noticed bool                            `json:"noticed"`
 	Owed    bool                            `json:"owed"`
 	Dropped int                             `json:"dropped"`
+	Arrived []WakeEvent                     `json:"arrived,omitempty"`
 }
 
 func (m *WakeSendMemory) saveLocked() {
@@ -95,7 +99,7 @@ func (m *WakeSendMemory) saveLocked() {
 	}
 	data, err := json.Marshal(wakeMemoryState{
 		Batches: m.batches, Stalls: m.stalls, Waiting: m.waiting,
-		Noticed: m.noticed, Owed: m.owed, Dropped: m.dropped,
+		Noticed: m.noticed, Owed: m.owed, Dropped: m.dropped, Arrived: m.arrived,
 	})
 	if err == nil {
 		err = secfile.WriteFileDurable(m.path, data, 0o600, m.key)
@@ -103,6 +107,23 @@ func (m *WakeSendMemory) saveLocked() {
 	if err != nil {
 		log.Printf("[supervisor-wake] saving the wake memory to %s failed: %v", m.path, err)
 	}
+}
+
+// Arrive saves a wake as soon as it comes in. Hold takes it over.
+func (m *WakeSendMemory) Arrive(ev WakeEvent) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.arrived = append(m.arrived, ev)
+	m.saveLocked()
+}
+
+// TakeRestored returns, once, the arrived wakes loaded from the saved file.
+func (m *WakeSendMemory) TakeRestored() []WakeEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	restored := m.restored
+	m.restored = nil
+	return restored
 }
 
 // Hold adds events to the waiting list and returns the whole list. An event
@@ -123,6 +144,17 @@ func (m *WakeSendMemory) Hold(events []WakeEvent) []WakeEvent {
 		at[e.Line()] = len(m.waiting)
 		m.waiting = append(m.waiting, e)
 	}
+	held := make(map[string]bool, len(events))
+	for _, e := range events {
+		held[e.Key()] = true
+	}
+	var still []WakeEvent
+	for _, e := range m.arrived {
+		if !held[e.Key()] {
+			still = append(still, e)
+		}
+	}
+	m.arrived = still
 	if over := len(m.waiting) - MaxWaitingWakes; over > 0 {
 		m.waiting = append([]WakeEvent(nil), m.waiting[over:]...)
 		m.dropped += over
@@ -205,9 +237,8 @@ func NewWakeSendMemory() *WakeSendMemory {
 	return &WakeSendMemory{batches: map[string]map[string]time.Time{}, stalls: map[string]string{}}
 }
 
-// NewPersistentWakeSendMemory builds a memory that is saved to path after each
-// change, encrypted with key when key is non-nil, and loaded from path when it
-// exists.
+// NewPersistentWakeSendMemory loads the memory saved at path, if any, and saves
+// every change there, encrypted when key is non-nil.
 func NewPersistentWakeSendMemory(path string, key []byte) (*WakeSendMemory, error) {
 	m := NewWakeSendMemory()
 	m.path, m.key = path, key
@@ -229,7 +260,19 @@ func NewPersistentWakeSendMemory(path string, key []byte) (*WakeSendMemory, erro
 		m.stalls = st.Stalls
 	}
 	m.waiting, m.noticed, m.owed, m.dropped = st.Waiting, st.Noticed, st.Owed, st.Dropped
+	m.arrived = st.Arrived
+	m.restored = append([]WakeEvent(nil), st.Arrived...)
 	return m, nil
+}
+
+// SetAsideWakeMemory renames a saved memory that cannot be loaded, unchanged,
+// and returns its new name.
+func SetAsideWakeMemory(path string, now time.Time) (string, error) {
+	aside := path + ".damaged-" + now.UTC().Format("20060102T150405.000000000Z")
+	if err := os.Rename(path, aside); err != nil {
+		return "", err
+	}
+	return aside, nil
 }
 
 // Select returns the events of a batch still worth typing into session at

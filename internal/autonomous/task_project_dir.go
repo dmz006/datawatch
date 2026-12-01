@@ -180,6 +180,17 @@ func (b *qualityGateBaselines) forDir(dir string) (pipeline.TestResult, bool) {
 	return r, true
 }
 
+// willCapture reports whether forDir would run a baseline command for dir.
+func (b *qualityGateBaselines) willCapture(dir string) bool {
+	if b == nil || !b.enabled || dir == "" || dir == b.prdDir {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	_, ok := b.byDir[dir]
+	return !ok
+}
+
 // storyEvidenceDir is the directory story-level verification-script
 // evidence runs in. A story spans tasks, so it stays on prd.ProjectDir
 // unless every task in the story resolves to the same override dir — then
