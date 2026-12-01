@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/session"
@@ -17,5 +18,19 @@ func TestTUITaskDeliveryLeavesAOneTimeShellAlone(t *testing.T) {
 	sess.OneTimeShell = &session.OneTimeShell{Token: "t"}
 	if needsTUITaskDelivery(sess) {
 		t.Fatal("a one-time shell's task would be typed by the typed-task path")
+	}
+}
+
+// With the daemon down a start schedule still reads started, with its session,
+// and says that the result was not read.
+func TestOfflineScheduleListDoesNotReadAStartAsDone(t *testing.T) {
+	stored := &session.ScheduledCommand{ID: "a", Type: session.SchedTypeSpawn, State: session.SchedDone, ActiveSpawnID: "host-ab12"}
+	got := offlineSchedules([]*session.ScheduledCommand{stored})[0]
+	if got.State != session.SchedShownStarted || got.StartedSessionID != "host-ab12" ||
+		got.StartedSessionState != "unknown" || !strings.Contains(got.StartedSessionNote, "daemon is not running") {
+		t.Fatalf("shown as %q %q %q %q", got.State, got.StartedSessionID, got.StartedSessionState, got.StartedSessionNote)
+	}
+	if stored.State != session.SchedDone {
+		t.Fatalf("the stored entry was changed: %q", stored.State)
 	}
 }

@@ -291,7 +291,9 @@ func freshScreen(p ShellProbe, prompt string) shellLook {
 	ascii := !strings.ContainsFunc(prompt, func(r rune) bool { return r > unicode.MaxASCII })
 	if ascii && p.Width > 0 {
 		want := len(prompt) % p.Width
-		if p.CursorX != want && !(want == 0 && p.CursorX == p.Width-1) {
+		// A prompt that fills its last row leaves the cursor at either end.
+		atEnd := p.CursorX == want || (want == 0 && p.CursorX == p.Width-1)
+		if !atEnd {
 			return waiting("the cursor is not right after the fresh prompt")
 		}
 	}
