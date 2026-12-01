@@ -259,6 +259,7 @@ type lifecycleSub struct {
 	id       uint64
 	filter   LifecycleFilter
 	fn       func(LifecycleEvent)
+	accept   func(LifecycleEvent)
 	ch       chan LifecycleEvent
 	stop     chan struct{}
 	closed   atomic.Bool
@@ -292,17 +293,30 @@ func (d *lifecycleDispatcher) Subscribe(filter LifecycleFilter, fn func(Lifecycl
 	return cancel
 }
 
+// SubscribeAccepting is Subscribe plus accept, which runs on the publishing
+// goroutine for every matching event before it is queued, so the event can be
+// saved before the queue can lose it.
+func (d *lifecycleDispatcher) SubscribeAccepting(filter LifecycleFilter, accept, fn func(LifecycleEvent)) (cancel func()) {
+	_, cancel = d.subscribeWith(filter, accept, fn)
+	return cancel
+}
+
 // subscribeCounted is the internal form of Subscribe that also returns
 // the subscriber record, so a same-package caller (tests) can read one
 // subscriber's own dropped counter instead of conflating it with the
 // drops of every other live subscriber.
 func (d *lifecycleDispatcher) subscribeCounted(filter LifecycleFilter, fn func(LifecycleEvent)) (s *lifecycleSub, cancel func()) {
+	return d.subscribeWith(filter, nil, fn)
+}
+
+func (d *lifecycleDispatcher) subscribeWith(filter LifecycleFilter, accept, fn func(LifecycleEvent)) (s *lifecycleSub, cancel func()) {
 	if fn == nil {
 		return nil, func() {}
 	}
 	s = &lifecycleSub{
 		filter: filter,
 		fn:     fn,
+		accept: accept,
 		ch:     make(chan LifecycleEvent, lifecycleQueueSize),
 		stop:   make(chan struct{}),
 	}
@@ -366,6 +380,9 @@ func (d *lifecycleDispatcher) publish(ev LifecycleEvent) {
 		if !s.filter.Matches(ev) {
 			continue
 		}
+		if s.accept != nil {
+			s.accept(ev)
+		}
 		select {
 		case s.ch <- ev:
 		default:
@@ -410,6 +427,12 @@ func (m *Manager) lifecycleBus() *lifecycleDispatcher {
 		m.lifecycle.Subscribe(LifecycleFilter{}, m.lifeHistory.add)
 	})
 	return m.lifecycle
+}
+
+// subscribeAccepting registers a subscriber whose accept runs before the event
+// is queued; see lifecycleDispatcher.SubscribeAccepting.
+func (m *Manager) subscribeAccepting(f LifecycleFilter, accept, fn func(LifecycleEvent)) (cancel func()) {
+	return m.lifecycleBus().SubscribeAccepting(f, accept, fn)
 }
 
 // Subscribe registers an in-process lifecycle event subscriber. See
