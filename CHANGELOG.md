@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- A pipeline that a restart cuts off now carries on without starting any task twice; if datawatch cannot tell whether a task started or finished, it pauses the pipeline and says why (also with the delivery check off).
+
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

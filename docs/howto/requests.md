@@ -22,7 +22,8 @@ decides what may go to the next holder and lists the rest for you.
 ## What this does not cover
 
 - **Do not use pipelines or graphs for work that must not be lost.** They are
-  not requests. An interrupted pipeline is only listed.
+  not requests. A pipeline carries on after a restart, or is paused (see
+  [After a restart](pipeline-chaining.md#after-a-restart)).
 - **This computer only.** A request to or from another datawatch computer is
   refused and nothing is saved.
 - **Containers, opencode and other workers** have no proven way to receive a

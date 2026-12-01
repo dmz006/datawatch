@@ -16,6 +16,8 @@
 #   websocket-clients     two WebSocket clients ride out the restart (scripts/restart-matrix/ws-client.py)
 #   worker-node-placement two pi-prompt workers each run on a different compute node; the node pools,
 #                         the leases' nodes and the sessions are the same after the restart
+#   pipeline-running      a two-task pipeline's first task is running; the pipeline carries on
+#   pipeline-check-off    the same with the delivery check switched off
 #
 # Usage:
 #   scripts/restart-matrix/states-other.sh [--strict] [--only NAME[,NAME]] [--list] [--keep]
@@ -36,7 +38,7 @@ OT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=states-session.sh
 . "$OT_DIR/states-session.sh" # sc_* helpers: restart with snapshots, common criteria, finish
 
-OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement)
+OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement pipeline-running pipeline-check-off)
 
 ot_usage() {
   sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -E 's/^# ?//'
@@ -679,6 +681,49 @@ state_worker_node_placement() {
   rm_check "retry_counts_unchanged" "$([[ "$(jq -c '[.workers[] | .retry_count]' "$before")" == "$(jq -c '[.workers[] | .retry_count]' "$after")" ]] && echo 0 || echo 1)" "retries $(jq -c '[.workers[] | .retry_count]' "$before") -> $(jq -c '[.workers[] | .retry_count]' "$after")"
   rm_state_end "$SC_BEFORE" "$SC_FINAL" "PRD A and PRD B each ran a pi-prompt worker on a different one-slot node"
 }
+
+ot_pipeline() { rm_api GET /api/pipelines | jq -c --arg d "$RM_PROJECT" '[.[]? | select(.project_dir == $d)][0] // {}'; }
+ot_pipeline_field() { ot_pipeline | jq -r "$1 // empty"; }
+ot_pipeline_is() { [[ "$(ot_pipeline_field .state)" == "$1" ]]; }
+
+ot_pipeline_restart() {
+  local name="$1" check_off="$2" first_before first_after body
+  SC_PRD=""
+  rm_state_begin "$name" "a pipeline's first task is running at the restart; no task starts twice"
+  unset RM_MAX_SESSIONS
+  rm_sandbox_new "$name"
+  ((check_off)) && printf 'delivery:\n  enabled: false\n' >>"$RM_CONFIG"
+  rm_daemon_start
+  echo 25 >"$RM_CTRL/worker_ticks"
+
+  body="$(jq -n --arg dir "$RM_PROJECT" '{spec: "matrix first task -> matrix second task", project_dir: $dir, max_parallel: 1}')"
+  rm_api POST /api/pipelines "$body" >/dev/null
+  if ! rm_wait_until 60 sc_ctrl_at_least worker.starts 1; then
+    sc_abort_state "$name" "the first task never started: $(ot_pipeline)"
+    return
+  fi
+  sleep 3
+  first_before="$(ot_pipeline_field '.tasks[0].session_id')"
+  SC_BEFORE="$RM_SNAP/$name.before.json"
+  rm_snapshot "$name-before" "" "$SC_BEFORE"
+  rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 3
+  first_after="$(ot_pipeline_field '.tasks[0].session_id')"
+  SC_AFTER_RESTART="$RM_SNAP/$name.after-restart.json"
+  rm_snapshot "$name-after-restart" "" "$SC_AFTER_RESTART"
+  rm_wait_until 150 ot_pipeline_is completed || true
+  SC_FINAL="$RM_SNAP/$name.final.json"
+  rm_snapshot "$name-final" "" "$SC_FINAL"
+
+  sc_common_criteria "$SC_BEFORE" "$SC_AFTER_RESTART" "$SC_FINAL"
+  rm_check "pipeline_resumed_on_the_same_session" "$([[ -n "$first_before" && "$first_before" == "$first_after" ]] && echo 0 || echo 1)" "first task session ${first_before:-none} -> ${first_after:-none}"
+  rm_check "pipeline_completed" "$(ot_pipeline_is completed && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+  rm_check "each_task_started_once" "$([[ "$(rm_ctrl_count worker.starts)" == 2 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL" "pipeline across a restart, delivery check $( ((check_off)) && echo off || echo on)"
+}
+
+state_pipeline_running() { ot_pipeline_restart pipeline-running 0; }
+state_pipeline_check_off() { ot_pipeline_restart pipeline-check-off 1; }
 
 # --------------------------------------------------------------------- main ----
 

@@ -2,6 +2,8 @@ package pipeline
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/dmz006/datawatch/internal/session"
 )
@@ -49,6 +51,9 @@ func (a *ManagerAdapter) StartSession(task, projectDir, backend string) (string,
 		RequireUse: session.UseTaskWork, UseRef: chosen}
 	sess, err := a.mgr.Start(context.Background(), task, "", projectDir, opts)
 	if err != nil {
+		if !errors.Is(err, session.ErrDaemonDraining) && a.mgr.Draining() {
+			return "", fmt.Errorf("%w: %w", errLaunchCutOff, err)
+		}
 		return "", err
 	}
 	return sess.FullID, nil
