@@ -704,7 +704,7 @@ state_supervisor_loop_run() {
     return
   fi
 
-  RM_STOP_SIGNAL=KILL RM_KILL_MODE=process rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  RM_STOP_SIGNAL="${OT_LOOP_STOP_SIGNAL:-KILL}" RM_KILL_MODE=process rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
   : >"$RM_CTRL/deploy.release"
   rm_check "daemon_replaced" "$([[ -n "${RM_RESTART_NEW_PID:-}" && "${RM_RESTART_NEW_PID:-}" != "${RM_RESTART_OLD_PID:-}" ]] && echo 0 || echo 1)" "pid ${RM_RESTART_OLD_PID:-?} -> ${RM_RESTART_NEW_PID:-?}"
   rm_check_cond "cut_off_step_reported_paused" "run history says deploy_after_ship is paused" ot_loop_said deploy_after_ship "is paused and not repeated"

@@ -566,6 +566,9 @@ func (s *SupervisorLoopSteps) deployAfterShip(ctx context.Context) (string, erro
 	s.mu.Lock()
 	seen := s.lastDeployed
 	s.mu.Unlock()
+	if seen == "" {
+		seen = s.engine.Journal.Deployed()
+	}
 	if release == "" || release == seen {
 		return "nothing newly shipped", nil
 	}
@@ -575,6 +578,9 @@ func (s *SupervisorLoopSteps) deployAfterShip(ctx context.Context) (string, erro
 	s.mu.Unlock()
 	if errors.Is(err, ErrSupervisorStepNotConfigured) {
 		return stepNotConfigured, nil
+	}
+	if err != nil && s.c.m.stopping.Load() {
+		return "", fmt.Errorf("deploy %s: %w", release, supervisorloop.ErrCutOff)
 	}
 	if err != nil {
 		s.recordDeploy(release, DeployHealthFailed, err.Error())
@@ -594,6 +600,7 @@ func (s *SupervisorLoopSteps) deployAfterShip(ctx context.Context) (string, erro
 	s.mu.Lock()
 	s.lastDeployed = release
 	s.mu.Unlock()
+	s.engine.Journal.SetDeployed(release, s.now())
 	return fmt.Sprintf("deployed %s: %s", release, detail), nil
 }
 

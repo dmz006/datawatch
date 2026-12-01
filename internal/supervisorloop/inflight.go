@@ -53,6 +53,9 @@ type journalState struct {
 	Runs []*savedRun `json:"runs,omitempty"`
 	// Held maps a paused step to what the operator is told.
 	Held map[string]string `json:"held,omitempty"`
+	// Deployed is the release deploy_after_ship last finished deploying.
+	Deployed   string    `json:"deployed,omitempty"`
+	DeployedAt time.Time `json:"deployed_at,omitempty"`
 }
 
 // Journal saves the supervisor-loop work that is under way: started steps,
@@ -375,4 +378,25 @@ func (j *Journal) setOnRelease(f func()) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.onRelease = f
+}
+
+// Deployed returns the release deploy_after_ship last finished deploying.
+func (j *Journal) Deployed() string {
+	if j == nil {
+		return ""
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.st.Deployed
+}
+
+// SetDeployed saves the release a deploy finished and when.
+func (j *Journal) SetDeployed(release string, at time.Time) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.st.Deployed, j.st.DeployedAt = release, at
+	j.logSaveLocked()
 }

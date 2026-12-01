@@ -74,6 +74,10 @@ var ErrEscalated = errors.New("escalated to operator")
 // ErrStepAlreadyDone is returned for a step a resumed wake run already finished.
 var ErrStepAlreadyDone = errors.New("step already finished in this run")
 
+// ErrCutOff is returned by a step the daemon's own stop interrupted: it has no
+// result, so it is left open for the next start to settle.
+var ErrCutOff = errors.New("cut off by the daemon stopping")
+
 // ErrValidatorFailed is returned when retries ran out without escalation.
 var ErrValidatorFailed = errors.New("validator rejected every attempt")
 
@@ -106,7 +110,7 @@ func (e *Engine) Run(ctx context.Context, job Job, input string) (string, error)
 		out, err = e.loop(ctx, job, input, &rec, &attempts)
 	}
 	// A pass step that failed because the daemon is stopping has no result.
-	if pass && err != nil && ctx.Err() != nil {
+	if err != nil && (errors.Is(err, ErrCutOff) || pass && ctx.Err() != nil) {
 		return out, err
 	}
 	rec.Finished = e.Clock.Now()
