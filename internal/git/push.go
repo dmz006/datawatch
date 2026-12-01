@@ -32,7 +32,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dmz006/datawatch/internal/gitguard"
 	"github.com/dmz006/datawatch/internal/proclimit"
 )
 
@@ -145,7 +144,7 @@ var urlCredsRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^/@\s]+:[^/@\s]+
 // interactive credential prompt).
 func gitEnv() []string {
 	env := []string{"GIT_TERMINAL_PROMPT=0"}
-	for _, kv := range gitguard.OwnRepoEnv(os.Environ()) {
+	for _, kv := range os.Environ() {
 		// A push runs the repository's hooks; they never reach the
 		// daemon's own terminal server.
 		if strings.HasPrefix(kv, "TMUX=") || strings.HasPrefix(kv, "TMUX_TMPDIR=") {

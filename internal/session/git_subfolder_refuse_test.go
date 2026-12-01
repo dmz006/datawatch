@@ -227,11 +227,4 @@ func TestOwnTopAndGitFileFoldersKeepTagAndRollback(t *testing.T) {
 		})
 	}
 
-	t.Run("child of a linked worktree", func(t *testing.T) {
-		g := NewProjectGit(filepath.Join(linked, "child"))
-		if err := g.TagCheckpoint("pre", "linked-child", "task"); err != nil {
-			t.Fatalf("tag: %v", err)
-		}
-		subfolderOutput(t, linked, "rev-parse", "--verify", "datawatch-pre-linked-child")
-	})
 }

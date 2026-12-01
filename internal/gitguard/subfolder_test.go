@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -53,7 +54,6 @@ func TestClassifyFolderKinds(t *testing.T) {
 	clone := filepath.Join(root, "clone")
 	kindGit(t, root, "clone", "-q", source, clone)
 	plain := kindMkdir(t, filepath.Join(root, "plain"))
-	decoy := kindRepo(t, filepath.Join(root, "decoy"))
 
 	toChild := filepath.Join(root, "to-child")
 	toTop := filepath.Join(root, "to-top")
@@ -79,12 +79,12 @@ func TestClassifyFolderKinds(t *testing.T) {
 	}{
 		{"own top", parent, Folder{Kind: FolderOwnTop, Dir: parent, Top: parent}},
 		{"nested own repository", nested, Folder{Kind: FolderOwnTop, Dir: nested, Top: nested}},
-		{"linked worktree top", linked, Folder{Kind: FolderOwnTop, Dir: linked, Top: linked, TopGitIsFile: true}},
-		{"submodule root", module, Folder{Kind: FolderOwnTop, Dir: module, Top: module, TopGitIsFile: true}},
+		{"linked worktree top", linked, Folder{Kind: FolderOwnTop, Dir: linked, Top: linked}},
+		{"submodule root", module, Folder{Kind: FolderOwnTop, Dir: module, Top: module}},
 		{"clone top", clone, Folder{Kind: FolderOwnTop, Dir: clone, Top: clone}},
 		{"child", child, Folder{Kind: FolderSubfolder, Dir: child, Top: parent, Prefix: "child"}},
 		{"grandchild", grandchild, Folder{Kind: FolderSubfolder, Dir: grandchild, Top: parent, Prefix: "child/grandchild"}},
-		{"child of a linked worktree", linkedChild, Folder{Kind: FolderSubfolder, Dir: linkedChild, Top: linked, Prefix: "sub", TopGitIsFile: true}},
+		{"child of a linked worktree", linkedChild, Folder{Kind: FolderSubfolder, Dir: linkedChild, Top: linked, Prefix: "sub"}},
 		{"symlink to a child", toChild, Folder{Kind: FolderSubfolder, Dir: child, Top: parent, Prefix: "child"}},
 		{"symlink to a top", toTop, Folder{Kind: FolderOwnTop, Dir: parent, Top: parent}},
 		{"missing folder under a top", filepath.Join(parent, "no", "such"), Folder{Kind: FolderSubfolder, Dir: filepath.Join(parent, "no", "such"), Top: parent, Prefix: "no/such"}},
@@ -92,33 +92,15 @@ func TestClassifyFolderKinds(t *testing.T) {
 		{"no repository", plain, Folder{Kind: FolderNoRepo, Dir: plain}},
 		{"missing folder outside any repository", filepath.Join(plain, "missing"), Folder{Kind: FolderNoRepo, Dir: filepath.Join(plain, "missing")}},
 	}
-	check := func(t *testing.T) {
-		for _, c := range cases {
-			t.Run(c.name, func(t *testing.T) {
-				got, err := ClassifyFolder(context.Background(), c.dir)
-				if err != nil {
-					t.Fatalf("ClassifyFolder(%s): %v", c.dir, err)
-				}
-				if got != c.want {
-					t.Errorf("got  %+v\nwant %+v", got, c.want)
-				}
-			})
-		}
-	}
-	t.Run("plain environment", check)
-	for _, env := range []struct {
-		name string
-		set  map[string]string
-	}{
-		{"ceiling at the parent's parent", map[string]string{"GIT_CEILING_DIRECTORIES": filepath.Dir(root)}},
-		{"ceiling just above the child", map[string]string{"GIT_CEILING_DIRECTORIES": parent}},
-		{"decoy repository", map[string]string{"GIT_DIR": filepath.Join(decoy, ".git"), "GIT_WORK_TREE": decoy, "GIT_COMMON_DIR": filepath.Join(decoy, ".git")}},
-	} {
-		t.Run(env.name, func(t *testing.T) {
-			for k, v := range env.set {
-				t.Setenv(k, v)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := ClassifyFolder(context.Background(), c.dir)
+			if err != nil {
+				t.Fatalf("ClassifyFolder(%s): %v", c.dir, err)
 			}
-			check(t)
+			if got != c.want {
+				t.Errorf("got  %+v\nwant %+v", got, c.want)
+			}
 		})
 	}
 
@@ -148,5 +130,24 @@ func TestClassifyFolderKinds(t *testing.T) {
 				t.Errorf("got %+v, want FolderUnknown with an empty Top", got)
 			}
 		})
+	}
+}
+
+// Git run by a session obeys the daemon's ceiling, so the folder is judged under it too.
+func TestClassifyAsksGitUnderTheInheritedCeiling(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := kindRepo(t, filepath.Join(root, "top"))
+	child := kindMkdir(t, filepath.Join(top, "child"))
+	t.Setenv("GIT_CEILING_DIRECTORIES", top)
+	if got, err := ClassifyFolder(context.Background(), child); err == nil || !strings.Contains(err.Error(), "git top level") {
+		t.Errorf("below the ceiling: %+v, %v; want git's failure", got, err)
+	}
+	if got, err := ClassifyFolder(context.Background(), top); err != nil || got.Kind != FolderOwnTop {
+		t.Errorf("the ceiling folder itself: %+v, %v; want its own top", got, err)
 	}
 }
