@@ -376,9 +376,66 @@ def load_error_texts(directory, data):
     return out
 
 
+def go_for_gosec(real_go, args):
+    """Stands in for "go" under gosec, whose loader splits a file list over 16 KB into incomplete packages.
+    Widening each part to the whole folder works because the loader drops the duplicate answers."""
+    if args[:1] == ["list"] and "--" in args:
+        cut = args.index("--") + 1
+        asked = args[cut:]
+        folders = {os.path.dirname(a) for a in asked}
+        if len(folders) == 1 and all(a.endswith(".go") and os.path.isabs(a) for a in asked):
+            folder = folders.pop()
+            listing = run([real_go, "list", "-e", "-f",
+                           '{{range .GoFiles}}{{println .}}{{end}}{{range .CgoFiles}}{{println .}}{{end}}', "."],
+                          cwd=folder, what="go list").stdout.splitlines()
+            whole = [os.path.join(folder, name) for name in listing if name]
+            if set(asked) <= set(whole):
+                args = args[:cut] + whole
+    os.execv(real_go, [real_go] + args)
+
+
+def gosec_go_dir(work):
+    """A folder holding the "go" that gosec must find first on PATH."""
+    real_go = shutil.which("go")
+    if not real_go:
+        raise CannotRun("go is not installed")
+    folder = os.path.join(work, "gosec-go")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "go")
+    with open(path, "w") as fh:
+        fh.write("#!%s -I\nimport sys\nsys.path.insert(0, %r)\nimport validate_change\n"
+                 "validate_change.go_for_gosec(%r, sys.argv[1:])\n" % (sys.executable, HERE, real_go))
+    os.chmod(path, 0o755)
+    return folder
+
+
+def built_go_files(change, directory, env):
+    """Every non-test file of every package Go builds here (testdata is not built)."""
+    proc = run(["go", "list", "-e", "-f",
+                '{{$d := .Dir}}{{range .GoFiles}}{{$d}}/{{println .}}{{end}}', "./..."],
+               cwd=directory, env=env, what="go list ./...")
+    files = {os.path.realpath(line) for line in proc.stdout.splitlines() if line}
+    if not files:
+        raise CannotRun("go list found no Go files:\n%s" % proc.stderr[-1500:])
+    return files
+
+
+def broken_packages(data):
+    """Load errors that touch code Go builds. Only testdata fixtures may stay unloadable."""
+    broken = []
+    for name, errors in (data.get("Golang errors") or {}).items():
+        for item in errors or []:
+            message = str(item.get("error") or item.get("Err") or item) if isinstance(item, dict) else str(item)
+            paths = [name] if name else re.findall(r"^(\S+?\.go):\d+", message, re.M)
+            if not paths or not all("/testdata/" in "/" + p for p in paths):
+                broken.append(" ".join(("%s: %s" % (name, message)).split()))
+    return broken
+
+
 def check_gosec(change, notes):
     binary = tool(change, "gosec", "github.com/securego/gosec/v2/cmd/gosec", "latest", notes)
     loads = {}  # snapshot folder -> load error texts gosec printed for it
+    go_dir = gosec_go_dir(change.work)
 
     def scan(directory):
         excluded = [line.strip() for line in file_lines(os.path.join(directory, ".gosec-exclude")) or []
@@ -386,20 +443,32 @@ def check_gosec(change, notes):
         report = os.path.join(change.work, "gosec.json")
         if os.path.exists(report):
             os.remove(report)
-        proc = run([binary, "-exclude=" + ",".join(excluded), "-exclude-dir=.claude",
-                    "-severity=high", "-confidence=medium", "-fmt=json", "-quiet",
+        env = change.env(GOTOOLCHAIN=change.go_version(directory))
+        built = built_go_files(change, directory, env)
+        env["PATH"] = go_dir + os.pathsep + env.get("PATH", os.defpath)
+        # No -quiet: with it gosec can load nothing, write no report and exit 0.
+        # gosec reads -exclude-dir as a pattern: unescaped, ".claude" also drops internal/llm/claudecode.
+        proc = run([binary, "-exclude=" + ",".join(excluded), r"-exclude-dir=\.claude",
+                    "-severity=high", "-confidence=medium", "-fmt=json",
                     "-concurrency=%d" % change.threads, "-out=" + report, "./..."],
-                   cwd=directory, env=change.env(GOTOOLCHAIN=change.go_version(directory)),
-                   ok=(0, 1), what="gosec")
-        # With -quiet gosec writes no report when it has nothing to say.
+                   cwd=directory, env=env, ok=(0, 1), what="gosec")
         if not os.path.exists(report):
-            if proc.returncode == 0:
-                return []
             raise CannotRun("gosec wrote no report:\n%s" % (proc.stdout + proc.stderr)[-1500:])
         with open(report) as fh:
             data = json.load(fh)
         if not (data.get("Stats") or {}).get("files"):
             raise CannotRun("gosec scanned no files: %s" % json.dumps(data.get("Golang errors"))[:1500])
+        broken = broken_packages(data)
+        if broken:
+            raise CannotRun("gosec could not load %d part(s) of %s, so they were not scanned:\n%s"
+                            % (len(broken), os.path.basename(directory), "\n".join(broken[:10])[:3000]))
+        # A package can be dropped without any error, so each file must also appear as checked.
+        checked = {os.path.realpath(p) for p in re.findall(r"Checking file: (.+\.go)\s*$", proc.stderr, re.M)}
+        missed = sorted(built - checked)
+        if missed:
+            raise CannotRun("gosec did not check %d of the %d Go files in %s, e.g.:\n%s"
+                            % (len(missed), len(built), os.path.basename(directory), "\n".join(missed[:10])))
+        notes.append("gosec checked all %d built Go files in %s" % (len(built), os.path.basename(directory)))
         loads[directory] = load_error_texts(directory, data)
         prefix = os.path.realpath(directory) + os.sep
         return [finding(os.path.realpath(i["file"]).replace(prefix, "", 1), str(i["line"]).split("-")[0],
