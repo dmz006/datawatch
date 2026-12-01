@@ -38,18 +38,18 @@ func RulesBaselines(store RulesStartStore, sessions []RulesSessionVersion, now t
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNoRulesStartMark, err)
 	}
-	if !enabled {
-		return rulesStartBaselines(store, sessions, now)
-	}
-
 	mark, found, err := store.Load()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNoRulesStartMark, err)
 	}
-	if !found {
+	switch {
+	case found && enabled:
+		return rulesLaterBaselines(store, mark, sessions)
+	case !found && !enabled:
+		return rulesStartBaselines(store, sessions, now)
+	default:
 		return nil, ErrNoRulesStartMark
 	}
-	return rulesLaterBaselines(store, mark, sessions)
 }
 
 func rulesStartBaselines(store RulesStartStore, sessions []RulesSessionVersion, now time.Time) (map[string]string, error) {

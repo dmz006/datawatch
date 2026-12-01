@@ -368,4 +368,89 @@ func TestRulesStartLineTurnsNothingOlderIntoARequest(t *testing.T) {
 			t.Fatalf("Save calls = %d, want 0", len(fake.saves))
 		}
 	})
+
+	t.Run("first pass with no sessions still saves the mark", func(t *testing.T) {
+		fake := &rulesStartFake{}
+		result, err := RulesBaselines(fake, nil, now)
+		if err != nil || result == nil || len(result) != 0 {
+			t.Fatalf("got %v %v, want an empty map and nil", result, err)
+		}
+		if len(fake.saves) != 1 {
+			t.Fatalf("Save calls = %d, want 1", len(fake.saves))
+		}
+	})
+
+	t.Run("a found mark with EnabledBefore false refuses without saving", func(t *testing.T) {
+		fake := &rulesStartFake{enabled: false, found: true, mark: rulesStartMark(markAt)}
+		sessions := []RulesSessionVersion{{SessionID: "a", Current: "v2"}}
+		result, err := RulesBaselines(fake, sessions, now)
+		if !errors.Is(err, ErrNoRulesStartMark) {
+			t.Fatalf("err = %v, want errors.Is ErrNoRulesStartMark", err)
+		}
+		if result != nil {
+			t.Fatal("result is not nil, want nil")
+		}
+		if len(fake.saves) != 0 {
+			t.Fatalf("Save calls = %d, want 0", len(fake.saves))
+		}
+	})
+
+	t.Run("load error with EnabledBefore false refuses without saving", func(t *testing.T) {
+		fake := &rulesStartFake{enabled: false, loadErr: errors.New("the mark file is damaged")}
+		sessions := []RulesSessionVersion{{SessionID: "a", Current: "v2"}}
+		result, err := RulesBaselines(fake, sessions, now)
+		if !errors.Is(err, ErrNoRulesStartMark) {
+			t.Fatalf("err = %v, want errors.Is ErrNoRulesStartMark", err)
+		}
+		if result != nil {
+			t.Fatal("result is not nil, want nil")
+		}
+		if len(fake.saves) != 0 {
+			t.Fatalf("Save calls = %d, want 0", len(fake.saves))
+		}
+	})
+
+	t.Run("late capture keeps the given it had at the mark", func(t *testing.T) {
+		fake := &rulesStartFake{enabled: true, found: true, mark: rulesStartMark(markAt)}
+		sessions := []RulesSessionVersion{{SessionID: "late", Current: "v5", Given: "gl"}}
+		result, err := RulesBaselines(fake, sessions, now)
+		if err != nil || result == nil {
+			t.Fatalf("got %v %v, want a map and nil", result, err)
+		}
+		if got := result["late"]; got != "v5" {
+			t.Fatalf("baseline[late] = %q, want v5", got)
+		}
+		if len(fake.saves) != 1 {
+			t.Fatalf("Save calls = %d, want 1", len(fake.saves))
+		}
+		saved := fake.saves[0]
+		if got := saved.GivenAtMark["late"]; got != "gl" {
+			t.Fatalf("saved.GivenAtMark[late] = %q, want gl", got)
+		}
+		if got := saved.GivenAtMark["a"]; got != "g1" {
+			t.Fatalf("saved.GivenAtMark[a] = %q, want g1", got)
+		}
+		if _, ok := fake.mark.GivenAtMark["late"]; ok {
+			t.Fatal("the loaded GivenAtMark was changed, want only a copy changed")
+		}
+	})
+
+	t.Run("nil loaded maps take a late capture without panicking", func(t *testing.T) {
+		fake := &rulesStartFake{enabled: true, found: true, mark: RulesStartMark{At: markAt}}
+		sessions := []RulesSessionVersion{{SessionID: "late", Current: "v5", Given: "gl"}}
+		result, err := RulesBaselines(fake, sessions, now)
+		if err != nil || result == nil {
+			t.Fatalf("got %v %v, want a map and nil", result, err)
+		}
+		if got := result["late"]; got != "v5" {
+			t.Fatalf("baseline[late] = %q, want v5", got)
+		}
+		if len(fake.saves) != 1 {
+			t.Fatalf("Save calls = %d, want 1", len(fake.saves))
+		}
+		saved := fake.saves[0]
+		if saved.Versions["late"] != "v5" || saved.GivenAtMark["late"] != "gl" {
+			t.Fatalf("saved = %+v, want late at v5 with given gl", saved)
+		}
+	})
 }
