@@ -19,6 +19,7 @@ const (
 	StateCompleted State = "completed"
 	StateFailed    State = "failed"
 	StateCancelled State = "cancelled"
+	StatePaused    State = "paused"
 )
 
 // Task is a single unit of work in a pipeline.
@@ -53,6 +54,8 @@ type Pipeline struct {
 	Error       string    `json:"error,omitempty"`
 
 	mu sync.Mutex
+	// baseline is the quality-gate run taken before the first task.
+	baseline *TestResult
 }
 
 // NewPipeline creates a pipeline from a list of task definitions.
@@ -216,10 +219,14 @@ func (p *Pipeline) Summary() string {
 	for _, t := range p.Tasks {
 		counts[t.State]++
 	}
-	return fmt.Sprintf("[%s] %s: %d tasks (%d done, %d running, %d pending, %d failed)",
+	out := fmt.Sprintf("[%s] %s: %d tasks (%d done, %d running, %d pending, %d failed)",
 		p.ID, p.Name, len(p.Tasks),
 		counts[StateCompleted], counts[StateRunning],
 		counts[StatePending], counts[StateFailed])
+	if p.State == StatePaused {
+		out += " — paused: " + p.Error
+	}
+	return out
 }
 
 // DetectCycles checks for circular dependencies using DFS with

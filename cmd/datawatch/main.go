@@ -2196,7 +2196,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		runStopGateDrain()
 		if cfg.Session.KillSessionsOnExit {
 			fmt.Println("Killing active sessions...")
-			if err := mgr.EndAllSessions(session.EndReason{Caller: endCallerShutdown, Reason: shutdownEndReason(sig)}); err != nil {
+			if err := mgr.EndAllSessions(session.EndReason{Caller: endCallerShutdown, Reason: shutdownEndReason(sig), Restart: true}); err != nil {
 				fmt.Printf("[warn] kill sessions on exit: %v\n", err)
 			}
 		}
@@ -3294,17 +3294,20 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			r.SetKnowledgeGraph(kgAdapter)
 		}
 		// Pipeline executor (F15)
-		pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, cfg.Session.LLMBackend)
-		pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, cfg.Session.LLMBackend)
-		pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
-		// BL28 — wire quality-gate config into executor.
-		pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
-			Enabled:           cfg.Pipeline.QualityGates.Enabled,
-			TestCommand:       cfg.Pipeline.QualityGates.TestCommand,
-			Timeout:           cfg.Pipeline.QualityGates.Timeout,
-			BlockOnRegression: cfg.Pipeline.QualityGates.BlockOnRegression,
-		})
-		pipeAdapter = pipelinePkg.NewRouterAdapter(pipeExec)
+		// One for the daemon, so every pipeline is saved and resumed.
+		if pipeAdapter == nil {
+			pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, cfg.Session.LLMBackend)
+			pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, cfg.Session.LLMBackend)
+			pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
+			// BL28 — wire quality-gate config into executor.
+			pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
+				Enabled:           cfg.Pipeline.QualityGates.Enabled,
+				TestCommand:       cfg.Pipeline.QualityGates.TestCommand,
+				Timeout:           cfg.Pipeline.QualityGates.Timeout,
+				BlockOnRegression: cfg.Pipeline.QualityGates.BlockOnRegression,
+			})
+			pipeAdapter = pipelinePkg.NewRouterAdapter(pipeExec)
+		}
 		r.SetPipelineExecutor(pipeAdapter)
 		r.SetScheduleStore(schedStore)
 		r.SetExitHookStore(exitHookStore)
