@@ -109,4 +109,18 @@ func TestRulesCheckTurnsRedAndGreenForEachPlantedFault(t *testing.T) {
 			t.Fatalf("got %#v, want %#v", rulesCheckGot, rulesCheckExpected)
 		}
 	})
+
+	t.Run("a never-given session whose request names current is still missing its version", func(t *testing.T) {
+		got := RulesVersionCandidates([]RulesFact{{SessionID: "s7", Since: since, Given: "", Current: "v2", Requested: "v2"}})
+		if want := []Candidate{rulesCheckWant("s7", RulesVersionMissing)}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %#v, want %#v", got, want)
+		}
+	})
+
+	t.Run("the invariant is I14", func(t *testing.T) {
+		got := RulesVersionCandidates([]RulesFact{{SessionID: "s8", Since: since, Given: "", Current: "v2"}})
+		if len(got) != 1 || got[0].Invariant != "I14" {
+			t.Fatalf("got %#v, want one candidate with invariant I14", got)
+		}
+	})
 }
