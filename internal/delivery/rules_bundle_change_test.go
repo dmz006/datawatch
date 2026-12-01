@@ -251,4 +251,46 @@ func TestRulesChangeNumberRisesAndABAGivesTwoRequests(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("another session's later view does not hide a needed request", func(t *testing.T) {
+		views := []RequestView{
+			rulesChangeView(StateWaiting, t0, rulesChangeIn("s1", "va", 1)),
+			rulesChangeView(StateWaiting, t0.Add(2*time.Hour), rulesChangeIn("s2", "va", 1)),
+		}
+		in, needed, err := NextRulesRequest("s1", "vb", t0.Add(time.Hour), "va", text, views)
+		if err != nil || !needed {
+			t.Fatalf("got %v %v %v, want a request", in, needed, err)
+		}
+		rulesChangeExpectInput(t, in, "s1", "rules:session@session:s1:2", "va:2", text)
+	})
+
+	t.Run("a later view of another role does not hide a needed request", func(t *testing.T) {
+		other := rulesChangeView(StateWaiting, t0.Add(2*time.Hour), rulesChangeIn("s1", "va", 1))
+		other.Role = Role("other")
+		views := []RequestView{rulesChangeView(StateWaiting, t0, rulesChangeIn("s1", "va", 1)), other}
+		in, needed, err := NextRulesRequest("s1", "vb", t0.Add(time.Hour), "va", text, views)
+		if err != nil || !needed {
+			t.Fatalf("got %v %v %v, want a request", in, needed, err)
+		}
+		rulesChangeExpectInput(t, in, "s1", "rules:session@session:s1:2", "va:2", text)
+	})
+
+	t.Run("a later view of an older change does not hide a needed request", func(t *testing.T) {
+		views := []RequestView{
+			rulesChangeView(StateWaiting, t0, rulesChangeIn("s1", "va", 2)),
+			rulesChangeView(StateWaiting, t0.Add(2*time.Hour), rulesChangeIn("s1", "vb", 1)),
+		}
+		in, needed, err := NextRulesRequest("s1", "vb", t0.Add(time.Hour), "va", text, views)
+		if err != nil || !needed {
+			t.Fatalf("got %v %v %v, want a request", in, needed, err)
+		}
+		rulesChangeExpectInput(t, in, "s1", "rules:session@session:s1:3", "va:3", text)
+	})
+
+	t.Run("a baseline given at the same time as the newest view loses to it", func(t *testing.T) {
+		views := []RequestView{rulesChangeView(StateWaiting, t0, rulesChangeIn("s1", "va", 1))}
+		if in, needed, err := NextRulesRequest("s1", "vb", t0, "va", text, views); err != nil || needed {
+			t.Fatalf("got %v %v %v, want nothing needed", in, needed, err)
+		}
+	})
 }
