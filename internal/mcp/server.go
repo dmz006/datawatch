@@ -3627,7 +3627,7 @@ func (s *Server) handleScheduleList(_ context.Context, _ mcpsdk.CallToolRequest)
 	if s.schedStore == nil {
 		return toolErrorf("schedule_list", "Schedule store not available."), nil
 	}
-	pending := s.schedStore.List("pending", "failed")
+	pending := s.manager.ShownSchedules(s.schedStore.List("pending", "failed"))
 	if len(pending) == 0 {
 		return mcpsdk.NewToolResultText("No pending scheduled commands."), nil
 	}

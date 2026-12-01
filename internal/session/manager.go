@@ -780,6 +780,9 @@ type Manager struct {
 	monitors map[string]context.CancelFunc // fullID -> cancel func for monitor goroutine
 	trackers map[string]*Tracker           // fullID -> Tracker
 
+	// oneTime is the shells started to run one command (one_time_shell.go).
+	oneTime oneTimeShells
+
 	// launching holds the cancel func of every Start that has registered its
 	// launch (launch_registry.go), keyed by session full ID. launchSessions
 	// holds the same launches' sessions so DrainLaunches can roll them back.
@@ -3088,6 +3091,13 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		}
 	}
 
+	// Before the session folder is written, so a record rebuilt from it
+	// after a kill still knows a one-time shell; and before it can be sent
+	// anything.
+	if opt == nil || !opt.Subprocess {
+		m.armOneTimeShell(sess, backendObj, resumeID)
+	}
+
 	// Create the session tracker (git-tracked folder)
 	tracker, err := NewTracker(m.dataDir, sess)
 	if err != nil {
@@ -3187,6 +3197,9 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	}
 	if backendName == "ollama" {
 		sess.OutputMode = "chat" // Ollama sessions are chat only, whatever the request says
+	}
+	if sess.OutputMode == "chat" {
+		m.disarmOneTimeShell(sess) // nothing is typed into a chat session
 	}
 	if opt != nil && opt.InputMode != "" {
 		sess.InputMode = opt.InputMode
@@ -3505,6 +3518,12 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		m.abortLaunch(sess, tmuxSession, "spawn aborted: session save failed")
 		return nil, fmt.Errorf("save session: %w", err)
 	}
+	if sess.OneTimeShell != nil {
+		// Not left to the late write: a kill must not lose the marker.
+		if err := m.store.FlushIfDirty(); err != nil {
+			fmt.Printf("[one-time-shell] %s: write the session record: %v\n", fullID, err)
+		}
+	}
 
 	// Start monitoring the session output
 	monCtx, cancel := context.WithCancel(launchCtx)
@@ -3539,6 +3558,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	}
 
 	m.armTaskDeliveryAfterStart(monCtx, sess, backendObj, resumeID)
+	m.goBG(func() { m.deliverOneTimeShell(monCtx, fullID) })
 	m.notifySessionStart(sess)
 	m.runPlacementStartHook(sess)
 
@@ -3823,6 +3843,14 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 								return
 							}
 						}
+					}
+					// A one-time shell ends on its own verdict only: the
+					// command can print any other line.
+					if m.isOneTimeShell(fullID) {
+						if m.readOneTimeVerdict(fullID, strings.Join(capLines, "\n")) {
+							return
+						}
+						continue
 					}
 					// A one-shot shell script that exited with an error.
 					if failsOnShellFailureLine(current) && showsShellScriptFailure(capLines) &&
@@ -4846,6 +4874,7 @@ func (m *Manager) SendRawKeys(fullID, data string) error {
 			return fmt.Errorf("session %s not found", fullID)
 		}
 	}
+	m.NoteOutsideInput(sess.FullID, "keys were typed into it from the web terminal or an app")
 	if err := m.refuseRawKeys(sess, data); err != nil {
 		return err
 	}
@@ -4932,6 +4961,7 @@ func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarde
 	// sess is shared with the monitor goroutines, so read it through a
 	// snapshot and write it through store.Mutate below.
 	snap := m.store.Snapshot(sess)
+	m.NoteOutsideInput(fullID, fmt.Sprintf("something else was sent to it first (source %q)", source))
 	what := input
 	if record != "" {
 		what = record
@@ -5258,6 +5288,7 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 
 	// Kill any leftover tmux session
 	m.killPane(sess.FullID, sess.TmuxSession, "restart: clearing leftover pane before relaunch")
+	oneTimeHold := m.resetOneTimeShell(sess.FullID)
 
 	// Resolve backend
 	backendName := sess.BackendFamily
@@ -5522,6 +5553,9 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	// error return above leaves the hook uncalled. RestartSession delegates
 	// here, so it is covered too.
 	m.runPlacementStartHook(sess)
+	if oneTimeHold != "" {
+		m.holdOneTimeShell(sess.FullID, oneTimeHold)
+	}
 
 	return sess, nil
 }
@@ -6963,7 +6997,7 @@ func (m *Manager) ReconnectBackends(reconnectFn func(sess *Session, bs *BackendS
 		}
 		// Verify tmux session still exists
 		if !m.tmux.SessionExists(sess.TmuxSession) {
-			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
+			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
 				continue
 			}
 			m.debugf("reconnect: tmux session %s gone, marking complete", sess.TmuxSession)
@@ -7301,6 +7335,10 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 		if sess.Hostname != m.hostname {
 			continue
 		}
+		// A command that finished while the daemon was down.
+		if m.settleOneTimeShell(sess.FullID) {
+			continue
+		}
 		recovering := false
 		if sess.State != StateRunning && sess.State != StateWaitingInput && sess.State != StateRateLimited {
 			// v9.0.7: self-heal a session stranded StateFailed by a bad
@@ -7322,7 +7360,8 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			// with a tmux-liveness false negative. Resurrecting those
 			// because a pane happens to still exist would override real
 			// intent instead of undoing a boot-time glitch.
-			if sess.State == StateFailed && sess.LaunchFailure == "" && !claudeExitStands(sess) &&
+			_, ownFailure := m.recordedOneTimeVerdict(sess.FullID)
+			if sess.State == StateFailed && sess.LaunchFailure == "" && !claudeExitStands(sess) && !ownFailure &&
 				sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
 				recovering = true
 			} else {
@@ -7378,7 +7417,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				goto resumeSession // tmux recovered
 			}
-			if m.endIfLaunchFailed(sess.FullID) {
+			if m.endIfLaunchFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
 				continue
 			}
 			// Mark as failed — tmux session is confirmed gone
@@ -8027,6 +8066,7 @@ func (m *Manager) StartScheduleTimer(ctx context.Context) {
 	m.holdDaemonLock(ctx)
 	m.settleInterruptedFires(time.Now())
 	m.ensureResumesAtStart()
+	m.holdUntypedOneTimeShells()
 	go func() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
@@ -8184,7 +8224,7 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				continue // transient
 			}
-			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
+			if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
 				continue
 			}
 			m.debugf("reconcile: session %s marked running but tmux gone — marking complete", sess.FullID)
@@ -8267,6 +8307,11 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 				m.mu.Unlock()
 				m.goBG(func() { m.monitorOutput(monCtx, sess, projGit) })
 			}
+		}
+
+		// A one-time shell's verdict that no watcher read.
+		if isActive && tmuxAlive && m.settleOneTimeShell(sess.FullID) {
+			continue
 		}
 
 		// A claude failure line no watcher read (the daemon was down or had just
@@ -8910,7 +8955,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 			if !m.tmux.SessionExists(sess.TmuxSession) {
 				time.Sleep(500 * time.Millisecond)
 				if !m.tmux.SessionExists(sess.TmuxSession) {
-					if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
+					if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) || m.endOneTimeShellIfGone(sess.FullID) {
 						return
 					}
 					release, claimed := m.claimCompletion(sess.FullID)
@@ -9031,6 +9076,10 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 
 	// New output arrived — reset prompt debounce timer (the LLM is still producing output)
 	m.resetPromptDebounce(sess.FullID)
+
+	if strings.Contains(line, " [run ") && m.readOneTimeVerdict(sess.FullID, rawTrimmed) {
+		return
+	}
 
 	// Claude Code's self-update footer is recognised before rate-limit or
 	// prompt classification so it is only ever treated as benign activity.
@@ -9367,7 +9416,8 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	// `line` is already StripANSI'd at function entry (line 3731).
 	completionLine := strings.TrimSpace(line)
 	for _, pat := range m.effectiveCompletionPatterns() {
-		if matchesCompletionPattern(completionLine, pat) && !isCompletionPlaceholder(completionLine) {
+		// A one-time shell ends on its own verdict only (read above).
+		if matchesCompletionPattern(completionLine, pat) && !isCompletionPlaceholder(completionLine) && !m.isOneTimeShell(sess.FullID) {
 			// Same post-restart grace window as the structured-channel path above.
 			m.mu.Lock()
 			restartTime, wasRestarted := m.restartedAt[sess.FullID]

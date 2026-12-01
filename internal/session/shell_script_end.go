@@ -35,7 +35,7 @@ func showsShellScriptFailure(lines []string) bool {
 // failsOnShellFailureLine reports whether sess is the kind a failure line ends.
 // It reads only what is fixed at launch; failShellScript checks the state.
 func failsOnShellFailureLine(sess *Session) bool {
-	return sess.BackendFamily == "shell" && sess.OneShot
+	return sess.BackendFamily == "shell" && sess.OneShot && sess.OneTimeShell == nil
 }
 
 func isLive(state State) bool {

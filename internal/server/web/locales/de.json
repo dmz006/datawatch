@@ -2270,6 +2270,7 @@
   "settings_schedule_rearm_backoff_max": "Längste Wiederholungspause (Sek.)",
   "settings_schedule_one_time_max_wait": "Wartegrenze für einmalige Zeitpläne (Stunden)",
   "settings_schedule_one_time_max_wait_help": "Wie lange ein einmaliger Zeitplan, der wegen fehlender Kapazität abgelehnt wird, weiter wartet, bevor er mit Begründung und Benachrichtigung fehlschlägt. Standard 12. Wiederkehrende Zeitpläne warten ohne Grenze.",
+  "schedule_started_session": "Sitzung %1$s gestartet. Ergebnis der Sitzung: %2$s",
   "schedule_row_next": "Nächster Lauf: %1$s",
   "schedule_row_no_next": "Kein nächster Lauf",
   "schedule_row_last": "Zuletzt: %1$s",

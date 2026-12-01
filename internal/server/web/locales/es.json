@@ -2270,6 +2270,7 @@
   "settings_schedule_rearm_backoff_max": "Pausa de reintento máxima (s)",
   "settings_schedule_one_time_max_wait": "Límite de espera de las programaciones únicas (horas)",
   "settings_schedule_one_time_max_wait_help": "Cuánto tiempo sigue esperando una programación única rechazada por falta de capacidad antes de fallar con el motivo y un aviso. Por defecto 12. Las programaciones recurrentes esperan sin límite.",
+  "schedule_started_session": "Sesión %1$s iniciada. Resultado de la sesión: %2$s",
   "schedule_row_next": "Siguiente: %1$s",
   "schedule_row_no_next": "Sin siguiente ejecución",
   "schedule_row_last": "Última: %1$s",

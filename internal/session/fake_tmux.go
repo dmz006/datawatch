@@ -10,6 +10,7 @@ package session
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -84,6 +85,12 @@ type FakeTmux struct {
 	// ListSessionsErr, when set, is returned by ListSessions in place of the
 	// session list, so a test can make the terminal listing fail.
 	ListSessionsErr error
+
+	// Shell is what ProbeShell answers for a session. Text typed with
+	// SendKeysLiteral is added to its last line, as the terminal shows it.
+	Shell map[string]*ShellProbe
+	// onLiteral, when set, runs as text is typed with SendKeysLiteral.
+	onLiteral func()
 
 	// Socket is what SocketPath reports. Empty means the one socket every
 	// FakeTmux shares, so a "restarted" fake reaches the same server.
@@ -233,7 +240,46 @@ func (f *FakeTmux) SendEnter(session string) error {
 }
 
 func (f *FakeTmux) SendKeysLiteral(session, data string) error {
-	return f.record("send-keys-literal", session, data)
+	if err := f.record("send-keys-literal", session, data); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	hook := f.onLiteral
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p := f.Shell[session]; p != nil && !f.NoEcho {
+		text := strings.TrimRight(p.Text, "\n")
+		p.Text = text + data + "\n"
+	}
+	return nil
+}
+
+// SetShell sets what ProbeShell answers for session.
+func (f *FakeTmux) SetShell(session string, p ShellProbe) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Shell == nil {
+		f.Shell = map[string]*ShellProbe{}
+	}
+	f.Shell[session] = &p
+}
+
+// ProbeShell answers with what SetShell seeded.
+func (f *FakeTmux) ProbeShell(session string) (ShellProbe, error) {
+	if err := f.record("probe-shell", session); err != nil {
+		return ShellProbe{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p := f.Shell[session]
+	if p == nil {
+		return ShellProbe{}, fmt.Errorf("fake tmux: no shell seeded for %s", session)
+	}
+	return *p, nil
 }
 
 func (f *FakeTmux) ResizePane(session string, cols, rows int) error {

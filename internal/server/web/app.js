@@ -58432,6 +58432,22 @@ function removeDetPattern(key, index) {
     .catch(err => showToast('Failed: ' + err.message, 'error'));
 }
 
+// _scheduleStartedLine names the session a start schedule started, with that
+// session's own result. The schedule's state is only "started": it says
+// nothing about the command. A noted result (the command never ran, or
+// reported nothing) is never shown as a success.
+function _scheduleStartedLine(sc) {
+  const id = sc.started_session_id;
+  if (!id) return '';
+  const result = String(sc.started_session_state || '');
+  const note = String(sc.started_session_note || '');
+  const color = result === 'failed' ? 'var(--error)' : result === 'complete' && !note ? 'var(--success)' : 'var(--text2)';
+  const link = `<a href="#" onclick="navigate('session-detail','${escJsAttr(id)}');return false;">${escHtml(id)}</a>`;
+  const shown = `<span style="color:${color};">${escHtml(result)}${note ? ' (' + escHtml(note) + ')' : ''}</span>`;
+  const parts = escHtml(t('schedule_started_session', ['\u0001', '\u0002']));
+  return `<div class="obs-sched-started" style="font-size:10px;color:var(--text2);white-space:normal;">${parts.replace('\u0001', () => link).replace('\u0002', () => shown)}</div>`;
+}
+
 // _scheduleRearmSummary is the one-line account under a schedule row: next
 // fire, last result with its reason, and the re-arm state. Empty when the
 // schedule has never fired or been refused.
@@ -58485,6 +58501,7 @@ function loadSchedulesList() {
         ? 'NEW: ' + escHtml(sc.deferred_session.name || sc.command)
         : sessionRef + schedRef + ': ' + escHtml(sc.command) + cronBadge;
       const rearm = _scheduleRearmSummary(sc);
+      const started = _scheduleStartedLine(sc);
       const actions = [];
       if (sc.state === 'pending') {
         actions.push(`<button class="btn-icon obs-tap" style="font-size:10px;" onclick="editSchedulePrompt('${escJsAttr(sc.id)}','${escJsAttr(sc.command)}','${escJsAttr(sc.run_at||'')}')" title="Edit">&#9998;</button>`);
@@ -58492,7 +58509,7 @@ function loadSchedulesList() {
       actions.push(`<button class="btn-icon obs-tap" style="font-size:10px;color:var(--error);" onclick="deleteScheduleEntry('${escJsAttr(sc.id)}')" title="Delete">&#128465;</button>`);
       return `<div class="settings-row obs-sched-row" style="justify-content:space-between;font-size:12px;">
         ${hasMultiple ? `<input type="checkbox" class="sched-checkbox" data-id="${sc.id}" style="margin-right:6px;">` : ''}
-        <div style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(sc.command)}">${label}${rearm ? `<div class="obs-sched-rearm" style="font-size:10px;color:${sc.rearm_state === 'gave_up' ? 'var(--error)' : 'var(--text2)'};overflow:hidden;text-overflow:ellipsis;" title="${escHtml(rearm)}">${escHtml(rearm)}</div>` : ''}</div>
+        <div style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(sc.command)}">${label}${rearm ? `<div class="obs-sched-rearm" style="font-size:10px;color:${sc.rearm_state === 'gave_up' ? 'var(--error)' : 'var(--text2)'};overflow:hidden;text-overflow:ellipsis;" title="${escHtml(rearm)}">${escHtml(rearm)}</div>` : ''}${started}</div>
         <div class="obs-sched-meta" style="display:flex;align-items:center;gap:6px;">
           <span style="font-size:10px;color:var(--text2);">${when}</span>
           <span style="font-size:10px;${stateClass};font-weight:600;text-transform:uppercase;">${escHtml(sc.state)}</span>
