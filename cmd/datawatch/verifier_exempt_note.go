@@ -3,39 +3,31 @@ package main
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 )
 
-// exemptNoChange decides a task that changed nothing and has a stated reason
-// for having no script. With pass the verdict stands. A non-empty checkerNote
-// means the AI checker judges the task instead, and is told why. With neither,
-// the task is not exempt.
+// exemptNoChange handles a task that changed nothing and has a stated reason
+// for having no script. The AI checker judges it, on the first worker too:
+// pass is never true. A non-empty checkerNote is what the checker is told; with
+// none the task is not of this kind and the no-output failure stands.
 func exemptNoChange(task *autonomouspkg.Task) (verdict autonomouspkg.VerificationResult, pass bool, checkerNote string) {
-	verdict, pass = verdictForExemptNoChange(task.VerificationScriptReason, task.VerificationScript)
-	if !pass || !task.HadEarlierWorker() {
-		return verdict, pass, ""
+	if _, handled := verdictForExemptNoChange(task.VerificationScriptReason, task.VerificationScript); !handled {
+		return verdict, false, ""
 	}
-	return autonomouspkg.VerificationResult{}, false, fmt.Sprintf("NOTE: the latest attempt changed no file, so there may be no diff. The task has no verification script (stated reason: %q) and an earlier worker was started for it, so its work may already be in the project without showing as a change. Judge whether the spec is met by reading the project, not by the diff. Reply ok=false if you cannot confirm it.", strings.TrimSpace(task.VerificationScriptReason))
+	why := "this is the first worker started for it"
+	if task.HadEarlierWorker() {
+		why = "an earlier worker was started for it, so its work may already be in the project without showing as a change"
+	}
+	return verdict, false, fmt.Sprintf("NOTE: the latest attempt changed no file, so there may be no diff. The task has no verification script (stated reason: %q) and %s. Judge whether the spec is met by reading the project, not by the diff. Reply ok=false if you cannot confirm it.", strings.TrimSpace(task.VerificationScriptReason), why)
 }
 
-// verdictForExemptNoChange handles a task that changed nothing by design: a
-// note-style task carries a VerificationScriptReason (the B124 exemption) and
-// has no VerificationScript. The caller only reaches it when the diff is empty
-// and no files were added, so an empty diff is the expected outcome, not a
-// failure. handled is true, with an OK verdict whose summary quotes the reason,
-// only when reason is non-blank and script is blank. Otherwise handled is false
-// and the caller falls through to its existing no-output failure.
+// verdictForExemptNoChange reports whether a task is note-style: it carries a
+// VerificationScriptReason (the B124 exemption from having a script) and no
+// VerificationScript. The caller only reaches it when the diff is empty and no
+// files were added. The verdict is always empty and not OK: the exemption is
+// from the script, not from being checked.
 func verdictForExemptNoChange(reason, script string) (autonomouspkg.VerificationResult, bool) {
-	reason = strings.TrimSpace(reason)
-	if reason == "" || strings.TrimSpace(script) != "" {
-		return autonomouspkg.VerificationResult{}, false
-	}
-	return autonomouspkg.VerificationResult{
-		OK:         true,
-		Severity:   "low",
-		Summary:    fmt.Sprintf(autonomouspkg.ExemptNoChangeSummaryPrefix+" (no verification script; reason: %q)", reason),
-		VerifiedAt: time.Now(),
-	}, true
+	handled := strings.TrimSpace(reason) != "" && strings.TrimSpace(script) == ""
+	return autonomouspkg.VerificationResult{}, handled
 }

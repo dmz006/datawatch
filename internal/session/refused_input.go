@@ -16,6 +16,10 @@ import (
 // Every other error means "cannot tell": a caller must not type the same line
 // again.
 func RefusedBeforeTyping(err error) bool {
+	// A held message never had a key pressed for it.
+	if errors.Is(err, ErrInputBoxNotFree) {
+		return true
+	}
 	return errors.Is(err, ErrPromptOnScreen) && strings.HasPrefix(err.Error(), ErrPromptOnScreen.Error())
 }
 

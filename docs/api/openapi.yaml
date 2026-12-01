@@ -11234,8 +11234,8 @@ paths:
         - name: state
           in: query
           required: false
-          description: Filter by lifecycle state
-          schema: {type: string, enum: [pending, fired, cancelled, failed]}
+          description: Filter by the state shown. A start schedule that has fired for the last time is listed by `started`, not `done`.
+          schema: {type: string, enum: [pending, done, started, cancelled, failed]}
       responses:
         "200":
           description: Array of scheduled command entries
@@ -16813,8 +16813,17 @@ components:
           description: "BL353: Human-readable label for lookup/cancel by name"
         state:
           type: string
-          description: Lifecycle state
-          enum: [pending, fired, cancelled, failed]
+          description: "Lifecycle state. A spawn or new_session schedule that has no further fire reads `started`: it started its session, which says nothing about the command. The result is that session's (started_session_state). It is stored as done; `done` is only a command schedule that was typed."
+          enum: [pending, done, started, cancelled, failed]
+        started_session_id:
+          type: string
+          description: "Read-only. The session a spawn or new_session schedule last started."
+        started_session_state:
+          type: string
+          description: "Read-only. That session's state now (`complete` or `failed` is the result of a one-time shell command), or `unknown` when datawatch has no record of it."
+        started_session_note:
+          type: string
+          description: "Read-only. Set when the session state does not tell the whole result: the command was not run (with the reason), has not been typed yet, or reported nothing."
         enabled:
           type: boolean
           default: true

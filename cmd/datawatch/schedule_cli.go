@@ -206,7 +206,20 @@ func runScheduleList(cfg *config.Config) error {
 		return err
 	}
 	defer release()
-	return printSchedules(store.List())
+	return printSchedules(offlineSchedules(store.List()))
+}
+
+// offlineSchedules shows the schedules read while the daemon is down. Session
+// records are not opened here (opening them can rewrite them), so the result
+// of a started session is not read.
+func offlineSchedules(entries []*session.ScheduledCommand) []*session.ScheduledCommand {
+	out := session.ShownSchedules(entries, func(string) (session.Session, bool) { return session.Session{}, false })
+	for _, sc := range out {
+		if sc.StartedSessionID != "" {
+			sc.StartedSessionNote = "not read: the daemon is not running"
+		}
+	}
+	return out
 }
 
 func printSchedules(entries []*session.ScheduledCommand) error {
@@ -250,7 +263,21 @@ func printSchedules(entries []*session.ScheduledCommand) error {
 			fires, lastFire, lastResult, rearm,
 			truncate(sc.Command, 40))
 	}
-	return w.Flush()
+	if err := w.Flush(); err != nil {
+		return err
+	}
+	// A start schedule's result is its session's, never the schedule's.
+	for _, sc := range entries {
+		if sc.StartedSessionID == "" {
+			continue
+		}
+		note := ""
+		if sc.StartedSessionNote != "" {
+			note = " (" + sc.StartedSessionNote + ")"
+		}
+		fmt.Printf("%s: started session %s; session result: %s%s\n", sc.ID, sc.StartedSessionID, sc.StartedSessionState, note)
+	}
+	return nil
 }
 
 func runScheduleCancel(cfg *config.Config, id string) error {

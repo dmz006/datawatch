@@ -60,8 +60,10 @@ default branch").
 
 A `pending` landing is also treated as `landed` when the Automaton's branch
 tip is already an ancestor of the default branch (git's
-`merge-base --is-ancestor`) and, when the repository has a remote, the merge
-commit is on the remote's copy of that branch too. A merge that exists only on
+`merge-base --is-ancestor`), the branch tip holds at least one commit recorded
+for a task of the Automaton that is not cancelled, and, when the repository has
+a remote, the merge commit is on the remote's copy of that branch too. An empty
+branch, or one only refreshed from the default branch, stays `pending`. A merge that exists only on
 the local default branch has not landed. It does not matter how the merge
 happened. The next archive check finds it, passes, and updates the record to
 `landed` with the merge commit.
@@ -270,7 +272,8 @@ with the branch named:
 > `automaton "ab12cd34" cannot be archived: its branch automaton/ab12cd34 has not landed on the default branch; merge it, or record keep or drop for its landing`
 
 Before it refuses, the check asks git whether the Automaton's branch tip is an
-ancestor of the default branch (`merge-base --is-ancestor`). If it is, the
+ancestor of the default branch (`merge-base --is-ancestor`) and holds a
+recorded task commit. If so, the
 branch has landed — whether the merge came from the pipeline, the shipped
 record call or a hand merge — so the archive check passes and the record is
 updated to `landed`, naming the merge commit. A branch that still has commits

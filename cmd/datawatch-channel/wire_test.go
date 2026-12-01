@@ -113,18 +113,17 @@ func TestSendReachesStdoutForAClientThatTriesDiscoverFirst(t *testing.T) {
 
 	c.write(`{"jsonrpc":"2.0","id":0,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"claude-code","version":"2.1.332"},"io.modelcontextprotocol/clientCapabilities":{}}}}`)
 	discover := c.read()
-	if res, _ := discover["result"].(map[string]any); res != nil && res["supportedVersions"] != nil {
-		t.Logf("discover was accepted, so this client sends no initialize: %v", res["supportedVersions"])
-	} else {
-		if e, _ := discover["error"].(map[string]any); e == nil || e["code"] != float64(-32601) || discover["id"] != float64(0) {
-			t.Fatalf("server/discover: want method-not-found for id 0, got %v", discover)
-		}
-		c.write(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"claude-code","version":"2.1.332"}}}`)
-		if got, _ := json.Marshal(c.read()); !strings.Contains(string(got), `"claude/channel":{}`) {
-			t.Fatalf("initialize reply does not declare claude/channel: %s", got)
-		}
-		c.write(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	if _, accepted := discover["result"]; accepted {
+		t.Fatalf("server/discover was answered with a result (%v), so a client would skip initialize, the bridge would never mark it ready, and channel messages would stop. An MCP library upgrade must not ship until this test passes.", discover)
 	}
+	if e, _ := discover["error"].(map[string]any); e == nil || e["code"] != float64(-32601) || discover["id"] != float64(0) {
+		t.Fatalf("server/discover: want method-not-found for id 0, got %v", discover)
+	}
+	c.write(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"claude-code","version":"2.1.332"}}}`)
+	if got, _ := json.Marshal(c.read()); !strings.Contains(string(got), `"claude/channel":{}`) {
+		t.Fatalf("initialize reply does not declare claude/channel: %s", got)
+	}
+	c.write(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 	c.write(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
 	c.read()
 	time.Sleep(300 * time.Millisecond) // past the ready flag's short delay

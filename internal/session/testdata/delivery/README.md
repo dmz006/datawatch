@@ -4,7 +4,10 @@ Each `.txt` file is a real `tmux capture-pane -p` text of a Claude Code screen,
 rendered from the session's recorded output (or captured from a live pane) and
 sanitized: session ids, host names, user names and paths are replaced, and the
 long wrapped launch command echoed above the banner is condensed to one line.
-Nothing else is edited. The input row uses a no-break space after `❯` (U+00A0),
+Nothing else is edited, with one correction: these were taken without
+`capture-pane -e`, which datawatch always uses, so the two startup screens carry
+the cursor cell Claude draws on the placeholder's first letter, `ESC[7m`, as
+recorded in `../unsent/`. The input row uses a no-break space after `❯` (U+00A0),
 exactly as the CLI draws it; do not turn it into a plain space.
 
 | File | Screen |

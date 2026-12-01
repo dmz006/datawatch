@@ -80,6 +80,7 @@ func (t *Tracker) RecordStateChange(from, to State) error {
 		return err
 	}
 	t.session.State = to
+	refuseUnproven(t.session)
 	t.session.UpdatedAt = time.Now()
 	if err := t.updateReadme(); err != nil {
 		return err
@@ -186,6 +187,8 @@ func (t *Tracker) RecordComplete(finalState State) error {
 // safe to append.
 func (t *Tracker) RecordCompleteWithReason(finalState State, why EndReason) error {
 	t.session.State = finalState
+	refuseUnproven(t.session)
+	finalState = t.session.State
 	t.session.UpdatedAt = time.Now()
 	if err := t.updateReadme(); err != nil {
 		return err

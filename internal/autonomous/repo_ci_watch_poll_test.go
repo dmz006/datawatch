@@ -57,6 +57,7 @@ func newPollHarness(t *testing.T, repo string, cfg RepoCIWatchConfig) (m *Manage
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
+	standInDisk(m)
 	base := m.Config()
 	base.Automation.RepoCIWatch = cfg
 	m.SetConfig(base)
