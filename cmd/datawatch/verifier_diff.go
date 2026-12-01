@@ -308,7 +308,7 @@ func resolveVerifierBackendModelWithSessionModel(
 // the FilesTouched-recording caller so it doesn't have to re-derive the
 // same mtime-scoped file set with a second pass).
 func gitWorkingTreeDiffSince(ctx context.Context, projectDir string, since time.Time) ([]byte, []string, error) {
-	nameOut, err := exec.CommandContext(ctx, "git", "-C", projectDir, "diff", "--name-only", "HEAD").Output()
+	nameOut, err := exec.CommandContext(ctx, "git", "-C", projectDir, "diff", "--name-only", "--relative", "HEAD").Output()
 	if err != nil {
 		return nil, nil, err
 	}
