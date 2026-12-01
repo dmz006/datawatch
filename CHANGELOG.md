@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A council run cut off by a daemon restart now carries on after its last finished round; if one of its personas is gone it runs again with the rest, and the run's `note` says what happened. A cancelled run is saved as cancelled and is not resumed.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

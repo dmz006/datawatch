@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -74,6 +75,8 @@ type Run struct {
 	StartedAt  time.Time `json:"started_at"`
 	FinishedAt time.Time `json:"finished_at"`
 	Cancelled  bool      `json:"cancelled,omitempty"` // v7.0.0 S3
+	Running    bool      `json:"running,omitempty"`
+	Note       string    `json:"note,omitempty"`
 }
 
 // DefaultPersonas returns the 12 built-in PAI-style personas.
@@ -631,10 +634,7 @@ func (o *Orchestrator) RunCtx(ctx context.Context, proposal string, names []stri
 	if mode == "" {
 		mode = ModeQuick
 	}
-	rounds := 1
-	if mode == ModeDebate {
-		rounds = 3
-	}
+	rounds := roundsFor(mode)
 	o.mu.Lock()
 	if len(names) == 0 {
 		for n := range o.personas {
@@ -653,13 +653,7 @@ func (o *Orchestrator) RunCtx(ctx context.Context, proposal string, names []stri
 	}
 	o.mu.Unlock()
 
-	maxPar := o.MaxParallel
-	if maxPar < 1 {
-		maxPar = 1
-	}
-	if maxPar > len(chosen) {
-		maxPar = len(chosen)
-	}
+	maxPar := o.parallelFor(len(chosen))
 	runID := o.preallocatedRunID
 	if runID == "" {
 		runID = uuid.NewString()
@@ -671,7 +665,26 @@ func (o *Orchestrator) RunCtx(ctx context.Context, proposal string, names []stri
 		Mode:      mode,
 		StartedAt: time.Now().UTC(),
 		Rounds:    make([]Round, 0, rounds),
+		Running:   true,
 	}
+	return o.execute(ctx, run, chosen, maxPar, false)
+}
+
+func roundsFor(mode Mode) int {
+	if mode == ModeDebate {
+		return 3
+	}
+	return 1
+}
+
+func (o *Orchestrator) parallelFor(personas int) int {
+	return max(1, min(o.MaxParallel, personas))
+}
+
+// execute runs the rounds run does not have yet, then the synthesis. A continued
+// run already announced its start, so it is not announced again.
+func (o *Orchestrator) execute(ctx context.Context, run *Run, chosen []Persona, maxPar int, continued bool) (*Run, error) {
+	rounds := roundsFor(run.Mode)
 
 	// v7.0.0 S4 — emit lifecycle SSE events. Closure-style fan-out;
 	// daemon wires EventFn to push to SSEHub + comm channels.
@@ -685,12 +698,14 @@ func (o *Orchestrator) RunCtx(ctx context.Context, proposal string, names []stri
 		payload["run_id"] = run.ID
 		o.EventFn(run.ID, eventType, payload)
 	}
-	emit("run_started", map[string]any{
-		"mode":         mode,
-		"personas":     names,
-		"max_parallel": maxPar,
-		"rounds_total": rounds,
-	})
+	if !continued {
+		emit("run_started", map[string]any{
+			"mode":         run.Mode,
+			"personas":     run.Personas,
+			"max_parallel": maxPar,
+			"rounds_total": rounds,
+		})
+	}
 
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -706,9 +721,12 @@ func (o *Orchestrator) RunCtx(ctx context.Context, proposal string, names []stri
 		o.mu.Unlock()
 	}()
 
-	for r := 0; r < rounds; r++ {
+	_ = o.persistRun(run)
+
+	for r := len(run.Rounds); r < rounds; r++ {
 		if err := runCtx.Err(); err != nil {
 			run.Cancelled = true
+			run.Running = false
 			run.FinishedAt = time.Now().UTC()
 			emit("run_cancelled", map[string]any{"finished_at": run.FinishedAt})
 			_ = o.persistRun(run)
@@ -716,16 +734,21 @@ func (o *Orchestrator) RunCtx(ctx context.Context, proposal string, names []stri
 		}
 		emit("round_started", map[string]any{"round": r + 1})
 		round := Round{Index: r + 1, Responses: map[string]string{}}
-		responses := o.runRoundWithEvents(runCtx, run.ID, chosen, proposal, run.Rounds, maxPar, emit, r+1)
+		responses := o.runRoundWithEvents(runCtx, run.ID, chosen, run.Proposal, run.Rounds, maxPar, emit, r+1)
 		round.Responses = responses
 		run.Rounds = append(run.Rounds, round)
+		if runCtx.Err() == nil {
+			_ = o.persistRun(run)
+		}
 		emit("round_completed", map[string]any{"round": r + 1})
 	}
 	if runCtx.Err() == nil {
 		emit("synthesis_started", nil)
 		run.Consensus, run.Dissent = o.synthesize(runCtx, run)
 	}
+	run.Cancelled = runCtx.Err() != nil
 	run.FinishedAt = time.Now().UTC()
+	run.Running = false
 	if run.Cancelled {
 		emit("run_cancelled", map[string]any{"finished_at": run.FinishedAt})
 	} else {
@@ -999,6 +1022,82 @@ func (o *Orchestrator) RunCtxWithID(ctx context.Context, runID, proposal string,
 // import to package-level (already present via Run() — just reuse).
 func uuidNewSafe() string { return uuid.NewString() }
 
+// ResumeInterrupted picks up the runs a daemon restart cut off. Call it once at
+// start, after the inference, capacity, event and session hooks are wired.
+func (o *Orchestrator) ResumeInterrupted() {
+	runs, err := o.ListRuns(0)
+	if err != nil {
+		log.Printf("[council] resume: %v", err)
+		return
+	}
+	for _, run := range runs {
+		if run.Running {
+			o.resume(run)
+		}
+	}
+}
+
+func (o *Orchestrator) resume(run *Run) {
+	var chosen []Persona
+	var kept, gone []string
+	o.mu.Lock()
+	llmRef := o.LLMRef
+	for _, n := range run.Personas {
+		if p, ok := o.personas[n]; ok {
+			chosen = append(chosen, p)
+			kept = append(kept, n)
+		} else {
+			gone = append(gone, n)
+		}
+	}
+	o.mu.Unlock()
+
+	const cut = "A daemon restart cut this run off. "
+	cannot := ""
+	switch {
+	case o.InferenceFn == nil || strings.TrimSpace(llmRef) == "":
+		cannot = "no LLM is configured for the council"
+	case len(chosen) == 0:
+		cannot = "none of its personas exist any more"
+	}
+	if cannot != "" {
+		addNote(run, cut+"It cannot continue or run again: "+cannot+". It is kept as saved and tried again at the next start.")
+		if err := o.persistRun(run); err != nil {
+			log.Printf("[council] resume %s: %v", run.ID, err)
+		}
+		return
+	}
+
+	continued := len(gone) == 0
+	total := roundsFor(run.Mode)
+	switch {
+	case !continued:
+		run.Personas = kept
+		run.Rounds = make([]Round, 0, total)
+		addNote(run, cut+"It could not continue because these personas are gone: "+strings.Join(gone, ", ")+". It ran again from round 1 with the remaining personas.")
+	case len(run.Rounds) < total:
+		addNote(run, fmt.Sprintf("%sIt continued at round %d of %d; finished rounds were kept.", cut, len(run.Rounds)+1, total))
+	default:
+		addNote(run, cut+"All rounds were finished and kept; only the synthesis ran again.")
+	}
+	// Saved before the goroutine starts so the run says what happened as soon as this returns.
+	if err := o.persistRun(run); err != nil {
+		log.Printf("[council] resume %s: %v", run.ID, err)
+	}
+	maxPar := o.parallelFor(len(chosen))
+	go func() {
+		if _, err := o.execute(context.Background(), run, chosen, maxPar, continued); err != nil {
+			log.Printf("[council] resume %s: %v", run.ID, err)
+		}
+	}()
+}
+
+func addNote(run *Run, note string) {
+	if !strings.Contains(run.Note, note) {
+		run.Note = strings.TrimSpace(run.Note + " " + note)
+	}
+}
+
 // Cancel signals an in-flight Run to stop. No-op when the run has
 // already finished (or was never registered).
 func (o *Orchestrator) Cancel(runID string) bool {
@@ -1007,6 +1106,13 @@ func (o *Orchestrator) Cancel(runID string) bool {
 	o.mu.Unlock()
 	if !ok {
 		return false
+	}
+	// Saved before the calls wind down, so a restart in between does not resume it.
+	if run, err := o.LoadRun(runID); err == nil && run.Running {
+		run.Cancelled, run.Running, run.FinishedAt = true, false, time.Now().UTC()
+		if err := o.persistRun(run); err != nil {
+			log.Printf("[council] cancel %s: %v", runID, err)
+		}
 	}
 	cancel()
 	return true
@@ -1021,7 +1127,12 @@ func (o *Orchestrator) persistRun(run *Run) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, run.ID+".json"), b, 0o644)
+	// Written aside and renamed: a kill mid-write must not lose the saved rounds.
+	path := filepath.Join(dir, run.ID+".json")
+	if err := os.WriteFile(path+".tmp", b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(path+".tmp", path)
 }
 
 // LoadRun reads a persisted run by ID.
