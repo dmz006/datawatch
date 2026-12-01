@@ -5,6 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- Acceptance: an item added to a fixed list and then removed now waits for review like any other removed item, instead of reading as done.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

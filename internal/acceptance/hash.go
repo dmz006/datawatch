@@ -81,10 +81,34 @@ func (l *List) ChangesSinceFirst() Changes {
 			c.Removed = append(c.Removed, it)
 		}
 	}
+	c.Removed = append(c.Removed, addedThenRemoved(l, was, now)...)
 	l.daemonDefaultChanges(&c)
 	c.AskText = first.AskHash != l.Ask.Hash
 	c.Reviewer = first.Reviewer != l.Reviewer
 	return c
+}
+
+// addedThenRemoved returns the items added after the first fixing and gone
+// now, as they stood when last seen: removing them is a removal, not nothing.
+func addedThenRemoved(l *List, was map[string]Item, now map[string]bool) []Item {
+	var order []string
+	last := map[string]Item{}
+	for _, rev := range l.Revisions[1:] {
+		for _, it := range rev.Items {
+			if _, ok := was[it.ID]; ok || now[it.ID] {
+				continue
+			}
+			if _, seen := last[it.ID]; !seen {
+				order = append(order, it.ID)
+			}
+			last[it.ID] = it
+		}
+	}
+	out := make([]Item, 0, len(order))
+	for _, id := range order {
+		out = append(out, last[id])
+	}
+	return out
 }
 
 // daemonDefaultChanges adds the default items datawatch gave that were removed
