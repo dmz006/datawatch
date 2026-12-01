@@ -18,6 +18,7 @@
 #                         the leases' nodes and the sessions are the same after the restart
 #   pipeline-running      a two-task pipeline's first task is running; the pipeline carries on
 #   pipeline-check-off    the same with the delivery check switched off
+#   pipeline-killed-on-exit  the same with session.kill_sessions_on_exit: the pipeline pauses
 #
 # Usage:
 #   scripts/restart-matrix/states-other.sh [--strict] [--only NAME[,NAME]] [--list] [--keep]
@@ -38,7 +39,7 @@ OT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=states-session.sh
 . "$OT_DIR/states-session.sh" # sc_* helpers: restart with snapshots, common criteria, finish
 
-OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement pipeline-running pipeline-check-off)
+OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement pipeline-running pipeline-check-off pipeline-killed-on-exit)
 
 ot_usage() {
   sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -E 's/^# ?//'
@@ -724,6 +725,36 @@ ot_pipeline_restart() {
 
 state_pipeline_running() { ot_pipeline_restart pipeline-running 0; }
 state_pipeline_check_off() { ot_pipeline_restart pipeline-check-off 1; }
+
+state_pipeline_killed_on_exit() {
+  local name=pipeline-killed-on-exit body
+  SC_PRD=""
+  rm_state_begin "$name" "the restart ends the running task's session; the pipeline pauses and nothing starts again"
+  unset RM_MAX_SESSIONS
+  rm_sandbox_new "$name"
+  sed -i 's/^session:$/session:\n  kill_sessions_on_exit: true/' "$RM_CONFIG"
+  rm_daemon_start
+  echo 25 >"$RM_CTRL/worker_ticks"
+
+  body="$(jq -n --arg dir "$RM_PROJECT" '{spec: "matrix first task -> matrix second task", project_dir: $dir, max_parallel: 1}')"
+  rm_api POST /api/pipelines "$body" >/dev/null
+  if ! rm_wait_until 60 sc_ctrl_at_least worker.starts 1; then
+    sc_abort_state "$name" "the first task never started: $(ot_pipeline)"
+    return
+  fi
+  sleep 3
+  SC_BEFORE="$RM_SNAP/$name.before.json"
+  rm_snapshot "$name-before" "" "$SC_BEFORE"
+  rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 40
+  SC_FINAL="$RM_SNAP/$name.final.json"
+  rm_snapshot "$name-final" "" "$SC_FINAL"
+
+  rm_check "restart_exited_on_term" "$([[ "${RM_RESTART_TERM_CLEAN:-}" == true ]] && echo 0 || echo 1)" "daemon pid ${RM_RESTART_OLD_PID:-?} down in ${RM_RESTART_DOWN_SECONDS:-?}s"
+  rm_check "pipeline_paused_and_says_why" "$(ot_pipeline_is paused && [[ "$(ot_pipeline_field .error)" == *"before it reported a result"* ]] && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+  rm_check "no_task_started_again" "$([[ "$(rm_ctrl_count worker.starts)" == 1 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL" "pipeline across a restart with session.kill_sessions_on_exit"
+}
 
 # --------------------------------------------------------------------- main ----
 

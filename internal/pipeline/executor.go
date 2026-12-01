@@ -17,6 +17,32 @@ type SessionStarter interface {
 	GetSessionState(sessionID string) string
 }
 
+// admittingStarter can wait for capacity before it launches, and says when the
+// wait is over.
+type admittingStarter interface {
+	StartSessionAdmitted(task, projectDir, backend string, admitted func() error) (string, error)
+}
+
+var _ admittingStarter = (*ManagerAdapter)(nil)
+
+// stateLost is a task session a restart ended before it reported a result.
+const stateLost = "lost"
+
+// launch saves that task t is being started before anything of it can exist, so
+// a launch cut off by a restart is never repeated. notSaved is that save failing.
+func (e *Executor) launch(p *Pipeline, t *Task) (sessionID string, notSaved, err error) {
+	mark := func() error {
+		notSaved = e.saveWork(p, t.ID)
+		return notSaved
+	}
+	if s, ok := e.starter.(admittingStarter); ok {
+		sessionID, err = s.StartSessionAdmitted(t.Title, p.ProjectDir, e.backend, mark)
+	} else if err = mark(); err == nil {
+		sessionID, err = e.starter.StartSession(t.Title, p.ProjectDir, e.backend)
+	}
+	return sessionID, notSaved, err
+}
+
 // errLaunchCutOff is a launch the stopping daemon cut off part way.
 var errLaunchCutOff = errors.New("the launch was cut off because datawatch is stopping")
 
@@ -147,6 +173,9 @@ func (e *Executor) run(p *Pipeline) {
 			if t.State == StateRunning && t.SessionID != "" {
 				state := e.starter.GetSessionState(t.SessionID)
 				switch state {
+				case stateLost:
+					// Only a stopping daemon sees this here: the next start pauses.
+					return
 				case "complete":
 					p.MarkCompleted(t.ID)
 					e.keep(p)
@@ -204,8 +233,8 @@ func (e *Executor) run(p *Pipeline) {
 			if running >= p.MaxParallel {
 				break
 			}
-			// Saved first: a launch cut off by a restart is never repeated.
-			if err := e.saveWork(p, t.ID); err != nil {
+			sessionID, notSaved, err := e.launch(p, t)
+			if err := notSaved; err != nil {
 				p.MarkFailed(t.ID, "not started: its launch could not be saved: "+err.Error())
 				alerts.EmitSystem(alerts.LevelWarn, "Pipeline task not started",
 					fmt.Sprintf("task %s in pipeline %s (%s) was not started: its launch could not be saved: %v", t.ID, p.ID, p.Name, err))
@@ -214,7 +243,6 @@ func (e *Executor) run(p *Pipeline) {
 				}
 				return
 			}
-			sessionID, err := e.starter.StartSession(t.Title, p.ProjectDir, e.backend)
 			if errors.Is(err, session.ErrDaemonDraining) {
 				// Nothing was started: the next start launches it.
 				e.keep(p)

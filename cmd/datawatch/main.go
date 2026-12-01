@@ -2196,7 +2196,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		runStopGateDrain()
 		if cfg.Session.KillSessionsOnExit {
 			fmt.Println("Killing active sessions...")
-			if err := mgr.EndAllSessions(session.EndReason{Caller: endCallerShutdown, Reason: shutdownEndReason(sig)}); err != nil {
+			if err := mgr.EndAllSessions(session.EndReason{Caller: endCallerShutdown, Reason: shutdownEndReason(sig), Restart: true}); err != nil {
 				fmt.Printf("[warn] kill sessions on exit: %v\n", err)
 			}
 		}

@@ -34,6 +34,12 @@ func NewManagerAdapter(mgr *session.Manager, defaultBackend string) *ManagerAdap
 func (a *ManagerAdapter) SetKindResolver(r KindResolver) { a.resolver = r }
 
 func (a *ManagerAdapter) StartSession(task, projectDir, backend string) (string, error) {
+	return a.StartSessionAdmitted(task, projectDir, backend, nil)
+}
+
+// StartSessionAdmitted calls admitted once capacity is granted, before anything
+// is launched.
+func (a *ManagerAdapter) StartSessionAdmitted(task, projectDir, backend string, admitted func() error) (string, error) {
 	if backend == "" {
 		backend = a.backend
 	}
@@ -48,7 +54,7 @@ func (a *ManagerAdapter) StartSession(task, projectDir, backend string) (string,
 	}
 	// A pipeline task is automated work, whoever started the pipeline.
 	opts := &session.StartOptions{Backend: backend, OneShot: true,
-		RequireUse: session.UseTaskWork, UseRef: chosen}
+		RequireUse: session.UseTaskWork, UseRef: chosen, BeforeLaunch: admitted}
 	sess, err := a.mgr.Start(context.Background(), task, "", projectDir, opts)
 	if err != nil {
 		if !errors.Is(err, session.ErrDaemonDraining) && a.mgr.Draining() {
@@ -63,6 +69,12 @@ func (a *ManagerAdapter) GetSessionState(sessionID string) string {
 	sess, ok := a.mgr.GetSession(sessionID)
 	if !ok {
 		return "unknown"
+	}
+	if lost, done := a.mgr.RestartOutcome(sess.FullID); lost {
+		if done {
+			return "complete"
+		}
+		return stateLost
 	}
 	return string(sess.State)
 }

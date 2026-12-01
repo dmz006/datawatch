@@ -237,10 +237,15 @@ again. A task whose session is still known is followed, not started again;
 tasks not yet started start in their turn. This does not need the delivery
 check.
 
+A task that was still waiting for a free place had not been started, so it is
+started after the restart, once.
+
 The pipeline is **paused** when carrying on could repeat work: datawatch
-stopped while a task was being started (including one waiting for a free
-place), or a running task's session has no record. An alert and the pipeline's
-status say why. A paused pipeline starts nothing more; you can cancel it.
+stopped while a task was being started (after it got its place); a running
+task's session ended with the restart before it reported a result (for example
+a reboot, or `session.kill_sessions_on_exit`); or that session has no record.
+A task that had already reported its result keeps it. An alert and the
+pipeline's status say why. A paused pipeline starts nothing more; you can cancel it.
 
 On a secure install whose delivery key cannot be used, pipelines are neither
 saved nor resumed.
