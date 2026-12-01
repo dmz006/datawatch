@@ -1,6 +1,7 @@
 package session
 
 import (
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -9,6 +10,8 @@ const completionSummaryMarker = "DATAWATCH_COMPLETE:"
 
 // completionSummaryMaxLen caps the length of an extracted summary.
 const completionSummaryMaxLen = 200
+
+var runMarkSuffix = regexp.MustCompile(` \[run [0-9a-f]+\]$`)
 
 // completionBoxPrefixes are leading box/bullet characters the TUI may place
 // in front of the marker, alongside any spaces.
@@ -45,7 +48,7 @@ func ExtractCompletionSummary(text string) string {
 		if isCompletionPlaceholder(line) {
 			continue
 		}
-		summary = strings.Join(strings.Fields(summary), " ")
+		summary = runMarkSuffix.ReplaceAllString(strings.Join(strings.Fields(summary), " "), "")
 		return truncateRune(summary, completionSummaryMaxLen)
 	}
 	return ""

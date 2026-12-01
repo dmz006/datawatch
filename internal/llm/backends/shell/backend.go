@@ -27,7 +27,10 @@ const FailedLine = "DATAWATCH_FAILED: shell script failed"
 // Each marker is split before its colon so the typed text holds neither: a
 // terminal wraps a long command, and a wrapped piece of it must not read as a
 // verdict.
-const verdictCommand = "&& echo 'DATAWATCH_COMPLETE'': shell done' || echo 'DATAWATCH_FAILED'': shell script failed'"
+func verdictCommand(token string) string {
+	mark := llm.RunMark(token)
+	return fmt.Sprintf("&& echo 'DATAWATCH_COMPLETE'': shell done%s' || echo 'DATAWATCH_FAILED'': shell script failed%s'", mark, mark)
+}
 
 // Backend runs a configurable shell script (or interactive shell) in a tmux session.
 type Backend struct{ scriptPath string }
@@ -79,11 +82,12 @@ func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, log
 	var cmd, taskFile string
 	// If script_path is set to a shell binary (e.g. /usr/bin/bash), treat as interactive
 	isScript := b.scriptPath != "" && !isShellBinary(b.scriptPath)
+	verdict := verdictCommand(llm.RunToken(ctx))
 	if isScript && task != "" {
 		escapedTask := strings.ReplaceAll(task, "'", `'\''`)
 		escapedScript := strings.ReplaceAll(b.scriptPath, "'", `'\''`)
 		cmd = fmt.Sprintf("'%s' '%s' '%s' %s",
-			escapedScript, escapedTask, escapedDir, verdictCommand)
+			escapedScript, escapedTask, escapedDir, verdict)
 		if len(cmd) > llm.MaxSendKeysCommand {
 			// Oversize task: hand the script a file path instead of inline text.
 			path, err := writeTaskFile(projectDir, tmuxSession, task)
@@ -94,7 +98,7 @@ func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, log
 			escapedFile := strings.ReplaceAll(taskFile, "'", `'\''`)
 			// The file goes after the verdict, so rm cannot change it.
 			cmd = fmt.Sprintf("'%s' '%s' '%s' %s; rm -f '%s'",
-				escapedScript, escapedFile, escapedDir, verdictCommand, escapedFile)
+				escapedScript, escapedFile, escapedDir, verdict, escapedFile)
 		} else if (llm.HasControlKeys(task) || strings.ContainsRune(task, '\r')) && !strings.ContainsRune(task, 0) {
 			// Typed inline, a tab or other control character acts as a key
 			// press. Read the task back from a file so the script still gets
@@ -107,7 +111,7 @@ func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, log
 			taskFile = path
 			escapedFile := strings.ReplaceAll(taskFile, "'", `'\''`)
 			cmd = fmt.Sprintf("'%s' \"$(cat '%s')\" '%s' %s; rm -f '%s'",
-				escapedScript, escapedFile, escapedDir, verdictCommand, escapedFile)
+				escapedScript, escapedFile, escapedDir, verdict, escapedFile)
 		}
 	} else {
 		// Interactive shell: cd to project dir and start bash with a known prompt.

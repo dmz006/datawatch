@@ -1911,7 +1911,7 @@ func isNewerSemver(latest, current string) bool {
 // sendScheduleList replies with every pending and failed schedule, each with
 // its next fire, last result and re-arm state.
 func (r *Router) sendScheduleList() {
-	pending := r.schedStore.List(session.SchedPending, session.SchedFailed)
+	pending := r.manager.ShownSchedules(r.schedStore.List(session.SchedPending, session.SchedFailed))
 	if len(pending) == 0 {
 		r.send(fmt.Sprintf("[%s] No pending scheduled items.", r.hostname))
 		return

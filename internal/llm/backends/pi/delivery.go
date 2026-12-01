@@ -105,7 +105,11 @@ func WriteDeliveryCredential(path string, c DeliveryCredential) error {
 // delivery with extension, or, when it is empty, exactly the command of one
 // that is not.
 func interactiveCmd(binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir, extension string) (string, error) {
-	line, err := buildInteractiveCmdWithAgentDir(binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir)
+	return markedInteractiveCmd("", binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir, extension)
+}
+
+func markedInteractiveCmd(runToken, binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir, extension string) (string, error) {
+	line, err := interactiveLine(runToken, binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir)
 	if err != nil || extension == "" {
 		return line, err
 	}

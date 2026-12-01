@@ -82,10 +82,12 @@ judged here; that host's daemon owns them.
 
 **What the finaliser does.** The finaliser looks at every record that is not in
 a final state. If its terminal session and process are gone, the record is
-set to `killed`, or to `complete` when its output ends with the completion
-marker. It gets an end time (`ended_at`) and the note `process gone,
-finalised` (`end_note`). The record and its output are kept, so you can read
-what happened. Records that are live, belong to another host or are already in
+first judged by [what the run left](#gone-session-records), which settles a run
+that [needs proof](#runs-that-need-proof). Any other record that left nothing of
+that kind is set to `killed`, or to `complete` when its output ends with the
+completion marker, and gets the note `process gone, finalised` (`end_note`).
+Either way it gets an end time (`ended_at`). The record and its output are kept,
+so you can read what happened. Records that are live, belong to another host or are already in
 a final state are left alone.
 
 **When it runs.** Once when the daemon starts, then every
@@ -208,8 +210,39 @@ rule instead of one signal per caller. A record is:
   report path ends it (a virtual backend, or a session bound to an agent).
 - **gone** — not final, and none of those signs is present.
 
-A **gone** record is finalised from the end of its `output.log`. If the last
-non-empty line (colour codes stripped) begins with `DATAWATCH_COMPLETE:`, the
+Whatever notices that a record is **gone** first reads what the run left: the
+reconciler, the log monitor, a daemon start or reconnect and the finaliser all
+ask the same list. A launch that failed and a Claude Code exit with an error in
+this launch's output log end `failed`, and a run that needs proof takes its own
+result. The end note then says which. A session already ended, for example by
+your kill, keeps that end.
+
+#### Runs that need proof
+
+These read `complete` only when something shows it:
+
+| Run | Its proof |
+|---|---|
+| `pi`, `pi-prompt` | The success line its launch prints when pi exits 0, ending with this run's code. While pi is not shown to have ended, also a finish signal or a report line ([limits](../llm-backends.md#what-makes-a-pi-run-complete)). |
+| [One-time shell](#one-time-shells) | Its verdict line for exit 0, with this run's code. |
+| One-shot `shell` running a configured `shell_backend.script_path` with a task | The same kind of verdict line. |
+| `subprocess` | Exit status 0. |
+
+Once the terminal or process of such a run is gone, it ends `complete` with its
+success result and `failed` otherwise: a failure result, or none at all,
+whatever else it printed. A saved session folder with no record is judged the
+same way, from the codes in its `session.json` and the result line in its
+`output.log`. If datawatch looks before tmux has written that line to the log, a
+run that succeeded reads failed. A state you set yourself still applies. A
+`pi` run started before this upgrade has no code, so its plain success line
+counts; a script shell started before it keeps the rule below until you restart
+it.
+
+For every other session with nothing of that kind, the reconciler, the log
+monitor and a daemon reconnect read a closed terminal as `complete`, a daemon
+start reads it as `failed`, and the finaliser decides from the end of
+`output.log`. If the
+last non-empty line (colour codes stripped) begins with `DATAWATCH_COMPLETE:`, the
 record becomes `complete`. Otherwise it becomes `killed`: no marker, a marker
 followed by more output, or an empty or missing log all read as the process
 vanishing before it finished. The record also gets two fields in
@@ -1065,7 +1098,15 @@ into a Claude session, datawatch looks for two signs:
 
 - the visible screen shows the line printed after Claude Code exits: a line that
   reads `DATAWATCH_COMPLETE: claude done` after any leading spaces and non-ASCII
-  marks such as `⎿` or `●`;
+  marks such as `⎿` or `●`. When Claude Code exits with a status other than 0,
+  the line is `DATAWATCH_CLAUDE_FAILED: claude exited with status N` instead,
+  and it counts the same way. The session then ends **failed** and stays failed
+  until you restart it, even when the failure happened while datawatch was down
+  or restarting, and also after you close the leftover shell. Two known exceptions can still read complete:
+  with `--secure`, a failure while datawatch is down or just after it restarts,
+  followed by closing the shell at once; and a worker that signalled it was
+  finished, then exited with an error and left a command running in the leftover
+  shell;
 - the terminal's own shell is the only thing reading the keyboard.
 
 If either shows, that attempt types nothing.
@@ -1282,4 +1323,137 @@ Each line it types starts with `[datawatch filter <id> typed this, not the
 operator]`. To stop it, use `filter disable <id>` in chat, or turn the switch off;
 what it had queued is then cancelled instead of typed. Full rules:
 [Output filters that type into sessions](../datawatch-definitions.md#output-filters-that-type-into-sessions).
+
+## Unsent text: when datawatch holds a message
+
+Before datawatch, or another session, types into a terminal session, the agent's
+input box must be **known to be empty**. If it holds text that has not been sent,
+or datawatch cannot tell, nothing is typed. A person is never held: typing in your
+own terminal or the web terminal, and messages you send from the web input, chat or
+`datawatch session send` in your own shell, go through as before.
+
+**Which sends are checked:** scheduled commands, output-filter input, automation
+messages and nudges, task delivery, question answers, supervisor wake-ups,
+exit-hook, subscription and rate-limit resume lines, the MCP server retry, the MCP
+tools `send_input`, `send_saved_command` and `reply_to_parent`, discussion pushes,
+request reminders and typed requests, and `datawatch session send` run inside a
+datawatch session. The answer to a start-up dialog, which has no input box, is
+not checked.
+
+| Agent | Can datawatch tell? |
+|---|---|
+| `claude-code` | Yes, from the input box on screen. A bare cursor is empty. A dim suggestion is empty. datawatch starts Claude Code with `NO_COLOR=1`, which removes the dimming, so there only the CLI's own placeholders (`Try "…"` examples and the queued-message hints) count as empty. Any other grey suggestion looks exactly like typed text and **holds** the message. datawatch therefore starts its Claude Code sessions with `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`, which stops Claude writing free-text suggestions there. It is set for that command only, so a `claude` you start yourself is unchanged, and a session already running when you upgrade keeps its old setting until it is restarted. |
+| `pi` | Yes, from the input box on screen: empty is the cursor alone. |
+| `pi-prompt` and other `-prompt` adapters, one-command sessions | No input box: always held. |
+| Every other agent (`shell`, `opencode`, `goose`, `aider`, `gemini`, `ollama`, …) in a terminal | Cannot tell: always held. The one exception is a new one-time shell's own command ([below](#one-time-shells)). |
+| Chat-mode sessions and agents fed over their own API | Nothing is typed into a terminal, so nothing is checked. |
+
+datawatch also holds when no input box is on screen (a menu, a dialog, shell mode
+`!`, an unrecognised screen) or the screen cannot be read.
+
+**What happens to a held message.** It is a pending schedule with the state
+`waiting_input_box` and the reason in `last_error`, listed by `schedule list`, the
+MCP `schedule_list` tool, `GET /api/schedules`, the chat `schedule list` command
+(which words it `last held (reason)`) and the web schedule list. A message sent once (not already a schedule) becomes one; the
+same text waiting for the same session is kept only once, and a later message waits
+behind it. datawatch tries every few seconds, types it once when the box is free,
+keeps it across a restart, and raises one warn alert for each wait. The sender is
+told: MCP tools answer that the message is held, `POST /api/sessions/send` answers
+`202` with `held` and `schedule_id`, and the command line prints it. Cancel it with
+the schedule commands. It also ends when its session ends. **For an agent datawatch
+cannot read, a held message waits until you cancel it**: send the text yourself.
+
+Some lines are not kept, because a later one replaces them: an idle nudge is sent at
+a later look (and no stall is counted from a nudge that was never typed), and the
+MCP server retry runs again on the next failure report. Supervisor wake-ups,
+Automaton decision lines, one-time subscription messages, and request reminders
+and typed requests keep their own retry.
+
+### One-time shells
+
+A temporary rule. A **new one-time shell** is the interactive `shell` session a
+one-shot start has just opened to run its task: a one-shot spawn schedule, or a
+`shell` start with `one_shot`. datawatch types the task there once, as a command:
+it runs in a child shell (`bash -c`) and the session ends **complete** on exit 0
+and **failed** otherwise. Only the verdict line datawatch adds, which carries a
+code for that run, gives it a result: a `DATAWATCH_COMPLETE:` line the command
+prints does not. No worker instructions are typed after the command. If the
+terminal closes before a verdict, the session ends **failed**, whether that is
+noticed at once, by a finaliser run or after a daemon restart; it can read
+`stalled` for a short time first. A session you stop through datawatch reads
+**killed**.
+
+It is typed only while datawatch can show that nothing else has reached that
+shell. Otherwise it is held like any other message, with the reason, and is never
+typed from there; the session does not read complete for it. It is held when:
+
+- anything was sent to the session first, through datawatch (a person's or another
+  session's send, a scheduled command even if refused, web terminal keys,
+  `sendkey`);
+- someone attached to its terminal, even if they typed nothing and left;
+- the screen shows more than the first prompt, or the recorded output shows
+  something typed after it (also when erased or cleared). A window resize only
+  redraws the prompt and does not hold it;
+- no fresh prompt appears within the task delivery window
+  (`session.task_delivery_window_seconds`);
+- datawatch cannot check: the pane's shell (`$SHELL`) is not `bash`, or datawatch
+  runs with `--secure` (it cannot read the output record as it is written);
+- datawatch restarted before typing it, or the session was restarted (the
+  command is not run again).
+
+Input sent straight to tmux by another program is noticed by what it leaves on
+the screen or in the output record. Automaton workers on `shell` are not covered:
+their task is instructions, and stays held. A `shell` with a configured
+`script_path` gets its task at launch, as before. A one-shot one now ends on its
+own verdict only, which carries a code for the run: a `DATAWATCH_COMPLETE:` line
+the script prints does not end it, and a terminal that closes without the
+verdict leaves it **failed** ([runs that need proof](#runs-that-need-proof)).
+
+**What a start schedule shows.** A spawn or new-session schedule with no further
+fire reads `started`, not `done`, with the session it started and that session's
+result (`started_session_id`, `started_session_state`, `started_session_note`).
+This is on `GET /api/schedules` and `GET /api/schedule` (`?state=started` lists
+them; `?state=done` no longer does), the web schedule list and
+`datawatch schedule list` (with the daemon down the result is not read). A
+recurring one stays `pending` and names its last session the same way, also in
+the chat and MCP lists, which list only pending and failed schedules. A note says
+when the command was not run. For other terminal tools a session can still read
+`complete` after its held task was never typed; the schedule line then says so.
+
+**What stops on upgrade.** These were typed before and now are held:
+
+- A command scheduled into a `shell` session that is already open, including one
+  a start has only just opened without a task, is never typed. It stays pending
+  with the reason and an alert until you cancel it or its session ends.
+- A one-time `shell` command runs only as described above. A spawn with
+  `subprocess: true` runs the command without a terminal and still runs.
+- Commands scheduled into any other terminal session that is not `claude-code`
+  or `pi` (`opencode`, `goose`, `aider`, `gemini`, `ollama`, …) are held the
+  same way, as the table says. Chat mode, and agents fed over their own API,
+  are not checked.
+- A Claude Code session that was already running keeps suggestions on until it
+  is restarted. While a grey suggestion that datawatch cannot tell from typed
+  text is in its box, scheduled commands and sends from other sessions wait.
+  Restarting applies the setting, but ending the session **cancels** the held
+  messages and other pending schedules aimed at its ID (with an alert); they do
+  not move to the restarted session, so send them again. Schedules aimed at a
+  session name are not cancelled.
+
+**A task that waits.** Task delivery waits as long as the box holds text, and does
+not end the session. While an Automaton worker's task waits like this, also across
+a restart, the worker is not nudged, and the start check and idle stops leave it
+alone; their clocks start again once the task is typed. Attempt limits you have
+set (`autonomous.task_max_attempt_seconds`, `autonomous.task_no_progress_seconds`)
+still apply. A task whose screen shows no input box at all is handled as before:
+delivery gives up and ends the session.
+
+**A one-shot worker that has said it is finished** is held nothing. A new message
+to it is refused with that reason, also when an earlier one is already waiting. A
+message that was waiting is not typed into it. If datawatch tries it before the
+session has ended, its schedule fails with that reason; otherwise it ends with
+the session, like any other pending schedule.
+
+If other text appears in the box while datawatch is typing, Enter is not pressed:
+nothing is submitted, the text stays in the box, and the send is reported as failed.
+A key pressed in the instant between that last look and Enter cannot be seen.
 

@@ -11,7 +11,9 @@ import (
 	"time"
 )
 
-const idlePane = "❯ \n"
+// idlePane is claude's empty input box as recorded (testdata/unsent): framed by
+// two rules, with its own reverse-video cursor cell.
+const idlePane = "──────────\n❯\u00a0\x1b[7m \x1b[0m\n──────────\n"
 
 // addNamedHolder saves a session called name with its own pane.
 func addNamedHolder(t *testing.T, mgr *Manager, f *FakeTmux, id, name string, state State, pane string) *Session {
@@ -191,7 +193,7 @@ func TestNameOnInputScheduleReachesNextHolderWhenItAsks(t *testing.T) {
 func TestNameScheduleNeverTypesIntoNewHoldersPrompt(t *testing.T) {
 	for label, pane := range map[string]string{
 		"approval":     approvalPane,
-		"folder trust": "Do you trust the files in this folder?\n ❯ 1. Yes, I trust this folder\n   2. No, exit\n Enter to confirm · Esc to cancel\n",
+		"folder trust": "Do you trust the files in this folder?\n ❯ 1. Yes, I trust this folder\n   2. No, exit\n Enter to confirm · Esc to cancel\n──────────\n❯ \n──────────\n",
 	} {
 		t.Run(label, func(t *testing.T) {
 			mgr, f, sched := newNameSchedEnv(t)

@@ -107,6 +107,7 @@ func (m *Manager) markChannelEventAt(fullID string, kind ChannelEventKind, ts ti
 	if ts.IsZero() {
 		ts = time.Now()
 	}
+	proven := kind != EventComplete || !isLive(m.store.Snapshot(sess).State) || m.proveComplete(sess, nil, true)
 	var oldState, newState State
 	sticky := false
 	// Field writes go through store.Mutate so they cannot race with
@@ -140,7 +141,7 @@ func (m *Manager) markChannelEventAt(fullID string, kind ChannelEventKind, ts ti
 				m.debugf("MarkChannelEvent(idle): %s Running → WaitingInput (structural)", sess.FullID)
 			}
 		case EventComplete:
-			if oldState == StateRunning || oldState == StateWaitingInput {
+			if proven && isLive(oldState) {
 				sess.State = StateComplete
 				sess.UpdatedAt = ts
 				m.debugf("MarkChannelEvent(complete): %s %s → Complete (structural)", sess.FullID, oldState)

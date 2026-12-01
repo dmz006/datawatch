@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/session"
 )
 
 // WorkerNudgeHooks are the daemon touch points of one idle-nudge decision.
@@ -86,7 +88,13 @@ func StepWorkerNudge(tr *WorkerNudgeTracker, now time.Time, family, sessionID, l
 			source = "task-redelivery"
 			log.Printf("[autonomous] idle worker %s task %s: task was never delivered — re-sending the task itself", sessionID, label)
 		}
-		if err := hooks.SendInput(text, source); err != nil {
+		if err := hooks.SendInput(text, source); errors.Is(err, session.ErrInputBoxNotFree) {
+			// Nothing was typed: it is no nudge, so no stall follows from it
+			// and a later look sends it.
+			tr.Unsent()
+			log.Printf("[autonomous] idle worker %s task %s: nudge waits: %v", sessionID, label, err)
+			return nil
+		} else if err != nil {
 			log.Printf("[autonomous] idle nudge send failed for %s task %s: %v", sessionID, label, err)
 		}
 		count, rerr := 0, error(nil)

@@ -210,7 +210,7 @@ type mcpBridgeAPI interface {
 var startTime = time.Now()
 
 // Version is set at build time. The server package uses this for /api/health and /api/info.
-var Version = "9.187.63"
+var Version = "9.187.65"
 
 // broadcastSessionsAsync pushes the session-list change to every client
 // without blocking the caller. The default-view sessions are selected with
@@ -2500,6 +2500,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 			if err := s.manager.RefuseIfFinishing(sess.FullID, "sendkey", "keys "+keyName); err != nil {
 				return "Error: " + err.Error()
 			}
+			s.manager.NoteOutsideInput(sess.FullID, "keys were sent to it with sendkey")
 			// Split into individual keys and send sequentially
 			keys := strings.Fields(keyName)
 			for _, k := range keys {
@@ -4842,8 +4843,14 @@ func (s *Server) handleSessionSend(w http.ResponseWriter, r *http.Request) {
 		source = "api"
 	}
 	text := s.expandImageTags(body.Text)
-	if err := s.manager.SendInput(body.SessionID, text, source); err != nil {
+	if err := s.manager.HoldIfBusy(body.SessionID, text, source, func() error { return s.manager.SendInput(body.SessionID, text, source) }); err != nil {
 		w.Header().Set("Content-Type", "application/json")
+		var held *session.HeldInputError
+		if errors.As(err, &held) {
+			w.WriteHeader(http.StatusAccepted)
+			json.NewEncoder(w).Encode(map[string]interface{}{"ok": false, "held": true, "schedule_id": held.ScheduleID, "error": err.Error()}) //nolint:errcheck
+			return
+		}
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{"ok": false, "error": err.Error()}) //nolint:errcheck
 		return
@@ -4878,7 +4885,7 @@ func (s *Server) handleSetSessionState(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid state", http.StatusBadRequest)
 		return
 	}
-	if err := s.manager.SetState(req.ID, session.State(req.State)); err != nil {
+	if err := s.manager.OverrideState(req.ID, session.State(req.State), "REST state override"); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
@@ -14503,7 +14510,7 @@ func (s *Server) handleGetSchedule(w http.ResponseWriter, _ *http.Request) {
 		json.NewEncoder(w).Encode([]interface{}{}) //nolint:errcheck
 		return
 	}
-	entries := s.schedStore.List()
+	entries := s.manager.ShownSchedules(s.schedStore.List())
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(entries) //nolint:errcheck
 }
@@ -14634,11 +14641,17 @@ func (s *Server) handleSchedules(w http.ResponseWriter, r *http.Request) {
 		// Optional filter: ?session_id=xxx, ?state=pending
 		sessionID := r.URL.Query().Get("session_id")
 		stateFilter := r.URL.Query().Get("state")
-		var entries []*session.ScheduledCommand
+		// The state asked for is the state shown: a start schedule stored
+		// as done is "started".
+		entries := s.manager.ShownSchedules(s.schedStore.List())
 		if stateFilter != "" {
-			entries = s.schedStore.List(stateFilter)
-		} else {
-			entries = s.schedStore.List()
+			var filtered []*session.ScheduledCommand
+			for _, sc := range entries {
+				if sc.State == stateFilter {
+					filtered = append(filtered, sc)
+				}
+			}
+			entries = filtered
 		}
 		if sessionID != "" {
 			var filtered []*session.ScheduledCommand

@@ -131,7 +131,9 @@ func confirmPromptSubmitted(tmux TmuxAPI, tmuxSession string, assistantActive fu
 	if err != nil {
 		return fmt.Errorf("confirm prompt submitted: capture pane %s: %w", tmuxSession, err)
 	}
-	if !pastePending(pane) || paneShowsApprovalMenu(pane) {
+	// An Enter here would also submit anything a person has added beside the
+	// paste.
+	if !pastePending(pane) || paneShowsApprovalMenu(pane) || textBesideOurs("claude-code", pane, "") {
 		// Already submitted (or nothing pending): do not send Enter at
 		// all — a stray Enter in an idle TUI is exactly the class of bug
 		// this function exists to prevent.
@@ -255,12 +257,12 @@ func inputHoldsText(pane, tail string) bool {
 // Enter after the bounded poll, no verification wait. Empty input is a bare
 // Enter with no polling. Uses the injectable pasteSleep/pasteNow clock.
 func submitPastedInput(tm pasteDeliverer, session, keys string) error {
-	return submitPasted(tm, session, keys, false)
+	return submitPasted(tm, session, keys, nil)
 }
 
-// submitPasted is submitPastedInput. With needLive, no retry Enter is pressed
-// while the live screen cannot be read.
-func submitPasted(tm pasteDeliverer, session, keys string, needLive bool) error {
+// submitPasted is submitPastedInput. With a veto, no retry Enter is pressed
+// while the live screen cannot be read or the veto matches it.
+func submitPasted(tm pasteDeliverer, session, keys string, veto func(pane string) bool) error {
 	tail := pastedTail(keys)
 	if tail == "" {
 		return tm.SendEnter(session)
@@ -304,7 +306,7 @@ func submitPasted(tm pasteDeliverer, session, keys string, needLive bool) error 
 		// A retry Enter would answer an approval menu that has appeared
 		// since the first one.
 		live, lerr := livePane(tm, session)
-		if (lerr != nil && needLive) || (lerr == nil && paneShowsApprovalMenu(live)) {
+		if (lerr != nil && veto != nil) || (lerr == nil && (paneShowsApprovalMenu(live) || (veto != nil && veto(live)))) {
 			return nil
 		}
 		if err := tm.SendEnter(session); err != nil {
@@ -326,7 +328,7 @@ func submitUnlessVetoed(tm pasteDeliverer, session, keys string, veto func(pane 
 			return ErrPromptOnScreen
 		}
 	}
-	return submitPasted(tm, session, keys, veto != nil)
+	return submitPasted(tm, session, keys, veto)
 }
 
 // livePane reads the live screen where the tmux layer can, so a scrolled-back
