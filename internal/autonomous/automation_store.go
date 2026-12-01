@@ -8,11 +8,14 @@ package autonomous
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/statuslog"
 )
 
 // maxMemberStageLen is the longest a member's Stage label may be, in runes.
@@ -53,6 +56,9 @@ type AutomationStore struct {
 	objectTagDeriver ObjectTagDeriver
 	// idLeftoversFn, wired by NewManager, scans for leftover work (id_alloc.go).
 	idLeftoversFn func() idLeftovers
+	// statusLog, when attached, receives one history entry per recorded
+	// change, written only after the change has been persisted.
+	statusLog *statuslog.Log
 }
 
 // NewAutomationStore opens (or creates) automations.jsonl under dir —
@@ -408,6 +414,7 @@ func (s *AutomationStore) Create(a *Automation) (*Automation, error) {
 		return nil, err
 	}
 	out, _ := s.Get(a.ID)
+	s.recordStatus(nil, out)
 	return out, nil
 }
 
@@ -475,6 +482,7 @@ func (s *AutomationStore) Update(id string, expectedVersion int64, mutate func(*
 			s.mu.Unlock()
 			return err
 		}
+		s.recordStatus(existing, clone)
 		out = cloneAutomation(clone)
 		return nil
 	})
@@ -489,6 +497,88 @@ func (s *AutomationStore) Update(id string, expectedVersion int64, mutate func(*
 // before the write (see ObjectTagDeriver and replaceSystemTags).
 func (s *AutomationStore) SetObjectTagDeriver(d ObjectTagDeriver) {
 	s.objectTagDeriver = d
+}
+
+func (s *AutomationStore) SetStatusLog(l *statuslog.Log) {
+	s.mu.Lock()
+	s.statusLog = l
+	s.mu.Unlock()
+}
+
+func (s *AutomationStore) recordStatus(old, cur *Automation) {
+	s.mu.Lock()
+	lg := s.statusLog
+	s.mu.Unlock()
+	if lg == nil {
+		return
+	}
+	for _, e := range automationStatusEntries(old, cur) {
+		if _, err := lg.Append(e); err != nil {
+			fmt.Fprintf(os.Stderr, "[warn] automation store: status history append: %v\n", err)
+		}
+	}
+}
+
+func automationStatusEntries(old, cur *Automation) []statuslog.Entry {
+	if old == nil && cur == nil {
+		return nil
+	}
+	base := old
+	if cur != nil {
+		base = cur
+	}
+	parents := []statuslog.Parent{{Level: statuslog.LevelAutomation, ID: base.ID, Title: base.Name}}
+	var out []statuslog.Entry
+	switch {
+	case old == nil:
+		out = append(out, statuslog.Entry{Type: statuslog.TypeCreated, Level: statuslog.LevelAutomation, ObjectID: cur.ID, Title: cur.Name, NewValue: string(cur.Status)})
+	case cur == nil:
+		out = append(out, statuslog.Entry{Type: statuslog.TypeRemoved, Level: statuslog.LevelAutomation, ObjectID: old.ID, Title: old.Name, OldValue: string(old.Status)})
+	case old.Status != cur.Status:
+		out = append(out, statuslog.Entry{Type: statuslog.TypeStatus, Level: statuslog.LevelAutomation, ObjectID: cur.ID, Title: cur.Name, OldValue: string(old.Status), NewValue: string(cur.Status)})
+	}
+
+	prev := map[string]AutomationMember{}
+	if old != nil {
+		for _, m := range old.Members {
+			prev[m.ID] = m
+		}
+	}
+	seen := map[string]bool{}
+	if cur != nil {
+		for _, m := range cur.Members {
+			seen[m.ID] = true
+			p, existed := prev[m.ID]
+			if !existed {
+				out = append(out, statuslog.Entry{Type: statuslog.TypeCreated, Level: statuslog.LevelMember, ObjectID: m.ID, Parents: parents, NewValue: string(m.Status)})
+				continue
+			}
+			if p.Status != m.Status {
+				out = append(out, statuslog.Entry{Type: statuslog.TypeStatus, Level: statuslog.LevelMember, ObjectID: m.ID, Parents: parents, OldValue: string(p.Status), NewValue: string(m.Status)})
+			}
+			if edges, changed := memberEdgeDetail(p, m); changed {
+				out = append(out, statuslog.Entry{Type: statuslog.TypePath, Level: statuslog.LevelMember, ObjectID: m.ID, Parents: parents, Detail: edges})
+			}
+		}
+	}
+	for id, p := range prev {
+		if !seen[id] {
+			out = append(out, statuslog.Entry{Type: statuslog.TypeRemoved, Level: statuslog.LevelMember, ObjectID: id, Parents: parents, OldValue: string(p.Status)})
+		}
+	}
+	return out
+}
+
+func memberEdgeDetail(old, cur AutomationMember) (json.RawMessage, bool) {
+	if old.OnComplete == cur.OnComplete && old.OnBlocked == cur.OnBlocked && old.OnFailed == cur.OnFailed {
+		return nil, false
+	}
+	raw, _ := json.Marshal(map[string][2]string{
+		"on_complete": {old.OnComplete, cur.OnComplete},
+		"on_blocked":  {old.OnBlocked, cur.OnBlocked},
+		"on_failed":   {old.OnFailed, cur.OnFailed},
+	})
+	return raw, true
 }
 
 // Delete removes the Automation with id. Only draft, completed and cancelled
@@ -520,6 +610,7 @@ func (s *AutomationStore) Delete(id string) error {
 			s.mu.Unlock()
 			return err
 		}
+		s.recordStatus(a, nil)
 		return nil
 	})
 }
