@@ -16,6 +16,8 @@ type recFakeSource struct {
 	listErr    error
 	created    int
 	createdKey string
+	createErr  error
+	notCreated bool
 }
 
 func (s *recFakeSource) occurrenceSource() OccurrenceSource {
@@ -32,7 +34,10 @@ func (s *recFakeSource) occurrenceSource() OccurrenceSource {
 					Create: func(context.Context) (bool, error) {
 						s.created++
 						s.createdKey = key
-						return true, nil
+						if s.createErr != nil {
+							return false, s.createErr
+						}
+						return !s.notCreated, nil
 					},
 				}
 			}
@@ -65,6 +70,7 @@ type recFakeStore struct {
 	loadErr       error
 	saveErr       error
 	saveCount     int
+	lastSaved     SourceMark
 }
 
 func (s *recFakeStore) EnabledBefore() (bool, error) { return s.enabledBefore, s.enabledErr }
@@ -73,6 +79,7 @@ func (s *recFakeStore) Load() (SourceMark, bool, error) {
 }
 func (s *recFakeStore) Save(m SourceMark) error {
 	s.saveCount++
+	s.lastSaved = m
 	return s.saveErr
 }
 
@@ -91,13 +98,14 @@ func (s *recFakeSeen) Has(_ context.Context, key string) (bool, error) {
 type recFakeAlarm struct {
 	open       bool
 	openErr    error
+	raiseErr   error
 	raiseCalls []int
 }
 
 func (a *recFakeAlarm) Open() (bool, error) { return a.open, a.openErr }
 func (a *recFakeAlarm) Raise(waiting int) error {
 	a.raiseCalls = append(a.raiseCalls, waiting)
-	return nil
+	return a.raiseErr
 }
 
 func TestSrcReconcileStartMarkStopsTheStorm(t *testing.T) {
@@ -321,6 +329,151 @@ func TestSrcReconcileStartMarkStopsTheStorm(t *testing.T) {
 		}
 		if store.saveCount != 1 {
 			t.Errorf("Save count = %d, want 1", store.saveCount)
+		}
+	})
+}
+
+func TestSrcReconcileFailuresSurface(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now()
+	hash := recFakeHash
+	boom := errors.New("boom")
+	marked := func(keys ...string) SourceMark {
+		return SourceMark{Sources: map[string]SourceCapture{
+			"a": {At: now, Keys: recFakeHashSet(keys)},
+		}}
+	}
+
+	t.Run("EnabledBefore error stops before any create", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: recFakeKeys("old", 2)}
+		store := &recFakeStore{enabledErr: boom}
+		_, err := Reconcile(ctx, store, &recFakeSeen{keys: map[string]bool{}}, &recFakeAlarm{},
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if !errors.Is(err, boom) || !errors.Is(err, ErrNoSourceMark) {
+			t.Fatalf("error = %v, want the EnabledBefore error with ErrNoSourceMark", err)
+		}
+		if src.created != 0 {
+			t.Errorf("Create calls = %d, want 0", src.created)
+		}
+	})
+
+	t.Run("Load error stops before any create", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: recFakeKeys("old", 2)}
+		store := &recFakeStore{enabledBefore: true, found: true, loadErr: boom}
+		_, err := Reconcile(ctx, store, &recFakeSeen{keys: map[string]bool{}}, &recFakeAlarm{},
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if !errors.Is(err, boom) || !errors.Is(err, ErrNoSourceMark) {
+			t.Fatalf("error = %v, want the Load error with ErrNoSourceMark", err)
+		}
+		if src.created != 0 {
+			t.Errorf("Create calls = %d, want 0", src.created)
+		}
+	})
+
+	t.Run("seen lookup error stops the pass", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: []string{"new-1"}}
+		store := &recFakeStore{enabledBefore: true, found: true, mark: marked()}
+		_, err := Reconcile(ctx, store, &recFakeSeen{err: boom}, &recFakeAlarm{},
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if !errors.Is(err, boom) {
+			t.Fatalf("error = %v, want the seen error", err)
+		}
+		if src.created != 0 {
+			t.Errorf("Create calls = %d, want 0", src.created)
+		}
+	})
+
+	t.Run("alarm Open error stops before any create", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: []string{"new-1"}}
+		store := &recFakeStore{enabledBefore: true, found: true, mark: marked()}
+		_, err := Reconcile(ctx, store, &recFakeSeen{keys: map[string]bool{}}, &recFakeAlarm{openErr: boom},
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if !errors.Is(err, boom) {
+			t.Fatalf("error = %v, want the alarm Open error", err)
+		}
+		if src.created != 0 {
+			t.Errorf("Create calls = %d, want 0", src.created)
+		}
+	})
+
+	t.Run("Create error is returned", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: []string{"new-1", "new-2"}, createErr: boom}
+		store := &recFakeStore{enabledBefore: true, found: true, mark: marked()}
+		res, err := Reconcile(ctx, store, &recFakeSeen{keys: map[string]bool{}}, &recFakeAlarm{},
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if !errors.Is(err, boom) {
+			t.Fatalf("error = %v, want the Create error", err)
+		}
+		if res.Created != 0 {
+			t.Errorf("Created = %d, want 0", res.Created)
+		}
+	})
+
+	t.Run("a Create that reports not created is not counted or raised", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: recFakeKeys("new", 3), notCreated: true}
+		store := &recFakeStore{enabledBefore: true, found: true, mark: marked()}
+		alarm := &recFakeAlarm{}
+		res, err := Reconcile(ctx, store, &recFakeSeen{keys: map[string]bool{}}, alarm,
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if err != nil {
+			t.Fatalf("Reconcile() error = %v, want nil", err)
+		}
+		if res.Created != 0 {
+			t.Errorf("Created = %d, want 0", res.Created)
+		}
+		if len(alarm.raiseCalls) != 0 {
+			t.Errorf("Raise calls = %v, want none", alarm.raiseCalls)
+		}
+	})
+
+	t.Run("exactly the cap creates 50 and raises nothing", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: recFakeKeys("new", 50)}
+		store := &recFakeStore{enabledBefore: true, found: true, mark: marked()}
+		alarm := &recFakeAlarm{}
+		res, err := Reconcile(ctx, store, &recFakeSeen{keys: map[string]bool{}}, alarm,
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if err != nil {
+			t.Fatalf("Reconcile() error = %v, want nil", err)
+		}
+		if res.Created != 50 {
+			t.Errorf("Created = %d, want 50", res.Created)
+		}
+		if len(alarm.raiseCalls) != 0 {
+			t.Errorf("Raise calls = %v, want none with nothing waiting", alarm.raiseCalls)
+		}
+	})
+
+	t.Run("Raise error is returned at the cap", func(t *testing.T) {
+		src := &recFakeSource{name: "a", occs: recFakeKeys("new", 51)}
+		store := &recFakeStore{enabledBefore: true, found: true, mark: marked()}
+		alarm := &recFakeAlarm{raiseErr: boom}
+		_, err := Reconcile(ctx, store, &recFakeSeen{keys: map[string]bool{}}, alarm,
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if !errors.Is(err, boom) {
+			t.Fatalf("error = %v, want the Raise error", err)
+		}
+	})
+
+	t.Run("an empty source is marked so its later occurrences are created", func(t *testing.T) {
+		first := &recFakeStore{}
+		empty := &recFakeSource{name: "a"}
+		if _, err := Reconcile(ctx, first, &recFakeSeen{keys: map[string]bool{}}, &recFakeAlarm{},
+			hash, []OccurrenceSource{empty.occurrenceSource()}, now); err != nil {
+			t.Fatalf("first Reconcile() error = %v, want nil", err)
+		}
+		if _, ok := first.lastSaved.Sources["a"]; !ok {
+			t.Fatal("empty source has no mark entry after the first pass")
+		}
+
+		later := &recFakeStore{enabledBefore: true, found: true, mark: first.lastSaved}
+		src := &recFakeSource{name: "a", occs: []string{"new-1"}}
+		res, err := Reconcile(ctx, later, &recFakeSeen{keys: map[string]bool{}}, &recFakeAlarm{},
+			hash, []OccurrenceSource{src.occurrenceSource()}, now)
+		if err != nil {
+			t.Fatalf("second Reconcile() error = %v, want nil", err)
+		}
+		if res.Created != 1 {
+			t.Errorf("Created = %d, want 1 (the occurrence is new, not baseline)", res.Created)
 		}
 	})
 }
