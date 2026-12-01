@@ -24,9 +24,10 @@ func TestBL89_FakeTmux_SendInput_UsesSettleForSchedule(t *testing.T) {
 	mgr, fake := newTestManagerWithFake(t)
 	mgr.SetScheduleSettleMs(200)
 
+	fake.Pane["cs-aa01"] = idlePane
 	_ = mgr.SaveSession(&Session{
 		ID: "aa01", FullID: "testhost-aa01", TmuxSession: "cs-aa01",
-		State: StateWaitingInput, UpdatedAt: time.Now(),
+		State: StateWaitingInput, UpdatedAt: time.Now(), BackendFamily: "claude-code",
 	})
 
 	if err := mgr.SendInput("testhost-aa01", "hello", "schedule"); err != nil {
@@ -49,9 +50,10 @@ func TestBL89_FakeTmux_SendInput_UsesSettleForAllSourcesWhenConfigured(t *testin
 		// Filter input types only through an open gate (closed by default).
 		mgr.SetFilterInputGate(func(string) error { return nil })
 
+		fake.Pane["cs-bb01"] = idlePane
 		_ = mgr.SaveSession(&Session{
 			ID: "bb01", FullID: "testhost-bb01", TmuxSession: "cs-bb01",
-			State: StateWaitingInput, UpdatedAt: time.Now(),
+			State: StateWaitingInput, UpdatedAt: time.Now(), BackendFamily: "claude-code",
 		})
 
 		if err := mgr.SendInput("testhost-bb01", "hi", source); err != nil {

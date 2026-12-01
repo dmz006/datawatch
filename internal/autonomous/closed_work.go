@@ -79,6 +79,12 @@ func hasShippedRecord(p *PRD) bool {
 	return p != nil && strings.TrimSpace(p.MergedInRelease) != "" && strings.TrimSpace(p.MergeCommit) != ""
 }
 
+// forceStands says the operator forced this record's shipped work to run and
+// no merge commit was recorded since: the forced commit was set aside.
+func forceStands(p *PRD) bool {
+	return p != nil && p.ClosedWorkOverride != nil && strings.TrimSpace(p.MergeCommit) == ""
+}
+
 // overrideCovers says the operator's force names this record's merge commit.
 func overrideCovers(p *PRD) bool {
 	return p != nil && p.ClosedWorkOverride != nil &&
@@ -288,7 +294,7 @@ func (m *Manager) DeliverShippedQueued() []string {
 
 // ForceClosedWork is the operator's explicit, audited override for one shipped
 // record: it names the merge commit it covers, records who and why on the
-// Automaton, and, when the daemon itself dropped the Automaton as delivered,
+// Automaton, moves the old completion proof to ProofHistory, and, when the daemon itself dropped the Automaton as delivered,
 // restores the status it had so it can run again. Closed work (archived,
 // cancelled, rejected, or completed by any other route) cannot be forced.
 func (m *Manager) ForceClosedWork(id, actor, reason string) (*PRD, error) {
@@ -306,6 +312,10 @@ func (m *Manager) ForceClosedWork(id, actor, reason string) (*PRD, error) {
 	at := m.holdNow()
 	var refuse error
 	err := m.store.CommitPRDIfRev(id, rev, func(p *PRD) bool {
+		if forceStands(p) {
+			refuse = fmt.Errorf("automaton %q already carries a force for commit %s", id, shortCommit(p.ClosedWorkOverride.Commit))
+			return false
+		}
 		if !hasShippedRecord(p) {
 			refuse = fmt.Errorf("automaton %q has no shipped record: there is nothing to force", id)
 			return false
@@ -332,6 +342,7 @@ func (m *Manager) ForceClosedWork(id, actor, reason string) (*PRD, error) {
 		if restored != "" {
 			note += fmt.Sprintf(" The daemon had marked it delivered; its status is back to %s.", restored)
 		}
+		setProofAsideLocked(p, actor, "forced run: "+reason, at)
 		p.Decisions = append(p.Decisions, Decision{At: at, Kind: DecisionClosedWorkOverride, Actor: actor, Note: note})
 		return true
 	})

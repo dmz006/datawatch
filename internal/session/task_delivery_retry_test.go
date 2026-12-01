@@ -31,7 +31,7 @@ import (
 const tdrBannerPane = "▐▛███▜▌  Claude Code v2.0.14\n" +
 	"✔ Update installed · Restart to apply: /restart\n" +
 	"Found 2 setting issues · run /doctor for details\n\n" +
-	"❯ Try \"how does this work?\"\n  ? for shortcuts"
+	"──────────\n❯\u00a0\x1b[7mT\x1b[0mry \"how does this work?\"\n──────────\n  ? for shortcuts"
 
 // tdrSaveWaiting saves a one-shot claude-code session that is waiting for
 // input on the fake multiplexer. No screen watcher is started, so the pane
@@ -43,8 +43,10 @@ func tdrSaveWaiting(t *testing.T, mgr *Manager, id string) *Session {
 		FullID:      "testhost-" + id,
 		TmuxSession: "cs-" + id,
 		OneShot:     true,
-		State:       StateWaitingInput,
-		UpdatedAt:   time.Now(),
+		// the agent its name and comment say it is
+		BackendFamily: "claude-code",
+		State:         StateWaitingInput,
+		UpdatedAt:     time.Now(),
 	}
 	if err := mgr.SaveSession(sess); err != nil {
 		t.Fatalf("SaveSession: %v", err)

@@ -26,7 +26,7 @@ func (g guardedFake) SendKeysGuarded(session, keys string, settle time.Duration,
 	return submitUnlessVetoed(g.FakeTmux, session, keys, veto)
 }
 
-const toolIdlePane = "⏺ Done.\n\n  ? for shortcuts\n"
+const toolIdlePane = "⏺ Done.\n\n" + idlePane + "  ? for shortcuts\n"
 
 func TestToolInputRereadsScreenBeforeEnter(t *testing.T) {
 	cases := map[string]struct {

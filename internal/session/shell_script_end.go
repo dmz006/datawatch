@@ -35,7 +35,7 @@ func showsShellScriptFailure(lines []string) bool {
 // failsOnShellFailureLine reports whether sess is the kind a failure line ends.
 // It reads only what is fixed at launch; failShellScript checks the state.
 func failsOnShellFailureLine(sess *Session) bool {
-	return sess.BackendFamily == "shell" && sess.OneShot
+	return sess.BackendFamily == "shell" && sess.OneShot && verdictToken(sess) == ""
 }
 
 func isLive(state State) bool {
@@ -88,6 +88,20 @@ func (m *Manager) failMissedShellScripts() {
 		out, err := m.tmux.CapturePaneScrollback(snap.TmuxSession, 500)
 		if err == nil && showsShellScriptFailure(strings.Split(out, "\n")) {
 			m.failShellScript(snap.FullID)
+		}
+	}
+}
+
+// readMissedScriptVerdicts ends the ad-hoc script runs whose verdict, either
+// one, no watcher saw.
+func (m *Manager) readMissedScriptVerdicts() {
+	for _, sess := range m.store.List() {
+		snap := m.store.Snapshot(sess)
+		if !snap.ScriptShell || !isLive(snap.State) || snap.TmuxSession == "" || snap.PRDID != "" {
+			continue
+		}
+		if out, err := m.tmux.CapturePaneScrollback(snap.TmuxSession, 500); err == nil {
+			m.readVerdict(snap.FullID, out)
 		}
 	}
 }

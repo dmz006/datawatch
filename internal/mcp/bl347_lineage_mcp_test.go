@@ -117,10 +117,12 @@ func TestReplyToParent_Success(t *testing.T) {
 	// Parent must be in a state that accepts SendInput.
 	s.manager.SaveSession(&session.Session{ //nolint:errcheck
 		ID: "pp20", FullID: "testhost-pp20", Hostname: "testhost",
-		TmuxSession: "cs-pp20",
-		Task:        "parent task", State: session.StateWaitingInput,
+		TmuxSession: "cs-pp20", BackendFamily: "claude-code",
+		Task: "parent task", State: session.StateWaitingInput,
 		UpdatedAt: time.Now(), CreatedAt: time.Now(),
 	})
+	// claude's framed, empty input box
+	s.manager.WithFakeTmux().Pane["cs-pp20"] = "────────\n❯ \n────────\n  ? for shortcuts"
 	s.manager.SaveSession(&session.Session{ //nolint:errcheck
 		ID: "cc20", FullID: "testhost-cc20", Hostname: "testhost",
 		ParentID: "testhost-pp20",

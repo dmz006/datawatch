@@ -32,6 +32,10 @@ const (
 	// answers the known startup dialogs on purpose, so it is held back only
 	// by tool and safety approval prompts.
 	StartupAcceptSource = "auto-accept-disclaimer"
+	// SessionCLIInputSource marks input one session sends to another with
+	// the command line, so it is held to the rules for senders that are not
+	// a person.
+	SessionCLIInputSource = "session-cli"
 )
 
 var automatedInputSources = map[string]bool{
@@ -49,6 +53,8 @@ var automatedInputSources = map[string]bool{
 	"lifecycle-sub":     true,
 	"idle-nudge":        true,
 	"task-redelivery":   true,
+	// SessionCLIInputSource: `datawatch session send` run inside a session.
+	SessionCLIInputSource: true,
 }
 
 // IsAutomatedInputSource reports whether source names a daemon sender that
@@ -444,7 +450,36 @@ func (m *Manager) SendAutomatedRawKeys(fullID, data, source string) error {
 		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: source, Length: len(data), Reason: err.Error()})
 		return err
 	}
+	snap := m.store.Snapshot(sess)
+	// A signalled worker's box is not looked at: SendRawKeys refuses it as that.
+	if snap.OutputMode != "chat" && m.FinishRefusal(sess.FullID) == nil {
+		defer m.lockTyping(sess.FullID)()
+		if err := m.inputBoxCheck(&snap); err != nil {
+			m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: source, Length: len(data), Reason: err.Error()})
+			return err
+		}
+	}
 	return m.SendRawKeys(sess.FullID, data)
+}
+
+// freeBoxFor is inputBoxCheck for the daemon's own keystroke paths.
+func (m *Manager) freeBoxFor(sess *Session) error {
+	snap := m.store.Snapshot(sess)
+	if snap.OutputMode == "chat" {
+		return nil
+	}
+	return m.inputBoxCheck(&snap)
+}
+
+// holdRateLimitResume keeps the line that resumes a rate-limited session until
+// its input box is free.
+func (m *Manager) holdRateLimitResume(sess *Session, msg string, cause error) {
+	m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: "rate-limit-resume", Length: len(msg), Reason: cause.Error()})
+	if m.schedStore != nil {
+		if err := m.holdInput(sess.FullID, msg, "rate-limit-resume", InputWaitReason(cause)); !errors.Is(err, ErrInputHeld) {
+			fmt.Printf("[rate-limit] %s: %v\n", sess.ID, err)
+		}
+	}
 }
 
 func isControlRune(r rune) bool { return r < 0x20 || r == 0x7f }
@@ -480,10 +515,19 @@ func (m *Manager) retryMCPServers(sess *Session, gap time.Duration) {
 		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: "mcp-retry", Reason: err.Error()})
 		return
 	}
+	// Not held: a later failure report asks for it again.
+	if err := m.freeBoxFor(sess); err != nil {
+		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: "mcp-retry", Reason: err.Error()})
+		return
+	}
 	m.noteInputSent(sess.FullID)
 	_ = m.tmux.SendKeys(sess.TmuxSession, "/mcp")
 	time.Sleep(gap)
 	if m.refuseIfApprovalPrompt(sess, "mcp-retry") != nil {
+		return
+	}
+	snap := m.store.Snapshot(sess)
+	if pane, err := m.tmux.CapturePaneLiveTail(snap.TmuxSession); err != nil || textBesideOurs(snap.BackendFamily, pane, "/mcp") {
 		return
 	}
 	_ = m.tmux.SendKeys(sess.TmuxSession, "")

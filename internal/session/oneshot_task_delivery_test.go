@@ -34,10 +34,14 @@ import (
 )
 
 const (
-	tdDisclaimerPane = "WARNING: Loading development channels outside local development is unsupported\n" +
+	// The framed, empty box above the dialog would pass the input-box check: only
+	// the screen reader holds the task. The dialog stays at the bottom.
+	tdDisclaimerPane = "──────────\n❯ \n──────────\n" +
+		"WARNING: Loading development channels outside local development is unsupported\n" +
 		"and may leak prompts and tool output.\n\n" +
 		"❯ 1. I am using this for local development\n  2. No, exit\n\nEnter to confirm · Esc to cancel"
-	tdIdlePane = "▐▛███▜▌  Claude Code v2.0.14\n\n❯ Try \"how does this work?\"\n  ? for shortcuts"
+	tdIdlePane = "▐▛███▜▌  Claude Code v2.0.14\n\n" +
+		"──────────\n❯\u00a0\x1b[7mT\x1b[0mry \"how does this work?\"\n──────────\n  ? for shortcuts"
 	// tdTask mirrors a PRD worker spec: the harness-appended instruction uses
 	// the "<one-line plain-text summary ...>" wording, which the existing
 	// "<one-sentence summary" placeholder guard does not match.

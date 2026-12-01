@@ -23,6 +23,10 @@ import (
 	"github.com/dmz006/datawatch/internal/session"
 )
 
+// emptyClaudeBox is claude's empty input box as recorded
+// (../session/testdata/unsent): two rules and its reverse-video cursor cell.
+const emptyClaudeBox = "──────────\n❯\u00a0\x1b[7m \x1b[0m\n──────────\n"
+
 const redeliveryTask = "You are running non-interactively as part of an automated pipeline. TASK-MARKER-7f3a"
 
 // channelReadyServer is bl90Server with a caller-owned data dir, so a test
@@ -132,7 +136,7 @@ func TestHandleChannelReady_HeartbeatNeverRepastesOneShotTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Pane shows the CLI update notice plus the idle prompt, as in 348b.
-	sessID := seedOneShot(t, s, fake, "258d", string(raw)+"\n❯ \n")
+	sessID := seedOneShot(t, s, fake, "258d", string(raw)+"\n"+emptyClaudeBox)
 
 	// First ready: the real, first-time delivery.
 	postChannelReady(t, s, sessID)
@@ -168,7 +172,7 @@ func TestHandleChannelReady_HeartbeatNeverRepastesOneShotTask(t *testing.T) {
 
 func TestHandleChannelReady_FreshOneShotStillGetsTaskOnce(t *testing.T) {
 	s, fake := channelReadyServer(t, t.TempDir())
-	sessID := seedOneShot(t, s, fake, "f00d", "❯ \n")
+	sessID := seedOneShot(t, s, fake, "f00d", emptyClaudeBox)
 
 	postChannelReady(t, s, sessID)
 	if n := waitTaskSends(fake, 1, 4*time.Second); n != 1 {
