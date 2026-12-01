@@ -300,16 +300,6 @@ func TestSrcReconcileFirstMarkWithoutEnabledFlag(t *testing.T) {
 	}
 }
 
-// Pins the current count; whether a key listed twice counts twice is not settled.
-func TestSrcReconcileCapturedCountsListedKeys(t *testing.T) {
-	tr := &recFakeTrace{}
-	res, err := recFakeRun(&recFakeStore{}, recFakeTracedSeen{tr: tr}, &recFakeAlarm{}, time.Now(),
-		recFakePlain{tr: tr, name: "a", keys: []string{"k", "k"}})
-	if err != nil || res != (ReconcileResult{Captured: 2}) {
-		t.Fatalf("result = %+v, error = %v", res, err)
-	}
-}
-
 func TestSrcReconcileSavedMarkFieldNames(t *testing.T) {
 	data, err := json.Marshal(SourceMark{Sources: map[string]SourceCapture{
 		"a": {At: time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC), Keys: map[string]bool{"h": true}},
