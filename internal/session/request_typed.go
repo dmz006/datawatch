@@ -72,14 +72,24 @@ func (m *Manager) requestTarget(fullID, source string, content bool) (Session, e
 
 // CanTypeRequest reports why a request's text could not be typed now.
 func (m *Manager) CanTypeRequest(fullID string) error {
-	_, err := m.requestTarget(fullID, RequestTypedSource, true)
-	return err
+	return m.canTypeForRequest(fullID, RequestTypedSource, true)
 }
 
 // CanTypeRequestNotice reports why a reminder could not be typed now.
 func (m *Manager) CanTypeRequestNotice(fullID string) error {
-	_, err := m.requestTarget(fullID, RequestNoticeSource, false)
-	return err
+	return m.canTypeForRequest(fullID, RequestNoticeSource, false)
+}
+
+// canTypeForRequest answers as typing would, the input box included.
+func (m *Manager) canTypeForRequest(fullID, source string, content bool) error {
+	snap, err := m.requestTarget(fullID, source, content)
+	if err != nil {
+		return err
+	}
+	if err := m.inputBoxCheck(&snap); err != nil {
+		return nothingTyped(err)
+	}
+	return nil
 }
 
 func (m *Manager) typeForRequest(fullID, input, source, record string, content bool) error {

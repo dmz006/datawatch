@@ -1,0 +1,28 @@
+set +x +v; for dw_k in DATAWATCH_BASE_URL DATAWATCH_PANE_SESSION DATAWATCH_SESSION_ID; do eval "$('/usr/bin/tmux' show-environment -s -t 'cs-host-0000' "$dw_k")"; done; unset dw_k
+[?2004l[?2004huser@host:/srv/start$ cd '@DIR@' && echo '# This session runs on datawatch.
+[?2004l[?2004h> - Sessions: running AI coding sessions.
+[?2004l[?2004h> - Projects: the folders sessions work in.
+[?2004l[?2004h> - Automata and Automations: planned multi-step work datawatch runs itself.
+[?2004l[?2004h> - Memory: facts kept between sessions.
+[?2004l[?2004h> - Federation: peers and compute nodes sharing work.
+[?2004l[?2004h> - Messaging channels: how datawatch talks to the operator.
+[?2004l[?2004h> - Secrets: stored credentials, never printed.
+[?2004l[?2004h> - Alerts: notices about sessions and the system.
+[?2004l[?2004h> Look first: run docs search, then docs read on the matching howto and definitions, before reading code or guessing a setting. Use the scope and project tools to learn where this session is, and the status tools for state.
+[?2004l[?2004h> Many more tools exist for infrastructure, observability, models, plugins and configuration; search the tool list and docs to find them.
+[?2004l[?2004h> 
+[?2004l[?2004h> echo A >> /tmp/made-up/out' && PROMPT_COMMAND='' PS1='datawatch:\w$ ' /bin/bash --norc M[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Kc
+[?2004l# This session runs on datawatch.
+- Sessions: running AI coding sessions.
+- Projects: the folders sessions work in.
+- Automata and Automations: planned multi-step work datawatch runs itself.
+- Memory: facts kept between sessions.
+- Federation: peers and compute nodes sharing work.
+- Messaging channels: how datawatch talks to the operator.
+- Secrets: stored credentials, never printed.
+- Alerts: notices about sessions and the system.
+Look first: run docs search, then docs read on the matching howto and definitions, before reading code or guessing a setting. Use the scope and project tools to learn where this session is, and the status tools for state.
+Many more tools exist for infrastructure, observability, models, plugins and configuration; search the tool list and docs to find them.
+
+echo A >> /tmp/made-up/out
+[?2004hdatawatch:@DIR@$ 

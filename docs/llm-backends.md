@@ -177,6 +177,39 @@ DATAWATCH_PI_FAILED: pi exited with status 3 (model ollama/qwen3.8:27b)
 DATAWATCH_PI_FAILED: pi produced no output
 ```
 
+### What makes a pi run complete
+
+A closed terminal alone never makes a `pi` or `pi-prompt` run complete. The
+success line the launch prints after pi returns ends with a code for that run
+(`DATAWATCH_COMPLETE: pi done [run <code>]`, or `pi session ended [run <code>]`
+on interactive `pi`), so the same words printed by pi are not it. When the
+terminal has gone, this launch's output log decides: the success line ends the
+session `complete`, a failure line ends it `failed` with the exit status, and
+with neither it ends `failed`, whatever else pi printed. The same holds for the
+reconciler, the log monitor, a daemon start, the finaliser and a saved session
+folder with no record. If datawatch looks before tmux has written the line to
+the log, a run that succeeded reads failed.
+
+A `pi-prompt` run can be marked `stalled` before its closed terminal is read,
+and the log monitor leaves such a run alone. It then reads `stalled` until the
+next [finaliser run](howto/sessions-deep-dive.md#the-finaliser) ends it the same
+way: at daemon start, and every `session.finalise_interval_minutes` (default 10;
+at `0` only at daemon start).
+
+While pi is still running, a finish signal from `pi` or `pi-prompt` and a report
+line from interactive `pi` complete a one-shot; neither does once the terminal
+is gone or its shell is back. A completion line is not read as a report on
+`pi-prompt`, and neither are the launch's own two lines on interactive `pi`.
+datawatch sees that pi is still running in the terminal's process list; when it
+cannot read that list and the terminal is open, the line counts. Limits: after a
+report line or a finish signal an error exit is not seen (after a finish signal
+datawatch also closes the terminal of a session no Automaton owns), and a
+`DATAWATCH_PI_FAILED` line that pi prints itself can still fail a run that then
+exits `0`.
+
+A run started before this upgrade has no code; its plain success line counts.
+You can still set a session's state yourself.
+
 When you see `DATAWATCH_PI_FAILED`, check these two things:
 
 1. **The model name.** Confirm it is provider-qualified (`provider/model`) and

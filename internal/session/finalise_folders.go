@@ -23,9 +23,8 @@ import (
 //   - The daemon holds no record (never stored, or archived). The folder is
 //     judged by its own saved fields: it is left alone while its terminal
 //     session exists or its recorded subprocess pid still runs the task;
-//     otherwise its state comes from GoneFinalState over the tail of the
-//     folder's output log, with ended_at set to now and end_note set to
-//     GoneEndNote.
+//     otherwise judgeGoneFolder decides, and only with no evidence of the result
+//     do GoneFinalState (over the log tail) and GoneEndNote apply. ended_at is now.
 //
 // Only session.json is rewritten, through a temporary file and a rename; every
 // other file in the folder is left as it was. A session.json that cannot be
@@ -132,10 +131,11 @@ func (m *Manager) folderUpdate(id, dir string, saved *Session, terminals map[str
 	if saved.TmuxSession != "" && m.tmux.SessionExists(saved.TmuxSession) {
 		return folderEnd{}, false
 	}
-	state, note := GoneFinalState(ReadOutputTail(own.LogFile, goneTailBytes))
-	if saved.LaunchFailure != "" {
-		state, note = StateFailed, saved.LaunchFailure
-	}
+	judged := *saved
+	judged.LogFile = own.LogFile
+	state, note := m.judgeGoneFolder(&judged, func() (State, string) {
+		return GoneFinalState(ReadOutputTail(own.LogFile, goneTailBytes))
+	})
 	ended := now
 	return folderEnd{state: state, endedAt: &ended, note: note}, true
 }

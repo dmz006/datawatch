@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -34,6 +35,7 @@ import (
 	"github.com/dmz006/datawatch/internal/platformcontext"
 	"github.com/dmz006/datawatch/internal/resources"
 	"github.com/dmz006/datawatch/internal/secfile"
+	"github.com/dmz006/datawatch/internal/session/runproof"
 	"github.com/dmz006/datawatch/internal/spendledger"
 	"github.com/dmz006/datawatch/internal/toolsettings"
 	"github.com/dmz006/datawatch/internal/workerprofile"
@@ -727,6 +729,8 @@ type Manager struct {
 	// because it tracks operator keystrokes specifically, whereas TTY mtime is
 	// updated by program output (AI writing to terminal) which is not typing.
 	lastRawInputAt map[string]time.Time
+	typingLocks    sync.Map // session full id -> *sync.Mutex, for checked sends
+	boxWaiting     sync.Map // session full id -> true while a task delivery waits on a box in use
 
 	// detection holds the active detection patterns (from config or defaults).
 	detection config.DetectionConfig
@@ -777,6 +781,9 @@ type Manager struct {
 	mu       sync.Mutex
 	monitors map[string]context.CancelFunc // fullID -> cancel func for monitor goroutine
 	trackers map[string]*Tracker           // fullID -> Tracker
+
+	// oneTime is the shells started to run one command (one_time_shell.go).
+	oneTime oneTimeShells
 
 	// launching holds the cancel func of every Start that has registered its
 	// launch (launch_registry.go), keyed by session full ID. launchSessions
@@ -3086,6 +3093,14 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		}
 	}
 
+	// Before the session folder is written, so a record rebuilt from it
+	// after a kill still knows a one-time shell; and before it can be sent
+	// anything.
+	if opt == nil || !opt.Subprocess {
+		m.armOneTimeShell(sess, backendObj, resumeID)
+		armRunResult(sess, backendObj)
+	}
+
 	// Create the session tracker (git-tracked folder)
 	tracker, err := NewTracker(m.dataDir, sess)
 	if err != nil {
@@ -3143,6 +3158,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		if err := m.store.Save(sess); err != nil {
 			return nil, fmt.Errorf("save subprocess session: %w", err)
 		}
+		m.saveSessionFolder(tracker)
 		m.notifySessionCreated(sess)
 		// Hold the session as a live runner before its goroutine starts, so
 		// there is no window where it runs but is not registered.
@@ -3157,7 +3173,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 
 	// Register the launch before the tmux session exists so DrainLaunches can
 	// find it. Every return path below deregisters it.
-	launchCtx, cancelLaunch := context.WithCancel(ctx)
+	launchCtx, cancelLaunch := context.WithCancel(llm.WithRunToken(ctx, sess.RunToken))
 	if err := m.registerLaunch(sess, cancelLaunch); err != nil {
 		cancelLaunch()
 		return nil, err
@@ -3185,6 +3201,10 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	}
 	if backendName == "ollama" {
 		sess.OutputMode = "chat" // Ollama sessions are chat only, whatever the request says
+	}
+	if sess.OutputMode == "chat" {
+		m.disarmOneTimeShell(sess) // nothing is typed into a chat session
+		sess.ScriptShell = false
 	}
 	if opt != nil && opt.InputMode != "" {
 		sess.InputMode = opt.InputMode
@@ -3458,7 +3478,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		m.saveBackendState(sess)
 	} else {
 		// Fallback: run LLM binary directly (legacy path, no configured backend)
-		llmCmd := fmt.Sprintf("cd %s && NO_COLOR=1 %s --add-dir %s %q", projectDir, m.llmBin, projectDir, launchTask)
+		llmCmd := fmt.Sprintf("cd %s && %s NO_COLOR=1 %s --add-dir %s %q", projectDir, llm.ClaudeSuggestionsOff, m.llmBin, projectDir, launchTask)
 		if err := m.tmux.SendKeys(tmuxSession, llmCmd); err != nil {
 			m.abortLaunch(sess, tmuxSession, "spawn aborted: sending the LLM command failed")
 			return nil, fmt.Errorf("send LLM command: %w", err)
@@ -3503,6 +3523,12 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		m.abortLaunch(sess, tmuxSession, "spawn aborted: session save failed")
 		return nil, fmt.Errorf("save session: %w", err)
 	}
+	if sess.OneTimeShell != nil {
+		// Not left to the late write: a kill must not lose the marker.
+		if err := m.store.FlushIfDirty(); err != nil {
+			fmt.Printf("[one-time-shell] %s: write the session record: %v\n", fullID, err)
+		}
+	}
 
 	// Start monitoring the session output
 	monCtx, cancel := context.WithCancel(launchCtx)
@@ -3537,6 +3563,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	}
 
 	m.armTaskDeliveryAfterStart(monCtx, sess, backendObj, resumeID)
+	m.goBG(func() { m.deliverOneTimeShell(monCtx, fullID) })
 	m.notifySessionStart(sess)
 	m.runPlacementStartHook(sess)
 
@@ -3625,6 +3652,19 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 				// can complete it.
 				if current.BackendFamily == "claude-code" && m.endIfLaunchFailed(fullID) {
 					continue
+				}
+				// A non-zero claude exit ends the session failed, never
+				// complete. Read on every tick: the proof that the agent is
+				// gone can come after the line.
+				if current.BackendFamily == "claude-code" {
+					if status, failed := lastClaudeExitFailure(strings.Split(StripANSI(capture), "\n")); failed &&
+						m.endIfClaudeExitedNonZero(fullID, status) {
+						// This is the last tick: send the frame that shows why.
+						if capture != lastCapture && m.onScreenCapture != nil {
+							m.onScreenCapture(sess, strings.Split(capture, "\n"))
+						}
+						return
+					}
 				}
 				// Only send if content changed
 				if capture != lastCapture {
@@ -3809,6 +3849,14 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 							}
 						}
 					}
+					// A one-time shell ends on its own verdict only: the
+					// command can print any other line.
+					if m.endsOnVerdictOnly(fullID) {
+						if m.readVerdict(fullID, strings.Join(capLines, "\n")) {
+							return
+						}
+						continue
+					}
 					// A one-shot shell script that exited with an error.
 					if failsOnShellFailureLine(current) && showsShellScriptFailure(capLines) &&
 						m.failShellScript(current.FullID) {
@@ -3821,7 +3869,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 					// from older turns still on screen.
 					// Use HasPrefix per-line to avoid false positives from command
 					// echoes (e.g. "echo 'DATAWATCH_COMPLETE: ...'").
-					completionDetected := false
+					completionDetected, completionRead := false, ""
 					visibleScanLimit := 5
 					if current.OneShot {
 						visibleScanLimit = len(capLines)
@@ -3854,7 +3902,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 							break
 						}
 						for _, pat := range m.effectiveCompletionPatterns() {
-							if isRealCompletionLine(l, pat) {
+							if isRealCompletionLine(l, pat) && m.piResultAllows(sess, l) {
 								echoLocated = echoEnd >= 0
 								lRunes := []rune(l)
 								lastR := ""
@@ -3866,7 +3914,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 									lShort = lShort[:120]
 								}
 								m.debugf("StartScreenCapture: visible-scan match pat=%q line=%q (len=%d lastRune=%q) session=%s", pat, lShort, len(l), lastR, sess.FullID)
-								completionDetected = true
+								completionDetected, completionRead = true, l
 								break
 							}
 						}
@@ -3902,7 +3950,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 									break
 								}
 								for _, pat := range m.effectiveCompletionPatterns() {
-									if isRealCompletionLine(l, pat) {
+									if isRealCompletionLine(l, pat) && m.piResultAllows(sess, l) {
 										echoLocated = sbEchoEnd >= 0
 										sbRunes := []rune(l)
 										sbLast := ""
@@ -3914,7 +3962,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 											sbShort = sbShort[:120]
 										}
 										m.debugf("StartScreenCapture: scrollback-scan match pat=%q line=%q (len=%d lastRune=%q) session=%s", pat, sbShort, len(l), sbLast, sess.FullID)
-										completionDetected = true
+										completionDetected, completionRead = true, l
 										break
 									}
 								}
@@ -4046,6 +4094,10 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 								}
 								release()
 								return
+							}
+							if !m.proveComplete(current, []string{completionRead}, true) {
+								release()
+								continue
 							}
 							projGit := NewProjectGit(current.ProjectDir)
 							m.commitOnCompletion(current, projGit)
@@ -4699,6 +4751,10 @@ func (m *Manager) subprocessFinish(sess *Session, runErr error) {
 	}
 	snap := *current
 	oldState := snap.State
+	// A person's kill stands; its process exits afterwards.
+	if oldState.IsTerminal() {
+		return
+	}
 	if runErr != nil {
 		snap.State = StateFailed
 	} else {
@@ -4706,6 +4762,7 @@ func (m *Manager) subprocessFinish(sess *Session, runErr error) {
 		// as Complete — same as every other real completion path; a poller
 		// must never observe Complete while the worker's changes are still
 		// uncommitted.
+		snap.proof = runproof.FromExit(runErr)
 		m.commitOnCompletion(&snap, NewProjectGit(snap.ProjectDir))
 		snap.State = StateComplete
 	}
@@ -4831,6 +4888,7 @@ func (m *Manager) SendRawKeys(fullID, data string) error {
 			return fmt.Errorf("session %s not found", fullID)
 		}
 	}
+	m.NoteOutsideInput(sess.FullID, "keys were typed into it from the web terminal or an app")
 	if err := m.refuseRawKeys(sess, data); err != nil {
 		return err
 	}
@@ -4917,6 +4975,7 @@ func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarde
 	// sess is shared with the monitor goroutines, so read it through a
 	// snapshot and write it through store.Mutate below.
 	snap := m.store.Snapshot(sess)
+	m.NoteOutsideInput(fullID, fmt.Sprintf("something else was sent to it first (source %q)", source))
 	what := input
 	if record != "" {
 		what = record
@@ -5046,22 +5105,50 @@ func (m *Manager) sendInputRecorded(fullID, input, source, record string, guarde
 		}
 		return err
 	}
+	// Nothing is typed over text that has not been sent (unsent_input.go).
+	// The lock covers the look and the keys only: what follows them can send
+	// into this session again.
+	needsFree := needsFreeBox(source, guarded, &snap)
+	unlock := func() {}
+	if needsFree {
+		unlock = sync.OnceFunc(m.lockTyping(fullID))
+		defer unlock()
+		if err := m.inputBoxCheck(&snap); err != nil {
+			m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: fullID, Source: source, FilterID: filterID, Length: len(input), Reason: err.Error()})
+			return err
+		}
+	}
 	if source != StartupAcceptSource {
 		m.noteInputSent(fullID) // before the keys: a failed send may have typed
 	}
 	var sendErr error
+	besideText := false
 	submitter, canGuard := m.tmux.(guardedSubmitter)
 	switch {
 	case guarded && canGuard:
 		// Re-checked between the typed text and the Enter.
+		veto := paneShowsApprovalMenu
+		if needsFree {
+			veto = func(pane string) bool {
+				if paneShowsApprovalMenu(pane) {
+					return true
+				}
+				besideText = textBesideOurs(snap.BackendFamily, pane, input)
+				return besideText
+			}
+		}
 		sendErr = submitter.SendKeysGuarded(snap.TmuxSession, input,
-			time.Duration(m.scheduleSettleMs)*time.Millisecond, paneShowsApprovalMenu)
+			time.Duration(m.scheduleSettleMs)*time.Millisecond, veto)
+		if sendErr != nil && besideText {
+			sendErr = ErrTypedBesideText
+		}
 	case m.scheduleSettleMs > 0:
 		sendErr = m.tmux.SendKeysWithSettle(snap.TmuxSession, input,
 			time.Duration(m.scheduleSettleMs)*time.Millisecond)
 	default:
 		sendErr = m.tmux.SendKeys(snap.TmuxSession, input)
 	}
+	unlock()
 	if sendErr != nil {
 		if tool && errors.Is(sendErr, ErrPromptOnScreen) {
 			err := toolRefusalFor(sendErr, errToolPromptAppeared, errToolRereadFailed)
@@ -5215,6 +5302,7 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 
 	// Kill any leftover tmux session
 	m.killPane(sess.FullID, sess.TmuxSession, "restart: clearing leftover pane before relaunch")
+	oneTimeHold := m.resetOneTimeShell(sess.FullID)
 
 	// Resolve backend
 	backendName := sess.BackendFamily
@@ -5235,6 +5323,8 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 
 	// Reset session state
 	m.resetLaunchEvidence(sess)
+	armRunResult(sess, backendObj)
+	ctx = llm.WithRunToken(ctx, sess.RunToken)
 	oldState := sess.State
 	sess.State = StateRunning
 	sess.UpdatedAt = time.Now()
@@ -5252,7 +5342,9 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	sess.AwaitingInputAfterRelaunch = true
 	// What the log holds now was written by earlier launches.
 	sess.LaunchLogStart = 0
-	if st, err := os.Stat(sess.LogFile); err == nil {
+	if data, encrypted := m.encryptedLog(sess.LogFile); encrypted {
+		sess.LaunchLogStart = int64(len(data))
+	} else if st, err := os.Stat(sess.LogFile); err == nil {
 		sess.LaunchLogStart = st.Size()
 	}
 	m.mu.Lock()
@@ -5446,6 +5538,7 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 		m.abortLaunch(sess, sess.TmuxSession, "restart aborted: session save failed")
 		return nil, fmt.Errorf("save session: %w", err)
 	}
+	m.saveSessionFolder(m.getTracker(sess.FullID))
 
 	// Restart monitoring
 	projGit := NewProjectGit(sess.ProjectDir)
@@ -5477,6 +5570,9 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	// error return above leaves the hook uncalled. RestartSession delegates
 	// here, so it is covered too.
 	m.runPlacementStartHook(sess)
+	if oneTimeHold != "" {
+		m.holdOneTimeShell(sess.FullID, oneTimeHold)
+	}
 
 	return sess, nil
 }
@@ -6453,9 +6549,13 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 		isJudge = strings.HasPrefix(sess.Name, judgeSessionNamePrefix)
 	}
 
+	defer m.setBoxWaiting(fullID, false)
+
 	exited := false
 	notEchoed := false
 	agentLeft := false
+	// inUse is why the last attempt found someone's text in the box, or "".
+	inUse := ""
 	lastScreen := ""
 	attemptsMade := 0
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -6468,6 +6568,7 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 		}
 		outcome, screen := m.awaitOneShotPrompt(fullID, input, window)
 		lastScreen = screen
+		inUse = ""
 		switch outcome {
 		case oneShotReady:
 			err := m.SendInput(fullID, input, "channel-task")
@@ -6486,11 +6587,18 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 				m.debugf("DeliverOneShotTask: task text for %s never appeared in the pane within %s of typing (attempt %d/%d)", fullID, taskEchoWindow, attempt, maxAttempts)
 			} else {
 				agentLeft = errors.Is(err, ErrAgentLeft)
+				var notFree *inputBoxNotFree
+				if errors.As(err, &notFree) && notFree.holdsText {
+					inUse = notFree.reason
+				}
 				m.debugf("DeliverOneShotTask: send_input for %s attempt %d/%d (window %s): %v", fullID, attempt, maxAttempts, window, err)
 			}
 		case oneShotSessionExited:
 			m.debugf("DeliverOneShotTask: session for %s ended before attempt %d/%d could wait for its main prompt", fullID, attempt, maxAttempts)
 			exited = true
+		case oneShotBoxInUse:
+			inUse = screen
+			m.debugf("DeliverOneShotTask: the input box of %s was in use for %s, attempt %d/%d: %s", fullID, window, attempt, maxAttempts, screen)
 		case oneShotTimedOut:
 			m.debugf("DeliverOneShotTask: no ready input box within %s for %s attempt %d/%d: %s", window, fullID, attempt, maxAttempts, screen)
 		}
@@ -6510,6 +6618,15 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 	// delivery failure.
 	if m.endIfLaunchFailed(fullID) {
 		return ErrTaskUndelivered
+	}
+
+	// Ending the session here would throw away what is in its box. The task
+	// is held instead; the delivery claim stays, so nothing else types it.
+	if inUse != "" && !exited && m.schedStore != nil {
+		if err := m.holdInput(fullID, input, heldTaskSource, inUse); errors.Is(err, ErrInputHeld) {
+			fmt.Printf("[session] task for %s: %v\n", fullID, err)
+			return err
+		}
 	}
 
 	m.ReleaseTaskDelivery(fullID)
@@ -6897,15 +7014,15 @@ func (m *Manager) ReconnectBackends(reconnectFn func(sess *Session, bs *BackendS
 		}
 		// Verify tmux session still exists
 		if !m.tmux.SessionExists(sess.TmuxSession) {
-			if m.endIfLaunchFailed(sess.FullID) {
-				continue
-			}
-			m.debugf("reconnect: tmux session %s gone, marking complete", sess.TmuxSession)
-			// Commit the worker's work BEFORE the state is saved as Complete so
-			// no poller can observe Complete while changes are still uncommitted.
-			m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
-			m.markEnded(sess, StateComplete, EndReason{Caller: callerAt(0), Reason: "terminal gone when the daemon reconnected after a restart"})
-			_ = m.store.Save(sess)
+			caller := callerAt(0)
+			m.endGone(sess.FullID, func() {
+				m.debugf("reconnect: tmux session %s gone, marking complete", sess.TmuxSession)
+				// Commit the worker's work BEFORE the state is saved as Complete so
+				// no poller can observe Complete while changes are still uncommitted.
+				m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
+				m.markEnded(sess, StateComplete, EndReason{Caller: caller, Reason: "terminal gone when the daemon reconnected after a restart"})
+				_ = m.store.Save(sess)
+			})
 			continue
 		}
 		bs, err := LoadBackendState(sess.TrackingDir)
@@ -6955,7 +7072,21 @@ func (m *Manager) Close() error {
 	if m == nil || m.store == nil {
 		return nil
 	}
+	m.flushEncryptedOutput()
 	return m.store.Close()
+}
+
+// flushEncryptedOutput writes the output the encrypting pipes still hold in
+// memory, which would otherwise end with this process.
+func (m *Manager) flushEncryptedOutput() {
+	m.mu.Lock()
+	fifos := maps.Clone(m.encFIFOs)
+	m.mu.Unlock()
+	for id, fifo := range fifos {
+		if err := fifo.Flush(); err != nil {
+			fmt.Printf("[warn] save encrypted output for %s: %v\n", id, err)
+		}
+	}
 }
 
 // Store returns the manager's underlying session store. Tests use it with
@@ -7198,6 +7329,8 @@ func (m *Manager) ResumeRateLimitedSession(ctx context.Context, fullID string) {
 	resumeMsg := rateLimitResumeMsg
 	if err := m.automatedBlocked(sess.TmuxSession, "rate-limit-resume"); err != nil {
 		m.emitInputAudit(InputAuditEvent{Action: InputAuditRefused, SessionFullID: sess.FullID, Source: "rate-limit-resume", Length: len(resumeMsg), Reason: err.Error()})
+	} else if boxErr := m.freeBoxFor(sess); boxErr != nil && m.FinishRefusal(sess.FullID) == nil {
+		m.holdRateLimitResume(sess, resumeMsg, boxErr)
 	} else if m.mayTypeRateLimitResume(sess, resumeMsg) {
 		_ = m.tmux.SendKeys(sess.TmuxSession, resumeMsg)
 	}
@@ -7233,6 +7366,10 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 		if sess.Hostname != m.hostname {
 			continue
 		}
+		// A command that finished while the daemon was down.
+		if m.settleVerdict(sess.FullID) {
+			continue
+		}
 		recovering := false
 		if sess.State != StateRunning && sess.State != StateWaitingInput && sess.State != StateRateLimited {
 			// v9.0.7: self-heal a session stranded StateFailed by a bad
@@ -7254,10 +7391,16 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			// with a tmux-liveness false negative. Resurrecting those
 			// because a pane happens to still exist would override real
 			// intent instead of undoing a boot-time glitch.
-			if sess.State == StateFailed && sess.LaunchFailure == "" &&
+			_, ownFailure := m.recordedVerdict(sess.FullID)
+			if sess.State == StateFailed && sess.LaunchFailure == "" && !claudeExitStands(sess) && !ownFailure &&
 				sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
 				recovering = true
 			} else {
+				// A plain log's pipe outlives datawatch; the encrypting pipe's reader does not.
+				if m.encKey != nil && sess.State == StateStalled &&
+					sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
+					m.repipeEncrypted(sess)
+				}
 				continue
 			}
 		}
@@ -7289,16 +7432,23 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			if sess.Subprocess && m.reattachSubprocess(sess) {
 				continue
 			}
-			oldState := sess.State
-			sess.State = StateFailed
-			sess.UpdatedAt = time.Now()
-			_ = m.store.Save(sess)
-			m.noteEndedAtStart(sess, oldState)
-			if m.onStateChange != nil {
-				m.onStateChange(sess, oldState)
+			was, fellBack := m.store.Snapshot(sess).State, false
+			m.endGone(sess.FullID, func() {
+				fellBack = true
+				oldState := sess.State
+				sess.State = StateFailed
+				sess.UpdatedAt = time.Now()
+				_ = m.store.Save(sess)
+				m.noteEndedAtStart(sess, oldState)
+				if m.onStateChange != nil {
+					m.onStateChange(sess, oldState)
+				}
+				m.emitSessionEnd(sess)
+				m.triggerSummarize(sess.FullID, 200)
+			})
+			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
+				m.noteEndedAtStart(sess, was)
 			}
-			m.emitSessionEnd(sess)
-			m.triggerSummarize(sess.FullID, 200)
 			continue
 		}
 		// Check if tmux session still exists (retry once to handle transient
@@ -7310,18 +7460,22 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				goto resumeSession // tmux recovered
 			}
-			if m.endIfLaunchFailed(sess.FullID) {
-				continue
+			was, caller, fellBack := m.store.Snapshot(sess).State, callerAt(0), false
+			m.endGone(sess.FullID, func() {
+				fellBack = true
+				oldState := sess.State
+				m.markEnded(sess, StateFailed, EndReason{Caller: caller, Reason: "terminal gone after a daemon restart"})
+				_ = m.store.Save(sess)
+				m.noteEndedAtStart(sess, oldState)
+				if m.onStateChange != nil {
+					m.onStateChange(sess, oldState)
+				}
+				m.triggerSummarize(sess.FullID, 200)
+			})
+			// A run its own result shows failed is still named at start.
+			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
+				m.noteEndedAtStart(sess, was)
 			}
-			// Mark as failed — tmux session is confirmed gone
-			oldState := sess.State
-			m.markEnded(sess, StateFailed, EndReason{Caller: callerAt(0), Reason: "terminal gone after a daemon restart"})
-			_ = m.store.Save(sess)
-			m.noteEndedAtStart(sess, oldState)
-			if m.onStateChange != nil {
-				m.onStateChange(sess, oldState)
-			}
-			m.triggerSummarize(sess.FullID, 200)
 			continue
 		}
 
@@ -7348,17 +7502,12 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 		// fsnotify, but no new lines ever arrived because tmux was no
 		// longer piping. RepipeOutput unconditionally re-establishes
 		// the pipe regardless of which case applied.
-		//
-		// Encrypted-FIFO sessions need the FIFO re-created too (the old
-		// FIFO file is still on disk but nothing is reading from it).
-		// We skip re-pipe for encrypted sessions for now; operator will
-		// need to restart those manually until BL263 follow-up.
-		if m.encKey == nil {
-			if err := m.tmux.RepipeOutput(sess.TmuxSession, sess.LogFile); err != nil {
-				fmt.Printf("[warn] re-pipe tmux output for %s: %v\n", sess.FullID, err)
-			} else {
-				m.debugf("re-piped tmux session %q → %s after daemon restart", sess.TmuxSession, sess.LogFile)
-			}
+		if m.encKey != nil {
+			m.repipeEncrypted(sess)
+		} else if err := m.tmux.RepipeOutput(sess.TmuxSession, sess.LogFile); err != nil {
+			fmt.Printf("[warn] re-pipe tmux output for %s: %v\n", sess.FullID, err)
+		} else {
+			m.debugf("re-piped tmux session %q → %s after daemon restart", sess.TmuxSession, sess.LogFile)
 		}
 		// v6.12.2 — operator: "when the server restarts the session list
 		// is thinking that the session has stopped". Root cause: BL266
@@ -7404,6 +7553,30 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 		projGit := NewProjectGit(sess.ProjectDir)
 		m.goBG(func() { m.monitorOutput(monCtx, sess, projGit) })
 	}
+}
+
+// repipeEncrypted gives a pane that outlived datawatch a new encrypting pipe, which
+// appends to its log. On failure there is no log: never a plain one.
+func (m *Manager) repipeEncrypted(sess *Session) {
+	if sess.LogFile == "" {
+		return
+	}
+	fifo, err := secfile.NewEncryptingFIFO(sess.LogFile+".pipe", sess.LogFile+".enc", m.encKey)
+	if err == nil {
+		if err = m.tmux.RepipeOutput(sess.TmuxSession, fifo.FIFOPath()); err != nil {
+			_ = fifo.Close()
+		}
+	}
+	if err != nil {
+		fmt.Printf("[warn] re-pipe encrypted tmux output for %s: %v\n", sess.FullID, err)
+		return
+	}
+	m.mu.Lock()
+	if m.encFIFOs == nil {
+		m.encFIFOs = make(map[string]*secfile.EncryptingFIFO)
+	}
+	m.encFIFOs[sess.FullID] = fifo
+	m.mu.Unlock()
 }
 
 // StartReconciler launches a background goroutine that periodically checks for
@@ -7467,6 +7640,11 @@ func (m *Manager) tryTransitionToWaiting(fullID, matchedLine, promptCtx string, 
 	// read its pane: one completes it, and the other's delayed prompt check on the
 	// leftover shell must not undo that.
 	if current.OneShot && current.State.IsTerminal() {
+		return false
+	}
+	// Nor does a claude run that exited non-zero: the prompt on screen is the
+	// leftover shell's.
+	if claudeExitStands(current) {
 		return false
 	}
 
@@ -7954,6 +8132,7 @@ func (m *Manager) StartScheduleTimer(ctx context.Context) {
 	m.holdDaemonLock(ctx)
 	m.settleInterruptedFires(time.Now())
 	m.ensureResumesAtStart()
+	m.holdUntypedOneTimeShells()
 	go func() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
@@ -7987,7 +8166,7 @@ func (m *Manager) processScheduledItems(ctx context.Context) {
 			continue
 		}
 		if sent, err := m.FireScheduled(m.schedStore, sess.FullID, sc); !sent {
-			if !errors.Is(err, ErrPromptOnScreen) && !errors.Is(err, ErrFireTaken) {
+			if !errors.Is(err, ErrPromptOnScreen) && !errors.Is(err, ErrFireTaken) && !errors.Is(err, ErrInputBoxNotFree) {
 				fmt.Printf("[schedule] failed to send to %s: %v\n", sess.FullID, err)
 			}
 		} else {
@@ -8111,29 +8290,27 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				continue // transient
 			}
-			if m.endIfLaunchFailed(sess.FullID) {
-				continue
-			}
-			m.debugf("reconcile: session %s marked running but tmux gone — marking complete", sess.FullID)
-			oldState := sess.State
-			// Commit the worker's work BEFORE the state is saved as Complete so
-			// no poller can observe Complete while changes are still uncommitted.
-			m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
-			sess.State = StateComplete
-			sess.ClaudeAlive = nil // BL355: clear stale probe when session terminates
-			sess.UpdatedAt = time.Now()
-			_ = m.store.Save(sess)
-			if m.onStateChange != nil {
-				m.onStateChange(sess, oldState)
-			}
-			m.emitSessionEnd(sess)
-			// Cancel orphaned monitor if any
-			m.mu.Lock()
-			if cancel, ok := m.monitors[sess.FullID]; ok {
-				cancel()
-				delete(m.monitors, sess.FullID)
-			}
-			m.mu.Unlock()
+			m.endGone(sess.FullID, func() {
+				m.debugf("reconcile: session %s marked running but tmux gone — marking complete", sess.FullID)
+				oldState := sess.State
+				// Commit the worker's work BEFORE the state is saved as Complete so
+				// no poller can observe Complete while changes are still uncommitted.
+				m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
+				sess.State = StateComplete
+				sess.ClaudeAlive = nil // BL355: clear stale probe when session terminates
+				sess.UpdatedAt = time.Now()
+				_ = m.store.Save(sess)
+				if m.onStateChange != nil {
+					m.onStateChange(sess, oldState)
+				}
+				m.emitSessionEnd(sess)
+				m.mu.Lock()
+				if cancel, ok := m.monitors[sess.FullID]; ok {
+					cancel()
+					delete(m.monitors, sess.FullID)
+				}
+				m.mu.Unlock()
+			})
 		}
 
 		if !isActive && tmuxAlive && (sess.State == StateComplete || sess.State == StateFailed) {
@@ -8153,6 +8330,10 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 					time.Sleep(500 * time.Millisecond)
 					m.killPane(s.FullID, s.TmuxSession, "one-shot completed session still had a live pane")
 				}(sess)
+				continue
+			}
+			// A claude run that exited non-zero stays failed.
+			if claudeExitStands(sess) {
 				continue
 			}
 			// Session marked complete/failed but tmux is still alive — resume monitoring.
@@ -8190,6 +8371,17 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 				m.mu.Unlock()
 				m.goBG(func() { m.monitorOutput(monCtx, sess, projGit) })
 			}
+		}
+
+		// A one-time shell's verdict that no watcher read.
+		if isActive && tmuxAlive && m.settleVerdict(sess.FullID) {
+			continue
+		}
+
+		// A claude failure line no watcher read (the daemon was down or had just
+		// restarted, and no screen watcher runs without a browser).
+		if isActive && tmuxAlive && m.endIfClaudeRunFailed(sess.FullID) {
+			continue
 		}
 
 		// BL355: probe whether Claude process is alive in the pane.
@@ -8641,6 +8833,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 						// the main pane-watcher site above).
 						completionFound := false
 						completionIsExit := false // the line found is the launch command's own
+						completionRead := ""
 						visibleScanLimitCh := 5
 						if current.OneShot {
 							visibleScanLimitCh = len(capLines)
@@ -8663,8 +8856,8 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 								break
 							}
 							for _, pat := range m.effectiveCompletionPatterns() {
-								if isRealCompletionLine(cl, pat) {
-									completionFound = true
+								if isRealCompletionLine(cl, pat) && m.piResultAllows(sess, cl) {
+									completionFound, completionRead = true, cl
 									completionIsExit = isAgentExitLine(cl)
 									chEchoLocated = chEchoEnd >= 0
 									break
@@ -8693,8 +8886,8 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 										break
 									}
 									for _, pat := range m.effectiveCompletionPatterns() {
-										if isRealCompletionLine(cl, pat) {
-											completionFound = true
+										if isRealCompletionLine(cl, pat) && m.piResultAllows(sess, cl) {
+											completionFound, completionRead = true, cl
 											chEchoLocated = sbChEchoEnd >= 0
 											break
 										}
@@ -8738,7 +8931,8 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 								continue
 							}
 						}
-						if completionFound && (current.State == StateRunning || current.State == StateWaitingInput) {
+						if completionFound && isLive(current.State) &&
+							m.proveComplete(current, []string{completionRead}, true) {
 							oldState := current.State
 							// Run the post-session commit/tag BEFORE the state is saved as
 							// Complete — see the identical comment on the sibling branch
@@ -8827,24 +9021,24 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 			if !m.tmux.SessionExists(sess.TmuxSession) {
 				time.Sleep(500 * time.Millisecond)
 				if !m.tmux.SessionExists(sess.TmuxSession) {
-					if m.endIfLaunchFailed(sess.FullID) {
+					if m.stalledPiPrompt(sess.FullID) {
 						return
 					}
-					release, claimed := m.claimCompletion(sess.FullID)
-					if !claimed {
-						continue // the next tick sees how the other finisher left it
-					}
-					defer release()
-					current, ok := m.store.Get(sess.FullID)
-					if ok && (current.State == StateRunning || current.State == StateWaitingInput) {
+					busy := false
+					m.endGone(sess.FullID, func() {
+						release, claimed := m.claimCompletion(sess.FullID)
+						if !claimed {
+							busy = true
+							return
+						}
+						defer release()
+						current, ok := m.store.Get(sess.FullID)
+						if !ok || (current.State != StateRunning && current.State != StateWaitingInput) {
+							return
+						}
 						oldState := current.State
-						// Run the post-session commit/tag BEFORE the state is saved as
-						// Complete: a poller (e.g. the autonomous verifier) reads session
-						// state to decide when to compute its git diff, and must never see
-						// Complete while the worker's own changes are still uncommitted —
-						// that race produced spurious "no changes detected" verification
-						// failures against a file the worker had, in fact, just written and
-						// committed correctly.
+						// Commit before saving Complete: the verifier diffs the work as soon
+						// as it reads that state, and would find no changes.
 						m.commitOnCompletion(current, projGit)
 						current.State = StateComplete
 						current.UpdatedAt = time.Now()
@@ -8863,6 +9057,9 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 							m.onStateChange(current, oldState)
 						}
 						m.emitSessionEnd(current)
+					})
+					if busy {
+						continue // the next tick sees how the other finisher left it
 					}
 					return
 				}
@@ -8949,11 +9146,28 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	// New output arrived — reset prompt debounce timer (the LLM is still producing output)
 	m.resetPromptDebounce(sess.FullID)
 
+	if strings.Contains(line, " [run ") && m.readVerdict(sess.FullID, rawTrimmed) {
+		return
+	}
+
 	// Claude Code's self-update footer is recognised before rate-limit or
 	// prompt classification so it is only ever treated as benign activity.
 	isSelfUpdateNotice := m.matchesSelfUpdateDialog(line)
 	if isSelfUpdateNotice {
 		m.noteSelfUpdateDialog(sess.FullID)
+	}
+
+	// The claude launch command's failure line. Not read just after a restart,
+	// when old output can be drawn again; the reconciler reads it from the
+	// terminal then (endIfClaudeRunFailed).
+	if status, failed := claudeExitFailure(line); failed && sess.BackendFamily == "claude-code" {
+		m.mu.Lock()
+		restartTime, wasRestarted := m.restartedAt[sess.FullID]
+		m.mu.Unlock()
+		if (!wasRestarted || m.now().Sub(restartTime) >= m.restartGraceWindow()) &&
+			m.endIfClaudeExitedNonZero(sess.FullID, status) {
+			return
+		}
 	}
 
 	// For structured channel backends (MCP/ACP), keep ACP-specific status detection
@@ -9018,7 +9232,7 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 		completionLine := strings.TrimSpace(line)
 		for _, pat := range m.effectiveCompletionPatterns() {
 			if matchesCompletionPattern(completionLine, pat) {
-				if isCompletionPlaceholder(completionLine) {
+				if isCompletionPlaceholder(completionLine) || !m.piResultAllows(sess, completionLine) {
 					continue
 				}
 				// Post-restart grace window: when a session is restarted with
@@ -9064,6 +9278,9 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 						if m.onStateChange != nil {
 							m.onStateChange(current, oldState)
 						}
+						return
+					}
+					if !m.proveComplete(current, []string{completionLine}, true) {
 						return
 					}
 					// Run the post-session commit/tag BEFORE the state is saved as
@@ -9271,7 +9488,9 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	// `line` is already StripANSI'd at function entry (line 3731).
 	completionLine := strings.TrimSpace(line)
 	for _, pat := range m.effectiveCompletionPatterns() {
-		if matchesCompletionPattern(completionLine, pat) && !isCompletionPlaceholder(completionLine) {
+		// A one-time shell ends on its own verdict only (read above).
+		if matchesCompletionPattern(completionLine, pat) && !isCompletionPlaceholder(completionLine) &&
+			!m.endsOnVerdictOnly(sess.FullID) && m.piResultAllows(sess, completionLine) {
 			// Same post-restart grace window as the structured-channel path above.
 			m.mu.Lock()
 			restartTime, wasRestarted := m.restartedAt[sess.FullID]
@@ -9303,6 +9522,9 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 					if m.onStateChange != nil {
 						m.onStateChange(current, oldState)
 					}
+					return
+				}
+				if !m.proveComplete(current, []string{completionLine}, true) {
 					return
 				}
 				// Run the post-session commit/tag BEFORE the state is saved as

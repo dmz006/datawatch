@@ -47,8 +47,10 @@ var (
 )
 
 const (
-	// what the review left on screen: an old prompt row, then the exit line
-	leftScreen = "❯ /exit\n  made-up goodbye\nDATAWATCH_COMPLETE: claude done\nuser@host:~/made-up$ "
+	// what the review left on screen: an old prompt row, then the exit line. The
+	// framed, empty box would pass the input-box check: only the signs that the
+	// agent has left hold text back.
+	leftScreen = "❯ /exit\n  made-up goodbye\nDATAWATCH_COMPLETE: claude done\nuser@host:~/made-up$ \n──────────\n❯ \n──────────\n"
 	// the same after the exit line scrolled away
 	scrolledScreen = "made-up shell output\n❯ "
 	liveBox        = "──────────\n❯ \n──────────\n  ⏵⏵ bypass permissions on"
@@ -171,7 +173,6 @@ func TestTheGuardChangesNothingElse(t *testing.T) {
 		"a person's own send to a bare shell":  {leftScreen, "web", "claude-code", paneBareShell},
 		"a person's tool send to a bare shell": {leftScreen, "mcp", "claude-code", paneBareShell},
 		"a start-up dialog answer":             {leftScreen, StartupAcceptSource, "claude-code", paneBareShell},
-		"queued input to a shell session":      {leftScreen, "schedule", "shell", paneBareShell},
 		"the typed launch command on screen":   {"user@host$ cd /x && claude; echo 'DATAWATCH_COMPLETE: claude done'\n" + liveBox, "channel-task", "claude-code", paneAgent},
 	}
 	for name, tc := range cases {

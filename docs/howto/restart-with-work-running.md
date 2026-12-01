@@ -271,13 +271,12 @@ A verifier or guardrail judge session is taken over only if its agent had
 started. A hard kill while one is starting leaves a session with no agent in
 it: the new daemon ends it and starts a new one.
 
-A task with a stated reason for having no verification script passes without a
-verifier only when its first and only worker changed nothing. A replacement
-worker can find the earlier worker's files already there and change nothing,
-so after a replacement the AI verifier judges the task, told to read the
-project. The daemon records each worker launch on the task before it starts it
-(`worker_launches` in the raw JSON). A launch an older daemon was cut off in
-is not recorded.
+A task with a stated reason for having no verification script whose worker
+changed nothing is judged by the AI verifier, told to read the project. It is
+told when this was not the first worker: a replacement worker can find the
+earlier worker's files already there and change nothing. The daemon records
+each worker launch on the task before it starts it (`worker_launches` in the
+raw JSON). A launch an older daemon was cut off in is not recorded.
 
 The read-only report is `GET /api/autonomous/restart-interruptions` (also the `restart_interruptions` MCP tool, `datawatch autonomous restart-interruptions`, and the chat verb `autonomous restart-interruptions`): the same lists it names in the refusal, plus `needs_force`, which is set while any of them is in flight. A non-forced restart is refused while `needs_force` is set, and every refusal below reuses the report as is.
 

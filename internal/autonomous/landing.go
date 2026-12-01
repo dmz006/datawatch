@@ -301,8 +301,9 @@ const landingAncestorActor = "landing_ancestor"
 // pending and which has a branch: it resolves the default branch of the base
 // repository (m.archivedBaseRepo()) with defaultBranchForRepo, then asks git
 // (through m.archivedUnmergedGitRunner(), so tests inject a fake) whether the
-// branch is an ancestor of the default branch (merge-base --is-ancestor). An
-// exit success means the branch has landed on the default branch; any other
+// branch is an ancestor of the default branch (merge-base --is-ancestor) and
+// holds a recorded task commit of this Automaton (branchHoldsTaskCommit).
+// Both mean the branch has landed on the default branch; any other
 // answer, a missing branch, an empty base repository or a git error means
 // not landed, and the record is left pending, so an unknown state never
 // loses a branch. When it has landed, it resolves the merge commit - the
@@ -347,6 +348,11 @@ func (m *Manager) CheckLandingAncestor(ctx context.Context, id string) bool {
 	if tip == "" {
 		return false
 	}
+	// The ancestor answer alone is not enough: an empty branch, or one only
+	// refreshed from the default branch, passes it too.
+	if !m.branchHoldsTaskCommit(ctx, git, repo, p, tip) {
+		return false
+	}
 	commit := ""
 	if mb, err := git.Run(ctx, repo, "merge-base", branch, base); err == nil && strings.TrimSpace(mb) == tip {
 		commit = tip // fast-forward: the tip is on the default branch itself
@@ -385,6 +391,32 @@ func (m *Manager) CheckLandingAncestor(ctx context.Context, id string) bool {
 		return false
 	}
 	return true
+}
+
+// branchHoldsTaskCommit reports whether tip contains at least one recorded
+// attempt commit of a task of p that is not cancelled. No recorded commit, or
+// a git error, is false.
+func (m *Manager) branchHoldsTaskCommit(ctx context.Context, git MergeGitRunner, repo string, p *PRD, tip string) bool {
+	var shas []string
+	m.readLocked(func() {
+		for si := range p.Story {
+			for ti := range p.Story[si].Tasks {
+				if t := &p.Story[si].Tasks[ti]; t.Status != TaskCancelled {
+					shas = append(shas, t.AttemptCommitSHAs...)
+				}
+			}
+		}
+	})
+	for _, sha := range shas {
+		sha = strings.ToLower(strings.TrimSpace(sha))
+		if !storedCommitText.MatchString(sha) {
+			continue // a branch name or HEAD would always be "in the branch"
+		}
+		if _, err := git.Run(ctx, repo, "merge-base", "--is-ancestor", sha, tip); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // StartLandingMigration runs RunLandingMigrationOnce in a goroutine at daemon

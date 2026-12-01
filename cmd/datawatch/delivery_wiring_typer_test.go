@@ -22,6 +22,7 @@ func TestReqTypedDaemonTyper(t *testing.T) {
 	if err := mgr.SaveSession(s); err != nil {
 		t.Fatal(err)
 	}
+	fake.Pane[s.TmuxSession] = "──────────\n❯ \n──────────\n" // claude's framed, empty input box
 	ty := newRequestTyper(deliveryDeps{sessions: mgr})
 	ctx := context.Background()
 	if err := ty.Notice(ctx, s.FullID, "datawatch: 1 request(s) wait for you."); err != nil {

@@ -63,12 +63,12 @@ func TestBuildInteractiveCmd_CompletionOnlyOnZeroExit(t *testing.T) {
 		t.Fatalf("expected the zero-exit conditional %s in the command, got: %s", zeroBranch, cmd)
 	}
 
-	failureLine := `DATAWATCH_PI_FAILED: pi exited with status $pi_status`
+	failureLine := `DATAWATCH_""PI_FAILED: pi exited with status $pi_status`
 	if !strings.Contains(cmd, failureLine) {
 		t.Errorf("expected the failure line %q in the command, got: %s", failureLine, cmd)
 	}
 
-	completionLine := "DATAWATCH_COMPLETE: pi session ended"
+	completionLine := "DATAWATCH_''COMPLETE: pi session ended"
 	compPos := strings.Index(cmd, completionLine)
 	if compPos == -1 {
 		t.Fatalf("expected the completion line %q in the command, got: %s", completionLine, cmd)

@@ -86,6 +86,8 @@ func (m *Manager) LifeOf(sess *Session, terminals map[string]bool) Life {
 	return ClassifyLife(m.lifeFacts(sess, terminals))
 }
 
+func (f LifeFacts) drivenSubprocess() bool { return f.RunnerHeld || f.SubprocessAlive }
+
 func (m *Manager) lifeFacts(sess *Session, terminals map[string]bool) LifeFacts {
 	f := LifeFacts{
 		FinalState:  sess.State.IsTerminal(),

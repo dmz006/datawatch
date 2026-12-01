@@ -22,6 +22,13 @@ func scheduleRearmPolicy(c config.ScheduleConfig) session.RearmPolicy {
 	}
 }
 
+func scheduleAlertTarget(a session.ScheduleAlert) string {
+	if a.Schedule.SessionName != "" {
+		return "named " + a.Schedule.SessionName
+	}
+	return a.Schedule.SessionID
+}
+
 // scheduleAlertText words the operator alert for a schedule that keeps waiting
 // for capacity, that the re-arm policy gave up on, that has no live session
 // with its name, or whose send a restart cut off.
@@ -42,6 +49,10 @@ func scheduleAlertText(a session.ScheduleAlert) (level alertspkg.Level, title, b
 		return alertspkg.LevelWarn, "Scheduled command did not run: " + name,
 			fmt.Sprintf("Schedule %s (session %s) is now %s: %s. Check the session, and create it again if it is still wanted.",
 				a.Schedule.ID, target, a.Schedule.State, a.Settled)
+	case a.InputBox:
+		return alertspkg.LevelWarn, "Message waiting for the input box: " + name,
+			fmt.Sprintf("Schedule %s (session %s) has not been typed: %s. datawatch types it once the input box is known to be empty; a recurring schedule is typed once, not once for each fire it missed. Where datawatch cannot tell for this agent it keeps waiting: send the text yourself and cancel the schedule.",
+				a.Schedule.ID, scheduleAlertTarget(a), a.Schedule.LastError)
 	case a.SendFailed:
 		return alertspkg.LevelWarn, "Scheduled command send failed: " + name,
 			fmt.Sprintf("Sending schedule %s failed (%d in a row): %v. It stays scheduled; next fire %s.",

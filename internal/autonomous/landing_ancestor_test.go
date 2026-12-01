@@ -3,6 +3,7 @@ package autonomous
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -124,6 +125,10 @@ func lanPending(t *testing.T, h *coordHarness, i int, status PRDStatus, branch s
 	p.Git.Branch = branch
 	p.Git.BaseBranch = "main"
 	p.Landing = &Landing{State: LandingPending, Actor: "test", At: time.Now(), Reason: "branch created"}
+	// One task with a recorded commit, which git reports in the branch tip.
+	own := fmt.Sprintf("%040x", 0xc0ffee00+i)
+	p.Story = []Story{{ID: "lan-s", Tasks: []Task{{ID: "lan-t", Title: "code", Status: TaskCompleted, AttemptCommitSHAs: []string{own}}}}}
+	h.m.archivedUnmergedGit.(*lanGit).ancestor[own] = true
 	if err := h.m.store.SavePRD(p); err != nil {
 		t.Fatal(err)
 	}
@@ -280,5 +285,76 @@ func TestLandingAncestorCloseFinishedRecords(t *testing.T) {
 	p, _ := h.m.store.GetPRD(ahead)
 	if p.Landing.State != LandingPending {
 		t.Fatalf("ahead branch landing = %q, want pending", p.Landing.State)
+	}
+}
+
+// TestLandingAncestorRefusesBranchWithNoOwnWork: real git. A branch that is
+// on the default branch's ancestry but holds no recorded commit of a task of
+// this Automaton (empty, only refreshed from main, nothing recorded, or only
+// a cancelled task's commit) is not landed. One recorded task commit in the
+// branch tip lands it.
+func TestLandingAncestorRefusesBranchWithNoOwnWork(t *testing.T) {
+	repo := t.TempDir()
+	commit := func(name string) string {
+		keepWrite(t, repo, name, name)
+		gitCmd(t, repo, "add", name)
+		gitCmd(t, repo, "commit", "-q", "-m", name)
+		return strings.TrimSpace(gitCmd(t, repo, "rev-parse", "HEAD"))
+	}
+	gitCmd(t, repo, "init", "-q", "-b", "main")
+	base := commit("a")
+	gitCmd(t, repo, "branch", "empty")
+	gitCmd(t, repo, "branch", "refresh")
+	gitCmd(t, repo, "branch", "work")
+	commit("b")
+	gitCmd(t, repo, "checkout", "-q", "refresh")
+	gitCmd(t, repo, "merge", "-q", "--no-ff", "-m", "refresh", "main")
+	gitCmd(t, repo, "checkout", "-q", "main")
+	gitCmd(t, repo, "merge", "-q", "--no-ff", "-m", "merge refresh", "refresh")
+	gitCmd(t, repo, "checkout", "-q", "work")
+	own := commit("w")
+	gitCmd(t, repo, "checkout", "-q", "main")
+	gitCmd(t, repo, "merge", "-q", "--no-ff", "-m", "merge work", "work")
+	// A task commit that is on no merged branch.
+	gitCmd(t, repo, "checkout", "-q", "-b", "elsewhere", base)
+	elsewhere := commit("e")
+	gitCmd(t, repo, "checkout", "-q", "main")
+
+	m, _ := gateFixture(t)
+	cfg := m.Config()
+	cfg.WorktreeBaseRepo = repo
+	m.SetConfig(cfg)
+	for _, c := range []struct {
+		name, branch, sha string
+		status            TaskStatus
+		want              bool
+	}{
+		{"empty branch", "empty", "", TaskCompleted, false},
+		{"refresh-only branch", "refresh", "", TaskCompleted, false},
+		{"refresh-only branch, task commit elsewhere", "refresh", elsewhere, TaskCompleted, false},
+		{"merged branch with no recorded commit", "work", "", TaskCompleted, false},
+		{"only a cancelled task's commit", "work", own, TaskCancelled, false},
+		{"recorded text that is not a commit id", "work", "HEAD", TaskCompleted, false},
+		{"recorded task commit in the branch", "work", own, TaskCompleted, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			prd := gatePRD(t, m, repo, 0)
+			prd.Git.Branch = c.branch
+			prd.Landing = &Landing{State: LandingPending}
+			prd.Story[0].Tasks[0].Status = c.status
+			if c.sha != "" {
+				prd.Story[0].Tasks[0].AttemptCommitSHAs = []string{c.sha}
+			}
+			if err := m.Store().SavePRD(prd); err != nil {
+				t.Fatal(err)
+			}
+			if got := m.CheckLandingAncestor(context.Background(), prd.ID); got != c.want {
+				t.Fatalf("landed = %v, want %v", got, c.want)
+			}
+			got, _ := m.Store().GetPRD(prd.ID)
+			if landed := got.Landing.State == LandingLanded; landed != c.want {
+				t.Fatalf("stored landing = %+v, want landed %v", got.Landing, c.want)
+			}
+		})
 	}
 }

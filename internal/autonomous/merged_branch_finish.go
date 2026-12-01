@@ -18,9 +18,16 @@ const mergedBranchFinishTimeout = 20 * time.Second
 // already contained in the base branch. It returns true only when the
 // Automaton was moved to completed. Any git error, missing record or a commit
 // not in main returns false and changes nothing, so the normal path (and its
-// judge) still runs. Git is only read; no judge or executor is started.
+// judge) still runs. So does a task that has not ended (completed, failed or
+// cancelled): the old merge commit does not hold a reopened task's new work.
+// Git is only read; no judge or executor is started.
 func (m *Manager) finishIfMerged(prd *PRD) bool {
 	if prd == nil || prd.MergedAt == nil || prd.MergedAt.IsZero() {
+		return false
+	}
+	var open bool
+	m.readLocked(func() { open = !prdAllTasksTerminal(prd) })
+	if open {
 		return false
 	}
 	commit := strings.TrimSpace(prd.MergeCommit)
@@ -56,6 +63,9 @@ func (m *Manager) finishIfMerged(prd *PRD) bool {
 	err = m.store.CommitPRDIfRev(prd.ID, rev, func(p *PRD) bool {
 		if p.Status == PRDCompleted || p.Status == PRDCancelled || p.Status == PRDArchived {
 			return false
+		}
+		if !prdAllTasksTerminal(p) {
+			return false // reopened while git was being read
 		}
 		p.Status = PRDCompleted
 		p.BlockedReason = ""
