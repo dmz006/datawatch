@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Supervisor wakes still waiting to be typed, and the record of what was already typed into each session, are now saved (encrypted, in the data folder) and loaded at start, so a daemon restart keeps waiting wakes and does not type the same wake twice.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

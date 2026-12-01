@@ -16,6 +16,7 @@ package server
 
 import (
 	"context"
+	"log"
 	"sync"
 	"time"
 
@@ -46,6 +47,10 @@ type SupervisorWakeControllerConfig struct {
 	SendInput func(sessionID, text string) error
 	Clock     supervisorloop.WakeClock
 	Record    *supervisorloop.WakeRecord
+	// MemoryPath is where the wake memory (waiting wakes and what was typed) is
+	// saved across a restart, encrypted with MemoryKey; "" keeps it in memory.
+	MemoryPath string
+	MemoryKey  []byte
 }
 
 // SupervisorWakeController keeps the wake subscription set in step with the
@@ -65,6 +70,14 @@ type SupervisorWakeController struct {
 // NewSupervisorWakeController builds the controller and runs one Reconcile.
 func NewSupervisorWakeController(cfg SupervisorWakeControllerConfig) *SupervisorWakeController {
 	c := &SupervisorWakeController{cfg: cfg, memory: supervisorloop.NewWakeSendMemory()}
+	if cfg.MemoryPath != "" {
+		m, err := supervisorloop.NewPersistentWakeSendMemory(cfg.MemoryPath, cfg.MemoryKey)
+		if err != nil {
+			log.Printf("[supervisor-wake] restoring the wake memory failed, starting it empty: %v", err)
+		} else {
+			c.memory = m
+		}
+	}
 	c.Reconcile()
 	return c
 }
