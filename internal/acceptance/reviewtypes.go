@@ -232,7 +232,7 @@ type ModelAnswer struct {
 }
 
 // ReviewBackend starts a fresh run of a model for datawatch. It is the point
-// where the daemon plugs a reviewer in; nothing is plugged in yet.
+// where the daemon plugs a reviewer in.
 type ReviewBackend interface {
 	Run(ctx context.Context, req ModelRequest) (ModelAnswer, error)
 	Held() (reason string, until time.Time, held bool)

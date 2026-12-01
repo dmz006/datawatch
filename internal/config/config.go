@@ -10282,8 +10282,8 @@ type AcceptanceConfig struct {
 	WarnHours int `yaml:"warn_hours,omitempty" json:"warn_hours,omitempty"`
 	// ReviewerModel is the model of the independent reviewer: a Claude Sonnet
 	// or Haiku name, never Opus. Empty (default) means no reviewer, and items
-	// that need one read "cannot tell". The daemon has no way to start a
-	// reviewer run yet, so the setting has no effect until one is plugged in.
+	// that need one read "cannot tell". Each run is a fresh one-shot Claude
+	// Code session.
 	ReviewerModel string `yaml:"reviewer_model,omitempty" json:"reviewer_model,omitempty"`
 	// ProjectChecks are the saved, named commands a list may refer to. They
 	// are read from this file only: no API, tool or chat command writes them,

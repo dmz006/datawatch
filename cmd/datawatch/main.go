@@ -10210,6 +10210,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// The delivery check. Here every other store has opened, so a start that
 	// failed earlier has written none of its records. It reports only.
 	if workerBootstrap == nil {
+		acceptanceReviewBackend = newDaemonReviewerBackend(cfg, mgr.GetSession, func() *inference.Registry { return autonomousInferenceReg })
 		if _, err := deliveryWire.start(ctx, deliveryDeps{cfg: cfg, sessions: mgr, schedules: schedStore,
 			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer,
 			alert: func(title, body string) {

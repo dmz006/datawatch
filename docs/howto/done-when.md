@@ -27,7 +27,7 @@ It does not hold, block or merge anything because of them.
 - datawatch creates, fixes and checks a list by itself only for its
   [requests](requests.md). You create every other list through the surfaces
   below, and datawatch never checks those.
-- **No command is run on any list**, and no live source or reviewer is wired.
+- **No command is run on any list**, and no live source is wired.
   For a request's list, datawatch supplies the version of the work and the
   delivery receipt, so its file and receipt items can be checked. A request
   takes no command item, and a review item reads cannot tell.
@@ -192,14 +192,21 @@ pack; the `software` pack is opt-in.
 
 ## The independent reviewer
 
-The reviewer is built and **not connected**: the daemon has no way to start a
-reviewer run yet, so every item that needs one reads cannot tell ("no
-reviewer") and stays not done. What follows is how it behaves once connected.
-It has been tested only with a stand-in model.
+The reviewer is connected. With `acceptance.reviewer_model` set, each run is a
+fresh one-shot Claude Code session (named `acceptance-review-<id>`, in a folder
+of its own under the data folder, never in a project) that writes its reply to a
+file datawatch reads. It needs the `claude-code` model entry to allow `check`
+work. With the setting empty every item that needs a reviewer reads cannot tell
+("no reviewer") and stays not done. It has been proved with real Claude Code and
+a scripted stand-in model, not yet with a real model.
 
 - **Model:** `acceptance.reviewer_model`, a Claude Sonnet or Haiku name. Never
-  Opus or any other model. Empty (the default) means no reviewer. A run that
-  reports another model than the one asked for is not used.
+  Opus or any other model. Empty (the default) means no reviewer. The model
+  that answered is read from the run's own Claude transcript; a run whose
+  transcript names another model, none or more than one is not used.
+- **Holds:** no run starts while a usage back-off (the burn guard sets one too)
+  or a spent budget holds Claude; the items wait ("the review is held for
+  usage") and nothing is asked of the model.
 - **Who:** a run datawatch starts. A session that holds or held the work, wrote
   or changed the list, or a session started by one of those, cannot review it.
 - **One run for a request:** it judges all judged items together and has to

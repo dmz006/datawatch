@@ -1,6 +1,5 @@
 // ModelReviewer turns a fresh run of Claude Sonnet or Haiku into a reviewer
-// and drafter. The run itself comes from a ReviewBackend; the daemon plugs
-// none in yet.
+// and drafter. The run itself comes from a ReviewBackend.
 
 package acceptance
 
