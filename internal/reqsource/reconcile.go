@@ -87,6 +87,10 @@ func Reconcile(ctx context.Context, marks SourceMarkStore, seen ReconcileSeen, a
 		listed = append(listed, listedSource{name: src.Name, occs: occs})
 	}
 
+	fail := func(err error) (ReconcileResult, error) {
+		return result, errors.Join(append(listErrs, err)...)
+	}
+
 	capturedAny := false
 	for _, ls := range listed {
 		if _, ok := mark.Sources[ls.name]; ok {
@@ -105,12 +109,8 @@ func Reconcile(ctx context.Context, marks SourceMarkStore, seen ReconcileSeen, a
 	// that is not persisted, and captured keys are frozen at that point.
 	if capturedAny {
 		if err := marks.Save(mark); err != nil {
-			return result, err
+			return fail(err)
 		}
-	}
-
-	fail := func(err error) (ReconcileResult, error) {
-		return result, errors.Join(append(listErrs, err)...)
 	}
 
 	var pending []SourceOccurrence
