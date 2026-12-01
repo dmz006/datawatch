@@ -53,7 +53,7 @@ type DefectIntakeRecord struct {
 	Automation string `json:"automation,omitempty"`
 	// Message carries the offer failure for an error record.
 	Message string `json:"message,omitempty"`
-	// Attempts counts failed offers across re-records; a success keeps it.
+	// Kept across re-records, a success included, so the retry limit cannot start over.
 	Attempts int       `json:"attempts,omitempty"`
 	At       time.Time `json:"at"`
 	// An offer that went through but could not be saved; held so this process never repeats it.
@@ -128,7 +128,6 @@ func (m *Manager) intakeDefect(prd *PRD) {
 	}
 }
 
-// A nil result means there is nothing new to record.
 func (m *Manager) offerDefect(prd *PRD) *DefectIntakeRecord {
 	// A defect with a known parent starts from the parent's setup. Creation
 	// paths that set a parent have done this already (inheritFromParent is
