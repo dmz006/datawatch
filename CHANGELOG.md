@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- An accepted GitHub webhook and an accepted forwarded event are now saved to disk before the sender gets success, and handled once after a restart if they were not yet handled; if the save fails or the saved queue (256 items) is full the sender gets 503 and can retry, and a forwarded event whose id was already saved or handled is ignored.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

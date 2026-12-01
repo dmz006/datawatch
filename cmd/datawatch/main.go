@@ -64,6 +64,7 @@ import (
 	"github.com/dmz006/datawatch/internal/gitguard"
 	"github.com/dmz006/datawatch/internal/hookinstaller"
 	"github.com/dmz006/datawatch/internal/identity"
+	"github.com/dmz006/datawatch/internal/inboundq"
 	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/inference/adapters"
 	"github.com/dmz006/datawatch/internal/llm"
@@ -1091,6 +1092,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			{filepath.Join(dataDir, "inference", "llms.json"), "inference/llms.json"},
 			{filepath.Join(dataDir, "algorithm_state.json"), "algorithm_state.json"},
 			{filepath.Join(dataDir, "cooldown.json"), "cooldown.json"},
+			{filepath.Join(dataDir, "github_inbox.json"), "github_inbox.json"},
+			{filepath.Join(dataDir, "forward_inbox.json"), "forward_inbox.json"},
 			{filepath.Join(dataDir, server.PushRegistrationsFile), server.PushRegistrationsFile},
 		} {
 			if err := secfile.MigrateJSONStore(store.path, store.label, encKey); err != nil {
@@ -3592,6 +3595,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// GitHub webhook
 	if cfg.GitHubWebhook.Enabled {
 		ghB := ghwebhook.New(cfg.GitHubWebhook.Addr, cfg.GitHubWebhook.Secret)
+		if ghQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "github_inbox.json"), encKey, 0); qErr != nil {
+			log.Printf("[warn] github webhook inbox: %v", qErr)
+		} else {
+			ghB.SetQueue(ghQueue)
+		}
 		r := newRouter(cfg.Hostname, "github", ghB)
 		routers = append(routers, r)
 		fmt.Printf("[%s] GitHub webhook listening on %s\n", cfg.Hostname, cfg.GitHubWebhook.Addr)
@@ -7734,6 +7742,11 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					Settings:  lifecycleForwardSettings,
 					LocalHost: lifecycleLocalHost,
 				})
+				if fwdQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "forward_inbox.json"), encKey, 0); qErr != nil {
+					log.Printf("[warn] forwarded events inbox: %v", qErr)
+				} else {
+					amgr.SetForwardInbox(fwdQueue)
+				}
 				lifeSubEngine := autonomouspkg.NewLifecycleSubscriptionEngine(amgr, lifeSubStore, autonomouspkg.SessionPushConfig{
 					Webhook:   webhookSink,
 					Forwarder: peerForwarder,
@@ -7788,6 +7801,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				} else {
 					defer lifeSubEngine.Close()
 				}
+				amgr.ReplayForwardInbox()
 				// BL427 (phase 3) — expose the same store over REST
 				// (GET/POST/DELETE /api/autonomous/subscriptions). The
 				// engine above re-attaches its dispatcher sinks on every

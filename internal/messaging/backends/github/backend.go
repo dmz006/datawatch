@@ -6,6 +6,7 @@ package github
 import (
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/inboundq"
 	"github.com/dmz006/datawatch/internal/messaging"
 )
 
@@ -24,7 +26,12 @@ type Backend struct {
 	secret string
 	srv    *http.Server
 	msgs   chan messaging.Message
+	queue  *inboundq.Queue
 }
+
+// SetQueue makes every accepted message be saved before the webhook answers
+// 200, and replayed once after a restart if it was not yet handled.
+func (b *Backend) SetQueue(q *inboundq.Queue) { b.queue = q }
 
 // New creates a new GitHub webhook backend.
 func New(addr, secret string) *Backend {
@@ -81,6 +88,7 @@ func (b *Backend) Name() string { return "github" }
 func (b *Backend) Send(recipient, message string) error { return nil } // read-only source
 
 func (b *Backend) Subscribe(ctx context.Context, handler func(messaging.Message)) error {
+	b.replaySaved(handler)
 	go func() {
 		if err := b.srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			fmt.Printf("[github webhook] server error: %v\n", err)
@@ -92,6 +100,7 @@ func (b *Backend) Subscribe(ctx context.Context, handler func(messaging.Message)
 		case <-ctx.Done():
 			return nil
 		case msg := <-b.msgs:
+			b.markHandled(msg)
 			handler(msg)
 		}
 	}
@@ -142,10 +151,61 @@ func (b *Backend) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 		return
 	}
-	b.msgs <- messaging.Message{
+	msg := messaging.Message{
 		GroupID: groupID, Sender: sender, Text: text, Backend: "github",
 	}
+	if b.queue != nil {
+		id, err := newMessageID()
+		if err == nil {
+			msg.ID = id
+			var raw []byte
+			if raw, err = json.Marshal(msg); err == nil {
+				_, err = b.queue.Add(id, raw)
+			}
+		}
+		if err != nil {
+			http.Error(w, "message could not be saved, retry", http.StatusServiceUnavailable)
+			return
+		}
+	}
+	b.msgs <- msg
 	w.WriteHeader(200)
+}
+
+func newMessageID() (string, error) {
+	var raw [8]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw[:]), nil
+}
+
+// markHandled runs before the handler so a restart during handling does not
+// repeat an action a command already started.
+func (b *Backend) markHandled(msg messaging.Message) {
+	if b.queue == nil || msg.ID == "" {
+		return
+	}
+	if err := b.queue.Done(msg.ID); err != nil {
+		fmt.Printf("[github webhook] could not mark message handled: %v\n", err)
+	}
+}
+
+func (b *Backend) replaySaved(handler func(messaging.Message)) {
+	if b.queue == nil {
+		return
+	}
+	for _, it := range b.queue.Pending() {
+		var msg messaging.Message
+		if err := json.Unmarshal(it.Data, &msg); err != nil {
+			fmt.Printf("[github webhook] dropping unreadable saved message %s: %v\n", it.ID, err)
+			_ = b.queue.Done(it.ID)
+			continue
+		}
+		msg.ID = it.ID
+		b.markHandled(msg)
+		handler(msg)
+	}
 }
 
 func (b *Backend) Link(deviceName string, onQR func(string)) error { return nil }
