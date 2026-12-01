@@ -45,6 +45,8 @@ type records struct {
 	NonOperator int `json:"non_operator"`
 	// AllFailed: every channel refused the last send.
 	AllFailed bool `json:"all_failed"`
+	// Tests are the times of the test messages of the last hour.
+	Tests []time.Time `json:"tests,omitempty"`
 	// Guarded are the keys the mass-expiry guard holds back. Release lets
 	// them through on the next pass.
 	Guarded    []string       `json:"guarded,omitempty"`
