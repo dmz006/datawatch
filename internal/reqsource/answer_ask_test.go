@@ -163,3 +163,23 @@ func TestSrcAnswerAskRefusesMissingOrBadInput(t *testing.T) {
 		}
 	}
 }
+
+func TestSrcAnswerAskKeepsTheCallerRole(t *testing.T) {
+	in := AnswerAskInput{
+		QuestionID: "q-2",
+		AnswerID:   "a-2",
+		Role:       delivery.RoleWorker,
+		Scope:      delivery.Scope{Kind: delivery.ScopeProject, ID: "proj-1"},
+		Line:       "the answer for a worker",
+	}
+	fake := answerFakeNew()
+	if _, _, err := SaveAnswerAsk(context.Background(), fake, in); err != nil {
+		t.Fatalf("SaveAnswerAsk: %v", err)
+	}
+	if len(fake.inputs) != 1 {
+		t.Fatalf("saved requests = %d, want 1", len(fake.inputs))
+	}
+	if got := fake.inputs[0].Role; got != delivery.RoleWorker {
+		t.Fatalf("Role = %q, want the caller's role %q", got, delivery.RoleWorker)
+	}
+}
