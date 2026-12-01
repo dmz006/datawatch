@@ -5,8 +5,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Security
-- Ids used in file paths are now checked: council runs and eval runs are read and saved only under a plain id (no path parts). Any other id answers like a missing run and is logged without repeating it. Run ids that datawatch creates are unaffected.
 
 ### Fixed
 

@@ -9,7 +9,7 @@ The council run list and run viewer in every client: the PWA (already updated), 
 ## What changed in the daemon
 
 - A council run that was cut off by a restart and cannot run again (no LLM configured, or none of its personas left) stays shown as running with a `note` saying why. Before this change, Cancel answered 404 for it. Now Cancel ends it: it is saved as cancelled, is not resumed at the next start, and stays cancelled after any later restart.
-- The run list (`GET /api/council/runs`) and the run detail carry `running` and `note` on every run, as already documented for REST and MCP.
+- The run list (`GET /api/council/runs`) and the run detail carry `running` and `note` on every run, (these two fields are not yet described in the council how-to or the openapi file).
 
 ## What the PWA already does
 
