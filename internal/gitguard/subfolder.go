@@ -27,6 +27,17 @@ type Folder struct {
 	Prefix string
 }
 
+func RefuseInSubfolder(ctx context.Context, op, dir string) error {
+	f, err := ClassifyFolder(ctx, dir)
+	if err != nil {
+		return fmt.Errorf("%s refused: cannot tell what kind of folder %s is: %w", op, dir, err)
+	}
+	if f.Kind == FolderSubfolder {
+		return fmt.Errorf("%s refused: %s is a subfolder of the repository at %s", op, f.Dir, f.Top)
+	}
+	return nil
+}
+
 func ClassifyFolder(ctx context.Context, dir string) (Folder, error) {
 	if err := ctx.Err(); err != nil {
 		return Folder{}, err

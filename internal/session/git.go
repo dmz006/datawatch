@@ -837,14 +837,7 @@ func buildCommitMessage(sessionID, summary, task string) string {
 }
 
 func (g *ProjectGit) refuseInSubfolder(op string) error {
-	f, err := gitguard.ClassifyFolder(context.Background(), g.dir)
-	if err != nil {
-		return fmt.Errorf("%s refused: cannot tell what kind of folder %s is: %w", op, g.dir, err)
-	}
-	if f.Kind == gitguard.FolderSubfolder {
-		return fmt.Errorf("%s refused: %s is a subfolder of the repository at %s", op, f.Dir, f.Top)
-	}
-	return nil
+	return gitguard.RefuseInSubfolder(context.Background(), op, g.dir)
 }
 
 // TagCheckpoint (BL29) creates an annotated tag at HEAD pointing at

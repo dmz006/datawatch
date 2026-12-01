@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
-- In a plain subfolder of a repository, datawatch no longer writes session checkpoint tags, rolls back, or pushes for a session (this includes the one-shot push when work completes and the push before a session is stopped). It also applies below a linked work copy or a submodule. A repository's own top folder works as before, including your home folder when you choose it as the task folder. Commits, staging and Automaton completion pushes from a subfolder are unchanged.
+- In a plain subfolder of a repository, datawatch no longer writes session checkpoint tags, rolls back, or pushes for a session (this includes the one-shot push when work completes and the push before a session is stopped), and it no longer makes any Automaton completion push (push-on-complete, the push before a pull request, and the ship step). It also applies below a linked work copy or a submodule. A repository's own top folder works as before, including your home folder when you choose it as the task folder. Commits and staging from a subfolder are unchanged.
 - The completion check now looks only at files inside the task folder, for uncommitted edits, commits made during the task, work committed by an earlier attempt and the touched-files list. Edits to files with non-ASCII names now count.
 
 

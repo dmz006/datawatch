@@ -124,11 +124,12 @@ func RunShipStep(ctx context.Context, dir, branch string, p ShipPolicy) ShipResu
 		record(git.ShipPushBranchArgs(remote, branch))
 	case config.ChecksModeOn:
 		record(git.ShipPushBranchArgs(remote, branch))
-		push := git.PushToBranch
+		var res git.PushResult
 		if p.AtCompletion {
-			push = git.PushWorkBranch
+			res = pushWorkBranchFromTop(ctx, dir, remote, branch, p.Scan)
+		} else {
+			res = git.PushToBranch(ctx, dir, remote, branch, p.Scan)
 		}
-		res := push(ctx, dir, remote, branch, p.Scan)
 		r.Push = &res
 		if res.Kind != "" {
 			r.Err = fmt.Errorf("ship: push branch: %s: %s", res.Kind, res.Reason)

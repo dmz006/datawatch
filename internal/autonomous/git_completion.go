@@ -62,7 +62,7 @@ func (m *Manager) handleWorktreeCompletion(prd *PRD) {
 	if prd.Git.Branch == "" || !prd.Git.AutoPR {
 		return
 	}
-	res := git.PushWorkBranch(context.Background(), prd.ProjectDir, "origin", prd.Git.Branch, m.effectiveSecretScan())
+	res := pushWorkBranchFromTop(context.Background(), prd.ProjectDir, "origin", prd.Git.Branch, m.effectiveSecretScan())
 	if res.Kind != "" || len(res.SecretFindings) > 0 {
 		m.recordPushOutcome(prd, res, git.PushBranch)
 	}
