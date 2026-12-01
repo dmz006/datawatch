@@ -415,9 +415,8 @@ func (e *LifecycleSubscriptionEngine) acceptOneShot(id string, ev LifecycleEvent
 	}
 }
 
-// handleQueuedOneShot handles the saved accepted event first, then ev. Saving
-// the message clears the saved event in the same write, so an event whose
-// message is recorded is not acted on again; one that fired nothing is dropped.
+// handleQueuedOneShot handles the saved accepted event first, then ev; saving the
+// message clears the saved event in the same write, so it is not acted on twice.
 func (e *LifecycleSubscriptionEngine) handleQueuedOneShot(sub Subscription, ev LifecycleEvent) {
 	cur, ok := e.store.Get(sub.ID)
 	if !ok {

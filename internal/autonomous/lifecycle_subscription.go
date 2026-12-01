@@ -128,9 +128,8 @@ type Subscription struct {
 	// Delivery is set while a one-time message to a session has fired and is
 	// not typed yet (lifecycle_oneshot.go). Only datawatch writes it.
 	Delivery *OneTimeDelivery `json:"delivery,omitempty"`
-	// Queued is the event a one-time session subscription accepted and has not
-	// turned into a Delivery yet. It is saved on accept so a restart does not
-	// lose it. Only datawatch writes it.
+	// Queued is the accepted event not yet turned into a Delivery, saved so a
+	// restart does not lose it. Only datawatch writes it.
 	Queued *LifecycleEvent `json:"queued_event,omitempty"`
 	// Send is the record of the outgoing call of a one-time webhook or peer
 	// subscription (lifecycle_sent_record.go). Only datawatch writes it.

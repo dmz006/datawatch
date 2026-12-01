@@ -205,10 +205,8 @@ func (r *Runner) Execute(s *Suite) (*Run, error) {
 	return r.startRun(s, false)
 }
 
-// ResumeInterrupted continues every run a restart cut off, from its first
-// unsaved case. A run whose suite changed or is gone is closed and, when
-// the suite still exists, run again. A run whose next case runs a command
-// is paused instead of repeating it, because it may already have run.
+// ResumeInterrupted continues each run a restart cut off from its first unsaved
+// case; one whose next case runs a command pauses, as it may already have run.
 func (r *Runner) ResumeInterrupted(alert func(title, body string)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

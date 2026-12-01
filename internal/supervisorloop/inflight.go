@@ -227,9 +227,8 @@ func (j *Journal) recover() ([]cutStep, error) {
 	return cuts, j.saveLocked()
 }
 
-// Recover settles what a restart cut off: each cut-off step gets a run record
-// saying what happens to it, and a paused one also raises an alert. Call it
-// once, before any pass runs.
+// Recover settles each step a restart cut off with a run record, and an alert
+// when it pauses. Call it once, before any pass runs.
 func (e *Engine) Recover(alert func(level, title, body string)) error {
 	if e.Journal == nil {
 		return nil

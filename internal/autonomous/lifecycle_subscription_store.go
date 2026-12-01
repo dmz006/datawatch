@@ -251,9 +251,8 @@ func (s *SubscriptionStore) setDelivery(id string, f func(cur Subscription) (*On
 	return true, nil
 }
 
-// setQueued saves ev as the accepted event of a one-time session subscription
-// that holds neither an accepted event nor a message yet. It reports whether
-// ev is now the saved one.
+// setQueued saves ev as the accepted event of a one-time subscription that holds
+// neither one nor a message yet, and reports whether ev is now the saved one.
 func (s *SubscriptionStore) setQueued(id string, ev LifecycleEvent) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -271,10 +270,8 @@ func (s *SubscriptionStore) setQueued(id string, ev LifecycleEvent) (bool, error
 	return true, nil
 }
 
-// setSend saves a new record of the one-time call: f returns it (nil clears it)
-// and whether to change anything. Saving a record also clears the saved
-// accepted event, in the same write. When the save fails the old record is kept
-// and the error returned. It is not a change to the subscription itself.
+// setSend saves the record f returns (nil clears it) and clears the saved accepted
+// event in the same write; a failed save keeps the old record.
 func (s *SubscriptionStore) setSend(id string, f func(cur Subscription) (*OneTimeSend, bool)) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

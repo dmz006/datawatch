@@ -293,9 +293,8 @@ func (d *lifecycleDispatcher) Subscribe(filter LifecycleFilter, fn func(Lifecycl
 	return cancel
 }
 
-// SubscribeAccepting is Subscribe plus accept, which runs on the publishing
-// goroutine for every matching event before it is queued, so the event can be
-// saved before the queue can lose it.
+// SubscribeAccepting is Subscribe plus accept, run on the publishing goroutine
+// before the event is queued so it can be saved first.
 func (d *lifecycleDispatcher) SubscribeAccepting(filter LifecycleFilter, accept, fn func(LifecycleEvent)) (cancel func()) {
 	_, cancel = d.subscribeWith(filter, accept, fn)
 	return cancel

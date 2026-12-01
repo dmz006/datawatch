@@ -1,17 +1,5 @@
-// One-time webhook and peer subscriptions send outside datawatch, so the call
-// is recorded on the subscription before it is made and again after it worked:
-//
-//   - sending is saved before the call; the saved accepted event is cleared in
-//     the same write.
-//   - sent is saved after the call worked, then the subscription is deleted.
-//   - After a restart a record of sending means the outcome is unknown: the call
-//     is not made again. The subscription is paused, with the reason on it and
-//     an alert, until it is deleted.
-//   - A record of sent is never acted on again; the subscription is deleted.
-//   - No record means nothing was sent: the saved accepted event is sent once.
-//
-// An mcp_queue subscription appends to a queue held in memory, which a restart
-// empties, so it needs only the saved accepted event.
+// A one-time webhook or peer call is recorded before and after it is made, so a
+// restart never repeats a call whose outcome is unknown: the subscription pauses.
 
 package autonomous
 
@@ -50,8 +38,7 @@ func isOneTimeSaved(sub Subscription) bool {
 }
 
 // sendOneTime makes the one call of a one-time subscription with the record
-// before and after it. A call that failed leaves the subscription armed, as a
-// failed one-time call always has.
+// before and after it; a failed call leaves the subscription armed.
 func (e *LifecycleSubscriptionEngine) sendOneTime(ctx context.Context, sub Subscription, ev LifecycleEvent, send func() error) {
 	if cur, ok := e.store.Get(sub.ID); !ok || cur.Send != nil {
 		return

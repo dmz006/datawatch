@@ -1,6 +1,5 @@
-// A one-time webhook, peer or mcp_queue subscription that accepted an event
-// before a restart sends it once. A call recorded as sending whose outcome is
-// unknown is never repeated: the subscription is paused and says why.
+// A one-time subscription that accepted an event before a restart sends it once;
+// a call recorded as sending is never repeated, the subscription pauses instead.
 
 package autonomous
 

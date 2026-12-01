@@ -1,6 +1,5 @@
-// Package inboundq keeps accepted inbound items on disk until their consumer
-// has taken them, so a restart between the "accepted" answer and the handling
-// does not lose them.
+// Package inboundq keeps accepted inbound items on disk until their consumer has
+// taken them, so a restart after "accepted" does not lose them.
 package inboundq
 
 import (
@@ -43,9 +42,8 @@ type Queue struct {
 	notices    [][2]string
 }
 
-// Open loads path, or starts empty when it does not exist. key encrypts the
-// file the same way the other stores do; nil keeps it plain. A file that cannot
-// be read is renamed to path+".unreadable", untouched, and the queue starts empty.
+// Open loads path, or starts empty; key encrypts the file like the other stores.
+// An unreadable file is renamed to path+".unreadable" and the queue starts empty.
 func Open(path string, key []byte, maxPending int) (*Queue, error) {
 	if maxPending < 1 {
 		maxPending = DefaultMaxPending
@@ -113,9 +111,8 @@ func (q *Queue) seenLocked(id string) bool {
 	return false
 }
 
-// Add saves the item. It returns ErrFull at the bound and any write error, and
-// in both cases the item is not saved. An id already seen is a no-op that
-// returns duplicate=true.
+// Add saves the item; ErrFull or a write error means it is not saved. An id
+// already seen is a no-op returning duplicate=true.
 func (q *Queue) Add(id string, data []byte) (duplicate bool, err error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -182,9 +179,8 @@ func (q *Queue) Start(id string) error {
 	return nil
 }
 
-// Recover is called once after a restart. Started items that were never marked
-// handled move to the paused list and raise an alert; the never-started items
-// are returned to run.
+// Recover runs once after a restart: started items never marked handled are
+// paused with an alert, and the never-started items are returned to run.
 func (q *Queue) Recover() []Item {
 	q.mu.Lock()
 	defer q.mu.Unlock()
