@@ -79,7 +79,7 @@ func SaveParentReply(ctx context.Context, c ParentReplyCreator, in ParentReplyIn
 	if err != nil {
 		return "", false, err
 	}
-	return view.Request.ID, created, nil
+	return view.ID, created, nil
 }
 
 func ParentReplySavedText(requestID string) string {

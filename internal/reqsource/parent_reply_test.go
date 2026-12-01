@@ -167,3 +167,22 @@ func TestSrcReplyToAGoneParentGoesToItsRoleOrErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestSrcSaveParentReplyReturnsTheCreateError(t *testing.T) {
+	saveErr := errors.New("request store unavailable")
+	fake := &replyFakeCreator{err: saveErr, viewID: "req-x"}
+	in := ParentReplyInput{
+		MessageID:       "m-9",
+		ChildSessionID:  "child-1",
+		ParentSessionID: "parent-1",
+		ParentLive:      true,
+		Text:            "the reply text",
+	}
+	id, created, err := SaveParentReply(context.Background(), fake, in)
+	if !errors.Is(err, saveErr) {
+		t.Fatalf("error = %v, want the Create error", err)
+	}
+	if id != "" || created {
+		t.Fatalf("id=%q created=%v on a failed save, want empty and false", id, created)
+	}
+}
