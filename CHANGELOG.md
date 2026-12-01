@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The hourly limit on test messages now holds across a datawatch restart.
+
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 
