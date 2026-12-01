@@ -836,6 +836,18 @@ func buildCommitMessage(sessionID, summary, task string) string {
 	return refusePromptSubject(msg, task, commitFallbackTitle)
 }
 
+func (g *ProjectGit) refuseInSubfolder(op string) error {
+	f, err := gitguard.ClassifyFolder(context.Background(), g.dir)
+	if err != nil {
+		return fmt.Errorf("%s refused: cannot tell what kind of folder %s is: %w", op, g.dir, err)
+	}
+	// Folders below a .git-file top are an open owner question (C9).
+	if f.Kind == gitguard.FolderSubfolder && !f.TopGitIsFile {
+		return fmt.Errorf("%s refused: %s is a subfolder of the repository at %s", op, f.Dir, f.Top)
+	}
+	return nil
+}
+
 // TagCheckpoint (BL29) creates an annotated tag at HEAD pointing at
 // the pre-/post-session state. Tag name pattern:
 //
@@ -854,6 +866,9 @@ func (g *ProjectGit) TagCheckpoint(kind, sessionID, task string) error {
 	if err := validateGitRef("tag", tag); err != nil {
 		return err
 	}
+	if err := g.refuseInSubfolder("tag checkpoint"); err != nil {
+		return err
+	}
 	msg := fmt.Sprintf("datawatch %s-session checkpoint for %s: %s",
 		kind, sessionID, truncateStr(task, 60))
 	// The message travels on stdin (-F -) so task text never reaches git's argv.
@@ -867,6 +882,9 @@ func (g *ProjectGit) TagCheckpoint(kind, sessionID, task string) error {
 func (g *ProjectGit) Rollback(sessionID string, force bool) error {
 	if !g.IsRepo() {
 		return fmt.Errorf("not a git repo: %s", g.dir)
+	}
+	if err := g.refuseInSubfolder("rollback"); err != nil {
+		return err
 	}
 	tag := "datawatch-pre-" + sessionID
 	if err := validateGitRef("tag", tag); err != nil {
@@ -1098,6 +1116,9 @@ func (g *ProjectGit) pushBranch(push branchPush, remoteName, branch, originURL, 
 		if err := validateGitURL(originURL); err != nil {
 			return err
 		}
+	}
+	if err := g.refuseInSubfolder("push"); err != nil {
+		return err
 	}
 	if originURL == "" {
 		// Fall back to the configured origin (no token injection — caller
