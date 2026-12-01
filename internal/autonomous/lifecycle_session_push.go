@@ -46,6 +46,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -121,6 +122,10 @@ type SessionPushConfig struct {
 	// SendInput types text into a datawatch-managed session; source is
 	// always sessionPushSourceTag. Nil → the fallback is unavailable.
 	SendInput func(fullID, text, source string) error
+	// HoldInput runs send, and keeps a standing message that finds the input
+	// box in use to be typed later (session.Manager.HoldIfBusy). Nil → such
+	// a message is dropped.
+	HoldInput func(fullID, text, source string, send func() error) error
 	// Comm drives comm-sink subscriptions.
 	Comm CommSinkConfig
 	// RecordAlert drives alert-sink subscriptions (nil → disabled).
@@ -697,6 +702,24 @@ func (e *LifecycleSubscriptionEngine) deliverSession(sub Subscription, target, t
 			e.alertUnsureDelivery(sub.ID, target)
 			return
 		}
+		// A standing message is sent once, so it is handed over to be held.
+		if errors.Is(err, session.ErrInputBoxNotFree) && e.cfg.HoldInput != nil {
+			e.holdSessionInput(sub.ID, target, text)
+			return
+		}
+	}
+}
+
+// holdSessionInput hands a message that found the input box in use to the
+// held messages. HoldInput types it at once if the box is free by now.
+func (e *LifecycleSubscriptionEngine) holdSessionInput(subID, target, text string) {
+	fullID, _, ok := e.cfg.FindSession(target)
+	if !ok {
+		return
+	}
+	send := func() error { return e.typeIntoSession(target, text) }
+	if err := e.cfg.HoldInput(fullID, text, sessionPushSourceTag, send); err != nil {
+		log.Printf("[autonomous] lifecycle sub %s: message to session %q: %v", subID, target, err)
 	}
 }
 

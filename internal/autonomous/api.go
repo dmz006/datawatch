@@ -986,12 +986,12 @@ func (a *API) Run(id string) error {
 // RunForced is Run with the operator's explicit force past the shipped-work
 // rule: it records the audited override on the Automaton (who, why, which
 // merge commit; see Manager.ForceClosedWork) and then runs it. A reason is
-// required. An Automaton that already carries a force for its current record
-// just runs.
+// required. An Automaton that already carries a force for its current record,
+// or one forced since its last merge commit, just runs.
 func (a *API) RunForced(id, actor, reason string) error {
 	if p, ok := a.M.Store().GetPRD(id); ok {
 		var covered bool
-		a.M.readLocked(func() { covered = overrideCovers(p) })
+		a.M.readLocked(func() { covered = overrideCovers(p) || forceStands(p) })
 		if !covered {
 			if _, err := a.M.ForceClosedWork(id, actor, reason); err != nil {
 				return err

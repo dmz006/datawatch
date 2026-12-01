@@ -21,6 +21,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/session/runproof"
 )
 
 // StartupDecline records a start-up dialog datawatch declined on a session.
@@ -389,6 +391,84 @@ func (m *Manager) endAsLaunchFailure(sess *Session, reason string, why EndReason
 	m.emitSessionEnd(sess)
 }
 
+// agentProvenGone reports that no agent holds the session's terminal: tmux
+// says the terminal is not there, or the pane's own shell reads the keyboard.
+// What cannot be read proves nothing.
+func (m *Manager) agentProvenGone(tmuxSession string) bool {
+	if m.terminalProvenGone(tmuxSession) {
+		return true
+	}
+	shellPID, tty, procs, listed := m.paneProcesses(tmuxSession)
+	return listed && shellReadsKeyboard(shellPID, tty, procs)
+}
+
+// endIfClaudeExitedNonZero ends fullID as failed, with the exit status, after
+// the launch command's failure line was read. A live agent can print the same
+// text, so the agent must also be proven gone; a watcher that cannot prove it
+// asks again later. A proven launch failure (endIfLaunchFailed) is recorded as
+// that. As for any failed run, nothing is committed. It reports whether the
+// session is now ended by one of the two.
+func (m *Manager) endIfClaudeExitedNonZero(fullID string, status int) bool {
+	if m.endIfLaunchFailed(fullID) {
+		return true
+	}
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return false
+	}
+	snap := m.store.Snapshot(sess)
+	if snap.BackendFamily != "claude-code" || snap.Subprocess || snap.TmuxSession == "" ||
+		!liveForLaunch(snap.State) || !m.agentProvenGone(snap.TmuxSession) {
+		return false
+	}
+	return m.endClaudeRunFailed(fullID, status)
+}
+
+// endClaudeRunFailed records the non-zero exit once the agent is known to be
+// gone. It reports whether this call ended the session.
+func (m *Manager) endClaudeRunFailed(fullID string, status int) bool {
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return false
+	}
+	snap := m.store.Snapshot(sess)
+	if snap.BackendFamily != "claude-code" || !liveForLaunch(snap.State) {
+		return false
+	}
+	return m.endRunExitedNonZero(sess, "claude", status)
+}
+
+// endRunExitedNonZero ends sess as failed with its agent's exit status.
+func (m *Manager) endRunExitedNonZero(sess *Session, agent string, status int) bool {
+	fullID := sess.FullID
+	snap := m.store.Snapshot(sess)
+	why := EndReason{Caller: callerAt(0), Reason: fmt.Sprintf("%s exited with status %d", agent, status)}
+	var oldState State
+	ended := false
+	m.store.Mutate(func() {
+		if !liveForLaunch(sess.State) {
+			return // another watcher ended it
+		}
+		oldState, ended = sess.State, true
+		now := time.Now()
+		sess.State, sess.UpdatedAt = StateFailed, now
+		sess.FailureExitCode = status
+		stampEnd(sess, now, endNoteFor(oldState, StateFailed, why))
+	})
+	if !ended {
+		return false
+	}
+	_ = m.store.Save(sess)
+	m.releaseCommitGuard(fullID, snap.ProjectDir)
+	m.recordEnd(sess, m.getTracker(fullID), oldState, StateFailed, why)
+	if m.onStateChange != nil {
+		m.onStateChange(sess, oldState)
+	}
+	m.emitSessionEnd(sess)
+	m.triggerSummarize(fullID, 200)
+	return true
+}
+
 // LaunchFailed returns why fullID's launch failed, or "" if it did not.
 func (m *Manager) LaunchFailed(fullID string) string {
 	sess, ok := m.GetSession(fullID)
@@ -402,7 +482,9 @@ func (m *Manager) LaunchFailed(fullID string) string {
 // relaunch is judged on its own.
 func (m *Manager) resetLaunchEvidence(sess *Session) {
 	m.store.Mutate(func() {
+		sess.proof = runproof.Proof{}
 		sess.LaunchFailure = ""
+		sess.FailureExitCode = 0
 		sess.StartupDecline = nil
 		sess.LaunchInputSent = false
 	})

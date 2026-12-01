@@ -19,6 +19,10 @@ const (
 	SchedDone      = "done"
 	SchedCancelled = "cancelled"
 	SchedFailed    = "failed"
+	// SchedShownStarted is how a start schedule stored as done is shown: it
+	// started its session, which says nothing about the command's result. It
+	// is never stored.
+	SchedShownStarted = "started"
 )
 
 // Schedule entry types.
@@ -113,8 +117,8 @@ type ScheduledCommand struct {
 	// WaitingSince is when the current run of waits for capacity began; it
 	// bounds how long a one-time schedule waits. Cleared by a spawned fire.
 	WaitingSince time.Time `json:"waiting_since,omitempty"`
-	// RearmState is "", "retrying", "waiting_capacity", "gave_up" or
-	// "waiting_session".
+	// RearmState is "", "retrying", "waiting_capacity", "gave_up",
+	// "waiting_session" or "waiting_input_box".
 	RearmState string `json:"rearm_state,omitempty"`
 	// LastError is the reason of the last refused or failed start.
 	LastError string `json:"last_error,omitempty"`
@@ -127,6 +131,18 @@ type ScheduledCommand struct {
 	// cleared when the outcome is recorded. One found at daemon start means
 	// the daemon stopped in between (see schedule_claim.go).
 	FiringSince *time.Time `json:"firing_since,omitempty"`
+	// HeldSince is when the current wait for a free input box began, and
+	// HeldAlerted that the operator was told of it. HeldSource is who sent a
+	// message datawatch is holding (Kind held_input).
+	HeldSince   *time.Time `json:"held_since,omitempty"`
+	HeldAlerted bool       `json:"held_alerted,omitempty"`
+	HeldSource  string     `json:"held_source,omitempty"`
+
+	// The next three are never stored: ShownSchedules sets them on the copy
+	// it returns for a schedule that started a session.
+	StartedSessionID    string `json:"started_session_id,omitempty"`
+	StartedSessionState string `json:"started_session_state,omitempty"`
+	StartedSessionNote  string `json:"started_session_note,omitempty"`
 }
 
 // ScheduleFire is one fire or start attempt of a schedule.
@@ -685,6 +701,7 @@ func (s *ScheduleStore) MarkDone(id string, failed bool) error {
 			sc.FiringSince = nil
 			if !failed {
 				sc.endNameWait()
+				sc.endHold()
 				sc.endInterruptedNote()
 				// A command that was typed ends a run of failed sends.
 				// Spawn schedules count their own in RecordFire.

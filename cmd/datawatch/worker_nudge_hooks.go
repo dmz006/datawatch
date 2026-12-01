@@ -45,6 +45,11 @@ func workerNudgeHooksFor(sessions postTurnSessions, probes postTurnProbes, recor
 			if !ok {
 				return obs
 			}
+			// A worker whose task waits for its input box is not idle: it
+			// is neither nudged nor stalled.
+			if w, can := sessions.(interface{ TaskWaitsForBox(string) bool }); can && w.TaskWaitsForBox(sessionID) {
+				return obs
+			}
 			obs.OutputAge = probes.logAge(s.LogFile)
 			obs.State = string(s.State)
 			obs.HasLiveChildProcess = probes.hasWork(s.TmuxSession, s.ProjectDir)

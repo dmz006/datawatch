@@ -17,6 +17,8 @@ import (
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
 
+// The framed, empty box under the menu would pass the input-box check: only the
+// prompt guard holds text back.
 const livePrompt = ` Bash command
 
    rm -rf ./build
@@ -26,6 +28,9 @@ const livePrompt = ` Bash command
  ❯ 1. Yes
    2. Yes, and don't ask again for rm commands
    3. No, and tell Claude what to do differently (esc)
+──────────
+❯ 
+──────────
 `
 
 type livePane struct {
@@ -70,7 +75,7 @@ cat prompt
 while [ ! -f cleared ]; do sleep 0.05; done
 printf '\033[2J\033[H'
 tmux clear-history
-printf '  Done.\n\n  ? for shortcuts\n'
+printf '  Done.\n\n──────────\n❯ \n──────────\n  ? for shortcuts\n'
 exec cat >> received
 `, 0o700)
 	t.Setenv("TMUX", "")

@@ -155,7 +155,7 @@ func (s *Server) dispatchDiscussionEntry(discussionID, content string) {
 			continue
 		}
 		msg := fmt.Sprintf("[discussion:%s] %s", discussionID, content)
-		if err := s.manager.SendToolInput(sess.FullID, msg, "discussion-sub"); err != nil {
+		if err := s.manager.HoldToolIfBusy(sess.FullID, msg, "discussion-sub", func() error { return s.manager.SendToolInput(sess.FullID, msg, "discussion-sub") }); err != nil {
 			fmt.Printf("[discussion-sub] failed to deliver to %s: %v\n", sname, err)
 		}
 	}

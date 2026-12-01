@@ -65,6 +65,7 @@ func newCoordHarness(t *testing.T, nPRDs int) *coordHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	standInDisk(m) // the poll's disk check reads this stand-in, not the host's disk
 	h := &coordHarness{t: t, m: m, fake: &fakeStarter{m: m}}
 	h.prds = makeAutomationMemberPRDs(t, m, nPRDs)
 	names := []string{"alpha", "bravo", "charlie", "delta", "echo"}

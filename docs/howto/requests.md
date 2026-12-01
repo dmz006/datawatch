@@ -84,6 +84,13 @@ text. It is saved before it is typed.
 - Nothing is typed while datawatch is paused, held for usage or the session is
   rate limited. When the session is at a permission or confirmation prompt,
   nothing is typed and the try does not count.
+- A reminder, and a request [typed once](#typed-once), is typed only when the
+  session's input box is known to be empty. Over unsent text, or where datawatch
+  cannot tell, nothing is typed, the try does not count, and it is tried again
+  later; it is not kept as a schedule. datawatch can read the box of Claude Code
+  and pi only, and pi is never typed into, so in effect only Claude Code is
+  typed into. See
+  [Unsent text](sessions-deep-dive.md#unsent-text-when-datawatch-holds-a-message).
 
 ### Typed once
 

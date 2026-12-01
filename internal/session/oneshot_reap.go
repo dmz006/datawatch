@@ -84,6 +84,10 @@ func (m *Manager) oneShotFinishReason(sess *Session) string {
 	if sess.State != StateRunning && sess.State != StateWaitingInput {
 		return ""
 	}
+	// A shell run with a verdict of its own ends on that only.
+	if m.endsOnVerdictOnly(sess.FullID) {
+		return ""
+	}
 	if reason := m.supervisorPassFinishReason(sess); reason != "" {
 		return reason
 	}
@@ -104,12 +108,17 @@ func (m *Manager) oneShotFinishReason(sess *Session) string {
 	if sess.BackendFamily == "shell" && showsShellScriptFailure(lines) {
 		return ""
 	}
+	// Nor is a claude run whose launch command ended with the failure line.
+	if _, failed := lastClaudeExitFailure(lines); failed && sess.BackendFamily == "claude-code" {
+		return ""
+	}
 	for _, line := range lines {
 		l := strings.TrimSpace(line)
 		if strings.HasPrefix(l, piFailureMarker) {
 			continue
 		}
-		if strings.HasPrefix(l, oneShotCompletionMarker) && isRealCompletionLine(l, oneShotCompletionMarker) {
+		if strings.HasPrefix(l, oneShotCompletionMarker) && isRealCompletionLine(l, oneShotCompletionMarker) &&
+			m.piResultAllows(sess, l) {
 			return "one-shot completion marker found in the pane"
 		}
 	}
@@ -139,9 +148,10 @@ func (m *Manager) FinishedOneShots() []*Session {
 // path's problem, not the completion reaper's.
 func (m *Manager) ReapFinishedOneShots() []string {
 	m.failMissedShellScripts()
+	m.readMissedScriptVerdicts()
 	var reaped []string
 	for _, sess := range m.FinishedOneShots() {
-		if m.endIfLaunchFailed(sess.FullID) {
+		if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 			continue
 		}
 		release, claimed := m.claimCompletion(sess.FullID)
@@ -152,12 +162,20 @@ func (m *Manager) ReapFinishedOneShots() []string {
 			release()
 			continue
 		}
+		pane, err := m.tmux.CapturePaneScrollback(sess.TmuxSession, 500)
+		if err != nil {
+			pane = ""
+		}
 		oldState := sess.State
 		// Read the reason while the session still reads live: a finished
 		// state has no finish reason.
 		reason := m.oneShotFinishReason(sess)
 		if reason == "" {
 			reason = "one-shot completion marker found in the pane"
+		}
+		if !m.proveComplete(sess, strings.Split(StripANSI(pane), "\n"), true) {
+			release()
+			continue
 		}
 		why := EndReason{Caller: callerAt(0), Reason: reason}
 		m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))

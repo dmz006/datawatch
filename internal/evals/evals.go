@@ -24,6 +24,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -331,7 +332,20 @@ func suiteFingerprint(s *Suite) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// A refused id reads as a missing run; it is not repeated in the log or error.
+func (r *Runner) runPath(id string) (string, error) {
+	if pathsafe.ValidateRecordName(id) != nil {
+		log.Printf("[evals] run id refused: not a plain name")
+		return "", os.ErrNotExist
+	}
+	return filepath.Join(r.RunsDir(), id+".json"), nil
+}
+
 func (r *Runner) persistRun(run *Run) error {
+	path, err := r.runPath(run.ID)
+	if err != nil {
+		return err
+	}
 	dir := r.RunsDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -340,12 +354,15 @@ func (r *Runner) persistRun(run *Run) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, run.ID+".json"), b, 0o644)
+	return os.WriteFile(path, b, 0o644)
 }
 
 // LoadRun reads a persisted run by ID.
 func (r *Runner) LoadRun(id string) (*Run, error) {
-	path := filepath.Join(r.RunsDir(), id+".json")
+	path, err := r.runPath(id)
+	if err != nil {
+		return nil, err
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

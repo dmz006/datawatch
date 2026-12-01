@@ -364,7 +364,9 @@ func TestRecordMergeLandingWithoutRemoteStaysPending(t *testing.T) {
 func TestLandingAncestorNeedsTheRemote(t *testing.T) {
 	r := newMERig(t)
 	ctx := context.Background()
-	p, _ := r.automaton(PRDCompleted)
+	p, tip := r.automaton(PRDCompleted)
+	p.Story[0].Tasks[0].AttemptCommitSHAs = []string{tip}
+	r.save(p)
 	r.mergeLocally(p.Git.Branch)
 	if r.m.CheckLandingAncestor(ctx, p.ID) {
 		t.Fatal("merged on local main only, but reported landed")

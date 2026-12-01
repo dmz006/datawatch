@@ -18,6 +18,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -168,6 +169,8 @@ const deliveryScreenStable = time.Second
 func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) (oneShotPromptOutcome, string) {
 	deadline := m.now().Add(window)
 	why := "no input box was on screen"
+	// boxText: the last look found text in the box that is not ours.
+	boxText := false
 	var lastPane string
 	var stableSince time.Time
 	for {
@@ -195,12 +198,29 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 			if kind != inputBoxEmpty {
 				break
 			}
+			// classifyInputBox cannot tell a person's words from a
+			// suggestion; the attributes on the live screen can.
+			snap := m.store.Snapshot(sess)
+			boxText = false
+			// An agent that has left is SendInput's refusal to word, and it
+			// types nothing either way.
+			if err := m.inputBoxCheck(&snap); err != nil && !errors.Is(m.refuseTypingWithoutAgent(&snap), ErrAgentLeft) {
+				why = InputWaitReason(err)
+				var held *inputBoxNotFree
+				boxText = errors.As(err, &held) && held.holdsText
+				m.setBoxWaiting(fullID, boxText)
+				break
+			}
+			m.setBoxWaiting(fullID, false)
 			if sess.State == StateWaitingInput || now.Sub(stableSince) >= deliveryScreenStable {
 				return oneShotReady, why
 			}
 			why = "the screen was still changing"
 		}
 		if !m.now().Before(deadline) {
+			if boxText {
+				return oneShotBoxInUse, why
+			}
 			return oneShotTimedOut, why
 		}
 		m.sleep(time.Second)

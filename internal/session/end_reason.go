@@ -22,6 +22,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/session/runproof"
 )
 
 // EndReason says who ended a session and why. Caller names the function that
@@ -83,6 +85,10 @@ func (m *Manager) endSessionAs(fullID string, why EndReason, final State) error 
 		} else {
 			return fmt.Errorf("session %s not found", fullID)
 		}
+	}
+
+	if final == StateComplete && !sess.State.IsTerminal() && !m.proveComplete(sess, nil, true) {
+		final = StateFailed
 	}
 
 	// Cancel the monitor goroutine and clean up encrypting FIFO
@@ -225,6 +231,7 @@ func (m *Manager) markEnded(sess *Session, state State, why EndReason) {
 // back to life, so its next end is recorded: the first end wins only within one
 // run of a session.
 func clearEndStamp(sess *Session) {
+	sess.proof = runproof.Proof{}
 	sess.EndedAt = nil
 	sess.EndNote = ""
 	sess.LostInRestart = false

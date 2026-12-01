@@ -12,4 +12,5 @@ func NewEncryptingFIFO(fifoPath, outputPath string, key []byte) (*EncryptingFIFO
 }
 
 func (f *EncryptingFIFO) FIFOPath() string { return "" }
+func (f *EncryptingFIFO) Flush() error     { return nil }
 func (f *EncryptingFIFO) Close() error     { return nil }
