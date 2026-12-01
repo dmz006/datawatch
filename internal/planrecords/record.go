@@ -68,7 +68,7 @@ const (
 	// MaxPlanTitleRunes is the longest title a plan takes when it is named
 	// by the plans migration or renamed by hand. Plan titles are one line.
 	MaxPlanTitleRunes = 100
-	MaxLinkedItems    = 500
+	MaxLinkedItems    = 2000
 	MaxOrder          = 1_000_000
 	// MaxReleaseRunes bounds a release plan's release label.
 	MaxReleaseRunes = 64
