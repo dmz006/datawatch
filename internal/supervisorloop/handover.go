@@ -93,18 +93,15 @@ type DirectionLayer struct {
 	Plans []PlanDirection
 }
 
-// OpenRequestLine is one open request for the role, identifiers and codes
-// only.
+// Identifiers and codes only: people's words must not reach the handover.
 type OpenRequestLine struct {
 	ID, Kind, State, Reason string
 }
 
-// OpenRequestSource supplies the open requests of a project.
 type OpenRequestSource interface {
 	OpenRequests(project string) ([]OpenRequestLine, error)
 }
 
-// OpenRequestSection is the rendered-ready list of open requests for the role.
 type OpenRequestSection struct {
 	Lines      []OpenRequestLine
 	CannotTell bool
