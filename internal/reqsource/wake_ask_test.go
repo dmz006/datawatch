@@ -10,7 +10,6 @@ import (
 	"github.com/dmz006/datawatch/internal/delivery"
 )
 
-// wakeFakeObserver makes a request only when a condition turns from false to true, as the store does.
 type wakeFakeObserver struct {
 	calls, made int
 	err         error

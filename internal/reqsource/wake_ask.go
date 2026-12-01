@@ -10,12 +10,13 @@ import (
 
 type WakeAskInput struct {
 	ProjectID   string
-	Kind        string // event kind, e.g. "task.failed"
-	AutomatonID string // may be empty
-	TaskID      string // may be empty; needs AutomatonID
+	Kind        string
+	AutomatonID string
+	TaskID      string
 	Holds       bool
-	Lines       []string // human lines of the event; may hold free text
-	Forwarded   bool     // the event came from another computer
+	// Free text from the event, so it may only go into the request's Content.
+	Lines     []string
+	Forwarded bool
 }
 
 type WakeObserver interface {
