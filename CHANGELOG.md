@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Engine support to retry a failed bug intake up to a limit and then report it as used up. No timer, setting or command calls it yet, so behavior does not change. A retry is saved before it offers the defect; if a save fails, nothing is offered or counted unsaved and the error is returned.
+
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

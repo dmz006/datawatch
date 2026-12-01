@@ -17,6 +17,7 @@ package autonomous
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -55,6 +56,8 @@ type DefectIntakeRecord struct {
 	// Attempts counts failed offers across re-records; a success keeps it.
 	Attempts int       `json:"attempts,omitempty"`
 	At       time.Time `json:"at"`
+	// An offer that went through but could not be saved; held so this process never repeats it.
+	unsavedOffer *DefectIntakeRecord
 }
 
 // Defect is what the intake sees of the filed Automaton: enough to place
@@ -120,6 +123,13 @@ func (m *Manager) intakeDefect(prd *PRD) {
 	if prd == nil {
 		return
 	}
+	if rec := m.offerDefect(prd); rec != nil {
+		m.recordDefectIntake(prd, rec.Outcome, rec.Automation, rec.Message)
+	}
+}
+
+// A nil result means there is nothing new to record.
+func (m *Manager) offerDefect(prd *PRD) *DefectIntakeRecord {
 	// A defect with a known parent starts from the parent's setup. Creation
 	// paths that set a parent have done this already (inheritFromParent is
 	// once per child), so this covers a defect whose parent was set another way.
@@ -130,33 +140,29 @@ func (m *Manager) intakeDefect(prd *PRD) {
 		}
 		if m.automations != nil && EffectiveKind(prd, nil) == PRDKindBug {
 			if owner := m.automations.OwnerOf(prd.ID); owner != "" {
-				m.recordDefectIntake(prd, DefectIntakeSkipped, m.DefectIntakeAutomation(), "already a member of Automation "+owner+" through its parent")
-				return
+				return newDefectIntakeRecord(DefectIntakeSkipped, m.DefectIntakeAutomation(), "already a member of Automation "+owner+" through its parent")
 			}
 		}
 	}
 	// Intake only handles bug filings; anything else is skipped whatever
 	// the setting says.
 	if EffectiveKind(prd, nil) != PRDKindBug {
-		m.recordDefectIntake(prd, DefectIntakeSkipped, m.DefectIntakeAutomation(), "")
-		return
+		return newDefectIntakeRecord(DefectIntakeSkipped, m.DefectIntakeAutomation(), "")
 	}
 	name := m.DefectIntakeAutomation()
 	if name == "" {
-		m.recordDefectIntake(prd, DefectIntakeNotConfigured, "", "")
-		return
+		return newDefectIntakeRecord(DefectIntakeNotConfigured, "", "")
 	}
 	// Idempotent per defect ID: once this filing was offered, a repeated
 	// intake pass (re-entry, a caller retrying the filing path) must not
 	// offer it again — the Automation store would refuse the duplicate
 	// insert anyway, and the error must not clobber the offered record.
 	if rec := prd.DefectIntake; rec != nil && rec.Outcome == DefectIntakeOffered {
-		return
+		return nil
 	}
 	fi := m.DefectIntake()
 	if fi == nil {
-		m.recordDefectIntake(prd, DefectIntakeError, name, "no defect intake is installed")
-		return
+		return newDefectIntakeRecord(DefectIntakeError, name, "no defect intake is installed")
 	}
 	defect := Defect{
 		ID:         prd.ID,
@@ -168,10 +174,9 @@ func (m *Manager) intakeDefect(prd *PRD) {
 	ctx, cancel := context.WithTimeout(context.Background(), defectIntakeOfferTimeout)
 	defer cancel()
 	if err := fi.Offer(ctx, defect); err != nil {
-		m.recordDefectIntake(prd, DefectIntakeError, name, err.Error())
-		return
+		return newDefectIntakeRecord(DefectIntakeError, name, err.Error())
 	}
-	m.recordDefectIntake(prd, DefectIntakeOffered, name, "")
+	return newDefectIntakeRecord(DefectIntakeOffered, name, "")
 }
 
 // recordDefectIntake writes the outcome onto the Automaton record and
@@ -179,28 +184,66 @@ func (m *Manager) intakeDefect(prd *PRD) {
 // best-effort CreatePRD updates are; the outcome is already set on the
 // in-memory record the caller holds).
 func (m *Manager) recordDefectIntake(prd *PRD, outcome, automation, message string) {
-	rec := &DefectIntakeRecord{Outcome: outcome, Automation: automation, Message: message, At: time.Now()}
+	rec := newDefectIntakeRecord(outcome, automation, message)
 	m.store.WithLock(func() {
-		if prev := prd.DefectIntake; prev != nil {
-			rec.Attempts = prev.Attempts
-		}
-		if outcome == DefectIntakeError {
-			rec.Attempts++
-		}
+		rec.countAfter(prd.DefectIntake)
 		prd.DefectIntake = rec
 		prd.UpdatedAt = rec.At
 	})
 	_ = m.store.SavePRD(prd)
 }
 
-// RetryFailedDefectIntakes offers again each kind-bug Automaton filed after
-// since whose intake failed, once it has waited at least wait and while it
-// has fewer than maxAttempts failed offers. Failures at the limit are
-// returned as exhausted and not offered. Nothing runs unless maxAttempts and
-// wait are both positive; an offered defect is never offered again.
-func (m *Manager) RetryFailedDefectIntakes(since, now time.Time, maxAttempts int, wait time.Duration) (retried, exhausted []string) {
+func newDefectIntakeRecord(outcome, automation, message string) *DefectIntakeRecord {
+	return &DefectIntakeRecord{Outcome: outcome, Automation: automation, Message: message, At: time.Now()}
+}
+
+func (r *DefectIntakeRecord) countAfter(prev *DefectIntakeRecord) {
+	if prev != nil {
+		r.Attempts = prev.Attempts
+	}
+	if r.Outcome == DefectIntakeError {
+		r.Attempts++
+	}
+}
+
+func (m *Manager) saveDefectIntake(prd *PRD, rec *DefectIntakeRecord) error {
+	var prev *DefectIntakeRecord
+	m.store.WithLock(func() { prev, prd.DefectIntake = prd.DefectIntake, rec })
+	err := m.store.SavePRD(prd)
+	if err == nil {
+		return nil
+	}
+	m.store.WithLock(func() { prd.DefectIntake = prev })
+	// The error may be another record's: write the old one back, now or when the store retries.
+	_ = m.store.SavePRD(prd)
+	return fmt.Errorf("save defect intake record of %s: %w", prd.ID, err)
+}
+
+// The attempt is saved as failed before the offer, so the limit holds if the result cannot be saved.
+func (m *Manager) retryDefectIntake(prd *PRD, prev DefectIntakeRecord) error {
+	pending := prev
+	pending.Attempts++
+	pending.At = time.Now()
+	if err := m.saveDefectIntake(prd, &pending); err != nil {
+		return err
+	}
+	rec := m.offerDefect(prd)
+	if rec == nil {
+		return nil
+	}
+	rec.countAfter(&prev)
+	err := m.saveDefectIntake(prd, rec)
+	if err != nil && rec.Outcome == DefectIntakeOffered {
+		m.store.WithLock(func() { pending.unsavedOffer = rec })
+	}
+	return err
+}
+
+// RetryFailedDefectIntakes does nothing without a positive maxAttempts and wait: neither has a default.
+// A save error ends the pass; retried lists only the offers whose result was saved.
+func (m *Manager) RetryFailedDefectIntakes(since, now time.Time, maxAttempts int, wait time.Duration) (retried, exhausted []string, err error) {
 	if maxAttempts <= 0 || wait <= 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var failed []*PRD
 	for _, prd := range m.store.ListPRDs() {
@@ -213,6 +256,12 @@ func (m *Manager) RetryFailedDefectIntakes(since, now time.Time, maxAttempts int
 	for _, prd := range failed {
 		var rec DefectIntakeRecord
 		m.store.WithLock(func() { rec = *prd.DefectIntake })
+		if rec.unsavedOffer != nil {
+			if err := m.saveDefectIntake(prd, rec.unsavedOffer); err != nil {
+				return retried, exhausted, err
+			}
+			continue
+		}
 		if rec.Attempts >= maxAttempts {
 			exhausted = append(exhausted, prd.ID)
 			continue
@@ -220,8 +269,10 @@ func (m *Manager) RetryFailedDefectIntakes(since, now time.Time, maxAttempts int
 		if now.Sub(rec.At) < wait {
 			continue
 		}
-		m.intakeDefect(prd)
+		if err := m.retryDefectIntake(prd, rec); err != nil {
+			return retried, exhausted, err
+		}
 		retried = append(retried, prd.ID)
 	}
-	return retried, exhausted
+	return retried, exhausted, nil
 }
