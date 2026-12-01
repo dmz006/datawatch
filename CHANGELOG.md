@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Every supervisor handover, at set-up and at each scheduled spawn, has an "Open requests for this role" section listing the project supervisor's open requests by ID, kind, state and reason code; a store that cannot be read says so.
+
 
 ## v9.187.64 — Typing protection and proof of completion
 
