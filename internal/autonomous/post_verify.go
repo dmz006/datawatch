@@ -20,6 +20,9 @@ type PostVerify struct {
 	// Done names the checks that finished and let the attempt through.
 	Done        []string `json:"done,omitempty"`
 	GateStarted bool     `json:"gate_started,omitempty"`
+	// BaselineStarted: the lazily captured quality-gate baseline started, so a
+	// restart that cuts it off is told when the baseline runs again.
+	BaselineStarted bool `json:"baseline_started,omitempty"`
 	// VerdictsFrom is the number of guardrail verdicts the task already held:
 	// the verdicts after it are this attempt's, and are not judged again.
 	VerdictsFrom int `json:"verdicts_from,omitempty"`
@@ -116,6 +119,26 @@ func (m *Manager) markGateStarted(t *Task) {
 	})
 	if err := m.store.SaveTask(t); err != nil {
 		log.Printf("[autonomous] prd=%s task=%s: record gate start: %v", t.PRDID, t.ID, err)
+	}
+}
+
+// markBaselineStarted is saved before the task's lazily captured quality-gate
+// baseline runs — a baseline kept only in this process's memory, unlike a
+// saved one, which a restart reuses as it is. A start already saved means a
+// restart cut the earlier capture off, so the baseline runs again and the
+// task's history says so.
+func (m *Manager) markBaselineStarted(t *Task) {
+	m.store.WithLock(func() {
+		if t.PostVerify == nil {
+			return
+		}
+		if t.PostVerify.BaselineStarted {
+			t.History = append(t.History, TaskHistoryEntry{At: time.Now(), Note: "quality-gate baseline ran again after a restart cut off its earlier run"})
+		}
+		t.PostVerify.BaselineStarted = true
+	})
+	if err := m.store.SaveTask(t); err != nil {
+		log.Printf("[autonomous] prd=%s task=%s: record baseline start: %v", t.PRDID, t.ID, err)
 	}
 }
 
