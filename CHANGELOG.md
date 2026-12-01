@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A daemon restart in the middle of a supervisor-loop run no longer loses it: a wake run carries on after its finished steps and keeps its queued follow-up. A cut-off step that is safe to repeat runs again, and the run history says so. A cut-off deploy, merge, apply answers or next chain step is paused, with an alert, and is not repeated until you run it once with `datawatch supervisor-loop run <step>`; a cut-off wake line is not typed again.
+
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

@@ -231,6 +231,25 @@ func (s *SupervisorLoopSteps) jobs() []supervisorloop.Job {
 // error has it recorded in its run record and in the result; it is not run
 // again in this pass. A disabled step is not run and writes no run record.
 func (s *SupervisorLoopSteps) RunPass(ctx context.Context) []SupervisorLoopStepResult {
+	return s.runPass(ctx, "")
+}
+
+// RunWakePass is the pass of a wake run. It skips the steps the run finished
+// before a restart, and a daemon that stops it halfway keeps the run saved.
+func (s *SupervisorLoopSteps) RunWakePass(ctx context.Context, run string) []SupervisorLoopStepResult {
+	out := s.runPass(ctx, run)
+	if s != nil && ctx.Err() != nil {
+		s.engine.Journal.Stop(run)
+	}
+	return out
+}
+
+// Recover settles the loop work a restart cut off. Call it before any pass.
+func (s *SupervisorLoopSteps) Recover() error {
+	return s.engine.Recover(s.c.m.deliveryAlert)
+}
+
+func (s *SupervisorLoopSteps) runPass(ctx context.Context, run string) []SupervisorLoopStepResult {
 	if s == nil {
 		return nil
 	}
@@ -249,7 +268,10 @@ func (s *SupervisorLoopSteps) RunPass(ctx context.Context) []SupervisorLoopStepR
 		if ctx.Err() != nil {
 			break
 		}
-		detail, err := eng.Run(ctx, job, "")
+		detail, err := eng.Run(supervisorloop.WithPass(ctx, run), job, "")
+		if errors.Is(err, supervisorloop.ErrStepAlreadyDone) {
+			continue
+		}
 		out = append(out, SupervisorLoopStepResult{Step: job.Name, Ran: true, Detail: detail, Err: err})
 	}
 	return out

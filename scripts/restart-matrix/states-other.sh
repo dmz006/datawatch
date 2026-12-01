@@ -16,6 +16,7 @@
 #   websocket-clients     two WebSocket clients ride out the restart (scripts/restart-matrix/ws-client.py)
 #   worker-node-placement two pi-prompt workers each run on a different compute node; the node pools,
 #                         the leases' nodes and the sessions are the same after the restart
+#   supervisor-loop-run   the supervisor loop's deploy step is running its deploy command
 #
 # Usage:
 #   scripts/restart-matrix/states-other.sh [--strict] [--only NAME[,NAME]] [--list] [--keep]
@@ -36,7 +37,7 @@ OT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=states-session.sh
 . "$OT_DIR/states-session.sh" # sc_* helpers: restart with snapshots, common criteria, finish
 
-OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement)
+OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement supervisor-loop-run)
 
 ot_usage() {
   sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -E 's/^# ?//'
@@ -678,6 +679,41 @@ state_worker_node_placement() {
   rm_check "worker_processes_survived" "$alive" "fake pi pids $pids_before alive after the restart: $([[ $alive == 0 ]] && echo yes || echo no)"
   rm_check "retry_counts_unchanged" "$([[ "$(jq -c '[.workers[] | .retry_count]' "$before")" == "$(jq -c '[.workers[] | .retry_count]' "$after")" ]] && echo 0 || echo 1)" "retries $(jq -c '[.workers[] | .retry_count]' "$before") -> $(jq -c '[.workers[] | .retry_count]' "$after")"
   rm_state_end "$SC_BEFORE" "$SC_FINAL" "PRD A and PRD B each ran a pi-prompt worker on a different one-slot node"
+}
+
+ot_loop_runs() { rm_api GET '/api/supervisor-loop/runs?limit=500'; }
+ot_loop_said() { ot_loop_runs | jq -e --arg job "$1" --arg text "$2" '[.runs[]? | select(.job == $job and ((.result // "") | contains($text)))] | length > 0' >/dev/null; }
+
+# The daemon is killed while the loop's deploy command runs, so no result was saved. The step
+# must be paused and reported, later passes must not deploy again, and a hand run releases it.
+state_supervisor_loop_run() {
+  local name=supervisor-loop-run prd out
+  rm_state_begin "$name" "the supervisor loop's deploy step is cut off by a daemon kill"
+  rm_sandbox_new "$name"
+  printf '  merge_deploy_run_enabled: true\n  worktree_base_repo: "%s"\n' "$RM_PROJECT" >>"$RM_CONFIG"
+  mkdir -p "$RM_PROJECT/.datawatch"
+  printf 'steps:\n  - name: deploy\n    kind: deploy\n    command: "echo start >>%s/deploy.starts; test -f %s/deploy.release || sleep 120"\n' \
+    "$RM_CTRL" "$RM_CTRL" >"$RM_PROJECT/.datawatch/merge-pipeline.yaml"
+  rm_daemon_start
+
+  rm_write_plan ""
+  prd="$(ot_prd_create "$RM_PROJECT")"
+  rm_api POST "/api/autonomous/prds/$prd/shipped" '{"merged_in_release":"v0.0.1","merged_at":"2026-01-01T00:00:00Z","merge_commit":"0123456789abcdef0123456789abcdef01234567","source":"backfill"}' >/dev/null
+  if ! rm_wait_until 180 sc_ctrl_at_least deploy.starts 1; then
+    sc_abort_state "$name" "the loop never started the deploy command: $(ot_loop_runs | jq -c '[.runs[]? | select(.job == "deploy_after_ship")] | .[-1:]')"
+    return
+  fi
+
+  RM_STOP_SIGNAL=KILL RM_KILL_MODE=process rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  : >"$RM_CTRL/deploy.release"
+  rm_check "daemon_replaced" "$([[ -n "${RM_RESTART_NEW_PID:-}" && "${RM_RESTART_NEW_PID:-}" != "${RM_RESTART_OLD_PID:-}" ]] && echo 0 || echo 1)" "pid ${RM_RESTART_OLD_PID:-?} -> ${RM_RESTART_NEW_PID:-?}"
+  rm_check_cond "cut_off_step_reported_paused" "run history says deploy_after_ship is paused" ot_loop_said deploy_after_ship "is paused and not repeated"
+  rm_check_cond "later_pass_holds_the_step" "a scheduled pass after the restart records the step as held" rm_wait_until 180 ot_loop_said deploy_after_ship "held: cut off"
+  rm_check "deploy_not_repeated" "$([[ "$(rm_ctrl_count deploy.starts)" == 1 ]] && echo 0 || echo 1)" "deploy command starts: $(rm_ctrl_count deploy.starts)"
+
+  out="$(rm_api POST /api/supervisor-loop/jobs/deploy_after_ship/run '{}' | jq -c . 2>/dev/null)"
+  rm_check "hand_run_releases_the_step" "$([[ "$(rm_ctrl_count deploy.starts)" == 2 && "$(jq -r .ok <<<"$out")" == true ]] && echo 0 || echo 1)" "hand run: $out; deploy command starts: $(rm_ctrl_count deploy.starts)"
+  rm_state_end /dev/null /dev/null "the deploy command ran once before the restart and once more only on the hand run"
 }
 
 # --------------------------------------------------------------------- main ----
