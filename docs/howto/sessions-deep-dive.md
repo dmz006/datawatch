@@ -1312,7 +1312,7 @@ not checked.
 | `claude-code` | Yes, from the input box on screen. A bare cursor is empty. A dim suggestion is empty. datawatch starts Claude Code with `NO_COLOR=1`, which removes the dimming, so there only the CLI's own placeholders (`Try "…"` examples and the queued-message hints) count as empty. Any other grey suggestion looks exactly like typed text and **holds** the message. datawatch therefore starts its Claude Code sessions with `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`, which stops Claude writing free-text suggestions there. It is set for that command only, so a `claude` you start yourself is unchanged, and a session already running when you upgrade keeps its old setting until it is restarted. |
 | `pi` | Yes, from the input box on screen: empty is the cursor alone. |
 | `pi-prompt` and other `-prompt` adapters, one-command sessions | No input box: always held. |
-| Every other agent (`shell`, `opencode`, `goose`, `aider`, `gemini`, `ollama`, …) in a terminal | Cannot tell: always held. |
+| Every other agent (`shell`, `opencode`, `goose`, `aider`, `gemini`, `ollama`, …) in a terminal | Cannot tell: always held. The one exception is a new one-time shell's own command ([below](#one-time-shells)). |
 | Chat-mode sessions and agents fed over their own API | Nothing is typed into a terminal, so nothing is checked. |
 
 datawatch also holds when no input box is on screen (a menu, a dialog, shell mode
@@ -1336,14 +1336,58 @@ MCP server retry runs again on the next failure report. Supervisor wake-ups,
 Automaton decision lines, one-time subscription messages, and request reminders
 and typed requests keep their own retry.
 
+### One-time shells
+
+A temporary rule. A **new one-time shell** is the interactive `shell` session a
+one-shot start has just opened to run its task: a one-shot spawn schedule, or a
+`shell` start with `one_shot`. datawatch types the task there once, as a command:
+it runs in a child shell (`bash -c`) and the session ends **complete** on exit 0
+and **failed** otherwise. Only the verdict line datawatch adds, which carries a
+code for that run, ends it: a `DATAWATCH_COMPLETE:` line the command prints does
+not. No worker instructions are typed after the command. If the terminal closes
+before a verdict, the session is **failed**, never complete.
+
+It is typed only while datawatch can show that nothing else has reached that
+shell. Otherwise it is held like any other message, with the reason, and is never
+typed from there; the session does not read complete for it. It is held when:
+
+- anything was sent to the session first, through datawatch (a person's or another
+  session's send, a scheduled command even if refused, web terminal keys,
+  `sendkey`);
+- someone attached to its terminal, even if they typed nothing and left;
+- the screen shows more than the first prompt, or the recorded output shows
+  something typed after it (also when erased or cleared). A window resize only
+  redraws the prompt and does not hold it;
+- no fresh prompt appears within the task delivery window
+  (`session.task_delivery_window_seconds`);
+- datawatch cannot check: the pane's shell (`$SHELL`) is not `bash`, or datawatch
+  runs with `--secure` (it cannot read the output record as it is written);
+- datawatch restarted before typing it, or the session was restarted (the
+  command is not run again).
+
+Input sent straight to tmux by another program is noticed by what it leaves on
+the screen or in the output record. Automaton workers on `shell` are not covered:
+their task is instructions, and stays held. A `shell` with a configured
+`script_path` gets its task at launch, as before.
+
+**What a start schedule shows.** A spawn or new-session schedule with no further
+fire reads `started`, not `done`, with the session it started and that session's
+result (`started_session_id`, `started_session_state`, `started_session_note`).
+This is on `GET /api/schedules` and `GET /api/schedule` (`?state=started` lists
+them; `?state=done` no longer does), the web schedule list and
+`datawatch schedule list` (with the daemon down the result is not read). A
+recurring one stays `pending` and names its last session the same way, also in
+the chat and MCP lists, which list only pending and failed schedules. A note says
+when the command was not run. For other terminal tools a session can still read
+`complete` after its held task was never typed; the schedule line then says so.
+
 **What stops on upgrade.** These were typed before and now are held:
 
-- A command scheduled into a `shell` session is never typed. It stays pending,
-  with an alert, until you cancel it or its session ends.
-- A one-shot `shell` spawn schedule starts its session, but its task is held
-  with an alert and never runs. The spawn schedule still shows `done`, so look
-  at the alert or the held schedule. A spawn with `subprocess: true` runs the
-  command without a terminal and still runs.
+- A command scheduled into a `shell` session that is already open, including one
+  a start has only just opened without a task, is never typed. It stays pending
+  with the reason and an alert until you cancel it or its session ends.
+- A one-time `shell` command runs only as described above. A spawn with
+  `subprocess: true` runs the command without a terminal and still runs.
 - Commands scheduled into any other terminal session that is not `claude-code`
   or `pi` (`opencode`, `goose`, `aider`, `gemini`, `ollama`, …) are held the
   same way, as the table says. Chat mode, and agents fed over their own API,

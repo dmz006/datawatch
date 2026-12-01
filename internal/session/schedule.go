@@ -19,6 +19,10 @@ const (
 	SchedDone      = "done"
 	SchedCancelled = "cancelled"
 	SchedFailed    = "failed"
+	// SchedShownStarted is how a start schedule stored as done is shown: it
+	// started its session, which says nothing about the command's result. It
+	// is never stored.
+	SchedShownStarted = "started"
 )
 
 // Schedule entry types.
@@ -133,6 +137,12 @@ type ScheduledCommand struct {
 	HeldSince   *time.Time `json:"held_since,omitempty"`
 	HeldAlerted bool       `json:"held_alerted,omitempty"`
 	HeldSource  string     `json:"held_source,omitempty"`
+
+	// The next three are never stored: ShownSchedules sets them on the copy
+	// it returns for a schedule that started a session.
+	StartedSessionID    string `json:"started_session_id,omitempty"`
+	StartedSessionState string `json:"started_session_state,omitempty"`
+	StartedSessionNote  string `json:"started_session_note,omitempty"`
 }
 
 // ScheduleFire is one fire or start attempt of a schedule.

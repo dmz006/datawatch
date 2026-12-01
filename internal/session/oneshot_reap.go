@@ -84,6 +84,10 @@ func (m *Manager) oneShotFinishReason(sess *Session) string {
 	if sess.State != StateRunning && sess.State != StateWaitingInput {
 		return ""
 	}
+	// A one-time shell ends on its own verdict only (one_time_shell.go).
+	if m.isOneTimeShell(sess.FullID) {
+		return ""
+	}
 	if reason := m.supervisorPassFinishReason(sess); reason != "" {
 		return reason
 	}

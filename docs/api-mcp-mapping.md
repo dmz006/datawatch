@@ -85,7 +85,7 @@ documenting coverage gaps and the reasoning behind them.
 
 | API Endpoint | MCP Tool | Status | Notes |
 |-------------|----------|--------|-------|
-| `GET /api/schedules` | `schedule_list` | Complete | the REST list carries `last_fire_result` (`spawned`, `skipped`, `failed`, `deferred`), `last_error`, `rearm_state`, `consecutive_failures`, `consecutive_waits` and `fire_history`; the tool lists pending and failed entries with a next fire, last result and re-arm line. Settings `schedule.rearm_*` through `config_set` / `PUT /api/config`. CLI `datawatch schedule list`, comm `schedule list`. See [howto/schedule-rearm](howto/schedule-rearm.md) |
+| `GET /api/schedules` | `schedule_list` | Complete | the REST list carries `last_fire_result` (`spawned`, `skipped`, `failed`, `deferred`), `last_error`, `rearm_state`, `consecutive_failures`, `consecutive_waits` and `fire_history`; a start schedule with no further fire reads `state: started`, and start entries carry `started_session_id`, `started_session_state` and `started_session_note` (also in the tool's re-arm line); the tool lists pending and failed entries with a next fire, last result and re-arm line. Settings `schedule.rearm_*` through `config_set` / `PUT /api/config`. CLI `datawatch schedule list`, comm `schedule list`. See [howto/schedule-rearm](howto/schedule-rearm.md) |
 | `POST /api/schedules` | `schedule_add` | Complete | |
 | `DELETE /api/schedules` | `schedule_cancel` | Complete | |
 

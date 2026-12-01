@@ -538,5 +538,12 @@ func (sc *ScheduledCommand) RearmText() string {
 	case RearmStateRetrying:
 		parts = append(parts, fmt.Sprintf("%s x%d", sc.RearmState, sc.ConsecutiveFailures))
 	}
+	if sc.StartedSessionID != "" {
+		started := fmt.Sprintf("started session %s: %s", sc.StartedSessionID, sc.StartedSessionState)
+		if sc.StartedSessionNote != "" {
+			started += " (" + sc.StartedSessionNote + ")"
+		}
+		parts = append(parts, started)
+	}
 	return strings.Join(parts, " · ")
 }

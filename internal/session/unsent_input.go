@@ -14,6 +14,9 @@
 // the cursor moved to its start. Only the placeholders whose wording is built
 // into the CLI are accepted there; any other text counts as typed.
 //
+// The one shell datawatch does type such a message into is a new one-time
+// shell, for its own command, while it is proven untouched (one_time_shell.go).
+//
 // A person typing in their own terminal, in the web terminal, or sending a
 // message themselves never goes through this check.
 
@@ -383,6 +386,10 @@ func needsFreeBox(source string, guarded bool, snap *Session) bool {
 // inputBoxCheck reads the live screen of snap and returns nil when its input
 // box is proven empty.
 func (m *Manager) inputBoxCheck(snap *Session) error {
+	if r := snap.OneTimeShell; r != nil && r.Held != "" {
+		// A held one-time command keeps the reason it was held for.
+		return &inputBoxNotFree{reason: r.Held}
+	}
 	if snap.Subprocess {
 		return &inputBoxNotFree{reason: "this session runs one command and has no input box"}
 	}

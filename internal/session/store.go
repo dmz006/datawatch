@@ -578,6 +578,10 @@ type Session struct {
 	// nil means not yet probed. False for a running/waiting-input session means zombie.
 	ClaudeAlive *bool `json:"claude_alive,omitempty"`
 
+	// OneTimeShell is set on a shell datawatch started to run one command
+	// (one_time_shell.go).
+	OneTimeShell *OneTimeShell `json:"one_time_shell,omitempty"`
+
 	// FailureExitCode (BL468) — exit code reported by the pi failure line
 	// (zero = no failure reported). Set when a one-shot session transitions
 	// to StateFailed on the pi launch wrapper's non-zero-exit

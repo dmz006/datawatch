@@ -2500,6 +2500,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 			if err := s.manager.RefuseIfFinishing(sess.FullID, "sendkey", "keys "+keyName); err != nil {
 				return "Error: " + err.Error()
 			}
+			s.manager.NoteOutsideInput(sess.FullID, "keys were sent to it with sendkey")
 			// Split into individual keys and send sequentially
 			keys := strings.Fields(keyName)
 			for _, k := range keys {
@@ -14509,7 +14510,7 @@ func (s *Server) handleGetSchedule(w http.ResponseWriter, _ *http.Request) {
 		json.NewEncoder(w).Encode([]interface{}{}) //nolint:errcheck
 		return
 	}
-	entries := s.schedStore.List()
+	entries := s.manager.ShownSchedules(s.schedStore.List())
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(entries) //nolint:errcheck
 }
@@ -14640,11 +14641,17 @@ func (s *Server) handleSchedules(w http.ResponseWriter, r *http.Request) {
 		// Optional filter: ?session_id=xxx, ?state=pending
 		sessionID := r.URL.Query().Get("session_id")
 		stateFilter := r.URL.Query().Get("state")
-		var entries []*session.ScheduledCommand
+		// The state asked for is the state shown: a start schedule stored
+		// as done is "started".
+		entries := s.manager.ShownSchedules(s.schedStore.List())
 		if stateFilter != "" {
-			entries = s.schedStore.List(stateFilter)
-		} else {
-			entries = s.schedStore.List()
+			var filtered []*session.ScheduledCommand
+			for _, sc := range entries {
+				if sc.State == stateFilter {
+					filtered = append(filtered, sc)
+				}
+			}
+			entries = filtered
 		}
 		if sessionID != "" {
 			var filtered []*session.ScheduledCommand

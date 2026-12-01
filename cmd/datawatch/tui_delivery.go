@@ -52,6 +52,8 @@ func adoptedStartState(mgr *session.Manager) func(sessionID string) string {
 //
 // Exceptions that are never delivered via send_input, regardless of
 // capability:
+//   - a one-time shell: the session manager types its command itself, only
+//     into the untouched shell (session.OneTimeShell).
 //   - "claude-code": the task arrives on its own /api/channel/ready
 //     channel bridge; sending it here would double-deliver.
 //   - "opencode-acp": communication is structured ACP messaging, not
@@ -62,7 +64,7 @@ func adoptedStartState(mgr *session.Manager) func(sessionID string) string {
 // "subprocess"-style families or unknown names), the gate returns true,
 // preserving the historical behavior for unregistered families.
 func needsTUITaskDelivery(sess *session.Session) bool {
-	if sess.State != session.StateWaitingInput ||
+	if sess.State != session.StateWaitingInput || sess.OneTimeShell != nil ||
 		!sess.OneShot || sess.Task == "" || sess.BackendFamily == "" {
 		return false
 	}
