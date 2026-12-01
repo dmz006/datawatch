@@ -2222,6 +2222,19 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// resume so the start-up run sees recovered and resumed sessions first.
 	// The interval is read from the live config on every cycle.
 	startSessionFinaliser(ctx, mgr, func() int { return cfg.Session.FinaliseIntervalMinutes })
+	// Create schedule store. It is set before the delivery claims of the last
+	// daemon are taken over below, so a task that is held is seen as held.
+	newScheduleStore := func(path string) (*session.ScheduleStore, error) {
+		if encKey != nil {
+			return session.NewScheduleStoreEncrypted(path, encKey)
+		}
+		return session.NewScheduleStore(path)
+	}
+	schedStore, err := newScheduleStore(schedStorePath(cfg))
+	if err != nil {
+		return fmt.Errorf("open schedule store: %w", err)
+	}
+	mgr.SetScheduleStore(schedStore)
 	mgr.StartOneShotReaper(ctx)
 
 	// v5.26.27 — sweep orphan project_profile clones under
@@ -2241,14 +2254,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	wm := wizardpkg.NewManager(resolveConfigPath())
 	wizardpkg.RegisterAll(wm)
 
-	// Create schedule store
 	// All data stores use encrypted constructors when --secure is active.
-	newScheduleStore := func(path string) (*session.ScheduleStore, error) {
-		if encKey != nil {
-			return session.NewScheduleStoreEncrypted(path, encKey)
-		}
-		return session.NewScheduleStore(path)
-	}
 	newCmdLibrary := func(path string) (*session.CmdLibrary, error) {
 		if encKey != nil {
 			return session.NewCmdLibraryEncrypted(path, encKey)
@@ -2281,11 +2287,6 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		return profilepkg.NewClusterStore(path)
 	}
 
-	schedStore, err := newScheduleStore(schedStorePath(cfg))
-	if err != nil {
-		return fmt.Errorf("open schedule store: %w", err)
-	}
-	mgr.SetScheduleStore(schedStore)
 	wireScheduleRearm(mgr, cfg)
 
 	// BL356 — exit hook store + config seeding.
@@ -2734,7 +2735,14 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	filterEngine := session.NewFilterEngine(filterStore, deliveryWire.wrapFilterHandlers(session.ActionHandlers{
 		MayType: mgr.FilterMayType,
 		SendInput: func(sessID, filterID, text string) error {
-			return mgr.SendInput(sessID, text, session.FilterSource(filterID))
+			// A held line is delivered later; it did not fail.
+			err := mgr.HoldIfBusy(sessID, text, session.FilterSource(filterID), func() error {
+				return mgr.SendInput(sessID, text, session.FilterSource(filterID))
+			})
+			if !errors.Is(err, session.ErrInputHeld) {
+				return err
+			}
+			return nil
 		},
 		AddAlert: func(sessID, title, body string) {
 			alertStore.Add(alertspkg.LevelInfo, title, body, sessID)
@@ -5824,6 +5832,18 @@ func runStart(cmd *cobra.Command, _ []string) error {
 								break waitLoop
 							}
 						}
+						// A task that waits for its input box has not reached the
+						// worker: no silence detector below runs, and their clocks
+						// start again once it is typed.
+						if mgr.TaskWaitsForBox(s.FullID) {
+							_ = nudge.Step(time.Now()) // sees no idle worker: resets its clock
+							waitingInputTicks = 0
+							idleSince = time.Time{}
+							if startTracker != nil {
+								startTracker = autonomouspkg.NewWaitStartTracker(sessionStartLimit, false, s, nil, time.Now())
+							}
+							continue
+						}
 						if werr := nudge.Step(time.Now()); werr != nil {
 							stallErr = werr
 							break waitLoop
@@ -6463,7 +6483,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					// A read-only task writes no tree changes; its declared report
 					// file (under the tree-status-excluded .datawatch/) is the output.
 					reportPresent, reportDeclared := readOnlyReportPresent(task, taskDir)
-					if reportVerdict, handled := verdictForReadOnlyReport(reportPresent, reportDeclared); handled && reportVerdict.OK {
+					// A report with no script, and a "nothing to document"
+					// claim, are judged by the AI checker.
+					claimNote := checkerNoteForClaim(task, taskDir, reportPresent, reportDeclared, autonomouspkg.NothingToDocumentClaim(ctx))
+					if reportVerdict, handled := verdictForReadOnlyReport(reportPresent, reportDeclared); handled && reportVerdict.OK && claimNote == "" {
 						if strings.TrimSpace(task.VerificationScript) != "" {
 							out, code, rerr := autonomouspkg.RunVerificationScriptExit(task.VerificationScript, taskDir)
 							if rerr != nil || code != 0 {
@@ -6483,13 +6506,12 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					if alreadyLanded, ok := verdictForAlreadyLanded(task.VerificationScript, taskDir, task.PriorAttemptCount); ok {
 						return alreadyLanded, nil
 					}
-					// A note task that changes nothing by design passes on its
-					// exemption reason, if its first and only worker changed
-					// nothing. After a replaced worker the AI checker judges it.
-					// Without a reason the failure below stands.
-					exempt, exemptPass, checkerNote := exemptNoChange(task)
-					if exemptPass {
-						return exempt, nil
+					// A note task that changes nothing by design has no script:
+					// the AI checker judges it. Without a reason, and with no
+					// claim above, the failure below stands.
+					_, _, checkerNote := exemptNoChange(task)
+					if claimNote != "" {
+						checkerNote = claimNote
 					}
 					if checkerNote == "" {
 						category := ""
@@ -7761,6 +7783,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// DefaultBridgePost (5s timeout, falls to SendInput on
 					// any error).
 					SendInput: mgr.SendInput, // source tag "lifecycle-sub" is set by the engine
+					HoldInput: mgr.HoldIfBusy,
 					Comm:      autonomouspkg.CommSinkConfig{Send: lifeSubCommSend, Window: 5 * time.Second},
 					RecordAlert: func(level, title, body string) {
 						lv := alertspkg.LevelInfo
@@ -7888,7 +7911,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// line in this log, and the answer stays in the store.
 					httpServer.SetQuestionAnswerReturnPath(autonomouspkg.NewQuestionAnswerReturnPath(
 						func(sessionID, line string) error {
-							return mgr.SendInput(sessionID, line, "questions-answer")
+							return mgr.HoldIfBusy(sessionID, line, "questions-answer", func() error { return mgr.SendInput(sessionID, line, "questions-answer") })
 						},
 						log.Printf,
 					))
@@ -8219,7 +8242,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// external condition after its lease was re-admitted. The worker keeps
 			// its own context; it re-checks the condition and finishes the task.
 			amgr.SetSessionContinueFn(func(sessionID string) error {
-				return mgr.SendInput(sessionID, "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the "+autonomouspkg.AwaitExternalMarker+" marker again and stop.", "automaton")
+				line := "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the " + autonomouspkg.AwaitExternalMarker + " marker again and stop."
+				return mgr.HoldIfBusy(sessionID, line, "automaton", func() error { return mgr.SendInput(sessionID, line, "automaton") })
 			})
 			// Resume of a task parked on a blocking worker question: the
 			// coordinator tick prompts the session with one line that carries the
@@ -8247,13 +8271,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// assistant-turn marker is claude-code's; other families report no state
 			// and are never failed by it.
 			amgr.SetSessionPaneFn(mgr.CapturePaneVisible)
-			amgr.SetSessionStateFn(func(sessionID string) string {
-				s, ok := mgr.GetSession(sessionID)
-				if !ok || s.BackendFamily != "claude-code" {
-					return ""
-				}
-				return string(s.State)
-			})
+			amgr.SetSessionStateFn(adoptedStartState(mgr))
 			amgr.SetSessionStartLimit(time.Duration(config.NormalizeSessionStartConfirmSeconds(cfg.Autonomous.SessionStartConfirmSeconds)) * time.Second)
 			// The window is measured from the adopted worker's last evidence of life
 			// (update, channel event, log write), as the worker wait loop does.
@@ -10704,12 +10722,11 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					} else {
 						time.Sleep(time.Second) // let TUI input handler settle
 					}
-					// Mark before SendInput so StartScreenCapture's task-echo
-					// suppression is active during the entire input rendering window
-					// (the task text with DATAWATCH_COMPLETE: placeholder is visible
-					// in the input field between send-keys -l and the Enter keystroke).
-					mgr.MarkTaskDelivered(sessID)
-					if err := mgr.SendInput(sessID, task, "channel-task"); err != nil {
+					err := sendTUITask(mgr, sessID, task, func() error { return mgr.SendInput(sessID, task, "channel-task") })
+					if errors.Is(err, session.ErrInputHeld) {
+						// The held copy is what delivers it now.
+						fmt.Printf("[tui-task] task for %s (%s) held: %v\n", sessID, backendFamily, err)
+					} else if err != nil {
 						fmt.Printf("[tui-task] send_input failed for %s (%s): %v\n", sessID, backendFamily, err)
 						tuiTaskDelivered.Delete(sessID)
 					} else {
@@ -14360,9 +14377,14 @@ func runSessionStatus(cfg *config.Config, id string) error {
 }
 
 func runSessionSend(cfg *config.Config, id, text string) error {
-	answered, err := sendThroughDaemon(cfg, id, text)
+	source := cliSendSource()
+	answered, held, err := sendThroughDaemon(cfg, id, text, source)
 	if err != nil {
 		return err
+	}
+	if held != "" {
+		fmt.Printf("Held, not yet typed into session %s. Do not send it again: %s\n", id, held)
+		return nil
 	}
 	if answered {
 		fmt.Printf("Input sent to session %s\n", id)
@@ -14388,8 +14410,13 @@ func runSessionSend(cfg *config.Config, id, text string) error {
 		return session.ErrNoChatRoute
 	}
 	// A signalled one-shot takes no message, with or without a daemon.
-	if err := session.RefusedBySignal(cfg.DataDir, sess, "cli", text); err != nil {
+	if err := session.RefusedBySignal(cfg.DataDir, sess, source, text); err != nil {
 		return err
+	}
+	// Typing here does not look at the input box, so one session may not do it
+	// to another.
+	if source == session.SessionCLIInputSource {
+		return fmt.Errorf("not sent: the daemon could not be reached, and a send from inside a session needs it to check the input box")
 	}
 
 	// Two-step send: literal text first (-l preserves special chars), then Enter
@@ -15234,7 +15261,7 @@ func fireInputSchedules(store *session.ScheduleStore, mgr *session.Manager, sess
 // Manager.FireChained for what happens to a chained one that is not typed.
 func fireQueuedCommand(store *session.ScheduleStore, mgr *session.Manager, sess *session.Session, sc *session.ScheduledCommand) {
 	if sent, err := mgr.FireScheduled(store, sess.FullID, sc); !sent {
-		if !errors.Is(err, session.ErrPromptOnScreen) && !errors.Is(err, session.ErrFireTaken) {
+		if !errors.Is(err, session.ErrPromptOnScreen) && !errors.Is(err, session.ErrFireTaken) && !errors.Is(err, session.ErrInputBoxNotFree) {
 			fmt.Printf("[scheduler] failed to send input for [%s]: %v\n", sc.ID, err)
 		}
 		return
@@ -20126,7 +20153,7 @@ func runExitHookNotify(mgr *session.Manager, sess *session.Session, hook *sessio
 	if msg == "" {
 		msg = fmt.Sprintf("[exit-hook] session %q exited unexpectedly", sess.Name)
 	}
-	if err := mgr.SendInput(target.FullID, msg, "exit-hook"); err != nil {
+	if err := mgr.HoldIfBusy(target.FullID, msg, "exit-hook", func() error { return mgr.SendInput(target.FullID, msg, "exit-hook") }); err != nil {
 		fmt.Printf("[exit-hook] notify failed: %v\n", err)
 	}
 }

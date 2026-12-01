@@ -13,7 +13,9 @@ import (
 )
 
 // approvalPane is a tool-approval menu with "Yes" preselected: any Enter
-// sent to it approves the command.
+// sent to it approves the command. A framed, empty input box follows the menu so
+// that the input-box check alone would let text through: only the prompt guard
+// holds it.
 const approvalPane = ` Bash command
 
    rm -rf ./build
@@ -23,6 +25,9 @@ const approvalPane = ` Bash command
  ❯ 1. Yes
    2. Yes, and don't ask again for rm commands
    3. No, and tell Claude what to do differently (esc)
+──────────
+❯ 
+──────────
 `
 
 // safetyFooterPane is a safety confirmation that carries the same footer as

@@ -1065,7 +1065,15 @@ into a Claude session, datawatch looks for two signs:
 
 - the visible screen shows the line printed after Claude Code exits: a line that
   reads `DATAWATCH_COMPLETE: claude done` after any leading spaces and non-ASCII
-  marks such as `⎿` or `●`;
+  marks such as `⎿` or `●`. When Claude Code exits with a status other than 0,
+  the line is `DATAWATCH_CLAUDE_FAILED: claude exited with status N` instead,
+  and it counts the same way. The session then ends **failed** and stays failed
+  until you restart it, even when the failure happened while datawatch was down
+  or restarting, and also after you close the leftover shell. Two known exceptions can still read complete:
+  with `--secure`, a failure while datawatch is down or just after it restarts,
+  followed by closing the shell at once; and a worker that signalled it was
+  finished, then exited with an error and left a command running in the leftover
+  shell;
 - the terminal's own shell is the only thing reading the keyboard.
 
 If either shows, that attempt types nothing.
@@ -1282,4 +1290,87 @@ Each line it types starts with `[datawatch filter <id> typed this, not the
 operator]`. To stop it, use `filter disable <id>` in chat, or turn the switch off;
 what it had queued is then cancelled instead of typed. Full rules:
 [Output filters that type into sessions](../datawatch-definitions.md#output-filters-that-type-into-sessions).
+
+## Unsent text: when datawatch holds a message
+
+Before datawatch, or another session, types into a terminal session, the agent's
+input box must be **known to be empty**. If it holds text that has not been sent,
+or datawatch cannot tell, nothing is typed. A person is never held: typing in your
+own terminal or the web terminal, and messages you send from the web input, chat or
+`datawatch session send` in your own shell, go through as before.
+
+**Which sends are checked:** scheduled commands, output-filter input, automation
+messages and nudges, task delivery, question answers, supervisor wake-ups,
+exit-hook, subscription and rate-limit resume lines, the MCP server retry, the MCP
+tools `send_input`, `send_saved_command` and `reply_to_parent`, discussion pushes,
+request reminders and typed requests, and `datawatch session send` run inside a
+datawatch session. The answer to a start-up dialog, which has no input box, is
+not checked.
+
+| Agent | Can datawatch tell? |
+|---|---|
+| `claude-code` | Yes, from the input box on screen. A bare cursor is empty. A dim suggestion is empty. datawatch starts Claude Code with `NO_COLOR=1`, which removes the dimming, so there only the CLI's own placeholders (`Try "…"` examples and the queued-message hints) count as empty. Any other grey suggestion looks exactly like typed text and **holds** the message. datawatch therefore starts its Claude Code sessions with `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`, which stops Claude writing free-text suggestions there. It is set for that command only, so a `claude` you start yourself is unchanged, and a session already running when you upgrade keeps its old setting until it is restarted. |
+| `pi` | Yes, from the input box on screen: empty is the cursor alone. |
+| `pi-prompt` and other `-prompt` adapters, one-command sessions | No input box: always held. |
+| Every other agent (`shell`, `opencode`, `goose`, `aider`, `gemini`, `ollama`, …) in a terminal | Cannot tell: always held. |
+| Chat-mode sessions and agents fed over their own API | Nothing is typed into a terminal, so nothing is checked. |
+
+datawatch also holds when no input box is on screen (a menu, a dialog, shell mode
+`!`, an unrecognised screen) or the screen cannot be read.
+
+**What happens to a held message.** It is a pending schedule with the state
+`waiting_input_box` and the reason in `last_error`, listed by `schedule list`, the
+MCP `schedule_list` tool, `GET /api/schedules`, the chat `schedule list` command
+(which words it `last held (reason)`) and the web schedule list. A message sent once (not already a schedule) becomes one; the
+same text waiting for the same session is kept only once, and a later message waits
+behind it. datawatch tries every few seconds, types it once when the box is free,
+keeps it across a restart, and raises one warn alert for each wait. The sender is
+told: MCP tools answer that the message is held, `POST /api/sessions/send` answers
+`202` with `held` and `schedule_id`, and the command line prints it. Cancel it with
+the schedule commands. It also ends when its session ends. **For an agent datawatch
+cannot read, a held message waits until you cancel it**: send the text yourself.
+
+Some lines are not kept, because a later one replaces them: an idle nudge is sent at
+a later look (and no stall is counted from a nudge that was never typed), and the
+MCP server retry runs again on the next failure report. Supervisor wake-ups,
+Automaton decision lines, one-time subscription messages, and request reminders
+and typed requests keep their own retry.
+
+**What stops on upgrade.** These were typed before and now are held:
+
+- A command scheduled into a `shell` session is never typed. It stays pending,
+  with an alert, until you cancel it or its session ends.
+- A one-shot `shell` spawn schedule starts its session, but its task is held
+  with an alert and never runs. The spawn schedule still shows `done`, so look
+  at the alert or the held schedule. A spawn with `subprocess: true` runs the
+  command without a terminal and still runs.
+- Commands scheduled into any other terminal session that is not `claude-code`
+  or `pi` (`opencode`, `goose`, `aider`, `gemini`, `ollama`, …) are held the
+  same way, as the table says. Chat mode, and agents fed over their own API,
+  are not checked.
+- A Claude Code session that was already running keeps suggestions on until it
+  is restarted. While a grey suggestion that datawatch cannot tell from typed
+  text is in its box, scheduled commands and sends from other sessions wait.
+  Restarting applies the setting, but ending the session **cancels** the held
+  messages and other pending schedules aimed at its ID (with an alert); they do
+  not move to the restarted session, so send them again. Schedules aimed at a
+  session name are not cancelled.
+
+**A task that waits.** Task delivery waits as long as the box holds text, and does
+not end the session. While an Automaton worker's task waits like this, also across
+a restart, the worker is not nudged, and the start check and idle stops leave it
+alone; their clocks start again once the task is typed. Attempt limits you have
+set (`autonomous.task_max_attempt_seconds`, `autonomous.task_no_progress_seconds`)
+still apply. A task whose screen shows no input box at all is handled as before:
+delivery gives up and ends the session.
+
+**A one-shot worker that has said it is finished** is held nothing. A new message
+to it is refused with that reason, also when an earlier one is already waiting. A
+message that was waiting is not typed into it. If datawatch tries it before the
+session has ended, its schedule fails with that reason; otherwise it ends with
+the session, like any other pending schedule.
+
+If other text appears in the box while datawatch is typing, Enter is not pressed:
+nothing is submitted, the text stays in the box, and the send is reported as failed.
+A key pressed in the instant between that last look and Enter cannot be seen.
 

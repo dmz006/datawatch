@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -780,5 +781,69 @@ func TestLaunch_ClearEffortDropsFlag(t *testing.T) {
 	}
 	if cmd := recordedCmd(t, argv); strings.Contains(cmd, "--effort") {
 		t.Errorf("launch after ClearEffort still carries --effort: %s", cmd)
+	}
+}
+
+// TestClaudeLaunchLineNoCompletionOnNonZeroExit runs the line Launch and
+// LaunchResume type, in a real shell with a made-up agent. Only exit status 0
+// prints the completion line; any other status prints the failure line with
+// that status, and the task scratch file is removed either way.
+func TestClaudeLaunchLineNoCompletionOnNonZeroExit(t *testing.T) {
+	const done = "DATAWATCH_COMPLETE: claude done"
+	failed := func(n string) string { return "DATAWATCH_CLAUDE_FAILED: claude exited with status " + n }
+	fakeDir := t.TempDir()
+	agent := filepath.Join(fakeDir, "made-up-claude")
+	script := "#!/bin/sh\necho run >>\"$FAKE_RUNS\"\ncase \"$*\" in\n*--resume*) exit \"${FAKE_RESUME_RC:-0}\";;\nesac\nexit \"${FAKE_RC:-0}\"\n"
+	if err := os.WriteFile(agent, []byte(script), 0o755); err != nil { //nolint:gosec // test fixture must be executable
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name         string
+		resume       bool
+		channel      bool
+		task         string
+		rc, resumeRC string
+		want         string
+		runs         int // how often the agent is started
+	}{
+		{"exit 0", false, false, "made-up task", "0", "0", done, 1},
+		{"exit 3", false, false, "made-up task", "3", "0", failed("3"), 1},
+		{"exit 3, channel launch", false, true, "made-up task", "3", "0", failed("3"), 1},
+		{"exit 127, no task", false, false, "", "127", "0", failed("127"), 1},
+		{"resume works", true, false, "made-up task", "9", "0", done, 1},
+		{"resume fails, fresh works", true, false, "made-up task", "0", "1", done, 2},
+		{"resume and fresh both fail", true, false, "made-up task", "7", "1", failed("7"), 2},
+	} {
+		for _, shell := range []string{"sh", "bash"} {
+			t.Run(c.name+" "+shell, func(t *testing.T) {
+				argvFile := startFakeTmux(t, false)
+				b := NewWithOptions(agent, false, c.channel).(*Backend)
+				var err error
+				if c.resume {
+					err = b.LaunchResume(context.Background(), c.task, "cs-exitcode", t.TempDir(), "/nonexistent/log", "exitcode-abcd")
+				} else {
+					err = b.Launch(context.Background(), c.task, "cs-exitcode", t.TempDir(), "/nonexistent/log")
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				cmd := recordedCmd(t, argvFile)
+				run := exec.Command(shell, "-c", cmd)
+				runs := filepath.Join(t.TempDir(), "runs")
+				run.Env = append(os.Environ(), "FAKE_RC="+c.rc, "FAKE_RESUME_RC="+c.resumeRC, "FAKE_RUNS="+runs)
+				out, _ := run.CombinedOutput()
+				if started, _ := os.ReadFile(runs); strings.Count(string(started), "run") != c.runs {
+					t.Errorf("the agent was started %d times, want %d", strings.Count(string(started), "run"), c.runs)
+				}
+				if got := strings.TrimSpace(string(out)); got != c.want {
+					t.Fatalf("shell printed %q, want only %q\ntyped: %s", got, c.want, cmd)
+				}
+				if m := scratchFileRe.FindStringSubmatch(cmd); m != nil {
+					if _, err := os.Stat(m[1]); !os.IsNotExist(err) {
+						t.Errorf("task scratch file %s was left behind", m[1])
+					}
+				}
+			})
+		}
 	}
 }

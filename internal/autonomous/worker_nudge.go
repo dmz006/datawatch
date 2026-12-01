@@ -59,6 +59,9 @@ func NewWorkerNudgeTracker(nudgeAfter, stallAfter time.Duration) *WorkerNudgeTra
 // Nudged reports whether the nudge has been sent.
 func (t *WorkerNudgeTracker) Nudged() bool { return !t.nudgedAt.IsZero() }
 
+// Unsent takes back a nudge Observe asked for that could not be typed.
+func (t *WorkerNudgeTracker) Unsent() { t.nudgedAt = time.Time{} }
+
 // SeedNudgedAt adopts a nudge that was already sent at the given time, such as
 // one persisted on the task before a daemon restart. The tracker then reports
 // Nudged, never sends again, and counts the stall window from at. A zero time

@@ -416,6 +416,8 @@ type PRD struct {
 	MergedAt        *time.Time `json:"merged_at,omitempty"`
 	MergeCommit     string     `json:"merge_commit,omitempty"`
 	ShippedSource   string     `json:"shipped_source,omitempty"`
+	// ProofHistory holds completion proof that a forced run set aside.
+	ProofHistory []ProofAside `json:"proof_history,omitempty"`
 	// BlockedReason — a plain sentence saying why the automaton is blocked:
 	// which guardrail verdict blocked it and which judge produced it, or (B165)
 	// why the boot-resume gate parked it (stale activity, removed project

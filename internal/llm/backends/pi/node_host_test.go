@@ -178,7 +178,7 @@ func TestPiLaunchWithoutNodeHostUnchanged(t *testing.T) {
 		t.Fatalf("Launch: %v", err)
 	}
 	gotInteractive := scratchPathPattern.ReplaceAllString(sentCommand(t, argvFile), "'SCRATCH'")
-	wantInteractive := `cd '/home/<user>/work' && pi --approve --model 'ollama/qwen3.8:27b' --session-id 'sess-plain' ; pi_status=$?; echo; if [ "$pi_status" -eq 0 ]; then echo 'DATAWATCH_COMPLETE: pi session ended'; else echo "DATAWATCH_PI_FAILED: pi exited with status $pi_status"; fi; exit "$pi_status"`
+	wantInteractive := `cd '/home/<user>/work' && pi --approve --model 'ollama/qwen3.8:27b' --session-id 'sess-plain' ; pi_status=$?; echo; if [ "$pi_status" -eq 0 ]; then echo 'DATAWATCH_''COMPLETE: pi session ended'; else echo "DATAWATCH_""PI_FAILED: pi exited with status $pi_status"; fi; exit "$pi_status"`
 	if gotInteractive != wantInteractive {
 		t.Errorf("interactive command changed without a node host:\n got: %s\nwant: %s", gotInteractive, wantInteractive)
 	}

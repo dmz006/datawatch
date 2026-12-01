@@ -177,6 +177,13 @@ DATAWATCH_PI_FAILED: pi exited with status 3 (model ollama/qwen3.8:27b)
 DATAWATCH_PI_FAILED: pi produced no output
 ```
 
+The launch command closes the terminal after a non-zero exit, on `pi-prompt` and
+on the interactive `pi` backend alike. If this launch's output log then ends in a
+failure line, datawatch does not read the closed terminal as complete: it ends
+the session `failed` with the exit status. A failed `pi-prompt` run that is
+marked `stalled` first, and that nothing is about to read as complete, stays
+`stalled`.
+
 When you see `DATAWATCH_PI_FAILED`, check these two things:
 
 1. **The model name.** Confirm it is provider-qualified (`provider/model`) and

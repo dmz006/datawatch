@@ -3045,10 +3045,19 @@ func (s *Server) handleSendInput(ctx context.Context, req mcpsdk.CallToolRequest
 		return toolErrorf("send_input", "session %q not found", id), nil
 	}
 
-	if err := s.manager.SendToolInput(sess.FullID, text, "mcp"); err != nil {
-		return toolError("send_input", err), nil
+	if err := s.manager.HoldToolIfBusy(sess.FullID, text, "mcp", func() error { return s.manager.SendToolInput(sess.FullID, text, "mcp") }); err != nil {
+		return heldOrError("send_input", sess.ID, err), nil
 	}
 	return mcpsdk.NewToolResultText(fmt.Sprintf("Input sent to session %s.", sess.ID)), nil
+}
+
+// heldOrError tells the sender what became of input that was not typed: a held
+// message is accepted and waits, anything else failed.
+func heldOrError(tool, sessionID string, err error) *mcpsdk.CallToolResult {
+	if errors.Is(err, session.ErrInputHeld) {
+		return mcpsdk.NewToolResultText(fmt.Sprintf("Held, not yet typed into session %s. Do not send it again: %s.", sessionID, err))
+	}
+	return toolError(tool, err)
 }
 
 func (s *Server) handleVisionDescribe(ctx context.Context, req mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
@@ -3244,7 +3253,9 @@ func (s *Server) handleReplyToParent(ctx context.Context, req mcpsdk.CallToolReq
 	if !ok {
 		return mcpsdk.NewToolResultText(fmt.Sprintf("Parent session %q no longer exists.", childSess.ParentID)), nil
 	}
-	if err := s.manager.SendToolInput(parent.FullID, text, "mcp-reply"); err != nil {
+	if err := s.manager.HoldToolIfBusy(parent.FullID, text, "mcp-reply", func() error { return s.manager.SendToolInput(parent.FullID, text, "mcp-reply") }); errors.Is(err, session.ErrInputHeld) {
+		return heldOrError("reply_to_parent", parent.ID, err), nil
+	} else if err != nil {
 		return toolErrorf("reply_to_parent", "sending to parent session %s: %s", parent.ID, err), nil
 	}
 	return mcpsdk.NewToolResultText(fmt.Sprintf("Sent to parent session %s.", parent.ID)), nil
@@ -3517,8 +3528,8 @@ func (s *Server) handleSendSavedCommand(_ context.Context, req mcpsdk.CallToolRe
 		return toolErrorf("send_saved_command", "session %q not found", id), nil
 	}
 
-	if err := s.manager.SendToolInput(sess.FullID, cmd.Command, "mcp"); err != nil {
-		return toolError("send_saved_command", err), nil
+	if err := s.manager.HoldToolIfBusy(sess.FullID, cmd.Command, "mcp", func() error { return s.manager.SendToolInput(sess.FullID, cmd.Command, "mcp") }); err != nil {
+		return heldOrError("send_saved_command", sess.ID, err), nil
 	}
 	return mcpsdk.NewToolResultText(fmt.Sprintf("Sent command %q (%q) to session %s.", name, cmd.Command, sess.ID)), nil
 }

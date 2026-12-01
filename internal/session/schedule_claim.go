@@ -160,7 +160,7 @@ func (m *Manager) FireChained(store *ScheduleStore, fullID, doneID string) {
 		switch {
 		case errors.Is(err, ErrScheduleTargetGone):
 			_ = store.ReleaseChained(next.ID, time.Now())
-		case errors.Is(err, ErrFireDeferred):
+		case errors.Is(err, ErrFireDeferred), errors.Is(err, ErrInputBoxNotFree):
 			store.deferChained(next.ID, fullID, time.Now())
 		case errors.Is(err, ErrPromptOnScreen):
 			_ = store.MarkDone(next.ID, true)

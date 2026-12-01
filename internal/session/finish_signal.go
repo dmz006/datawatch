@@ -177,8 +177,9 @@ func (m *Manager) finishOnSignal(sess *Session, reason string) bool {
 	if _, still := m.finishSignalAt(sess); !still {
 		return false
 	}
-	// A launch proven failed never got the task, whatever was written.
-	if m.endIfLaunchFailed(sess.FullID) {
+	// A launch proven failed never got the task, and a claude run that exited
+	// non-zero is failed, whatever was written.
+	if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
 		return false
 	}
 	oldState := sess.State
