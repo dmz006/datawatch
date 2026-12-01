@@ -109,8 +109,7 @@ const (
 	oneTimeShellRepeats = 3
 	// oneTimeShellEcho bounds the wait for the typed line to show.
 	oneTimeShellEcho = 5 * time.Second
-	// oneTimeShellLogMax bounds the record read before typing, and the tail
-	// read for a verdict.
+	// oneTimeShellLogMax bounds the record read before typing.
 	oneTimeShellLogMax = 1 << 20
 )
 
@@ -218,10 +217,14 @@ func (m *Manager) changeOneTime(fullID string, change func(*OneTimeShell)) error
 	return m.store.FlushIfDirty()
 }
 
-// isOneTimeShell reports a session started to run one command.
-func (m *Manager) isOneTimeShell(fullID string) bool {
-	_, rec := m.oneTimeRecord(fullID)
-	return rec != nil
+// endsOnVerdictOnly reports a shell run that no other printed line may end.
+func (m *Manager) endsOnVerdictOnly(fullID string) bool {
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return false
+	}
+	snap := m.store.Snapshot(sess)
+	return verdictToken(&snap) != ""
 }
 
 // shellLook is one look at a one-time shell.
@@ -382,21 +385,6 @@ func readFileHead(path string, max int64) (string, error) {
 	if err == nil && int64(len(b)) > max {
 		err = errors.New("too long to check")
 	}
-	return string(b), err
-}
-
-func readFileTail(path string, max int64) (string, error) {
-	f, err := os.Open(filepath.Clean(path))
-	if err != nil {
-		return "", err
-	}
-	defer f.Close() //nolint:errcheck
-	if st, err := f.Stat(); err == nil && st.Size() > max {
-		if _, err := f.Seek(st.Size()-max, io.SeekStart); err != nil {
-			return "", err
-		}
-	}
-	b, err := io.ReadAll(f)
 	return string(b), err
 }
 
@@ -588,7 +576,7 @@ func (m *Manager) holdUntypedOneTimeShells() {
 		if snap.Hostname != m.hostname || rec == nil || rec.TypedAt != nil || rec.Held != "" || !takesInput(snap.State) {
 			continue
 		}
-		if _, mine := m.oneTime.watches.Load(snap.FullID); mine || m.settleOneTimeShell(snap.FullID) {
+		if _, mine := m.oneTime.watches.Load(snap.FullID); mine || m.settleVerdict(snap.FullID) {
 			continue
 		}
 		why := untouchedUnknown("datawatch restarted before the command was typed")
@@ -599,41 +587,27 @@ func (m *Manager) holdUntypedOneTimeShells() {
 	}
 }
 
-// oneTimeVerdict reads this run's own verdict in text. No other line counts,
-// so nothing the command prints can end the session.
-func oneTimeVerdict(rec *OneTimeShell, text string) (state State, found bool) {
-	if rec == nil || rec.TypingAt == nil {
-		return "", false
+// readVerdict ends fullID if text holds the verdict of its shell run.
+func (m *Manager) readVerdict(fullID, text string) bool {
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return false
 	}
-	text = StripANSI(text)
-	switch {
-	case strings.Contains(text, shell.VerdictFailedLine(rec.Token)):
-		return StateFailed, true
-	case strings.Contains(text, shell.VerdictDoneLine(rec.Token)):
-		return StateComplete, true
-	}
-	return "", false
-}
-
-// readOneTimeVerdict ends fullID if text holds its verdict.
-func (m *Manager) readOneTimeVerdict(fullID, text string) bool {
-	_, rec := m.oneTimeRecord(fullID)
-	state, found := oneTimeVerdict(rec, text)
+	snap := m.store.Snapshot(sess)
+	res, found := shellVerdict(verdictToken(&snap), text)
 	if !found {
 		return false
 	}
-	now := time.Now()
-	if err := m.changeOneTime(fullID, func(r *OneTimeShell) { r.ReportedAt = &now }); err != nil {
-		fmt.Printf("[one-time-shell] %s: record the result: %v\n", fullID, err)
+	state, reason := goneEnd(&snap, res, true)
+	caller := "shell-verdict"
+	if snap.OneTimeShell != nil {
+		caller = "one-time-shell"
+		now := time.Now()
+		if err := m.changeOneTime(fullID, func(r *OneTimeShell) { r.ReportedAt = &now }); err != nil {
+			fmt.Printf("[one-time-shell] %s: record the result: %v\n", fullID, err)
+		}
 	}
-	return m.endOneTimeShell(fullID, state, oneTimeVerdictReason(state))
-}
-
-func oneTimeVerdictReason(state State) string {
-	if state == StateFailed {
-		return "the command exited with an error"
-	}
-	return "the command exited 0"
+	return m.endRun(fullID, state, strings.Split(text, "\n"), EndReason{Caller: caller, Reason: reason})
 }
 
 // oneTimeUnreported is why a one-time shell gone without a verdict failed.
@@ -647,71 +621,27 @@ func oneTimeUnreported(rec *OneTimeShell) string {
 	return "the terminal closed and datawatch had never typed the command"
 }
 
-// recordedOneTimeVerdict reports a verdict in sess's recorded output.
-func (m *Manager) recordedOneTimeVerdict(fullID string) (string, bool) {
-	snap, rec := m.oneTimeRecord(fullID)
-	if rec == nil || rec.TypingAt == nil {
-		return "", false
-	}
-	data, err := readFileTail(snap.LogFile, oneTimeShellLogMax)
-	if err != nil {
-		return "", false
-	}
-	_, found := oneTimeVerdict(rec, data)
-	return data, found
-}
-
-// settleOneTimeShell ends a live one-time shell whose verdict is in its
-// recorded output: one printed while no watcher was reading.
-func (m *Manager) settleOneTimeShell(fullID string) bool {
-	data, found := m.recordedOneTimeVerdict(fullID)
-	return found && m.readOneTimeVerdict(fullID, data)
-}
-
-// endOneTimeShellIfGone reports true for any one-time shell and ends it: without
-// its verdict the command is not known to have succeeded, or to have run.
-func (m *Manager) endOneTimeShellIfGone(fullID string) bool {
-	_, rec := m.oneTimeRecord(fullID)
-	if rec == nil {
-		return false
-	}
-	if m.settleOneTimeShell(fullID) {
-		return true
-	}
-	m.endOneTimeShell(fullID, StateFailed, oneTimeUnreported(rec))
-	return true
-}
-
-func (m *Manager) endOneTimeShell(fullID string, state State, reason string) bool {
-	release, claimed := m.claimCompletion(fullID)
-	if !claimed {
-		return false
-	}
-	defer release()
+// recordedVerdict returns this launch's recorded output where it holds the
+// verdict of the session's shell run.
+func (m *Manager) recordedVerdict(fullID string) (string, bool) {
 	sess, ok := m.store.Get(fullID)
 	if !ok {
-		return false
+		return "", false
 	}
-	old := m.store.Snapshot(sess).State
-	if old.IsTerminal() {
-		return false
+	snap := m.store.Snapshot(sess)
+	if verdictToken(&snap) == "" {
+		return "", false
 	}
-	why := EndReason{Caller: "one-time-shell", Reason: reason}
-	if state == StateComplete {
-		m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
-	}
-	m.markEnded(sess, state, why)
-	_ = m.store.Save(sess)
-	if state != StateComplete {
-		m.releaseCommitGuard(sess.FullID, sess.ProjectDir)
-	}
-	m.recordEnd(sess, m.getTracker(sess.FullID), old, state, why)
-	if m.onStateChange != nil {
-		m.onStateChange(sess, old)
-	}
-	m.emitSessionEnd(sess)
-	m.triggerSummarize(sess.FullID, 200)
-	return true
+	text := strings.Join(m.launchLogLines(&snap), "\n")
+	_, found := shellVerdict(verdictToken(&snap), text)
+	return text, found
+}
+
+// settleVerdict ends a live shell run whose verdict is in its recorded output:
+// one printed while no watcher was reading.
+func (m *Manager) settleVerdict(fullID string) bool {
+	text, found := m.recordedVerdict(fullID)
+	return found && m.readVerdict(fullID, text)
 }
 
 // resetOneTimeShell is for a restart: the new shell is not the one the start

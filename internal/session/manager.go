@@ -34,6 +34,7 @@ import (
 	"github.com/dmz006/datawatch/internal/platformcontext"
 	"github.com/dmz006/datawatch/internal/resources"
 	"github.com/dmz006/datawatch/internal/secfile"
+	"github.com/dmz006/datawatch/internal/session/runproof"
 	"github.com/dmz006/datawatch/internal/spendledger"
 	"github.com/dmz006/datawatch/internal/toolsettings"
 	"github.com/dmz006/datawatch/internal/workerprofile"
@@ -3096,6 +3097,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	// anything.
 	if opt == nil || !opt.Subprocess {
 		m.armOneTimeShell(sess, backendObj, resumeID)
+		armRunResult(sess, backendObj)
 	}
 
 	// Create the session tracker (git-tracked folder)
@@ -3155,6 +3157,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		if err := m.store.Save(sess); err != nil {
 			return nil, fmt.Errorf("save subprocess session: %w", err)
 		}
+		m.saveSessionFolder(tracker)
 		m.notifySessionCreated(sess)
 		// Hold the session as a live runner before its goroutine starts, so
 		// there is no window where it runs but is not registered.
@@ -3169,7 +3172,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 
 	// Register the launch before the tmux session exists so DrainLaunches can
 	// find it. Every return path below deregisters it.
-	launchCtx, cancelLaunch := context.WithCancel(ctx)
+	launchCtx, cancelLaunch := context.WithCancel(llm.WithRunToken(ctx, sess.RunToken))
 	if err := m.registerLaunch(sess, cancelLaunch); err != nil {
 		cancelLaunch()
 		return nil, err
@@ -3200,6 +3203,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	}
 	if sess.OutputMode == "chat" {
 		m.disarmOneTimeShell(sess) // nothing is typed into a chat session
+		sess.ScriptShell = false
 	}
 	if opt != nil && opt.InputMode != "" {
 		sess.InputMode = opt.InputMode
@@ -3846,8 +3850,8 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 					}
 					// A one-time shell ends on its own verdict only: the
 					// command can print any other line.
-					if m.isOneTimeShell(fullID) {
-						if m.readOneTimeVerdict(fullID, strings.Join(capLines, "\n")) {
+					if m.endsOnVerdictOnly(fullID) {
+						if m.readVerdict(fullID, strings.Join(capLines, "\n")) {
 							return
 						}
 						continue
@@ -3864,7 +3868,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 					// from older turns still on screen.
 					// Use HasPrefix per-line to avoid false positives from command
 					// echoes (e.g. "echo 'DATAWATCH_COMPLETE: ...'").
-					completionDetected := false
+					completionDetected, completionRead := false, ""
 					visibleScanLimit := 5
 					if current.OneShot {
 						visibleScanLimit = len(capLines)
@@ -3909,7 +3913,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 									lShort = lShort[:120]
 								}
 								m.debugf("StartScreenCapture: visible-scan match pat=%q line=%q (len=%d lastRune=%q) session=%s", pat, lShort, len(l), lastR, sess.FullID)
-								completionDetected = true
+								completionDetected, completionRead = true, l
 								break
 							}
 						}
@@ -3957,7 +3961,7 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 											sbShort = sbShort[:120]
 										}
 										m.debugf("StartScreenCapture: scrollback-scan match pat=%q line=%q (len=%d lastRune=%q) session=%s", pat, sbShort, len(l), sbLast, sess.FullID)
-										completionDetected = true
+										completionDetected, completionRead = true, l
 										break
 									}
 								}
@@ -4089,6 +4093,10 @@ func (m *Manager) StartScreenCapture(ctx context.Context, fullID string, interva
 								}
 								release()
 								return
+							}
+							if !m.proveComplete(current, []string{completionRead}, true) {
+								release()
+								continue
 							}
 							projGit := NewProjectGit(current.ProjectDir)
 							m.commitOnCompletion(current, projGit)
@@ -4753,6 +4761,7 @@ func (m *Manager) subprocessFinish(sess *Session, runErr error) {
 		// as Complete — same as every other real completion path; a poller
 		// must never observe Complete while the worker's changes are still
 		// uncommitted.
+		snap.proof = runproof.FromExit(runErr)
 		m.commitOnCompletion(&snap, NewProjectGit(snap.ProjectDir))
 		snap.State = StateComplete
 	}
@@ -5313,6 +5322,8 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 
 	// Reset session state
 	m.resetLaunchEvidence(sess)
+	armRunResult(sess, backendObj)
+	ctx = llm.WithRunToken(ctx, sess.RunToken)
 	oldState := sess.State
 	sess.State = StateRunning
 	sess.UpdatedAt = time.Now()
@@ -5526,6 +5537,7 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 		m.abortLaunch(sess, sess.TmuxSession, "restart aborted: session save failed")
 		return nil, fmt.Errorf("save session: %w", err)
 	}
+	m.saveSessionFolder(m.getTracker(sess.FullID))
 
 	// Restart monitoring
 	projGit := NewProjectGit(sess.ProjectDir)
@@ -7340,7 +7352,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			continue
 		}
 		// A command that finished while the daemon was down.
-		if m.settleOneTimeShell(sess.FullID) {
+		if m.settleVerdict(sess.FullID) {
 			continue
 		}
 		recovering := false
@@ -7364,7 +7376,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			// with a tmux-liveness false negative. Resurrecting those
 			// because a pane happens to still exist would override real
 			// intent instead of undoing a boot-time glitch.
-			_, ownFailure := m.recordedOneTimeVerdict(sess.FullID)
+			_, ownFailure := m.recordedVerdict(sess.FullID)
 			if sess.State == StateFailed && sess.LaunchFailure == "" && !claudeExitStands(sess) && !ownFailure &&
 				sess.TmuxSession != "" && m.tmux.SessionExists(sess.TmuxSession) {
 				recovering = true
@@ -7400,7 +7412,9 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			if sess.Subprocess && m.reattachSubprocess(sess) {
 				continue
 			}
+			was, fellBack := m.store.Snapshot(sess).State, false
 			m.endGone(sess.FullID, func() {
+				fellBack = true
 				oldState := sess.State
 				sess.State = StateFailed
 				sess.UpdatedAt = time.Now()
@@ -7412,6 +7426,9 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				m.emitSessionEnd(sess)
 				m.triggerSummarize(sess.FullID, 200)
 			})
+			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
+				m.noteEndedAtStart(sess, was)
+			}
 			continue
 		}
 		// Check if tmux session still exists (retry once to handle transient
@@ -7423,8 +7440,9 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				goto resumeSession // tmux recovered
 			}
-			was, caller := m.store.Snapshot(sess).State, callerAt(0)
+			was, caller, fellBack := m.store.Snapshot(sess).State, callerAt(0), false
 			m.endGone(sess.FullID, func() {
+				fellBack = true
 				oldState := sess.State
 				m.markEnded(sess, StateFailed, EndReason{Caller: caller, Reason: "terminal gone after a daemon restart"})
 				_ = m.store.Save(sess)
@@ -7434,8 +7452,8 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				}
 				m.triggerSummarize(sess.FullID, 200)
 			})
-			// A run found to have exited with an error is still named at start.
-			if m.store.Snapshot(sess).FailureExitCode != 0 {
+			// A run its own result shows failed is still named at start.
+			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
 				m.noteEndedAtStart(sess, was)
 			}
 			continue
@@ -8317,7 +8335,7 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 		}
 
 		// A one-time shell's verdict that no watcher read.
-		if isActive && tmuxAlive && m.settleOneTimeShell(sess.FullID) {
+		if isActive && tmuxAlive && m.settleVerdict(sess.FullID) {
 			continue
 		}
 
@@ -8776,6 +8794,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 						// the main pane-watcher site above).
 						completionFound := false
 						completionIsExit := false // the line found is the launch command's own
+						completionRead := ""
 						visibleScanLimitCh := 5
 						if current.OneShot {
 							visibleScanLimitCh = len(capLines)
@@ -8799,7 +8818,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 							}
 							for _, pat := range m.effectiveCompletionPatterns() {
 								if isRealCompletionLine(cl, pat) && m.piResultAllows(sess, cl) {
-									completionFound = true
+									completionFound, completionRead = true, cl
 									completionIsExit = isAgentExitLine(cl)
 									chEchoLocated = chEchoEnd >= 0
 									break
@@ -8829,7 +8848,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 									}
 									for _, pat := range m.effectiveCompletionPatterns() {
 										if isRealCompletionLine(cl, pat) && m.piResultAllows(sess, cl) {
-											completionFound = true
+											completionFound, completionRead = true, cl
 											chEchoLocated = sbChEchoEnd >= 0
 											break
 										}
@@ -8873,7 +8892,8 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 								continue
 							}
 						}
-						if completionFound && (current.State == StateRunning || current.State == StateWaitingInput) {
+						if completionFound && isLive(current.State) &&
+							m.proveComplete(current, []string{completionRead}, true) {
 							oldState := current.State
 							// Run the post-session commit/tag BEFORE the state is saved as
 							// Complete — see the identical comment on the sibling branch
@@ -9087,7 +9107,7 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	// New output arrived — reset prompt debounce timer (the LLM is still producing output)
 	m.resetPromptDebounce(sess.FullID)
 
-	if strings.Contains(line, " [run ") && m.readOneTimeVerdict(sess.FullID, rawTrimmed) {
+	if strings.Contains(line, " [run ") && m.readVerdict(sess.FullID, rawTrimmed) {
 		return
 	}
 
@@ -9219,6 +9239,9 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 						if m.onStateChange != nil {
 							m.onStateChange(current, oldState)
 						}
+						return
+					}
+					if !m.proveComplete(current, []string{completionLine}, true) {
 						return
 					}
 					// Run the post-session commit/tag BEFORE the state is saved as
@@ -9428,7 +9451,7 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	for _, pat := range m.effectiveCompletionPatterns() {
 		// A one-time shell ends on its own verdict only (read above).
 		if matchesCompletionPattern(completionLine, pat) && !isCompletionPlaceholder(completionLine) &&
-			!m.isOneTimeShell(sess.FullID) && m.piResultAllows(sess, completionLine) {
+			!m.endsOnVerdictOnly(sess.FullID) && m.piResultAllows(sess, completionLine) {
 			// Same post-restart grace window as the structured-channel path above.
 			m.mu.Lock()
 			restartTime, wasRestarted := m.restartedAt[sess.FullID]
@@ -9460,6 +9483,9 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 					if m.onStateChange != nil {
 						m.onStateChange(current, oldState)
 					}
+					return
+				}
+				if !m.proveComplete(current, []string{completionLine}, true) {
 					return
 				}
 				// Run the post-session commit/tag BEFORE the state is saved as

@@ -1,5 +1,4 @@
 // What a session whose terminal or process has gone ended as is decided here.
-// final_state_guard_test.go fails on a route that goes round this file.
 
 package session
 
@@ -17,7 +16,7 @@ func goneEvidences() []goneEvidence {
 	return []goneEvidence{
 		{(*Manager).endIfLaunchFailed, (*Manager).folderLaunchFailure},
 		{(*Manager).endIfClaudeRunFailed, (*Manager).folderAgentExit},
-		{(*Manager).endOneTimeShellIfGone, (*Manager).folderOneTimeShell},
+		{(*Manager).endProofRunIfGone, (*Manager).folderProofRun},
 	}
 }
 
@@ -51,29 +50,18 @@ func (m *Manager) folderLaunchFailure(snap *Session) (State, string, bool) {
 }
 
 func (m *Manager) folderAgentExit(snap *Session) (State, string, bool) {
-	var agent string
-	var read func([]string) (int, bool)
-	switch {
-	case snap.Subprocess:
-		return "", "", false
-	case snap.BackendFamily == "claude-code":
-		agent, read = "claude", lastClaudeExitFailure
-	case IsPiBackendFamily(snap.BackendFamily):
-		agent, read = "pi", lastPiExitFailure
-	default:
+	if snap.Subprocess || snap.BackendFamily != "claude-code" {
 		return "", "", false
 	}
-	status, failed := read(m.launchLogLines(snap))
-	return StateFailed, fmt.Sprintf("%s exited with status %d", agent, status), failed && status != 0
+	status, failed := lastClaudeExitFailure(m.launchLogLines(snap))
+	return StateFailed, fmt.Sprintf("claude exited with status %d", status), failed && status != 0
 }
 
-func (m *Manager) folderOneTimeShell(snap *Session) (State, string, bool) {
-	rec := snap.OneTimeShell
-	if rec == nil {
+func (m *Manager) folderProofRun(snap *Session) (State, string, bool) {
+	if !proofRequired(snap) {
 		return "", "", false
 	}
-	if state, found := oneTimeVerdict(rec, ReadOutputTail(snap.LogFile, oneTimeShellLogMax)); found {
-		return state, oneTimeVerdictReason(state), true
-	}
-	return StateFailed, oneTimeUnreported(rec), true
+	res, shown := m.ownResult(snap)
+	state, reason := goneEnd(snap, res, shown)
+	return state, reason, true
 }

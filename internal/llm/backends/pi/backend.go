@@ -405,6 +405,10 @@ func buildInteractiveCmd(binary, model, sessionID, task, projectDir, tmuxSession
 // run pi on a per-session config directory (see nodeAgentDir). An empty
 // agentDir gives exactly the command buildInteractiveCmd has always built.
 func buildInteractiveCmdWithAgentDir(binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir string) (string, error) {
+	return interactiveLine("", binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir)
+}
+
+func interactiveLine(runToken, binary, model, thinkingLevel, sessionID, task, projectDir, tmuxSession, agentDir string) (string, error) {
 	if strings.TrimSpace(model) == "" {
 		return "", ErrNoModel
 	}
@@ -432,8 +436,8 @@ func buildInteractiveCmdWithAgentDir(binary, model, thinkingLevel, sessionID, ta
 	// "DATAWATCH_""PI_FAILED") so a terminal wrap of this echoed line can never
 	// show a row that starts with a literal marker. The shell joins the pieces,
 	// so the printed output is unchanged.
-	return fmt.Sprintf(`cd '%s' && %s --approve %s%s%s%s; pi_status=$?; %s%secho; if [ "$pi_status" -eq 0 ]; then echo 'DATAWATCH_''COMPLETE: pi session ended'; else echo "DATAWATCH_""PI_FAILED: pi exited with status $pi_status"; fi; exit "$pi_status"`,
-		escapedDir, piInvocation(binary, agentDir), modelFlag, thinkingFlag, sessionFlag, argExpr, cleanup, agentDirCleanup(agentDir)), nil
+	return fmt.Sprintf(`cd '%s' && %s --approve %s%s%s%s; pi_status=$?; %s%secho; if [ "$pi_status" -eq 0 ]; then echo 'DATAWATCH_''COMPLETE: pi session ended%s'; else echo "DATAWATCH_""PI_FAILED: pi exited with status $pi_status"; fi; exit "$pi_status"`,
+		escapedDir, piInvocation(binary, agentDir), modelFlag, thinkingFlag, sessionFlag, argExpr, cleanup, agentDirCleanup(agentDir), llm.RunMark(runToken)), nil
 }
 
 // piSessionID translates a datawatch session name into a --session-id value
@@ -456,7 +460,7 @@ func piSessionID(name string) string {
 // its stderr text in the returned error.
 func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, logFile string) error {
 	return sendLaunch(ctx, "pi interactive launch", tmuxSession, b.nodeHost, b.model, func(agentDir string) (string, error) {
-		return interactiveCmd(b.binary, b.model, b.thinkingLevel, b.sessionName, task, projectDir, tmuxSession, agentDir, b.deliveryExtension)
+		return markedInteractiveCmd(llm.RunToken(ctx), b.binary, b.model, b.thinkingLevel, b.sessionName, task, projectDir, tmuxSession, agentDir, b.deliveryExtension)
 	})
 }
 
@@ -468,7 +472,7 @@ func (b *Backend) LaunchResume(ctx context.Context, task, tmuxSession, projectDi
 		id = b.sessionName
 	}
 	return sendLaunch(ctx, "pi interactive resume", tmuxSession, b.nodeHost, b.model, func(agentDir string) (string, error) {
-		return interactiveCmd(b.binary, b.model, b.thinkingLevel, id, task, projectDir, tmuxSession, agentDir, b.deliveryExtension)
+		return markedInteractiveCmd(llm.RunToken(ctx), b.binary, b.model, b.thinkingLevel, id, task, projectDir, tmuxSession, agentDir, b.deliveryExtension)
 	})
 }
 
@@ -523,7 +527,8 @@ func (b *PromptBackend) Version() string { return versionOf(b.binary) }
 // one-shot task).
 func (b *PromptBackend) Launch(ctx context.Context, task, tmuxSession, projectDir, logFile string) error {
 	return sendLaunch(ctx, "pi-prompt launch", tmuxSession, b.nodeHost, b.model, func(agentDir string) (string, error) {
-		return buildLaunchCmdWithAgentDir(b.binary, b.model, b.thinkingLevel, task, projectDir, tmuxSession, agentDir)
+		cmd, err := buildLaunchCmdWithAgentDir(b.binary, b.model, b.thinkingLevel, task, projectDir, tmuxSession, agentDir)
+		return markPromptDone(cmd, llm.RunToken(ctx)), err
 	})
 }
 
@@ -551,6 +556,19 @@ func (b *PromptBackend) Launch(ctx context.Context, task, tmuxSession, projectDi
 // DATAWATCH_PI_FAILED wording for other failures is unchanged.
 func buildLaunchCmd(binary, model, task, projectDir, tmuxSession string) (string, error) {
 	return buildLaunchCmdWithAgentDir(binary, model, "", task, projectDir, tmuxSession, "")
+}
+
+// promptDone ends the pi-prompt command: its success line, as typed.
+const promptDone = "echo 'DATAWATCH_COMPLETE: pi done'"
+
+// markPromptDone ends the success line with the run's mark. The marker is typed
+// split, so no wrapped row of the command reads as that line.
+func markPromptDone(cmd, runToken string) string {
+	head, ends := strings.CutSuffix(cmd, promptDone)
+	if runToken == "" || !ends {
+		return cmd
+	}
+	return head + "echo 'DATAWATCH_''COMPLETE: pi done" + llm.RunMark(runToken) + "'"
 }
 
 // buildLaunchCmdWithAgentDir is buildLaunchCmd for a launch that may run pi on
@@ -581,7 +599,7 @@ func buildLaunchCmdWithAgentDir(binary, model, thinkingLevel, task, projectDir, 
 		"read dw_status < '%s'; [ -s '%s' ]; dw_has_output=$?; %srm -f '%s' '%s'; %s"+
 		"if [ \"${dw_status:-1}\" -ne 0 ]; then printf 'DATAWATCH_PI_FAILED: pi exited with status %%s (model %%s)\\n' \"${dw_status:-1}\" '%s'; exit \"${dw_status:-1}\"; fi; "+
 		"if [ \"$dw_has_output\" -ne 0 ]; then echo 'DATAWATCH_PI_FAILED: pi produced no output'; exit 1; fi; "+
-		"echo 'DATAWATCH_COMPLETE: pi done'",
+		promptDone,
 		escapedDir, piInvocation(binary, agentDir), modelFlag, thinkingFlag, argExpr, escapedStatus, escapedOut,
 		escapedStatus, escapedOut, cleanup, escapedOut, escapedStatus, agentDirCleanup(agentDir), shellEscape(model)), nil
 }

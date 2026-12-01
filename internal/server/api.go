@@ -4885,7 +4885,7 @@ func (s *Server) handleSetSessionState(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid state", http.StatusBadRequest)
 		return
 	}
-	if err := s.manager.SetState(req.ID, session.State(req.State)); err != nil {
+	if err := s.manager.OverrideState(req.ID, session.State(req.State), "REST state override"); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}

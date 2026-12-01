@@ -89,9 +89,12 @@ record saved before these two fields existed reads as verified, so an upgrade
 never retypes a task.
 
 A record whose process is gone takes the result its run left: `failed` for a
-failed launch, a Claude Code or `pi` exit with an error, or a one-time shell
-with no verdict (with a verdict, the verdict's result). Otherwise it is
-finalised as `complete` (its output ends with a `DATAWATCH_COMPLETE:` line) or
+failed launch or a Claude Code exit with an error. A `pi`, `pi-prompt`,
+one-time shell, one-shot script shell or `subprocess` run is `complete` only
+with its own success result and `failed` otherwise, also with no result at all
+([runs that need proof](../howto/sessions-deep-dive.md#runs-that-need-proof);
+`run_token` and `script_shell` on the record are what mark them). Any other
+record is finalised as `complete` (its output ends with a `DATAWATCH_COMPLETE:` line) or
 `killed` (anything else), and carries `ended_at` and the `end_note` `process gone, finalised`
 in the session JSON. The finaliser applies the rule to
 both the records the daemon holds and the saved `session.json` files. The

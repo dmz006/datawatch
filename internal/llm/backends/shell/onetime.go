@@ -28,10 +28,10 @@ const (
 )
 
 // VerdictDoneLine is printed when the command exits 0.
-func VerdictDoneLine(token string) string { return oneTimeDone + " [run " + token + "]" }
+func VerdictDoneLine(token string) string { return oneTimeDone + llm.RunMark(token) }
 
 // VerdictFailedLine is printed when the command exits with an error.
-func VerdictFailedLine(token string) string { return oneTimeFailed + " [run " + token + "]" }
+func VerdictFailedLine(token string) string { return oneTimeFailed + llm.RunMark(token) }
 
 // OneTimeLine is the line typed into a one-time shell to run task. The command
 // runs in a child shell, so the verdict is its exit status whatever it holds.
@@ -43,7 +43,7 @@ func OneTimeLine(shellPath, projectDir, tmuxSession, task, token string) (line, 
 		return "", "", errors.New("the command holds a NUL character")
 	}
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-	verdict := fmt.Sprintf("&& echo 'DATAWATCH_COMPLETE'': shell done [run %s]' || echo 'DATAWATCH_FAILED'': shell script failed [run %s]'", token, token)
+	verdict := verdictCommand(token)
 	typed := !strings.ContainsFunc(task, func(r rune) bool { return r < 0x20 || r > 0x7e })
 	if typed {
 		line = fmt.Sprintf("%s -c -- %s %s", quote(shellPath), quote(task), verdict)

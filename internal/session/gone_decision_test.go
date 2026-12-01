@@ -113,7 +113,7 @@ func TestStalledThenRestartReadsWhatTheRunLeft(t *testing.T) {
 			sess := closedRecord(t, mgr, run, StateStalled)
 			closedRoutes()["resume at start"](mgr)
 			// Start-up reads a verdict already in the log, stalled or not.
-			if _, found := oneTimeVerdict(sess.OneTimeShell, run.log); !found {
+			if _, found := shellVerdict(verdictToken(sess), run.log); !found {
 				assertGoneState(t, mgr, sess.FullID, StateStalled)
 			}
 			mgr.RunFinalise(time.Now())

@@ -21,6 +21,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/session/runproof"
 )
 
 // StartupDecline records a start-up dialog datawatch declined on a session.
@@ -480,6 +482,7 @@ func (m *Manager) LaunchFailed(fullID string) string {
 // relaunch is judged on its own.
 func (m *Manager) resetLaunchEvidence(sess *Session) {
 	m.store.Mutate(func() {
+		sess.proof = runproof.Proof{}
 		sess.LaunchFailure = ""
 		sess.FailureExitCode = 0
 		sess.StartupDecline = nil

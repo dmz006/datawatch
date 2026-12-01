@@ -82,12 +82,12 @@ judged here; that host's daemon owns them.
 
 **What the finaliser does.** The finaliser looks at every record that is not in
 a final state. If its terminal session and process are gone, the record is
-first judged by [what the run left](#gone-session-records): a failed run ends
-`failed`. A record that left nothing of that kind is set to `killed`, or to
-`complete` when its output ends with the completion marker, and gets the note
-`process gone, finalised` (`end_note`). Either way it gets an end time
-(`ended_at`). The record and its output are kept, so you can read
-what happened. Records that are live, belong to another host or are already in
+first judged by [what the run left](#gone-session-records), which settles a run
+that [needs proof](#runs-that-need-proof). Any other record that left nothing of
+that kind is set to `killed`, or to `complete` when its output ends with the
+completion marker, and gets the note `process gone, finalised` (`end_note`).
+Either way it gets an end time (`ended_at`). The record and its output are kept,
+so you can read what happened. Records that are live, belong to another host or are already in
 a final state are left alone.
 
 **When it runs.** Once when the daemon starts, then every
@@ -211,14 +211,37 @@ rule instead of one signal per caller. A record is:
 - **gone** — not final, and none of those signs is present.
 
 Whatever notices that a record is **gone** first reads what the run left: the
-reconciler, the log monitor, a daemon start and the finaliser all ask the same
-list. A launch that failed, a Claude Code or `pi` exit with an error in this
-launch's output log, and a [one-time shell](#one-time-shells) that printed no
-verdict all end `failed`; a one-time shell's verdict decides its result. The
-end note then says which. A session already ended, for example by your kill,
-keeps that end.
+reconciler, the log monitor, a daemon start or reconnect and the finaliser all
+ask the same list. A launch that failed and a Claude Code exit with an error in
+this launch's output log end `failed`, and a run that needs proof takes its own
+result. The end note then says which. A session already ended, for example by
+your kill, keeps that end.
 
-With none of those, the finaliser decides from the end of `output.log`. If the
+#### Runs that need proof
+
+These read `complete` only when something shows it:
+
+| Run | Its proof |
+|---|---|
+| `pi`, `pi-prompt` | The success line its launch prints when pi exits 0, ending with this run's code. While pi is not shown to have ended, also a finish signal or a report line ([limits](../llm-backends.md#what-makes-a-pi-run-complete)). |
+| [One-time shell](#one-time-shells) | Its verdict line for exit 0, with this run's code. |
+| One-shot `shell` running a configured `shell_backend.script_path` with a task | The same kind of verdict line. |
+| `subprocess` | Exit status 0. |
+
+Once the terminal or process of such a run is gone, it ends `complete` with its
+success result and `failed` otherwise: a failure result, or none at all,
+whatever else it printed. A saved session folder with no record is judged the
+same way, from the codes in its `session.json` and the result line in its
+`output.log`. If datawatch looks before tmux has written that line to the log, a
+run that succeeded reads failed. A state you set yourself still applies. A
+`pi` run started before this upgrade has no code, so its plain success line
+counts; a script shell started before it keeps the rule below until you restart
+it.
+
+For every other session with nothing of that kind, the reconciler, the log
+monitor and a daemon reconnect read a closed terminal as `complete`, a daemon
+start reads it as `failed`, and the finaliser decides from the end of
+`output.log`. If the
 last non-empty line (colour codes stripped) begins with `DATAWATCH_COMPLETE:`, the
 record becomes `complete`. Otherwise it becomes `killed`: no marker, a marker
 followed by more output, or an empty or missing log all read as the process
@@ -1381,7 +1404,10 @@ typed from there; the session does not read complete for it. It is held when:
 Input sent straight to tmux by another program is noticed by what it leaves on
 the screen or in the output record. Automaton workers on `shell` are not covered:
 their task is instructions, and stays held. A `shell` with a configured
-`script_path` gets its task at launch, as before.
+`script_path` gets its task at launch, as before. A one-shot one now ends on its
+own verdict only, which carries a code for the run: a `DATAWATCH_COMPLETE:` line
+the script prints does not end it, and a terminal that closes without the
+verdict leaves it **failed** ([runs that need proof](#runs-that-need-proof)).
 
 **What a start schedule shows.** A spawn or new-session schedule with no further
 fire reads `started`, not `done`, with the session it started and that session's

@@ -169,6 +169,12 @@ func (m *Manager) ApplyFinishSignals() []string {
 
 // finishOnSignal ends one signalled session through the normal completion path.
 func (m *Manager) finishOnSignal(sess *Session, reason string) bool {
+	// With its terminal gone, a run that needs proof ends on its own result.
+	if snap := m.store.Snapshot(sess); proofRequired(&snap) && isLive(snap.State) &&
+		m.terminalProvenGone(snap.TmuxSession) {
+		m.endGone(sess.FullID, func() {})
+		return m.store.Snapshot(sess).State.IsTerminal()
+	}
 	release, ok := m.claimCompletion(sess.FullID)
 	if !ok {
 		return false
@@ -180,6 +186,9 @@ func (m *Manager) finishOnSignal(sess *Session, reason string) bool {
 	// A launch proven failed never got the task, and a claude run that exited
 	// non-zero is failed, whatever was written.
 	if m.endIfLaunchFailed(sess.FullID) || m.endIfClaudeRunFailed(sess.FullID) {
+		return false
+	}
+	if !m.proveComplete(sess, nil, true) {
 		return false
 	}
 	oldState := sess.State

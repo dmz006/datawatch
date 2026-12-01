@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/secfile"
+	"github.com/dmz006/datawatch/internal/session/runproof"
 	"github.com/dmz006/datawatch/internal/statuslog"
 	"github.com/dmz006/datawatch/internal/workerprofile"
 )
@@ -582,6 +583,17 @@ type Session struct {
 	// (one_time_shell.go).
 	OneTimeShell *OneTimeShell `json:"one_time_shell,omitempty"`
 
+	// RunToken is in the success line this session's pi or script launch
+	// prints, so no line the run prints itself is read as that result.
+	RunToken string `json:"run_token,omitempty"`
+	// ScriptShell is set on a one-shot shell whose launch runs a configured
+	// script (shell_backend.script_path).
+	ScriptShell bool `json:"script_shell,omitempty"`
+
+	// proof is why this record may read complete (completion.go). It is not
+	// stored: a record that arrives complete keeps that.
+	proof runproof.Proof
+
 	// FailureExitCode (BL468) — exit code reported by the pi failure line
 	// (zero = no failure reported). Set when a one-shot session transitions
 	// to StateFailed on the pi launch wrapper's non-zero-exit
@@ -616,6 +628,7 @@ func (s *Session) UnmarshalJSON(data []byte) error {
 	if s.BackendFamily == "" && aux.LegacyLLMBackend != "" {
 		s.BackendFamily = aux.LegacyLLMBackend
 	}
+	s.proof = runproof.FromSavedState(string(s.State))
 	return nil
 }
 
@@ -989,6 +1002,11 @@ func (s *Store) SetStatusLog(l *statuslog.Log) {
 // after Close it happens before Save returns.
 func (s *Store) Save(sess *Session) error {
 	s.mu.Lock()
+	if _, known := s.sessions[sess.FullID]; known {
+		refuseUnproven(sess)
+	} else if sess.State == StateComplete {
+		sess.proof = runproof.FromSavedState(string(sess.State))
+	}
 	// Bump the tag generation only when the answer of the system tag index
 	// could change: a new session, or a changed PRDID / SystemTags. Callers
 	// often mutate the stored pointer in place, so the previous values are
@@ -1148,6 +1166,7 @@ func (s *Store) writer() {
 // that must not race with Mutate (the copy is shallow; map fields are
 // shared).
 func (s *Store) Snapshot(sess *Session) Session {
+	s.settle(sess)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return *sess
@@ -1159,6 +1178,7 @@ func (s *Store) Snapshot(sess *Session) Session {
 // sessions are copied (shallow, like Snapshot), so a caller that needs a
 // small slice of a large store never copies or marshals the rest.
 func (s *Store) SnapshotFiltered(keep func(State, time.Time) bool) ([]*Session, map[string]struct{}) {
+	s.settleAll()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	held := make(map[string]struct{}, len(s.sessions))
@@ -1177,14 +1197,49 @@ func (s *Store) SnapshotFiltered(keep func(State, time.Time) bool) ([]*Session, 
 // Get returns a session by full ID.
 func (s *Store) Get(fullID string) (*Session, bool) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	sess, ok := s.sessions[fullID]
+	s.mu.RUnlock()
+	if ok {
+		s.settle(sess)
+	}
 	return sess, ok
+}
+
+// settle refuses an unproven complete before anyone reads it through the
+// store, also one written through a pointer and never saved.
+func (s *Store) settle(sess *Session) {
+	s.mu.RLock()
+	refused := unproven(sess)
+	s.mu.RUnlock()
+	if !refused {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if refuseUnproven(sess) && s.sessions[sess.FullID] == sess {
+		s.markRecordDirtyLocked(sess.FullID)
+		s.markDirtyLocked()
+	}
+}
+
+func (s *Store) settleAll() {
+	s.mu.RLock()
+	var found []*Session
+	for _, sess := range s.sessions {
+		if unproven(sess) {
+			found = append(found, sess)
+		}
+	}
+	s.mu.RUnlock()
+	for _, sess := range found {
+		s.settle(sess)
+	}
 }
 
 // GetByShortID returns a session by its 4-char hex ID.
 // Matches if the session FullID ends with the shortID (hostname-shortID format).
 func (s *Store) GetByShortID(shortID string) (*Session, bool) {
+	s.settleAll()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	shortID = strings.ToLower(shortID)
@@ -1198,6 +1253,7 @@ func (s *Store) GetByShortID(shortID string) (*Session, bool) {
 
 // List returns all sessions, unordered.
 func (s *Store) List() []*Session {
+	s.settleAll()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := make([]*Session, 0, len(s.sessions))
@@ -1313,6 +1369,7 @@ func (s *Store) Close() error {
 // shared with Mutate writers); the file write, flock and fsync happen
 // outside the store lock so API calls never wait on the disk.
 func (s *Store) flush(force bool) error {
+	s.settleAll()
 	if s.records {
 		return s.flushRecords(force)
 	}

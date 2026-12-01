@@ -1,13 +1,13 @@
-// A pi launch command exits its shell with pi's status, so the terminal closes
-// right after the line that says how the run ended. No watcher need have read
-// that line, and a closed terminal is otherwise read as complete. This launch's
-// output log is asked for it.
+// A pi launch exits its shell with pi's status, so the terminal can close before
+// any watcher reads the exit line: this launch's output log is asked for it.
 
 package session
 
 import (
 	"slices"
 	"strings"
+
+	"github.com/dmz006/datawatch/internal/llm"
 )
 
 // The wrapper's other exit lines. pi-prompt prints the two failures without a
@@ -20,15 +20,23 @@ var (
 	}
 )
 
-// lastPiExitFailure reports whether the last pi exit line in lines is a
-// failure, and its status. Only a whole line counts: the typed command is not
-// one, and what pi printed before its own exit line does not decide.
-func lastPiExitFailure(lines []string) (int, bool) {
+// isPiDoneLine reports a launch's own success line, of this run or any other.
+func isPiDoneLine(l string) bool {
+	l = strings.TrimSpace(StripANSI(l))
+	return slices.ContainsFunc(piDoneLines, func(done string) bool {
+		return l == done || strings.HasPrefix(l, done+" [run ")
+	})
+}
+
+// lastPiExit is the status of the last pi exit line in lines. Only a whole line
+// counts, and a success line only with this run's mark: pi can print the rest.
+func lastPiExit(runToken string, lines []string) (status int, shown bool) {
+	mark := llm.RunMark(runToken)
 	for i := len(lines) - 1; i >= 0; i-- {
 		l := strings.TrimSpace(lines[i])
 		for _, done := range piDoneLines {
-			if l == done {
-				return 0, false
+			if l == done+mark {
+				return 0, true
 			}
 		}
 		for _, failed := range piPlainFailures {
@@ -52,10 +60,10 @@ func (m *Manager) piResultAllows(sess *Session, line string) bool {
 	}
 	if m.jobHoldsTerminal(snap.TmuxSession) {
 		// Interactive pi stays open after a worker's report; pi-prompt returns.
-		return snap.BackendFamily == "pi" && !slices.Contains(piDoneLines, strings.TrimSpace(StripANSI(line)))
+		return snap.BackendFamily == "pi" && !isPiDoneLine(line)
 	}
-	status, failed := lastPiExitFailure(m.launchLogLines(&snap))
-	return !failed || status == 0
+	status, shown := lastPiExit(snap.RunToken, m.launchLogLines(&snap))
+	return !shown || status == 0
 }
 
 // jobHoldsTerminal reports that something other than the pane's shell is shown
@@ -89,8 +97,8 @@ func (m *Manager) endIfPiRunFailed(snap *Session) bool {
 		m.tmux.SessionExists(snap.TmuxSession) {
 		return false
 	}
-	status, failed := lastPiExitFailure(m.launchLogLines(snap))
-	if !failed || status == 0 {
+	status, shown := lastPiExit(snap.RunToken, m.launchLogLines(snap))
+	if !shown || status == 0 {
 		return false
 	}
 	sess, ok := m.store.Get(snap.FullID)
