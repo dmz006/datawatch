@@ -93,13 +93,31 @@ type DirectionLayer struct {
 	Plans []PlanDirection
 }
 
+// OpenRequestLine is one open request for the role, identifiers and codes
+// only.
+type OpenRequestLine struct {
+	ID, Kind, State, Reason string
+}
+
+// OpenRequestSource supplies the open requests of a project.
+type OpenRequestSource interface {
+	OpenRequests(project string) ([]OpenRequestLine, error)
+}
+
+// OpenRequestSection is the rendered-ready list of open requests for the role.
+type OpenRequestSection struct {
+	Lines      []OpenRequestLine
+	CannotTell bool
+}
+
 // Handover is the three-layer handover for one project's supervisor.
 type Handover struct {
-	Project     string
-	AssembledAt time.Time
-	Build       BuildContext
-	Rules       RulesLayer
-	Direction   DirectionLayer
+	Project      string
+	AssembledAt  time.Time
+	Build        BuildContext
+	Rules        RulesLayer
+	Direction    DirectionLayer
+	OpenRequests *OpenRequestSection
 }
 
 // HandoverAssembler assembles handovers from its sources.
@@ -109,6 +127,7 @@ type HandoverAssembler struct {
 	Plans     PlanSource
 	Overrides OverridesSource
 	Clock     Clock
+	Requests  OpenRequestSource
 }
 
 // AssembleHandover builds the three layers for project.
@@ -172,6 +191,14 @@ func (a *HandoverAssembler) AssembleHandover(project string) (Handover, error) {
 		}
 		h.Direction.Plans = append(h.Direction.Plans, pd)
 	}
+	if a.Requests != nil {
+		// WHY: the handover must still succeed when the source cannot be read.
+		if lines, err := a.Requests.OpenRequests(project); err != nil {
+			h.OpenRequests = &OpenRequestSection{CannotTell: true}
+		} else {
+			h.OpenRequests = &OpenRequestSection{Lines: lines}
+		}
+	}
 	return h, nil
 }
 
@@ -227,6 +254,7 @@ func (h Handover) Render() string {
 	fmt.Fprintf(&b, "# Supervisor handover: %s\nAssembled: %s\n\n", h.Project, h.AssembledAt.UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "## Build context\n- Profile: %s\n- Tool servers: %s\n- Project directory: %s\n- Model: %s\n\n",
 		h.Build.Profile, strings.Join(h.Build.ToolServers, ", "), h.Build.ProjectDir, h.Build.Model)
+	h.writeOpenSection(&b)
 	b.WriteString("## Rules\n")
 	for _, s := range []struct {
 		name, text string
@@ -270,6 +298,37 @@ func (h Handover) Render() string {
 	// The ending instruction is added after the bound is applied, so a long
 	// handover never loses it: a session that is not told the marker does not end.
 	return capText(b.String(), MaxHandoverChars-len(endingSection), "handover bound") + endingSection
+}
+
+func (h Handover) writeOpenSection(b *strings.Builder) {
+	s := h.OpenRequests
+	if s == nil {
+		return
+	}
+	b.WriteString("## Open requests for this role\n")
+	switch {
+	case s.CannotTell:
+		// WHY: a source failure must not carry its error text into the handover.
+		b.WriteString("Open requests could not be read: cannot tell what is open.\n")
+	case len(s.Lines) == 0:
+		b.WriteString("None.\n")
+	default:
+		const maxLines = 40
+		for i, line := range s.Lines {
+			if i == maxLines {
+				break
+			}
+			text := "- " + line.ID + " " + line.Kind + " " + line.State
+			if line.Reason != "" {
+				text += " " + line.Reason
+			}
+			b.WriteString(text + "\n")
+		}
+		if more := len(s.Lines) - maxLines; more > 0 {
+			fmt.Fprintf(b, "- and %d more: list the requests for the rest\n", more)
+		}
+	}
+	b.WriteString("\n")
 }
 
 // EndingInstruction tells a supervisor pass how to finish. The daemon ends a
