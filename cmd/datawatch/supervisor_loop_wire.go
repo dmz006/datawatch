@@ -101,6 +101,9 @@ type supervisorWakeDeps struct {
 	Clock    supervisorloop.WakeClock
 	// Stalls returns the current priority stall list; may be nil.
 	Stalls func() []string
+	// MemoryPath and MemoryKey save the wake memory across a restart.
+	MemoryPath string
+	MemoryKey  []byte
 }
 
 // target resolves the wake target from the live settings.
@@ -134,7 +137,7 @@ func startSupervisorWake(ctx context.Context, d supervisorWakeDeps, every time.D
 	c := server.NewSupervisorWakeController(server.SupervisorWakeControllerConfig{
 		Subscriber: d.Subscriber, Settings: d.Settings, Run: run,
 		Session: func() string { return d.target().Target }, SendInput: send, Clock: d.Clock, Record: d.Record,
-		Stalls: d.Stalls,
+		Stalls: d.Stalls, MemoryPath: d.MemoryPath, MemoryKey: d.MemoryKey,
 	})
 	c.Start(ctx, every)
 	return c
@@ -183,7 +186,7 @@ func supervisorLoopTaskRetry(aAPI *autonomouspkg.API) func(string, string, auton
 // follows supervisor_loop.wake.* live, and the scheduled check runs at
 // supervisor_loop.wake.fallback_interval_minutes while the wake is on. The
 // returned func stops the wake path (nil when nothing was wired).
-func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Manager, aAPI *autonomouspkg.API, cfg *config.Config, reg *inference.Registry, srv *server.HTTPServer, sessions supervisorSessionAPI) func() {
+func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Manager, aAPI *autonomouspkg.API, cfg *config.Config, reg *inference.Registry, srv *server.HTTPServer, sessions supervisorSessionAPI, memoryKey []byte) func() {
 	if coord == nil || amgr == nil || cfg == nil {
 		return nil
 	}
@@ -223,6 +226,7 @@ func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Ma
 	deps := supervisorWakeDeps{
 		Subscriber: amgr, Settings: settings, Steps: steps, Sessions: sessions,
 		Record: wakeRecord, Clock: supervisorLoopClock{},
+		MemoryKey: memoryKey,
 		Stalls: func() []string {
 			var list []string
 			for _, st := range amgr.PriorityStalls(time.Now()) {
@@ -230,6 +234,9 @@ func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Ma
 			}
 			return list
 		},
+	}
+	if cfg != nil {
+		deps.MemoryPath = filepath.Join(expandHome(cfg.DataDir), "supervisor_wake_memory.json")
 	}
 	if srv != nil {
 		srv.SetSupervisorWakeTarget(deps.target)

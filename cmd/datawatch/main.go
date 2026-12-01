@@ -8408,7 +8408,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// tick, and an escalation raises a question in the queue.
 			wireMergeConflictModel(amgr, cfg, autonomousInferenceReg, inferenceDispatcher)
 			go server.ReconcileMergePushesAtStart(context.Background(), amgr, cfg)
-			if stopWake := wireSupervisorLoop(autoCoord, amgr, aAPI, cfg, autonomousInferenceReg, httpServer, mgr); stopWake != nil {
+			if stopWake := wireSupervisorLoop(autoCoord, amgr, aAPI, cfg, autonomousInferenceReg, httpServer, mgr, encKey); stopWake != nil {
 				defer stopWake()
 			}
 			autoCoord.Start()

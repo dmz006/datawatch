@@ -6,10 +6,17 @@
 package supervisorloop
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/secfile"
 )
 
 // WakeKindPriorityStall is the event kind whose entries form the priority
@@ -59,8 +66,8 @@ const MaxWaitingWakes = 200
 
 // WakeSendMemory remembers what was typed into each session and which wakes
 // are still waiting to be typed. It is held by the owner of the wake set, so
-// replacing the set does not forget it. It is in memory only: a daemon restart
-// loses the waiting wakes.
+// replacing the set does not forget it. A persistent memory saves every change
+// to its file, so a daemon restart keeps the waiting wakes and what was typed.
 type WakeSendMemory struct {
 	mu      sync.Mutex
 	batches map[string]map[string]time.Time // session -> batch content -> typed at
@@ -69,6 +76,33 @@ type WakeSendMemory struct {
 	noticed bool                            // the current wait was reported
 	owed    bool                            // a waiting wake is not counted yet
 	dropped int
+	path    string
+	key     []byte
+}
+
+type wakeMemoryState struct {
+	Batches map[string]map[string]time.Time `json:"batches"`
+	Stalls  map[string]string               `json:"stalls"`
+	Waiting []WakeEvent                     `json:"waiting"`
+	Noticed bool                            `json:"noticed"`
+	Owed    bool                            `json:"owed"`
+	Dropped int                             `json:"dropped"`
+}
+
+func (m *WakeSendMemory) saveLocked() {
+	if m.path == "" {
+		return
+	}
+	data, err := json.Marshal(wakeMemoryState{
+		Batches: m.batches, Stalls: m.stalls, Waiting: m.waiting,
+		Noticed: m.noticed, Owed: m.owed, Dropped: m.dropped,
+	})
+	if err == nil {
+		err = secfile.WriteFileDurable(m.path, data, 0o600, m.key)
+	}
+	if err != nil {
+		log.Printf("[supervisor-wake] saving the wake memory to %s failed: %v", m.path, err)
+	}
 }
 
 // Hold adds events to the waiting list and returns the whole list. An event
@@ -93,6 +127,7 @@ func (m *WakeSendMemory) Hold(events []WakeEvent) []WakeEvent {
 		m.waiting = append([]WakeEvent(nil), m.waiting[over:]...)
 		m.dropped += over
 	}
+	m.saveLocked()
 	return append([]WakeEvent(nil), m.waiting...)
 }
 
@@ -114,6 +149,7 @@ func (m *WakeSendMemory) Release(events []WakeEvent) {
 	if len(kept) == 0 {
 		m.noticed, m.dropped, m.owed = false, 0, false
 	}
+	m.saveLocked()
 }
 
 // Owe notes that a waiting wake is to be counted once its line is typed.
@@ -121,6 +157,7 @@ func (m *WakeSendMemory) Owe() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.owed = true
+	m.saveLocked()
 }
 
 // TakeOwed reports whether a waiting wake still has to be counted, and clears
@@ -130,6 +167,9 @@ func (m *WakeSendMemory) TakeOwed() bool {
 	defer m.mu.Unlock()
 	owed := m.owed
 	m.owed = false
+	if owed {
+		m.saveLocked()
+	}
 	return owed
 }
 
@@ -147,6 +187,9 @@ func (m *WakeSendMemory) FirstNotice() bool {
 	defer m.mu.Unlock()
 	first := !m.noticed
 	m.noticed = true
+	if first {
+		m.saveLocked()
+	}
 	return first
 }
 
@@ -160,6 +203,33 @@ func (m *WakeSendMemory) Dropped() int {
 // NewWakeSendMemory builds an empty memory.
 func NewWakeSendMemory() *WakeSendMemory {
 	return &WakeSendMemory{batches: map[string]map[string]time.Time{}, stalls: map[string]string{}}
+}
+
+// NewPersistentWakeSendMemory builds a memory that is saved to path after each
+// change, encrypted with key when key is non-nil, and loaded from path when it
+// exists.
+func NewPersistentWakeSendMemory(path string, key []byte) (*WakeSendMemory, error) {
+	m := NewWakeSendMemory()
+	m.path, m.key = path, key
+	data, err := secfile.ReadFile(path, key)
+	if errors.Is(err, os.ErrNotExist) {
+		return m, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("supervisor wake memory %s: %w", path, err)
+	}
+	var st wakeMemoryState
+	if err := json.Unmarshal(data, &st); err != nil {
+		return nil, fmt.Errorf("supervisor wake memory %s: %w", path, err)
+	}
+	if st.Batches != nil {
+		m.batches = st.Batches
+	}
+	if st.Stalls != nil {
+		m.stalls = st.Stalls
+	}
+	m.waiting, m.noticed, m.owed, m.dropped = st.Waiting, st.Noticed, st.Owed, st.Dropped
+	return m, nil
 }
 
 // Select returns the events of a batch still worth typing into session at
@@ -241,5 +311,6 @@ func (m *WakeSendMemory) Select(session string, events []WakeEvent, currentStall
 		if sendStalls {
 			m.stalls[session] = stallList
 		}
+		m.saveLocked()
 	}
 }
