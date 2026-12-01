@@ -6,11 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+
 - Supervisor wakes still waiting to be typed, and the record of what was already typed into each session, are now saved (encrypted, in the data folder) and loaded at start, so a daemon restart keeps waiting wakes and does not type the same wake twice.
-
 - The hourly limit on test messages now holds across a datawatch restart.
-
 - A quality-gate test command cut off by a restart now runs again and the task's history says so, instead of the rerun going unrecorded.
+- A council run cut off by a daemon restart now carries on after its last finished round; if one of its personas is gone it runs again with the rest, and the run's `note` says what happened. A cancelled run is saved as cancelled and is not resumed.
+- A council run that cannot run again can now be cancelled, and the web run list and viewer show a running council run as running with its restart note.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

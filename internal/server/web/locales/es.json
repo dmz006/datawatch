@@ -581,6 +581,8 @@
   "council_rendering": "Renderizando…",
   "council_rounds_count": "rondas",
   "council_running": "Ejecutando consejo…",
+  "council_note_label": "Nota",
+  "council_status_running": "en ejecución",
   "council_section_title": "Modo Consejo",
   "council_wizard_back_btn": "Atrás",
   "council_wizard_btn_title": "Iniciar entrevista de persona asistida",

@@ -8689,6 +8689,10 @@ Return ONLY a unified diff or markdown code block showing the proposed AGENT.md 
 				}()
 			}
 		}
+		// After wireCapacity, so a resumed run's model calls take capacity leases.
+		if councilOrch != nil {
+			councilOrch.ResumeInterrupted()
+		}
 		// BL33 (v3.11.0) — plugin framework. Always wired so the REST
 		// surface is reachable for opt-in configuration; discovery is
 		// a no-op when plugins.enabled=false.
