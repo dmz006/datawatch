@@ -34,6 +34,7 @@ func assertAutomatonPriority(t *testing.T, amgr *autonomouspkg.Manager, id strin
 	}
 }
 
+// Source: docs/howto/automata-defect-queue.md, "Leaving the priority out" (omitted follows the table; 0 pins).
 func TestIntakeWithoutPriorityFollowsTheKindTable(t *testing.T) {
 	h, amgr := newKindTableDefectQueue(t)
 

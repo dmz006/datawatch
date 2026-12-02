@@ -20,6 +20,7 @@ func (f openReqRecorder) OpenRequests(project string) ([]OpenRequestLine, error)
 	return f.lines, f.err
 }
 
+// Source: docs/howto/requests.md, "Who gets it", and docs/howto/supervisor-fresh-sessions.md, "The three layers" (open requests in the handover).
 func TestHandoverAsksForThisProjectAndKeepsWhatItWasTold(t *testing.T) {
 	lines := []OpenRequestLine{{ID: "r-2", Kind: "wake", State: "waiting"}, {ID: "r-1", Kind: "bug", State: "taken", Reason: "no-holder"}}
 	for _, tc := range []struct {

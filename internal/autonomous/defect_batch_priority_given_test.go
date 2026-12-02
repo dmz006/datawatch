@@ -6,6 +6,7 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
+// Source: docs/howto/automata-defect-queue.md, "Leaving the priority out" (a batch pins only from the defects given a priority).
 func TestBatchPriorityUsesOnlyGivenMembers(t *testing.T) {
 	unset := QueueDefect{ID: "a", Priority: 80, NoPriority: true}
 	low := QueueDefect{ID: "b", Priority: 5}

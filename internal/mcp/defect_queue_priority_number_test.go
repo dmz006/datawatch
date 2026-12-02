@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// Source: docs/mcp.md, autonomous_defect_intake, the priority row.
 func TestDefectMCP_IntakeSendsTheGivenNumber(t *testing.T) {
 	var calls []defectCall
 	s := capacityTestServer(t, defectProxy(&calls, 200, `{"route":"new_batch"}`))

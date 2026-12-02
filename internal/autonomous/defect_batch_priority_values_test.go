@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// Source: docs/howto/automata-defect-queue.md, "Leaving the priority out" (a batch pins only from the defects given a priority).
 func TestBatchPriorityEveryShape(t *testing.T) {
 	given := func(n int) QueueDefect { return QueueDefect{ID: "g", Priority: n} }
 	omitted := QueueDefect{ID: "o", Priority: 99, NoPriority: true}

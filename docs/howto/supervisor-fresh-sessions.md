@@ -81,6 +81,11 @@ Every fresh session starts from one handover with three layers, in this order:
    piece of work, and every Automaton with its state. A blocked Automaton shows
    the reason it is blocked.
 
+The handover also has an **Open requests for this role** section, placed after
+the build context: the project's open requests by ID, kind, state and reason
+code, never their words. Closed ones (done, failed, expired, cancelled) are left
+out, and a request store that cannot be read says so instead of listing nothing.
+
 Corrections and the pinned state record ride along with the handover (see the
 next two sections). The handover is assembled at the moment the session starts,
 using the daemon's clock, so a fresh session never reads a stale one.
