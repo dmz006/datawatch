@@ -14899,6 +14899,11 @@ func runSessionStopAll(cfg *config.Config) error {
 		if sess.State != session.StateRunning && sess.State != session.StateWaitingInput {
 			continue
 		}
+		if reached, _ := tryDaemonCommand(cfg, "kill "+sess.ID); reached {
+			fmt.Printf("Killed session %s (%s)\n", sess.ID, truncate(sess.Task, 40))
+			killed++
+			continue
+		}
 		why := cliStopAllEndReason(sess.TmuxSession, sess.State)
 		if err := endThenClosePane(store, sess, session.EndReason{Caller: endCallerCLIStopAll, Reason: why}); err != nil {
 			fmt.Printf("[warn] kill session %s: %v\n", sess.ID, err)
