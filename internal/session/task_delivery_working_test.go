@@ -12,17 +12,22 @@ const tdwWorkingPane = "● Bash(go test ./internal/session/...)\n" +
 
 func tdwDeliver(t *testing.T, id string, alive bool, lastEventAgo time.Duration) (*Manager, *FakeTmux, *Session, int, error) {
 	t.Helper()
+	return tdwDeliverPane(t, id, alive, lastEventAgo, tdwWorkingPane, StateRunning)
+}
+
+func tdwDeliverPane(t *testing.T, id string, alive bool, lastEventAgo time.Duration, pane string, state State) (*Manager, *FakeTmux, *Session, int, error) {
+	t.Helper()
 	mgr, fake := newTestManagerWithFake(t)
 	sess := tdrSaveWaiting(t, mgr, id)
 	start := time.Unix(1_000_000, 0).UTC()
-	sess.State = StateRunning
+	sess.State = state
 	ev := start.Add(-lastEventAgo)
 	sess.LastChannelEventAt = ev
 	if err := mgr.SaveSession(sess); err != nil {
 		t.Fatalf("SaveSession: %v", err)
 	}
 	mgr.paneChildFn = func(string) bool { return alive }
-	tdrSetPane(fake, sess.TmuxSession, tdwWorkingPane)
+	tdrSetPane(fake, sess.TmuxSession, pane)
 	tdrInstallFakeClock(t, mgr, start)
 	failed := 0
 	mgr.SetOnTaskDeliveryFailed(func(string, string) { failed++ })
@@ -62,6 +67,27 @@ func TestTaskDelivery_StuckOrDeadSessionStillEnds(t *testing.T) {
 	}{"stuck: alive, silent past the window": {true, time.Hour}, "dead process": {false, time.Second}} {
 		t.Run(name, func(t *testing.T) {
 			_, _, _, failed, err := tdwDeliver(t, "tdw2", tc.alive, tc.ago)
+			if !errors.Is(err, ErrTaskUndelivered) || failed != 1 {
+				t.Fatalf("err = %v, failed callbacks = %d, want ErrTaskUndelivered and 1", err, failed)
+			}
+		})
+	}
+}
+
+// Review finding 1-3 (review-delivery-kill-report.md): only a screen that shows
+// work counts as working. Held text, a rate-limit screen and a worker still
+// starting keep the old path: the delivery ends and retries.
+func TestTaskDelivery_NotWorkingPanesStillEnd(t *testing.T) {
+	for name, tc := range map[string]struct {
+		pane  string
+		state State
+	}{
+		"finding 1: box holds pasted text": {"──────────\n❯ [Pasted text #1 +20 lines]\n──────────", StateRunning},
+		"finding 2: rate limited":          {tdwWorkingPane, StateRateLimited},
+		"finding 3: worker still starting": {"Welcome to Claude Code\nloading…", StateRunning},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, _, _, failed, err := tdwDeliverPane(t, "tdw3", true, 5*time.Second, tc.pane, tc.state)
 			if !errors.Is(err, ErrTaskUndelivered) || failed != 1 {
 				t.Fatalf("err = %v, failed callbacks = %d, want ErrTaskUndelivered and 1", err, failed)
 			}

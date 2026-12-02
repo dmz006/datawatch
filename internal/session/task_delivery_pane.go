@@ -171,7 +171,7 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 	why := "no input box was on screen"
 	// boxText: the last look found text in the box that is not ours.
 	boxText := false
-	dialog := false
+	busy := false
 	var lastPane string
 	var stableSince time.Time
 	for {
@@ -179,7 +179,7 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 		if !ok || sess.State.IsTerminal() || (sess.TmuxSession != "" && !m.tmux.SessionExists(sess.TmuxSession)) {
 			return oneShotSessionExited, why
 		}
-		dialog = false
+		busy = false
 		switch {
 		case sess.State != StateWaitingInput && sess.State != StateRunning:
 			why = fmt.Sprintf("the session state was %s", sess.State)
@@ -197,7 +197,7 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 			}
 			kind, detail := classifyInputBox(pane, task)
 			why = describeDeliveryScreen(kind, detail)
-			dialog = kind == inputBoxDialog
+			busy = kind == inputBoxBusy
 			if kind != inputBoxEmpty {
 				break
 			}
@@ -224,7 +224,7 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 			if boxText {
 				return oneShotBoxInUse, why
 			}
-			if !dialog && m.workerLive(fullID) {
+			if busy && m.workerLive(fullID) {
 				return oneShotWorking, why
 			}
 			return oneShotTimedOut, why
@@ -233,12 +233,8 @@ func (m *Manager) awaitOneShotPrompt(fullID, task string, window time.Duration) 
 	}
 }
 
-// workerLive is the daemon's liveness verdict for fullID once the wait has
-// found no ready box: the process is alive and was active within the liveness
-// window. AtPrompt is false because the wait already read the screen; the
-// classifier's own prompt test counts the ever-present Claude input box, even
-// while the agent works. A resumed session that starts working at once never
-// shows an empty prompt, so this, not the screen, says it must not be ended.
+// workerLive: the process is alive and active within the liveness window.
+// AtPrompt is false because the classifier would count the always-present Claude box.
 func (m *Manager) workerLive(fullID string) bool {
 	sess, ok := m.GetSession(fullID)
 	if !ok || sess == nil || sess.BackendFamily == "" {
