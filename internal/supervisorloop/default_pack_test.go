@@ -168,3 +168,36 @@ func TestDefaultPackRulesReachTheHandover(t *testing.T) {
 		}
 	}
 }
+
+// Design source: docs/howto/supervisor-fresh-sessions.md, "The three layers":
+// a fresh supervisor learns the AGENT.md test, comment, documentation and
+// testing rules from the default pack and does not get a copy of them.
+func TestDefaultPackNamesAgentMdRuleSectionsThatExist(t *testing.T) {
+	rules, err := os.ReadFile(filepath.Join(defaultPackDir, "rules.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := os.ReadFile("../../AGENT.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ named, heading string }{
+		{"Test Rule: Tests Prove Designed Use", "## Test Rule: Tests Prove Designed Use"},
+		{"Comment Rule: Minimalist AI Commenting", "## Comment Rule: Minimalist AI Commenting"},
+		{"Documentation Rules", "## Documentation Rules"},
+		{"Definitions follow the app; each surface has its own reference; workflows get how-tos", "### Definitions follow the app; each surface has its own reference; workflows get how-tos"},
+		{"Testing Requirements", "## Testing Requirements"},
+		{"Design-document verification", "### Design-document verification"},
+		{"Section C", "### Section C"},
+	} {
+		if !strings.Contains(string(rules), c.named) {
+			t.Errorf("rules.md does not name %q", c.named)
+		}
+		if !strings.Contains(string(agent), c.heading) {
+			t.Errorf("AGENT.md has no heading %q", c.heading)
+		}
+	}
+	if strings.Contains(string(rules), "Tests Prove Designed Use.\n- A test checks") {
+		t.Error("rules.md copies the rule text instead of naming the section")
+	}
+}

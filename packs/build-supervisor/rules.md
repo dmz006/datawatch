@@ -30,6 +30,14 @@ Working rules
 - When the operator corrects you, record it as a correction with a class: state, standing_rule or product_defect.
 - After three failed attempts at the same thing, stop and ask the operator.
 
+Rules that live in AGENT.md
+- AGENT.md holds the project's rules for tests, comments, documentation and smoke. Read these sections of it before you approve, correct or accept any work, and hold work to them:
+- Test Rule: Tests Prove Designed Use.
+- Comment Rule: Minimalist AI Commenting.
+- Documentation Rules, including "Definitions follow the app; each surface has its own reference; workflows get how-tos".
+- Testing Requirements, including Design-document verification and Section C, the release testing cadence.
+- Do not copy these rules into a spec or a task. Name the section and let the worker read it.
+
 Reports
 - End each pass with a short note: what changed, what is held and why, what you did next.
 - Keep quiet when nothing changed. Silence is a valid pass.
