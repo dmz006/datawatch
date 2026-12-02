@@ -1517,7 +1517,7 @@ Query the HTTP access / WebSocket lifecycle / auth-failure log (GH#201). Newest-
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `actor` | string | No | Filter by resolved principal: `admin`, `session-scoped`, `peer:<name>`, `proxy:<name>`, `unauthenticated` |
+| `actor` | string | No | Filter by resolved principal: `admin`, `session-scoped`, `peer:<name>`, `proxy:<name>`, `observer-peer:<name>`, `unauthenticated` |
 | `action` | string | No | Filter by event type: `http_access`, `auth_failure`, `ws_connect`, `ws_disconnect` |
 | `since` | string | No | RFC3339 lower bound |
 | `until` | string | No | RFC3339 upper bound |
