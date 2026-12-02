@@ -2267,6 +2267,9 @@ func (m *Manager) startPaneWatchdog(sess *Session) {
 
 // StartOptions holds optional parameters for starting a session.
 type StartOptions struct {
+	// BeforeLaunch runs after admission, before anything of the session exists.
+	// An error stops the start.
+	BeforeLaunch func() error
 	// AdmitClass is the capacity admission class the daemon decided for this
 	// start ("worker", "supervisor" or "operator"; empty means operator). It
 	// is set only by daemon code, never copied from a request field.
@@ -2562,6 +2565,9 @@ func (m *Manager) Start(ctx context.Context, task, groupID, projectDir string, o
 	// the launch fails.
 	admit := m.startAdmitter()
 	if admit == nil || (opt != nil && opt.PreAdmitted) {
+		if err := beforeLaunch(opt); err != nil {
+			return nil, err
+		}
 		sess, err := m.startSession(ctx, task, groupID, projectDir, opts...)
 		m.noteOverSessionCap(sess)
 		return sess, err
@@ -2580,6 +2586,10 @@ func (m *Manager) Start(ctx context.Context, task, groupID, projectDir string, o
 	if err != nil {
 		return nil, err
 	}
+	if err := beforeLaunch(opt); err != nil {
+		release()
+		return nil, err
+	}
 	sess, err := m.startSession(ctx, task, groupID, projectDir, opts...)
 	if err != nil {
 		release()
@@ -2588,6 +2598,13 @@ func (m *Manager) Start(ctx context.Context, task, groupID, projectDir string, o
 	bind(sess.FullID)
 	m.noteOverSessionCap(sess)
 	return sess, nil
+}
+
+func beforeLaunch(opt *StartOptions) error {
+	if opt == nil || opt.BeforeLaunch == nil {
+		return nil
+	}
+	return opt.BeforeLaunch()
 }
 
 // noteOverSessionCap tells the daemon (its hook) that an operator start went
@@ -7437,6 +7454,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				fellBack = true
 				oldState := sess.State
 				sess.State = StateFailed
+				sess.LostInRestart = true
 				sess.UpdatedAt = time.Now()
 				_ = m.store.Save(sess)
 				m.noteEndedAtStart(sess, oldState)
@@ -7447,6 +7465,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				m.triggerSummarize(sess.FullID, 200)
 			})
 			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
+				m.markCutOffByRestart(sess)
 				m.noteEndedAtStart(sess, was)
 			}
 			continue
@@ -7464,6 +7483,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			m.endGone(sess.FullID, func() {
 				fellBack = true
 				oldState := sess.State
+				m.store.Mutate(func() { sess.LostInRestart = true })
 				m.markEnded(sess, StateFailed, EndReason{Caller: caller, Reason: "terminal gone after a daemon restart"})
 				_ = m.store.Save(sess)
 				m.noteEndedAtStart(sess, oldState)
@@ -7474,6 +7494,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 			})
 			// A run its own result shows failed is still named at start.
 			if !fellBack && m.store.Snapshot(sess).State == StateFailed {
+				m.markCutOffByRestart(sess)
 				m.noteEndedAtStart(sess, was)
 			}
 			continue

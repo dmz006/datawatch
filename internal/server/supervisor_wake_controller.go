@@ -52,6 +52,8 @@ type SupervisorWakeControllerConfig struct {
 	// saved across a restart, encrypted with MemoryKey; "" keeps it in memory.
 	MemoryPath string
 	MemoryKey  []byte
+	// Journal saves wake runs across a restart; may be nil.
+	Journal *supervisorloop.Journal
 }
 
 // SupervisorWakeController keeps the wake subscription set in step with the
@@ -143,7 +145,7 @@ func (c *SupervisorWakeController) Reconcile() bool {
 	c.set = autonomous.RegisterSupervisorWake(autonomous.SupervisorWakeConfig{
 		Subscriber: c.cfg.Subscriber, Settings: want, Session: c.cfg.Session,
 		SendInput: c.cfg.SendInput, Clock: c.cfg.Clock, Record: c.cfg.Record, Run: c.cfg.Run,
-		Memory: c.memory, Stalls: c.cfg.Stalls, FallbackInterval: c.fallbackInterval,
+		Journal: c.cfg.Journal, Memory: c.memory, Stalls: c.cfg.Stalls, FallbackInterval: c.fallbackInterval,
 	})
 	return c.set != nil
 }

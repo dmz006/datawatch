@@ -33,6 +33,8 @@ func (e WakeEvent) Key() string {
 // WakeBatch is the set of distinct conditions delivered together as one wake.
 type WakeBatch struct {
 	Events []WakeEvent
+	// Run is the saved id of the wake run carrying this batch.
+	Run string
 }
 
 // Coalescer folds a burst of wake events into one batch and never hands out

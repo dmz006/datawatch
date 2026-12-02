@@ -170,6 +170,8 @@ func (s *SubscriptionStore) Add(sub Subscription) (Subscription, error) {
 			return fmt.Errorf("subscription ID %s already exists", sub.ID)
 		}
 		sub.Delivery = nil // a caller never supplies a message to type
+		sub.Queued = nil
+		sub.Send = nil
 		if sub.CreatedAt.IsZero() {
 			sub.CreatedAt = now
 		}
@@ -202,6 +204,8 @@ func (s *SubscriptionStore) Update(id string, sub Subscription) (Subscription, e
 		next.Coalesce = sub.Coalesce
 		next.OneShot = sub.OneShot
 		next.ExpiresAt = sub.ExpiresAt
+		next.Queued = nil
+		next.Send = nil
 		if sub.Owner != "" {
 			next.Owner = sub.Owner
 		}
@@ -233,10 +237,76 @@ func (s *SubscriptionStore) setDelivery(id string, f func(cur Subscription) (*On
 	}
 	prev := cur
 	cur.Delivery = next
+	if next != nil {
+		cur.Queued = nil
+	}
 	s.subs[id] = cur
 	if s.deliverySaveHook != nil {
 		s.deliverySaveHook(next)
 	}
+	if err := s.saveLocked(); err != nil {
+		s.subs[id] = prev
+		return false, err
+	}
+	return true, nil
+}
+
+// setQueued saves ev as the accepted event of a one-time subscription that holds
+// neither one nor a message yet, and reports whether ev is now the saved one.
+func (s *SubscriptionStore) setQueued(id string, ev LifecycleEvent) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur, ok := s.subs[id]
+	if !ok || cur.Queued != nil || cur.Delivery != nil || cur.Send != nil || !isOneTimeSaved(cur) {
+		return false, nil
+	}
+	prev := cur
+	cur.Queued = &ev
+	s.subs[id] = cur
+	if err := s.saveLocked(); err != nil {
+		s.subs[id] = prev
+		return false, err
+	}
+	return true, nil
+}
+
+// setSend saves the record f returns (nil clears it) and clears the saved accepted
+// event in the same write; a failed save keeps the old record.
+func (s *SubscriptionStore) setSend(id string, f func(cur Subscription) (*OneTimeSend, bool)) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur, ok := s.subs[id]
+	if !ok {
+		return false, nil
+	}
+	next, change := f(cur)
+	if !change {
+		return false, nil
+	}
+	prev := cur
+	cur.Send = next
+	if next != nil {
+		cur.Queued = nil
+	}
+	s.subs[id] = cur
+	if err := s.saveLocked(); err != nil {
+		s.subs[id] = prev
+		return false, err
+	}
+	return true, nil
+}
+
+// clearQueued drops the saved accepted event; it reports whether one was saved.
+func (s *SubscriptionStore) clearQueued(id string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur, ok := s.subs[id]
+	if !ok || cur.Queued == nil {
+		return false, nil
+	}
+	prev := cur
+	cur.Queued = nil
+	s.subs[id] = cur
 	if err := s.saveLocked(); err != nil {
 		s.subs[id] = prev
 		return false, err

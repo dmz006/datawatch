@@ -18,6 +18,10 @@
 #                         the leases' nodes and the sessions are the same after the restart
 #   council-run           a council debate has finished round 1 and its round-2 model calls are out;
 #                         a loopback stand-in answers the model calls
+#   pipeline-running      a two-task pipeline's first task is running; the pipeline carries on
+#   pipeline-check-off    the same with the delivery check switched off
+#   pipeline-killed-on-exit  the same with session.kill_sessions_on_exit: the pipeline pauses
+#   supervisor-loop-run   the supervisor loop's deploy step is running its deploy command
 #
 # Usage:
 #   scripts/restart-matrix/states-other.sh [--strict] [--only NAME[,NAME]] [--list] [--keep]
@@ -38,7 +42,7 @@ OT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=states-session.sh
 . "$OT_DIR/states-session.sh" # sc_* helpers: restart with snapshots, common criteria, finish
 
-OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement council-run)
+OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement council-run pipeline-running pipeline-check-off pipeline-killed-on-exit supervisor-loop-run)
 
 ot_usage() {
   sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -E 's/^# ?//'
@@ -790,6 +794,114 @@ ot_council_scenario() {
   rm_check "calls_after_restart" "$([[ $(($(rm_ctrl_count council.calls) - calls)) == 5 ]] && echo 0 || echo 1)" "model calls $calls before, $(rm_ctrl_count council.calls) in all (5 more expected: rounds 2, 3 and the synthesis)"
   rm_check "run_says_so" "$(jq -e '(.note // "") | contains("continued at round 2 of 3")' "$after" >/dev/null && echo 0 || echo 1)" "note: $(jq -r '.note // ""' "$after")"
   rm_state_end "$before" "$after" "stand-in model node on loopback"
+}
+
+ot_pipeline() { rm_api GET /api/pipelines | jq -c --arg d "$RM_PROJECT" '[.[]? | select(.project_dir == $d)][0] // {}'; }
+ot_pipeline_field() { ot_pipeline | jq -r "$1 // empty"; }
+ot_pipeline_is() { [[ "$(ot_pipeline_field .state)" == "$1" ]]; }
+
+ot_pipeline_restart() {
+  local name="$1" check_off="$2" first_before first_after body
+  SC_PRD=""
+  rm_state_begin "$name" "a pipeline's first task is running at the restart; no task starts twice"
+  unset RM_MAX_SESSIONS
+  rm_sandbox_new "$name"
+  ((check_off)) && printf 'delivery:\n  enabled: false\n' >>"$RM_CONFIG"
+  rm_daemon_start
+  echo 25 >"$RM_CTRL/worker_ticks"
+
+  body="$(jq -n --arg dir "$RM_PROJECT" '{spec: "matrix first task -> matrix second task", project_dir: $dir, max_parallel: 1}')"
+  rm_api POST /api/pipelines "$body" >/dev/null
+  if ! rm_wait_until 60 sc_ctrl_at_least worker.starts 1; then
+    sc_abort_state "$name" "the first task never started: $(ot_pipeline)"
+    return
+  fi
+  sleep 3
+  first_before="$(ot_pipeline_field '.tasks[0].session_id')"
+  SC_BEFORE="$RM_SNAP/$name.before.json"
+  rm_snapshot "$name-before" "" "$SC_BEFORE"
+  rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 3
+  first_after="$(ot_pipeline_field '.tasks[0].session_id')"
+  SC_AFTER_RESTART="$RM_SNAP/$name.after-restart.json"
+  rm_snapshot "$name-after-restart" "" "$SC_AFTER_RESTART"
+  rm_wait_until 150 ot_pipeline_is completed || true
+  SC_FINAL="$RM_SNAP/$name.final.json"
+  rm_snapshot "$name-final" "" "$SC_FINAL"
+
+  sc_common_criteria "$SC_BEFORE" "$SC_AFTER_RESTART" "$SC_FINAL"
+  rm_check "pipeline_resumed_on_the_same_session" "$([[ -n "$first_before" && "$first_before" == "$first_after" ]] && echo 0 || echo 1)" "first task session ${first_before:-none} -> ${first_after:-none}"
+  rm_check "pipeline_completed" "$(ot_pipeline_is completed && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+  rm_check "each_task_started_once" "$([[ "$(rm_ctrl_count worker.starts)" == 2 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL" "pipeline across a restart, delivery check $( ((check_off)) && echo off || echo on)"
+}
+
+state_pipeline_running() { ot_pipeline_restart pipeline-running 0; }
+state_pipeline_check_off() { ot_pipeline_restart pipeline-check-off 1; }
+
+state_pipeline_killed_on_exit() {
+  local name=pipeline-killed-on-exit body
+  SC_PRD=""
+  rm_state_begin "$name" "the restart ends the running task's session; the pipeline pauses and nothing starts again"
+  unset RM_MAX_SESSIONS
+  rm_sandbox_new "$name"
+  sed -i 's/^session:$/session:\n  kill_sessions_on_exit: true/' "$RM_CONFIG"
+  rm_daemon_start
+  echo 25 >"$RM_CTRL/worker_ticks"
+
+  body="$(jq -n --arg dir "$RM_PROJECT" '{spec: "matrix first task -> matrix second task", project_dir: $dir, max_parallel: 1}')"
+  rm_api POST /api/pipelines "$body" >/dev/null
+  if ! rm_wait_until 60 sc_ctrl_at_least worker.starts 1; then
+    sc_abort_state "$name" "the first task never started: $(ot_pipeline)"
+    return
+  fi
+  sleep 3
+  SC_BEFORE="$RM_SNAP/$name.before.json"
+  rm_snapshot "$name-before" "" "$SC_BEFORE"
+  rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 40
+  SC_FINAL="$RM_SNAP/$name.final.json"
+  rm_snapshot "$name-final" "" "$SC_FINAL"
+
+  rm_check "restart_exited_on_term" "$([[ "${RM_RESTART_TERM_CLEAN:-}" == true ]] && echo 0 || echo 1)" "daemon pid ${RM_RESTART_OLD_PID:-?} down in ${RM_RESTART_DOWN_SECONDS:-?}s"
+  rm_check "pipeline_paused_and_says_why" "$(ot_pipeline_is paused && [[ "$(ot_pipeline_field .error)" == *"before it reported a result"* ]] && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+  rm_check "no_task_started_again" "$([[ "$(rm_ctrl_count worker.starts)" == 1 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL" "pipeline across a restart with session.kill_sessions_on_exit"
+}
+
+ot_loop_runs() { rm_api GET '/api/supervisor-loop/runs?limit=500'; }
+ot_loop_said() { ot_loop_runs | jq -e --arg job "$1" --arg text "$2" '[.runs[]? | select(.job == $job and ((.result // "") | contains($text)))] | length > 0' >/dev/null; }
+
+# The daemon is killed while the loop's deploy command runs, so no result was saved. The step
+# must be paused and reported, later passes must not deploy again, and a hand run releases it.
+state_supervisor_loop_run() {
+  local name=supervisor-loop-run prd out
+  rm_state_begin "$name" "the supervisor loop's deploy step is cut off by a daemon kill"
+  rm_sandbox_new "$name"
+  printf '  merge_deploy_run_enabled: true\n  worktree_base_repo: "%s"\n' "$RM_PROJECT" >>"$RM_CONFIG"
+  mkdir -p "$RM_PROJECT/.datawatch"
+  printf 'steps:\n  - name: deploy\n    kind: deploy\n    command: "echo start >>%s/deploy.starts; test -f %s/deploy.release || sleep 120"\n' \
+    "$RM_CTRL" "$RM_CTRL" >"$RM_PROJECT/.datawatch/merge-pipeline.yaml"
+  rm_daemon_start
+
+  rm_write_plan ""
+  prd="$(ot_prd_create "$RM_PROJECT")"
+  rm_api POST "/api/autonomous/prds/$prd/shipped" '{"merged_in_release":"v0.0.1","merged_at":"2026-01-01T00:00:00Z","merge_commit":"0123456789abcdef0123456789abcdef01234567","source":"backfill"}' >/dev/null
+  if ! rm_wait_until 180 sc_ctrl_at_least deploy.starts 1; then
+    sc_abort_state "$name" "the loop never started the deploy command: $(ot_loop_runs | jq -c '[.runs[]? | select(.job == "deploy_after_ship")] | .[-1:]')"
+    return
+  fi
+
+  RM_STOP_SIGNAL="${OT_LOOP_STOP_SIGNAL:-KILL}" RM_KILL_MODE=process rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  : >"$RM_CTRL/deploy.release"
+  rm_check "daemon_replaced" "$([[ -n "${RM_RESTART_NEW_PID:-}" && "${RM_RESTART_NEW_PID:-}" != "${RM_RESTART_OLD_PID:-}" ]] && echo 0 || echo 1)" "pid ${RM_RESTART_OLD_PID:-?} -> ${RM_RESTART_NEW_PID:-?}"
+  rm_check_cond "cut_off_step_reported_paused" "run history says deploy_after_ship is paused" ot_loop_said deploy_after_ship "is paused and not repeated"
+  rm_check_cond "later_pass_holds_the_step" "a scheduled pass after the restart records the step as held" rm_wait_until 180 ot_loop_said deploy_after_ship "held: cut off"
+  rm_check "deploy_not_repeated" "$([[ "$(rm_ctrl_count deploy.starts)" == 1 ]] && echo 0 || echo 1)" "deploy command starts: $(rm_ctrl_count deploy.starts)"
+
+  out="$(rm_api POST /api/supervisor-loop/jobs/deploy_after_ship/run '{}' | jq -c . 2>/dev/null)"
+  rm_check "hand_run_releases_the_step" "$([[ "$(rm_ctrl_count deploy.starts)" == 2 && "$(jq -r .ok <<<"$out")" == true ]] && echo 0 || echo 1)" "hand run: $out; deploy command starts: $(rm_ctrl_count deploy.starts)"
+  rm_state_end /dev/null /dev/null "the deploy command ran once before the restart and once more only on the hand run"
 }
 
 # --------------------------------------------------------------------- main ----

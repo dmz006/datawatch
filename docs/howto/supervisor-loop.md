@@ -266,6 +266,24 @@ A run record shows the job, its style, backend and model, and then:
 - **Escalations.** How many times the job was handed to you.
 - **Duration.** How long the run took, in milliseconds. A slow model shows here.
 
+## After a daemon restart
+
+datawatch saves each loop step when it starts and when it ends, and each event
+wake run with its finished steps and its queued follow-up.
+
+- A wake run cut off by a restart carries on once the event wake is registered
+  again. It skips the steps it had finished.
+- A cut-off close finished records, retry failed infrastructure, cleanup sweep or
+  lane count step is safe to repeat. It runs again, and the run history says so.
+- A cut-off deploy after ship, apply answers, start next chain step or run merge
+  until conflict step may already have acted. It is paused: you get an alert, the
+  run history says so, and later passes record it as held. A cut-off wake run
+  waits too, with its follow-up. Check what the step did, then run it once with
+  `datawatch supervisor-loop run <step>`. That ends the pause and the waiting run
+  carries on with its next step.
+- A cut-off wake line is not typed again. You get an alert.
+- A cut-off model job is reported in the run history and is not run again.
+
 ## Tuning
 
 - **Change a job's model.** Set `<job>.backend` and `<job>.model`, for example
