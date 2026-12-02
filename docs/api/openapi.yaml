@@ -16389,12 +16389,12 @@ components:
           example: "hal9000-a3f2"
         name:
           type: string
+          description: Optional human-readable name (set at creation or via rename)
+          example: "auth refactor"
         priority:
           type: integer
           default: 0
           description: Capacity-queue priority; higher is admitted first when capacity is contended
-          description: Optional human-readable name (set at creation or via rename)
-          example: "auth refactor"
         task:
           type: string
           description: Original task description
