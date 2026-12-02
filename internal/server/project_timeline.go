@@ -2,10 +2,11 @@
 //
 // The timeline answers "when did each arc, Automaton and task of this project
 // start and finish" without fetching every task up front. It returns one level
-// at a time: arcs (default), the Automata under an arc, or the tasks of one
-// Automaton. A client draws the arc bars first and asks for children only for
-// the rows it expands. focus=<arc> returns one arc's Automata and their tasks in
-// a single reply.
+// at a time: arcs and release plans (default), the Automata under an arc, the
+// items of a release plan (each with a theme, plus the plan's themes), the
+// Automata of an Automation, or the tasks of one Automaton. A client draws the
+// bars first and asks for children only for the rows it expands. focus=<arc>
+// returns one arc's Automata and their tasks in a single reply.
 //
 // Membership follows the project roll-up: an Automaton belongs to the arc whose
 // Automation holds it (PRD.AutomationID, else the Automation whose members
@@ -23,10 +24,11 @@
 // running=true so the client draws it to now. An arc or Automaton with nothing
 // to draw has first=null and last=null.
 //
-// Query: level=arcs|automata|tasks, parent=<arc id>|none (level=automata),
-// automaton=<Automaton id> (level=tasks), focus=<arc id>|none, limit (1-200,
-// default 50) and cursor (opaque) to page the rows of a level. A focus reply is
-// not paged. Reads require CapAutonomousRead, as the other project reads do.
+// Query: level=arcs|automata|tasks, parent=<arc id>|<release plan id>|<Automation
+// id>|none (level=automata), automaton=<Automaton id> (level=tasks), focus=<arc
+// id>|none, limit (1-200, default 50) and cursor (opaque) to page the rows of a
+// level. A focus reply is not paged. Reads require CapAutonomousRead, as the
+// other project reads do.
 
 package server
 

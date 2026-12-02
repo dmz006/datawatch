@@ -12848,8 +12848,12 @@ paths:
         fetch every task up front. `level=arcs` (default) gives one row per arc
         spanning the earliest to the latest activity of its Automata and their
         tasks, plus a row of kind `unassigned` for Automata no arc and no release plan holds (matched
-        by project directory only as a fallback). `level=automata` lists Automata
-        under `parent` (an arc id, or `none` for Automata with no arc).
+        by project directory only as a fallback). It also gives one row of kind
+        `release_plan` per release plan, which opens on demand. `level=automata`
+        lists Automata under `parent` (an arc id, or `none` for Automata with no arc);
+        under a release plan id it lists that plan's items with a `theme` on each
+        row and the plan's `themes` list, and under an `automation` row it lists
+        that Automation's Automata.
         `level=tasks` lists the tasks of the Automaton named by `automaton`.
         `focus` returns one arc's Automata and their tasks in a single reply.
         Work still running has `last` null and `running` true. An arc with no
@@ -12872,7 +12876,7 @@ paths:
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}, description: "Project alias"}
         - {name: level, in: query, required: false, schema: {type: string, enum: [arcs, automata, tasks], default: arcs}, description: "Which level to return"}
-        - {name: parent, in: query, required: false, schema: {type: string}, description: "level=automata: arc id, or the value none for Automata with no arc"}
+        - {name: parent, in: query, required: false, schema: {type: string}, description: "level=automata: arc id, release plan id, Automation id, or the value none for Automata with no arc"}
         - {name: automaton, in: query, required: false, schema: {type: string}, description: "level=tasks: the Automaton id"}
         - {name: focus, in: query, required: false, schema: {type: string}, description: "One arc id (or none): its Automata and tasks in one reply, not paged"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}, description: "Rows per page"}
@@ -12898,7 +12902,7 @@ paths:
                     items:
                       type: object
                       properties:
-                        kind: {type: string, enum: [arc, automaton, task, unassigned]}
+                        kind: {type: string, enum: [arc, automaton, task, unassigned, release_plan, automation]}
                         id: {type: string}
                         title: {type: string}
                         state: {type: string}
@@ -12912,6 +12916,16 @@ paths:
                         status: {type: string, enum: [completed, running, waiting, blocked, failed, cancelled]}
                         release: {type: string, description: Release a shipped Automaton merged into}
                         depends_on: {type: array, items: {type: string}, description: Task ids a task row waits for}
+                        theme: {type: string, description: Theme id of a release plan item}
+                  themes:
+                    type: array
+                    description: Themes of a release plan, on level=automata with parent set to the plan id
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        items: {type: integer}
                   edges:
                     type: array
                     description: Chain edges between Automata, on level=automata and focus replies
