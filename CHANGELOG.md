@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+### Fixed
+
+- Supervisor wakes, saved as soon as they arrive, and the record of what was already typed into each session are now kept in the data folder (encrypted in secure mode) and loaded at start, so a daemon restart keeps wakes that were not yet typed and does not make typed ones new again. A saved file that cannot be loaded is kept aside unchanged, with an alert.
+- The hourly limit on test messages now holds across a datawatch restart.
+- A quality-gate test command or baseline that runs again because of a restart now says so, in the task's history or, for the run baseline, the Automaton's Decisions log.
+- A council run cut off by a daemon restart now carries on after its last finished round; if one of its personas is gone it runs again with the rest, and the run's `note` says what happened. A cancelled run is saved as cancelled and is not resumed.
+- A council run that cannot run again can now be cancelled, and the web run list and viewer show a running council run as running with its restart note.
+
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 
 ### Security

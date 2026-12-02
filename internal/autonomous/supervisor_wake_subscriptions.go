@@ -84,6 +84,11 @@ type noticeRaiser interface {
 // The daemon's subscriber is the Manager: its wake alerts depend on this.
 var _ noticeRaiser = (*Manager)(nil)
 
+// RaiseWakeAlert raises an operator alert the way the wake set does.
+func RaiseWakeAlert(subscriber WakeSubscriber, level, title, body string) {
+	SupervisorWakeConfig{Subscriber: subscriber}.alert(level, title, body)
+}
+
 // alert raises an operator alert, resolving the sink at the time of the alert.
 func (c SupervisorWakeConfig) alert(level, title, body string) {
 	if c.Alert != nil {
@@ -146,6 +151,7 @@ func RegisterSupervisorWake(c SupervisorWakeConfig) *SupervisorWakeSet {
 	set.coalescer = supervisorloop.NewCoalescer(c.Clock, window, func(b supervisorloop.WakeBatch) {
 		set.runner.Submit(b)
 	})
+	set.coalescer.Accepted = memory.Arrive
 	for _, kind := range set.Kinds {
 		cancel := c.Subscriber.Subscribe(LifecycleFilter{Kinds: []string{kind}}, func(ev LifecycleEvent) {
 			set.coalescer.Offer(supervisorloop.WakeEvent{
@@ -154,6 +160,9 @@ func RegisterSupervisorWake(c SupervisorWakeConfig) *SupervisorWakeSet {
 			})
 		})
 		set.cancels = append(set.cancels, cancel)
+	}
+	for _, ev := range memory.TakeRestored() {
+		set.coalescer.Offer(ev)
 	}
 	// Wakes a replaced set left waiting.
 	if memory.Waiting() > 0 {
@@ -252,7 +261,7 @@ func (s *SupervisorWakeSet) count() {
 func (s *SupervisorWakeSet) wait(pending []supervisorloop.WakeEvent, why string) {
 	if s.memory.FirstNotice() {
 		s.cfg.alert("warn", "Supervisor wake not delivered yet", fmt.Sprintf(
-			"%s. Nothing was typed; %d wake(s) wait. datawatch keeps trying, into the designated supervisor session only, while the daemon runs with the wake on: a restart drops waiting wakes without another alert, the oldest are dropped beyond 200, and nothing is tried while the wake is turned off. First: %s. See datawatch supervisor-loop wake.",
+			"%s. Nothing was typed; %d wake(s) wait. datawatch keeps trying, into the designated supervisor session only, while the wake is on. Waiting wakes are saved and kept across a daemon restart (a save that fails is logged), the oldest are dropped beyond 200, and nothing is tried while the wake is turned off. First: %s. See datawatch supervisor-loop wake.",
 			why, len(pending), pending[0].Line()))
 	}
 	if n := s.memory.Dropped(); n > 0 {

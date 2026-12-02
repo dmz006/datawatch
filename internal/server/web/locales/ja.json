@@ -581,6 +581,8 @@
   "council_rendering": "レンダリング中…",
   "council_rounds_count": "ラウンド",
   "council_running": "カウンシル実行中…",
+  "council_note_label": "メモ",
+  "council_status_running": "実行中",
   "council_section_title": "カウンシルモード",
   "council_wizard_back_btn": "戻る",
   "council_wizard_btn_title": "AI支援ペルソナ面接を開始",

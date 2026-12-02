@@ -287,6 +287,10 @@ type PRD struct {
 	// work only after a run; nil is a record saved before the field existed
 	// (see planRan).
 	PlanRanAt *time.Time `json:"plan_ran_at,omitempty"`
+	// RunBaselineStarted and RunBaselineLost let a quality-gate run baseline
+	// taken again because of a restart say so.
+	RunBaselineStarted bool `json:"run_baseline_started,omitempty"`
+	RunBaselineLost    bool `json:"run_baseline_lost,omitempty"`
 	// Archive is the marker of an archived Automaton: its bulky parts (decision
 	// log, session history, raw judge text) live in the archive file the marker
 	// names. Nil on every live record. See prd_archive.go.

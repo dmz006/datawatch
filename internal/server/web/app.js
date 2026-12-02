@@ -70928,11 +70928,15 @@ function _renderCouncilPanel(panel, personas, runs) {
     runsHtml = `<div style="font-size:11px;font-weight:600;color:var(--text2);margin:10px 0 4px;">${escHtml(t('council_recent')||'Recent Runs')}</div>` +
       runs.map(r => {
         const idJ = escHtml(JSON.stringify(r.id));
-        return `<div style="padding:4px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;font-size:11px;">
+        const runningTag = r.running ? `<span style="font-size:9px;background:rgba(34,197,94,0.2);color:#22c55e;padding:1px 5px;border-radius:8px;">${escHtml(t('council_status_running')||'running')}</span>` : '';
+        const noteLine = r.note ? `<div style="flex-basis:100%;font-size:10px;color:var(--text2);">${escHtml(t('council_note_label')||'Note')}: ${escHtml(r.note)}</div>` : '';
+        return `<div style="padding:4px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;">
           <span style="font-size:9px;background:rgba(99,102,241,0.15);color:var(--accent,#6366f1);padding:1px 5px;border-radius:8px;">${escHtml(r.mode||'')}</span>
+          ${runningTag}
           <span style="color:var(--text2);">${(r.personas||[]).length} ${escHtml(t('council_personas_count')||'personas')} × ${(r.rounds||[]).length} ${escHtml(t('council_rounds_count')||'rounds')}</span>
           <span style="color:var(--text2);font-size:10px;font-family:monospace;">${escHtml(r.id.substring(0,8))}</span>
           <button class="btn-icon" style="font-size:11px;padding:2px 6px;margin-left:auto;" onclick="councilViewRun(${idJ})">${escHtml(t('council_btn_detail')||'detail')}</button>
+          ${noteLine}
         </div>`;
       }).join('');
   }
@@ -71203,7 +71207,8 @@ window.councilViewRun = function(id) {
         <button class="btn-icon" onclick="document.getElementById('councilRunViewerModal').remove()" title="${escHtml(t('btn_close')||'Close')}">&#10005;</button>
       </div>
       <div class="response-modal-body" style="font-size:13px;line-height:1.6;">
-        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">${escHtml(run.mode||'')} · ${escHtml((run.personas||[]).join(', '))}${run.cancelled?' · <span style="color:var(--error);">cancelled</span>':''}</div>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">${escHtml(run.mode||'')} · ${escHtml((run.personas||[]).join(', '))}${run.running?` · <span style="color:#22c55e;">${escHtml(t('council_status_running')||'running')}</span>`:''}${run.cancelled?' · <span style="color:var(--error);">cancelled</span>':''}</div>
+        ${run.note ? `<div style="font-size:11px;color:var(--text2);margin-bottom:10px;">${escHtml(t('council_note_label')||'Note')}: ${escHtml(run.note)}</div>` : ''}
         ${roundsHtml}
         ${run.consensus ? `<details open style="margin-top:14px;border-top:2px solid var(--success,#22c55e);padding-top:10px;">
           <summary style="cursor:pointer;font-weight:700;color:var(--success,#22c55e);">${escHtml(t('council_consensus')||'Consensus')}</summary>

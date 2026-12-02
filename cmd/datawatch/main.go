@@ -8426,7 +8426,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// tick, and an escalation raises a question in the queue.
 			wireMergeConflictModel(amgr, cfg, autonomousInferenceReg, inferenceDispatcher)
 			go server.ReconcileMergePushesAtStart(context.Background(), amgr, cfg)
-			if stopWake := wireSupervisorLoop(autoCoord, amgr, aAPI, cfg, autonomousInferenceReg, httpServer, mgr); stopWake != nil {
+			if stopWake := wireSupervisorLoop(autoCoord, amgr, aAPI, cfg, autonomousInferenceReg, httpServer, mgr, encKey); stopWake != nil {
 				defer stopWake()
 			}
 			autoCoord.Start()
@@ -8706,6 +8706,10 @@ Return ONLY a unified diff or markdown code block showing the proposed AGENT.md 
 						r.Path, r.Rows, r.Added, r.Updated, r.Done, r.Dropped, r.Kept, r.Skipped)
 				}()
 			}
+		}
+		// After wireCapacity, so a resumed run's model calls take capacity leases.
+		if councilOrch != nil {
+			councilOrch.ResumeInterrupted()
 		}
 		// BL33 (v3.11.0) — plugin framework. Always wired so the REST
 		// surface is reachable for opt-in configuration; discovery is

@@ -66,8 +66,6 @@ type Engine struct {
 	warned    bool
 	warnFails int
 	warnNext  time.Time
-	// tests are the times of the test messages of the last hour.
-	tests []time.Time
 }
 
 // New returns an engine over the records in opts.Dir. It writes nothing:
@@ -254,10 +252,14 @@ func (e *Engine) canSend() bool {
 // TestMessage sends a test message on every channel and says what each
 // answered. What they answer is the newest word on whether anyone can be told.
 // A session may call it, so it is limited, and refused while messages are off.
-// The limit is kept in memory.
+// The limit is kept in the record, so a restart does not open a new hour.
 func (e *Engine) TestMessage(ctx context.Context) ([]SendResult, error) {
 	now := e.opts.Now()
 	e.mu.Lock()
+	if len(e.broken) > 0 {
+		e.mu.Unlock()
+		return nil, ErrRecords
+	}
 	if !e.notifyOn() {
 		e.mu.Unlock()
 		return nil, ErrNotifyOff
@@ -267,18 +269,31 @@ func (e *Engine) TestMessage(ctx context.Context) ([]SendResult, error) {
 		return nil, nil // no channel: nothing is sent and nothing counted
 	}
 	var kept []time.Time
-	for _, at := range e.tests {
+	for _, at := range e.rec.Tests {
 		// A time ahead of now means the clock went back; it does not count.
 		if since := now.Sub(at); since >= 0 && since < time.Hour {
 			kept = append(kept, at)
 		}
 	}
-	e.tests = kept
 	if len(kept) >= testsPerHour || (len(kept) > 0 && now.Sub(kept[len(kept)-1]) < time.Minute) {
 		e.mu.Unlock()
 		return nil, ErrTestTooSoon
 	}
-	e.tests = append(e.tests, now) // taken before the send, which is slow
+	rec := e.rec.clone()
+	rec.Tests = append(kept, now) // taken before the send, which is slow
+	mark, markDirty := e.mark, e.markDirty
+	if mark == nil {
+		mark = &startMark{Version: recordsVersion, At: now, Sources: map[string]*sourceMark{}}
+		if e.opts.Slots != nil {
+			mark.Slots = e.opts.Slots()
+		}
+		markDirty = true
+	}
+	if err := e.persistLocked(rec, mark, markDirty); err != nil {
+		e.cannotRecord = true
+		e.mu.Unlock()
+		return nil, ErrCannotRecord
+	}
 	e.mu.Unlock()
 
 	results := Deliver(ctx, e.opts.Sender, TestText(e.opts.Host), now)
