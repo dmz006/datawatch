@@ -45,6 +45,19 @@ release; do not mass-edit old comments as part of other work. Lines a tool or th
 requires are not covered: compiler and lint directives (`//go:`, `//nolint`, `// #nosec`),
 generated files and licence headers.
 
+## Test Rule: Tests Prove Designed Use
+
+- A test checks behavior that a how-to, `docs/datawatch-definitions.md`, a design document or a recorded decision says datawatch has. The test name or a one-line comment names that source and the step or sentence.
+- No documented behavior, no test. Write the how-to or definition first (a design question for the operator when the behavior itself is undecided), or park the item.
+- When a test and its source disagree, that is a finding: fix the code or fix the document. Never change a test to match what the code happens to do.
+- A bug-fix test reproduces the real failure shape: the actual input, path and boundary of the report. It fails without the fix and passes with it.
+- Set tests up the way the how-tos set datawatch up. A setting is turned off only where a how-to or definition presents off as a supported choice, and the test name says so.
+- Constructed cases (damaged files, impossible states, microsecond races) go on a list for the next major release and are not blocking tests, unless they expose a real flaw.
+- A stand-in (a scripted model, a fake service) is allowed where the real thing cannot run. The report names the stand-in and the later real run.
+- Job briefs carry a `Design source:` line and review reports a `Design match:` line.
+
+Applies to new and changed tests; do not mass-edit old tests as part of other work.
+
 ## Code Quality Rules
 
 - All Go code must be syntactically valid and compile with `go build ./...`.
@@ -225,13 +238,12 @@ N/A with a one-line reason (never silently skipped):
   `docs/operations.md`, `README.md`, the doc index in `README.md`/`docs/README.md`,
   `docs/testing-tracker.md`, no leaked tracker IDs, this plan's own `Parity surface`
   section still accurate.
-- [ ] **Conditional docs** — `docs/datawatch-definitions.md` (glossary/user-manual
-  entry) and `docs/flow/*.md` (architecture/data-flow diagram) if this phase
-  introduces a genuinely new operator-facing concept or data flow;
-  `docs/howto/*.md` if it introduces a new user-followable workflow. These are
-  N/A for config-scaffolding-only phases that don't do anything yet (e.g. BL406
-  Phase 0) — don't force one into existence prematurely, but don't skip it once
-  the phase that makes the concept real actually ships.
+- [ ] **Definitions and how-to** — `docs/datawatch-definitions.md` entry and a
+  `docs/howto/*.md` step for every operator-visible function (see "Every feature is
+  documented" under Documentation Rules); `docs/flow/*.md` only if this phase
+  introduces a genuinely new data flow. N/A only for config-scaffolding-only phases
+  that don't do anything yet (e.g. BL406 Phase 0) — don't skip it once the phase
+  that makes the concept real actually ships.
 - [ ] **Mobile-Parity Rule** — if this phase changed anything operator-visible on the
   PWA (layout, behavior, API contract, affordances, defaults) or any REST/WS contract
   mobile clients parse: a `datawatch-app` issue was filed or an existing one was
@@ -250,6 +262,13 @@ N/A with a one-line reason (never silently skipped):
 
 Every commit that adds or changes behavior must include documentation updates. Failure to
 update docs is a blocking issue — do not merge/push without them.
+
+### Every feature is documented: a how-to and a definition
+
+- Every new or changed operator-visible function (REST route, MCP tool, CLI command, chat verb, config key, PWA screen or setting) ships with an entry in `docs/datawatch-definitions.md` and a step in a `docs/howto/*.md` that a person can follow to use it.
+- This is not conditional. The "genuinely new" wording in the planning checklist applies only to `docs/flow/*.md`.
+- A missing how-to or definition blocks the merge like any other missing documentation. Review enforces it until a presence check exists.
+- Features that shipped without them are counted per surface in a gap list for the major release plan; fix them there, not inside unrelated work.
 
 ### No internal tracker IDs in operator-FACING UI/API surfaces
 
