@@ -267,7 +267,7 @@ update docs is a blocking issue — do not merge/push without them.
 
 - Every new or changed operator-visible function (REST route, MCP tool, CLI command, chat verb, config key, PWA screen or setting) ships with an entry in `docs/datawatch-definitions.md` and a step in a `docs/howto/*.md` that a person can follow to use it.
 - This is not conditional. The "genuinely new" wording in the planning checklist applies only to `docs/flow/*.md`.
-- A missing how-to or definition blocks the merge like any other missing documentation. Review enforces it until a presence check exists.
+- A missing how-to or definition blocks the merge like any other missing documentation. Review enforces it; the only automatic check today is that every MCP tool appears in `docs/mcp.md` (`internal/mcp/docs_coverage_test.go`).
 - Features that shipped without them are counted per surface in a gap list for the major release plan; fix them there, not inside unrelated work.
 
 ### No internal tracker IDs in operator-FACING UI/API surfaces
