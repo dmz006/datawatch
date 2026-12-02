@@ -200,4 +200,17 @@ func TestDefaultPackNamesAgentMdRuleSectionsThatExist(t *testing.T) {
 	if strings.Contains(string(rules), "Tests Prove Designed Use.\n- A test checks") {
 		t.Error("rules.md copies the rule text instead of naming the section")
 	}
+	for _, named := range []string{
+		"datawatch result get doer-playbook",
+		"datawatch result get watcher-playbook",
+		"docs/plans/2026-10-17-supervisor-rules-and-lessons.md",
+		"datawatch supervisor-setup correction list --project",
+	} {
+		if !strings.Contains(string(rules), named) {
+			t.Errorf("rules.md does not point at %q", named)
+		}
+	}
+	if _, err := os.Stat("../../docs/plans/2026-10-17-supervisor-rules-and-lessons.md"); err != nil {
+		t.Errorf("rules plan named by rules.md is missing: %v", err)
+	}
 }
