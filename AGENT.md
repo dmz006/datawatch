@@ -240,9 +240,9 @@ N/A with a one-line reason (never silently skipped):
   `docs/operations.md`, `README.md`, the doc index in `README.md`/`docs/README.md`,
   `docs/testing-tracker.md`, no leaked tracker IDs, this plan's own `Parity surface`
   section still accurate.
-- [ ] **Reference and how-to** — a reference entry for every operator-visible function
-  (`docs/datawatch-definitions.md` plus the surface's own reference; see "Every function
-  has a reference entry" under Documentation Rules); a `docs/howto/*.md` only when this
+- [ ] **Reference and how-to** — each new or changed function in its own surface's
+  reference and a definitions entry for anything the app shows (see "Definitions follow
+  the app" under Documentation Rules); a `docs/howto/*.md` only when this
   phase adds or changes a whole workflow; `docs/flow/*.md` only if it introduces a
   genuinely new data flow. N/A only for config-scaffolding-only phases that don't do
   anything yet (e.g. BL406 Phase 0) — don't skip it once the phase that makes the
@@ -266,12 +266,12 @@ N/A with a one-line reason (never silently skipped):
 Every commit that adds or changes behavior must include documentation updates. Failure to
 update docs is a blocking issue — do not merge/push without them.
 
-### Every function has a reference entry; every workflow has a how-to
+### Definitions follow the app; each surface has its own reference; workflows get how-tos
 
-- Every new or changed operator-visible function (REST route, MCP tool, CLI command, chat verb, config key, PWA screen or setting) ships with a reference entry: `docs/datawatch-definitions.md` for the concept or setting, and the surface's own reference (`docs/mcp.md`, the openapi files, `docs/config-reference.yaml`, `docs/commands.md`).
-- A how-to is for a whole functional workflow, not one function: setting up datawatch, federation, Kubernetes sessions, automation, packs, running a build. A new arc or feature that adds or changes such a workflow ships a how-to that shows how to use its pieces together and links to the reference entries instead of repeating them.
-- A missing reference entry, or a missing how-to for a new workflow, blocks the merge like any other missing documentation. Review enforces it; the only automatic check today is that every MCP tool appears in `docs/mcp.md` (`internal/mcp/docs_coverage_test.go`).
-- Functions that shipped without a reference entry are counted per surface in a gap list for the major release plan; fix them there, not inside unrelated work.
+- `docs/datawatch-definitions.md` is organised by what the app shows: pages, sub-pages, settings, details and the concepts behind them. Every card or setting with a "?" link has a definitions entry that says what it is, its default and when to change it, and links to the how-to that uses it. The definitions are embedded and indexed, so the "?" help and the MCP docs search read the same text.
+- Each surface documents its own functions in its own reference: REST routes in `docs/api/` and the openapi files, MCP tools in `docs/mcp.md`, CLI commands and chat verbs in `docs/commands.md`, config keys in `docs/config-reference.yaml`. A new or changed function gets its entry there. It gets a definitions entry only when the app shows it or a person must understand the concept behind it.
+- A how-to is for a whole functional workflow, not one function: setting up datawatch, federation, Kubernetes sessions, automation, packs, running a build. A new arc or feature that adds or changes such a workflow ships a how-to that shows how to use its pieces together and links to the definitions and reference entries instead of repeating them.
+- A missing reference entry, a missing definitions entry for something the app shows, or a missing how-to for a new workflow blocks the merge like any other missing documentation. Review enforces it; the only automatic check today is that every MCP tool appears in `docs/mcp.md` (`internal/mcp/docs_coverage_test.go`).
 
 ### No internal tracker IDs in operator-FACING UI/API surfaces
 
