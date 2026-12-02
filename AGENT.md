@@ -238,12 +238,13 @@ N/A with a one-line reason (never silently skipped):
   `docs/operations.md`, `README.md`, the doc index in `README.md`/`docs/README.md`,
   `docs/testing-tracker.md`, no leaked tracker IDs, this plan's own `Parity surface`
   section still accurate.
-- [ ] **Definitions and how-to** — `docs/datawatch-definitions.md` entry and a
-  `docs/howto/*.md` step for every operator-visible function (see "Every feature is
-  documented" under Documentation Rules); `docs/flow/*.md` only if this phase
-  introduces a genuinely new data flow. N/A only for config-scaffolding-only phases
-  that don't do anything yet (e.g. BL406 Phase 0) — don't skip it once the phase
-  that makes the concept real actually ships.
+- [ ] **Reference and how-to** — a reference entry for every operator-visible function
+  (`docs/datawatch-definitions.md` plus the surface's own reference; see "Every function
+  has a reference entry" under Documentation Rules); a `docs/howto/*.md` only when this
+  phase adds or changes a whole workflow; `docs/flow/*.md` only if it introduces a
+  genuinely new data flow. N/A only for config-scaffolding-only phases that don't do
+  anything yet (e.g. BL406 Phase 0) — don't skip it once the phase that makes the
+  concept real actually ships.
 - [ ] **Mobile-Parity Rule** — if this phase changed anything operator-visible on the
   PWA (layout, behavior, API contract, affordances, defaults) or any REST/WS contract
   mobile clients parse: a `datawatch-app` issue was filed or an existing one was
@@ -263,12 +264,12 @@ N/A with a one-line reason (never silently skipped):
 Every commit that adds or changes behavior must include documentation updates. Failure to
 update docs is a blocking issue — do not merge/push without them.
 
-### Every feature is documented: a how-to and a definition
+### Every function has a reference entry; every workflow has a how-to
 
-- Every new or changed operator-visible function (REST route, MCP tool, CLI command, chat verb, config key, PWA screen or setting) ships with an entry in `docs/datawatch-definitions.md` and a step in a `docs/howto/*.md` that a person can follow to use it.
-- This is not conditional. The "genuinely new" wording in the planning checklist applies only to `docs/flow/*.md`.
-- A missing how-to or definition blocks the merge like any other missing documentation. Review enforces it; the only automatic check today is that every MCP tool appears in `docs/mcp.md` (`internal/mcp/docs_coverage_test.go`).
-- Features that shipped without them are counted per surface in a gap list for the major release plan; fix them there, not inside unrelated work.
+- Every new or changed operator-visible function (REST route, MCP tool, CLI command, chat verb, config key, PWA screen or setting) ships with a reference entry: `docs/datawatch-definitions.md` for the concept or setting, and the surface's own reference (`docs/mcp.md`, the openapi files, `docs/config-reference.yaml`, `docs/commands.md`).
+- A how-to is for a whole functional workflow, not one function: setting up datawatch, federation, Kubernetes sessions, automation, packs, running a build. A new arc or feature that adds or changes such a workflow ships a how-to that shows how to use its pieces together and links to the reference entries instead of repeating them.
+- A missing reference entry, or a missing how-to for a new workflow, blocks the merge like any other missing documentation. Review enforces it; the only automatic check today is that every MCP tool appears in `docs/mcp.md` (`internal/mcp/docs_coverage_test.go`).
+- Functions that shipped without a reference entry are counted per surface in a gap list for the major release plan; fix them there, not inside unrelated work.
 
 ### No internal tracker IDs in operator-FACING UI/API surfaces
 
