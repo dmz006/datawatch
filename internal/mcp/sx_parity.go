@@ -879,7 +879,7 @@ func (s *Server) toolAuditAccessQuery() mcpsdk.Tool {
 	return mcpsdk.NewTool("audit_access_query",
 		mcpsdk.WithDescription("Query the HTTP access / WebSocket lifecycle / auth-failure log (GH#201). "+
 			"Answers 'who connected, from what IP, when, with what principal' and 'auth failures / new IPs'. Newest-first."),
-		mcpsdk.WithString("actor", mcpsdk.Description("Filter by resolved principal (admin, session-scoped, peer:<name>, proxy:<name>, unauthenticated)")),
+		mcpsdk.WithString("actor", mcpsdk.Description("Filter by resolved principal (admin, session-scoped, peer:<name>, proxy:<name>, observer-peer:<name>, unauthenticated)")),
 		mcpsdk.WithString("action", mcpsdk.Description("Filter by event type (http_access, auth_failure, ws_connect, ws_disconnect)")),
 		mcpsdk.WithString("since", mcpsdk.Description("RFC3339 lower bound")),
 		mcpsdk.WithString("until", mcpsdk.Description("RFC3339 upper bound")),

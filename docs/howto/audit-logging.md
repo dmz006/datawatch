@@ -222,6 +222,7 @@ curl -sk -H "Authorization: Bearer $TOKEN" \
   fedAuthMiddleware  (the one choke point)
          │
          ├─ resolves principal: admin | session:<id> | peer:<name> | proxy:<name>
+         │                      | observer-peer:<name>
          │
          ├─ peer branch only: verify X-Datawatch-Hop-Chain
          │     valid   → attach origin_actor + full hop_chain

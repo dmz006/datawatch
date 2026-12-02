@@ -312,6 +312,15 @@ func (s *Server) fedAuthMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r2)
 			return
 		}
+		// An observer peer holds only its registration token, so it is let
+		// through to its own push route; handlePeerPush checks it again.
+		if name, ok := s.verifyObserverPeerPushToken(r, tok); ok {
+			principal := "observer-peer:" + name
+			r2 := r.WithContext(federation.ContextWithPrincipal(r.Context(), principal))
+			s.logAccess(r2, http.StatusOK, principal)
+			next.ServeHTTP(w, r2)
+			return
+		}
 		s.logAccess(r, http.StatusUnauthorized, "unauthenticated")
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 	})

@@ -2320,7 +2320,8 @@ Two append-only JSON-lines logs under `data_dir`:
 Neither log ever records the `Authorization` header or a token/nonce
 value — only request metadata (method, path, status, remote IP, user
 agent) and the resolved principal (`admin`, `session-scoped`,
-`peer:<name>`, `proxy:<name>`, or `unauthenticated`).
+`peer:<name>`, `proxy:<name>`, `observer-peer:<name>`, or
+`unauthenticated`).
 
 **Retention**: `audit.retention_days` (default 30; negative = never
 prune) applies to both logs, pruned at daemon startup and every 24h.
