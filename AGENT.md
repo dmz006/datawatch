@@ -53,7 +53,9 @@ generated files and licence headers.
 - A bug-fix test reproduces the real failure shape: the actual input, path and boundary of the report. It fails without the fix and passes with it.
 - Set tests up the way the how-tos set datawatch up. A setting is turned off only where a how-to or definition presents off as a supported choice, and the test name says so.
 - Constructed cases (damaged files, impossible states, microsecond races) go on a list for the next major release and are not blocking tests, unless they expose a real flaw.
-- A stand-in (a scripted model, a fake service) is allowed where the real thing cannot run. The report names the stand-in and the later real run.
+- A stand-in (a scripted model, a fake service) is allowed where the real thing cannot run. The report names the stand-in and the later real run, and lists every setup step the stand-in did that the real target will not do. Those steps stay unverified until a run on the real target covers them.
+- A dry run or test mode counts only after you observe what it actually skips (files written, network calls, git refs); its name is not proof.
+- Cleanup stops only what the run started and never kills by process name. Proof artifacts (logs, transcripts, outputs) survive the cleanup in a location the report names.
 - Job briefs carry a `Design source:` line and review reports a `Design match:` line.
 
 Applies to new and changed tests; do not mass-edit old tests as part of other work.
