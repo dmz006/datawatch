@@ -38,10 +38,8 @@ func tdwDeliverPane(t *testing.T, id string, alive bool, lastEventAgo time.Durat
 	return mgr, fake, sess, failed, err
 }
 
-// Restart safety (unpause checklist: "we should be able to restart anytime and
-// it shouldn't impact anything"): a restarted session resumes its conversation
-// and works at once; the daemon's liveness verdict says it is active, so
-// delivery must not end it.
+// Restart safety (unpause checklist: restart must not impact running work): an
+// active resumed session is left running with nothing typed.
 func TestTaskDelivery_ActiveResumedSessionIsNeverKilled(t *testing.T) {
 	mgr, fake, sess, failed, err := tdwDeliver(t, "tdw1", true, 5*time.Second)
 	if errors.Is(err, ErrTaskUndelivered) {
@@ -74,9 +72,8 @@ func TestTaskDelivery_StuckOrDeadSessionStillEnds(t *testing.T) {
 	}
 }
 
-// Review finding 1-3 (review-delivery-kill-report.md): only a screen that shows
-// work counts as working. Held text, a rate-limit screen and a worker still
-// starting keep the old path: the delivery ends and retries.
+// Review findings 1-3 (review-delivery-kill-report.md): only a screen showing work
+// counts as working; held text, rate limit and a starting worker still end.
 func TestTaskDelivery_NotWorkingPanesStillEnd(t *testing.T) {
 	for name, tc := range map[string]struct {
 		pane  string
