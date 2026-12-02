@@ -71,8 +71,8 @@ type ReviewReply struct {
 }
 
 // Reviewer starts an independent reviewer run. datawatch only ever reads runs
-// it started; there is no way to submit a verdict. No reviewer is wired until
-// the reviewer build lands, so judged items read "cannot tell".
+// it started; there is no way to submit a verdict. With no reviewer wired,
+// judged items read "cannot tell".
 type Reviewer interface {
 	Settings() string
 	Held() (reason string, until time.Time, held bool)

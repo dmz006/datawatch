@@ -20,6 +20,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - An accepted GitHub webhook and an accepted forwarded event are now saved to disk before the sender gets success, and handled once after a restart if they were not yet handled; if the save fails or the saved queue (256 items) is full the sender gets 503 and can retry, and a forwarded event whose id was already saved or handled is ignored.
 - Evaluation runs cut off by a restart now continue at start-up from the first unsaved case without repeating one; a run stopped before a command case that may already have run is paused with a reason and an alert, and a run whose suite changed is closed as "ran again, suite changed" and run again.
 
+### Added
+- The independent reviewer for "done when" lists is now connected: with `acceptance.reviewer_model` set to a Claude Sonnet or Haiku name, each review is a fresh one-shot Claude Code session in a folder of its own, no run starts while a usage back-off, the burn guard or a spent budget holds Claude, and a run whose transcript does not name the model asked for is not used. Proved with real Claude Code and a scripted stand-in model, not yet with a real model.
+
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 
 ### Security
