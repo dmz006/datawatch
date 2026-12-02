@@ -25,6 +25,7 @@ import (
 	"github.com/dmz006/datawatch/internal/autonomous/scan"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/git"
+	"github.com/dmz006/datawatch/internal/inboundq"
 	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/metrics"
 	"github.com/dmz006/datawatch/internal/pipeline"
@@ -1752,7 +1753,8 @@ type Manager struct {
 	lifeHistory lifecycleHistory
 	// BL427 (phase 5) — receiving side of peer forwarding; nil until
 	// SetForwardReceive. Read on every forwarded envelope (lifecycle_forward_receive.go).
-	forwardRecv atomic.Pointer[ForwardReceiveConfig]
+	forwardRecv  atomic.Pointer[ForwardReceiveConfig]
+	forwardInbox atomic.Pointer[inboundq.Queue]
 
 	// Holder-name resolver (capacity_titles.go) — lazily created, one shared
 	// title snapshot so a whole capacity response resolves in one store read.
@@ -4742,6 +4744,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 		m.endPlanRun(id)
 		prd.Story = nil
 		prd.PlanRanAt = planNotRun()
+		prd.RunBaselineStarted, prd.RunBaselineLost = false, false
 		prd.ApprovedBy = ""
 		prd.ApprovedAt = nil
 		prd.RejectionReason = ""

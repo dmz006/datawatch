@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/alerts"
+	"github.com/dmz006/datawatch/internal/session"
 )
 
 // SessionStarter is the interface for creating sessions from the pipeline.
@@ -15,6 +16,35 @@ type SessionStarter interface {
 	StartSession(task, projectDir, backend string) (string, error)
 	GetSessionState(sessionID string) string
 }
+
+// admittingStarter can wait for capacity before it launches, and says when the
+// wait is over.
+type admittingStarter interface {
+	StartSessionAdmitted(task, projectDir, backend string, admitted func() error) (string, error)
+}
+
+var _ admittingStarter = (*ManagerAdapter)(nil)
+
+// stateLost is a task session a restart ended before it reported a result.
+const stateLost = "lost"
+
+// launch saves that task t is being started before anything of it can exist, so
+// a launch cut off by a restart is never repeated. notSaved is that save failing.
+func (e *Executor) launch(p *Pipeline, t *Task) (sessionID string, notSaved, err error) {
+	mark := func() error {
+		notSaved = e.saveWork(p, t.ID)
+		return notSaved
+	}
+	if s, ok := e.starter.(admittingStarter); ok {
+		sessionID, err = s.StartSessionAdmitted(t.Title, p.ProjectDir, e.backend, mark)
+	} else if err = mark(); err == nil {
+		sessionID, err = e.starter.StartSession(t.Title, p.ProjectDir, e.backend)
+	}
+	return sessionID, notSaved, err
+}
+
+// errLaunchCutOff is a launch the stopping daemon cut off part way.
+var errLaunchCutOff = errors.New("the launch was cut off because datawatch is stopping")
 
 // Executor manages pipeline lifecycle and dispatches tasks as sessions.
 type Executor struct {
@@ -29,7 +59,6 @@ type Executor struct {
 	// and a second TestResult after completion. Regression gates the
 	// success state when BlockOnRegression is set.
 	qualityGates QualityGateConfig
-	baseline     *TestResult
 
 	// projectRoots returns the directories a pipeline project directory may
 	// lie under (server.allowed_project_roots and the always-allowed roots).
@@ -83,23 +112,25 @@ func (e *Executor) Start(p *Pipeline) error {
 	if e.qualityGates.Enabled && e.qualityGates.TestCommand != "" {
 		result := RunTests(e.qualityGates.TestCommand, p.ProjectDir,
 			e.qualityGates.EffectiveTimeout(), e.allowedRoots())
-		e.mu.Lock()
-		e.baseline = &result
-		e.mu.Unlock()
+		p.baseline = &result
 		log.Printf("[pipeline] %s quality-gate baseline: %d pass / %d fail",
 			p.ID, result.PassCount, result.FailCount)
 	}
 
-	// The start is saved before anything runs, so a restart can list it.
+	p.State = StateRunning
+	// The start is saved before anything runs, so a restart can carry it on.
 	if j := e.runJournal(); j != nil {
-		if err := j.begin(p.ID, time.Now()); err != nil {
+		saved, err := snapshot(p, "")
+		if err == nil {
+			err = j.begin(p.ID, time.Now(), saved)
+		}
+		if err != nil {
 			return fmt.Errorf("pipeline not started: its start could not be saved: %w", err)
 		}
 	}
 
 	e.mu.Lock()
 	e.pipelines[p.ID] = p
-	p.State = StateRunning
 	e.mu.Unlock()
 
 	log.Printf("[pipeline] started %s: %s (%d tasks)", p.ID, p.Name, len(p.Tasks))
@@ -111,7 +142,8 @@ func (e *Executor) Start(p *Pipeline) error {
 func (e *Executor) run(p *Pipeline) {
 	// Registered first so it runs last, after a recovered panic set the state.
 	defer func() {
-		if j := e.runJournal(); j != nil {
+		// Still running means the daemon is stopping: the next start takes it up.
+		if j := e.runJournal(); j != nil && p.State != StateRunning {
 			j.end(p.ID, p.State, time.Now())
 		}
 	}()
@@ -141,8 +173,12 @@ func (e *Executor) run(p *Pipeline) {
 			if t.State == StateRunning && t.SessionID != "" {
 				state := e.starter.GetSessionState(t.SessionID)
 				switch state {
+				case stateLost:
+					// Only a stopping daemon sees this here: the next start pauses.
+					return
 				case "complete":
 					p.MarkCompleted(t.ID)
+					e.keep(p)
 					log.Printf("[pipeline] task %s completed (session %s)", t.ID, t.SessionID)
 					if e.onUpdate != nil {
 						e.onUpdate(p)
@@ -163,10 +199,10 @@ func (e *Executor) run(p *Pipeline) {
 		// Check if pipeline is complete
 		if p.IsComplete() {
 			// BL28 — compare post-pipeline test run against baseline.
-			if e.qualityGates.Enabled && e.qualityGates.TestCommand != "" && e.baseline != nil {
+			if e.qualityGates.Enabled && e.qualityGates.TestCommand != "" && p.baseline != nil {
 				current := RunTests(e.qualityGates.TestCommand, p.ProjectDir,
 					e.qualityGates.EffectiveTimeout(), e.allowedRoots())
-				compare := EvaluateGate(*e.baseline, current, p.ProjectDir,
+				compare := EvaluateGate(*p.baseline, current, p.ProjectDir,
 					e.qualityGates.EffectiveTimeout(), e.allowedRoots())
 				if compare.Invalid {
 					log.Printf("[pipeline] %s quality-gate INVALID (not a regression): %s", p.ID, compare.Summary)
@@ -197,7 +233,24 @@ func (e *Executor) run(p *Pipeline) {
 			if running >= p.MaxParallel {
 				break
 			}
-			sessionID, err := e.starter.StartSession(t.Title, p.ProjectDir, e.backend)
+			sessionID, notSaved, err := e.launch(p, t)
+			if err := notSaved; err != nil {
+				p.MarkFailed(t.ID, "not started: its launch could not be saved: "+err.Error())
+				alerts.EmitSystem(alerts.LevelWarn, "Pipeline task not started",
+					fmt.Sprintf("task %s in pipeline %s (%s) was not started: its launch could not be saved: %v", t.ID, p.ID, p.Name, err))
+				if e.onUpdate != nil {
+					e.onUpdate(p)
+				}
+				return
+			}
+			if errors.Is(err, session.ErrDaemonDraining) {
+				// Nothing was started: the next start launches it.
+				e.keep(p)
+				return
+			}
+			if errors.Is(err, errLaunchCutOff) {
+				return
+			}
 			if err != nil {
 				p.MarkFailed(t.ID, err.Error())
 				// A refusal that no retry can pass is the owner's to fix.
@@ -212,6 +265,7 @@ func (e *Executor) run(p *Pipeline) {
 				return
 			}
 			p.MarkRunning(t.ID, sessionID)
+			e.keep(p)
 			running++
 			log.Printf("[pipeline] launched task %s: %s (session %s)", t.ID, t.Title, sessionID)
 			if e.onUpdate != nil {

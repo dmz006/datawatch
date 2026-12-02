@@ -5718,8 +5718,8 @@ acceptance:
   # Early warning before a needed-by time, in hours (0 = 24).
   warn_hours: 0
   # The independent reviewer's model: a Claude Sonnet or Haiku name, never
-  # Opus. Empty (default) = no reviewer. No effect until the daemon can start
-  # reviewer runs.
+  # Opus. Empty (default) = no reviewer. Each run is a fresh one-shot Claude
+  # Code session; none starts during a usage hold.
   reviewer_model: ""
   # File only (no API writes it): a YAML file that replaces default item lists.
   defaults_file: ""

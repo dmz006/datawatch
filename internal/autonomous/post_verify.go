@@ -10,6 +10,7 @@ package autonomous
 import (
 	"log"
 	"slices"
+	"time"
 )
 
 // PostVerify is the saved record of one attempt's checks after its verdict.
@@ -17,7 +18,11 @@ import (
 // or the other, no longer needs it.
 type PostVerify struct {
 	// Done names the checks that finished and let the attempt through.
-	Done []string `json:"done,omitempty"`
+	Done        []string `json:"done,omitempty"`
+	GateStarted bool     `json:"gate_started,omitempty"`
+	// BaselineStarted: the lazily captured quality-gate baseline started, so a
+	// restart that cuts it off is told when the baseline runs again.
+	BaselineStarted bool `json:"baseline_started,omitempty"`
 	// VerdictsFrom is the number of guardrail verdicts the task already held:
 	// the verdicts after it are this attempt's, and are not judged again.
 	VerdictsFrom int `json:"verdicts_from,omitempty"`
@@ -96,6 +101,74 @@ func (m *Manager) markPostCheckDone(t *Task, name string) {
 	}
 	if err := m.store.SaveTask(t); err != nil {
 		log.Printf("[autonomous] prd=%s task=%s: record finished check %s: %v", t.PRDID, t.ID, name, err)
+	}
+}
+
+// markGateStarted is saved before the gate's test command runs: a start already
+// saved means a restart cut that run off.
+func (m *Manager) markGateStarted(t *Task) {
+	m.store.WithLock(func() {
+		if t.PostVerify == nil {
+			return
+		}
+		if t.PostVerify.GateStarted {
+			t.History = append(t.History, TaskHistoryEntry{At: time.Now(), Note: "quality-gate test command ran again after a restart cut off its earlier run"})
+		}
+		t.PostVerify.GateStarted = true
+	})
+	if err := m.store.SaveTask(t); err != nil {
+		log.Printf("[autonomous] prd=%s task=%s: record gate start: %v", t.PRDID, t.ID, err)
+	}
+}
+
+// markBaselineStarted saves the start of the task's lazily captured
+// quality-gate baseline, so a restart that cut it off is told when it runs again.
+func (m *Manager) markBaselineStarted(t *Task) {
+	m.store.WithLock(func() {
+		if t.PostVerify == nil {
+			return
+		}
+		if t.PostVerify.BaselineStarted {
+			t.History = append(t.History, TaskHistoryEntry{At: time.Now(), Note: "quality-gate baseline ran again after a restart; no earlier result of it was saved"})
+		}
+		t.PostVerify.BaselineStarted = true
+	})
+	if err := m.store.SaveTask(t); err != nil {
+		log.Printf("[autonomous] prd=%s task=%s: record baseline start: %v", t.PRDID, t.ID, err)
+	}
+}
+
+// markRunBaselineStarted is saved before the run's baseline command runs, and
+// says so on the Automaton when a restart is why it runs again.
+func (m *Manager) markRunBaselineStarted(prd *PRD) {
+	m.store.WithLock(func() {
+		if prd.RunBaselineLost {
+			prd.Decisions = trimDecisions(append(prd.Decisions, Decision{
+				At: time.Now(), Kind: "quality_gate_baseline_rerun", Actor: "autonomous",
+				Note: "quality-gate run baseline ran again after a restart; no earlier result of it was saved",
+			}))
+		}
+		prd.RunBaselineStarted, prd.RunBaselineLost = true, false
+	})
+	if err := m.store.SavePRD(prd); err != nil {
+		log.Printf("[autonomous] prd=%s: record run baseline start: %v", prd.ID, err)
+	}
+}
+
+// noteRunCutOff is called by the boot-resume pass for an Automaton a restart
+// found running: the run baseline it had was only in memory.
+func (m *Manager) noteRunCutOff(prd *PRD) {
+	lost := false
+	m.store.WithLock(func() {
+		if prd.RunBaselineStarted && !prd.RunBaselineLost {
+			prd.RunBaselineLost, lost = true, true
+		}
+	})
+	if !lost {
+		return
+	}
+	if err := m.store.SavePRD(prd); err != nil {
+		log.Printf("[autonomous] prd=%s: record the lost run baseline: %v", prd.ID, err)
 	}
 }
 

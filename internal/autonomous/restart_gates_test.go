@@ -183,6 +183,10 @@ func (r *gatesRig) run(setup func(m *Manager, p *PRD)) {
 // restart boots a second daemon from what the kill left, with fresh call
 // counts, runs the Automaton again and returns the task.
 func (r *gatesRig) restart() Task {
+	return r.restartPRD().Story[0].Tasks[0]
+}
+
+func (r *gatesRig) restartPRD() *PRD {
 	r.t.Helper()
 	r.mu.Lock()
 	r.spawns, r.verifies, r.judged = 0, 0, map[string]int{}
@@ -195,8 +199,7 @@ func (r *gatesRig) restart() Task {
 		r.t.Fatal("the Automaton is gone after the restart")
 	}
 	m.resetInProgressTasksForResume(prd)
-	got := settlePRD(r.t, m, api, r.prdID, r.spawn, r.verify)
-	return got.Story[0].Tasks[0]
+	return settlePRD(r.t, m, api, r.prdID, r.spawn, r.verify)
 }
 
 func (r *gatesRig) counts(t *testing.T, spawns, verifies int, judged map[string]int) {

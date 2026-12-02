@@ -119,7 +119,7 @@ func TestWireHousekeepingRepairs_ReportOnOffModes(t *testing.T) {
 // Manager read returns the six groups with their modes.
 func TestWireSupervisorLoop_InstallsRepairer(t *testing.T) {
 	coord, m, aAPI, cfg := newHousekeepingWiringRig(t)
-	wireSupervisorLoop(coord, m, aAPI, cfg, nil, nil, nil)
+	wireSupervisorLoop(coord, m, aAPI, cfg, nil, nil, nil, nil)
 	v := m.HousekeepingRepairsView()
 	if len(v.Groups) != 6 {
 		t.Fatalf("view has %d groups, want 6", len(v.Groups))

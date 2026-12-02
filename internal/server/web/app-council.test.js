@@ -62,3 +62,29 @@ test('loadCouncilPanel still handles an empty bare array (no runs yet)', async (
   // Must not throw and must not render a "Recent Runs" section with no data.
   assert.ok(!panelEl.innerHTML.includes('undefined'), `rendered panel should not contain "undefined", got: ${panelEl.innerHTML.slice(0, 300)}`);
 });
+
+test('loadCouncilPanel shows a running run as running and its restart note', async () => {
+  const panelEl = makeStubElement();
+  const sandbox = buildSandbox({ byId: { councilPanel: panelEl } });
+  vm.createContext(sandbox);
+  loadScript(APP_JS, sandbox);
+
+  const runs = [
+    { id: 'run-bbbbbbbb-2222', mode: 'debate', personas: ['a'], rounds: [{}], running: true, note: 'A daemon restart cut this run off.' },
+  ];
+  sandbox.fetch = (url) => {
+    if (String(url).includes('/api/council/personas')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+    }
+    if (String(url).includes('/api/council/runs')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(runs) });
+    }
+    return Promise.resolve({ ok: false, status: 404 });
+  };
+
+  vm.runInContext('loadCouncilPanel()', sandbox);
+  await flushAsync();
+
+  assert.ok(panelEl.innerHTML.includes('running'), 'a running run must say running');
+  assert.ok(panelEl.innerHTML.includes('A daemon restart cut this run off.'), 'the restart note must be shown');
+});

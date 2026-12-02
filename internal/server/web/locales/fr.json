@@ -581,6 +581,8 @@
   "council_rendering": "Rendu en cours…",
   "council_rounds_count": "tours",
   "council_running": "Conseil en cours…",
+  "council_note_label": "Note",
+  "council_status_running": "en cours",
   "council_section_title": "Mode Conseil",
   "council_wizard_back_btn": "Retour",
   "council_wizard_btn_title": "Lancer l'entretien assisté",

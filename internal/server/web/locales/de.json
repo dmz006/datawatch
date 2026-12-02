@@ -581,6 +581,8 @@
   "council_rendering": "Wird gerendert…",
   "council_rounds_count": "Runden",
   "council_running": "Council läuft…",
+  "council_note_label": "Hinweis",
+  "council_status_running": "läuft",
   "council_section_title": "Council-Modus",
   "council_wizard_back_btn": "Zurück",
   "council_wizard_btn_title": "KI-gestütztes Persona-Interview starten",

@@ -179,6 +179,8 @@ Suites at `~/.datawatch/evals/<name>.yaml`. Schema documented above.
 Runs persist to `~/.datawatch/evals/runs/<run-id>.json` with full input,
 output, per-grader verdict, aggregate score.
 
+A run a restart cut off continues from its first unsaved case. If its next case runs a command that may already have run, the run is paused with the reason and an alert instead of repeating it; a run whose suite changed is closed and run again, and is marked as run again. The run list shows each run's status, reason and progress.
+
 ## Wire into Algorithm Mode + Automata
 
 - **Algorithm Mode Measure phase** — `datawatch algorithm measure

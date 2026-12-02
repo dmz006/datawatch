@@ -13,6 +13,52 @@ type Runner struct {
 	queued  *WakeBatch
 	queuedK map[string]bool
 	wg      sync.WaitGroup
+	cur     string
+	journal *Journal
+}
+
+// SetJournal makes the runner save its run and queued follow-up. Call it
+// before the first Submit.
+func (r *Runner) SetJournal(j *Journal) {
+	r.journal = j
+	if j != nil {
+		j.setOnRelease(r.Resume)
+	}
+}
+
+// Close stops a released pause from starting runs on this runner.
+func (r *Runner) Close() {
+	if r.journal != nil {
+		r.journal.setOnRelease(nil)
+	}
+}
+
+// Resume starts a saved run a restart or a pause left unfinished.
+func (r *Runner) Resume() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running {
+		return
+	}
+	if b, ok := r.claimLocked(); ok {
+		r.running = true
+		r.wg.Add(1)
+		go r.loop(b)
+	}
+}
+
+func (r *Runner) claimLocked() (WakeBatch, bool) {
+	if r.journal == nil {
+		return WakeBatch{}, false
+	}
+	b, queued, ok := r.journal.claim()
+	if ok {
+		r.cur = b.Run
+		if len(queued) > 0 {
+			r.mergeLocked(WakeBatch{Events: queued})
+		}
+	}
+	return b, ok
 }
 
 // NewRunner builds a Runner that calls run for each batch it starts.
@@ -30,8 +76,19 @@ func (r *Runner) Submit(b WakeBatch) bool {
 	r.mu.Lock()
 	if r.running {
 		r.mergeLocked(b)
+		if r.journal != nil {
+			r.journal.setQueued(r.cur, r.queued.Events)
+		}
 		r.mu.Unlock()
 		return false
+	}
+	if r.journal != nil {
+		if r.journal.queueBehindPaused(b.Events) {
+			r.mu.Unlock()
+			return false
+		}
+		b.Run = r.journal.startRun(b.Events)
+		r.cur = b.Run
 	}
 	r.running = true
 	r.wg.Add(1)
@@ -55,13 +112,31 @@ func (r *Runner) loop(b WakeBatch) {
 	for {
 		r.run(b)
 		r.mu.Lock()
-		if r.queued == nil {
+		if r.journal.Blocked(b.Run) {
+			// The follow-up stays saved behind the unfinished run.
+			r.queued, r.queuedK = nil, nil
 			r.running = false
 			r.mu.Unlock()
 			return
 		}
-		b = *r.queued
+		var next WakeBatch
+		if r.queued != nil {
+			next = *r.queued
+		}
 		r.queued, r.queuedK = nil, nil
+		if r.journal != nil {
+			next.Run = r.journal.finishRun(b.Run, next.Events)
+			r.cur = next.Run
+		}
+		if len(next.Events) == 0 {
+			var ok bool
+			if next, ok = r.claimLocked(); !ok {
+				r.running = false
+				r.mu.Unlock()
+				return
+			}
+		}
+		b = next
 		r.mu.Unlock()
 	}
 }

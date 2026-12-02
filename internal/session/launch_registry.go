@@ -63,6 +63,9 @@ func (m *Manager) launchCount() int {
 	return len(m.launching)
 }
 
+// Draining reports whether the daemon is stopping and refuses new launches.
+func (m *Manager) Draining() bool { return m.launchesDraining() }
+
 // DrainLaunches refuses new launches and waits up to grace for the registered
 // ones to finish. Launches still registered at the deadline are cancelled and
 // rolled back: their panes are killed and their sessions marked killed and

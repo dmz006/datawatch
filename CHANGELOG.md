@@ -5,6 +5,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A pipeline that a restart cuts off now carries on without starting any task twice, including a task that was still waiting for a free place; if a task was being started, or its session ended with the restart before reporting a result, or datawatch cannot tell, it pauses the pipeline and says why (also with the delivery check off).
+- A daemon restart in the middle of a supervisor-loop run no longer loses it: a wake run carries on after its finished steps and keeps its queued follow-up. A cut-off step that is safe to repeat runs again, and the run history says so. A cut-off deploy, merge, apply answers or next chain step is paused, with an alert, and is not repeated until you run it once with `datawatch supervisor-loop run <step>`; a cut-off wake line is not typed again.
+- A one-time message to a session is no longer lost when datawatch stops before it handled the event that fires it: the event is saved when accepted, handled once after the restart, and never typed twice.
+- A one-time webhook, peer or mcp_queue subscription now saves the event it accepted and sends it once after a restart. A webhook or peer call is recorded as sending before it is made and as sent after, so a call that is recorded as sent is never made again, and one that was recorded as sending when datawatch stopped is not repeated: the subscription is paused with the reason and an alert until you delete it.
+- Supervisor wakes, saved as soon as they arrive, and the record of what was already typed into each session are now kept in the data folder (encrypted in secure mode) and loaded at start, so a daemon restart keeps wakes that were not yet typed and does not make typed ones new again. A saved file that cannot be loaded is kept aside unchanged, with an alert.
+- The hourly limit on test messages now holds across a datawatch restart.
+- A quality-gate test command or baseline that runs again because of a restart now says so, in the task's history or, for the run baseline, the Automaton's Decisions log.
+- A council run cut off by a daemon restart now carries on after its last finished round; if one of its personas is gone it runs again with the rest, and the run's `note` says what happened. A cancelled run is saved as cancelled and is not resumed.
+- A council run that cannot run again can now be cancelled, and the web run list and viewer show a running council run as running with its restart note.
+
+### Changed
+- An accepted GitHub webhook and an accepted forwarded event are now saved to disk before the sender gets success, and handled once after a restart if they were not yet handled; if the save fails or the saved queue (256 items) is full the sender gets 503 and can retry, and a forwarded event whose id was already saved or handled is ignored.
+- Evaluation runs cut off by a restart now continue at start-up from the first unsaved case without repeating one; a run stopped before a command case that may already have run is paused with a reason and an alert, and a run whose suite changed is closed as "ran again, suite changed" and run again.
+
+### Added
+- The independent reviewer for "done when" lists is now connected: with `acceptance.reviewer_model` set to a Claude Sonnet or Haiku name, each review is a fresh one-shot Claude Code session in a folder of its own, no run starts while a usage back-off, the burn guard or a spent budget holds Claude, and a run whose transcript does not name the model asked for is not used. Proved with real Claude Code and a scripted stand-in model, not yet with a real model.
 
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 

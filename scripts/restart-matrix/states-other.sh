@@ -16,6 +16,12 @@
 #   websocket-clients     two WebSocket clients ride out the restart (scripts/restart-matrix/ws-client.py)
 #   worker-node-placement two pi-prompt workers each run on a different compute node; the node pools,
 #                         the leases' nodes and the sessions are the same after the restart
+#   council-run           a council debate has finished round 1 and its round-2 model calls are out;
+#                         a loopback stand-in answers the model calls
+#   pipeline-running      a two-task pipeline's first task is running; the pipeline carries on
+#   pipeline-check-off    the same with the delivery check switched off
+#   pipeline-killed-on-exit  the same with session.kill_sessions_on_exit: the pipeline pauses
+#   supervisor-loop-run   the supervisor loop's deploy step is running its deploy command
 #
 # Usage:
 #   scripts/restart-matrix/states-other.sh [--strict] [--only NAME[,NAME]] [--list] [--keep]
@@ -36,7 +42,7 @@ OT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=states-session.sh
 . "$OT_DIR/states-session.sh" # sc_* helpers: restart with snapshots, common criteria, finish
 
-OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement)
+OT_ALL_STATES=(waiting-capacity waiting-external final-gate git-operation automation-branches scheduled-due websocket-clients worker-node-placement council-run pipeline-running pipeline-check-off pipeline-killed-on-exit supervisor-loop-run)
 
 ot_usage() {
   sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -E 's/^# ?//'
@@ -678,6 +684,224 @@ state_worker_node_placement() {
   rm_check "worker_processes_survived" "$alive" "fake pi pids $pids_before alive after the restart: $([[ $alive == 0 ]] && echo yes || echo no)"
   rm_check "retry_counts_unchanged" "$([[ "$(jq -c '[.workers[] | .retry_count]' "$before")" == "$(jq -c '[.workers[] | .retry_count]' "$after")" ]] && echo 0 || echo 1)" "retries $(jq -c '[.workers[] | .retry_count]' "$before") -> $(jq -c '[.workers[] | .retry_count]' "$after")"
   rm_state_end "$SC_BEFORE" "$SC_FINAL" "PRD A and PRD B each ran a pi-prompt worker on a different one-slot node"
+}
+
+# A stand-in ollama node: it records each prompt and answers the first two (round 1 of two
+# personas); later calls are held until <ctrl>/council.release exists.
+ot_council_stub_start() {
+  cat >"$RM_CTRL/council-stub.py" <<'EOF'
+import json, os, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+calls, release = os.path.join(sys.argv[2], "council.calls"), os.path.join(sys.argv[2], "council.release")
+lock = threading.Lock()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self.reply(200, {"models": [{"name": "matrix-fake", "model": "matrix-fake"}]})
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path != "/api/generate":
+            return self.reply(404, {})
+        prompt = json.loads(raw).get("prompt") or ""
+        if not prompt:
+            return self.reply(200, {"response": "", "done": True})
+        with lock:
+            with open(calls, "a") as f:
+                f.write(json.dumps({"prompt": prompt}) + "\n")
+            with open(calls) as f:
+                n = len(f.readlines())
+        while n > 2 and not os.path.exists(release):
+            time.sleep(0.5)
+        try:
+            self.reply(200, {"response": "stand-in answer %d" % n, "done": True})
+        except OSError:
+            pass
+
+    def log_message(self, *args):
+        pass
+
+
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+EOF
+  OT_COUNCIL_PORT="$(rm_free_port)"
+  python3 -I "$RM_CTRL/council-stub.py" "$OT_COUNCIL_PORT" "$RM_CTRL" >>"$RM_SB/council-stub.log" 2>&1 &
+  OT_COUNCIL_STUB_PID=$!
+  rm_wait_until 20 curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:$OT_COUNCIL_PORT/api/tags"
+}
+
+# ot_council_stub_stop — signals the pid recorded at start only while it still runs this sandbox's stub.
+ot_council_stub_stop() {
+  : >"$RM_CTRL/council.release"
+  if tr '\0' ' ' <"/proc/$OT_COUNCIL_STUB_PID/cmdline" 2>/dev/null | grep -qF "$RM_CTRL/council-stub.py"; then
+    kill -TERM "$OT_COUNCIL_STUB_PID" 2>/dev/null || true
+    wait "$OT_COUNCIL_STUB_PID" 2>/dev/null || true
+  fi
+}
+
+# ot_council_register — a compute node on the stand-in and the "ollama" LLM entry the council uses.
+ot_council_register() {
+  local body
+  rm_api POST /api/compute/nodes "$(jq -nc --arg addr "http://127.0.0.1:$OT_COUNCIL_PORT" '{name: "matrix-council", kind: "ollama", address: $addr, max_concurrent_sessions: 4}')" |
+    jq -e '.name' >/dev/null 2>&1 || return 1
+  body='{"name":"ollama","kind":"ollama","model":"matrix-fake","compute_nodes":["matrix-council"],"models":[{"node":"matrix-council","model":"matrix-fake"}],"max_inflight":4}'
+  rm_api PUT /api/llms/ollama "$body" | jq -e '.name' >/dev/null 2>&1 || rm_api POST /api/llms "$body" | jq -e '.name' >/dev/null 2>&1
+}
+
+ot_council_run() { rm_api GET "/api/council/runs/$1"; }
+ot_council_ended() { ot_council_run "$1" | jq -e '(.running // false) == false and (.consensus // "") != ""' >/dev/null 2>&1; }
+
+state_council_run() {
+  local name=council-run
+  SC_PRD=""
+  rm_state_begin "$name" "a council debate with one finished round rides out a daemon restart"
+  ot_boot "$name"
+  ot_council_stub_start
+  ot_council_scenario "$name"
+  ot_council_stub_stop
+}
+
+ot_council_scenario() {
+  local name="$1" id calls round1
+  local before="$RM_SNAP/$1.before.json" after="$RM_SNAP/$1.final.json"
+  ot_council_register || { sc_abort_state "$name" "the stand-in model node or LLM entry was not accepted"; return; }
+  id="$(rm_api POST /api/council/run '{"proposal":"Restart matrix probe: cache it?","personas":["contrarian","perf-hawk"],"mode":"debate"}' | jq -r '.id // empty')"
+  [[ -n "$id" ]] && rm_wait_until 90 sc_ctrl_at_least council.calls 3 ||
+    { sc_abort_state "$name" "round 2 never started (run id '$id', model calls: $(rm_ctrl_count council.calls))"; return; }
+  sleep 2
+  ot_council_run "$id" >"$before"
+  calls="$(rm_ctrl_count council.calls)"
+  rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  : >"$RM_CTRL/council.release"
+  rm_wait_until 120 ot_council_ended "$id" || true
+  sleep 3
+  ot_council_run "$id" >"$after"
+  round1="$(grep 'Your role:' "$RM_CTRL/council.calls" | grep -vc 'Prior rounds')"
+  rm_check "saved_running_with_round_one" "$(jq -e '.running == true and (.rounds | length) == 1' "$before" >/dev/null && echo 0 || echo 1)" "before: running=$(jq -r '.running // false' "$before") rounds=$(jq -r '.rounds | length' "$before")"
+  rm_check "run_finished_after_restart" "$(jq -e '(.running // false) == false and (.rounds | length) == 3 and (.consensus // "") != ""' "$after" >/dev/null && echo 0 || echo 1)" "after: running=$(jq -r '.running // false' "$after") rounds=$(jq -r '.rounds | length' "$after")"
+  rm_check "finished_round_kept" "$([[ "$(jq -cS '.rounds[0]' "$before")" == "$(jq -cS '.rounds[0]' "$after")" ]] && echo 0 || echo 1)" "round 1 compared before and after"
+  rm_check "finished_round_not_repeated" "$([[ "$round1" == 2 ]] && echo 0 || echo 1)" "round-1 model calls over both daemons: $round1"
+  rm_check "calls_after_restart" "$([[ $(($(rm_ctrl_count council.calls) - calls)) == 5 ]] && echo 0 || echo 1)" "model calls $calls before, $(rm_ctrl_count council.calls) in all (5 more expected: rounds 2, 3 and the synthesis)"
+  rm_check "run_says_so" "$(jq -e '(.note // "") | contains("continued at round 2 of 3")' "$after" >/dev/null && echo 0 || echo 1)" "note: $(jq -r '.note // ""' "$after")"
+  rm_state_end "$before" "$after" "stand-in model node on loopback"
+}
+
+ot_pipeline() { rm_api GET /api/pipelines | jq -c --arg d "$RM_PROJECT" '[.[]? | select(.project_dir == $d)][0] // {}'; }
+ot_pipeline_field() { ot_pipeline | jq -r "$1 // empty"; }
+ot_pipeline_is() { [[ "$(ot_pipeline_field .state)" == "$1" ]]; }
+
+ot_pipeline_restart() {
+  local name="$1" check_off="$2" first_before first_after body
+  SC_PRD=""
+  rm_state_begin "$name" "a pipeline's first task is running at the restart; no task starts twice"
+  unset RM_MAX_SESSIONS
+  rm_sandbox_new "$name"
+  ((check_off)) && printf 'delivery:\n  enabled: false\n' >>"$RM_CONFIG"
+  rm_daemon_start
+  echo 25 >"$RM_CTRL/worker_ticks"
+
+  body="$(jq -n --arg dir "$RM_PROJECT" '{spec: "matrix first task -> matrix second task", project_dir: $dir, max_parallel: 1}')"
+  rm_api POST /api/pipelines "$body" >/dev/null
+  if ! rm_wait_until 60 sc_ctrl_at_least worker.starts 1; then
+    sc_abort_state "$name" "the first task never started: $(ot_pipeline)"
+    return
+  fi
+  sleep 3
+  first_before="$(ot_pipeline_field '.tasks[0].session_id')"
+  SC_BEFORE="$RM_SNAP/$name.before.json"
+  rm_snapshot "$name-before" "" "$SC_BEFORE"
+  rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 3
+  first_after="$(ot_pipeline_field '.tasks[0].session_id')"
+  SC_AFTER_RESTART="$RM_SNAP/$name.after-restart.json"
+  rm_snapshot "$name-after-restart" "" "$SC_AFTER_RESTART"
+  rm_wait_until 150 ot_pipeline_is completed || true
+  SC_FINAL="$RM_SNAP/$name.final.json"
+  rm_snapshot "$name-final" "" "$SC_FINAL"
+
+  sc_common_criteria "$SC_BEFORE" "$SC_AFTER_RESTART" "$SC_FINAL"
+  rm_check "pipeline_resumed_on_the_same_session" "$([[ -n "$first_before" && "$first_before" == "$first_after" ]] && echo 0 || echo 1)" "first task session ${first_before:-none} -> ${first_after:-none}"
+  rm_check "pipeline_completed" "$(ot_pipeline_is completed && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+  rm_check "each_task_started_once" "$([[ "$(rm_ctrl_count worker.starts)" == 2 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL" "pipeline across a restart, delivery check $( ((check_off)) && echo off || echo on)"
+}
+
+state_pipeline_running() { ot_pipeline_restart pipeline-running 0; }
+state_pipeline_check_off() { ot_pipeline_restart pipeline-check-off 1; }
+
+state_pipeline_killed_on_exit() {
+  local name=pipeline-killed-on-exit body
+  SC_PRD=""
+  rm_state_begin "$name" "the restart ends the running task's session; the pipeline pauses and nothing starts again"
+  unset RM_MAX_SESSIONS
+  rm_sandbox_new "$name"
+  sed -i 's/^session:$/session:\n  kill_sessions_on_exit: true/' "$RM_CONFIG"
+  rm_daemon_start
+  echo 25 >"$RM_CTRL/worker_ticks"
+
+  body="$(jq -n --arg dir "$RM_PROJECT" '{spec: "matrix first task -> matrix second task", project_dir: $dir, max_parallel: 1}')"
+  rm_api POST /api/pipelines "$body" >/dev/null
+  if ! rm_wait_until 60 sc_ctrl_at_least worker.starts 1; then
+    sc_abort_state "$name" "the first task never started: $(ot_pipeline)"
+    return
+  fi
+  sleep 3
+  SC_BEFORE="$RM_SNAP/$name.before.json"
+  rm_snapshot "$name-before" "" "$SC_BEFORE"
+  rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 40
+  SC_FINAL="$RM_SNAP/$name.final.json"
+  rm_snapshot "$name-final" "" "$SC_FINAL"
+
+  rm_check "restart_exited_on_term" "$([[ "${RM_RESTART_TERM_CLEAN:-}" == true ]] && echo 0 || echo 1)" "daemon pid ${RM_RESTART_OLD_PID:-?} down in ${RM_RESTART_DOWN_SECONDS:-?}s"
+  rm_check "pipeline_paused_and_says_why" "$(ot_pipeline_is paused && [[ "$(ot_pipeline_field .error)" == *"before it reported a result"* ]] && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+  rm_check "no_task_started_again" "$([[ "$(rm_ctrl_count worker.starts)" == 1 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL" "pipeline across a restart with session.kill_sessions_on_exit"
+}
+
+ot_loop_runs() { rm_api GET '/api/supervisor-loop/runs?limit=500'; }
+ot_loop_said() { ot_loop_runs | jq -e --arg job "$1" --arg text "$2" '[.runs[]? | select(.job == $job and ((.result // "") | contains($text)))] | length > 0' >/dev/null; }
+
+# The daemon is killed while the loop's deploy command runs, so no result was saved. The step
+# must be paused and reported, later passes must not deploy again, and a hand run releases it.
+state_supervisor_loop_run() {
+  local name=supervisor-loop-run prd out
+  rm_state_begin "$name" "the supervisor loop's deploy step is cut off by a daemon kill"
+  rm_sandbox_new "$name"
+  printf '  merge_deploy_run_enabled: true\n  worktree_base_repo: "%s"\n' "$RM_PROJECT" >>"$RM_CONFIG"
+  mkdir -p "$RM_PROJECT/.datawatch"
+  printf 'steps:\n  - name: deploy\n    kind: deploy\n    command: "echo start >>%s/deploy.starts; test -f %s/deploy.release || sleep 120"\n' \
+    "$RM_CTRL" "$RM_CTRL" >"$RM_PROJECT/.datawatch/merge-pipeline.yaml"
+  rm_daemon_start
+
+  rm_write_plan ""
+  prd="$(ot_prd_create "$RM_PROJECT")"
+  rm_api POST "/api/autonomous/prds/$prd/shipped" '{"merged_in_release":"v0.0.1","merged_at":"2026-01-01T00:00:00Z","merge_commit":"0123456789abcdef0123456789abcdef01234567","source":"backfill"}' >/dev/null
+  if ! rm_wait_until 180 sc_ctrl_at_least deploy.starts 1; then
+    sc_abort_state "$name" "the loop never started the deploy command: $(ot_loop_runs | jq -c '[.runs[]? | select(.job == "deploy_after_ship")] | .[-1:]')"
+    return
+  fi
+
+  RM_STOP_SIGNAL="${OT_LOOP_STOP_SIGNAL:-KILL}" RM_KILL_MODE=process rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  : >"$RM_CTRL/deploy.release"
+  rm_check "daemon_replaced" "$([[ -n "${RM_RESTART_NEW_PID:-}" && "${RM_RESTART_NEW_PID:-}" != "${RM_RESTART_OLD_PID:-}" ]] && echo 0 || echo 1)" "pid ${RM_RESTART_OLD_PID:-?} -> ${RM_RESTART_NEW_PID:-?}"
+  rm_check_cond "cut_off_step_reported_paused" "run history says deploy_after_ship is paused" ot_loop_said deploy_after_ship "is paused and not repeated"
+  rm_check_cond "later_pass_holds_the_step" "a scheduled pass after the restart records the step as held" rm_wait_until 180 ot_loop_said deploy_after_ship "held: cut off"
+  rm_check "deploy_not_repeated" "$([[ "$(rm_ctrl_count deploy.starts)" == 1 ]] && echo 0 || echo 1)" "deploy command starts: $(rm_ctrl_count deploy.starts)"
+
+  out="$(rm_api POST /api/supervisor-loop/jobs/deploy_after_ship/run '{}' | jq -c . 2>/dev/null)"
+  rm_check "hand_run_releases_the_step" "$([[ "$(rm_ctrl_count deploy.starts)" == 2 && "$(jq -r .ok <<<"$out")" == true ]] && echo 0 || echo 1)" "hand run: $out; deploy command starts: $(rm_ctrl_count deploy.starts)"
+  rm_state_end /dev/null /dev/null "the deploy command ran once before the restart and once more only on the hand run"
 }
 
 # --------------------------------------------------------------------- main ----

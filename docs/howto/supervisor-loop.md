@@ -152,9 +152,15 @@ A wake line counts as delivered only when the send worked.
   example when a prompt appeared while it was being typed): it is not typed
   again. You get an error alert that says *review needed* and shows the line.
 
-The waiting list is kept in memory. It survives a change of the wake settings,
-including turning the wake off and on, and is lost when the daemon restarts; the
-scheduled check still runs.
+A wake is saved as soon as it arrives, in `supervisor_wake_memory.json` in the
+data folder (encrypted in secure mode), so it survives a change of the wake
+settings, including turning the wake off and on, and a daemon restart. A wake
+that a restart caught in its quiet window or its pass goes through both again.
+A save that fails is logged each time, and what was not saved is lost at a
+restart. If the file cannot be loaded at start, datawatch keeps it unchanged as
+`supervisor_wake_memory.json.damaged-<time>`, saves to a new file and raises an
+error alert; the wakes in the old file are not typed. If it cannot be renamed,
+it is left as it is, nothing is saved, and the alert says so.
 
 The wake status keeps two counts apart. `event_count` (with `last_event`) counts
 event wakes whose line was typed: a line that waits, for a refused send or
@@ -194,8 +200,8 @@ The designated session gets a line only while all of these hold:
   only when the list of stalled Automata or their blockers has changed since the
   session was last told, however long ago. A stall entry names its blocker.
 
-What was already typed is remembered until the daemon restarts, so after a
-restart the current items can be typed once more.
+What was already typed is saved in the same file, so a daemon restart does not
+make it new again.
 
 The wake status shows the designated session, the **target** (the session a wake
 would type into now, or none) and **why**.
@@ -259,6 +265,24 @@ A run record shows the job, its style, backend and model, and then:
   first try shows none.
 - **Escalations.** How many times the job was handed to you.
 - **Duration.** How long the run took, in milliseconds. A slow model shows here.
+
+## After a daemon restart
+
+datawatch saves each loop step when it starts and when it ends, and each event
+wake run with its finished steps and its queued follow-up.
+
+- A wake run cut off by a restart carries on once the event wake is registered
+  again. It skips the steps it had finished.
+- A cut-off close finished records, retry failed infrastructure, cleanup sweep or
+  lane count step is safe to repeat. It runs again, and the run history says so.
+- A cut-off deploy after ship, apply answers, start next chain step or run merge
+  until conflict step may already have acted. It is paused: you get an alert, the
+  run history says so, and later passes record it as held. A cut-off wake run
+  waits too, with its follow-up. Check what the step did, then run it once with
+  `datawatch supervisor-loop run <step>`. That ends the pause and the waiting run
+  carries on with its next step.
+- A cut-off wake line is not typed again. You get an alert.
+- A cut-off model job is reported in the run history and is not run again.
 
 ## Tuning
 

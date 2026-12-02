@@ -15,7 +15,8 @@
 //	405                                   any method but POST
 //	409                                   a loop: this host originated the event, is already
 //	                                      in its visited list, or the hop cap was reached
-//	503                                   forwarding is disabled or the receiver is not wired
+//	503                                   forwarding is disabled, the receiver is not wired, or the
+//	                                      event could not be saved (the sender can retry)
 //
 // Auth: the bearer token authenticates the peer (fedAuthMiddleware), and
 // autonomous:write is required through fedCap. For a federated peer the
@@ -156,7 +157,7 @@ func (s *Server) handleAutonomousForwardedEvents(w http.ResponseWriter, r *http.
 
 	if err := s.autonomousFwd.ReceiveForwardedEventFrom(rec.peer, env); err != nil {
 		switch {
-		case errors.Is(err, autonomous.ErrForwardReceiveDisabled):
+		case errors.Is(err, autonomous.ErrForwardReceiveDisabled), errors.Is(err, autonomous.ErrForwardReceiveSave):
 			refuse(http.StatusServiceUnavailable, err.Error())
 		case errors.Is(err, autonomous.ErrForwardReceiveLoop):
 			refuse(http.StatusConflict, err.Error())

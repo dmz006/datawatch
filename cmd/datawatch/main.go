@@ -64,6 +64,7 @@ import (
 	"github.com/dmz006/datawatch/internal/gitguard"
 	"github.com/dmz006/datawatch/internal/hookinstaller"
 	"github.com/dmz006/datawatch/internal/identity"
+	"github.com/dmz006/datawatch/internal/inboundq"
 	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/inference/adapters"
 	"github.com/dmz006/datawatch/internal/llm"
@@ -1091,6 +1092,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			{filepath.Join(dataDir, "inference", "llms.json"), "inference/llms.json"},
 			{filepath.Join(dataDir, "algorithm_state.json"), "algorithm_state.json"},
 			{filepath.Join(dataDir, "cooldown.json"), "cooldown.json"},
+			{filepath.Join(dataDir, "github_inbox.json"), "github_inbox.json"},
+			{filepath.Join(dataDir, "forward_inbox.json"), "forward_inbox.json"},
 			{filepath.Join(dataDir, server.PushRegistrationsFile), server.PushRegistrationsFile},
 		} {
 			if err := secfile.MigrateJSONStore(store.path, store.label, encKey); err != nil {
@@ -2196,7 +2199,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		runStopGateDrain()
 		if cfg.Session.KillSessionsOnExit {
 			fmt.Println("Killing active sessions...")
-			if err := mgr.EndAllSessions(session.EndReason{Caller: endCallerShutdown, Reason: shutdownEndReason(sig)}); err != nil {
+			if err := mgr.EndAllSessions(session.EndReason{Caller: endCallerShutdown, Reason: shutdownEndReason(sig), Restart: true}); err != nil {
 				fmt.Printf("[warn] kill sessions on exit: %v\n", err)
 			}
 		}
@@ -2366,6 +2369,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
+	go evalsRunner.ResumeInterrupted(func(title, body string) {
+		alertStore.AddSystem(alertspkg.LevelWarn, title, body)
+	})
 
 	// One-shot push-on-complete (session manager): ad-hoc one-shots (no
 	// PRD owner) push their finished work after their own validation is
@@ -3302,17 +3308,20 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			r.SetKnowledgeGraph(kgAdapter)
 		}
 		// Pipeline executor (F15)
-		pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, cfg.Session.LLMBackend)
-		pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, cfg.Session.LLMBackend)
-		pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
-		// BL28 — wire quality-gate config into executor.
-		pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
-			Enabled:           cfg.Pipeline.QualityGates.Enabled,
-			TestCommand:       cfg.Pipeline.QualityGates.TestCommand,
-			Timeout:           cfg.Pipeline.QualityGates.Timeout,
-			BlockOnRegression: cfg.Pipeline.QualityGates.BlockOnRegression,
-		})
-		pipeAdapter = pipelinePkg.NewRouterAdapter(pipeExec)
+		// One for the daemon, so every pipeline is saved and resumed.
+		if pipeAdapter == nil {
+			pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, cfg.Session.LLMBackend)
+			pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, cfg.Session.LLMBackend)
+			pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
+			// BL28 — wire quality-gate config into executor.
+			pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
+				Enabled:           cfg.Pipeline.QualityGates.Enabled,
+				TestCommand:       cfg.Pipeline.QualityGates.TestCommand,
+				Timeout:           cfg.Pipeline.QualityGates.Timeout,
+				BlockOnRegression: cfg.Pipeline.QualityGates.BlockOnRegression,
+			})
+			pipeAdapter = pipelinePkg.NewRouterAdapter(pipeExec)
+		}
 		r.SetPipelineExecutor(pipeAdapter)
 		r.SetScheduleStore(schedStore)
 		r.SetExitHookStore(exitHookStore)
@@ -3600,6 +3609,12 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// GitHub webhook
 	if cfg.GitHubWebhook.Enabled {
 		ghB := ghwebhook.New(cfg.GitHubWebhook.Addr, cfg.GitHubWebhook.Secret)
+		if ghQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "github_inbox.json"), encKey, 0); qErr != nil {
+			log.Printf("[warn] github webhook inbox: %v", qErr)
+		} else {
+			ghQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
+			ghB.SetQueue(ghQueue)
+		}
 		r := newRouter(cfg.Hostname, "github", ghB)
 		routers = append(routers, r)
 		fmt.Printf("[%s] GitHub webhook listening on %s\n", cfg.Hostname, cfg.GitHubWebhook.Addr)
@@ -7756,6 +7771,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					Settings:  lifecycleForwardSettings,
 					LocalHost: lifecycleLocalHost,
 				})
+				if fwdQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "forward_inbox.json"), encKey, 0); qErr != nil {
+					log.Printf("[warn] forwarded events inbox: %v", qErr)
+				} else {
+					fwdQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
+					amgr.SetForwardInbox(fwdQueue)
+				}
 				lifeSubEngine := autonomouspkg.NewLifecycleSubscriptionEngine(amgr, lifeSubStore, autonomouspkg.SessionPushConfig{
 					Webhook:   webhookSink,
 					Forwarder: peerForwarder,
@@ -7811,6 +7832,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				} else {
 					defer lifeSubEngine.Close()
 				}
+				amgr.ReplayForwardInbox()
 				// BL427 (phase 3) — expose the same store over REST
 				// (GET/POST/DELETE /api/autonomous/subscriptions). The
 				// engine above re-attaches its dispatcher sinks on every
@@ -8426,7 +8448,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// tick, and an escalation raises a question in the queue.
 			wireMergeConflictModel(amgr, cfg, autonomousInferenceReg, inferenceDispatcher)
 			go server.ReconcileMergePushesAtStart(context.Background(), amgr, cfg)
-			if stopWake := wireSupervisorLoop(autoCoord, amgr, aAPI, cfg, autonomousInferenceReg, httpServer, mgr); stopWake != nil {
+			if stopWake := wireSupervisorLoop(autoCoord, amgr, aAPI, cfg, autonomousInferenceReg, httpServer, mgr, encKey); stopWake != nil {
 				defer stopWake()
 			}
 			autoCoord.Start()
@@ -8706,6 +8728,10 @@ Return ONLY a unified diff or markdown code block showing the proposed AGENT.md 
 						r.Path, r.Rows, r.Added, r.Updated, r.Done, r.Dropped, r.Kept, r.Skipped)
 				}()
 			}
+		}
+		// After wireCapacity, so a resumed run's model calls take capacity leases.
+		if councilOrch != nil {
+			councilOrch.ResumeInterrupted()
 		}
 		// BL33 (v3.11.0) — plugin framework. Always wired so the REST
 		// surface is reachable for opt-in configuration; discovery is
@@ -10228,6 +10254,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// The delivery check. Here every other store has opened, so a start that
 	// failed earlier has written none of its records. It reports only.
 	if workerBootstrap == nil {
+		acceptanceReviewBackend = newDaemonReviewerBackend(cfg, mgr.GetSession, func() *inference.Registry { return autonomousInferenceReg })
 		if _, err := deliveryWire.start(ctx, deliveryDeps{cfg: cfg, sessions: mgr, schedules: schedStore,
 			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer,
 			alert: func(title, body string) {

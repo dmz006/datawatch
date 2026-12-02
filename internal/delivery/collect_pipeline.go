@@ -2,8 +2,8 @@ package delivery
 
 import "github.com/dmz006/datawatch/internal/pipeline"
 
-// PipelineCandidates reports interrupted and failed pipelines. A pipeline is
-// not resumed.
+// PipelineCandidates reports interrupted and failed pipelines. One that was
+// resumed is no longer interrupted; a paused one still is.
 func PipelineCandidates(runs []pipeline.RunRecord) []Candidate {
 	var out []Candidate
 	for _, r := range runs {
