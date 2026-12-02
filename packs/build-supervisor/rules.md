@@ -36,6 +36,8 @@ Where the rest of the rules live
 - Comment Rule: Minimalist AI Commenting.
 - Documentation Rules, including "Definitions follow the app; each surface has its own reference; workflows get how-tos".
 - Testing Requirements, including Design-document verification and Section C, the release testing cadence.
+- Build rules: Git Discipline, Versioning, Release vs Patch Discipline.
+- Recipe decision rules: Decision Making, Decision Interview Protocol (DIP).
 - The doer playbook and the watcher playbook are stored results. Read them with `datawatch result get doer-playbook` and `datawatch result get watcher-playbook`; only the command line, never the MCP or REST result routes.
 - The supervisor rules and lessons plan, docs/plans/2026-10-17-supervisor-rules-and-lessons.md, holds the decompose checklist and the lessons behind the rules.
 - The recorded standing corrections are the operator's rules from earlier passes. Read them at the start of every pass with `datawatch supervisor-setup correction list --project <project>`.

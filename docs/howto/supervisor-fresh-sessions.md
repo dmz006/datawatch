@@ -78,7 +78,7 @@ Every fresh session starts from one handover with three layers, in this order:
    write, and the project's own **rules file**. The project texts come after the
    default, so on a conflict they win.
    The default pack also names the sections of `AGENT.md` (the test, comment,
-   documentation and testing rules), the doer and watcher playbooks, the
+   documentation, testing, git, versioning, release and decision rules), the doer and watcher playbooks, the
    supervisor rules and lessons plan and the recorded standing corrections that a
    fresh session reads before it acts, so those rules stay in one place.
 3. **Direction.** Each plan of the project in order, with its goal, its next

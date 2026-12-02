@@ -170,8 +170,7 @@ func TestDefaultPackRulesReachTheHandover(t *testing.T) {
 }
 
 // Design source: docs/howto/supervisor-fresh-sessions.md, "The three layers":
-// a fresh supervisor learns the AGENT.md test, comment, documentation and
-// testing rules from the default pack and does not get a copy of them.
+// a fresh supervisor learns the AGENT.md rules by name from the default pack.
 func TestDefaultPackNamesAgentMdRuleSectionsThatExist(t *testing.T) {
 	rules, err := os.ReadFile(filepath.Join(defaultPackDir, "rules.md"))
 	if err != nil {
@@ -189,6 +188,11 @@ func TestDefaultPackNamesAgentMdRuleSectionsThatExist(t *testing.T) {
 		{"Testing Requirements", "## Testing Requirements"},
 		{"Design-document verification", "### Design-document verification"},
 		{"Section C", "### Section C"},
+		{"Git Discipline", "## Git Discipline"},
+		{"Versioning", "## Versioning"},
+		{"Release vs Patch Discipline", "## Release vs Patch Discipline"},
+		{"Decision Making", "## Decision Making"},
+		{"Decision Interview Protocol (DIP)", "## Decision Interview Protocol"},
 	} {
 		if !strings.Contains(string(rules), c.named) {
 			t.Errorf("rules.md does not name %q", c.named)
