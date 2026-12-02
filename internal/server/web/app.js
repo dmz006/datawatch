@@ -4804,14 +4804,13 @@ function _projectHistoryHTML(hist, bare) {
 // (level=automata&parent=<id>, level=tasks&automaton=<id>) and paged with
 // next_cursor. The expanded set is remembered per browser and project. Presets
 // (All, 90, 30, 7 days), wheel zoom and drag pan move the visible range, which
-// is also printed as text. Work still running draws to now. At most
-// _PROJECTS_GANTT_MAX_ROWS rows are drawn, with a note for the rest. The time
+// is also printed as text. Work still running draws to now. Every loaded row
+// is drawn and each level pages with a Load more row. The time
 // maths are pure helpers so node tests can call them. Bars use the dashboard
 // Timeline's state colours.
 // Each preset: key, days (0 = all time), and the literal i18n key of its label.
 const _PROJECTS_GANTT_PRESETS = [['all', 0, 'projects_gantt_preset_all'], ['90d', 90, 'projects_gantt_preset_90d'], ['30d', 30, 'projects_gantt_preset_30d'], ['7d', 7, 'projects_gantt_preset_7d']];
 const _PROJECTS_GANTT_DEFAULT_WINDOW = 'all';
-const _PROJECTS_GANTT_MAX_ROWS = 40;
 const _PROJECTS_GANTT_DAY_MS = 86400000;
 const _PROJECTS_GANTT_MIN_SPAN = 3600000;
 const _PROJECTS_GANTT_PAGE = 50;
@@ -4836,7 +4835,8 @@ function _projectsGanttExpandedSave(name, map) {
 function _projectsGanttKey(row) {
   if (!row) return '';
   if (row.kind === 'unassigned') return _PROJECTS_GANTT_NONE_KEY;
-  return (row.kind === 'arc' ? 'arc:' : row.kind === 'automaton' ? 'auto:' : 'task:') + row.id;
+  const prefix = { arc: 'arc:', automaton: 'auto:', release_plan: 'plan:', automation: 'held:' }[row.kind] || 'task:';
+  return prefix + row.id;
 }
 
 // _projectsGanttSpan returns { a, b, running } in ms for a timeline row, or null
@@ -5116,8 +5116,14 @@ function _projectsGanttFlatten(g) {
   const out = [];
   const kids = g.kids || {};
   const expanded = g.expanded || {};
-  const walk = (rows, depth, parentKey, next) => {
+  const walk = (rows, depth, parentKey, next, themes) => {
+    let theme = '';
     (rows || []).forEach(row => {
+      if (row.theme && row.theme !== theme) {
+        theme = row.theme;
+        const named = (themes || []).find(x => x.id === theme);
+        out.push({ type: 'theme', depth, name: named ? named.name : theme });
+      }
       const key = _projectsGanttKey(row);
       const expandable = row.kind !== 'task' && !!row.has_children;
       const open = expandable && !!expanded[key];
@@ -5125,7 +5131,7 @@ function _projectsGanttFlatten(g) {
       if (!open) return;
       const k = kids[key];
       if (!k || (k.loading && !(k.rows || []).length)) out.push({ type: 'loading', depth: depth + 1, key });
-      else walk(k.rows, depth + 1, key, k.next);
+      else walk(k.rows, depth + 1, key, k.next, k.themes);
     });
     if (next) out.push({ type: 'more', depth, key: parentKey, busy: parentKey === '' ? !!g.loading : !!(kids[parentKey] && kids[parentKey].loading) });
   };
@@ -5135,7 +5141,7 @@ function _projectsGanttFlatten(g) {
 
 // _projectsGanttCap bounds the drawn items. total counts every item.
 function _projectsGanttCap(flat, max) {
-  const m = max == null ? _PROJECTS_GANTT_MAX_ROWS : max;
+  const m = max == null ? Infinity : max;
   return { items: m >= flat.length ? flat : flat.slice(0, m), total: flat.length };
 }
 
@@ -5149,7 +5155,7 @@ function _projectsGanttRangeRows(g) {
 
 // The two surfaces that draw the Gantt: the project page and the focus page. The
 // draw code reads its handler names, element ids and row cap from one of these.
-const _PROJECTS_GANTT_UI = { preset: 'projectsGanttPreset', toggle: 'projectsGanttToggle', more: 'projectsGanttMore', wheel: 'projectsGanttWheel', down: 'projectsGanttDown', axisId: 'projectGanttAxis', chartId: 'projectGanttChart', rangeId: 'projectGanttRange', rangeTextKey: 'projects_gantt_range_text', emptyKey: 'projects_gantt_empty', cap: _PROJECTS_GANTT_MAX_ROWS, focusButtons: true, edgeMode: 'projectsGanttEdgeMode', edge: 'projectsGanttEdgeFocus' };
+const _PROJECTS_GANTT_UI = { preset: 'projectsGanttPreset', toggle: 'projectsGanttToggle', more: 'projectsGanttMore', wheel: 'projectsGanttWheel', down: 'projectsGanttDown', axisId: 'projectGanttAxis', chartId: 'projectGanttChart', rangeId: 'projectGanttRange', rangeTextKey: 'projects_gantt_range_text', emptyKey: 'projects_gantt_empty', cap: Infinity, focusButtons: true, edgeMode: 'projectsGanttEdgeMode', edge: 'projectsGanttEdgeFocus' };
 const _PROJECTS_FOCUS_UI = { preset: 'projectsFocusPreset', toggle: 'projectsFocusToggle', more: 'projectsFocusToggle', wheel: 'projectsFocusWheel', down: 'projectsFocusDown', axisId: 'projectFocusAxis', chartId: 'projectFocusChart', rangeId: 'projectFocusRange', rangeTextKey: 'projects_gantt_focus_range_text', emptyKey: 'automation_gantt_focus_empty', cap: Infinity, focusButtons: false, edgeMode: 'projectsGanttEdgeMode', edge: 'projectsGanttEdgeFocus' };
 
 // _projectGanttPalette reads the theme colours the Gantt draws with, falling
@@ -5217,6 +5223,10 @@ function _projectGanttInnerHTML(g, ui) {
       rows += `<div class="project-gantt-row" data-kind="loading"><div class="project-gantt-label" style="padding-left:${pad + 18}px;color:var(--text2);">${escHtml(t('projects_gantt_loading'))}</div><div class="project-gantt-track"></div></div>`;
       return;
     }
+    if (it.type === 'theme') {
+      rows += `<div class="project-gantt-row" data-kind="theme"><div class="project-gantt-label" style="padding-left:${pad}px;font-weight:600;">${escHtml(it.name)}</div><div class="project-gantt-track"></div></div>`;
+      return;
+    }
     if (it.type === 'more') {
       rows += `<div class="project-gantt-row" data-kind="more"><div class="project-gantt-label" style="padding-left:${pad + 18}px;"><button type="button" class="btn-secondary project-gantt-more"${it.busy ? ' disabled' : ''} onclick="${escHtml(`${ui.more}(${JSON.stringify(it.key)})`)}">${escHtml(t('projects_gantt_load_more'))}</button></div><div class="project-gantt-track"></div></div>`;
       return;
@@ -5263,8 +5273,8 @@ function _projectsGanttRepaint() {
 // an object with a rows array reads as no rows.
 function _projectsGanttBody(r) {
   const b = r && typeof r === 'object' && !Array.isArray(r) ? r : {};
-  if (Array.isArray(b.tasks) && !Array.isArray(b.rows)) return { rows: _projectsGanttTaskRows(b.tasks), next: b.next_cursor || '', edges: [] };
-  return { rows: (Array.isArray(b.rows) ? b.rows : []).filter(x => x && typeof x === 'object'), next: b.next_cursor || '', edges: _projectsGanttCleanEdges(b.edges) };
+  if (Array.isArray(b.tasks) && !Array.isArray(b.rows)) return { rows: _projectsGanttTaskRows(b.tasks), next: b.next_cursor || '', edges: [], themes: [] };
+  return { rows: (Array.isArray(b.rows) ? b.rows : []).filter(x => x && typeof x === 'object'), next: b.next_cursor || '', edges: _projectsGanttCleanEdges(b.edges), themes: Array.isArray(b.themes) ? b.themes : [] };
 }
 
 // _projectsGanttTaskRows maps one page of GET /api/autonomous/prds/{id}/tasks
@@ -5291,7 +5301,7 @@ function _projectsGanttUrl(name, key, row, cursor) {
   let q = '?limit=' + _PROJECTS_GANTT_PAGE;
   if (!key) q += '&level=arcs';
   else if (key === _PROJECTS_GANTT_NONE_KEY) q += '&level=automata&parent=none';
-  else if (row && row.kind === 'arc') q += '&level=automata&parent=' + encodeURIComponent(row.id);
+  else if (row && ['arc', 'release_plan', 'automation'].includes(row.kind)) q += '&level=automata&parent=' + encodeURIComponent(row.id);
   if (cursor) q += '&cursor=' + encodeURIComponent(cursor);
   return '/api/projects/' + encodeURIComponent(name) + '/timeline' + q;
 }
@@ -5333,15 +5343,17 @@ function _projectsGanttFetch(g, key, append) {
     }
     acc.rows = acc.rows.concat(b.rows);
     acc.edges = acc.edges.concat(b.edges);
+    acc.themes = b.themes;
     acc.next = b.next;
     if (plan && acc.rows.length) acc.next = ''; // the plan is one row: nothing more to find
     else if (plan && b.next && hops < _SCOPE_MAX_PAGES) return readPage(b.next, hops + 1, acc);
     return acc;
   });
-  return readPage(cursor, 0, { rows: append ? slot.rows : [], edges: append ? (slot.edges || []) : [], next: '' }).then(acc => {
+  return readPage(cursor, 0, { rows: append ? slot.rows : [], edges: append ? (slot.edges || []) : [], themes: [], next: '' }).then(acc => {
     if (!acc || !live()) return;
     slot.rows = acc.rows;
     slot.edges = acc.edges;
+    slot.themes = acc.themes;
     slot.next = acc.next;
     slot.loaded = true;
     if (!key) g.error = '';

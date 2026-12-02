@@ -1,0 +1,95 @@
+// Projects page — the timeline shows each release plan as one group that opens
+// on demand: its themes and items load when opened, the top level is never
+// refetched, the All view lists release plans, and no 40-row cut-off applies.
+// Source: the operator design (2026-11-27, B): "each release plan is a group you
+// open to see its themes and items, loaded when opened, no 40-row cut-off";
+// "it's all 1 view with different filters ... All includes release plan".
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const fs = require('fs');
+const { vm, buildSandbox, loadScript, makeStubElement, flushAsync } = require('./testutil_browser_stub');
+
+const APP = path.join(__dirname, 'app.js');
+const DAY = 86400000;
+const iso = ms => new Date(ms).toISOString();
+const NOW = Date.now();
+const ago = d => iso(NOW - d * DAY);
+
+function load(handler) {
+  const view = makeStubElement(() => {});
+  view.insertAdjacentHTML = () => {};
+  const sandbox = buildSandbox({ byId: { automataPanel: view, view } });
+  const calls = [];
+  sandbox.fetch = url => {
+    const u = String(url);
+    const ok = body => Promise.resolve({ ok: true, status: 200, statusText: '', json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) });
+    if (u.includes('/timeline')) { calls.push(u); return Promise.resolve(handler(u)).then(ok); }
+    if (u.includes('/history')) return ok({ items: [] });
+    if (u.includes('/rollup')) return ok({});
+    if (u.includes('/api/projects')) return ok([{ name: 'acme' }]);
+    return ok([]);
+  };
+  vm.createContext(sandbox);
+  loadScript(APP, sandbox);
+  sandbox._i18n.bundle = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
+  vm.runInContext("state.activeView = 'autonomous'; _automataState.tab = 'projects'; _projectsState.selected = 'acme'; _projectsState.list = [{ name: 'acme' }]", sandbox);
+  return { sb: sandbox, calls };
+}
+
+const planRow = (id, o = {}) => Object.assign({ kind: 'release_plan', id, title: 'Plan ' + id, state: 'planned', first: ago(20), last: ago(2), running: false, has_children: true, children_count: 3, status: 'running', release: '' }, o);
+const arcRow = (id) => ({ kind: 'arc', id, title: 'Arc ' + id, state: 'active', first: ago(30), last: ago(2), running: false, has_children: true, children_count: 1 });
+const heldRow = (id, theme, o = {}) => Object.assign({ kind: 'automation', id, title: 'Held ' + id, theme, state: 'completed', first: ago(10), last: ago(4), running: false, has_children: true, children_count: 1 }, o);
+const taskRow = (id, theme, o = {}) => Object.assign({ kind: 'task', id, title: 'Item ' + id, theme, state: 'completed', first: ago(9), last: ago(5), running: false, has_children: false, children_count: 0 }, o);
+
+const planHandler = u => {
+  if (u.includes('level=automata&parent=p1')) {
+    return { rows: [heldRow('h1', 't1'), taskRow('i2', 't2')], themes: [{ id: 't1', name: 'Design work', items: 1 }, { id: 't2', name: 'Build work', items: 1 }], next_cursor: '' };
+  }
+  if (u.includes('level=arcs')) return { rows: [planRow('p1'), arcRow('a1')] };
+  return { rows: [] };
+};
+
+test('a release plan row opens by level and its top level is not refetched', async () => {
+  const { sb, calls } = load(planHandler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  await sb.projectsGanttToggle('plan:p1');
+  await flushAsync();
+  const top = calls.filter(u => u.includes('level=arcs') || !u.includes('parent='));
+  assert.equal(top.length, 1, 'the arcs level is read once, on load');
+  assert.ok(calls.some(u => u.includes('level=automata&parent=p1')), 'opening the plan reads its items by parent');
+  assert.equal(calls.filter(u => u.includes('level=arcs')).length, 1);
+});
+
+test('opening a plan draws its themes as group headers and its items under them', async () => {
+  const { sb } = load(planHandler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  await sb.projectsGanttToggle('plan:p1');
+  await flushAsync();
+  const html = sb._projectGanttInnerHTML(sb._projectsGanttGet());
+  assert.ok(html.includes('Design work') && html.includes('Build work'), 'theme headers from the reply');
+  assert.ok(html.includes('Held h1') && html.includes('Item i2'), 'items under the plan');
+});
+
+test('the All view (no plan scope) lists release plans with the arcs', async () => {
+  const { sb } = load(planHandler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  const html = sb._projectGanttInnerHTML(sb._projectsGanttGet());
+  assert.ok(html.includes('data-kind="release_plan"'), 'a release plan row is drawn in All');
+  assert.ok(html.includes('data-kind="arc"'), 'arcs are still drawn in All');
+});
+
+test('the timeline draws every loaded row with no 40-row cut-off', async () => {
+  const rows = [];
+  for (let i = 0; i < 55; i++) rows.push(arcRow('r' + i));
+  const { sb } = load(() => ({ rows }));
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  const html = sb._projectGanttInnerHTML(sb._projectsGanttGet());
+  assert.equal((html.match(/data-kind="arc"/g) || []).length, 55);
+  assert.doesNotMatch(html, /Showing 40 of 55/);
+});
