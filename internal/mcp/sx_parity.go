@@ -596,7 +596,7 @@ func (s *Server) handleProjectHistory(_ context.Context, req mcpsdk.CallToolRequ
 func (s *Server) toolProjectTimeline() mcpsdk.Tool {
 	return mcpsdk.NewTool("project_timeline",
 		mcpsdk.WithDescription(
-			"Project timeline: start, end, status (completed, running, waiting, blocked, failed or cancelled) and release of each plan, Automaton and task, one level at a time (level arcs, the plans, by default). Task rows carry depends_on; Automaton levels and focus replies carry edges, the chain between Automata. Rows still running have no end. Fields are returned unchanged from the daemon. Paged with limit and the cursor from the previous page. Read-only."),
+			"Project timeline: start, end, status (completed, running, waiting, blocked, failed or cancelled) and release of each plan, Automaton and task, one level at a time (level arcs, the plans, by default). Task rows carry depends_on; Automaton levels and focus replies carry edges, the chain between Automata. A release plan opened with level automata and parent set to its id returns its items with theme on each row and the plan's themes. Rows still running have no end. Fields are returned unchanged from the daemon. Paged with limit and the cursor from the previous page. Read-only."),
 		mcpsdk.WithString("name", mcpsdk.Required(), mcpsdk.Description("The project alias.")),
 		mcpsdk.WithString("level", mcpsdk.Description("Which rows to return: arcs (the plans, default), automata or tasks.")),
 		mcpsdk.WithString("parent", mcpsdk.Description("With level automata: the plan id whose Automata to list, or none for Automata no plan holds.")),

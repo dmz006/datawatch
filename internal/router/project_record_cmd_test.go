@@ -405,3 +405,49 @@ func TestProjectSetBodyOwnFieldKeepsRecord(t *testing.T) {
 		t.Errorf("policy not echoed: %v", got["policy"])
 	}
 }
+
+// releasePlanItemsBody is GET /api/projects/acme/timeline?level=automata&parent=p1
+// for a release plan: its items grouped by theme.
+const releasePlanItemsBody = `{
+  "project": "acme", "level": "automata", "parent": "p1", "total": 2,
+  "themes": [{"id": "t1", "name": "Core", "items": 2}],
+  "rows": [
+    {"kind": "automaton", "id": "a1", "title": "Alpha", "theme": "t1", "first": "2026-11-01T10:00:00Z", "last": "2026-11-02T10:00:00Z", "status": "completed"},
+    {"kind": "automaton", "id": "a2", "title": "Beta", "theme": "t1", "first": null, "last": null, "status": "waiting"}
+  ]
+}`
+
+// job left-LIM-c-surfaces: "sees each release plan as a group, opens one by level and sees its themes and items".
+func TestFormatProjectTimelineReleasePlanThemes(t *testing.T) {
+	out := formatProjectTimeline("acme", releasePlanItemsBody, url.Values{"level": {"automata"}, "parent": {"p1"}})
+	theme := strings.Index(out, "  theme Core")
+	alpha := strings.Index(out, "automaton Alpha: 2026-11-01T10:00:00Z to 2026-11-02T10:00:00Z [completed]")
+	beta := strings.Index(out, "automaton Beta: - to - [waiting]")
+	if theme < 0 || alpha < theme || beta < alpha {
+		t.Errorf("want the theme line, then its items in order, got:\n%s", out)
+	}
+}
+
+// job left-LIM-c-surfaces: the chat verb opens a release plan by level and shows its themes and items.
+func TestProjectTimelineChatReleasePlanByLevel(t *testing.T) {
+	var gotQuery string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/projects/acme/timeline", func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(releasePlanItemsBody))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	router := loopbackRouter(t, srv)
+
+	out := strings.Join(router.HandleTestMessage("project timeline acme level=automata parent=p1"), "\n")
+	if gotQuery != "level=automata&parent=p1" {
+		t.Errorf("query = %q", gotQuery)
+	}
+	for _, want := range []string{"  theme Core", "automaton Alpha", "automaton Beta"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in reply:\n%s", want, out)
+		}
+	}
+}
