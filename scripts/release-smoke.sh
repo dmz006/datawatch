@@ -1259,7 +1259,10 @@ H "7j. F10 agent lifecycle (mint→spawn→audit→terminate)"
 # terminate, or (b) records a mint-fail in the audit log so no
 # unrevoked token leaks to the worker. Smoke verifies the audit
 # record exists.
-AGENT_OK=$(curl "${curl_args[@]}" "$BASE/api/agents" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print("yes" if isinstance(d,dict) and "agents" in d else "no")' 2>/dev/null || echo "no")
+AGENT_OK=no
+if [[ "${SECTION_SKIP:-0}" != "1" ]]; then
+  AGENT_OK=$(curl "${curl_args[@]}" "$BASE/api/agents" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print("yes" if isinstance(d,dict) and "agents" in d else "no")' 2>/dev/null || echo "no")
+fi
 if [[ "$AGENT_OK" != "yes" ]]; then
   skip "agent manager unavailable; skipping F10 lifecycle"
 elif [[ -z "$SMOKE_PROF" || -z "$SMOKE_CLUSTER" ]]; then
