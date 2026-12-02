@@ -1,12 +1,6 @@
 #!/bin/bash
-# Test: section 7j (F10 agent lifecycle) of scripts/release-smoke.sh starts its
-# probe agent only when SMOKE_ONLY selects 7j (docs/testing.md, SMOKE_ONLY
-# paragraph: a skipped section does nothing).
-#
-# The 7j body and the H/ok/ko/skip helpers are extracted from the real script
-# and evaluated with a stand-in curl (the daemon: a POST /api/agents runs a
-# probe container through the stand-in docker) and a stand-in docker that
-# records every call. No daemon, container runtime or network is used.
+# Section 7j starts its probe agent only when SMOKE_ONLY selects it (docs/testing.md:
+# a skipped section does nothing). Stand-in curl and docker; no daemon or container.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
