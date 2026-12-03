@@ -13518,6 +13518,14 @@ paths:
         Needs the autonomous write capability when called by a federated
         peer.
 
+        The question quality check runs on the validated record before anything
+        is stored, under `autonomous.questions.quality_mode`. It flags options
+        without trade-offs, question text shorter than `quality_min_text_chars`,
+        and text that matches `quality_tracker_id_pattern`. In `warn` mode (the
+        default) the question is stored and the 201 body carries the findings in
+        `warnings`; in `refuse` mode nothing is stored and the answer is 422 with
+        the findings in `findings`, so the asker can fix the question and send it again.
+
         A question raised here is stored with `source` `rest` and is never
         `blocking`. A worker session can also raise a question without this
         route: a `DATAWATCH_QUESTION:` line in its output, acted on only while
@@ -13535,11 +13543,32 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/QuestionRaise"}
       responses:
-        "201": {description: "The stored question record"}
+        "201":
+          description: The stored question record under `question`; `warnings` is present only in warn mode when the quality check found something
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  question: {type: object}
+                  warnings:
+                    type: array
+                    items: {type: object, properties: {code: {type: string, enum: [no_tradeoffs, text_too_short, tracker_id]}, message: {type: string}}}
         "400": {description: "Malformed body, or a validation rule failed (every offending field named); nothing is stored", content: {"text/plain": {schema: {type: string}}}}
         "403": {description: "Federated peer lacks the autonomous write capability", content: {"text/plain": {schema: {type: string}}}}
         "405": {description: "Method not allowed", content: {"text/plain": {schema: {type: string}}}}
         "413": {description: "Body over the 64 KiB cap", content: {"text/plain": {schema: {type: string}}}}
+        "422":
+          description: Refused by the quality check in refuse mode; nothing was stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: {type: string}
+                  findings:
+                    type: array
+                    items: {type: object, properties: {code: {type: string, enum: [no_tradeoffs, text_too_short, tracker_id]}, message: {type: string}}}
         "500": {description: "The store could not append or replay the question", content: {"text/plain": {schema: {type: string}}}}
         "503": {description: "The autonomous.questions.enabled switch is off (named in the message), or the question store is not wired", content: {"text/plain": {schema: {type: string}}}}
     get:
@@ -13550,8 +13579,9 @@ paths:
         `text` is a case-insensitive substring over the question text, the
         option labels and tradeoffs, and the answer quotes; `asker` is an
         exact match on `asked_by`. `limit` is a positive integer, default 100,
-        capped at 1000. Needs the autonomous read capability when called by a
-        federated peer.
+        capped at 1000. Every row also carries a computed `context_ref` (see the
+        QuestionContextRef schema); it is built for this read and is not stored.
+        Needs the autonomous read capability when called by a federated peer.
       operationId: questionList
       tags: [Questions]
       parameters:
@@ -13561,7 +13591,21 @@ paths:
         - {name: text, in: query, required: false, schema: {type: string}, description: "Case-insensitive substring over question text, option labels and tradeoffs, and answer quotes"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, default: 100, maximum: 1000}}
       responses:
-        "200": {description: "count and questions, newest first"}
+        "200":
+          description: count and questions, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: {type: integer}
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      description: The stored question fields, plus the computed context_ref.
+                      properties:
+                        context_ref: {$ref: "#/components/schemas/QuestionContextRef"}
         "400": {description: "An unknown state or context (named in the error), or a limit that is not a positive integer (\"limit must be a positive integer\")", content: {"text/plain": {schema: {type: string}}}}
         "403": {description: "Federated peer lacks the autonomous read capability", content: {"text/plain": {schema: {type: string}}}}
         "405": {description: "Method not allowed", content: {"text/plain": {schema: {type: string}}}}
@@ -13581,13 +13625,25 @@ paths:
         option, the verbatim quote exactly as stored, actor, surface,
         created_at). An asker that cannot subscribe polls this one read
         for the whole return path. The full answer log, with text, is the
-        answers read.
+        answers read. The question also carries a computed `context_ref`, built for
+        this read and not stored (see the QuestionContextRef schema).
       operationId: questionGet
       tags: [Questions]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "question (state, priority, return_path included on the record), answer_count, current_answer_id, and the standing answer's summary, or null while it has no answer"}
+        "200":
+          description: question (state, priority, return_path included on the record, with context_ref), answer_count, current_answer_id, and the standing answer's summary, or null while it has no answer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  question:
+                    type: object
+                    properties:
+                      context_ref: {$ref: "#/components/schemas/QuestionContextRef"}
+        "403": {description: "Federated peer lacks the autonomous read capability", content: {"text/plain": {schema: {type: string}}}}
         "404": {description: Unknown question id, content: {"text/plain": {schema: {type: string}}}}
         "405": {description: Method not allowed, content: {"text/plain": {schema: {type: string}}}}
         "503": {description: "The autonomous.questions.enabled switch is off, or the question store is not wired", content: {"text/plain": {schema: {type: string}}}}

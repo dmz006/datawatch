@@ -13155,7 +13155,17 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/QuestionRaise"}
       responses:
-        "201": {description: "The stored question record"}
+        "201":
+          description: The stored question record under `question`; `warnings` is present only in warn mode when the quality check found something
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  question: {type: object}
+                  warnings:
+                    type: array
+                    items: {type: object, properties: {code: {type: string, enum: [no_tradeoffs, text_too_short, tracker_id]}, message: {type: string}}}
         "400": {description: "Malformed body, or a validation rule failed (every offending field named); nothing is stored", content: {"text/plain": {schema: {type: string}}}}
         "403": {description: "Federated peer lacks the autonomous write capability", content: {"text/plain": {schema: {type: string}}}}
         "405": {description: "Method not allowed", content: {"text/plain": {schema: {type: string}}}}
