@@ -125,6 +125,7 @@ ot_branches_started() { sc_ctrl_at_least worker.starts 3 || ot_automation_is "$1
 ot_schedule_json() { rm_api GET /api/schedules | jq -c --arg id "$1" '[.[] | select(.id == $id)][0] // {}'; }
 ot_schedule_field() { ot_schedule_json "$1" | jq -r ".$2 // empty"; }
 ot_fire_count() { ot_schedule_json "$1" | jq -r '.fire_count // 0'; }
+ot_started_ok() { [[ "$1" == started && -n "$2" && "$3" == complete ]]; }
 
 # ot_ws_count FILE EVENT — how many events of that kind a client has logged.
 ot_ws_count() {
@@ -492,7 +493,7 @@ state_automation_branches() {
 }
 
 state_scheduled_due() {
-  local name=scheduled-due id due body state_before fires_before fires_after fires_final state_final last_result ran
+  local name=scheduled-due id due body state_before fires_before fires_after fires_final state_final last_result ran started_id started_state
   SC_PRD=""
   rm_state_begin "$name" "a scheduled spawn comes due while the daemon is down and must fire once after boot"
   ot_boot "$name"
@@ -530,6 +531,10 @@ state_scheduled_due() {
   state_final="$(ot_schedule_field "$id" state)"
   last_result="$(ot_schedule_field "$id" last_fire_result)"
   ran="$(rm_count_lines "$RM_CTRL/worker.starts")"
+  t=0
+  until [[ "$(ot_schedule_field "$id" started_session_state)" =~ ^(complete|failed)$ ]] || ((t >= 60)); do sleep 1; t=$((t + 1)); done
+  started_id="$(ot_schedule_field "$id" started_session_id)"
+  started_state="$(ot_schedule_field "$id" started_session_state)"
 
   sc_common_criteria "$SC_BEFORE" "$SC_AFTER_RESTART" "$SC_FINAL"
   rm_check "pending_before_restart" "$([[ "$state_before" == pending && "$fires_before" == 0 ]] && echo 0 || echo 1)" "schedule state $state_before, fires $fires_before before the restart"
@@ -537,7 +542,7 @@ state_scheduled_due() {
   rm_check "fired_after_boot" "$([[ "$fires_final" -ge 1 ]] && echo 0 || echo 1)" "fire count $fires_final; last result: ${last_result:-none}"
   rm_check "fires_exactly_once" "$([[ "$fires_final" == 1 ]] && echo 0 || echo 1)" "fire count after a 25s grace: $fires_final"
   rm_check "spawned_task_ran_once" "$([[ "$ran" == 1 ]] && echo 0 || echo 1)" "worker starts: $ran"
-  rm_check "schedule_done" "$([[ "$state_final" == done ]] && echo 0 || echo 1)" "schedule state: $state_final"
+  rm_check "schedule_started_complete" "$(ot_started_ok "$state_final" "$started_id" "$started_state" && echo 0 || echo 1)" "schedule state: $state_final; session ${started_id:-none}: ${started_state:-none}"
   rm_state_end "$SC_BEFORE" "$SC_FINAL" "schedule $id came due during a 30s outage"
 }
 
