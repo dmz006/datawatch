@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,19 +19,34 @@ import (
 // is added to its environment (the real environment minus any session id).
 func startScopeFixture(t *testing.T, dir, script string, extraEnv ...string) int {
 	t.Helper()
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 60\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	cmd := exec.Command("/bin/sh", script)
 	cmd.Dir = dir
 	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH")}, extraEnv...)
+	return startSleepScript(t, cmd, script)
+}
+
+// startSleepScript returns only once the script itself reports in: just after
+// Start, /proc can still show the new process without its argv or environment.
+func startSleepScript(t *testing.T, cmd *exec.Cmd, script string) int {
+	t.Helper()
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho up\nsleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	pid := cmd.Process.Pid
-	go func() { _ = cmd.Wait() }()
 	t.Cleanup(func() { _ = syscall.Kill(-pid, syscall.SIGKILL) })
+	line, err := bufio.NewReader(out).ReadString('\n')
+	go func() { _ = cmd.Wait() }()
+	if line != "up\n" {
+		t.Fatalf("fixture script did not start: %q %v", line, err)
+	}
 	return pid
 }
 
