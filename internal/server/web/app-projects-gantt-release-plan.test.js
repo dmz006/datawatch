@@ -1,9 +1,5 @@
-// Projects page — the timeline shows each release plan as one group that opens
-// on demand: its themes and items load when opened, the top level is never
-// refetched, the All view lists release plans, and no 40-row cut-off applies.
-// Source: the operator design (2026-11-27, B): "each release plan is a group you
-// open to see its themes and items, loaded when opened, no 40-row cut-off";
-// "it's all 1 view with different filters ... All includes release plan".
+// Release plan groups on the Projects timeline: open on demand, All lists them,
+// no 40-row cut-off. Source: operator design 2026-11-27 B (one view, filters).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -92,4 +88,41 @@ test('the timeline draws every loaded row with no 40-row cut-off', async () => {
   const html = sb._projectGanttInnerHTML(sb._projectsGanttGet());
   assert.equal((html.match(/data-kind="arc"/g) || []).length, 55);
   assert.doesNotMatch(html, /Showing 40 of 55/);
+});
+
+test('an unplaced item gets its own header after the last theme, not the theme above it', async () => {
+  const handler = u => {
+    if (u.includes('level=automata&parent=p1')) {
+      return { rows: [heldRow('h1', 't1'), taskRow('i2', '')], themes: [{ id: 't1', name: 'Design work', items: 1 }], next_cursor: '' };
+    }
+    return planHandler(u);
+  };
+  const { sb } = load(handler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  await sb.projectsGanttToggle('plan:p1');
+  await flushAsync();
+  const html = sb._projectGanttInnerHTML(sb._projectsGanttGet());
+  const design = html.indexOf('Design work');
+  const held = html.indexOf('Held h1');
+  const unplaced = html.indexOf('Not in a theme');
+  const item = html.indexOf('Item i2');
+  assert.ok(design >= 0 && held > design && unplaced > held && item > unplaced, 'unplaced item follows its own header');
+});
+
+test('a plan with no themes shows no unplaced header', async () => {
+  const handler = u => {
+    if (u.includes('level=automata&parent=p1')) {
+      return { rows: [taskRow('i2', '')], themes: [], next_cursor: '' };
+    }
+    return planHandler(u);
+  };
+  const { sb } = load(handler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  await sb.projectsGanttToggle('plan:p1');
+  await flushAsync();
+  const html = sb._projectGanttInnerHTML(sb._projectsGanttGet());
+  assert.ok(html.includes('Item i2'));
+  assert.doesNotMatch(html, /Not in a theme/);
 });

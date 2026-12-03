@@ -5118,11 +5118,17 @@ function _projectsGanttFlatten(g) {
   const expanded = g.expanded || {};
   const walk = (rows, depth, parentKey, next, themes) => {
     let theme = '';
+    let unplaced = false;
     (rows || []).forEach(row => {
       if (row.theme && row.theme !== theme) {
         theme = row.theme;
+        unplaced = false;
         const named = (themes || []).find(x => x.id === theme);
         out.push({ type: 'theme', depth, name: named ? named.name : theme });
+      } else if (!row.theme && themes && themes.length && !unplaced) {
+        theme = '';
+        unplaced = true;
+        out.push({ type: 'theme', depth, name: t('projects_gantt_unplaced') });
       }
       const key = _projectsGanttKey(row);
       const expandable = row.kind !== 'task' && !!row.has_children;

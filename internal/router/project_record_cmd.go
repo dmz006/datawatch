@@ -193,15 +193,19 @@ func formatProjectTimeline(name, rawBody string, q url.Values) string {
 	for _, th := range v.Themes {
 		themeNames[th.ID] = th.Name
 	}
-	theme, indent := "", "  "
+	theme, indent, unplaced := "", "  ", false
 	for _, row := range v.Rows {
-		if row.Theme != "" && row.Theme != theme {
-			theme, indent = row.Theme, "    "
+		switch {
+		case row.Theme != "" && row.Theme != theme:
+			theme, unplaced, indent = row.Theme, false, "    "
 			name := themeNames[theme]
 			if name == "" {
 				name = theme
 			}
 			lines = append(lines, "  theme "+name)
+		case row.Theme == "" && len(v.Themes) > 0 && !unplaced:
+			theme, unplaced, indent = "", true, "    "
+			lines = append(lines, "  not in a theme")
 		}
 		title := row.Title
 		if title == "" {

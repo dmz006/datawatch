@@ -1138,6 +1138,7 @@
   "projects_gantt_planned": "Planifié",
   "projects_gantt_no_arc": "Automates sans plan",
   "projects_gantt_no_plan": "Automates sans plan",
+  "projects_gantt_unplaced": "Hors thème",
   "projects_gantt_expand": "Développer %1$s",
   "projects_gantt_collapse": "Réduire %1$s",
   "projects_gantt_load_more": "Charger plus",

@@ -417,7 +417,7 @@ const releasePlanItemsBody = `{
   ]
 }`
 
-// job left-LIM-c-surfaces: "sees each release plan as a group, opens one by level and sees its themes and items".
+// Source: design 2026-11-27 B: a release plan opens by level and its items sit under their themes.
 func TestFormatProjectTimelineReleasePlanThemes(t *testing.T) {
 	out := formatProjectTimeline("acme", releasePlanItemsBody, url.Values{"level": {"automata"}, "parent": {"p1"}})
 	theme := strings.Index(out, "  theme Core")
@@ -428,7 +428,7 @@ func TestFormatProjectTimelineReleasePlanThemes(t *testing.T) {
 	}
 }
 
-// job left-LIM-c-surfaces: the chat verb opens a release plan by level and shows its themes and items.
+// Source: design 2026-11-27 B, chat verb: the release plan opens by level.
 func TestProjectTimelineChatReleasePlanByLevel(t *testing.T) {
 	var gotQuery string
 	mux := http.NewServeMux()
@@ -449,5 +449,31 @@ func TestProjectTimelineChatReleasePlanByLevel(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in reply:\n%s", want, out)
 		}
+	}
+}
+
+const unplacedAfterThemeBody = `{"level":"automata","total":2,"rows":[
+ {"kind":"automaton","id":"a1","title":"Alpha","theme":"t1","first":null,"last":null,"status":"waiting"},
+ {"kind":"automaton","id":"a2","title":"Floating","theme":"","first":null,"last":null,"status":"waiting"}],
+"themes":[{"id":"t1","name":"Core"}]}`
+
+// Source: design 2026-11-27 B: an item in no theme is unplaced and must not sit under the last theme.
+func TestFormatProjectTimelineUnplacedItemsGroupApart(t *testing.T) {
+	out := formatProjectTimeline("acme", unplacedAfterThemeBody, url.Values{"level": {"automata"}, "parent": {"p1"}})
+	theme := strings.Index(out, "  theme Core")
+	alpha := strings.Index(out, "automaton Alpha")
+	unplaced := strings.Index(out, "  not in a theme")
+	floating := strings.Index(out, "automaton Floating")
+	if theme < 0 || alpha < theme || unplaced < alpha || floating < unplaced {
+		t.Errorf("want the theme, its item, the unplaced header, then the unplaced item, got:\n%s", out)
+	}
+}
+
+// Source: design "An ordinary plan has no themes" (planrecords ThemesOf): no unplaced header on such a plan.
+func TestFormatProjectTimelineOrdinaryPlanHasNoUnplacedHeader(t *testing.T) {
+	body := `{"level":"automata","total":1,"rows":[{"kind":"automaton","id":"a1","title":"Alpha","theme":"","first":null,"last":null,"status":"waiting"}],"themes":[]}`
+	out := formatProjectTimeline("acme", body, url.Values{"level": {"automata"}, "parent": {"p1"}})
+	if strings.Contains(out, "not in a theme") {
+		t.Errorf("an ordinary plan must not show the unplaced header:\n%s", out)
 	}
 }
