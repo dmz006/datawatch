@@ -9,9 +9,8 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// Source of every test here: question q-18edb8a89f6b5c5301f2, answer A: "A mark only datawatch can set
-// on its own added tasks; the check skips the missing-script and unresolved-file findings for marked
-// tasks only; editing a marked task removes the mark".
+// Source: answer A on question q-18edb8a89f6b5c5301f2: only datawatch sets the mark, edits clear it.
+// Only the two skipped findings are exempt, so the mark cannot hide anything else.
 
 const markCleanPlan = `{"title":"t","stories":[{"title":"one story","tasks":[{"title":"Add one small file","spec":"Add one small file. Write the verification script to .datawatch/verify/add-file.sh","files":["scratch.txt"],"files_generated":["scratch.txt",".datawatch/verify/add-file.sh"],"verification_script":".datawatch/verify/add-file.sh"}]}]}`
 
