@@ -391,6 +391,15 @@ func TestApproveObeysAutomationGates(t *testing.T) {
 		r := newApproveRig(t)
 		p := runEndedPRD(t, r.m)
 		a, _ := memberRig(t, r, p, AutomationActive, true)
+		completed := make(chan struct{}, 1)
+		r.m.SetAuditFn(func(action string, details map[string]any) {
+			if got, _ := r.m.automations.Get(a.ID); action == "automation_advance" && details["from"] == "m1" && got.Status == AutomationCompleted {
+				select {
+				case completed <- struct{}{}:
+				default:
+				}
+			}
+		})
 		r.approve(t, p.ID)
 		if r.spawned.Load() != 1 {
 			t.Fatalf("spawned %d sessions, want 1", r.spawned.Load())
@@ -399,6 +408,12 @@ func TestApproveObeysAutomationGates(t *testing.T) {
 			got, _ := r.m.automations.Get(a.ID)
 			return got.Status == AutomationCompleted
 		})
+		// The membership release runs after the status is saved, and this audit is emitted after it.
+		select {
+		case <-completed:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the completion was not audited")
+		}
 		got, _ := r.m.automations.Get(a.ID)
 		for _, d := range got.Decisions {
 			if d.Kind == "blocked" {
