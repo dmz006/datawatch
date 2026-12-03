@@ -1135,10 +1135,10 @@ which is typed without Enter.
   never shows an empty prompt. When no ready prompt appears, task delivery reads
   the screen and asks the liveness check (process alive, output or channel
   activity within the liveness window). An active session whose screen shows
-  work, with its input row on screen, is left running with nothing typed, and
-  the daemon logs it. A choice dialog, text already in the input box, a
-  rate-limit screen, a worker with no input row, a dead process or a session
-  silent past the window is still ended. The one exception is text in the box
+  work, with its input row on screen, is left running with nothing typed, even
+  when text is already in its input box, and the daemon logs it. A choice
+  dialog, a rate-limit screen, a worker with no input row, a dead process or a
+  session silent past the window is still ended. The one exception is text in the box
   that is not the task's, found at the end of the window while a schedule store
   is running: the task is held until the box is free and the session is left
   running.
