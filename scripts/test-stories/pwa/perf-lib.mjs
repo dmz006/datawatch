@@ -164,8 +164,8 @@ export async function setProfile(cdp, profileName) {
 function installPerfHelpers() {
   if (window.__dwPerf) return;
   window.__dwPerf = {
-    classify() {
-      const el = document.getElementById('view');
+    classify(scope) {
+      const el = scope ? document.querySelector(scope) : document.getElementById('view');
       if (!el) return 'blank';
       if (el.querySelector('.list-state-failed')) return 'failed';
       const hasBody = !!el.querySelector('.list-state-body');
@@ -237,10 +237,10 @@ export async function openTab(page, tab, { clear = false } = {}) {
 //   blankAfterIndicator  number of samples that were blank AFTER the indicator
 //   states       ordered list of distinct states seen
 // `watchMs` keeps sampling after first content so a late blank is caught.
-export async function measureTab(page, view, { timeout = 60000, watchMs = 500, subtab = null, inner = null } = {}) {
+export async function measureTab(page, view, { timeout = 60000, watchMs = 500, subtab = null, inner = null, scope = null } = {}) {
   await ensurePerfHelpers(page);
-  return page.evaluate(({ view, subtab, inner, timeout, watchMs }) => new Promise((resolve) => {
-    const classify = () => window.__dwPerf.classify();
+  return page.evaluate(({ view, subtab, inner, timeout, watchMs, scope }) => new Promise((resolve) => {
+    const classify = () => window.__dwPerf.classify(scope);
     const el = document.getElementById('view');
     const res = { indicatorMs: null, firstContentMs: null, blankAfterIndicator: 0, states: [], timedOut: false };
     el.innerHTML = '';
@@ -275,7 +275,7 @@ export async function measureTab(page, view, { timeout = 60000, watchMs = 500, s
     iv = setInterval(sample, 20);
     window.__dwPerf.openTab(view, subtab, inner);
     sample();
-  }), { view, subtab, inner, timeout, watchMs });
+  }), { view, subtab, inner, timeout, watchMs, scope });
 }
 
 // Poll the tab container for `ms` and return every sample's state. Used by the
