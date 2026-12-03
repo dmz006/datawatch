@@ -24,7 +24,7 @@ await runPerfStory(async (page) => {
     await delayEndpoint(p, '/api/capacity', 600);
 
     const states = [];
-    const r = await measureTab(p, 'autonomous', { subtab: 'automation', scope: '#automationPanel', timeout: 30000, watchMs: 800 });
+    const r = await measureTab(p, 'autonomous', { subtab: 'automation', inner: 'automations', scope: '#automationPanel', timeout: 30000, watchMs: 800 });
     states.push(...r.states);
     assertMeasure('automation-empty', r);
     check(r.firstState === 'empty', `first settled state was "${r.firstState}", expected the empty state (${r.states.join(' > ')})`);
