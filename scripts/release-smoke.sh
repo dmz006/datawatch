@@ -4674,8 +4674,21 @@ print(json.dumps({
         UC_IDS+=("$UC_PID")
         UC_DEC=$(curl "${curl_args[@]}" --max-time 300 -X POST -H "Content-Type: application/json" -d '{}' \
           "$BASE/api/autonomous/prds/$UC_PID/decompose" -w "\n__HTTP_%{http_code}__" 2>/dev/null || true)
-        if ! echo "$UC_DEC" | grep -q "__HTTP_200__"; then
-          UC_PLAN_FAIL="decompose of $UC_PID failed"
+        UC_DEC_OK=0
+        if echo "$UC_DEC" | grep -q "__HTTP_200__"; then
+          UC_DEC_OK=1
+        elif echo "$UC_DEC" | grep -q "__HTTP_202__"; then
+          # BL328: decompose answers 202 and runs async; approve only once its status is complete.
+          UC_ST=""
+          for _ in $(seq 1 150); do
+            UC_ST=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$UC_PID/decompose/status" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+            [[ "$UC_ST" == complete || "$UC_ST" == error ]] && break
+            sleep 2
+          done
+          [[ "$UC_ST" == complete ]] && UC_DEC_OK=1
+        fi
+        if [[ "$UC_DEC_OK" != 1 ]]; then
+          UC_PLAN_FAIL="decompose of $UC_PID failed (${UC_ST:-$UC_DEC})"
           continue
         fi
         curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
