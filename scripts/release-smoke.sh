@@ -802,6 +802,21 @@ else
     add_cleanup prd "$PD"
     DR=$(curl "${curl_args[@]}" --max-time 300 -X POST "$BASE/api/autonomous/prds/$PD/decompose" -w "\n__HTTP_CODE_%{http_code}__")
     HTTPC=$(echo "$DR" | grep -oE "__HTTP_CODE_[0-9]+__" | grep -oE "[0-9]+")
+    if [[ "$HTTPC" == "202" ]]; then
+      # BL328: decompose answers 202 and runs async; read its outcome from the status poll.
+      DST=""
+      for _ in $(seq 1 150); do
+        DR=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$PD/decompose/status" 2>/dev/null || true)
+        DST=$(echo "$DR" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+        [[ "$DST" == complete || "$DST" == error ]] && break
+        sleep 2
+      done
+      if [[ "$DST" == complete ]]; then
+        HTTPC=200
+      elif [[ "$DST" == error ]]; then
+        DR=$(echo "$DR" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("error",""))' 2>/dev/null || true)
+      fi
+    fi
     if [[ "$HTTPC" == "200" ]]; then
       STORIES=$(echo "$DR" | sed 's/__HTTP_CODE.*//' | python3 -c 'import json,sys;d=json.load(sys.stdin);print(len(d.get("stories",[])))' 2>/dev/null || echo 0)
       ok "decompose returned 200, $STORIES stories"
@@ -857,6 +872,18 @@ for name in order:
   else
     add_cleanup prd "$PR"
     DR=$(curl "${curl_args[@]}" --max-time 300 -X POST "$BASE/api/autonomous/prds/$PR/decompose" -w "\n__HTTP_%{http_code}__")
+    if echo "$DR" | grep -q "__HTTP_202__"; then
+      # BL328: decompose answers 202 and runs async; approve only once its status is complete.
+      DST=""
+      for _ in $(seq 1 150); do
+        DST=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$PR/decompose/status" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+        [[ "$DST" == complete || "$DST" == error ]] && break
+        sleep 2
+      done
+      if [[ "$DST" == complete ]]; then
+        DR="__HTTP_200__"
+      fi
+    fi
     if echo "$DR" | grep -q "__HTTP_200__"; then
       ok "run-lifecycle: decompose OK"
       AP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
@@ -1381,6 +1408,15 @@ else
   if [[ -n "$PR3_ID" ]]; then
     add_cleanup prd "$PR3_ID"
     DEC=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d '{}' "$BASE/api/autonomous/prds/$PR3_ID/decompose")
+    if echo "$DEC" | grep -q '"stream_url"'; then
+      # BL328: decompose answers 202 and runs async; the stories come with its complete status.
+      for _ in $(seq 1 150); do
+        DEC=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$PR3_ID/decompose/status" 2>/dev/null || true)
+        DST=$(echo "$DEC" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+        [[ "$DST" == complete || "$DST" == error ]] && break
+        sleep 2
+      done
+    fi
     if echo "$DEC" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert isinstance(d.get("stories"),list) and len(d["stories"])>=1' 2>/dev/null; then
       ok "Phase 3: PRD $PR3_ID decomposed (≥1 story)"
       curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
