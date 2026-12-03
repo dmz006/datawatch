@@ -4767,6 +4767,10 @@ func (m *Manager) subprocessFinish(sess *Session, runErr error) {
 		snap.State = StateComplete
 	}
 	snap.UpdatedAt = time.Now()
+	// Counted from before the record reads finished, so WaitBackground covers the writes that
+	// follow. Never count the task's run: a stop must not wait for it.
+	m.bg.Add(1)
+	defer m.bg.Done()
 	_ = m.store.Save(&snap)
 	m.releaseCommitGuard(snap.FullID, snap.ProjectDir)
 	if m.onStateChange != nil {

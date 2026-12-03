@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The session manager's wait for its background writes now includes the close-out of a finished `subprocess` session. Before, it could return while the session's end was still being written, so removing the data folder right after could fail with `directory not empty`. A running subprocess is not waited for, and daemon stop and restart behave as before.
 
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 
