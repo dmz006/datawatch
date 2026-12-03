@@ -29,12 +29,23 @@ func envMap(env []string) map[string]string {
 	return m
 }
 
+// clearDatawatchEnv empties the caller's DATAWATCH_* variables for the test; the
+// child inherits the daemon's environment, so a leftover value would shadow the session's.
+func clearDatawatchEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"DATAWATCH_SESSION_ID", "DATAWATCH_BASE_URL", "DATAWATCH_RESULT_TOKEN"} {
+		t.Setenv(k, "")
+		_ = os.Unsetenv(k)
+	}
+}
+
 // TestSubprocessResultEnvHasIdentityBaseURLAndToken (GH#204 Phase 1) —
 // a subprocess session's child environment must carry the session's
 // identity, the daemon base URL, and a freshly minted scoped credential
 // that resolves back to exactly this session with exactly
 // sessions:result_write — nothing wider.
 func TestSubprocessResultEnvHasIdentityBaseURLAndToken(t *testing.T) {
+	clearDatawatchEnv(t)
 	mgr, err := NewManager("testhost", t.TempDir(), "/bin/echo", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +93,7 @@ func TestSubprocessResultEnvHasIdentityBaseURLAndToken(t *testing.T) {
 // child gets identity and base URL but NO token variable at all — an unset
 // minter can't mint, so there is no silent fallback to an admin token.
 func TestSubprocessResultEnvOmitsTokenWithoutStore(t *testing.T) {
+	clearDatawatchEnv(t)
 	mgr, err := NewManager("testhost", t.TempDir(), "/bin/echo", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +121,7 @@ func TestSubprocessResultEnvOmitsTokenWithoutStore(t *testing.T) {
 // environment carries all three variables, and the token the child can see
 // is the one the daemon minted for exactly that session.
 func TestSubprocessResultChildActuallyReceivesToken(t *testing.T) {
+	clearDatawatchEnv(t)
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skipf("bash not available: %v", err)
 	}
