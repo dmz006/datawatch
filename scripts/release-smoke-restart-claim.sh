@@ -8,7 +8,8 @@ BIN="${DATAWATCH_BIN:-./datawatch}"
 [[ -x "$BIN" ]] || { echo "SKIP: no datawatch binary at $BIN"; exit 2; }
 BIN="$(cd "$(dirname "$BIN")" && pwd)/$(basename "$BIN")"
 CHANNEL="${DATAWATCH_CHANNEL_BIN:-$(dirname "$BIN")/datawatch-channel}"
-[[ -x "$CHANNEL" ]] || { echo "SKIP: no datawatch-channel binary at $CHANNEL"; exit 2; }
+[[ -x "$CHANNEL" ]] || CHANNEL="$(command -v datawatch-channel || true)"
+[[ -x "$CHANNEL" ]] || { echo "SKIP: no datawatch-channel binary beside the daemon or on PATH"; exit 2; }
 for t in python3 tmux git curl jq; do
   command -v "$t" >/dev/null 2>&1 || { echo "SKIP: $t not found"; exit 2; }
 done
