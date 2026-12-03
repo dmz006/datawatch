@@ -22,6 +22,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - The independent reviewer for "done when" lists is now connected: with `acceptance.reviewer_model` set to a Claude Sonnet or Haiku name, each review is a fresh one-shot Claude Code session in a folder of its own, no run starts while a usage back-off, the burn guard or a spent budget holds Claude, and a run whose transcript does not name the model asked for is not used. Proved with real Claude Code and a scripted stand-in model, not yet with a real model.
+### Docs
+- The federated observer how-to names the real peer commands: no mint or push-to-primary control in the PWA steps, `observer.federation` described as the primary-to-root push, peer setup with the `datawatch-stats` flags, and `observer peer stats` and `observer pull status` shown.
+
 
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 

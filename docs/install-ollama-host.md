@@ -55,8 +55,10 @@ This mints a bearer token. The token is returned **once**; capture it
 into the unit-file env or a config file before continuing.
 
 ```bash
-# Option A — from any host with curl and the parent reachable:
+# Option A — from any host with curl and the parent reachable. When the primary
+# has server.token set, send the operator token (placeholder shown):
 curl -k -X POST https://primary:8443/api/observer/peers \
+  -H 'Authorization: Bearer <OPERATOR_TOKEN>' \
   -H 'Content-Type: application/json' \
   -d '{"name":"ollama-box","shape":"B"}'
 # → {"name":"ollama-box","shape":"B","token":"…long-base64…"}

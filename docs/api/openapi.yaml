@@ -10733,6 +10733,8 @@ paths:
         Push body wraps the StatsResponse v2 with `shape` and
         `peer_name` fields so the parent can roll up envelopes
         per-peer. peer_name in the body must match the path segment.
+        When the daemon has `server.token` set, the peer's own token alone
+        is accepted on this route, and only for this peer's name.
       operationId: observerPeerPush
       tags: [Observer]
       security:
