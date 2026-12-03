@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- Engine support to decide whether a project's supervisor may be started for a waiting request: only a defined supervisor whose worker family has a proven take, with no global, project or supervisor pause, no spending hold, no start already running for the project and the start count (saved before each launch) under a limit passed in; anything unreadable means no start. Nothing calls it yet, so behavior does not change.
 - Engine support to retry a failed bug intake up to a limit and then report it as used up. No timer, setting or command calls it yet, so behavior does not change. A retry is saved before it offers the defect; if a save fails, nothing is offered or counted unsaved and the error is returned.
 - Every supervisor handover, at set-up and at each scheduled spawn, has an "Open requests for this role" section listing the project supervisor's open requests by ID, kind, state and reason code; a store that cannot be read says so.
 
