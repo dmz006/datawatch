@@ -162,6 +162,7 @@ func TestSubprocessGuardRefusesOnlyInTheSessionRepository(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
+	t.Cleanup(f.m.WaitBackground)
 	f.assertResults()
 	// Let the runner finish before the fixture is removed.
 	for i := 0; i < 200; i++ {
