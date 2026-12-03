@@ -149,7 +149,7 @@ func TestBackoffAdmission_TaskWaitsThenPassesAfterUntil(t *testing.T) {
 	default:
 	}
 
-	clk.waitTimers(t, 2) // the wait deadline always exists, so the poll tick must be pending too
+	clk.waitTimers(t, 2)          // the wait deadline always exists, so the poll tick must be pending too
 	clk.Advance(31 * time.Second) // past until, and fires the poll tick
 	select {
 	case err := <-done:
