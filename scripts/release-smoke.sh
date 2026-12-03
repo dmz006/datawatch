@@ -8105,6 +8105,25 @@ else
   ko "git hosts: unknown action answered HTTP $GH_BADACT, expected 404"
 fi
 
+H "96. Restart during task delivery: a task nothing shows arrived is paused"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section: do not start the throwaway daemon
+else
+  RCL_OUT=$(env -u TMUX -u TMUX_TMPDIR DATAWATCH_BIN="${_DW_BIN:-}" bash "$SMOKE_DIR/release-smoke-restart-claim.sh" 2>&1)
+  RCL_RC=$?
+  if [[ $RCL_RC -eq 2 ]]; then
+    skip "restart during delivery: $(echo "$RCL_OUT" | grep -F 'SKIP:' | tail -1 | sed 's/^SKIP: //')"
+  else
+    while IFS= read -r line; do
+      case "$line" in
+        "PASS: "*) ok "restart during delivery: ${line#PASS: }" ;;
+        "FAIL: "*) ko "restart during delivery: ${line#FAIL: }" ;;
+      esac
+    done <<<"$RCL_OUT"
+    [[ $RCL_RC -eq 0 ]] || grep -q '^FAIL: ' <<<"$RCL_OUT" || ko "restart during delivery: harness fault (rc=$RCL_RC): $(tail -2 <<<"$RCL_OUT" | tr '\n' ' ' | head -c 300)"
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"

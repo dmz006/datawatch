@@ -58464,7 +58464,7 @@ function _scheduleRearmSummary(sc) {
     parts.push(t('schedule_row_last', [last]));
   }
   if (sc.rearm_state === 'waiting_session') parts.push(t('schedule_rearm_waiting_session', [sc.session_name || '']));
-  else if (sc.rearm_state === 'waiting_input_box') parts.push(t('schedule_rearm_waiting_input'));
+  else if (sc.rearm_state === 'waiting_input_box') parts.push(t(sc.not_typed_again ? 'schedule_rearm_not_typed' : 'schedule_rearm_waiting_input'));
   else if (sc.rearm_state === 'waiting_capacity') parts.push(t('schedule_rearm_waiting', [sc.consecutive_waits || 0]));
   else if (sc.rearm_state === 'retrying') parts.push(t('schedule_rearm_retrying', [sc.consecutive_failures || 0]));
   else if (sc.rearm_state === 'gave_up' && !sc.consecutive_failures && sc.consecutive_waits) parts.push(t('schedule_rearm_gave_up_waiting', [sc.consecutive_waits]));

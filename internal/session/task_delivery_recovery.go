@@ -1,9 +1,7 @@
 // Taking over task deliveries the last daemon never verified.
 //
-// The delivery claim is saved before anything is typed, so a daemon that stops
-// mid-delivery leaves a claim that proves nothing. At boot a task the worker
-// visibly has is verified, an empty box that holds still is typed into again,
-// and anything else pauses the task with an alert and is never typed again.
+// The claim is saved before anything is typed, so after a stop it proves nothing: a visible
+// task is verified, a still, empty box is typed again, anything else is paused with an alert.
 
 package session
 

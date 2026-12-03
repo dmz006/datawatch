@@ -2286,6 +2286,7 @@
   "schedule_rearm_gave_up": "Aufgegeben nach %1$d fehlgeschlagenen Starts",
   "schedule_rearm_gave_up_waiting": "Wartegrenze für Kapazität erreicht, aufgegeben (%1$d Versuche)",
   "schedule_rearm_waiting_session": "Wartet auf eine Sitzung namens %1$s",
+  "schedule_rearm_not_typed": "Angehalten: Ankunft nicht belegt, wird nicht erneut eingegeben",
   "schedule_rearm_waiting_input": "Wartet auf das Eingabefeld",
   "settings_session_liveness_window_label": "Liveness-Fenster (Sek.)",
   "settings_session_liveness_window_hint": "Wie viele Sekunden ohne Ausgabe, bevor eine laufende Sitzung als stagniert gilt. 0 oder leer verwendet den Standard (120).",

@@ -1,7 +1,5 @@
-// Owner restart rule (2026-11-27, restart must never impact work) and
-// docs/api/sessions.md "Task delivery on launch": a claim nothing shows
-// arrived is not delivered, never complete, paused with an alert, and typed
-// again only where nothing was done.
+// Owner restart rule (2026-11-27) and docs/api/sessions.md "Task delivery on launch":
+// a claim nothing shows arrived is not delivered or complete, and is paused with an alert.
 
 package session
 

@@ -2825,3 +2825,15 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | vet is clean and the test passes every repeat run: the SIGTERM arrives within 30 seconds, the capture reports `terminated`, and on the procscan path the child pid with the test binary in its cmdline is among the candidates while every failing message names the candidates, the cause and its source. |
 | **Actual** | `go test -count=5 -run '^TestSignalChildProcScan$' ./internal/shutdowncause/` was `ok` (0.09s) on 2026-11-16; `go vet ./internal/shutdowncause/` clean. |
 | **Result** | PASS |
+
+## Restart during task delivery (2026-12-03)
+
+### BUG: a restart marked a never-typed task delivered, and a one-shot then read complete
+
+| Field | Details |
+|-------|---------|
+| **Description** | At boot a working screen counted as proof that a claimed task had arrived (`task_delivery_recovery.go`), and a worker still working at the end of the delivery window was marked delivered the same way. A one-shot that later printed a completion line read complete although the model never got the task. Such claims are now paused with an alert, never typed again, and an unverified claim cannot be written complete except by a person. |
+| **Steps** | Offline sandbox, `TMUX` and `TMUX_TMPDIR` removed. `go test ./internal/session -run 'RestartClaim\|WorkingAtWindowEnd\|RestartDuringDelivery\|TestTaskDelivery_'`; `bash scripts/release-smoke-restart-claim.sh` (smoke section 96: real daemon and tmux, a scripted program for Claude Code), each with the fixed and the unfixed code. |
+| **Expected** | After the restart the claim stays unverified, the task is listed with `not_typed_again`, one alert is raised, the task is not typed and the one-shot is not complete. |
+| **Actual** | Fixed: unit tests pass, smoke 6 of 6 PASS. Unfixed: 8 new tests FAIL (the on-screen guard passes on both); smoke FAILs four checks, including `the one-shot reads 'complete'`. |
+| **Result** | PASS |

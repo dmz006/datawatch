@@ -6496,7 +6496,6 @@ func panePromptReady(content string) bool {
 // for the text to show up in the pane before counting the attempt as lost.
 const taskEchoWindow = 10 * time.Second
 
-// taskEnding is the last of a long task, "" for a short one.
 func taskEnding(task string) string {
 	if r := []rune(strings.ToLower(strings.Join(strings.Fields(task), " "))); len(r) > 60 {
 		return string(r[len(r)-30:])

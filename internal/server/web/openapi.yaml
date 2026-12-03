@@ -17950,6 +17950,9 @@ components:
           type: string
           description: "Re-arm state: empty, `retrying` (after a failed start), `waiting_capacity` (refused for capacity; retries with backoff, never later than the next scheduled time), `gave_up` (the re-arm policy gave up; the schedule stays failed and an alert was raised) `waiting_session` (a command schedule with a session_name and no live session of that name; it stays pending) or `waiting_input_box` (not typed because the session's input box holds unsent text or datawatch cannot tell that it is empty; the reason is in `last_error`, it stays pending and is typed once the box is free)"
           enum: ["", retrying, waiting_capacity, gave_up, waiting_session, waiting_input_box]
+        not_typed_again:
+          type: boolean
+          description: A paused session task. datawatch cannot show it arrived, so it is listed and alerted and never typed from this entry; the entry closes once the task shows on screen.
         firing_since:
           type: string
           format: date-time
