@@ -4,7 +4,7 @@
 // Events are emitted at the status-assignment write sites (via
 // Manager.emit), not tailed from the Decision log or Store.Save*, so
 // they carry old/new status and any coinciding Decision. Subscribers
-// are in-process callbacks; nothing here is persisted.
+// are in-process callbacks; only wanted wakes are persisted (wake_journal.go).
 
 package autonomous
 
@@ -277,6 +277,7 @@ type lifecycleDispatcher struct {
 	nextID uint64
 	closed bool
 	wg     sync.WaitGroup
+	wake   atomic.Pointer[wakeHook]
 }
 
 func newLifecycleDispatcher() *lifecycleDispatcher {
@@ -445,9 +446,8 @@ func (m *Manager) Subscribe(f LifecycleFilter, fn func(LifecycleEvent)) (cancel 
 
 var lifecycleSeq atomic.Uint64
 
-// emit stamps ev (ID, At, Host) and publishes it. It never takes m.mu
-// and never blocks, so it is safe at any write site, including while
-// the caller holds m.mu.
+// emit stamps ev (ID, At, Host), saves a wanted wake to the journal and publishes it. It takes no
+// m.mu or store lock, so a caller may hold m.mu; only the journal's disk write can make it wait.
 func (m *Manager) emit(ev LifecycleEvent) {
 	if m == nil {
 		return
@@ -462,6 +462,7 @@ func (m *Manager) emit(ev LifecycleEvent) {
 	if ev.Host == "" {
 		ev.Host = m.lifecycleHost
 	}
+	d.journalWake(ev)
 	d.publish(ev)
 }
 
