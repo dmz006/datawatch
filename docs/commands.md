@@ -1278,6 +1278,8 @@ datawatch session rename a3f2 "auth refactor"
 
 Kill all running and waiting-input sessions on this host. Equivalent to calling `kill` on each active session.
 
+When the daemon answers, each kill goes through it exactly like `session kill`, so the daemon records the session as killed. Only when the daemon does not answer does the command close the panes itself and write the saved store.
+
 **Example:**
 ```bash
 datawatch session stop-all

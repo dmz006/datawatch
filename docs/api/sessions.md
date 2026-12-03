@@ -46,7 +46,7 @@ running when the daemon shuts down, and a state set through
 Restarting a session, setting it back to a live state, or the daemon bringing it
 back because its terminal is still alive clears both fields, so the next end is
 recorded. The two writes made outside the daemon's session manager set them too:
-`datawatch session stop-all` run against the saved store
+`datawatch session stop-all` run against the saved store (the daemon is not answering)
 (`killed by cli.session-stop-all: <reason>`) and the virtual sessions of a
 council run (`complete` or `failed by council.persona: <reason>`).
 
