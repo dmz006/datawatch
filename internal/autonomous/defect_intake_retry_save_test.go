@@ -102,6 +102,7 @@ func (r *retrySaveRig) wantRecord(outcome string, attempts int) DefectIntakeReco
 	return *rec
 }
 
+// Source: CHANGELOG.md [Unreleased] Added, bug-intake retry entry (no how-to yet).
 func TestSrcIntakeRetryDoesNotOfferOrCountWhenTheSaveFails(t *testing.T) {
 	r := newRetrySaveRig(t)
 	before := r.wantRecord(DefectIntakeError, 1)

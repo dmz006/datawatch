@@ -14,6 +14,7 @@ type openReqFake struct {
 
 func (f openReqFake) OpenRequests(project string) ([]OpenRequestLine, error) { return f.lines, f.err }
 
+// Source: docs/howto/requests.md, "Who gets it", and docs/howto/supervisor-fresh-sessions.md, "The three layers" (open requests in the handover).
 func TestHandoverListsOpenAsks(t *testing.T) {
 	a := newAssembler()
 	a.Requests = openReqFake{lines: []OpenRequestLine{

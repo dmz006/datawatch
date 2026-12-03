@@ -86,6 +86,7 @@ const (
 	explicit = autonomouspkg.PrioritySourceExplicit
 )
 
+// Source: docs/howto/automata-defect-queue.md, "Leaving the priority out" (whether each defect was given a priority survives a split).
 func TestDefectSplitKeepsWhetherEachDefectWasGivenAPriority(t *testing.T) {
 	for _, given := range []struct {
 		raw string

@@ -5516,6 +5516,55 @@ paths:
         "403": {description: "Federated peer lacks the autonomous write capability"}
         "405": {description: "Only POST is provided"}
         "409": {description: "A final gate is running; try again when it has finished"}
+  /api/autonomous/defects/intake:
+    post:
+      summary: Route one defect into the defect queue
+      description: |
+        Routes one defect to a tiny-fix Automaton, an open draft batch of the same
+        project and area, or a new batch. The tiny-fix lane is tried first when
+        the change is eligible (`files` and `kind` pass the lane's rules) and a
+        re-check of the operator-visible paths passes; otherwise the defect goes
+        to a batch and `tiny_fix_refusal` names the refused paths. Writes: it
+        creates or extends an Automaton and appends the decision to the intake
+        log. Refused with 409 when `autonomous.defect_queue.enabled` is off for
+        the project. Same as the `autonomous_defect_intake` MCP tool.
+      operationId: autonomousDefectIntake
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, title, project]
+              properties:
+                id: {type: string, description: Defect id}
+                title: {type: string, description: Short defect title}
+                description: {type: string}
+                files: {type: array, items: {type: string}, description: Repo-relative paths the fix is expected to touch}
+                kind: {type: string, description: "Declared change kind: test_only, docs_only, script_only, rule_tweak or lint_tweak. Any other value is not a tiny fix."}
+                area: {type: string, description: Area used to pick an open batch}
+                priority: {type: integer, description: "Higher is more urgent. Omit it to take the priority from the kind table (priority_by_kind). An explicit value, 0 included, pins the batch or Automaton."}
+                project: {type: string, description: Project the defect belongs to}
+      responses:
+        "200":
+          description: The routing decision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [route, reason]
+                properties:
+                  route: {type: string, enum: [tiny_fix, open_batch, new_batch]}
+                  batch_id: {type: string, description: "The batch or Automaton the defect went to; absent when none"}
+                  reason: {type: string}
+                  tiny_fix_refusal: {type: string, description: "Set when the tiny-fix lane refused a change that looked eligible and the defect went to a batch"}
+        "400": {description: "Invalid JSON, or id, title or project is missing"}
+        "403": {description: "Federated peer or session lacks the autonomous write capability"}
+        "405": {description: "Only POST is provided"}
+        "409": {description: "The defect queue is disabled for the project"}
+        "500": {description: "The store or the intake decision log failed; the message names the error"}
+        "503": {description: "The defect queue or the config is not available"}
   /api/autonomous/prds/{id}/request_revision:
     parameters: [{name: id, in: path, required: true, schema: {type: string}}]
     post:

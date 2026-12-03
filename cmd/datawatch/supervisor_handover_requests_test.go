@@ -31,6 +31,7 @@ func createHandoverAsk(t *testing.T, r *delivery.Requests, scopeID, key, ask str
 	return v
 }
 
+// Source: docs/howto/requests.md, "Who gets it", and docs/howto/supervisor-fresh-sessions.md, "The three layers" (open requests in the handover).
 func TestSupervisorHandoverReadsTheRequestStore(t *testing.T) {
 	cfg := deliveryTestConfig(t)
 	cfg.Projects = map[string]config.ProjectConfigEntry{"demo": {Dir: t.TempDir()}, "other": {Dir: t.TempDir()}}

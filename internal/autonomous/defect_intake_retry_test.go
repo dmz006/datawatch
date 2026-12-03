@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// Source: CHANGELOG.md [Unreleased] Added, bug-intake retry entry (no how-to yet).
 func TestSrcIntakeRetriesThenReportsExhausted(t *testing.T) {
 	m := freshDefectIntakeManager(t)
 	fi := &fakeDefectIntake{err: errors.New("bugs stage unavailable")}

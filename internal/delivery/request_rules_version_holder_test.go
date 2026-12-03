@@ -2,6 +2,7 @@ package delivery
 
 import "testing"
 
+// Source: CHANGELOG.md [Unreleased] Fixed, rules version given is cleared when the holder ends.
 func TestReqRulesVersionGivenDoesNotFollowToANewHolder(t *testing.T) {
 	f := newReqFx(t, nil)
 	version := "rules-a"

@@ -28,6 +28,7 @@ func handoverDeps(src supervisorloop.OpenRequestSource) *SupervisorSetupDeps {
 	}
 }
 
+// Source: docs/howto/requests.md, "Who gets it", and docs/howto/supervisor-fresh-sessions.md, "The three layers" (open requests in the handover).
 func TestSupervisorSpawnTaskListsOpenRequests(t *testing.T) {
 	src := &handoverRequests{lines: []supervisorloop.OpenRequestLine{
 		{ID: "req-1", Kind: "operator_ask", State: "waiting", Reason: "needs_answer"},

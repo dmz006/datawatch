@@ -28,6 +28,7 @@ func (q *kindQueue) wantSaved(id string, priority int, source string, fromIntake
 	}
 }
 
+// Source: docs/howto/automata-defect-queue.md, "Leaving the priority out" (kind table; a given priority pins).
 func TestDefectApplyPriorityEveryCase(t *testing.T) {
 	type pin struct {
 		priority   int

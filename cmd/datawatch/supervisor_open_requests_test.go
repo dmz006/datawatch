@@ -28,6 +28,7 @@ func (l *openReqSrcLister) List(_ context.Context, c delivery.Caller, f delivery
 	return l.views, nil
 }
 
+// Source: docs/howto/supervisor-fresh-sessions.md, "The three layers" (open requests section; closed ones left out).
 func TestSupervisorOpenRequestsListsOnlyOpenOnes(t *testing.T) {
 	t.Run("empty project", func(t *testing.T) {
 		l := &openReqSrcLister{views: []delivery.RequestView{{Request: delivery.Request{ID: "r-1"}}}}

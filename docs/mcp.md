@@ -540,7 +540,7 @@ Tools added in v5.9 → v5.26 (catch-up since the last doc sweep):
   | `files` | no | Repo-relative paths the fix is expected to touch |
   | `kind` | no | Declared change kind: `test_only`, `docs_only`, `script_only`, `rule_tweak` or `lint_tweak`; anything else is not a tiny fix |
   | `area` | no | Area used to pick an open batch |
-  | `priority` | no | Higher is more urgent (default 0) |
+  | `priority` | no | Higher is more urgent. Omit it to take the priority from the kind table (`priority_by_kind`; shipped: bug 80, maintenance 70, feature 20, other 0). An explicit value, 0 included, pins the batch or Automaton |
 
   ```
   autonomous_defect_intake(id="D-41", title="Reconnect stalls the session list", project="datawatch", area="web-sessions", files=["internal/server/web/app.js"], priority=2)

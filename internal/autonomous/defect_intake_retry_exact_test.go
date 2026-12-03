@@ -50,6 +50,7 @@ func intakeSaved(t *testing.T, dir, id string) *PRD {
 	return p
 }
 
+// Source: CHANGELOG.md [Unreleased] Added, bug-intake retry entry (no how-to yet).
 func TestSrcIntakeEveryOutcomeRecordsExactlyAndSaves(t *testing.T) {
 	for _, tc := range []struct {
 		name                         string

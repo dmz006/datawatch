@@ -2,6 +2,7 @@ package router
 
 import "testing"
 
+// Source: docs/howto/automata-defect-queue.md, "Leaving the priority out" (comm verb sends a priority only when typed).
 func TestDefectIntakeCommSendsPriorityOnlyWhenTyped(t *testing.T) {
 	var calls []defectCall
 	r := defectFake(t, `{"route":"new_batch"}`, &calls)
