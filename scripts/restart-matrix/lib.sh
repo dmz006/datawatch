@@ -489,6 +489,14 @@ rm_daemon_start() {
   # The contract stays strict; a miss only says which half failed, so the fault is diagnosable.
   rm_verify_sandbox_pid "$RM_DAEMON_PID" || rm_die "started daemon pid $RM_DAEMON_PID does not verify as this sandbox's daemon (alive: $(kill -0 "$RM_DAEMON_PID" 2>/dev/null && echo yes || echo no); cmdline: $(tr '\0' ' ' <"/proc/$RM_DAEMON_PID/cmdline" 2>/dev/null | head -c 300); want: datawatch + $RM_CONFIG; log: $RM_DAEMON_LOG)"
   rm_log "sandbox daemon up: pid $RM_DAEMON_PID, $RM_BASE"
+  rm_allow_fake_backend
+}
+
+rm_allow_fake_backend() {
+  local resp
+  # A shell entry may do no automated work unless its uses say so; the fake plays planner, worker and judge.
+  resp="$(rm_api PUT /api/llms/shell '{"uses":["plan","task","check"]}')"
+  jq -e '.ok' <<<"$resp" >/dev/null 2>&1 || { rm_log "the daemon refused the shell entry's allowed uses: ${resp:-<no answer>}"; return 1; }
 }
 
 # rm_direct_children PID — pids whose parent is PID, one per line.

@@ -411,7 +411,7 @@ EOF
 
 # sc_worker_reported LOG — the launch command's own completion line, not the
 # typed command's echo of it.
-sc_worker_reported() { tr '\r' '\n' <"$1" 2>/dev/null | grep -aqE '^DATAWATCH_COMPLETE: pi done[[:space:]]*$'; }
+sc_worker_reported() { tr '\r' '\n' <"$1" 2>/dev/null | grep -aqE '^DATAWATCH_COMPLETE: pi done \[run [0-9a-f]+\][[:space:]]*$'; }
 
 # Runs while no daemon does: the worker finishes, and what it leaves behind is
 # recorded (its completion line, and what runs in its pane).
