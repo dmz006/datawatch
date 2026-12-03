@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Docs
+- The federated observer how-to names the real peer commands: no mint or push-to-primary control in the PWA steps, `observer.federation` described as the primary-to-root push, peer setup with the `datawatch-stats` flags, and `observer peer stats` and `observer pull status` shown.
+
 
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 

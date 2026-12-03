@@ -169,21 +169,19 @@ observer:
     allow_register: true               # accept inbound registrations
 ```
 
-On each **peer** that should push to the primary, set its federation
-block. A standalone `datawatch-stats` sidecar takes the same values as
-flags instead (see the [install guide](../install-ollama-host.md)):
+On each **peer** that should push to the primary, run the `datawatch-stats`
+sidecar with these flags (see the [install guide](../install-ollama-host.md)):
 
-```yaml
-observer:
-  enabled: true
-  federation:
-    parent_url: https://198.51.100.1:8443   # primary's tailnet IP
-    peer_name: lab-east-peer
-    push_interval_seconds: 5
-    token_path: /path/to/peer.token
+```sh
+datawatch-stats \
+  --datawatch https://198.51.100.1:8443 \
+  --name lab-east-peer \
+  --push-interval 5s \
+  --token-file /path/to/peer.token
 ```
 
-`datawatch reload` on each.
+`observer.federation` is not the peer setup: it makes a primary push its
+own stats to a root primary (see "Federation push (primary → root)").
 
 > The peer URLs in this guide are placeholders; each node's real URL lives in
 > its operator config and is not committed to this repository.
@@ -211,6 +209,9 @@ datawatch-stats \
 
 # 3. Confirm peers are pushing (the list includes the local daemon as a self entry).
 datawatch observer peer list
+# One peer's last snapshot, and the pull state of every peer:
+datawatch observer peer stats lab-east-peer
+datawatch observer pull status
 
 # 4. View free peers (not yet bound to a Compute Node).
 datawatch compute node observer-free
@@ -239,12 +240,13 @@ datawatch observer peer delete lab-east-peer
    Peers** card.
 2. The list now always includes a **local self-peer** row (marked
    "(this daemon)") so you see the complete host picture in one table.
-3. Empty remote-peers state shows the registration command. Click
-   **Mint peer token** → modal with name + shape inputs → **Generate**
-   → token copied to clipboard.
+3. The card has no register control. Register the peer from the CLI
+   (step 4a) or REST (5b), which returns its token once. An empty
+   remote-peers list shows "no peers registered".
 4. Hand the token to the peer's operator (private channel).
-5. On the peer's PWA: Observer → Federated Peers → **+ Push to
-   primary** → paste the primary's URL + token → **Save**.
+5. On the peer, put the token in its token file and start `datawatch-stats`
+   with `--datawatch` and `--token-file` (see "Install the datawatch-stats
+   peer"). The peer's PWA has no push-to-primary control.
 6. Within ~5s the primary's Federated Peers card shows the new peer
    with a green health dot and the bound Compute Node name (or a
    "free" pill if not yet bound).
@@ -400,8 +402,9 @@ the `observers:read` capability.
 
 ### 5a. Mobile (Compose Multiplatform)
 
-Observer → Federated Peers card. Same mint / register flow + per-peer
-drill-down. Useful for monitoring the fleet from your phone.
+Observer → Federated Peers card, with the per-peer drill-down. Useful for
+monitoring the fleet from your phone. Register peers from the CLI or REST
+(sections 4a and 5b).
 
 ### 5b. REST
 
@@ -485,11 +488,11 @@ observer:
   enabled: true
   peers:
     allow_register: true              # primary only
-  federation:                         # peer side: where this daemon pushes
-    parent_url: https://198.51.100.1:8443
-    peer_name: lab-east-peer
-    push_interval_seconds: 5
-    token_path: /path/to/peer.token
+  federation:                         # primary → root push; empty parent_url disables it
+    parent_url: https://datawatch-root:8443
+    peer_name: lab-east-primary
+    push_interval_seconds: 10
+    token_path: /path/to/federation.token
 ```
 
 `datawatch reload` picks up changes; restart only required for major
@@ -641,7 +644,7 @@ the clang or bpf2go pin, change the Makefile, `.github/workflows/ebpf-gen-drift.
 ## Screenshots needed (operator weekend pass)
 
 - [ ] Observer → Federated Peers card with mixed health dots
-- [ ] Mint peer token modal
+- [ ] Federated Peers card with a registered peer (snapshot and remove buttons)
 - [ ] Peer drill-down with last snapshot
 - [ ] Cross-host envelope view
 - [ ] Peer row with the inline "Stale (age)" and "Never pushed" notes
