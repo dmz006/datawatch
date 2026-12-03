@@ -242,6 +242,9 @@ func (m *Manager) FireScheduled(store *ScheduleStore, fullID string, sc *Schedul
 
 // typeClaimed is FireScheduled once the fire is claimed.
 func (m *Manager) typeClaimed(store *ScheduleStore, fullID string, sc *ScheduledCommand) (bool, error) {
+	if sc.NotTypedAgain {
+		return false, m.settleUnshownTask(store, fullID, sc)
+	}
 	err := m.SendInput(fullID, sc.Command, sc.InputSource())
 	switch {
 	case err == nil:

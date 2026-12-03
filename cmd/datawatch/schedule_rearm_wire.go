@@ -49,6 +49,10 @@ func scheduleAlertText(a session.ScheduleAlert) (level alertspkg.Level, title, b
 		return alertspkg.LevelWarn, "Scheduled command did not run: " + name,
 			fmt.Sprintf("Schedule %s (session %s) is now %s: %s. Check the session, and create it again if it is still wanted.",
 				a.Schedule.ID, target, a.Schedule.State, a.Settled)
+	case a.InputBox && a.Schedule.NotTypedAgain:
+		return alertspkg.LevelWarn, "Task paused, not shown to have arrived: " + name,
+			fmt.Sprintf("Schedule %s (session %s): %s. The session cannot read complete. Check it: if the task is not there, send it yourself (datawatch closes this entry once the task shows on screen) or cancel the schedule; if the work is done, set the session state.",
+				a.Schedule.ID, scheduleAlertTarget(a), a.Schedule.LastError)
 	case a.InputBox:
 		return alertspkg.LevelWarn, "Message waiting for the input box: " + name,
 			fmt.Sprintf("Schedule %s (session %s) has not been typed: %s. datawatch types it once the input box is known to be empty; a recurring schedule is typed once, not once for each fire it missed. Where datawatch cannot tell for this agent it keeps waiting: send the text yourself and cancel the schedule.",

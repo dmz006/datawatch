@@ -6496,6 +6496,19 @@ func panePromptReady(content string) bool {
 // for the text to show up in the pane before counting the attempt as lost.
 const taskEchoWindow = 10 * time.Second
 
+// taskEnding is the last of a long task, "" for a short one.
+func taskEnding(task string) string {
+	if r := []rune(strings.ToLower(strings.Join(strings.Fields(task), " "))); len(r) > 60 {
+		return string(r[len(r)-30:])
+	}
+	return ""
+}
+
+func taskEndOnScreen(screen, task string) bool {
+	end := taskEnding(task)
+	return end != "" && strings.Contains(strings.ToLower(strings.Join(strings.Fields(screen), " ")), end)
+}
+
 // awaitTaskEcho polls the pane (virtual-time friendly) until the typed task is
 // visible — its first line, its end, or claude's collapsed "[Pasted text" chip
 // for a long paste — or the session has ended. The end counts because Claude
@@ -6515,10 +6528,7 @@ func (m *Manager) awaitTaskEcho(fullID, input string) bool {
 	if r := []rune(snippet); len(r) > 30 {
 		snippet = string(r[:30])
 	}
-	ending := ""
-	if r := []rune(strings.ToLower(strings.Join(strings.Fields(input), " "))); len(r) > 60 {
-		ending = string(r[len(r)-30:])
-	}
+	ending := taskEnding(input)
 	deadline := m.now().Add(taskEchoWindow)
 	for {
 		sess, ok := m.store.Get(fullID)
@@ -6621,9 +6631,12 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 			inUse = screen
 			m.debugf("DeliverOneShotTask: the input box of %s was in use for %s, attempt %d/%d: %s", fullID, window, attempt, maxAttempts, screen)
 		case oneShotWorking:
-			m.MarkTaskDelivered(fullID)
-			fmt.Printf("[session] task for %s: the agent was alive and active within the liveness window after %s, so it resumed its own work; not ended and nothing typed (%s)\n", fullID, window, screen)
-			return nil
+			fmt.Printf("[session] task for %s: the agent was alive and active within the liveness window after %s; not ended and nothing typed (%s)\n", fullID, window, screen)
+			if sess, ok := m.store.Get(fullID); ok && m.taskShownAboveBox(m.store.Snapshot(sess)) {
+				m.MarkTaskDelivered(fullID)
+				return nil
+			}
+			return m.holdUnshownTask(fullID, fmt.Sprintf("the agent was working for %s and the task is not on its screen: %s", window, screen))
 		case oneShotTimedOut:
 			m.debugf("DeliverOneShotTask: no ready input box within %s for %s attempt %d/%d: %s", window, fullID, attempt, maxAttempts, screen)
 		}

@@ -86,7 +86,7 @@ func (m *Manager) resolveSessionID(id string) (*Session, bool) {
 // kept twice.
 func (m *Manager) holdInput(fullID, input, source, reason string) error {
 	filterID, _ := filterSourceID(source)
-	sc, err := m.schedStore.addHeld(fullID, input, source, filterID, time.Now())
+	sc, err := m.schedStore.addHeld(fullID, input, source, filterID, time.Now(), false)
 	if err != nil {
 		return fmt.Errorf("%w: %s; it could not be held either: %v", ErrInputBoxNotFree, reason, err)
 	}
@@ -162,14 +162,19 @@ func (s *ScheduleStore) taskIsHeld(fullID string) bool {
 	return false
 }
 
-func (s *ScheduleStore) addHeld(fullID, input, source, filterID string, now time.Time) (ScheduledCommand, error) {
+func (s *ScheduleStore) addHeld(fullID, input, source, filterID string, now time.Time, notTypedAgain bool) (ScheduledCommand, error) {
 	s.mu.Lock()
 	for _, sc := range s.entries {
 		if sc.State == SchedPending && sc.Kind == SchedKindHeldInput && sc.SessionID == fullID &&
 			sc.Command == input && sc.FilterID == filterID {
+			var err error
+			if notTypedAgain && !sc.NotTypedAgain {
+				sc.NotTypedAgain = true
+				err = s.save()
+			}
 			out := *sc
 			s.mu.Unlock()
-			return out, nil
+			return out, err
 		}
 	}
 	s.mu.Unlock()
@@ -183,7 +188,7 @@ func (s *ScheduleStore) addHeld(fullID, input, source, filterID string, now time
 		return ScheduledCommand{}, err
 	}
 	sc := &ScheduledCommand{ID: id, SessionID: fullID, Command: input, FilterID: filterID,
-		Kind: SchedKindHeldInput, HeldSource: source, RunAt: now, State: SchedPending, CreatedAt: now}
+		Kind: SchedKindHeldInput, HeldSource: source, NotTypedAgain: notTypedAgain, RunAt: now, State: SchedPending, CreatedAt: now}
 	s.entries = append(s.entries, sc)
 	if err := s.save(); err != nil {
 		s.entries = s.entries[:len(s.entries)-1]
