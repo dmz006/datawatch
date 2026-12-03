@@ -22,8 +22,19 @@ func TestOpenAPIQuestionsDocumentHandlerResponses(t *testing.T) {
 
 	docs := loadSpec(t, "docs/api/openapi.yaml")
 	created := specOperation(t, docs, "/api/questions", "post")
-	if !hasKey(created, "question") {
-		t.Fatalf("docs POST /api/questions 201 must wrap the record under \"question\", as questions.go writes it")
+	if !hasKey(created, "question") || !hasKey(created, "warnings") || !hasKey(created, "422") {
+		t.Fatalf("docs POST /api/questions must wrap the 201 record under \"question\", document its warnings, and the 422 refuse-mode response")
+	}
+	if !hasKey(specOperation(t, docs, "/api/questions/{id}", "get"), "403") {
+		t.Fatalf("docs GET /api/questions/{id} must document the 403 for a peer without the read capability")
+	}
+	if !hasKey(specOperation(t, docs, "/api/questions", "get"), "context_ref") || !hasKey(specOperation(t, docs, "/api/questions/{id}", "get"), "context_ref") {
+		t.Fatalf("docs GET /api/questions and /api/questions/{id} must document the computed context_ref")
+	}
+	components, _ := docs["components"].(map[string]any)
+	schemas, _ := components["schemas"].(map[string]any)
+	if _, ok := schemas["QuestionContextRef"]; !ok {
+		t.Fatalf("docs spec must define the QuestionContextRef component that context_ref refers to")
 	}
 }
 
