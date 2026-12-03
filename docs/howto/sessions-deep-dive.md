@@ -1131,6 +1131,17 @@ which is typed without Enter.
 - A task delivery that stays refused ends the session. The reason says the task
   was not typed again; an earlier attempt may already have typed it, so check
   what ran in that terminal.
+- A restarted session that resumes its conversation and is already working
+  never shows an empty prompt. When no ready prompt appears, task delivery reads
+  the screen and asks the liveness check (process alive, output or channel
+  activity within the liveness window). An active session whose screen shows
+  work, with its input row on screen, is left running with nothing typed, even
+  when text is already in its input box, and the daemon logs it. A choice
+  dialog, a rate-limit screen, a worker with no input row, a dead process or a
+  session silent past the window is still ended. The one exception is text in the box
+  that is not the task's, found at the end of the window while a schedule store
+  is running: the task is held until the box is free and the session is left
+  running.
 - A refused scheduled command is marked failed and is not retried, and a
   recurring one stops. This includes a shell command you scheduled for a Claude
   session whose Claude Code has left.

@@ -6620,6 +6620,10 @@ func (m *Manager) DeliverOneShotTask(fullID string, input string, maxAttempts in
 		case oneShotBoxInUse:
 			inUse = screen
 			m.debugf("DeliverOneShotTask: the input box of %s was in use for %s, attempt %d/%d: %s", fullID, window, attempt, maxAttempts, screen)
+		case oneShotWorking:
+			m.MarkTaskDelivered(fullID)
+			fmt.Printf("[session] task for %s: the agent was alive and active within the liveness window after %s, so it resumed its own work; not ended and nothing typed (%s)\n", fullID, window, screen)
+			return nil
 		case oneShotTimedOut:
 			m.debugf("DeliverOneShotTask: no ready input box within %s for %s attempt %d/%d: %s", window, fullID, attempt, maxAttempts, screen)
 		}
