@@ -135,6 +135,7 @@ func TestSubprocessResultChildActuallyReceivesToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start(subprocess): %v", err)
 	}
+	t.Cleanup(mgr.WaitBackground)
 
 	deadline := time.Now().Add(15 * time.Second)
 	var cur *Session

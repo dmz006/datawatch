@@ -318,6 +318,7 @@ func TestSubprocessSessionGetsProfileEnvAndGuard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
+	t.Cleanup(f.m.WaitBackground)
 	env, rc, commit := f.workerReport("")
 	assertWorkerEnv(t, env, rc, commit, sess)
 	if env["DW_PROFILE_TOKEN"] != paneEnvTestSecret {
