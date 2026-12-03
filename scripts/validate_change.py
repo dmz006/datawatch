@@ -412,24 +412,48 @@ def gosec_go_dir(work):
 def built_go_files(change, directory, env):
     """Every non-test file of every package Go builds here (testdata is not built)."""
     proc = run(["go", "list", "-e", "-f",
+                '{{if .Error}}error {{printf "%s: %q" .ImportPath .Error.Err}}{{println}}{{end}}'
                 '{{$d := .Dir}}{{range .GoFiles}}{{$d}}/{{println .}}{{end}}', "./..."],
                cwd=directory, env=env, what="go list ./...")
-    files = {os.path.realpath(line) for line in proc.stdout.splitlines() if line}
+    lines = [line for line in proc.stdout.splitlines() if line]
+    broken = [line[len("error "):] for line in lines if line.startswith("error ")]
+    if broken:
+        raise CannotRun("go could not load %d package(s) of %s, so they were not scanned:\n%s"
+                        % (len(broken), os.path.basename(directory), "\n".join(broken[:10])[:3000]))
+    files = {os.path.realpath(line) for line in lines}
     if not files:
         raise CannotRun("go list found no Go files:\n%s" % proc.stderr[-1500:])
     return files
 
 
-def broken_packages(data):
-    """Load errors that touch code Go builds. Only testdata fixtures may stay unloadable."""
-    broken = []
+def error_entries(data):
     for name, errors in (data.get("Golang errors") or {}).items():
         for item in errors or []:
             message = str(item.get("error") or item.get("Err") or item) if isinstance(item, dict) else str(item)
-            paths = [name] if name else re.findall(r"^(\S+?\.go):\d+", message, re.M)
-            if not paths or not all("/testdata/" in "/" + p for p in paths):
-                broken.append(" ".join(("%s: %s" % (name, message)).split()))
-    return broken
+            yield name, message, [name] if name else re.findall(r"^(\S+?\.go):\d+", message, re.M)
+
+
+def broken_packages(data):
+    """Load errors that touch code Go builds. Only testdata fixtures may stay unloadable."""
+    return [" ".join(("%s: %s" % (name, message)).split()) for name, message, paths in error_entries(data)
+            if not paths or not all("/testdata/" in "/" + p for p in paths)]
+
+
+def skipped_analysis(log, data, directory):
+    """Analysis gosec only logs as skipped. Its line names no folder, so each testdata
+    package that failed to load excuses one skip of its package name, and no more."""
+    fixtures = {}
+    for _, _, paths in error_entries(data):
+        for path in paths:
+            full = os.path.realpath(os.path.join(directory, path))
+            found = re.search(r"^package\s+(\w+)", "\n".join(file_lines(full) or []), re.M)
+            if found:
+                fixtures[os.path.dirname(full)] = found.group(1)
+    skipped = collections.Counter(re.findall(r"Error building the SSA representation of the package (\S+?): ", log))
+    excess = skipped - collections.Counter(fixtures.values())
+    return (["taint analysis of %d package(s) named %s" % (count, name)
+             for name, count in sorted(excess.items())]
+            + sorted(set(re.findall(r"Error running analyzer .+", log))))
 
 
 def check_gosec(change, notes):
@@ -462,6 +486,10 @@ def check_gosec(change, notes):
         if broken:
             raise CannotRun("gosec could not load %d part(s) of %s, so they were not scanned:\n%s"
                             % (len(broken), os.path.basename(directory), "\n".join(broken[:10])[:3000]))
+        skipped = skipped_analysis(proc.stderr, data, directory)
+        if skipped:
+            raise CannotRun("gosec did not analyse all of %s:\n%s"
+                            % (os.path.basename(directory), "\n".join(skipped[:10])[:3000]))
         # A package can be dropped without any error, so each file must also appear as checked.
         checked = {os.path.realpath(p) for p in re.findall(r"Checking file: (.+\.go)\s*$", proc.stderr, re.M)}
         missed = sorted(built - checked)

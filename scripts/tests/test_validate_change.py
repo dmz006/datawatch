@@ -135,6 +135,11 @@ if os.path.exists("LOADREAL"):
             {"line": int(line), "column": 3, "error": message})
 for path in os.environ.get("FAKE_CHECKED", "").split():
     sys.stderr.write("[gosec] 2026/01/01 00:00:00 Checking file: %s\\n" % path)
+for name in os.environ.get("FAKE_SKIPPED", "").split():
+    sys.stderr.write("[gosec] 2026/01/01 00:00:00 Error building the SSA representation of the package %s: "
+                     "package %s has type errors, skipping SSA analysis, no ssa result\\n" % (name, name))
+if os.environ.get("FAKE_ANALYZER_ERROR"):
+    sys.stderr.write("[gosec] 2026/01/01 00:00:00 Error running analyzer G704: boom\\n")
 if os.environ.get("FAKE_NO_REPORT"):
     sys.exit(0)
 with open(out, "w") as fh:
@@ -278,6 +283,38 @@ class GosecLoadErrorTest(unittest.TestCase):
         self.assertIn("did not check 1 of the 2", message)
         self.assertIn("/x/llm/claudecode/b.go", message)
 
+    def test_a_skipped_taint_pass_fails_even_when_the_base_skips_it_too(self):
+        """docs/howto/codeql-local-scan.md "A check that cannot run fails": a new import cycle."""
+        message = self.refused(FAKE_SKIPPED="a")
+        self.assertIn("did not analyse", message)
+        self.assertIn("named a", message)
+
+    def test_an_analyzer_that_failed_to_run_fails(self):
+        """docs/howto/codeql-local-scan.md "A check that cannot run fails"."""
+        self.assertIn("G704", self.refused(FAKE_ANALYZER_ERROR="1"))
+
+    def fixture_check(self, skipped):
+        change = GosecLoadErrorChange(tempfile.mkdtemp(dir=self.tmp), 0, 0)
+        for path in change.dirs.values():
+            os.makedirs(os.path.join(path, "testdata", "f"))
+            with open(os.path.join(path, "testdata", "f", "a.go"), "w") as fh:
+                fh.write("// fixture\npackage server\n")
+            with open(os.path.join(path, "LOADREAL"), "w") as fh:
+                fh.write("3:f/a.go:undefined: Server\n")
+        with mock.patch.object(vc, "tool", return_value=self.fake), \
+                mock.patch.dict(os.environ, {"FAKE_SKIPPED": skipped}):
+            return vc.check_gosec(change, [])[0]
+
+    def test_the_skip_of_a_testdata_fixture_is_tolerated(self):
+        """docs/howto/codeql-local-scan.md: only testdata fixtures may stay unscanned."""
+        self.assertEqual(self.fixture_check("server"), [])
+
+    def test_a_second_skip_with_a_fixture_name_fails(self):
+        """docs/howto/codeql-local-scan.md: a real package sharing a fixture's name is not excused."""
+        with self.assertRaises(vc.CannotRun) as caught:
+            self.fixture_check("server server")
+        self.assertIn("1 package(s) named server", str(caught.exception))
+
     def test_no_report_with_exit_0_fails(self):
         self.assertIn("wrote no report", self.refused(FAKE_NO_REPORT="1"))
 
@@ -289,6 +326,19 @@ class GosecPackageLoadTest(unittest.TestCase):
         self.assertEqual(vc.broken_packages(data("scripts/x/testdata/f/api.go")), [])
         self.assertEqual(len(vc.broken_packages(data("internal/server/api.go"))), 1)
         self.assertEqual(len(vc.broken_packages({"Golang errors": {"": [{"error": "no position"}]}})), 1)
+
+    def test_a_package_go_reports_as_broken_fails(self):
+        """docs/howto/codeql-local-scan.md "A check that cannot run fails": an import cycle."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (("go.mod", "module example\n\ngo 1.22\n"),
+                               ("a/a.go", 'package a\n\nimport _ "example/b"\n'),
+                               ("b/b.go", 'package b\n\nimport _ "example/a"\n')):
+                os.makedirs(os.path.dirname(os.path.join(tmp, name)), exist_ok=True)
+                with open(os.path.join(tmp, name), "w") as fh:
+                    fh.write(text)
+            with self.assertRaises(vc.CannotRun) as caught:
+                vc.built_go_files(None, tmp, dict(os.environ))
+            self.assertIn("import cycle not allowed", str(caught.exception))
 
     def test_part_of_a_file_list_is_widened_to_the_whole_package(self):
         with tempfile.TemporaryDirectory() as tmp:
