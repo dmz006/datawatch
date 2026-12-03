@@ -67,6 +67,8 @@ func newInstanceTokenTestServer(t *testing.T) (*Server, *auth.SessionTokenStore)
 // in the written file is the scoped one Refresh mints.
 func instanceTokenInstance(t *testing.T, dataDir string, store *auth.SessionTokenStore) *channel.InstanceMCPConfig {
 	t.Helper()
+	// Without a node path Refresh skips the write silently (internal/channel/mcp_config.go:189).
+	t.Setenv("DATAWATCH_NODE_BIN", "/bin/sh")
 	return &channel.InstanceMCPConfig{
 		DataDir:       dataDir,
 		ChannelJSPath: filepath.Join(t.TempDir(), "node_modules", "datawatch-channel", "channel.js"),
