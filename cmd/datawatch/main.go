@@ -6367,8 +6367,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// the session made no changes, so the task cannot be verified as done.
 			diffSection := ""
 			if task.PreTaskSHA != "" && taskDir != "" {
-				diffOut, diffErr := exec.CommandContext(ctx, "git", "-C", taskDir,
-					"diff", task.PreTaskSHA+"..HEAD").Output()
+				diffOut, committedNames, diffErr := committedTaskDiff(ctx, taskDir, task.PreTaskSHA)
 				if diffErr != nil {
 					// BL410 Phase 0 — the git command itself failed; no
 					// judgment ever ran on real content.
@@ -6378,16 +6377,6 @@ func runStart(cmd *cobra.Command, _ []string) error {
 						VerifiedAt: time.Now(),
 						Category:   "infra",
 					}, nil
-				}
-				// Same evidence as diffOut, names only — feeds FilesTouched below.
-				var committedNames []string
-				if nameOut, nerr := exec.CommandContext(ctx, "git", "-C", taskDir,
-					"diff", "--name-only", task.PreTaskSHA+"..HEAD").Output(); nerr == nil {
-					for _, f := range strings.Split(strings.TrimSpace(string(nameOut)), "\n") {
-						if f != "" {
-							committedNames = append(committedNames, f)
-						}
-					}
 				}
 				// Uncommitted changes to already-tracked files, modified during THIS
 				// task's own run (see gitWorkingTreeDiffSince) — the common case with the
@@ -6400,10 +6389,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				// v8.25.12 — detect newly created untracked files (e.g. new docs, test
 				// fixtures) that don't appear in git diff because they haven't been committed.
 				// Build a set of pre-task untracked files for O(1) lookup.
-				preUntracked := make(map[string]struct{}, len(task.PreTaskUntrackedFiles))
-				for _, f := range task.PreTaskUntrackedFiles {
-					preUntracked[f] = struct{}{}
-				}
+				preUntracked := preTaskUntrackedSet(task.PreTaskUntrackedFiles)
 				// The checker's own .verify-output-*.json is left out (see
 				// verifierNewUntrackedFiles): a checker that finished around a
 				// restart leaves it behind, and it must not change this list.

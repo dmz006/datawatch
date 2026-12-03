@@ -836,6 +836,10 @@ func buildCommitMessage(sessionID, summary, task string) string {
 	return refusePromptSubject(msg, task, commitFallbackTitle)
 }
 
+func (g *ProjectGit) refuseInSubfolder(op string) error {
+	return gitguard.RefuseInSubfolder(context.Background(), op, g.dir)
+}
+
 // TagCheckpoint (BL29) creates an annotated tag at HEAD pointing at
 // the pre-/post-session state. Tag name pattern:
 //
@@ -854,6 +858,9 @@ func (g *ProjectGit) TagCheckpoint(kind, sessionID, task string) error {
 	if err := validateGitRef("tag", tag); err != nil {
 		return err
 	}
+	if err := g.refuseInSubfolder("tag checkpoint"); err != nil {
+		return err
+	}
 	msg := fmt.Sprintf("datawatch %s-session checkpoint for %s: %s",
 		kind, sessionID, truncateStr(task, 60))
 	// The message travels on stdin (-F -) so task text never reaches git's argv.
@@ -867,6 +874,9 @@ func (g *ProjectGit) TagCheckpoint(kind, sessionID, task string) error {
 func (g *ProjectGit) Rollback(sessionID string, force bool) error {
 	if !g.IsRepo() {
 		return fmt.Errorf("not a git repo: %s", g.dir)
+	}
+	if err := g.refuseInSubfolder("rollback"); err != nil {
+		return err
 	}
 	tag := "datawatch-pre-" + sessionID
 	if err := validateGitRef("tag", tag); err != nil {
@@ -968,11 +978,10 @@ func (g *ProjectGit) TouchedFiles(since time.Time) []string {
 	}
 
 	if g.IsRepo() {
-		// Tracked modified/staged vs HEAD — git returns repo-relative paths;
+		// Tracked modified/staged vs HEAD — git returns paths relative to g.dir;
 		// join with g.dir so the caller gets absolute paths.
-		if out, err := gitOutput(g.dir, "diff", "--name-only", "HEAD"); err == nil {
-			for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
-				l = strings.TrimSpace(l)
+		if out, err := gitOutput(g.dir, "diff", "--name-only", "-z", "--relative", "HEAD"); err == nil {
+			for _, l := range strings.Split(out, "\x00") {
 				if l != "" {
 					add(filepath.Join(g.dir, l))
 				}
@@ -1098,6 +1107,9 @@ func (g *ProjectGit) pushBranch(push branchPush, remoteName, branch, originURL, 
 		if err := validateGitURL(originURL); err != nil {
 			return err
 		}
+	}
+	if err := g.refuseInSubfolder("push"); err != nil {
+		return err
 	}
 	if originURL == "" {
 		// Fall back to the configured origin (no token injection — caller

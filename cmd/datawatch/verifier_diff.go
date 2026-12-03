@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -308,15 +309,12 @@ func resolveVerifierBackendModelWithSessionModel(
 // the FilesTouched-recording caller so it doesn't have to re-derive the
 // same mtime-scoped file set with a second pass).
 func gitWorkingTreeDiffSince(ctx context.Context, projectDir string, since time.Time) ([]byte, []string, error) {
-	nameOut, err := exec.CommandContext(ctx, "git", "-C", projectDir, "diff", "--name-only", "HEAD").Output()
+	changed, err := gitNameList(ctx, projectDir, "diff", "--name-only", "-z", "--relative", "HEAD")
 	if err != nil {
 		return nil, nil, err
 	}
 	var recent []string
-	for _, f := range strings.Split(strings.TrimSpace(string(nameOut)), "\n") {
-		if f == "" {
-			continue
-		}
+	for _, f := range changed {
 		fi, statErr := os.Stat(filepath.Join(projectDir, f))
 		if statErr != nil {
 			continue // deleted since; nothing to show for it
@@ -331,6 +329,46 @@ func gitWorkingTreeDiffSince(ctx context.Context, projectDir string, since time.
 	args := append([]string{"-C", projectDir, "diff", "HEAD", "--"}, recent...)
 	diff, err := exec.CommandContext(ctx, "git", args...).Output()
 	return diff, recent, err
+}
+
+// The saved list holds unusual names as git quotes them; planned names are plain.
+// Decoding here leaves the saved list valid for tasks already running.
+func preTaskUntrackedSet(files []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(files))
+	for _, f := range files {
+		if strings.HasPrefix(f, `"`) {
+			if name, err := strconv.Unquote(f); err == nil {
+				f = name
+			}
+		}
+		set[f] = struct{}{}
+	}
+	return set
+}
+
+// Callers pass -z: otherwise git quotes unusual names, which then match no file.
+func gitNameList(ctx context.Context, dir string, args ...string) ([]string, error) {
+	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output()
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, name := range strings.Split(string(out), "\x00") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// The names only feed the touched-files record, so only a failed patch is an error.
+func committedTaskDiff(ctx context.Context, dir, preSHA string) (diff []byte, names []string, err error) {
+	diff, err = exec.CommandContext(ctx, "git", "-C", dir, "diff", "--relative", preSHA+"..HEAD").Output()
+	if err != nil {
+		return nil, nil, err
+	}
+	names, _ = gitNameList(ctx, dir, "diff", "--name-only", "-z", "--relative", preSHA+"..HEAD")
+	return diff, names, nil
 }
 
 // priorAttemptWorkLanded collects the committed diff produced by an earlier
@@ -362,17 +400,13 @@ func priorAttemptWorkLanded(ctx context.Context, dir, baseSHA string, commitSHAs
 		if !isAncestor(sha) {
 			continue
 		}
-		d, err := exec.CommandContext(ctx, "git", "-C", dir, "show", "--format=", sha).Output()
+		d, err := exec.CommandContext(ctx, "git", "-C", dir, "show", "--format=", "--relative", sha).Output()
 		if err == nil && len(d) > 0 {
 			diff = append(diff, d...)
 		}
-		n, err := exec.CommandContext(ctx, "git", "-C", dir, "show", "--format=", "--name-only", sha).Output()
+		n, err := gitNameList(ctx, dir, "show", "--format=", "--name-only", "-z", "--relative", sha)
 		if err == nil {
-			for _, name := range strings.Split(strings.TrimSpace(string(n)), "\n") {
-				name = strings.TrimSpace(name)
-				if name == "" {
-					continue
-				}
+			for _, name := range n {
 				if _, dup := seen[name]; dup {
 					continue
 				}

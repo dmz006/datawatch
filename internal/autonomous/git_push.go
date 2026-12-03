@@ -31,6 +31,7 @@ import (
 	"sync"
 
 	"github.com/dmz006/datawatch/internal/git"
+	"github.com/dmz006/datawatch/internal/gitguard"
 )
 
 // pushLockMu guards pushPerPRD. Package-level (not on Manager) so the
@@ -116,13 +117,20 @@ func (m *Manager) pushValidatedWork(prd *PRD, finalGatesPassed bool) {
 			return // detached HEAD with no recorded work branch — no state change
 		}
 		log.Printf("autonomous: prd %s push-on-complete (branch): pushing %s to remote %s", saved.ID, branch, remote)
-		m.recordPushOutcome(saved, git.PushWorkBranch(ctx, dir, remote, branch, scan), policy)
+		m.recordPushOutcome(saved, pushWorkBranchFromTop(ctx, dir, remote, branch, scan), policy)
 	case git.PushDefaultBranch:
 		if !finalGatesPassed {
 			return
 		}
 		m.recordPushOutcome(saved, git.CompletionDefaultBranchRefusal(remote), policy)
 	}
+}
+
+func pushWorkBranchFromTop(ctx context.Context, dir, remote, branch string, scan git.SecretScanPolicy) git.PushResult {
+	if err := gitguard.RefuseInSubfolder(ctx, "push", dir); err != nil {
+		return git.PushResult{Kind: git.PushFailOther, Remote: remote, Reason: err.Error()}
+	}
+	return git.PushWorkBranch(ctx, dir, remote, branch, scan)
 }
 
 // effectiveSecretScan resolves the live pre-push secret scan policy for
