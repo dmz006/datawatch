@@ -102,14 +102,11 @@ The rules are in [Compute-node pools and slots](#compute-node-pools-and-slots).
 
 Other channels:
 
-- **PWA:** Settings > Compute > node edit > *Max concurrent sessions*;
-  LLM edit > *Max in flight*; Settings > General > Automata > capacity
+- **PWA:** Settings > Compute > node edit > *Max concurrent sessions* and
+  *Session slots*; LLM edit > *Max in flight*; Settings > General > Automata > capacity
   fields; the Capacity card on the Automation sub-tab's Resources tab shows the
   machine-wide pools and the queue.
 - **MCP:** `compute_node_update` (`max_concurrent_sessions`),
-- **PWA:** Settings > Compute > node edit > *Max concurrent sessions* and
-  *Session slots*; LLM edit > *Max in flight*; Settings > General > Automata >
-  capacity fields; Automata > Capacity card shows pools and the queue.
 - **MCP:** `compute_node_update` (`session_slots`, `max_concurrent_sessions`, `hard_limit`),
   `llm_update` (`max_inflight`), `config_set` for
   `autonomous.capacity_*` and `session.reserved_interactive`,
