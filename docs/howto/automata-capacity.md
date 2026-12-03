@@ -104,7 +104,7 @@ Other channels:
 
 - **PWA:** Settings > Compute > node edit > *Max concurrent sessions*;
   LLM edit > *Max in flight*; Settings > General > Automata > capacity
-  fields; the Capacity card on the Automata tab's Automation sub-tab shows the
+  fields; the Capacity card on the Automation sub-tab's Resources tab shows the
   machine-wide pools and the queue.
 - **MCP:** `compute_node_update` (`max_concurrent_sessions`),
 - **PWA:** Settings > Compute > node edit > *Max concurrent sessions* and

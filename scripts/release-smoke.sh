@@ -338,7 +338,8 @@ YAML
     # own). "make build", not a bare "go build": it also generates the embedded
     # docs index, without which the daemon lists no how-tos.
     echo "Building datawatch from this tree for the smoke daemon (make build)..."
-    if ! (cd "$REPO_DIR" && make build); then
+    # make build does not build the channel bridge; the daemon resolves it beside its own binary (internal/channel/channel.go BinaryPath).
+    if ! (cd "$REPO_DIR" && make build && go build -trimpath -ldflags="-s -w" -o bin/datawatch-channel ./cmd/datawatch-channel/); then
       echo "ERROR: make build failed and the tree has no datawatch binary; not using one from PATH." >&2
       echo "       Set DATAWATCH_BIN=<path> to name a binary." >&2
       exit 1
@@ -4605,7 +4606,7 @@ try:
   ls.sort(key=lambda l: 0 if l.get("kind") == "ollama" else 1)
   if ls:
     l = ls[0]
-    out = {"kind": l.get("kind", "ollama")}
+    out = {"kind": l.get("kind", "ollama"), "uses": ["task"]}
     if l.get("compute_nodes"): out["compute_nodes"] = l["compute_nodes"]
     if l.get("models"): out["models"] = l["models"]
     print(json.dumps(out))
@@ -4673,8 +4674,21 @@ print(json.dumps({
         UC_IDS+=("$UC_PID")
         UC_DEC=$(curl "${curl_args[@]}" --max-time 300 -X POST -H "Content-Type: application/json" -d '{}' \
           "$BASE/api/autonomous/prds/$UC_PID/decompose" -w "\n__HTTP_%{http_code}__" 2>/dev/null || true)
-        if ! echo "$UC_DEC" | grep -q "__HTTP_200__"; then
-          UC_PLAN_FAIL="decompose of $UC_PID failed"
+        UC_DEC_OK=0
+        if echo "$UC_DEC" | grep -q "__HTTP_200__"; then
+          UC_DEC_OK=1
+        elif echo "$UC_DEC" | grep -q "__HTTP_202__"; then
+          # BL328: decompose answers 202 and runs async; approve only once its status is complete.
+          UC_ST=""
+          for _ in $(seq 1 150); do
+            UC_ST=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$UC_PID/decompose/status" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+            [[ "$UC_ST" == complete || "$UC_ST" == error ]] && break
+            sleep 2
+          done
+          [[ "$UC_ST" == complete ]] && UC_DEC_OK=1
+        fi
+        if [[ "$UC_DEC_OK" != 1 ]]; then
+          UC_PLAN_FAIL="decompose of $UC_PID failed (${UC_ST:-$UC_DEC})"
           continue
         fi
         curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
@@ -4710,7 +4724,8 @@ print(json.dumps({
             sleep 1
           done
           if [[ "$UC_A_RUN" != "1" ]]; then
-            skip "capacity admission wait/release: first task $UC_TASK_A never showed as running holding llm:$UC_LLM; waiting and release not exercised"
+            UC_A_ERR=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$UC_PA" 2>/dev/null | python3 -c 'import json,sys;t=json.load(sys.stdin)["stories"][0]["tasks"][0];print(t.get("error") or t.get("status") or "")' 2>/dev/null || true)
+            skip "capacity admission wait/release: first task $UC_TASK_A never showed as running holding llm:$UC_LLM (first task error: ${UC_A_ERR:-none}); waiting and release not exercised"
           else
             curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d '{}' "$BASE/api/autonomous/prds/$UC_PB_ID/run" >/dev/null 2>&1 || true
             UC_B_VIEW=""
