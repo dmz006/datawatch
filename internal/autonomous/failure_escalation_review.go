@@ -92,6 +92,9 @@ func (r *reviewRequeue) apply(t *Task, now time.Time) {
 	if r.reportPath != "" {
 		t.ReportPath = r.reportPath
 	}
+	if r.req.Spec != "" || r.filesChanged || r.readOnlyChanged || r.reportPath != "" {
+		t.DaemonAdded = false
+	}
 	t.PriorAttemptHint = r.hint()
 }
 

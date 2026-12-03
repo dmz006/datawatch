@@ -5038,6 +5038,7 @@ func (m *Manager) EditTask(prdID, taskID, newSpec string, readOnly *bool, report
 					if verificationScriptReason != "" {
 						prd.Story[si].Tasks[ti].VerificationScriptReason = verificationScriptReason
 					}
+					prd.Story[si].Tasks[ti].DaemonAdded = false
 					prd.Story[si].Tasks[ti].UpdatedAt = time.Now()
 					found = true
 					break
@@ -6359,6 +6360,7 @@ func (m *Manager) SetTaskFiles(prdID, taskID string, files []string, actor strin
 			for ti := range prd.Story[si].Tasks {
 				if prd.Story[si].Tasks[ti].ID == taskID {
 					prd.Story[si].Tasks[ti].FilesPlanned = files
+					prd.Story[si].Tasks[ti].DaemonAdded = false
 					prd.Story[si].Tasks[ti].UpdatedAt = time.Now()
 					found = true
 					break
@@ -7743,6 +7745,7 @@ func (m *Manager) InstantiateTemplate(templateID string, vars map[string]string,
 				t2 := t
 				t2.Spec = subst(t.Spec)
 				t2.Title = subst(t.Title)
+				t2.DaemonAdded = false
 				tasks2 = append(tasks2, t2)
 			}
 			st2.Tasks = tasks2

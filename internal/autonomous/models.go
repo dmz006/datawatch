@@ -1734,6 +1734,9 @@ type Task struct {
 	// DaemonRun true means the daemon performs the task itself and no
 	// session is started for it.
 	DaemonRun bool `json:"daemon_run,omitempty"`
+	// DaemonAdded is set only on a task datawatch appends itself: the planner never wrote it, so the
+	// plan check asks it for no script or existing file. Planner output and edits clear it.
+	DaemonAdded bool `json:"daemon_added,omitempty"`
 	// PackInputs holds the redacted pack input values resolved when the task
 	// was created. Secret inputs show their vault reference or a mask. Never
 	// updated after creation.

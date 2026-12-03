@@ -585,6 +585,7 @@ func ParsePlanning(raw string) (title string, stories []Story, err error) {
 		for ti := range stories[si].Tasks {
 			t := &stories[si].Tasks[ti]
 			t.RulesApplied = normalizeRulesApplied(t.RulesApplied)
+			t.DaemonAdded = false
 		}
 	}
 	applyWorkerProfileLines(stories)

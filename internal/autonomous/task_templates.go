@@ -187,6 +187,7 @@ func taskForTemplate(story Story, def config.TaskTemplateDef, baseDepends []stri
 		Title:                    title,
 		Spec:                     spec,
 		Status:                   TaskQueued,
+		DaemonAdded:              true,
 		DependsOn:                uniqueStrings(depends),
 		Kind:                     def.Kind,
 		ReadOnly:                 def.ReadOnly,
