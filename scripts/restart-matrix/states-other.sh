@@ -864,13 +864,22 @@ state_pipeline_killed_on_exit() {
   SC_BEFORE="$RM_SNAP/$name.before.json"
   rm_snapshot "$name-before" "" "$SC_BEFORE"
   rm_daemon_restart || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
-  sleep 40
+  if [[ "$RM_STOP_SIGNAL" == KILL ]]; then
+    rm_wait_until 150 ot_pipeline_is completed || true
+  else
+    sleep 40
+  fi
   SC_FINAL="$RM_SNAP/$name.final.json"
   rm_snapshot "$name-final" "" "$SC_FINAL"
 
   rm_check "restart_exited_on_term" "$([[ "${RM_RESTART_TERM_CLEAN:-}" == true ]] && echo 0 || echo 1)" "daemon pid ${RM_RESTART_OLD_PID:-?} down in ${RM_RESTART_DOWN_SECONDS:-?}s"
-  rm_check "pipeline_paused_and_says_why" "$(ot_pipeline_is paused && [[ "$(ot_pipeline_field .error)" == *"before it reported a result"* ]] && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
-  rm_check "no_task_started_again" "$([[ "$(rm_ctrl_count worker.starts)" == 1 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  if [[ "$RM_STOP_SIGNAL" == KILL ]]; then
+    rm_check "pipeline_carried_on_under_kill" "$(ot_pipeline_is completed && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+    rm_check "each_task_started_once" "$([[ "$(rm_ctrl_count worker.starts)" == 2 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  else
+    rm_check "pipeline_paused_and_says_why" "$(ot_pipeline_is paused && [[ "$(ot_pipeline_field .error)" == *"before it reported a result"* ]] && echo 0 || echo 1)" "pipeline: $(ot_pipeline)"
+    rm_check "no_task_started_again" "$([[ "$(rm_ctrl_count worker.starts)" == 1 ]] && echo 0 || echo 1)" "worker starts: $(rm_ctrl_count worker.starts)"
+  fi
   rm_state_end "$SC_BEFORE" "$SC_FINAL" "pipeline across a restart with session.kill_sessions_on_exit"
 }
 
