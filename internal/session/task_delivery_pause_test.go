@@ -228,3 +228,42 @@ func TestTaskDelivery_WorkingAtWindowEndIsPausedNotDelivered(t *testing.T) {
 		t.Fatalf("held=%v alerts=%d", store.taskIsHeld(sess.FullID), len(*alerts))
 	}
 }
+
+// The report's verified case: with no restart, a turn that outlasts one window
+// ends before the last one, and the task is typed once.
+func TestTaskDelivery_TurnEndingBeforeTheLastWindowStillGetsTheTask(t *testing.T) {
+	mgr, fake := newTestManagerWithFake(t)
+	sess := tdrSaveWaiting(t, mgr, "tdw8")
+	start := time.Now()
+	sess.State, sess.BackendFamily, sess.DaemonDeliversTask, sess.Task = StateRunning, "claude-code", true, rddTask
+	sess.LastChannelEventAt = start
+	if err := mgr.SaveSession(sess); err != nil {
+		t.Fatal(err)
+	}
+	mgr.paneChildFn = func(string) bool { return true }
+	tdrSetPane(fake, sess.TmuxSession, rcpBusyPane)
+	store, alerts := rcpAttach(t, mgr)
+	clock := tdrInstallFakeClock(t, mgr, start)
+	mgr.sleepFn = func(d time.Duration) {
+		clock.sleep(d)
+		switch {
+		case rddTyped(fake) > 0:
+			tdrSetPane(fake, sess.TmuxSession, rcpShownPane(rddTask))
+		case clock.now().Sub(start) > 4*time.Second:
+			tdrSetPane(fake, sess.TmuxSession, tdIdlePane)
+		}
+	}
+	if !mgr.ClaimTaskDelivery(sess.FullID) {
+		t.Fatal("ClaimTaskDelivery lost the claim")
+	}
+	if err := mgr.DeliverOneShotTask(sess.FullID, rddTask, 3, 3*time.Second, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	cur, _ := mgr.GetSession(sess.FullID)
+	if s := mgr.store.Snapshot(cur); s.TaskVerifiedAt == nil || rddTyped(fake) != 1 {
+		t.Fatalf("verified=%v typed=%d, want delivered once", s.TaskVerifiedAt, rddTyped(fake))
+	}
+	if store.taskIsHeld(sess.FullID) || len(*alerts) != 0 {
+		t.Fatal("a delivered task was paused")
+	}
+}

@@ -1151,7 +1151,8 @@ which is typed without Enter.
   was not typed again; an earlier attempt may already have typed it, so check
   what ran in that terminal.
 - A restarted session that resumes its conversation and is already working
-  never shows an empty prompt. When no ready prompt appears, task delivery reads
+  never shows an empty prompt. When no ready prompt appears by the end of the
+  last delivery attempt, task delivery reads
   the screen and asks the liveness check (process alive, output or channel
   activity within the liveness window). An active session whose screen shows
   work, with its input row on screen, is left running with nothing typed, even

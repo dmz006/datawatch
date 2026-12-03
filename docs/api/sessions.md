@@ -86,7 +86,7 @@ reads the screen before doing anything:
 | No input box within the delivery window | Pauses the task. |
 
 A **paused task** is also what a delivery leaves when the agent is alive and
-working at the end of its window and the task is not on screen. It is listed as
+working at the end of its last window and the task is not on screen. It is listed as
 a schedule of the session holding the task, with `not_typed_again: true` and the
 reason in `last_error`, and raises one alert, `Task paused, not shown to have
 arrived`. datawatch never types the task from it, and a later restart does not
