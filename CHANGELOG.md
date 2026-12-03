@@ -31,6 +31,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Security
 - Ids used in file paths are now checked: council runs and eval runs are read and saved only under a plain id (no path parts). Any other id answers like a missing run and is logged without repeating it. Run ids that datawatch creates are unaffected.
+### Added
+- Engine support to decide whether a project's supervisor may be started for a waiting request: only a defined supervisor whose worker family has a proven take, with no global, project or supervisor pause, no spending hold, no start already running for the project and the start count (saved before each launch) under a limit passed in; anything unreadable means no start. Nothing calls it yet, so behavior does not change.
+- Engine support to retry a failed bug intake up to a limit and then report it as used up. No timer, setting or command calls it yet, so behavior does not change. A retry is saved before it offers the defect; if a save fails, nothing is offered or counted unsaved and the error is returned.
+- Every supervisor handover, at set-up and at each scheduled spawn, has an "Open requests for this role" section listing the project supervisor's open requests by ID, kind, state and reason code; a store that cannot be read says so.
+
+### Changed
+- A defect intake with no priority (CLI `--priority` omitted, REST `priority` absent, MCP `priority` omitted) now takes its priority from the kind table instead of pinning the batch or Automaton to 0. An explicit priority, 0 included, still pins it; a batch pins only when one of its defects was given a priority. This is now saved with each defect, so after a split intake pins a side only if a defect in it was given a priority. A priority set directly on a batch is not cleared or lowered by intake or split (a higher explicit defect still raises it under `highest_member`). Batches saved earlier read as before: every defect counts as given and the pin stays.
+
+### Fixed
+- A delivery request no longer tells a new holder the rules version given to the earlier holder: when the holder ends, the saved "rules version given" is cleared with the delivery record, so the next holder is given the current version.
 
 ## v9.187.64 — Typing protection and proof of completion
 

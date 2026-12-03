@@ -4335,6 +4335,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				}
 				return ""
 			}); supDeps != nil {
+			supDeps.Requests = supervisorOpenRequestSource(deliveryWire.requestStore)
 			mgr.SetScheduledSpawnTaskHook(supervisorSpawnTaskHook(cfg, supDeps))
 		}
 		// Pre-push secret scan audit (git.secret_scan): ONE sink over the

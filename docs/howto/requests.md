@@ -46,6 +46,8 @@ decides what may go to the next holder and lists the rest for you.
 - The proof is per session. It carries to a second role while the session holds
   one. A session that holds no role any more (released, or ended) proves it
   again at its next one.
+- A supervisor's handover lists the open requests for its project: their IDs,
+  kinds, states and reason codes, never their words.
 
 ## Workers
 

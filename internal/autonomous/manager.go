@@ -8668,6 +8668,7 @@ func (m *Manager) SetPRDPriority(prdID string, n int) error {
 	m.store.WithLock(func() {
 		prd.Priority = n
 		prd.PrioritySource = PrioritySourceExplicit
+		prd.PriorityFromIntake = false
 		prd.UpdatedAt = time.Now()
 	})
 	if err := m.store.SavePRD(prd); err != nil {

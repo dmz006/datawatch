@@ -22,7 +22,7 @@ func (s *Server) toolAutonomousDefectIntake() mcpsdk.Tool {
 		mcpsdk.WithArray("files", mcpsdk.WithStringItems(), mcpsdk.Description("Repo-relative paths the fix is expected to touch")),
 		mcpsdk.WithString("kind", mcpsdk.Description("Declared change kind: test_only, docs_only, script_only, rule_tweak or lint_tweak. Anything else is not a tiny fix.")),
 		mcpsdk.WithString("area", mcpsdk.Description("Area used to pick an open batch")),
-		mcpsdk.WithNumber("priority", mcpsdk.Description("Higher is more urgent (default 0)")),
+		mcpsdk.WithNumber("priority", mcpsdk.Description("Higher is more urgent. Omit to take the priority from the kind table; an explicit value (0 included) pins the batch")),
 	)
 }
 
@@ -40,7 +40,9 @@ func (s *Server) handleAutonomousDefectIntake(_ context.Context, req mcpsdk.Call
 		"files":       req.GetStringSlice("files", nil),
 		"kind":        req.GetString("kind", ""),
 		"area":        req.GetString("area", ""),
-		"priority":    int(req.GetFloat("priority", 0)),
+	}
+	if _, given := req.GetArguments()["priority"]; given {
+		body["priority"] = int(req.GetFloat("priority", 0))
 	}
 	out, err := s.proxyJSON(http.MethodPost, "/api/autonomous/defects/intake", body)
 	return llmSetterResult(out, err)

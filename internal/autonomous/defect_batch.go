@@ -42,11 +42,13 @@ const (
 )
 
 // QueueDefect is one queued defect. A higher Priority is more urgent.
+// The zero value of NoPriority means given, so records written before it read as before.
 type QueueDefect struct {
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
 	Description string   `json:"description,omitempty"`
 	Priority    int      `json:"priority"`
+	NoPriority  bool     `json:"no_priority,omitempty"`
 	Project     string   `json:"project"`
 	Area        string   `json:"area,omitempty"`
 	Files       []string `json:"files,omitempty"`
@@ -66,23 +68,38 @@ type DefectBatch struct {
 	allowUnrelated bool
 }
 
-// RecomputePriority sets Priority from the members by the batch's rule.
+// A member filed without a priority must not pull the batch to 0.
 func (b *DefectBatch) RecomputePriority() {
-	if len(b.Defects) == 0 {
+	given := b.givenDefects()
+	if len(given) == 0 {
 		b.Priority = 0
 		return
 	}
 	if b.PriorityRule == config.DefectPriorityFirstMember {
-		b.Priority = b.Defects[0].Priority
+		b.Priority = given[0].Priority
 		return
 	}
-	max := b.Defects[0].Priority
-	for _, d := range b.Defects[1:] {
+	max := given[0].Priority
+	for _, d := range given[1:] {
 		if d.Priority > max {
 			max = d.Priority
 		}
 	}
 	b.Priority = max
+}
+
+func (b *DefectBatch) HasExplicitPriority() bool {
+	return len(b.givenDefects()) > 0
+}
+
+func (b *DefectBatch) givenDefects() []QueueDefect {
+	var out []QueueDefect
+	for _, d := range b.Defects {
+		if !d.NoPriority {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // GroupDefects assigns defects to batches by the configured grouping keys.
@@ -238,10 +255,11 @@ func buildDefectStory(prdID string, d QueueDefect) (PlanStory, []string) {
 		DefectID: d.ID,
 		Story: Story{
 			ID: sid, PRDID: prdID, Status: StoryPending,
-			Title:        fmt.Sprintf("Fix defect %s: %s", d.ID, d.Title),
-			Description:  d.Description,
-			Tasks:        tasks,
-			FilesPlanned: append([]string(nil), d.Files...),
+			Title:            fmt.Sprintf("Fix defect %s: %s", d.ID, d.Title),
+			Description:      d.Description,
+			Tasks:            tasks,
+			FilesPlanned:     append([]string(nil), d.Files...),
+			DefectNoPriority: d.NoPriority,
 		},
 	}, ids
 }
