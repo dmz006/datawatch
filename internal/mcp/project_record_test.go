@@ -479,7 +479,7 @@ func TestProjectTimelineReturnsNewFieldsUnchanged(t *testing.T) {
 	}
 }
 
-// job left-LIM-c-surfaces: the MCP tool opens a release plan by level and returns its themes and items unchanged.
+// Source: design 2026-11-27 B, MCP tool: the release plan opens by level and returns its themes and items unchanged.
 func TestProjectTimelineReleasePlanByLevel(t *testing.T) {
 	const planBody = `{"project":"acme","level":"automata","parent":"p1","themes":[{"id":"t1","name":"Core","items":1}],"rows":[{"kind":"automaton","id":"a1","title":"Alpha","theme":"t1","status":"completed"}]}`
 	cap, s, done := newRecordServer(t, planBody)
