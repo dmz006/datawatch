@@ -23,9 +23,6 @@
 // running=true so the client draws it to now. An arc or Automaton with nothing
 // to draw has first=null and last=null.
 //
-// A release plan is a release_plan row after the arcs; parent=<plan id> lists its
-// items with their theme, and parent=<automation id> inside it lists that Automation's Automata.
-//
 // Query: level=arcs|automata|tasks, parent=<arc id>|none (level=automata),
 // automaton=<Automaton id> (level=tasks), focus=<arc id>|none, limit (1-200,
 // default 50) and cursor (opaque) to page the rows of a level. A focus reply is
