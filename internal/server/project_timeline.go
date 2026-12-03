@@ -2,11 +2,10 @@
 //
 // The timeline answers "when did each arc, Automaton and task of this project
 // start and finish" without fetching every task up front. It returns one level
-// at a time: arcs and release plans (default), the Automata under an arc, the
-// items of a release plan (each with a theme, plus the plan's themes), the
-// Automata of an Automation, or the tasks of one Automaton. A client draws the
-// bars first and asks for children only for the rows it expands. focus=<arc>
-// returns one arc's Automata and their tasks in a single reply.
+// at a time: arcs (default), the Automata under an arc, or the tasks of one
+// Automaton. A client draws the arc bars first and asks for children only for
+// the rows it expands. focus=<arc> returns one arc's Automata and their tasks in
+// a single reply.
 //
 // Membership follows the project roll-up: an Automaton belongs to the arc whose
 // Automation holds it (PRD.AutomationID, else the Automation whose members
@@ -24,11 +23,10 @@
 // running=true so the client draws it to now. An arc or Automaton with nothing
 // to draw has first=null and last=null.
 //
-// Query: level=arcs|automata|tasks, parent=<arc id>|<release plan id>|<Automation
-// id>|none (level=automata), automaton=<Automaton id> (level=tasks), focus=<arc
-// id>|none, limit (1-200, default 50) and cursor (opaque) to page the rows of a
-// level. A focus reply is not paged. Reads require CapAutonomousRead, as the
-// other project reads do.
+// Query: level=arcs|automata|tasks, parent=<arc id>|none (level=automata),
+// automaton=<Automaton id> (level=tasks), focus=<arc id>|none, limit (1-200,
+// default 50) and cursor (opaque) to page the rows of a level. A focus reply is
+// not paged. Reads require CapAutonomousRead, as the other project reads do.
 
 package server
 
@@ -646,8 +644,7 @@ func timelineAutomationsFor(parent string, arcs map[string]bool, autos []*autono
 	return out
 }
 
-// Release groups are built from summary entries alone: loading each item's
-// record would read the whole plan to show one level.
+// Automata in a release group come from summary entries, so a level request loads no Automaton record.
 type timelineReleases struct {
 	byID       map[string]*autonomous.SummaryEntry
 	members    map[string][]*autonomous.SummaryEntry
@@ -776,15 +773,26 @@ func (t timelineReleases) planRow(sm planrecords.Summary, v planrecords.ThemesVi
 		Start: first, End: last, Status: status, Release: sm.Release}
 }
 
+func timelinePlanView(in timelineInput, sm planrecords.Summary) (planrecords.ThemesView, *timelineError) {
+	if in.PlanItems == nil {
+		return planrecords.ThemesView{}, nil
+	}
+	v, err := in.PlanItems(sm.UID)
+	if err != nil {
+		return v, &timelineError{http.StatusInternalServerError, "could not read the release plan " + sm.ID}
+	}
+	return v, nil
+}
+
 func timelinePlanViews(in timelineInput) ([]planrecords.ThemesView, *timelineError) {
 	if in.PlanItems == nil {
 		return nil, nil
 	}
 	views := make([]planrecords.ThemesView, 0, len(in.Releases))
 	for _, sm := range in.Releases {
-		v, err := in.PlanItems(sm.UID)
-		if err != nil {
-			return nil, &timelineError{http.StatusInternalServerError, "could not read the release plan " + sm.ID}
+		v, terr := timelinePlanView(in, sm)
+		if terr != nil {
+			return nil, terr
 		}
 		views = append(views, v)
 	}
@@ -792,17 +800,17 @@ func timelinePlanViews(in timelineInput) ([]planrecords.ThemesView, *timelineErr
 }
 
 func timelineReleaseChildren(in timelineInput, mem projectMembership, out *projectTimeline) ([]timelineRow, *timelineError) {
-	views, terr := timelinePlanViews(in)
-	if terr != nil {
-		return nil, terr
-	}
 	rel := newTimelineReleases(in, mem)
-	rows := []timelineRow{}
-	for i := range views {
-		if in.Releases[i].ID != in.Parent {
+	for _, sm := range in.Releases {
+		if sm.ID != in.Parent {
 			continue
 		}
-		items, themeOf, themes := rel.items(views[i])
+		v, terr := timelinePlanView(in, sm)
+		if terr != nil {
+			return nil, terr
+		}
+		items, themeOf, themes := rel.items(v)
+		rows := []timelineRow{}
 		ids := map[string]bool{}
 		for j, it := range items {
 			row := rel.itemRow(it)
@@ -814,14 +822,19 @@ func timelineReleaseChildren(in timelineInput, mem projectMembership, out *proje
 		out.Edges = timelineEdgesAmong(in.Automations, ids)
 		return rows, nil
 	}
-	for i := range views {
-		items, _, _ := rel.items(views[i])
+	for _, sm := range in.Releases {
+		v, terr := timelinePlanView(in, sm)
+		if terr != nil {
+			return nil, terr
+		}
+		items, _, _ := rel.items(v)
 		for _, it := range items {
 			if it.Kind != planrecords.ItemAutomation || it.ID != in.Parent {
 				continue
 			}
 			list := append([]*autonomous.SummaryEntry(nil), rel.members[it.ID]...)
 			sortAutomataByStart(list)
+			rows := []timelineRow{}
 			ids := map[string]bool{}
 			for _, p := range list {
 				rows = append(rows, rel.automatonRow(p))

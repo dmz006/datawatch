@@ -56,6 +56,7 @@ func writeLargePlan(t *testing.T, dir string, ids []string, themes int) *planrec
 	return st
 }
 
+// Source: design 2026-11-27 A, plans hold 2000 items and the timeline loads one level at a time.
 func TestPlanHolds2000AndTimelineLoadsByLevel(t *testing.T) {
 	t.Run("limit", testPlanHolds2000)
 	t.Run("timeline", testTimelineLoadsReleasePlanByLevel)
