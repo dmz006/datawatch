@@ -79,6 +79,7 @@ func TestRestartDuringDeliveryTheMarksSurviveAKilledDaemon(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer func() { _ = st.Close() }()
 		got, ok := st.Get(sess.FullID)
 		if !ok {
 			t.Fatal("no record on disk")
