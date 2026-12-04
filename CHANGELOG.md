@@ -11,6 +11,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The scan rules grader has a test that proves a grader fail verdict fails a scan that otherwise passes.
 - A smoke run no longer leaves an empty `/tmp/dw-daemon-state.*` folder when it is rerun after a signal in a background job.
 
+## v9.188.2 — cross-spawn security fix
+
+### Security
+- The channel bridge's `cross-spawn` is upgraded from 7.0.6 to 7.1.2 by an override in `channel/package.json`, closing Dependabot alerts 85 (GHSA-ghv9-86vm-4v8m, critical) and 86 (GHSA-m6qr-m48x-3xhh, high). Downstream review: `cross-spawn` is reached only through `@modelcontextprotocol/sdk`'s stdio client (`client/stdio.js`); the channel bridge uses only the server side, and the 7.x API it relies on is unchanged. No other dependency changed.
+
 ## v9.188.1 — Dependency security updates
 
 ### Security
