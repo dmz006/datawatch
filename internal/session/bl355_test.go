@@ -220,7 +220,7 @@ func TestBL355_ReconcileClearsAliveOnTermination(t *testing.T) {
 	// Inject probe to prevent real tmux calls (tmux not alive anyway, so branch won't reach probe).
 	mgr.probeClaudeAliveFunc = func(s *Session) bool { return true }
 
-	// reconcileSessions: tmux not alive → isActive && !tmuxAlive → StateComplete.
+	// Record 5fb50001: a vanished terminal with nothing shown ends failed.
 	// BL355 fix: ClaudeAlive must be cleared before saving.
 	mgr.reconcileSessions(context.Background())
 
@@ -228,10 +228,10 @@ func TestBL355_ReconcileClearsAliveOnTermination(t *testing.T) {
 	if !ok {
 		t.Fatal("session not found after reconcile")
 	}
-	if reloaded.State != StateComplete {
-		t.Errorf("state = %v, want StateComplete", reloaded.State)
+	if reloaded.State != StateFailed {
+		t.Errorf("state = %v, want StateFailed", reloaded.State)
 	}
 	if reloaded.ClaudeAlive != nil {
-		t.Errorf("ClaudeAlive should be nil after StateComplete, got %v", *reloaded.ClaudeAlive)
+		t.Errorf("ClaudeAlive should be nil after the end, got %v", *reloaded.ClaudeAlive)
 	}
 }

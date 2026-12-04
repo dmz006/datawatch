@@ -218,27 +218,28 @@ func TestPaneMonitorDoesNotCompleteAClosedFailedClaudeRun(t *testing.T) {
 	stillFailed(t, l)
 }
 
-// Only this launch's own failure counts: otherwise a closed terminal reads as
-// it did before.
-func TestClosedTerminalWithoutThisLaunchFailingIsAsBefore(t *testing.T) {
+// Only this launch's own lines count. Record 5fb50001: where they show neither a
+// failure nor a clean exit, the terminal was lost and the run never reads complete.
+func TestClosedTerminalWithoutThisLaunchFailingReadsWhatTheLaunchShowed(t *testing.T) {
 	const old = "earlier run\r\n" + failLine7 + "\r\nuser@host:~$ \r\n"
 	for name, c := range map[string]struct {
 		log   string
 		start int64
+		want  State
 	}{
-		"no exit line":                       {"made-up agent output\r\n", 0},
-		"clean exit":                         {"made-up\r\nDATAWATCH_COMPLETE: claude done\r\nuser@host:~$ exit\r\n", 0},
-		"a failure, then a clean exit":       {old + "DATAWATCH_COMPLETE: claude done\r\n", 0},
-		"the failure is an earlier launch's": {old + "relaunched agent output\r\n", int64(len(old))},
-		"the typed command only":             {typedLine + "\r\n", 0},
+		"no exit line":                       {"made-up agent output\r\n", 0, StateFailed},
+		"clean exit":                         {"made-up\r\nDATAWATCH_COMPLETE: claude done\r\nuser@host:~$ exit\r\n", 0, StateComplete},
+		"a failure, then a clean exit":       {old + "DATAWATCH_COMPLETE: claude done\r\n", 0, StateComplete},
+		"the failure is an earlier launch's": {old + "relaunched agent output\r\n", int64(len(old)), StateFailed},
+		"the typed command only":             {typedLine + "\r\n", 0, StateFailed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newLaunch(t, func(s *Session) { s.LaunchLogStart = c.start })
 			writeOutputLog(t, l, c.log)
 			l.closeTerminal(t)
 			l.reconcile()
-			if s := l.snap(); s.State != StateComplete {
-				t.Fatalf("state=%s, want complete as before", s.State)
+			if s := l.snap(); s.State != c.want || s.TerminalLost != (c.want == StateFailed) {
+				t.Fatalf("state=%s lost=%v note=%q, want %s", s.State, s.TerminalLost, s.EndNote, c.want)
 			}
 		})
 	}
@@ -287,8 +288,8 @@ func TestClosedTerminalAfterAClaudeFailureEncryptedLog(t *testing.T) {
 		}
 		l.closeTerminal(t)
 		l.reconcile()
-		if s := l.snap(); s.State != StateComplete {
-			t.Fatalf("state=%s: the earlier launch's failure was charged to this one", s.State)
+		if s := l.snap(); !s.TerminalLost || strings.Contains(s.EndNote, "claude exited") {
+			t.Fatalf("state=%s note=%q: the earlier launch's failure was charged to this one", s.State, s.EndNote)
 		}
 	})
 }

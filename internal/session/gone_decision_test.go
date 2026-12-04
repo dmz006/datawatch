@@ -219,6 +219,8 @@ func TestAVanishedTerminalIsCompleteOnlyWhereTheRunShowedIt(t *testing.T) {
 		"shell, nothing said":                 {family: "shell", log: "$ make\r\n", want: StateFailed},
 		"shell, a completion line, then more": {family: "shell", log: "DATAWATCH_COMPLETE: first part\r\nmore\r\n", want: StateFailed},
 		"claude, a completion line last":      {family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: done\r\n", want: StateComplete},
+		"claude, clean exit, then the shell":  {family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: claude done\r\nuser@host:~$ exit\r\n", want: StateComplete},
+		"one-time shell, a printed line":      closedRuns()["one-time shell, a printed completion line"],
 		"one-time shell, no verdict":          closedRuns()["one-time shell, no printed completion line"],
 		"one-time shell, verdict exit 0":      closedRuns()["one-time shell, verdict exit 0"],
 	} {
@@ -257,4 +259,17 @@ func TestASessionWithoutATerminalIsNotLost(t *testing.T) {
 		closedRoutes()[route](mgr)
 	}
 	assertGoneState(t, mgr, sess.FullID, StateRunning)
+}
+
+// docs/howto/sessions-deep-dive.md "When datawatch cannot show a task arrived": whatever the screen
+// prints, such a run is not complete, so its lost terminal is not a finished run either.
+func TestAnUnshownTaskWithALostTerminalIsNotDone(t *testing.T) {
+	mgr, _ := newTestManagerWithFake(t)
+	sess := closedRecord(t, mgr, closedRun{family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: done\r\n"}, StateRunning)
+	mgr.store.Mutate(func() { sess.DaemonDeliversTask, sess.TaskDeliveryUnverified = true, true })
+	closedRoutes()["reconciler"](mgr)
+	assertGoneState(t, mgr, sess.FullID, StateFailed)
+	if lost, done := mgr.RestartOutcome(sess.FullID); !lost || done || !mgr.store.Snapshot(sess).TerminalLost {
+		t.Fatalf("outcome=(%v,%v)", lost, done)
+	}
 }
