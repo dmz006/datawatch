@@ -147,6 +147,10 @@ Work that was squashed or ported by hand does not contain the branch: record it
 with `backfill`. If the branch is no longer in the repository, nothing can be
 checked: the record is stored as given and the landing is not changed.
 
+An Automation has no branch of its own: when the branch of one of its member
+Automata is in the merge repository, a `merge_step` record on it is checked for
+the commit and the remote. Otherwise it is stored as given.
+
 For such a record the commit must be a commit id: hex only, either the full id
 (the repository's hash length) or its first 7 or more characters, as
 `git rev-parse --short` prints. Anything else, such as a branch or ref name, is

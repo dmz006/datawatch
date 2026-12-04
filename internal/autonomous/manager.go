@@ -2008,6 +2008,7 @@ type Manager struct {
 	adoptMismatchAlerted map[string]bool
 	// entryNodes counts the compute nodes an LLM entry lists (nil = unknown).
 	entryNodes EntryNodesFn
+	entryKind  EntryKindFn
 	// sessionEndpoint reads the endpoint a session was placed on, for logging.
 	sessionEndpoint SessionEndpointFn
 	// piDefaultModel reports the provider-qualified model a pi-family launch
@@ -4116,13 +4117,14 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 	// decompose-lint rules the hook will record against. Empty = no-op.
 	prompt += m.decomposeGuidanceBlock()
 
-	planModel := resolvePlannedModel(backend, prd.DecompositionModel, prd.Backend, prd.Model, planBackend, planGlobalModel, m.cfg.VerificationModel)
+	kindOf := m.plannerKinds()
+	planModel := resolvePlannedModel(kindOf, backend, prd.DecompositionModel, prd.Backend, prd.Model, planBackend, planGlobalModel, m.cfg.VerificationModel)
 	// v9.10.19 — a pi-family decompose session must launch with an explicit
 	// non-empty model — never its host's built-in default (on a federated
 	// peer that would be the operator-local node model the session exists
 	// to replace). A config failure retries nothing, so fail immediately
 	// (no infra retry budget consumed) and record the reason loud.
-	if serr := RequirePinnedModel(backend, planModel,
+	if serr := RequirePinnedModel(pairingBackend(kindOf, backend), planModel,
 		"the PRD's decomposition_model", "autonomous.planning_model", "the PRD's model", "autonomous.verification_model"); serr != nil {
 		m.failDecomposeAttempt(prd, "decompose-config", serr)
 		return nil, serr
@@ -4387,11 +4389,12 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 	// — backend resolution above was correct (so the claude CLI launched
 	// fine), but the --model argument fed into it was always wrong.
 	// Restored to the same tiered resolution Decompose() uses.
-	planModel2 := resolvePlannedModel(backend, prd.DecompositionModel, prd.Backend, prd.Model, planBackend, planGlobalModel, m.cfg.VerificationModel)
+	kindOf := m.plannerKinds()
+	planModel2 := resolvePlannedModel(kindOf, backend, prd.DecompositionModel, prd.Backend, prd.Model, planBackend, planGlobalModel, m.cfg.VerificationModel)
 	// v9.10.19 — pi-family decompose session: explicit non-empty model or
 	// loud failure, never the host's built-in default (see the twin check
 	// in Decompose above). Config failure: fail immediately, no retry budget.
-	if serr := RequirePinnedModel(backend, planModel2,
+	if serr := RequirePinnedModel(pairingBackend(kindOf, backend), planModel2,
 		"the PRD's decomposition_model", "autonomous.planning_model", "the PRD's model", "autonomous.verification_model"); serr != nil {
 		m.failDecomposeAttempt(prd, "decompose-config", serr)
 		return nil, serr
@@ -8013,7 +8016,7 @@ func (m *Manager) Status() LoopStatus {
 		DefaultEvents: notifyDefault,
 		Overrides:     notifyOverrides,
 	}
-	st.Warnings = PairingWarnings(m.cfg, m.pairingDecomposeRefs(m.cfg))
+	st.Warnings = PairingWarnings(m.entryKind, m.cfg, m.pairingDecomposeRefs(m.cfg))
 	st.Automations = automations
 	return st
 }

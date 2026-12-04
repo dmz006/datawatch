@@ -143,7 +143,7 @@ func TestResolvePlannedModel(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := resolvePlannedModel(tt.backend, tt.prdDecompositionModel, tt.prdBackend, tt.prdModel, tt.globalPlanningBackend, tt.globalPlanningModel, tt.globalVerificationModel)
+			got := resolvePlannedModel(nil, tt.backend, tt.prdDecompositionModel, tt.prdBackend, tt.prdModel, tt.globalPlanningBackend, tt.globalPlanningModel, tt.globalVerificationModel)
 			if got != tt.want {
 				t.Errorf("resolvePlannedModel(%q, ...) = %q, want %q", tt.backend, got, tt.want)
 			}
@@ -309,7 +309,7 @@ func TestResolvePlannedModelMatrix(t *testing.T) {
 				want := expectedPlannedModel(backend, g, p)
 				name := backend + " | " + g.name + " | " + p.name
 				t.Run(name, func(t *testing.T) {
-					got := resolvePlannedModel(backend, p.prdDecompositionModel, p.prdBackend, p.prdModel, g.planningBackend, g.model, "")
+					got := resolvePlannedModel(nil, backend, p.prdDecompositionModel, p.prdBackend, p.prdModel, g.planningBackend, g.model, "")
 					if got != want {
 						t.Errorf("resolvePlannedModel(%q, ...) = %q, want %q", backend, got, want)
 					}

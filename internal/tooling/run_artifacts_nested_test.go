@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -68,32 +69,37 @@ func TestCleanupRunArtifactsKeepsFilesTrackedByNestedRepository(t *testing.T) {
 	}
 }
 
-// The project's own repository can track a file in a folder that later became a
-// repository of its own (git init there). The new inner repository does not
-// know the file, but it is still tracked by the project: cleanup must keep it.
-func TestCleanupRunArtifactsKeepsFileTheProjectTracksUnderALaterRepository(t *testing.T) {
-	project := t.TempDir()
-	artifactGit(t, project, "init", "-q")
-	rel := filepath.Join("sub", "decompose-output.json")
-	tracked := filepath.Join(project, rel)
-	artifactWrite(t, tracked)
-	artifactGit(t, project, "add", "sub/decompose-output.json")
-	artifactGit(t, project, "commit", "-qm", "fixture")
-	artifactGit(t, filepath.Join(project, "sub"), "init", "-q")
+// A repository above the file, the project's own or one between, can track it in a folder
+// that later became a repository of its own, which does not know it: cleanup must keep it.
+func TestCleanupRunArtifactsKeepsFileTrackedAboveALaterRepository(t *testing.T) {
+	for name, owner := range map[string]string{"by the project": ".", "by a repository between": "mid"} {
+		t.Run(name, func(t *testing.T) {
+			project := t.TempDir()
+			artifactGit(t, project, "init", "-q")
+			repo := filepath.Join(project, owner)
+			rel := filepath.Join("mid", "deep", "decompose-output.json")
+			tracked := filepath.Join(project, rel)
+			artifactWrite(t, tracked)
+			if owner != "." {
+				artifactGit(t, repo, "init", "-q")
+			}
+			inRepo, err := filepath.Rel(repo, tracked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			artifactGit(t, repo, "add", inRepo)
+			artifactGit(t, repo, "commit", "-qm", "fixture")
+			artifactGit(t, filepath.Dir(tracked), "init", "-q")
 
-	removed, leftover := CleanupRunArtifacts(project)
+			removed, leftover := CleanupRunArtifacts(project)
 
-	if _, err := os.Stat(tracked); err != nil {
-		t.Fatalf("a file the project's repository tracks was deleted: %v (removed=%v)", err, removed)
-	}
-	found := false
-	for _, l := range leftover {
-		if l == rel {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("the kept tracked file is not reported as a leftover: %v", leftover)
+			if _, err := os.Stat(tracked); err != nil {
+				t.Fatalf("a tracked file was deleted: %v (removed=%v)", err, removed)
+			}
+			if !slices.Contains(leftover, rel) {
+				t.Errorf("the kept tracked file is not reported as a leftover: %v", leftover)
+			}
+		})
 	}
 }
 

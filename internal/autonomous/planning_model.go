@@ -35,17 +35,18 @@ import "strings"
 // prefix is fine for them; for other backends (e.g. an Ollama tag handed to
 // claude-code) it stalls the session on an "unknown model" prompt, which is
 // why each tier is checked against backend.
-func resolvePlannedModel(backend, prdDecompositionModel, prdBackend, prdModel, globalPlanningBackend, globalPlanningModel, globalVerificationModel string) string {
+func resolvePlannedModel(kindOf EntryKindFn, backend, prdDecompositionModel, prdBackend, prdModel, globalPlanningBackend, globalPlanningModel, globalVerificationModel string) string {
 	if prdDecompositionModel != "" {
 		return prdDecompositionModel
 	}
-	if globalPlanningModel != "" && (globalPlanningBackend == "" || globalPlanningBackend == backend) && !carriesForeignBackendPrefix(globalPlanningModel, backend) {
+	kind := pairingBackend(kindOf, backend)
+	if globalPlanningModel != "" && (globalPlanningBackend == "" || globalPlanningBackend == backend) && !carriesForeignBackendPrefix(globalPlanningModel, kind) {
 		return globalPlanningModel
 	}
 	if prdModel != "" && prdBackend == backend {
 		return prdModel
 	}
-	if globalVerificationModel != "" && validateModelForBackend(backend, globalVerificationModel) == nil {
+	if globalVerificationModel != "" && validateModelForBackend(kind, globalVerificationModel) == nil {
 		return globalVerificationModel
 	}
 	// Explicit-model policy (model_policy.go): none of tiers 1–4 named a
@@ -57,6 +58,35 @@ func resolvePlannedModel(backend, prdDecompositionModel, prdBackend, prdModel, g
 		return DefaultClaudeModel
 	}
 	return ""
+}
+
+// EntryKindFn reports the kind of a named LLM entry ("" when no entry has
+// that name).
+type EntryKindFn func(name string) string
+
+// SetEntryKind wires the entry kinds planning pairs a model against. Nil
+// pairs against the backend name alone.
+func (m *Manager) SetEntryKind(fn EntryKindFn) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.entryKind = fn
+}
+
+func (m *Manager) plannerKinds() EntryKindFn {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.entryKind
+}
+
+// pairingBackend is the pi-family kind of the entry named backend, so an
+// operator's own entry name pairs like pi or pi-prompt; else backend itself.
+func pairingBackend(kindOf EntryKindFn, backend string) string {
+	if kindOf != nil {
+		if kind := kindOf(backend); servesProviderModels(kind) {
+			return kind
+		}
+	}
+	return backend
 }
 
 // servesProviderModels reports whether backend accepts arbitrary model names

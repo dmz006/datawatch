@@ -103,7 +103,7 @@ func (m *Manager) plannerPairFor(prd *PRD) (backend, model string) {
 	if backend == "" {
 		backend = planBackend
 	}
-	model = resolvePlannedModel(backend, prd.DecompositionModel, prd.Backend, prd.Model, planBackend, planGlobalModel, cfg.VerificationModel)
+	model = resolvePlannedModel(m.plannerKinds(), backend, prd.DecompositionModel, prd.Backend, prd.Model, planBackend, planGlobalModel, cfg.VerificationModel)
 	return backend, model
 }
 
@@ -132,7 +132,7 @@ func (m *Manager) planningRequestAtGrant(prd *PRD, in DecomposeRequest) Decompos
 	if backend == "" {
 		return in
 	}
-	if serr := RequirePinnedModel(backend, model,
+	if serr := RequirePinnedModel(pairingBackend(m.plannerKinds(), backend), model,
 		"the PRD's decomposition_model", "autonomous.planning_model", "the PRD's model", "autonomous.verification_model"); serr != nil {
 		return in
 	}
@@ -245,7 +245,7 @@ func (m *Manager) requeuePlanningRun(prdID, actor, oldBackend, oldModel string) 
 
 	// The new pair must be pinnable the same way a decompose admission
 	// requires; a pair that could not even be admitted is not retargetable.
-	if err := RequirePinnedModel(newBackend, newModel,
+	if err := RequirePinnedModel(pairingBackend(m.plannerKinds(), newBackend), newModel,
 		"the PRD's decomposition_model", "autonomous.planning_model", "the PRD's model", "autonomous.verification_model"); err != nil {
 		res.Outcome = PlanningUnchanged
 		res.Reason = "not retargeted: " + err.Error() + "; the queued run keeps its pool and the stored value applies at the next decompose"

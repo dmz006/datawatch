@@ -31,7 +31,7 @@ func TestPairingWarnings_MatchingPairGivesNoWarning(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := PairingWarnings(tt.cfg, tt.refs); len(got) != 0 {
+			if got := PairingWarnings(nil, tt.cfg, tt.refs); len(got) != 0 {
 				t.Fatalf("want no warnings, got %v", got)
 			}
 		})
@@ -65,7 +65,7 @@ func TestPairingWarnings_PiPromptProviderServedNoWarning(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := PairingWarnings(tt.cfg, tt.refs)
+			got := PairingWarnings(nil, tt.cfg, tt.refs)
 			if got == nil {
 				t.Fatal("want a non-nil empty slice so the JSON field is an array")
 			}
@@ -78,14 +78,14 @@ func TestPairingWarnings_PiPromptProviderServedNoWarning(t *testing.T) {
 
 func TestPairingWarnings_VerificationPiPromptNoWarning(t *testing.T) {
 	cfg := Config{VerificationBackend: "pi-prompt", VerificationModel: "ollama/qwen3.8-64k:27b"}
-	if got := PairingWarnings(cfg, nil); len(got) != 0 {
+	if got := PairingWarnings(nil, cfg, nil); len(got) != 0 {
 		t.Fatalf("want zero warnings, the pi-family backend serves provider-served models, got %v", got)
 	}
 }
 
 func TestPairingWarnings_MismatchedPrefixGivesOneWarningNamingBothBackends(t *testing.T) {
 	cfg := Config{PlanningModel: "ollama/qwen3.8:27b"}
-	got := PairingWarnings(cfg, map[string][]string{"claude-code": {"p1"}})
+	got := PairingWarnings(nil, cfg, map[string][]string{"claude-code": {"p1"}})
 	if len(got) != 1 {
 		t.Fatalf("want exactly 1 warning, got %d: %v", len(got), got)
 	}
@@ -98,7 +98,7 @@ func TestPairingWarnings_MismatchedPrefixGivesOneWarningNamingBothBackends(t *te
 
 func TestPairingWarnings_PlanningBackendMismatchWarns(t *testing.T) {
 	cfg := Config{PlanningBackend: "opencode", PlanningModel: "qwen3.8:27b"}
-	got := PairingWarnings(cfg, map[string][]string{"claude-code": {"p1", "p2"}})
+	got := PairingWarnings(nil, cfg, map[string][]string{"claude-code": {"p1", "p2"}})
 	if len(got) != 1 {
 		t.Fatalf("want exactly 1 warning, got %d: %v", len(got), got)
 	}
@@ -117,7 +117,7 @@ func TestPairingWarnings_PlanningBackendMismatchWarns(t *testing.T) {
 func TestPairingWarnings_EachPRDNamedOnceWithReason(t *testing.T) {
 	cfg := Config{PlanningBackend: "opencode", PlanningModel: "qwen3.8:27b"}
 
-	got := PairingWarnings(cfg, map[string][]string{"claude-code": {"p1", "p2", "p3", "p4", "p5"}})
+	got := PairingWarnings(nil, cfg, map[string][]string{"claude-code": {"p1", "p2", "p3", "p4", "p5"}})
 	if len(got) != 1 {
 		t.Fatalf("want exactly 1 warning, got %d: %v", len(got), got)
 	}
@@ -133,7 +133,7 @@ func TestPairingWarnings_EachPRDNamedOnceWithReason(t *testing.T) {
 		}
 	}
 
-	single := PairingWarnings(cfg, map[string][]string{"claude-code": {"p1"}})
+	single := PairingWarnings(nil, cfg, map[string][]string{"claude-code": {"p1"}})
 	if len(single) != 1 {
 		t.Fatalf("single-PRD group: want exactly 1 warning, got %d: %v", len(single), single)
 	}
@@ -150,7 +150,7 @@ func TestPairingWarnings_EachPRDNamedOnceWithReason(t *testing.T) {
 
 func TestPairingWarnings_VerificationMismatchWarns(t *testing.T) {
 	cfg := Config{VerificationBackend: "claude-code", VerificationModel: "ollama/qwen3.8:27b"}
-	got := PairingWarnings(cfg, nil)
+	got := PairingWarnings(nil, cfg, nil)
 	if len(got) != 1 {
 		t.Fatalf("want exactly 1 warning, got %d: %v", len(got), got)
 	}
@@ -172,7 +172,7 @@ func TestPairingWarnings_EmptyConfigGivesNone(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := PairingWarnings(tt.cfg, tt.refs)
+			got := PairingWarnings(nil, tt.cfg, tt.refs)
 			if got == nil {
 				t.Fatal("want a non-nil empty slice so the JSON field is an array")
 			}

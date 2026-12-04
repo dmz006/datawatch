@@ -1603,7 +1603,7 @@ func (m *Manager) pickAlternate(led *capacity.Ledger, base capacity.Request, bac
 			continue
 		}
 		// A planner session on a pi-family backend must name its model.
-		if planner && RequirePinnedModel(alt.Backend, alt.Model) != nil {
+		if planner && RequirePinnedModel(pairingBackend(m.plannerKinds(), alt.Backend), alt.Model) != nil {
 			continue
 		}
 		req := base

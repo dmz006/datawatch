@@ -3355,6 +3355,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// MCP surfaces hit, so chat parity stays in sync without extra
 		// HTTP plumbing.
 		r.SetReloadFn(func(sub string) (string, error) {
+			if httpServer == nil {
+				return "", fmt.Errorf("reload runs through the web server, which is disabled; restart datawatch instead")
+			}
 			res := httpServer.ReloadSubsystem(sub)
 			if res.Error != "" {
 				return "", fmt.Errorf("%s", res.Error)
@@ -7378,6 +7381,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			scratchOwnerReleaseHook = amgr.RecordOwnerTempRelease
 			// Planning/verification pairing check at startup. Each warning is
 			// written to the daemon log once; the status endpoint keeps them.
+			amgr.SetEntryKind(func(name string) string {
+				kind, _, _ := resolveAskCompatibleKind(autonomousInferenceReg, name, func(string) bool { return true })
+				return kind
+			})
 			amgr.ReportPairingWarnings()
 			amgr.SetGuardrail(autonomousGuardrail)
 			// Per-commit judge verdict cache (judge_verdict_cache.go): replay a
@@ -10449,10 +10456,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// Wire the MCP SSE listener state into /api/health (mcp_sse) so
 	// operators read the bind state from the health endpoint rather
 	// than the server logs.
-	if cfg.MCP.SSEEnabled {
-		httpServer.SetMCPSSEStateFn(func() string { return mcpSrv.SSEListenerState() })
-	} else {
-		httpServer.SetMCPSSEStateFn(func() string { return "disabled" })
+	if httpServer != nil {
+		if cfg.MCP.SSEEnabled {
+			httpServer.SetMCPSSEStateFn(func() string { return mcpSrv.SSEListenerState() })
+		} else {
+			httpServer.SetMCPSSEStateFn(func() string { return "disabled" })
+		}
 	}
 
 	// Remote channel alert bundler: collects events per-session for 5s
@@ -13762,8 +13771,11 @@ func newSessionCmd() *cobra.Command {
 	// session stop-all — kill all running sessions on this host
 	sessionCmd.AddCommand(&cobra.Command{
 		Use:   "stop-all",
-		Short: "Kill all running sessions on this host",
+		Short: "Kill all running sessions on this host (with --server or --url, on that datawatch)",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if serverURL != "" || (serverName != "" && serverName != "local") {
+				return runSessionStopAllOnTarget()
+			}
 			cfg, err := loadConfig()
 			if err != nil {
 				return err
@@ -14931,6 +14943,45 @@ func runSessionStopAll(cfg *config.Config) error {
 		fmt.Println("No active sessions to stop.")
 	} else {
 		fmt.Printf("Stopped %d session(s).\n", killed)
+	}
+	return nil
+}
+
+// runSessionStopAllOnTarget never reads this host's saved sessions or tmux:
+// they belong to this datawatch, not to the one the command is aimed at.
+func runSessionStopAllOnTarget() error {
+	prefix := ""
+	if serverURL == "" {
+		prefix = "/api/proxy/" + url.PathEscape(serverName)
+	}
+	reply, err := daemonJSONBody(http.MethodGet, prefix+"/api/sessions", nil)
+	if err != nil {
+		return fmt.Errorf("list the sessions of the target datawatch (nothing was stopped): %w", err)
+	}
+	var sessions []*session.Session
+	if err := json.Unmarshal(reply, &sessions); err != nil {
+		return fmt.Errorf("read the session list of the target datawatch (nothing was stopped): %w", err)
+	}
+	killed, failed := 0, 0
+	for _, sess := range sessions {
+		if sess.State != session.StateRunning && sess.State != session.StateWaitingInput {
+			continue
+		}
+		if _, err := daemonJSONBody(http.MethodPost, prefix+"/api/sessions/kill", map[string]string{"id": sess.FullID}); err != nil {
+			fmt.Printf("[warn] kill session %s: %v\n", sess.ID, err)
+			failed++
+			continue
+		}
+		fmt.Printf("Killed session %s (%s)\n", sess.ID, truncate(sess.Task, 40))
+		killed++
+	}
+	if killed == 0 && failed == 0 {
+		fmt.Println("No active sessions to stop.")
+		return nil
+	}
+	fmt.Printf("Stopped %d session(s).\n", killed)
+	if failed > 0 {
+		return fmt.Errorf("%d session(s) could not be stopped", failed)
 	}
 	return nil
 }

@@ -2,8 +2,8 @@
 // directory during an autonomous run (decompose/verify outputs). Called at
 // the end of a PRD's run; unlike CleanupArtifacts (third-party backend
 // files), it keeps a candidate that git reports as tracked, asked from the
-// project directory and from the file's own folder (a repository neither
-// query reaches is not consulted). It never touches anything outside the
+// project directory and from every folder below it that holds the file.
+// It never touches anything outside the
 // project directory, and degrades safely — reporting unremovable candidates
 // as leftovers — when git is unavailable or the project directory is not in
 // a repository.
@@ -53,17 +53,24 @@ func projectTracks(gitBin, projectDir, rel string) bool {
 	return exec.Command(gitBin, "-C", projectDir, "ls-files", "--error-unmatch", "--", rel).Run() == nil
 }
 
-// gitTracking asks the repository that holds the file whether it tracks it.
-// git runs in the file's own folder: a project folder can hold other
-// repositories (clones, linked work trees, submodules), and the project's own
-// repository knows nothing about what those track. Only git's "no such tracked
-// file" answer (exit status 1) means untracked; any other failure is unknown.
-// A file is deleted only when projectTracks says no and this says untracked.
-// core.fsmonitor is off: that folder's settings can name a command there, which
-// git would otherwise run while reading the index.
-func gitTracking(gitBin, abs string) fileTrackingState {
-	err := exec.Command(gitBin, "-C", filepath.Dir(abs), "-c", "core.fsmonitor=false",
-		"--literal-pathspecs", "ls-files", "--error-unmatch", "--", filepath.Base(abs)).Run()
+// nestedTracking asks from the file's folder and each one above it below the project: a
+// repository at any of them can track the file while one made deeper later does not know it.
+func nestedTracking(gitBin, projectDir, rel string) fileTrackingState {
+	dir := filepath.Dir(rel)
+	for {
+		state := gitTracking(gitBin, filepath.Join(projectDir, dir), strings.TrimPrefix(rel, dir+string(filepath.Separator)))
+		dir = filepath.Dir(dir)
+		if state != fileUntracked || dir == "." {
+			return state
+		}
+	}
+}
+
+// Only git's "no such tracked file" answer (exit status 1) means untracked; any other failure
+// is unknown. core.fsmonitor is off: a nested folder's settings can name a command git would run.
+func gitTracking(gitBin, dir, rel string) fileTrackingState {
+	err := exec.Command(gitBin, "-C", dir, "-c", "core.fsmonitor=false",
+		"--literal-pathspecs", "ls-files", "--error-unmatch", "--", rel).Run()
 	if err == nil {
 		return fileTracked
 	}
@@ -147,7 +154,7 @@ func CleanupRunArtifacts(projectDir string) (removed []string, leftover []string
 		abs := filepath.Join(projectDir, rel)
 		state := fileTracked
 		if !projectTracks(gitBin, projectDir, rel) {
-			state = gitTracking(gitBin, abs)
+			state = nestedTracking(gitBin, projectDir, rel)
 		}
 		switch state {
 		case fileTracked:

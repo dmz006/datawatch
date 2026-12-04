@@ -1077,6 +1077,7 @@ Start the datawatch daemon. By default, daemonizes (background process + PID fil
 | `--verbose` / `-v` | false | Enable debug logging |
 
 **Notes:**
+- With `--no-server` (or `server.enabled: false`) the daemon needs a messaging backend or the MCP SSE server to run. The chat `reload` command is refused then; restart to reload the config.
 - In daemon mode, logs go to `~/.datawatch/daemon.log` and the PID is written to `~/.datawatch/daemon.pid`.
 - With an encrypted config (`--secure`), use `--foreground` — daemon mode cannot prompt for a password.
 
@@ -1279,6 +1280,8 @@ datawatch session rename a3f2 "auth refactor"
 Kill all running and waiting-input sessions on this host. Equivalent to calling `kill` on each active session.
 
 When the daemon answers, each kill goes through it exactly like `session kill`, so the daemon records the session as killed. Only when the daemon does not answer does the command close the panes itself and write the saved store.
+
+With `--server <name>` or `--url <base>` the command lists and kills the sessions of that datawatch, and never reads or closes anything on this host. If it does not answer, or refuses a kill, the command says so and exits with an error; a session is reported as killed only when that datawatch accepted the kill.
 
 **Example:**
 ```bash
