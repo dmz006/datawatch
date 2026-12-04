@@ -176,12 +176,14 @@ verdict decides. The worker is not run again and no retry is counted.
 
 **A worker that finished while the daemon was down** is not run again. Its task
 goes to its checks when its output holds its completion line, also when a
-`pi-prompt` worker left its shell open. The completion line never completes the
-task by itself.
+`pi-prompt` worker left its shell open, or when its terminal is gone and it had
+[shown it was done](sessions-deep-dive.md#a-session-whose-terminal-is-lost),
+for example with its finish signal. Neither completes the task by itself.
 
 Only when nothing usable survives (no live session, no verdict on disk) does
 the daemon fall back to the old behaviour: a finished worker is re-verified
-once, and a task with no worker result is reset to `pending`.
+once, and a task with no worker result is reset to `pending`, unless its
+[terminal was lost](#a-worker-whose-terminal-was-lost).
 
 **A guardrail judgment in flight** — for example the completion guardrail
 judging a finished Automaton — resumes the same way: re-attach to the live
@@ -279,6 +281,38 @@ each worker launch on the task before it starts it (`worker_launches` in the
 raw JSON). A launch an older daemon was cut off in is not recorded.
 
 The read-only report is `GET /api/autonomous/restart-interruptions` (also the `restart_interruptions` MCP tool, `datawatch autonomous restart-interruptions`, and the chat verb `autonomous restart-interruptions`): the same lists it names in the refusal, plus `needs_force`, which is set while any of them is in flight. A non-forced restart is refused while `needs_force` is set, and every refusal below reuses the report as is.
+
+## A worker whose terminal was lost
+
+An Automaton task whose worker lost its terminal before it showed it was done
+is paused, whether datawatch is running or finds the terminal gone when it
+starts. Nothing shows what the worker had already done, so the task is not
+verified, not completed and not run again. Its status is `review_needed`, and
+one alert, **Automaton task paused: its worker lost its terminal**, names the
+Automaton, the task and the session. Read the session's output and the
+project's changes, then decide:
+
+```bash
+datawatch autonomous resolve-review <automaton-id> --task <task-id> --action retry
+datawatch autonomous resolve-review <automaton-id> --task <task-id> --action cancel
+```
+
+`retry` runs the task again, which can repeat what the lost worker did. The
+other surfaces are listed under
+[the operator actions](failure-escalation.md#the-operator-actions).
+
+Two cases are not paused:
+
+- **The worker had shown it was done** before the terminal went: the task goes
+  to its checks and the worker is not run again.
+- **datawatch had not begun to type the task** into the worker: nothing was
+  done, so the task is run again as a failed launch, within its retry budget.
+  The task's error, or the Automaton's decision history after a restart, says
+  that it is run again and why.
+
+A worker that datawatch ended itself when it stopped
+(`session.kill_sessions_on_exit`) has not lost its terminal; its task is
+retried as after any restart.
 
 ## Waiting for running final gates
 

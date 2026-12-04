@@ -2,6 +2,7 @@ package autonomous
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/pipeline"
@@ -147,5 +148,161 @@ func TestBootUnfinishedWorkerIsNotReadAsFinished(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// Owner restart rule, howto/restart-with-work-running.md "A worker whose terminal was lost": the
+// task pauses for review with one alert; it is not run again, verified or completed.
+func TestBootWorkerWhoseTerminalWasLostIsPaused(t *testing.T) {
+	for passName, pass := range bootPasses {
+		for _, status := range []TaskStatus{TaskInProgress, TaskVerifying} {
+			t.Run(passName+"/"+string(status), func(t *testing.T) {
+				m, prd, killed := downPRD(t, status, false, map[string]string{"sess-w": "worker tick 1\n"})
+				m.SetSessionLostFn(func(id string) (bool, error) { return false, WorkerTerminalLostError(id) })
+				var alerts []string
+				m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+				pass(m, prd)
+				task := &prd.Story[0].Tasks[0]
+				assertPausedForLostTerminal(t, task, alerts)
+				if len(*killed) != 0 {
+					t.Errorf("killed=%v", *killed)
+				}
+				spawns, verifies := runOnce(t, m, prd, nil)
+				if spawns != 0 || verifies != 0 {
+					t.Errorf("worker starts=%d checker runs=%d, want none", spawns, verifies)
+				}
+			})
+		}
+	}
+}
+
+// The same rule: nothing was provably done only when the task was never typed; that task is run
+// again, and the Automaton's decisions say so.
+func TestBootWorkerLostBeforeItsTaskWasTypedIsRunAgainAndSaysSo(t *testing.T) {
+	for passName, pass := range bootPasses {
+		t.Run(passName, func(t *testing.T) {
+			m, prd, _ := downPRD(t, TaskVerifying, false, nil)
+			m.SetSessionLostFn(func(id string) (bool, error) {
+				return false, LaunchFailureErrorWithReason(id, "claude-code", "failed", "nothing was typed, so nothing was done")
+			})
+			pass(m, prd)
+			got, _ := m.Store().GetPRD(prd.ID)
+			if st := got.Story[0].Tasks[0].Status; st != TaskPending {
+				t.Fatalf("status=%s, want pending", st)
+			}
+			said := 0
+			for _, d := range got.Decisions {
+				if d.Kind == lostWorkerRerunDecisionKind && strings.Contains(d.Note, "run again") && strings.Contains(d.Note, "nothing was done") {
+					said++
+				}
+			}
+			if said != 1 {
+				t.Errorf("decisions saying why it runs again = %d: %+v", said, got.Decisions)
+			}
+		})
+	}
+}
+
+// The same section: a worker that had shown it was done (its finish signal, say) before the
+// terminal went is checked as one that finished while datawatch was down, not run again.
+func TestBootWorkerThatFinishedBeforeItsTerminalWasLostIsOnlyChecked(t *testing.T) {
+	for passName, pass := range bootPasses {
+		for _, status := range []TaskStatus{TaskInProgress, TaskVerifying} {
+			t.Run(passName+"/"+string(status), func(t *testing.T) {
+				m, prd, killed := downPRD(t, status, false, map[string]string{"sess-w": "worker tick 1\n"})
+				m.SetSessionLostFn(func(string) (bool, error) { return true, nil })
+				pass(m, prd)
+				task := &prd.Story[0].Tasks[0]
+				if task.Status != TaskVerifying || task.SessionID != "sess-w" || len(*killed) != 0 {
+					t.Fatalf("status=%s session=%q killed=%v, want kept for its checks", task.Status, task.SessionID, *killed)
+				}
+				spawns, verifies := runOnce(t, m, prd, nil)
+				if spawns != 0 || verifies != 1 || task.Status != TaskCompleted {
+					t.Errorf("worker starts=%d checker runs=%d status=%s, want 0, 1, completed", spawns, verifies, task.Status)
+				}
+			})
+		}
+	}
+}
+
+// The same rule while datawatch runs: the worker wait reports the lost terminal, for a fresh worker
+// and for one adopted after a restart. Retry budget is left and still nothing starts.
+func TestAWorkerThatLosesItsTerminalPausesItsTask(t *testing.T) {
+	for name, adopted := range map[string]bool{"fresh worker": false, "adopted worker": true} {
+		t.Run(name, func(t *testing.T) {
+			status := TaskPending
+			if adopted {
+				status = TaskInProgress
+			}
+			m, prd, _ := downPRD(t, status, adopted, nil)
+			if !adopted {
+				prd.Story[0].Tasks[0].SessionID = ""
+			}
+			m.SetSessionAgentStartedFn(func(string) bool { return true })
+			m.SetSessionWaitFn(func(_ context.Context, w AdoptedWait) error { return WorkerTerminalLostError(w.SessionID) })
+			var alerts []string
+			m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+			if adopted {
+				m.resetInProgressTasksForResume(prd)
+			}
+			spawns, verifies := 0, 0
+			spawn := func(context.Context, SpawnRequest) (SpawnResult, error) {
+				spawns++
+				return SpawnResult{SessionID: "sess-w"}, nil
+			}
+			verify := func(context.Context, *PRD, *Task) (VerificationResult, error) {
+				verifies++
+				return VerificationResult{}, WorkerTerminalLostError("sess-w")
+			}
+			task := &prd.Story[0].Tasks[0]
+			if err := m.executeOne(context.Background(), prd, task, spawn, verify, 3, pipeline.QualityGateConfig{}, nil); err != nil {
+				t.Fatalf("executeOne: %v", err)
+			}
+			wantSpawns, wantVerifies := 1, 1
+			if adopted {
+				wantSpawns, wantVerifies = 0, 0
+			}
+			if spawns != wantSpawns || verifies != wantVerifies {
+				t.Errorf("worker starts=%d worker waits=%d, want %d and %d", spawns, verifies, wantSpawns, wantVerifies)
+			}
+			assertPausedForLostTerminal(t, task, alerts)
+			if len(task.Attempts) != 1 || task.EscalationFailures != 0 {
+				t.Errorf("attempts=%d counted failures=%d, want the attempt recorded and not counted", len(task.Attempts), task.EscalationFailures)
+			}
+			if _, err := m.ResolveTaskReview(prd.ID, task.ID, ReviewResolution{Action: "retry"}, "operator"); err != nil {
+				t.Fatalf("retry after review: %v", err)
+			}
+		})
+	}
+}
+
+func runOnce(t *testing.T, m *Manager, prd *PRD, verifyErr error) (spawns, verifies int) {
+	t.Helper()
+	for _, task := range flattenTasks(prd) {
+		spawn := func(context.Context, SpawnRequest) (SpawnResult, error) {
+			spawns++
+			return SpawnResult{SessionID: "sess-new"}, nil
+		}
+		verify := func(context.Context, *PRD, *Task) (VerificationResult, error) {
+			verifies++
+			return VerificationResult{OK: true}, verifyErr
+		}
+		if err := m.executeOne(context.Background(), prd, task, spawn, verify, 0, pipeline.QualityGateConfig{}, nil); err != nil {
+			t.Fatalf("executeOne: %v", err)
+		}
+	}
+	return spawns, verifies
+}
+
+func assertPausedForLostTerminal(t *testing.T, task *Task, alerts []string) {
+	t.Helper()
+	if task.Status != TaskReviewNeeded || task.SessionID != "sess-w" || task.CompletedAt != nil || task.Verification != nil {
+		t.Errorf("status=%s session=%q completed=%v verification=%v, want held for review on sess-w", task.Status, task.SessionID, task.CompletedAt, task.Verification)
+	}
+	if !strings.Contains(task.Error, "terminal was lost") {
+		t.Errorf("task does not say why: %q", task.Error)
+	}
+	if len(alerts) != 1 || !strings.Contains(alerts[0], "lost its terminal") || !strings.Contains(alerts[0], "sess-w") {
+		t.Errorf("alerts = %q, want one naming the session", alerts)
 	}
 }

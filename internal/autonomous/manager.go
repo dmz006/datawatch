@@ -1892,6 +1892,7 @@ type Manager struct {
 	// tasks whose session is still running (B90). Nil = conservative:
 	// all stuck tasks are failed regardless of session state.
 	sessionAliveFn func(sessionID string) bool
+	sessionLostFn  func(sessionID string) (bool, error)
 	// sessionContextTokensFn — when set, a retry after a verifier failure reads
 	// the previous session's context size through it to decide resume (see
 	// retry_resume_flow.go). Nil = size unknown.
@@ -3232,6 +3233,12 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 				// it was an orphaned verifying task re-queued for retry.
 				requeuedCount++
 			default:
+				continue
+			}
+			if settled, toChecks := m.settleLostWorker(prd, t); settled {
+				if toChecks {
+					reset = append(reset, pendingTaskEvent{t: t, oldStatus: prevStatus, oldSession: t.SessionID})
+				}
 				continue
 			}
 			if killerFn != nil && t.SessionID != "" {
@@ -8169,6 +8176,12 @@ func (m *Manager) reconcileStuckTasks() {
 						// Older live matches would run beside the adopted session.
 						m.endDuplicateSessions(prd, t, id, "autonomous.boot-reconcile.duplicate", fmt.Sprintf("duplicate of the session adopted on daemon restart (keep %s)", m.duplicateSessionKeep()))
 						adoptedAny = true
+						continue
+					}
+				}
+				if !completing && !startFailed {
+					if settled, toChecks := m.settleLostWorker(prd, t); settled {
+						adoptedAny = adoptedAny || toChecks
 						continue
 					}
 				}

@@ -407,3 +407,61 @@ func TestStartNeverReusesAnEarlierSessionID(t *testing.T) {
 		t.Fatalf("ids = %v, want the first two no earlier session held", ids)
 	}
 }
+
+// sessions-deep-dive "A session whose terminal is lost": a terminal server that cannot be asked shows
+// nothing, so no route ends a session; once it answers without the terminal, the session is lost.
+func TestATerminalServerThatCannotBeAskedLosesNoSession(t *testing.T) {
+	routes := map[string]func(t *testing.T, mgr *Manager){
+		"reconciler": func(t *testing.T, mgr *Manager) { mgr.reconcileSessions(t.Context()) },
+		"finaliser":  func(_ *testing.T, mgr *Manager) { mgr.RunFinalise(time.Now()) },
+		"daemon reconnect": func(_ *testing.T, mgr *Manager) {
+			mgr.ReconnectBackends(func(*Session, *BackendState) {})
+		},
+		"daemon start": func(t *testing.T, mgr *Manager) {
+			ctx, cancel := context.WithCancel(t.Context())
+			mgr.ResumeMonitors(ctx)
+			cancel()
+		},
+		"pane monitor": func(t *testing.T, mgr *Manager) {
+			if testing.Short() {
+				t.Skip("waits for the 30s terminal check")
+			}
+			sess, _ := mgr.GetSession("testhost-aa01")
+			ctx, cancel := context.WithCancel(t.Context())
+			mgr.goBG(func() { mgr.monitorOutput(ctx, sess, NewProjectGit(sess.ProjectDir)) })
+			time.Sleep(33 * time.Second)
+			cancel()
+		},
+	}
+	for name, route := range routes {
+		t.Run(name, func(t *testing.T) {
+			mgr, f := newTestManagerWithFake(t)
+			sess := addNamedHolder(t, mgr, f, "aa01", "one", StateRunning, idlePane)
+			dir := t.TempDir()
+			mgr.store.Mutate(func() { sess.TrackingDir, sess.LogFile = dir, filepath.Join(dir, "output.log") })
+			if err := os.WriteFile(sess.LogFile, []byte("made-up work\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			n := watchNotices(mgr)
+			f.mu.Lock()
+			f.ListSessionsErr = errors.New("tmux list-sessions: fork/exec /usr/bin/tmux: resource temporarily unavailable")
+			f.Unanswerable = map[string]bool{sess.TmuxSession: true}
+			f.mu.Unlock()
+			route(t, mgr)
+			mgr.WaitBackground()
+			cur, _ := mgr.GetSession(sess.FullID)
+			if got := mgr.store.Snapshot(cur); got.State.IsTerminal() || got.TerminalLost || got.LostInRestart || len(n.got) != 0 {
+				t.Fatalf("ended without an answer: state=%s lost=%v note=%q notices=%q", got.State, got.TerminalLost, got.EndNote, n.got)
+			}
+			f.mu.Lock()
+			f.ListSessionsErr, f.Unanswerable = nil, nil
+			delete(f.Pane, sess.TmuxSession)
+			f.mu.Unlock()
+			mgr.reconcileSessions(t.Context())
+			cur, _ = mgr.GetSession(sess.FullID)
+			if got := mgr.store.Snapshot(cur); got.State != StateFailed || !got.TerminalLost {
+				t.Fatalf("not lost once the server answered: state=%s lost=%v", got.State, got.TerminalLost)
+			}
+		})
+	}
+}

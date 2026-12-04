@@ -285,14 +285,42 @@ session's `timeline.md` still hold the same story.
 ### A session whose terminal is lost
 
 A terminal can vanish under a running session: the dedicated tmux server
-crashes or is killed, or something closes the pane. Such a session is never
-recorded `complete` on that alone. It ends `complete` only if it had already
-shown it was done: its finish signal, or a `DATAWATCH_COMPLETE:` line as the
-last non-empty line of its output. Otherwise it ends `failed` (`killed` when the
-finaliser reaches it first), its record carries `"terminal_lost": true`, and one
-alert, **N session(s) lost their terminal**, lists every session found that way
-in the same pass. Typing `exit` in a plain shell session is also a closed
-terminal with no completion line, so it reads `failed`.
+crashes or is killed, or something closes the pane. Losing it never makes a
+session `complete`. While datawatch runs, and when it reconnects, a session
+still open at that point is judged by what it had already shown. It ends
+`complete` only if:
+
+- it had sent its finish signal;
+- or this launch had printed its own success result, whatever came after it:
+  `DATAWATCH_COMPLETE: claude done`, which datawatch's launch command prints
+  when Claude Code exits with status 0, the success line of pi, or the verdict
+  of a one-time or script shell command;
+- or, for a session that needs no
+  [result of its own](#runs-that-need-proof), the last non-empty line of its
+  output begins with `DATAWATCH_COMPLETE:`.
+
+A Claude Code task that datawatch types and has not seen arrive is not
+completed by any of these. Otherwise the session ends `failed`, its record
+carries `"terminal_lost": true`, and one alert, **N session(s) lost their
+terminal**, lists every session found that way in the same pass. The
+[finaliser](#the-finaliser), when it reaches the session first, counts only a
+run's required proof or that last line, and ends the others `killed`.
+
+A terminal found gone when datawatch starts reads `failed` with
+`"lost_in_restart": true`, whatever the session had printed; only a
+[run that needs proof](#runs-that-need-proof) reads `complete` there, on its
+success result. A [pipeline](pipeline-chaining.md#after-a-restart) or an
+[Automaton](restart-with-work-running.md#a-worker-whose-terminal-was-lost)
+waiting on the session still counts what it had shown.
+
+In an interactive `shell` session one typed `exit` only leaves the shell
+datawatch started inside the terminal: the session stays open
+(`waiting_input`). A second `exit` closes the terminal. There is no completion
+line, so the session reads `failed`.
+
+A terminal server that cannot be asked has not lost anything. When tmux cannot
+be run, or its listing fails for another reason than no server running, no
+session is ended and nothing is paused; datawatch looks again on its next pass.
 
 datawatch does not run such a session again by itself: it cannot show what the
 session had already done. Read its output, then, if you want it run again:
@@ -302,7 +330,9 @@ datawatch session restart <id>
 ```
 
 A [pipeline](pipeline-chaining.md#after-a-restart) whose task session is lost
-this way pauses and says which task.
+this way pauses and says which task, and an
+[Automaton task](restart-with-work-running.md#a-worker-whose-terminal-was-lost)
+pauses for your review.
 
 ### The finaliser
 

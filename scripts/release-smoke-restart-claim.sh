@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Restart while a Claude worker is busy (its untyped task is paused), then unused session IDs, the
-# final-message read and a lost terminal server, on the same daemon.
-# Throwaway daemon and multiplexer, a script stands in for Claude Code. Exit 0 pass, 1 fail, 2 skip.
+# Restart while a Claude worker is busy, unused session IDs, the final-message read and a lost terminal
+# server. Throwaway daemon and multiplexer, a script stands in for Claude Code. Exit 0 pass, 1 fail, 2 skip.
 set -uo pipefail
 unset TMUX TMUX_TMPDIR
 

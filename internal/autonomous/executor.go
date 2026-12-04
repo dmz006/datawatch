@@ -1665,6 +1665,9 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 						return nil
 					}
 					m.releaseCapacity(t.ID)
+					if errors.Is(werr, ErrWorkerTerminalLost) {
+						return m.holdForLostTerminal(ctx, prd, t, run)
+					}
 					if errors.Is(werr, ErrSessionNeverStarted) {
 						// The adopted session never produced its first assistant turn:
 						// a START failure, counted against SessionStartRetryBudget the
@@ -1724,6 +1727,9 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 					if out, ok := outputFn(t.SessionID); ok && outputHasCompletionMarker(out) {
 						finished = true
 					}
+				}
+				if !finished && t.Verification == nil {
+					finished, _ = m.askLostWorker(t.SessionID)
 				}
 				if finished {
 					log.Printf("[autonomous] executeOne: task %s verifying finished session %s from recorded result (daemon restart)", t.ID, t.SessionID)
@@ -2320,6 +2326,9 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			if err != nil {
 				if errors.Is(err, errCancelledWhileWaiting) {
 					return nil
+				}
+				if errors.Is(err, ErrWorkerTerminalLost) {
+					return m.holdForLostTerminal(ctx, prd, t, run)
 				}
 				// A spawned session that never produced its first assistant
 				// turn (or whose prompt was never submitted) is a START

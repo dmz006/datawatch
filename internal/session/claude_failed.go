@@ -92,8 +92,12 @@ func (m *Manager) launchLogLines(snap *Session) []string {
 		data = []byte(ReadOutputTail(snap.LogFile, n))
 	}
 	// A carriage return starts a new line too: the shell redraws with it.
-	return strings.Split(strings.ReplaceAll(StripANSI(string(data)), "\r", "\n"), "\n")
+	return strings.Split(strings.ReplaceAll(StripANSI(fullScreenEnd.Replace(string(data))), "\r", "\n"), "\n")
 }
+
+// Leaving the full screen ends what was drawn there: Claude Code's exit line follows with no newline,
+// after character set codes StripANSI keeps.
+var fullScreenEnd = strings.NewReplacer("\x1b[?1049l", "\n", "\x1b(B", "", "\x0f", "")
 
 // encryptedLog returns the decrypted output log kept for logFile. The second
 // result is false when there is none to read.

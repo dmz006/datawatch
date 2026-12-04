@@ -222,6 +222,10 @@ func TestPaneMonitorDoesNotCompleteAClosedFailedClaudeRun(t *testing.T) {
 // failure nor a clean exit, the terminal was lost and the run never reads complete.
 func TestClosedTerminalWithoutThisLaunchFailingReadsWhatTheLaunchShowed(t *testing.T) {
 	const old = "earlier run\r\n" + failLine7 + "\r\nuser@host:~$ \r\n"
+	// Captured from a Claude Code 2.1.336 /exit: the exit line follows the full screen with no newline.
+	const realExit = "\r\x1b[2C\x1b[2B/exit\x1b[7m \x1b[27m\x1b[150;1H\x1b[?25h\x1b[<u\x1b[?1049l\x1b[>4m\x1b[?2004l" +
+		"\x1b(B\x0f\x1b[?1000l\x1b[?25h\x1b7\x1b[r\x1b8\x1b]0;\x07\x1b[?25hDATAWATCH_COMPLETE: claude done\r\n" +
+		"written after the result\r\nuser@host:~$ "
 	for name, c := range map[string]struct {
 		log   string
 		start int64
@@ -232,6 +236,7 @@ func TestClosedTerminalWithoutThisLaunchFailingReadsWhatTheLaunchShowed(t *testi
 		"a failure, then a clean exit":       {old + "DATAWATCH_COMPLETE: claude done\r\n", 0, StateComplete},
 		"the failure is an earlier launch's": {old + "relaunched agent output\r\n", int64(len(old)), StateFailed},
 		"the typed command only":             {typedLine + "\r\n", 0, StateFailed},
+		"clean exit from the full screen":    {realExit, 0, StateComplete},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newLaunch(t, func(s *Session) { s.LaunchLogStart = c.start })

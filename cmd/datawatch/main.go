@@ -6327,6 +6327,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 						log.Printf("[autonomous] launch failure: session %s task %s/%s: %s", ls.FullID, task.PRDID, task.ID, ls.LaunchFailure)
 						return autonomouspkg.VerificationResult{}, lerr
 					}
+					if _, lerr := lostWorker(mgr, ls); lerr != nil {
+						log.Printf("[autonomous] lost terminal: task %s/%s: %v", task.PRDID, task.ID, lerr)
+						return autonomouspkg.VerificationResult{}, lerr
+					}
 				}
 				if doneVerdict != nil {
 					// Not even a finished checkpoint and a passing script make
@@ -8227,6 +8231,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					s.State != session.StateFailed &&
 					s.State != session.StateKilled
 			})
+			amgr.SetSessionLostFn(func(sessionID string) (bool, error) {
+				s, _ := mgr.GetSession(sessionID)
+				return lostWorker(mgr, s)
+			})
 			// Boot reconcile adoption: find a live session for a task with no session link.
 			amgr.SetSessionListerFn(func() []autonomouspkg.SessionInfo {
 				var out []autonomouspkg.SessionInfo
@@ -8310,7 +8318,11 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					},
 					LaunchFailure: func(sessionID string) error {
 						s, _ := mgr.GetSession(sessionID)
-						return workerLaunchFailure(s)
+						if err := workerLaunchFailure(s); err != nil {
+							return err
+						}
+						_, err := lostWorker(mgr, s)
+						return err
 					},
 					Completed: func(sessionID string) bool {
 						out, err := mgr.TailOutput(sessionID, 200)

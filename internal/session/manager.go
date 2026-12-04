@@ -2031,12 +2031,8 @@ func (m *Manager) GetLastResponse(fullID string) string {
 	// IS the latest view — we return it below.
 	switch sess.State {
 	case StateRunning, StateWaitingInput:
-		// When a session is waiting for input AND the dual-summary pipeline has
-		// run at least once, the stored LastResponse IS the clean Ollama summary.
-		// Return it directly rather than overwriting it with raw tmux capture.
-		// The summary is the correct "what just happened" view for Android Auto,
-		// push notifications, and the copy_response MCP tool.
-		// For running sessions (actively working) we always want live capture.
+		// A waiting session keeps its Ollama summary as last_response, which Android Auto and push
+		// read, rather than a raw capture; a running one is always captured live.
 		if sess.State == StateWaitingInput {
 			// Fast-path: SummaryGeneratedAt is already set on the session struct.
 			if !sess.SummaryGeneratedAt.IsZero() {
@@ -7083,7 +7079,7 @@ func (m *Manager) ReconnectBackends(reconnectFn func(sess *Session, bs *BackendS
 			continue
 		}
 		// Verify tmux session still exists
-		if sess.TmuxSession != "" && !m.tmux.SessionExists(sess.TmuxSession) {
+		if sess.TmuxSession != "" && m.terminalGone(sess.TmuxSession) {
 			caller := callerAt(0)
 			m.endGone(sess.FullID, true, func() {
 				m.debugf("reconnect: tmux session %s gone", sess.TmuxSession)
@@ -7525,8 +7521,8 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 		// read undoing the recovery we already decided on.
 		if !recovering && !m.tmux.SessionExists(sess.TmuxSession) {
 			time.Sleep(500 * time.Millisecond)
-			if m.tmux.SessionExists(sess.TmuxSession) {
-				goto resumeSession // tmux recovered
+			if !m.terminalGone(sess.TmuxSession) {
+				goto resumeSession // tmux recovered, or cannot be asked
 			}
 			was, caller, fellBack := m.store.Snapshot(sess).State, callerAt(0), false
 			m.endGone(sess.FullID, false, func() {
@@ -8336,10 +8332,10 @@ func paneForegroundCommand(tmuxSession string) (string, error) {
 
 func (m *Manager) reconcileSessions(ctx context.Context) {
 	// Single tmux call for all session liveness checks — avoids N subprocess forks per tick.
-	liveNames, _ := m.tmux.ListSessions("")
-	liveMap := make(map[string]bool, len(liveNames))
-	for _, n := range liveNames {
-		liveMap[n] = true
+	liveMap, answered := m.TerminalSnapshot()
+	if !answered {
+		m.debugf("reconcile: the terminal listing failed, nothing is judged")
+		return
 	}
 
 	for _, sess := range m.store.List() {
@@ -8360,7 +8356,7 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			}
 			// Session thinks it's running but tmux is gone — verify with retry
 			time.Sleep(500 * time.Millisecond)
-			if m.tmux.SessionExists(sess.TmuxSession) {
+			if !m.terminalGone(sess.TmuxSession) {
 				continue // transient
 			}
 			caller := callerAt(0)
@@ -9089,7 +9085,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 			// Retry once to avoid false positives from transient tmux server hiccups.
 			if !m.tmux.SessionExists(sess.TmuxSession) {
 				time.Sleep(500 * time.Millisecond)
-				if !m.tmux.SessionExists(sess.TmuxSession) {
+				if m.terminalGone(sess.TmuxSession) {
 					if m.stalledPiPrompt(sess.FullID) {
 						return
 					}

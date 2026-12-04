@@ -71,6 +71,16 @@ func (m *Manager) TerminalSnapshot() (map[string]bool, bool) {
 	return set, true
 }
 
+// terminalGone reports that name is not there. A failed has-session shows nothing
+// when the terminal client cannot even list.
+func (m *Manager) terminalGone(name string) bool {
+	if m.tmux.SessionExists(name) {
+		return false
+	}
+	_, answered := m.TerminalSnapshot()
+	return answered
+}
+
 // isNoTerminalServer reports whether err is the plain answer a terminal
 // client gives when no server is running, which means no terminal sessions.
 func isNoTerminalServer(err error) bool {

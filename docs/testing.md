@@ -2871,3 +2871,13 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | A lost terminal reads `failed` with `terminal_lost` unless the run showed it was done, one alert lists the sessions and a waiting pipeline pauses; a new session takes an unused ID; the response read gives the session's own final message or `kind: none` with a reason. |
 | **Actual** | Fixed: unit tests pass, smoke 11 of 11, real Claude run 20 of 20, matrix 14 of 14. Unfixed: the real Claude run fails 10 checks, including `Session ID ... is already in use`; the new smoke checks fail 5; each unit test fails with its fix taken out. Real pi and a real model were not run. |
 | **Result** | PASS |
+
+### BUG: review of the lost terminal fix: lost Automaton workers, an unrunnable tmux, and Claude's exit line
+
+| Field | Details |
+|-------|---------|
+| **Description** | An Automaton verified and completed a task whose worker's terminal was closed mid-work, and ran a closed or already finished worker again after a restart. While tmux could not be run, live sessions were recorded ended. Claude Code's own exit line was not found in the output log after its full screen. |
+| **Steps** | Offline sandbox. `go test ./internal/session ./internal/autonomous/... ./internal/pipeline ./internal/mcp ./internal/router ./internal/server ./cmd/datawatch ./tests/ci`; smoke section 96; restart matrix states `worker-running`, `verify-session`, `restart-during-launch`, `finished-while-down`, `waiting-external`, `pipeline-running`, `pipeline-check-off`, `pipeline-killed-on-exit`, TERM and KILL; a sandbox daemon with real Claude Code 2.1.336 on a scripted model and planner: a worker closed while working, gone at start, finish signal sent before the terminal went, closed before its task was typed; one and two typed `exit` in a shell session; the open-file limit lowered for 75 s. |
+| **Expected** | A lost worker's task is held for review with one alert; a finished one is checked once; an untyped one is run again and says so. An unrunnable tmux ends nothing. This launch's success result counts. |
+| **Actual** | Fixed: smoke section 96 11 of 11, matrix 16 of 16, real daemon Automaton 15 of 15 and 4 of 4, completion cases 9 of 9, one-time shell 3 of 3, shell `exit` 2 of 2, unrunnable tmux 4 of 4. Before: the Automaton run fails 10 of 15 on `main` and on the branch; the unrunnable tmux records both sessions `complete` on `main` and lost on the branch. Real pi and a real model were not run. |
+| **Result** | PASS |

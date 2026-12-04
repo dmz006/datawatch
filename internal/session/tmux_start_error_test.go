@@ -85,3 +85,29 @@ func TestNewSessionWithPaneCommandStartError(t *testing.T) {
 		}
 	})
 }
+
+// The finaliser's listing rule (live.go TerminalSnapshot) on the real client: only the plain
+// no-server answer means no terminals; any other failure of the listing means nothing is known.
+func TestAFailedTerminalListingIsNotReadAsNoTerminals(t *testing.T) {
+	for body, answered := range map[string]bool{
+		"no server running on /made-up/default":                            true,
+		"error connecting to /made-up/default (No such file or directory)": true,
+		"protocol version mismatch (client 8, server 7)":                   false,
+		"": false,
+	} {
+		dir := t.TempDir()
+		fakeTmuxForError(t, dir, body)
+		t.Setenv("PATH", dir)
+		mgr, _ := newTestManagerWithFake(t)
+		mgr.tmux = &TmuxManager{}
+		if set, ok := mgr.TerminalSnapshot(); ok != answered || len(set) != 0 {
+			t.Errorf("%q: answered=%v set=%v, want answered=%v", body, ok, set, answered)
+		}
+	}
+	t.Setenv("PATH", t.TempDir())
+	mgr, _ := newTestManagerWithFake(t)
+	mgr.tmux = &TmuxManager{}
+	if _, ok := mgr.TerminalSnapshot(); ok {
+		t.Error("a terminal client that cannot be run answered")
+	}
+}

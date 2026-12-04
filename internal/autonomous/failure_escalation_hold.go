@@ -11,6 +11,8 @@
 package autonomous
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -251,4 +253,121 @@ func (m *Manager) blockForTaskReview(prd *PRD, taskID string) {
 	}
 	m.emitPRDStatus(prd, old, nil, nil)
 	m.EmitPRDUpdate(prd.ID)
+}
+
+// ErrWorkerTerminalLost is a worker whose terminal went before the run showed it was done.
+var ErrWorkerTerminalLost = errors.New("the worker's terminal was lost")
+
+// WorkerTerminalLostError names the session whose terminal was lost.
+func WorkerTerminalLostError(sessionID string) error {
+	return fmt.Errorf("%w (session=%s)", ErrWorkerTerminalLost, sessionID)
+}
+
+const (
+	terminalLostHoldSource      = "terminal-lost-hold"
+	lostWorkerRerunDecisionKind = "lost_worker_run_again"
+)
+
+// SetSessionLostFn wires what the boot passes ask about a gone worker: done if it had finished,
+// else nil, ErrWorkerTerminalLost or the launch failure of one that provably did nothing.
+func (m *Manager) SetSessionLostFn(fn func(sessionID string) (done bool, err error)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sessionLostFn = fn
+}
+
+func (m *Manager) askLostWorker(sessionID string) (bool, error) {
+	m.mu.Lock()
+	lostFn := m.sessionLostFn
+	m.mu.Unlock()
+	if lostFn == nil || sessionID == "" {
+		return false, nil
+	}
+	return lostFn(sessionID)
+}
+
+// settleLostWorker is asked before a boot pass requeues t. settled means t is not to be requeued:
+// it is paused, or, with toChecks, its worker had finished and only the checks are left.
+func (m *Manager) settleLostWorker(prd *PRD, t *Task) (settled, toChecks bool) {
+	var sid string
+	var asked bool
+	var run attemptRun
+	m.store.WithLock(func() {
+		sid, run.RefsBefore = t.SessionID, len(t.AttemptRefs)
+		// A saved verdict was given on a finished worker, and a capacity wait that is not a
+		// parked worker only remembers an earlier attempt's session.
+		asked = t.Verification == nil && (t.Status != TaskWaitingCapacity ||
+			IsAwaitExternalWaitReason(t.WaitReason) || IsAwaitDecisionWaitReason(t.WaitReason))
+	})
+	if !asked {
+		return false, false
+	}
+	done, lerr := m.askLostWorker(sid)
+	switch {
+	case errors.Is(lerr, ErrWorkerTerminalLost):
+		if err := m.holdForLostTerminal(context.Background(), prd, t, run); err != nil {
+			log.Printf("[autonomous] prd=%s task=%s: save the lost terminal hold: %v", prd.ID, t.ID, err)
+		}
+		return true, false
+	case lerr != nil:
+		note := fmt.Sprintf("task %s is run again: %v", t.ID, lerr)
+		m.store.WithLock(func() {
+			prd.Decisions = append(prd.Decisions, Decision{At: m.attemptNow(), Kind: lostWorkerRerunDecisionKind, Actor: "autonomous", Note: note})
+		})
+		log.Printf("[autonomous] prd=%s %s", prd.ID, note)
+	case done && !attemptRejected(t):
+		m.adoptCapacity(prd, t)
+		m.store.WithLock(func() {
+			t.Status = TaskVerifying
+			t.WaitReason = ""
+			t.UpdatedAt = time.Now()
+		})
+		log.Printf("[autonomous] prd=%s task %s: its worker (session %s) had finished before its terminal was lost; only the checks are left", prd.ID, t.ID, sid)
+		return true, true
+	}
+	return false, false
+}
+
+// holdForLostTerminal pauses t for review: nothing shows what its worker had already done, so it is
+// neither verified nor run again until the operator says so.
+func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, run attemptRun) error {
+	var sid string
+	var recorded bool
+	m.store.WithLock(func() {
+		sid = t.SessionID
+		last := lastTaskAttempt(t)
+		recorded = last != nil && last.SessionID == sid
+		t.AdoptedSession = false
+	})
+	why := fmt.Sprintf("the worker's terminal was lost before it reported a result (session %s); running it again could repeat what it already did", sid)
+	m.releaseCapacity(t.ID)
+	if !recorded {
+		run.SessionID = sid
+		m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{
+			Outcome: attemptOutcomeFailed, Category: infraRetryFailureCategory, Summary: why, Requeue: true,
+		})
+	}
+	if _, err := m.parkTaskForReview(prd, t, reviewParking{
+		reason: FailureReason{Category: infraRetryFailureCategory, Source: terminalLostHoldSource, Detail: why},
+		describe: func(t *Task) (string, string) {
+			return "held for operator review: " + why, fmt.Sprintf("task %s paused: %s", t.ID, why)
+		},
+		report: func(t *Task, now time.Time) *ReviewSummary {
+			var b strings.Builder
+			fmt.Fprintf(&b, "Task %s (%s) is paused: %s. It was not verified.\n\n", t.ID, t.Title, why)
+			return finishReviewSummary(&b, t, now)
+		},
+	}); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	alert := m.alertSink
+	m.mu.Unlock()
+	if alert != nil {
+		alert("error", "Automaton task paused: its worker lost its terminal", fmt.Sprintf(
+			"Automaton: %s (%s)\nTask: %s (%s)\nThe task is not verified, completed or run again: %s.\n"+
+				"Read the session's output and the project's changes, then: datawatch autonomous resolve-review %s --task %s --action retry|cancel",
+			prd.ID, prd.Title, t.ID, t.Title, why, prd.ID, t.ID))
+	}
+	return nil
 }

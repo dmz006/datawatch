@@ -18,6 +18,23 @@ func workerLaunchFailure(s *session.Session) error {
 	return autonomouspkg.LaunchFailureErrorWithReason(s.FullID, s.BackendFamily, string(s.State), s.LaunchFailure)
 }
 
+// lostWorker is how an Automaton reads a worker whose terminal went: done if the run had shown it
+// finished, else why it is not checked. A session datawatch ended itself at shutdown has lost none.
+func lostWorker(mgr *session.Manager, s *session.Session) (done bool, err error) {
+	if s == nil || s.TmuxSession == "" || !s.TerminalLost && (!s.LostInRestart || s.State != session.StateFailed) {
+		return false, nil
+	}
+	if lost, done := mgr.RestartOutcome(s.FullID); !lost || done {
+		return done, nil
+	}
+	// Only a task datawatch never began to type provably had nothing done for it.
+	if s.DaemonDeliversTask && !mgr.TaskDelivered(s.FullID) {
+		return false, autonomouspkg.LaunchFailureErrorWithReason(s.FullID, s.BackendFamily, string(s.State),
+			"its terminal was lost before datawatch typed its task, so nothing was done")
+	}
+	return false, autonomouspkg.WorkerTerminalLostError(s.FullID)
+}
+
 // neverGivenTaskFailure is the launch failure error of a local claude-code
 // worker whose task datawatch had to type, with no proof that it arrived.
 // Such a worker is never done. why is the delivery's own failure, if known.

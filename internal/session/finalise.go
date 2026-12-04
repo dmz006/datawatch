@@ -51,7 +51,7 @@ func (m *Manager) FinaliseGoneSessions(now time.Time) FinaliseResult {
 		}
 		// Re-check right before writing: a terminal may have appeared since
 		// the snapshot was taken.
-		if rec.TmuxSession != "" && m.tmux.SessionExists(rec.TmuxSession) {
+		if rec.TmuxSession != "" && !m.terminalGone(rec.TmuxSession) {
 			res.Skipped++
 			continue
 		}
