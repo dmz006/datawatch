@@ -491,9 +491,9 @@ func (r *Router) handleCopy(cmd Command) {
 		sessionID = latest.FullID
 	}
 
-	resp := r.manager.GetLastResponse(sessionID)
+	resp, reason := r.manager.FinalResponse(sessionID)
 	if resp == "" {
-		r.send(fmt.Sprintf("[%s] No response captured for session %s.", r.hostname, sessionID))
+		r.send(fmt.Sprintf("[%s] No final message for session %s: %s.", r.hostname, sessionID, reason))
 		return
 	}
 	// Truncate for messaging channels (keep first 3000 chars)

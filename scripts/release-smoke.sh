@@ -8105,7 +8105,7 @@ else
   ko "git hosts: unknown action answered HTTP $GH_BADACT, expected 404"
 fi
 
-H "96. Restart during task delivery: a task nothing shows arrived is paused"
+H "96. Restart during task delivery: a task nothing shows arrived is paused; lost terminal, session ID, final message"
 if [[ "$SECTION_SKIP" == "1" ]]; then
   : # SMOKE_ONLY excludes this section: do not start the throwaway daemon
 else

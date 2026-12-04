@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/pilog"
@@ -11,19 +9,6 @@ import (
 // piBackendFamily is the backend family whose own session log drives the
 // idle and no-progress decisions.
 const piBackendFamily = "pi-prompt"
-
-// piSessionsRoot returns the directory pi writes its session logs under:
-// $PI_CODING_AGENT_DIR/sessions, or ~/.pi/agent/sessions.
-func piSessionsRoot() string {
-	if dir := os.Getenv("PI_CODING_AGENT_DIR"); dir != "" {
-		return filepath.Join(dir, "sessions")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".pi", "agent", "sessions")
-}
 
 // piLogLastEventAge returns how long ago the newest event was written to the
 // pi session log of a pi-prompt session started in workDir at started, or 0

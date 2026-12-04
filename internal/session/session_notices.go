@@ -70,6 +70,30 @@ func (m *Manager) ReportBootEnded() {
 	hook(fmt.Sprintf("%d session(s) found dead at daemon start", len(lines)), strings.Join(lines, "\n"))
 }
 
+// noteLostTerminal remembers a run whose terminal went; the next watcher pass
+// reports all of them in one notice.
+func (m *Manager) noteLostTerminal(sess *Session, was State) {
+	snap := m.store.Snapshot(sess)
+	line := noticeLine(snap, fmt.Sprintf("was %s, now %s: its terminal is gone", was, snap.State))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.lostTerminals = append(m.lostTerminals, line)
+}
+
+func (m *Manager) reportLostTerminals() {
+	m.mu.Lock()
+	lines, hook := m.lostTerminals, m.sessionNotice
+	if hook != nil {
+		m.lostTerminals = nil
+	}
+	m.mu.Unlock()
+	if len(lines) == 0 || hook == nil {
+		return
+	}
+	hook(fmt.Sprintf("%d session(s) lost their terminal", len(lines)),
+		strings.Join(lines, "\n")+"\nNone is run again by itself. To run one again: datawatch session restart <id>")
+}
+
 // lastSign is the latest sign of life of a session: a change of its record, a
 // channel event, or output written to its log. Steady output on a running
 // session changes nothing in the record.

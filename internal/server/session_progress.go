@@ -3,8 +3,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
@@ -23,19 +21,6 @@ func piProgressLogID(name string) string {
 		return ""
 	}
 	return pilog.SessionID(name)
-}
-
-// piSessionsRootServer returns the directory under which pi stores its
-// per-session JSONL logs: $PI_CODING_AGENT_DIR/sessions when that env is set,
-// otherwise ~/.pi/agent/sessions. Same policy as cmd/datawatch's piSessionsRoot
-// (pi_log_age.go), duplicated here so the server package can locate logs
-// without a main-package import.
-func piSessionsRootServer() string {
-	if v := os.Getenv("PI_CODING_AGENT_DIR"); v != "" {
-		return filepath.Join(v, "sessions")
-	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".pi", "agent", "sessions")
 }
 
 // GET /api/sessions/{id}/progress
@@ -88,7 +73,7 @@ func (s *Server) handleSessionProgress(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no session log available", http.StatusNotFound)
 		return
 	}
-	logPath, err := pilog.LocateLogFor(piSessionsRootServer(), sess.ProjectDir, sess.CreatedAt, piProgressLogID(sess.Name))
+	logPath, err := pilog.LocateLogFor(pilog.SessionsRoot(), sess.ProjectDir, sess.CreatedAt, piProgressLogID(sess.Name))
 	if err != nil {
 		http.Error(w, "no session log available", http.StatusNotFound)
 		return

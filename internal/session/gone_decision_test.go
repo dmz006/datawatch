@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -208,4 +209,45 @@ func TestAKilledSubprocessStaysKilled(t *testing.T) {
 	}
 	mgr.subprocessFinish(sess, nil)
 	assertGoneState(t, mgr, sess.FullID, StateKilled)
+}
+
+// docs/howto/sessions-deep-dive.md "Gone session records": a terminal that vanishes before the run
+// showed it was done reads failed, never complete (records 5fb50001 and dec30001 item 1).
+func TestAVanishedTerminalIsCompleteOnlyWhereTheRunShowedIt(t *testing.T) {
+	for name, run := range map[string]closedRun{
+		"claude, nothing said":                {family: "claude-code", log: "working\r\n", want: StateFailed},
+		"shell, nothing said":                 {family: "shell", log: "$ make\r\n", want: StateFailed},
+		"shell, a completion line, then more": {family: "shell", log: "DATAWATCH_COMPLETE: first part\r\nmore\r\n", want: StateFailed},
+		"claude, a completion line last":      {family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: done\r\n", want: StateComplete},
+	} {
+		for _, route := range []string{"reconciler", "daemon reconnect"} {
+			for _, state := range []State{StateRunning, StateWaitingInput} {
+				t.Run(name+"/"+route+"/"+string(state), func(t *testing.T) {
+					mgr, _ := newTestManagerWithFake(t)
+					sess := closedRecord(t, mgr, run, state)
+					closedRoutes()[route](mgr)
+					assertGoneState(t, mgr, sess.FullID, run.want)
+					got := mgr.store.Snapshot(sess)
+					lost, done := mgr.RestartOutcome(sess.FullID)
+					if wantLost := run.want == StateFailed; got.TerminalLost != wantLost || lost != wantLost || done {
+						t.Fatalf("terminal_lost=%v outcome=(%v,%v), want lost=%v", got.TerminalLost, lost, done, wantLost)
+					}
+					if !strings.Contains(got.EndNote, "terminal gone") || got.EndedAt == nil {
+						t.Fatalf("end record: %q %v", got.EndNote, got.EndedAt)
+					}
+				})
+			}
+		}
+	}
+}
+
+// A virtual session never had a terminal (live.go lifeFacts), so neither watcher can find one missing.
+func TestASessionWithoutATerminalIsNotLost(t *testing.T) {
+	mgr, _ := newTestManagerWithFake(t)
+	sess := endTestSession(t, mgr, "gd09", StateRunning)
+	mgr.store.Mutate(func() { sess.TmuxSession = "" })
+	for _, route := range []string{"reconciler", "daemon reconnect"} {
+		closedRoutes()[route](mgr)
+	}
+	assertGoneState(t, mgr, sess.FullID, StateRunning)
 }

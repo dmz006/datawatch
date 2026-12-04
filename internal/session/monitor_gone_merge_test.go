@@ -54,6 +54,10 @@ func TestMonitorTickKeepsOneTimeShellAndPiRules(t *testing.T) {
 		"stalled pi-prompt":              {pi("pi-prompt", piPromptFailOut+"\r\n", StateStalled), StateStalled},
 		"failed pi":                      {pi("pi", piFailOut+"\r\n", StateRunning), StateFailed},
 		"pi exit 0":                      {pi("pi", piOKOut+"\r\n", StateRunning), StateComplete},
+		// Record 5fb50001: nothing showed that this run was done.
+		"claude, nothing said": {func(t *testing.T, m *Manager) *Session {
+			return closedRecord(t, m, closedRun{family: "claude-code", log: "working\r\n"}, StateRunning)
+		}, StateFailed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

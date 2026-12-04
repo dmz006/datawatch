@@ -11450,12 +11450,25 @@ paths:
       responses: {"200": {description: List of orphans}}
   /api/sessions/response:
     get:
-      summary: Last LLM response for a session (final assistant message, parsed)
+      summary: The session's own final assistant message, or an empty response and the reason
       operationId: sessionResponse
       tags: [Sessions]
       parameters:
         - {name: id, in: query, required: true, schema: {type: string}}
-      responses: {"200": {description: OK}, "404": {description: Not found}}
+      responses:
+        "200":
+          description: >-
+            Read from the Claude Code transcript or pi log of this session; screen text and summaries are
+            never given in its place. An unknown session answers 200 with kind none.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id: {type: string}
+                  response: {type: string, description: Empty when kind is none}
+                  kind: {type: string, enum: [final_message, none]}
+                  reason: {type: string, description: Present when kind is none}
   /api/sessions/stale:
     get:
       summary: List running sessions stuck longer than session.stale_timeout_seconds

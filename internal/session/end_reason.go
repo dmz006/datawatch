@@ -235,6 +235,7 @@ func clearEndStamp(sess *Session) {
 	sess.EndedAt = nil
 	sess.EndNote = ""
 	sess.LostInRestart = false
+	sess.TerminalLost = false
 }
 
 // endNoteFor is the exit note an end through EndSession leaves on the record:

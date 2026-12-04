@@ -82,7 +82,8 @@ func TestReconnectBackendsGoneTerminal_RecordsEndTimeAndNote(t *testing.T) {
 		t.Fatal(err)
 	}
 	mgr.ReconnectBackends(func(*Session, *BackendState) {})
-	wantEndRecord(t, mgr, s.FullID, StateComplete)
+	// Record 5fb50001: a vanished terminal reads failed, as at start.
+	wantEndRecord(t, mgr, s.FullID, StateFailed)
 }
 
 func TestDrainLaunches_RecordsEndTimeAndNote(t *testing.T) {

@@ -5,6 +5,8 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"github.com/dmz006/datawatch/internal/pilog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -343,5 +345,101 @@ func TestAddClaudeUsage_ToolSecondsFeedLedger(t *testing.T) {
 	}
 	if e := led.last(t); e.ToolSeconds != 6.5 || e.ToolCalls != 2 {
 		t.Fatalf("ledger entry %+v", e)
+	}
+}
+
+func writeTranscript(t *testing.T, id string, lines ...string) {
+	t.Helper()
+	dir := filepath.Join(os.Getenv("HOME"), ".claude", "projects", "-w")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func saidAt(at time.Time, id, block string) string {
+	return fmt.Sprintf(`{"type":"assistant","timestamp":%q,"message":{"id":%q,"content":[%s]}}`, at.UTC().Format(time.RFC3339Nano), id, block)
+}
+
+func textBlock(s string) string { return fmt.Sprintf(`{"type":"text","text":%q}`, s) }
+
+// docs/api/openapi.yaml GET /api/sessions/response and defect 4ed9b2ca3c3f: the session's own
+// final message, or nothing and a reason.
+func TestFinalResponseIsTheSessionsOwnFinalMessage(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	mgr, f := newTestManagerWithFake(t)
+	sess := addNamedHolder(t, mgr, f, "aa01", "one", StateWaitingInput, "screen text\n"+idlePane)
+	mgr.store.Mutate(func() { sess.LastResponse = "an earlier screen capture" })
+	if text, reason := mgr.FinalResponse(sess.ID); text != "" || reason == "" {
+		t.Fatalf("with no transcript: text=%q reason=%q", text, reason)
+	}
+	now := sess.CreatedAt
+	writeTranscript(t, claudeSessionUUID(sess.FullID),
+		saidAt(now.Add(-time.Hour), "m0", textBlock("an earlier holder of this file")),
+		saidAt(now.Add(time.Second), "m1", textBlock("I will look.")),
+		saidAt(now.Add(2*time.Second), "m2", `{"type":"thinking","thinking":"hm"}`),
+		saidAt(now.Add(2*time.Second), "m2", textBlock("The final answer.")),
+		saidAt(now.Add(3*time.Second), "m3", textBlock("Running a check.")),
+		saidAt(now.Add(3*time.Second), "m3", `{"type":"tool_use","name":"Bash"}`),
+		`{"type":"assistant","isSidechain":true,"timestamp":"`+now.Add(time.Minute).UTC().Format(time.RFC3339Nano)+`","message":{"id":"s1","content":[{"type":"text","text":"a subagent"}]}}`,
+		`{"type":"assistant","timestamp":"a line still being written`,
+	)
+	if text, reason := mgr.FinalResponse(sess.ID); text != "The final answer." || reason != "" {
+		t.Fatalf("text=%q reason=%q", text, reason)
+	}
+	// A later session resumes the same conversation: what it says is not this one's.
+	later := addNamedHolder(t, mgr, f, "aa02", "two", StateRunning, idlePane)
+	mgr.store.Mutate(func() { later.ResumeID, later.CreatedAt = sess.FullID, now.Add(time.Hour) })
+	writeTranscript(t, claudeSessionUUID(sess.FullID),
+		saidAt(now.Add(time.Second), "m1", textBlock("The first run's answer.")),
+		saidAt(now.Add(2*time.Hour), "m9", textBlock("The resumed run's answer.")),
+	)
+	for id, want := range map[string]string{sess.ID: "The first run's answer.", later.ID: "The resumed run's answer."} {
+		if text, _ := mgr.FinalResponse(id); text != want {
+			t.Errorf("%s reads %q, want %q", id, text, want)
+		}
+	}
+	shell := addNamedHolder(t, mgr, f, "aa03", "three", StateWaitingInput, "$ ls\nfile\n$ ")
+	mgr.store.Mutate(func() { shell.BackendFamily = "shell" })
+	if text, reason := mgr.FinalResponse(shell.ID); text != "" || !strings.Contains(reason, "shell") {
+		t.Fatalf("a shell session: text=%q reason=%q", text, reason)
+	}
+}
+
+func TestFinalResponseReadsTheSessionsOwnPiLog(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", root)
+	mgr, f := newTestManagerWithFake(t)
+	dir := t.TempDir()
+	start := time.Now().Add(-time.Hour)
+	mk := func(id, name string, created time.Time) *Session {
+		s := addNamedHolder(t, mgr, f, id, name, StateComplete, idlePane)
+		mgr.store.Mutate(func() { s.BackendFamily, s.ProjectDir, s.CreatedAt = "pi", dir, created })
+		return s
+	}
+	logs := filepath.Join(pilog.SessionsRoot(), pilog.ProjectDirName(dir))
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(at time.Time, id, said string) {
+		stamp := strings.NewReplacer(":", "-", ".", "-").Replace(at.UTC().Format("2006-01-02T15:04:05.000Z"))
+		line := fmt.Sprintf(`{"type":"message","timestamp":%q,"message":{"role":"assistant","content":[{"type":"text","text":%q}]}}`, at.UTC().Format(time.RFC3339Nano), said)
+		if err := os.WriteFile(filepath.Join(logs, stamp+"_"+id+".jsonl"), []byte(line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	silent := mk("aa01", "", start)
+	named := mk("aa02", "named", start.Add(10*time.Minute))
+	unnamed := mk("aa03", "", start.Add(20*time.Minute))
+	write(start.Add(11*time.Minute), pilog.SessionID("named"), "the named session's answer")
+	write(start.Add(21*time.Minute), "0198aaaa", "the unnamed session's answer")
+	for s, want := range map[*Session]string{silent: "", named: "the named session's answer", unnamed: "the unnamed session's answer"} {
+		text, reason := mgr.FinalResponse(s.ID)
+		if text != want || (want == "") == (reason == "") {
+			t.Errorf("%s: text=%q reason=%q, want %q", s.ID, text, reason, want)
+		}
 	}
 }

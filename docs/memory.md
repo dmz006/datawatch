@@ -41,7 +41,7 @@ extracted learning becomes searchable context for future work.
 │     └─→ Response generated                                   │
 │                                                              │
 │  3. running → waiting_input transition                       │
-│     ├─→ Capture response (/tmp/claude/response.md or tmux)   │
+│     ├─→ Capture response (recent terminal text)              │
 │     ├─→ Store as session.LastResponse                        │
 │     ├─→ Broadcast via WS (response message type)             │
 │     ├─→ Update alert body with response content              │
@@ -287,14 +287,15 @@ To migrate from SQLite to PostgreSQL:
 ### Response Capture (copy command)
 
 Every time a prompt finishes (running to waiting_input), datawatch captures the
-LLM's response from `/tmp/claude/response.md` (Claude Code native output) or
-falls back to the tmux pane content. This captured response is:
+LLM's response from the tmux pane content. This captured response is:
 
 - Stored on the session as `last_response`
 - Broadcast to all WS clients via a `response` message
 - Used as the alert body instead of raw screen scraping
 - Saved to memory (if enabled) with the prompt for future recall
-- Available via the `copy` command from any comm channel
+
+The `copy` command does not read this capture: it gives the session's own
+[final message](howto/sessions-deep-dive.md#reading-a-sessions-final-message).
 
 ### Commands (from any comm channel or web UI)
 

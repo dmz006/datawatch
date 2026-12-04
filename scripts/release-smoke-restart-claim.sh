@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Restart while a fresh Claude worker is busy: its untyped task is paused, never delivered or complete.
+# Then, on the same daemon: unused session IDs, the final-message read and a lost terminal server.
 # Throwaway daemon and multiplexer, a script stands in for Claude Code. Exit 0 pass, 1 fail, 2 skip.
 set -uo pipefail
 unset TMUX TMUX_TMPDIR
@@ -38,13 +39,21 @@ fail() { echo "FAIL: $*"; FAILS=$((FAILS + 1)); }
 
 cat >"$BASE_DIR/bin/claude" <<'PY'
 #!/usr/bin/env python3
-import os, select, sys, time
+import json, os, select, sys, time
 if "--version" in sys.argv:
     print("2.1.335 (Claude Code)")
     sys.exit(0)
 if sys.argv[1:2] == ["mcp"]:
     sys.exit(0)
 base = os.environ["RCL_DIR"]
+interactive = os.path.exists(base + "/interactive")
+if interactive and "--session-id" in sys.argv:
+    uid = sys.argv[sys.argv.index("--session-id") + 1]
+    folder = os.path.join(base, "home", ".claude", "projects", "smoke")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, uid + ".jsonl"), "w") as f:
+        f.write(json.dumps({"type": "assistant", "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.999Z", time.gmtime()),
+                            "message": {"id": "m1", "content": [{"type": "text", "text": "final answer of " + uid}]}}) + "\n")
 rule = "─" * 60
 busy = ["● Stop hook feedback", "· Tinkering… (27s)", rule, "❯ ", rule,
         "  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt"]
@@ -52,8 +61,9 @@ done = ["  DATAWATCH_COMPLETE: startup check finished", rule, "❯ ", rule, "  ?
 def draw(lines):
     sys.stdout.write("\x1b[2J\x1b[H" + "\r\n".join(lines) + "\r\n")
     sys.stdout.flush()
-draw(busy)
-finished = False
+idle = ["● ready", rule, "❯ ", rule, "  ? for shortcuts"]
+draw(idle if interactive else busy)
+finished = interactive
 while True:
     if select.select([sys.stdin], [], [], 0.5)[0]:
         data = os.read(sys.stdin.fileno(), 4096)
@@ -103,7 +113,7 @@ api() {
 URL="http://127.0.0.1:$PORT"
 
 start_daemon() {
-  env -u TMUX -u TMUX_TMPDIR -u DATAWATCH_TOKEN -u DATAWATCH_SESSION_ID \
+  env -u TMUX -u TMUX_TMPDIR -u DATAWATCH_TOKEN -u DATAWATCH_SESSION_ID -u CLAUDE_CONFIG_DIR \
     HOME="$BASE_DIR/home" TMUX_TMPDIR="$BASE_DIR/tm" RCL_DIR="$BASE_DIR" \
     PATH="$BASE_DIR/bin:$PATH" DATAWATCH_CHANNEL_BIN="$CHANNEL" \
     "$BIN" --config "$BASE_DIR/config.yaml" start --foreground >>"$BASE_DIR/daemon.log" 2>&1 &
@@ -164,4 +174,54 @@ if grep -q ZQCLAIM4417 "$BASE_DIR/typed.log" 2>/dev/null; then
 else
   pass "the task was not typed again"
 fi
+
+# A long-used install: every short ID but five is held by a session folder or a Claude transcript.
+touch "$BASE_DIR/interactive"
+FREE=$(python3 - "$BASE_DIR" <<'PY'
+import os, sys, uuid
+base = sys.argv[1]
+history = os.path.join(base, "home", ".claude", "projects", "history")
+os.makedirs(history, exist_ok=True)
+have = {n.rsplit("-", 1)[-1] for n in os.listdir(base + "/data/sessions")}
+spare = [i for i in ("%04x" % ((n * 4099 + 11) % 65536) for n in range(64)) if i not in have]
+free, transcript_only = spare[:5], set(spare[5:25])
+for i in ("%04x" % n for n in range(65536)):
+    if i in have or i in free:
+        continue
+    if i in transcript_only:
+        open(history + "/" + str(uuid.uuid5(uuid.NAMESPACE_DNS, "smoke-" + i)) + ".jsonl", "w").close()
+    else:
+        os.mkdir(base + "/data/sessions/smoke-" + i)
+print(" ".join(free))
+PY
+)
+begin() {
+  api -X POST "$URL/api/sessions/start" -d "$(jq -nc --arg d "$BASE_DIR/repos/web" --arg b "$1" '{task:"",project_dir:$d,backend:$b,model:(if $b=="shell" then "" else "sonnet" end),name:("lost-"+$b)}')" | jq -r '.full_id // empty'
+}
+CL=$(begin claude-code)
+SH=$(begin shell)
+REUSED=""
+for id in "$CL" "$SH"; do
+  [[ -n "$id" && " $FREE " == *" ${id##*-} "* ]] || REUSED+=" '${id:-no session}'"
+done
+if [[ -z "$REUSED" ]]; then pass "new sessions take only IDs nothing earlier held"; else fail "a new session did not take an unused ID:$REUSED (unused: $FREE)"; fi
+
+response() { api "$URL/api/sessions/response?id=$1"; }
+own_answer() { response "$CL" | jq -e '.kind == "final_message" and (.response | startswith("final answer of "))' >/dev/null 2>&1; }
+if await 30 own_answer; then pass "the response read gives the Claude session's own final message"; else fail "the response read: $(response "$CL" | head -c 300)"; fi
+if response "$SH" | jq -e '.kind == "none" and .response == "" and (.reason | length > 0)' >/dev/null 2>&1; then
+  pass "a shell session's response read is empty with a reason"
+else
+  fail "a shell session's response read: $(response "$SH" | head -c 300)"
+fi
+
+SOCK="$BASE_DIR/tm/tmux-$(id -u)/default"
+[[ -S "$SOCK" ]] || fail "no throwaway terminal server socket at $SOCK"
+sleep 5
+[[ -S "$SOCK" ]] && env -u TMUX tmux -S "$SOCK" kill-server 2>/dev/null
+lost() { SID="$1" record | jq -e '.state == "failed" and .terminal_lost == true' >/dev/null 2>&1; }
+both_lost() { lost "$CL" && lost "$SH"; }
+if await 45 both_lost; then pass "sessions whose terminal server vanished read failed, never complete"; else fail "after the terminal server vanished: $(SID="$CL" record | jq -c '{state,terminal_lost,end_note}') $(SID="$SH" record | jq -c '{state,terminal_lost,end_note}')"; fi
+listed() { api "$URL/api/alerts" | jq -e --arg a "${CL##*-}" --arg b "${SH##*-}" '[(if type=="array" then . else .alerts end)[] | select(.title | endswith("lost their terminal"))] | length == 1 and (.[0].body | contains("[" + $a + "]") and contains("[" + $b + "]"))' >/dev/null 2>&1; }
+if await 20 listed; then pass "one alert lists every session that lost its terminal"; else fail "no single alert lists them: $(api "$URL/api/alerts" | head -c 400)"; fi
 [[ "$FAILS" -eq 0 ]]

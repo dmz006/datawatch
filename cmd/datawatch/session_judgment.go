@@ -21,6 +21,7 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/llm"
+	"github.com/dmz006/datawatch/internal/pilog"
 	"github.com/dmz006/datawatch/internal/server"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/workerprofile"
@@ -809,7 +810,7 @@ func waitOneShotJSONSession(ctx context.Context, cfg *config.Config, prdID, sess
 						State:               s.State,
 						IdleFor:             idleFor,
 						OutputAge:           outputAge,
-						LogLastEventAge:     piLogLastEventAge(backend, piSessionsRoot(), projectDir, spawnedAt, time.Now()),
+						LogLastEventAge:     piLogLastEventAge(backend, pilog.SessionsRoot(), projectDir, spawnedAt, time.Now()),
 						HasLiveChildProcess: hasLiveChildProcess(s.TmuxSession, s.ProjectDir),
 						Limit:               idleLimit,
 					}

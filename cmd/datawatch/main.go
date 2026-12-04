@@ -6016,7 +6016,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									State:               string(s.State),
 									IdleFor:             idleFor,
 									OutputAge:           outputAge,
-									LogLastEventAge:     piLogLastEventAge(s.BackendFamily, piSessionsRoot(), taskDir, s.CreatedAt, time.Now()),
+									LogLastEventAge:     piLogLastEventAge(s.BackendFamily, pilog.SessionsRoot(), taskDir, s.CreatedAt, time.Now()),
 									HasLiveChildProcess: idleLivenessProbe(s.BackendFamily)(s.TmuxSession, s.ProjectDir),
 									Limit:               idleLimit,
 									Nudge:               sessionNudgeNote(autonomousMgrRef, prd.ID, task.ID, task.SessionID),
@@ -6171,7 +6171,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									WorkDir:         taskDir,
 									Threshold:       staleThreshold,
 									Now:             time.Now(),
-									LogLastEventAge: piLogLastEventAge(s.BackendFamily, piSessionsRoot(), taskDir, s.CreatedAt, time.Now()),
+									LogLastEventAge: piLogLastEventAge(s.BackendFamily, pilog.SessionsRoot(), taskDir, s.CreatedAt, time.Now()),
 									// Runner liveness, not work children: this check asks whether the
 									// worker is still running at all. An idle claude worker still reads as
 									// alive here, which keeps the pre-existing stall behaviour unchanged.

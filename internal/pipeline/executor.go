@@ -25,8 +25,12 @@ type admittingStarter interface {
 
 var _ admittingStarter = (*ManagerAdapter)(nil)
 
-// stateLost is a task session a restart ended before it reported a result.
-const stateLost = "lost"
+// stateLost is a task session a restart ended before it reported a result;
+// stateTerminalLost is one whose terminal went while datawatch watched it.
+const (
+	stateLost         = "lost"
+	stateTerminalLost = "terminal-lost"
+)
 
 // launch saves that task t is being started before anything of it can exist, so
 // a launch cut off by a restart is never repeated. notSaved is that save failing.
@@ -175,6 +179,16 @@ func (e *Executor) run(p *Pipeline) {
 				switch state {
 				case stateLost:
 					// Only a stopping daemon sees this here: the next start pauses.
+					return
+				case stateTerminalLost:
+					e.pause(p, terminalLostWhy(t))
+					e.keep(p)
+					log.Printf("[pipeline] %s paused: %s", p.ID, p.Error)
+					alerts.EmitSystem(alerts.LevelWarn, "Pipeline paused",
+						fmt.Sprintf("pipeline %s (%s) was paused: %s. Nothing more is started.", p.ID, p.Name, p.Error))
+					if e.onUpdate != nil {
+						e.onUpdate(p)
+					}
 					return
 				case "complete":
 					p.MarkCompleted(t.ID)

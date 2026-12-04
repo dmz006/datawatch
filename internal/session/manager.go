@@ -563,6 +563,8 @@ type Manager struct {
 	// and silentNoticed hold what it still has to say or has said.
 	sessionNotice func(title, body string)
 	endedAtStart  []string
+	lostTerminals []string
+	issuedIDs     map[string]bool
 	silentNoticed map[string]time.Time
 
 	// onSessionCreated is called for PRD task sessions once the new session
@@ -1513,18 +1515,46 @@ func (m *Manager) SetOnResponseCaptured(fn func(*Session, string)) {
 	m.onResponseCaptured = fn
 }
 
-// claudeCopyResponsePath is where Claude Code's /copy writes a response. It is
-// a variable only so tests never read the real file, which is shared by every
-// session on the machine.
-var claudeCopyResponsePath = "/tmp/claude/response.md"
-
-// CaptureResponse reads the last LLM response for a session. For claude-code,
-// reads /tmp/claude/response.md. Falls back to the last N lines of tmux output.
-func (m *Manager) CaptureResponse(sess *Session) string {
-	// Try /tmp/claude/response.md first (Claude Code /copy output)
-	if data, err := os.ReadFile(claudeCopyResponsePath); err == nil && len(data) > 0 {
-		return strings.TrimSpace(string(data))
+// FinalResponse is a session's own final message, read from the log its agent
+// keeps. reason says why there is none: screen text and summaries never stand in.
+func (m *Manager) FinalResponse(id string) (text, reason string) {
+	sess, ok := m.findSession(id)
+	if !ok {
+		return "", "no such session"
 	}
+	snap := m.store.Snapshot(sess)
+	switch {
+	case snap.BackendFamily == "claude-code":
+		ids := conversationIDs(&snap)
+		// A later session on the same conversation writes into the same file.
+		until := m.nextStart(&snap, func(o *Session) bool { return sharesAny(conversationIDs(o), ids) })
+		text = claudeFinalMessage(claudeTranscripts(ids), snap.CreatedAt, until)
+		reason = "this session's Claude Code transcript holds no finished message"
+	case IsPiBackendFamily(snap.BackendFamily):
+		text = m.piFinalMessage(&snap)
+		reason = "this session's pi log holds no finished message"
+	default:
+		reason = fmt.Sprintf("datawatch cannot read a final message from a %s session", snap.BackendFamily)
+	}
+	if text != "" {
+		return text, ""
+	}
+	return "", reason
+}
+
+// nextStart is when the first later session that match accepts was created, or zero.
+func (m *Manager) nextStart(s *Session, match func(*Session) bool) (first time.Time) {
+	for _, other := range m.store.List() {
+		o := m.store.Snapshot(other)
+		if o.FullID != s.FullID && o.CreatedAt.After(s.CreatedAt) && (first.IsZero() || o.CreatedAt.Before(first)) && match(&o) {
+			first = o.CreatedAt
+		}
+	}
+	return first
+}
+
+// CaptureResponse is the recent terminal text of a session, for its record and notices.
+func (m *Manager) CaptureResponse(sess *Session) string {
 	// BL338 — use tmux capture-pane -p (rendered terminal) instead of
 	// the raw pipe-pane log. The TUI spinner writes thousands of
 	// animation frames per minute; the last 30 log lines are almost
@@ -2908,8 +2938,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		}
 	}
 
-	// Generate unique short ID
-	id, err := generateID()
+	id, err := m.unusedSessionID()
 	if err != nil {
 		return nil, fmt.Errorf("generate session ID: %w", err)
 	}
@@ -2996,6 +3025,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	}
 	sess.AwaitingInputAfterRelaunch = resumeID != "" && task == ""
 	if opt != nil {
+		sess.ResumeID = opt.ResumeID
 		// Kept so a restart runs at the level the launch named.
 		sess.ClaudeEffort = opt.ClaudeEffort
 	}
@@ -7054,15 +7084,11 @@ func (m *Manager) ReconnectBackends(reconnectFn func(sess *Session, bs *BackendS
 			continue
 		}
 		// Verify tmux session still exists
-		if !m.tmux.SessionExists(sess.TmuxSession) {
+		if sess.TmuxSession != "" && !m.tmux.SessionExists(sess.TmuxSession) {
 			caller := callerAt(0)
-			m.endGone(sess.FullID, func() {
-				m.debugf("reconnect: tmux session %s gone, marking complete", sess.TmuxSession)
-				// Commit the worker's work BEFORE the state is saved as Complete so
-				// no poller can observe Complete while changes are still uncommitted.
-				m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
-				m.markEnded(sess, StateComplete, EndReason{Caller: caller, Reason: "terminal gone when the daemon reconnected after a restart"})
-				_ = m.store.Save(sess)
+			m.endLostTerminal(sess.FullID, func() {
+				m.debugf("reconnect: tmux session %s gone", sess.TmuxSession)
+				m.endVanished(sess, NewProjectGit(sess.ProjectDir), caller, "when the daemon reconnected after a restart")
 			})
 			continue
 		}
@@ -8324,10 +8350,13 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 		tmuxAlive := liveMap[sess.TmuxSession]
 		isActive := sess.State == StateRunning || sess.State == StateWaitingInput || sess.State == StateRateLimited
 
-		if isActive && !tmuxAlive {
+		// The stall watcher can mark a run stalled in the same moment its terminal goes.
+		// A stalled pi-prompt run is left to the finaliser (docs/llm-backends.md).
+		stalled := sess.State == StateStalled && sess.BackendFamily != "pi-prompt"
+		if (isActive || stalled) && !tmuxAlive {
 			// Subprocess sessions have no tmux — completion is signaled by
 			// runSubprocess goroutine, not by tmux exit detection.
-			if sess.Subprocess {
+			if sess.Subprocess || sess.TmuxSession == "" {
 				continue
 			}
 			// Session thinks it's running but tmux is gone — verify with retry
@@ -8335,16 +8364,11 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			if m.tmux.SessionExists(sess.TmuxSession) {
 				continue // transient
 			}
-			m.endGone(sess.FullID, func() {
-				m.debugf("reconcile: session %s marked running but tmux gone — marking complete", sess.FullID)
+			caller := callerAt(0)
+			m.endLostTerminal(sess.FullID, func() {
+				m.debugf("reconcile: session %s marked running but tmux gone", sess.FullID)
 				oldState := sess.State
-				// Commit the worker's work BEFORE the state is saved as Complete so
-				// no poller can observe Complete while changes are still uncommitted.
-				m.commitOnCompletion(sess, NewProjectGit(sess.ProjectDir))
-				sess.State = StateComplete
-				sess.ClaudeAlive = nil // BL355: clear stale probe when session terminates
-				sess.UpdatedAt = time.Now()
-				_ = m.store.Save(sess)
+				m.endVanished(sess, NewProjectGit(sess.ProjectDir), caller, "while datawatch was running")
 				if m.onStateChange != nil {
 					m.onStateChange(sess, oldState)
 				}
@@ -8455,6 +8479,7 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			}
 		}
 	}
+	m.reportLostTerminals()
 }
 
 // parseRateLimitResetTime attempts to parse a reset time from a rate limit line.
@@ -9070,7 +9095,8 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 						return
 					}
 					busy := false
-					m.endGone(sess.FullID, func() {
+					caller := callerAt(0)
+					m.endLostTerminal(sess.FullID, func() {
 						release, claimed := m.claimCompletion(sess.FullID)
 						if !claimed {
 							busy = true
@@ -9082,17 +9108,12 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 							return
 						}
 						oldState := current.State
-						// Commit before saving Complete: the verifier diffs the work as soon
-						// as it reads that state, and would find no changes.
-						m.commitOnCompletion(current, projGit)
-						current.State = StateComplete
-						current.UpdatedAt = time.Now()
-						_ = m.store.Save(current)
+						m.endVanished(current, projGit, caller, "while datawatch was running")
 
 						if !m.hasStructuredChannel(sess) {
 							tracker := getTracker()
 							if tracker != nil {
-								if err := tracker.RecordComplete(StateComplete); err != nil {
+								if err := tracker.RecordComplete(m.store.Snapshot(current).State); err != nil {
 									fmt.Printf("[warn] tracker.RecordComplete: %v\n", err)
 								}
 							}
@@ -9682,6 +9703,57 @@ func generateID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
+}
+
+// drawSessionID is a variable only so a test can make the draw land on a used id.
+var drawSessionID = generateID
+
+// unusedSessionID draws a short id and walks on until one no earlier session has held.
+func (m *Manager) unusedSessionID() (string, error) {
+	first, err := drawSessionID()
+	if err != nil {
+		return "", err
+	}
+	drawn, err := strconv.ParseUint(first, 16, 16)
+	if err != nil {
+		return "", err
+	}
+	for step := range 1 << 16 {
+		id := fmt.Sprintf("%04x", (int(drawn)+step)%(1<<16))
+		if !m.sessionIDHeld(id) && m.reserveSessionID(id) {
+			return id, nil
+		}
+	}
+	return "", fmt.Errorf("no unused session ID is left: every one has a session record, a session folder or a Claude Code transcript")
+}
+
+// Starts running side by side have no folder yet to show which id the other took.
+func (m *Manager) reserveSessionID(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.issuedIDs[id] {
+		return false
+	}
+	if m.issuedIDs == nil {
+		m.issuedIDs = map[string]bool{}
+	}
+	m.issuedIDs[id] = true
+	return true
+}
+
+// A reused id would write into the earlier session's folder, and Claude Code
+// refuses to start where the transcript named from it exists.
+func (m *Manager) sessionIDHeld(id string) bool {
+	fullID := m.hostname + "-" + id
+	if _, ok := m.store.Get(fullID); ok {
+		return true
+	}
+	if _, err := os.Lstat(filepath.Join(m.dataDir, "sessions", fullID)); err == nil {
+		return true
+	}
+	next := Session{FullID: fullID, BackendFamily: "claude-code",
+		TmuxSession: "cs-" + strings.NewReplacer(".", "-", ":", "-").Replace(m.hostname) + "-" + id}
+	return len(claudeTranscripts(conversationIDs(&next))) > 0
 }
 
 // ensureClaudeTUISetting writes {"tui":"default"} into <claudeDir>/settings.json,

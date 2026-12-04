@@ -33614,7 +33614,7 @@ function showResponseViewer(sessionId) {
   }
   apiFetch(`/api/sessions/response?id=${encodeURIComponent(sessionId)}`)
     .then(data => {
-      const fresh = data.response || '(no response captured)';
+      const fresh = data.response || `(no response captured${data.reason ? ': ' + data.reason : ''})`;
       // Update the cache so the next click is also fresh.
       state.lastResponse = state.lastResponse || {};
       state.lastResponse[sessionId] = fresh;

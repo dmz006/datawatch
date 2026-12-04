@@ -198,7 +198,7 @@ func plantSampleSession(t *testing.T, s *Server, workDir string, withLog bool) s
 		t.Fatalf("parse started: %v", err)
 	}
 	if withLog {
-		dir := filepath.Join(piSessionsRootServer(), pilog.ProjectDirName(workDir))
+		dir := filepath.Join(pilog.SessionsRoot(), pilog.ProjectDirName(workDir))
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatalf("mkdir: %v", err)
 		}
@@ -324,7 +324,7 @@ func TestSessionProgress_NonPi(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse started: %v", err)
 	}
-	staleDir := filepath.Join(piSessionsRootServer(), pilog.ProjectDirName(workDir))
+	staleDir := filepath.Join(pilog.SessionsRoot(), pilog.ProjectDirName(workDir))
 	if err := os.MkdirAll(staleDir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestSessionProgress_NonPi(t *testing.T) {
 	if err := os.WriteFile(stalePath, []byte(progressSampleLog), 0o644); err != nil {
 		t.Fatalf("write stale pi log: %v", err)
 	}
-	if path, err := pilog.LocateLog(piSessionsRootServer(), workDir, started); err != nil {
+	if path, err := pilog.LocateLog(pilog.SessionsRoot(), workDir, started); err != nil {
 		t.Fatalf("fixture must be locatable by LocateLog: %v", err)
 	} else if path != stalePath {
 		t.Fatalf("fixture: LocateLog = %q, want %q", path, stalePath)
@@ -379,7 +379,7 @@ func TestSessionProgress_ExactIDMatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse started: %v", err)
 	}
-	dir := filepath.Join(piSessionsRootServer(), pilog.ProjectDirName(workDir))
+	dir := filepath.Join(pilog.SessionsRoot(), pilog.ProjectDirName(workDir))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}

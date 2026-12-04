@@ -45,7 +45,7 @@ func refreshTaskProgress(s *session.Session, workDir string, loopDetectTurns int
 	if s == nil {
 		return nil, "", autonomous.LoopFinding{}, false
 	}
-	path, err := pilog.LocateLog(piSessionsRoot(), workDir, s.CreatedAt)
+	path, err := pilog.LocateLog(pilog.SessionsRoot(), workDir, s.CreatedAt)
 	if err != nil {
 		return nil, "", autonomous.LoopFinding{}, false
 	}

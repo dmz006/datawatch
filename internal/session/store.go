@@ -594,6 +594,9 @@ type Session struct {
 	// stored: a record that arrives complete keeps that.
 	proof runproof.Proof
 
+	// ResumeID is the conversation the start was asked to resume.
+	ResumeID string `json:"resume_id,omitempty"`
+
 	// FailureExitCode (BL468) — exit code reported by the pi failure line
 	// (zero = no failure reported). Set when a one-shot session transitions
 	// to StateFailed on the pi launch wrapper's non-zero-exit
@@ -612,6 +615,8 @@ type Session struct {
 	EndNote string `json:"end_note,omitempty"`
 	// LostInRestart: a restart ended it, so its record is not a result of its work.
 	LostInRestart bool `json:"lost_in_restart,omitempty"`
+	// TerminalLost: its terminal went while datawatch watched, before the run showed it was done.
+	TerminalLost bool `json:"terminal_lost,omitempty"`
 }
 
 // UnmarshalJSON accepts both the v7.0.0-alpha.27 field name

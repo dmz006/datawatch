@@ -61,7 +61,7 @@ func (m *Manager) FinaliseGoneSessions(now time.Time) FinaliseResult {
 			continue
 		}
 		var saveErr error
-		m.endGone(current.FullID, func() {
+		m.endLostTerminal(current.FullID, func() {
 			snap := *current
 			oldState := snap.State
 			state, note := GoneFinalState(ReadOutputTail(snap.LogFile, goneTailBytes))
@@ -71,8 +71,12 @@ func (m *Manager) FinaliseGoneSessions(now time.Time) FinaliseResult {
 			snap.EndNote = note
 			snap.UpdatedAt = now
 			snap.ClaudeAlive = nil
+			snap.TerminalLost = snap.TmuxSession != "" && state != StateComplete
 			if saveErr = m.store.Save(&snap); saveErr != nil {
 				return
+			}
+			if snap.TerminalLost {
+				m.noteLostTerminal(&snap, oldState)
 			}
 			if m.onStateChange != nil {
 				m.onStateChange(&snap, oldState)

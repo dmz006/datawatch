@@ -41,8 +41,12 @@ output.log     ← full append-only tmux output (ANSI preserved)
 session.json   ← session metadata (state, last-channel-event, ...)
 tracking/      ← per-input record kept by the Tracker
 wakeup.log     ← what was injected into L0/L1 layers at start
-response.md    ← (optional) last LLM response captured for /copy + alerts
 ```
+
+The four hex characters that end a `<full_id>` belong to one session only. A
+new session never takes an ID that an earlier one left a record, a session
+folder or a Claude Code transcript under; if none is left, the start fails and
+says so.
 
 A `cs-<full_id>` tmux session attaches to `output.log` via `tmux
 pipe-pane`. The LLM runs inside that tmux session.
@@ -194,6 +198,24 @@ datawatch session kill a3f2
 datawatch session restart a3f2
 ```
 
+## Reading a session's final message
+
+`GET /api/sessions/response?id=<id>`, the MCP `copy_response` tool, the chat
+`copy` command and the web response viewer give the session's own final
+message, read from the log its agent keeps: the Claude Code transcript, or the
+pi session log. Screen text and summaries are never given in its place.
+
+```bash
+curl -sk -H "Authorization: Bearer $TOKEN" "$BASE/api/sessions/response?id=a3f2"
+# {"kind":"final_message","response":"The tests pass now. ...","session_id":"a3f2"}
+# {"kind":"none","reason":"datawatch cannot read a final message from a shell session","response":"","session_id":"b1c9"}
+```
+
+`kind` is `final_message` or `none`; with `none`, `reason` says why: the backend
+keeps no log datawatch reads, or its log holds no finished message from this
+session yet. A message that goes on to call a tool is not finished. The
+record's `last_response` and alert bodies still carry recent terminal text.
+
 ## Gone session records
 
 A session record can be left in `running` (or another non-final state)
@@ -238,10 +260,11 @@ run that succeeded reads failed. A state you set yourself still applies. A
 counts; a script shell started before it keeps the rule below until you restart
 it.
 
-For every other session with nothing of that kind, the reconciler, the log
-monitor and a daemon reconnect read a closed terminal as `complete`, a daemon
-start reads it as `failed`, and the finaliser decides from the end of
-`output.log`. If the
+For every other session with nothing of that kind, a daemon start reads a closed
+terminal as `failed`, and so do the reconciler, the log monitor and a daemon
+reconnect unless the run showed it was done (see
+[A session whose terminal is lost](#a-session-whose-terminal-is-lost)). The
+finaliser decides from the end of `output.log`. If the
 last non-empty line (colour codes stripped) begins with `DATAWATCH_COMPLETE:`, the
 record becomes `complete`. Otherwise it becomes `killed`: no marker, a marker
 followed by more output, or an empty or missing log all read as the process
@@ -258,6 +281,28 @@ a session that ended on its own leaves `session process exited: complete` or
 `session process exited: failed`. They are absent only while a session runs and
 on records that ended before this was added. The daemon journal and the
 session's `timeline.md` still hold the same story.
+
+### A session whose terminal is lost
+
+A terminal can vanish under a running session: the dedicated tmux server
+crashes or is killed, or something closes the pane. Such a session is never
+recorded `complete` on that alone. It ends `complete` only if it had already
+shown it was done: its finish signal, or a `DATAWATCH_COMPLETE:` line as the
+last non-empty line of its output. Otherwise it ends `failed` (`killed` when the
+finaliser reaches it first), its record carries `"terminal_lost": true`, and one
+alert, **N session(s) lost their terminal**, lists every session found that way
+in the same pass. Typing `exit` in a plain shell session is also a closed
+terminal with no completion line, so it reads `failed`.
+
+datawatch does not run such a session again by itself: it cannot show what the
+session had already done. Read its output, then, if you want it run again:
+
+```bash
+datawatch session restart <id>
+```
+
+A [pipeline](pipeline-chaining.md#after-a-restart) whose task session is lost
+this way pauses and says which task.
 
 ### The finaliser
 

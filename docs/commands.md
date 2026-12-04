@@ -295,7 +295,7 @@ copy
 **Notes:**
 - If no ID given, uses the most recently updated session
 - Uses rich markdown formatting on Slack/Discord/Telegram (code blocks, bold)
-- Response captured from `/tmp/claude/response.md` or tmux fallback
+- Gives the session's own final message, from its Claude Code transcript or pi log; for any other backend, or when there is none yet, it says why instead
 
 ---
 

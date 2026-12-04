@@ -137,7 +137,7 @@ daemon starts it at boot and runs it every `session.finalise_interval_minutes`
 | `GET /api/sessions/reconcile` | List orphan tmux sessions on disk that the registry doesn't know about. |
 | `POST /api/sessions/import` | Import an orphan from disk. |
 | `POST /api/sessions/bind` | Bind a session to an ephemeral worker / agent. |
-| `GET /api/sessions/response` | Last `response` event content for one session (used by the PWA "view last response" modal). |
+| `GET /api/sessions/response` | One session's own final message, from its Claude Code transcript or pi log: `{response, session_id, kind, reason}`. `kind` is `final_message`, or `none` with an empty `response` and the `reason`. Used by the PWA "view last response" modal. |
 | `GET /api/sessions/{id}/telemetry` | Structured telemetry for a session (tasks, guardrail verdicts, sprint, progress). |
 | `GET /api/sessions/{id}/progress` | Live progress snapshot parsed from the session's own pi log: assistant turns, tool-call counts, last action (tool, args, summary), tokens. Same shape as the `progress` field of a running autonomous task. 404 for a non-pi session — a pi log from another session is never read. |
 
