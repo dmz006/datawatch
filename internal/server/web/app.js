@@ -30136,8 +30136,14 @@ function prdReviewCancel(prdID, taskID) {
   if (!confirm(t('review_cancel_confirm'))) return Promise.resolve();
   return prdResolveTaskReview(prdID, taskID, { action: 'cancel' });
 }
+// prdReviewMarkDone completes a task a restart cut off, on the operator's word.
+function prdReviewMarkDone(prdID, taskID) {
+  if (!confirm(t('review_mark_done_confirm'))) return Promise.resolve();
+  return prdResolveTaskReview(prdID, taskID, { action: 'accept' });
+}
 window.prdReviewRetry = prdReviewRetry;
 window.prdReviewCancel = prdReviewCancel;
+window.prdReviewMarkDone = prdReviewMarkDone;
 
 // _prdReviewBody builds the retry body for one of the three retry forms. A
 // field the form does not change is left out, so the server keeps it.
@@ -30257,8 +30263,12 @@ function _taskAttemptsHTML(task) {
 function _taskReviewPanelHTML(prd, task) {
   const pid = escHtml(JSON.stringify(prd.id || ''));
   const tid = escHtml(JSON.stringify(task.id || ''));
+  const markDone = task.failure_reason && task.failure_reason.source === 'restart-cut-off-hold'
+    ? `<button class="prd-task-retry-btn" onclick="event.stopPropagation();prdReviewMarkDone(${pid},${tid})">&#10003; ${escHtml(t('review_action_mark_done'))}</button>`
+    : '';
   const actions = task.status === 'review_needed'
     ? `<div class="prd-task-review-actions" onclick="event.stopPropagation()" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">
+        ${markDone}
         <button class="prd-task-retry-btn" onclick="event.stopPropagation();prdReviewRetry(${pid},${tid})">&#8635; ${escHtml(t('review_action_retry'))}</button>
         <button class="prd-task-retry-btn" onclick="event.stopPropagation();openPRDTaskReviewModal(${pid},${tid},'spec')">${escHtml(t('review_action_edit_retry'))}</button>
         <button class="prd-task-retry-btn" onclick="event.stopPropagation();openPRDTaskReviewModal(${pid},${tid},'worker')">${escHtml(t('review_action_change_worker'))}</button>
@@ -33616,7 +33626,7 @@ function showResponseViewer(sessionId) {
   }
   apiFetch(`/api/sessions/response?id=${encodeURIComponent(sessionId)}`)
     .then(data => {
-      const fresh = data.response || '(no response captured)';
+      const fresh = data.response || `(no response captured${data.reason ? ': ' + data.reason : ''})`;
       // Update the cache so the next click is also fresh.
       state.lastResponse = state.lastResponse || {};
       state.lastResponse[sessionId] = fresh;

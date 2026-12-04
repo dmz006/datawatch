@@ -31,9 +31,8 @@ type setFailureEscalationReq struct {
 	Actor  string          `json:"actor"`
 }
 
-// resolveTaskReviewReq is the body of resolve_task_review. Action is "retry", "cancel" or
-// "accept" (complete a task whose last worker session has a completion
-// marker); the other fields apply to a retry only.
+// resolveTaskReviewReq is the body of resolve_task_review: retry, cancel or accept (a task with a
+// completion marker, or one a restart cut off). The other fields apply to a retry only.
 type resolveTaskReviewReq struct {
 	TaskID  string   `json:"task_id"`
 	Action  string   `json:"action"`
@@ -111,6 +110,10 @@ func (s *Server) handleResolveTaskReview(w http.ResponseWriter, r *http.Request,
 	}
 	if req.Actor == "" {
 		req.Actor = "operator"
+	}
+	// Accept can take the operator's word, so the daemon decides who is calling.
+	if req.Action == "accept" {
+		req.Actor = s.resetActor(r, req.Actor)
 	}
 	if msg, refuse := truncationRefusal("spec", req.Spec); refuse {
 		http.Error(w, msg, http.StatusBadRequest)

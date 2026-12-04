@@ -62,6 +62,42 @@ func rddSetup(t *testing.T, pane, logText string) (*Manager, *FakeTmux, *Session
 	return b, fake, sess
 }
 
+// howto/restart-with-work-running.md "A worker a restart cut off": "datawatch had not begun to type"
+// is read from the record after a hard kill, so both marks are on disk before the daemon goes on.
+func TestRestartDuringDeliveryTheMarksSurviveAKilledDaemon(t *testing.T) {
+	dataDir := t.TempDir()
+	a, err := NewManager("testhost", dataDir, "/bin/echo", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowTestTemp(a)
+	t.Cleanup(func() { _ = a.Close() })
+	sess := tdrSaveWaiting(t, a, "rd09")
+	a.store.SetFlushInterval(time.Hour)
+	onDisk := func() Session {
+		st, err := NewStore(filepath.Join(dataDir, "sessions.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = st.Close() }()
+		got, ok := st.Get(sess.FullID)
+		if !ok {
+			t.Fatal("no record on disk")
+		}
+		return *got
+	}
+	a.markDaemonDeliversTask(sess)
+	if got := onDisk(); !got.DaemonDeliversTask || got.TaskDeliveredAt != nil {
+		t.Fatalf("after the mark: delivers=%v typed=%v", got.DaemonDeliversTask, got.TaskDeliveredAt)
+	}
+	if !a.ClaimTaskDelivery(sess.FullID) {
+		t.Fatal("ClaimTaskDelivery lost the claim")
+	}
+	if got := onDisk(); got.TaskDeliveredAt == nil {
+		t.Fatal("the claim is not on disk before the typing")
+	}
+}
+
 // rddResume resumes the monitors and takes over unverified claims, as the
 // daemon boot does, and stops everything when the test ends.
 func rddResume(t *testing.T, b *Manager) {

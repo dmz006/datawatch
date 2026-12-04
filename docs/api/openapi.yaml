@@ -8787,7 +8787,7 @@ paths:
               required: [task_id, action]
               properties:
                 task_id: {type: string, description: "The held task"}
-                action: {type: string, enum: [retry, cancel, accept], description: "The decision; accept is only allowed when the task's last worker session left a completion marker."}
+                action: {type: string, enum: [retry, cancel, accept], description: "The decision; accept is only allowed when the task's last worker session left a completion marker, except for a task a restart cut off (failure source restart-cut-off-hold), where the operator's accept marks it done on their word."}
                 spec: {type: string, description: "Retry only. A replacement task spec."}
                 backend: {type: string, description: "Retry only. Worker backend for this task."}
                 model: {type: string, description: "Retry only. Worker model for this task."}
@@ -11476,12 +11476,25 @@ paths:
       responses: {"200": {description: List of orphans}}
   /api/sessions/response:
     get:
-      summary: Last LLM response for a session (final assistant message, parsed)
+      summary: The session's own final assistant message, or an empty response and the reason
       operationId: sessionResponse
       tags: [Sessions]
       parameters:
         - {name: id, in: query, required: true, schema: {type: string}}
-      responses: {"200": {description: OK}, "404": {description: Not found}}
+      responses:
+        "200":
+          description: >-
+            Read from the Claude Code transcript or pi log of this session; screen text and summaries are
+            never given in its place. An unknown session answers 200 with kind none.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id: {type: string}
+                  response: {type: string, description: Empty when kind is none}
+                  kind: {type: string, enum: [final_message, none]}
+                  reason: {type: string, description: Present when kind is none}
   /api/sessions/stale:
     get:
       summary: List running sessions stuck longer than session.stale_timeout_seconds
@@ -13360,6 +13373,12 @@ paths:
         with its SHA-256 recorded alongside. `surface` is the surface the
         answer arrived on: `pwa`, `android`, `ios`, `cli`, `rest`, `mcp` or
         `comm:<channel name>`; empty defaults to `rest`.
+
+        On an `accept` answer a session or peer credential is recorded as
+        itself, whatever `actor` says. On a task a restart cut off, the
+        operator's `accept` on surface `cli` or `comm:<channel name>` marks it
+        done whatever login or sender name `actor` carries; an `actor` naming
+        a session or peer does not.
 
         An answer is immutable: a changed mind is a new answer that supersedes
         the old one via `supersedes` (which must name the current answer of an

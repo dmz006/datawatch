@@ -104,6 +104,19 @@ func SessionID(name string) string {
 	return base + "-" + hex.EncodeToString(sum[:])[:12]
 }
 
+// SessionsRoot is the directory pi writes its session logs under:
+// $PI_CODING_AGENT_DIR/sessions, or ~/.pi/agent/sessions. "" when unknown.
+func SessionsRoot() string {
+	if dir := os.Getenv("PI_CODING_AGENT_DIR"); dir != "" {
+		return filepath.Join(dir, "sessions")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".pi", "agent", "sessions")
+}
+
 // LocateLog returns the path of the session log under sessionsRoot for a
 // session started in workDir at started: the .jsonl file in the project's
 // directory whose <time>_<id> name carries the earliest start time at or

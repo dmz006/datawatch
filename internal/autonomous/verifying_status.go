@@ -133,7 +133,7 @@ func ResolveVerifyingResume(alive, agentStarted func(sessionID string) bool, out
 		return VerifyingResumeReverify
 	}
 	if t.SessionID != "" && output != nil {
-		if out, ok := output(t.SessionID); ok && outputHasCompletionMarker(out) {
+		if out, ok := output(t.SessionID); ok && OutputHasCompletionMarker(out) {
 			return VerifyingResumeReverify
 		}
 	}

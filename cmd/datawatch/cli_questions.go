@@ -620,7 +620,8 @@ follow-ups it may ask for; --follow-up <name> picks one of them, and the
 daemon rejects a name the record does not allow (naming the ones it does).
 
 The answer is recorded with surface "cli" and the local login name as the
-actor.`,
+actor. An accept answered from inside a session is recorded as that
+session's.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id := strings.TrimSpace(args[0])
@@ -630,9 +631,13 @@ actor.`,
 			if option == "" && strings.TrimSpace(text) == "" {
 				return fmt.Errorf("an answer needs --option <option id> or a non-blank --text (your own words, saved exactly as written)")
 			}
+			actor := questionActor()
+			if who := resetTaskActor(); option == "accept" && who != "operator" {
+				actor = who
+			}
 			body := map[string]any{
 				"surface": "cli",
-				"actor":   questionActor(),
+				"actor":   actor,
 				"quote":   text, // sent exactly as given, never trimmed
 			}
 			if option != "" {

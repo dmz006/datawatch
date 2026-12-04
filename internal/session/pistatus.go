@@ -13,7 +13,9 @@ package session
 import (
 	"context"
 	"fmt"
+	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/pilog"
@@ -158,4 +160,54 @@ func (t *PiStatusTicker) Start(ctx context.Context) {
 			emitTick()
 		}
 	}
+}
+
+// piLogs are the pi logs that hold the run of s: the ones carrying its id, else
+// the first one started in its folder before the next pi session there.
+func (m *Manager) piLogs(s *Session) []string {
+	root := pilog.SessionsRoot()
+	var paths []string
+	for _, id := range conversationIDs(s) {
+		if path, err := pilog.LocateLogFor(root, s.ProjectDir, s.CreatedAt, id); err == nil && strings.HasSuffix(path, "_"+id+".jsonl") {
+			paths = append(paths, path)
+		}
+	}
+	if len(paths) > 0 {
+		return paths
+	}
+	first, err := pilog.LocateLog(root, s.ProjectDir, s.CreatedAt)
+	if err != nil {
+		return nil
+	}
+	next := m.nextStart(s, func(o *Session) bool { return IsPiBackendFamily(o.BackendFamily) && o.ProjectDir == s.ProjectDir })
+	if !next.IsZero() {
+		if theirs, err := pilog.LocateLog(root, s.ProjectDir, next); err == nil && theirs == first {
+			return nil
+		}
+	}
+	return []string{first}
+}
+
+func (m *Manager) piFinalMessage(s *Session) string {
+	ids := conversationIDs(s)
+	until := m.nextStart(s, func(o *Session) bool { return o.ProjectDir == s.ProjectDir && sharesAny(conversationIDs(o), ids) })
+	var best string
+	var bestAt time.Time
+	for _, path := range m.piLogs(s) {
+		f, err := os.Open(path) // #nosec G304 -- pi's own log, located from this daemon's session record
+		if err != nil {
+			continue
+		}
+		turns, _, err := pilog.ParseTimedTurns(f)
+		_ = f.Close()
+		if err != nil {
+			continue
+		}
+		for _, t := range turns {
+			if t.Text != "" && len(t.ToolCalls) == 0 && (t.At.IsZero() || within(t.At, s.CreatedAt, until)) && !t.At.Before(bestAt) {
+				best, bestAt = t.Text, t.At
+			}
+		}
+	}
+	return best
 }

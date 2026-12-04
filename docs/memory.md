@@ -41,7 +41,7 @@ extracted learning becomes searchable context for future work.
 │     └─→ Response generated                                   │
 │                                                              │
 │  3. running → waiting_input transition                       │
-│     ├─→ Capture response (/tmp/claude/response.md or tmux)   │
+│     ├─→ Capture response (recent terminal text)              │
 │     ├─→ Store as session.LastResponse                        │
 │     ├─→ Broadcast via WS (response message type)             │
 │     ├─→ Update alert body with response content              │
@@ -284,17 +284,20 @@ To migrate from SQLite to PostgreSQL:
 
 ## Usage
 
-### Response Capture (copy command)
+### Response Capture
 
 Every time a prompt finishes (running to waiting_input), datawatch captures the
-LLM's response from `/tmp/claude/response.md` (Claude Code native output) or
-falls back to the tmux pane content. This captured response is:
+LLM's response from the tmux pane content. The `copy` command and
+`copy_response` do not return it: they give the session's own final message, or
+nothing with the reason. This captured response is:
 
 - Stored on the session as `last_response`
 - Broadcast to all WS clients via a `response` message
 - Used as the alert body instead of raw screen scraping
 - Saved to memory (if enabled) with the prompt for future recall
-- Available via the `copy` command from any comm channel
+
+The `copy` command does not read this capture: it gives the session's own
+[final message](howto/sessions-deep-dive.md#reading-a-sessions-final-message).
 
 ### Commands (from any comm channel or web UI)
 
@@ -396,7 +399,7 @@ When memory is enabled, 6 MCP tools are registered:
 | `memory_list` | List recent memories. Params: `project_dir`, `n` (default 20) |
 | `memory_forget` | Delete a memory by ID. Params: `id` (required) |
 | `memory_stats` | Get memory system statistics (counts, DB size) |
-| `copy_response` | Get last captured LLM response. Params: `session_id` (optional) |
+| `copy_response` | Get a session's own final message, or nothing with the reason. Params: `session_id` (optional) |
 
 ## Monitoring
 
@@ -430,7 +433,7 @@ These appear in:
 | `/api/memory/list?project=&n=50` | GET | List recent memories |
 | `/api/memory/search?q=<query>` | GET | Semantic search |
 | `/api/memory/delete` | POST | Delete memory `{"id": N}` |
-| `/api/sessions/response?id=<id>` | GET | Get last captured response |
+| `/api/sessions/response?id=<id>` | GET | Get the session's own final message, or `kind: none` with a reason |
 | `/api/sessions/prompt?id=<id>` | GET | Get last user prompt |
 | `/api/memory/export` | GET | Download all memories as JSON |
 | `/api/memory/import` | POST | Upload JSON backup (dedup-aware) |

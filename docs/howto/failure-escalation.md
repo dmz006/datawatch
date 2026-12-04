@@ -420,7 +420,7 @@ fires on those three conditions.
 
 ## The operator actions
 
-The five ways to change a held task, plus **Accept** for a task whose work is already done. Every action except Accept is available on every surface; Accept has no web UI button yet. The table gives the way in on each.
+The five ways to change a held task, plus **Accept** for a task whose work is already done. Every action except Accept is available on every surface; Accept has a web UI button only on a task a restart cut off. The table gives the way in on each.
 
 | Action | What it does | Web UI | CLI | REST (`resolve_task_review`) | MCP (`autonomous_prd_resolve_task_review`) | Comm channel |
 |---|---|---|---|---|---|---|
@@ -429,7 +429,7 @@ The five ways to change a held task, plus **Accept** for a task whose work is al
 | **Change worker** | Retries with a different backend, model and effort for this task. | **Change worker** (opens a form) | add `--backend`, `--model`, `--effort` | add `"backend"`, `"model"`, `"effort"` | `backend`, `model`, `effort` | add `backend=… model=… effort=…` |
 | **Narrow scope** | Retries with the list of files the task may change cut down. | **Narrow scope** (opens a form) | add `--files a.go,b.go` | add `"files":["a.go","b.go"]` | `files` | add `files=a.go,b.go` |
 | **Cancel** | Cancels the task. The Automaton can roll up without it. | **Cancel task** button on the task | `datawatch autonomous resolve-review <automaton-id> --task <task-id> --action cancel` | `{"task_id":"…","action":"cancel"}` | `action=cancel` | `autonomous review-task <automaton> <task> cancel` |
-| **Accept** | Completes a held task with the result or commit its worker already produced, without running it again. Allowed only when the task's last worker session printed a completion marker **and** the daemon's [checks](#what-accept-checks) pass; otherwise it is refused and the task stays held, so retry or cancel it instead. | Not in the web UI yet; use another surface | `datawatch autonomous resolve-review <automaton-id> --task <task-id> --action accept` | `{"task_id":"…","action":"accept"}` | `action=accept` | `autonomous review-task <automaton> <task> accept` |
+| **Accept** | Completes a held task with the result or commit its worker already produced, without running it again. Allowed only when the task's last worker session printed a completion marker **and** the daemon's [checks](#what-accept-checks) pass; otherwise it is refused and the task stays held, so retry or cancel it instead. | **It already happened: mark done**, only on a [task a restart cut off](restart-with-work-running.md#a-worker-a-restart-cut-off); otherwise use another surface | `datawatch autonomous resolve-review <automaton-id> --task <task-id> --action accept` | `{"task_id":"…","action":"accept"}` | `action=accept` | `autonomous review-task <automaton> <task> accept` |
 
 Notes on the actions:
 
@@ -494,7 +494,10 @@ Files that the task commit changes but the task does not name (docs, changelog
 and golden files are usual) never cause a refusal. They are listed as a warning
 on the decision log and in the audit record.
 
-There is no override. When Accept refuses, use **Retry** (you can narrow or
+There is no override, with one case: on a
+[task a restart cut off](restart-with-work-running.md#a-worker-a-restart-cut-off)
+your own Accept marks it done on your word and runs none of these checks. When
+Accept refuses, use **Retry** (you can narrow or
 change the task with it) or **Cancel**. A task whose work cannot leave a commit
 in this repository, such as one run on a remote worker that pushed its own
 branch or one in a directory that is not a git repository, cannot be accepted

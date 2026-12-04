@@ -6019,7 +6019,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									State:               string(s.State),
 									IdleFor:             idleFor,
 									OutputAge:           outputAge,
-									LogLastEventAge:     piLogLastEventAge(s.BackendFamily, piSessionsRoot(), taskDir, s.CreatedAt, time.Now()),
+									LogLastEventAge:     piLogLastEventAge(s.BackendFamily, pilog.SessionsRoot(), taskDir, s.CreatedAt, time.Now()),
 									HasLiveChildProcess: idleLivenessProbe(s.BackendFamily)(s.TmuxSession, s.ProjectDir),
 									Limit:               idleLimit,
 									Nudge:               sessionNudgeNote(autonomousMgrRef, prd.ID, task.ID, task.SessionID),
@@ -6174,7 +6174,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									WorkDir:         taskDir,
 									Threshold:       staleThreshold,
 									Now:             time.Now(),
-									LogLastEventAge: piLogLastEventAge(s.BackendFamily, piSessionsRoot(), taskDir, s.CreatedAt, time.Now()),
+									LogLastEventAge: piLogLastEventAge(s.BackendFamily, pilog.SessionsRoot(), taskDir, s.CreatedAt, time.Now()),
 									// Runner liveness, not work children: this check asks whether the
 									// worker is still running at all. An idle claude worker still reads as
 									// alive here, which keeps the pre-existing stall behaviour unchanged.
@@ -6328,6 +6328,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				if ls, ok := mgr.GetSession(task.SessionID); ok {
 					if lerr := workerLaunchFailure(ls); lerr != nil {
 						log.Printf("[autonomous] launch failure: session %s task %s/%s: %s", ls.FullID, task.PRDID, task.ID, ls.LaunchFailure)
+						return autonomouspkg.VerificationResult{}, lerr
+					}
+					if _, lerr := lostWorker(mgr, ls); lerr != nil {
+						log.Printf("[autonomous] lost terminal: task %s/%s: %v", task.PRDID, task.ID, lerr)
 						return autonomouspkg.VerificationResult{}, lerr
 					}
 				}
@@ -8234,6 +8238,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					s.State != session.StateFailed &&
 					s.State != session.StateKilled
 			})
+			amgr.SetSessionLostFn(func(sessionID string) (bool, error) {
+				s, _ := mgr.GetSession(sessionID)
+				return lostWorker(mgr, s)
+			})
 			// Boot reconcile adoption: find a live session for a task with no session link.
 			amgr.SetSessionListerFn(func() []autonomouspkg.SessionInfo {
 				var out []autonomouspkg.SessionInfo
@@ -8269,16 +8277,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			})
 			// Boot-resume: recorded output of a session that ended while the daemon
 			// was down, so a finished worker is verified instead of redone.
-			amgr.SetSessionOutputFn(func(sessionID string) (string, bool) {
-				if mgr.LaunchFailed(sessionID) != "" {
-					return "", false // its completion line proves nothing
-				}
-				out, err := mgr.TailOutput(sessionID, 500)
-				if err != nil {
-					return "", false
-				}
-				return out, true
-			})
+			amgr.SetSessionOutputFn(func(sessionID string) (string, bool) { return recordedOutput(mgr, sessionID) })
 			// Boot-resume: adopt a live session only once its agent has started. A
 			// live bare shell from a boot-time launch failure is ended and requeued.
 			amgr.SetSessionAgentStartedFn(mgr.AgentStarted)
@@ -8317,7 +8316,11 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					},
 					LaunchFailure: func(sessionID string) error {
 						s, _ := mgr.GetSession(sessionID)
-						return workerLaunchFailure(s)
+						if err := workerLaunchFailure(s); err != nil {
+							return err
+						}
+						_, err := lostWorker(mgr, s)
+						return err
 					},
 					Completed: func(sessionID string) bool {
 						out, err := mgr.TailOutput(sessionID, 200)

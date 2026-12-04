@@ -16,7 +16,7 @@ func piTailProgress(s *session.Session) (pilog.Progress, error) {
 	if s == nil {
 		return pilog.Progress{}, errors.New("nil session")
 	}
-	root := piSessionsRoot()
+	root := pilog.SessionsRoot()
 	if root == "" || s.ProjectDir == "" {
 		return pilog.Progress{}, errors.New("pi sessions root or project dir unavailable")
 	}

@@ -98,8 +98,9 @@ datawatch sessions tail $SID -f
 # 3. Send a follow-up.
 datawatch sessions input $SID "Make it punchier — one sentence."
 
-# 4. Inspect last response (used for /copy + alerts).
-cat ~/.datawatch/sessions/$SID/response.md
+# 4. Read the session's final message (claude-code and pi sessions; any other
+#    backend answers with an empty response and the reason).
+curl -sk -H "Authorization: Bearer $DATAWATCH_TOKEN" "https://localhost:8443/api/sessions/response?id=$SID"
 
 # 5. Wrap up.
 datawatch sessions kill $SID

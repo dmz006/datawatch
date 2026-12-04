@@ -61,7 +61,7 @@ func (r *reviewRequeue) apply(t *Task, now time.Time) {
 	}
 	t.ReviewSummary = nil
 	if t.FailureReason != nil && (t.FailureReason.Source == failureEscalationHoldSource ||
-		t.FailureReason.Source == infraRetryHoldSource) {
+		t.FailureReason.Source == infraRetryHoldSource || t.FailureReason.Source == restartCutOffHoldSource) {
 		t.FailureReason = nil
 	}
 	// The operator's retry starts a new incident: the task gets a full set of
@@ -333,7 +333,7 @@ func (m *Manager) heldTaskHasCompletionMarker(t *Task) bool {
 		return false
 	}
 	out, ok := fn(sid)
-	return ok && outputHasCompletionMarker(out)
+	return ok && OutputHasCompletionMarker(out)
 }
 
 // acceptHeldTask completes a held task with its stored result or commit. It
@@ -352,15 +352,23 @@ func (m *Manager) acceptHeldTask(prdID, taskID, actor, note string) (*PRD, error
 	if t == nil {
 		return nil, fmt.Errorf("task %q not found in prd %q", taskID, prdID)
 	}
-	if !m.heldTaskHasCompletionMarker(t) {
-		return nil, fmt.Errorf("task %q cannot be accepted: its last worker session has no completion marker; retry or cancel it instead", taskID)
-	}
 	var session string
 	var attempts int
-	m.store.WithLock(func() { session, attempts = t.SessionID, len(t.Attempts) })
-	proof, err := m.checkAcceptEvidence(prd, t)
-	if err != nil {
-		return nil, fmt.Errorf("task %q cannot be accepted: %w; retry or cancel it instead", taskID, err)
+	var onWord bool
+	m.store.WithLock(func() {
+		session, attempts = t.SessionID, len(t.Attempts)
+		onWord = isOperatorActor(actor) && t.FailureReason != nil && t.FailureReason.Source == restartCutOffHoldSource
+	})
+	// A restart left no records to check, so the operator saying it happened is the evidence.
+	var proof acceptProof
+	if !onWord {
+		if !m.heldTaskHasCompletionMarker(t) {
+			return nil, fmt.Errorf("task %q cannot be accepted: its last worker session has no completion marker; retry or cancel it instead", taskID)
+		}
+		var err error
+		if proof, err = m.checkAcceptEvidence(prd, t); err != nil {
+			return nil, fmt.Errorf("task %q cannot be accepted: %w; retry or cancel it instead", taskID, err)
+		}
 	}
 	// The task's check can run for minutes, so the task is read again. It is
 	// claimed in the same lock, so a decision taken meanwhile is not undone.
@@ -392,7 +400,7 @@ func (m *Manager) acceptHeldTask(prdID, taskID, actor, note string) (*PRD, error
 	m.store.WithLock(func() {
 		t.ReviewSummary = nil
 		if t.FailureReason != nil && (t.FailureReason.Source == failureEscalationHoldSource ||
-			t.FailureReason.Source == infraRetryHoldSource) {
+			t.FailureReason.Source == infraRetryHoldSource || t.FailureReason.Source == restartCutOffHoldSource) {
 			t.FailureReason = nil
 		}
 		if t.PostVerifySHA == "" {
@@ -404,6 +412,9 @@ func (m *Manager) acceptHeldTask(prdID, taskID, actor, note string) (*PRD, error
 		return nil, err
 	}
 	dnote := fmt.Sprintf("task=%s result accepted by %s after operator review", taskID, actor)
+	if onWord {
+		dnote = fmt.Sprintf("task=%s marked done by %s: a restart cut it off and they say it already happened; datawatch ran no check", taskID, actor)
+	}
 	if proof.warning != "" {
 		dnote += " (warning: " + proof.warning + ")"
 	}

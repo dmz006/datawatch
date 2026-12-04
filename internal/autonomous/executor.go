@@ -1481,6 +1481,12 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 	if err := m.waitLaunchDrain(ctx); err != nil {
 		return err
 	}
+	// A paused Automaton skips the boot passes, so its cut-off worker is settled here.
+	if m.cutOffBeforeResult(t) {
+		if settled, toChecks := m.settleLostWorker(prd, t); settled && !toChecks {
+			return nil
+		}
+	}
 	// v8.36.1 — a fresh Run() (operator reset_task, boot-resume) starts
 	// executeOne with no in-loop retry history, but the task itself may
 	// carry context from a previous, separately-triggered attempt (see
@@ -1664,7 +1670,13 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 					if ctx.Err() != nil {
 						return nil
 					}
+					if m.leftForNextStart(ctx, werr) {
+						return nil
+					}
 					m.releaseCapacity(t.ID)
+					if errors.Is(werr, ErrWorkerTerminalLost) {
+						return m.holdForLostTerminal(ctx, prd, t, run, werr)
+					}
 					if errors.Is(werr, ErrSessionNeverStarted) {
 						// The adopted session never produced its first assistant turn:
 						// a START failure, counted against SessionStartRetryBudget the
@@ -1721,9 +1733,12 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				// killing and respawning.
 				finished := t.Verification == nil && (taskHasWorkerResult(t) || t.VerifierFaultRetries > 0)
 				if !finished && outputFn != nil {
-					if out, ok := outputFn(t.SessionID); ok && outputHasCompletionMarker(out) {
+					if out, ok := outputFn(t.SessionID); ok && OutputHasCompletionMarker(out) {
 						finished = true
 					}
+				}
+				if !finished && t.Verification == nil {
+					finished, _ = m.askLostWorker(t.SessionID)
 				}
 				if finished {
 					log.Printf("[autonomous] executeOne: task %s verifying finished session %s from recorded result (daemon restart)", t.ID, t.SessionID)
@@ -2318,8 +2333,11 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				return err
 			}
 			if err != nil {
-				if errors.Is(err, errCancelledWhileWaiting) {
+				if errors.Is(err, errCancelledWhileWaiting) || m.leftForNextStart(ctx, err) {
 					return nil
+				}
+				if errors.Is(err, ErrWorkerTerminalLost) {
+					return m.holdForLostTerminal(ctx, prd, t, run, err)
 				}
 				// A spawned session that never produced its first assistant
 				// turn (or whose prompt was never submitted) is a START

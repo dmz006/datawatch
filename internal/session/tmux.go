@@ -1,8 +1,10 @@
 package session
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -565,8 +567,11 @@ func (t *TmuxManager) KillSession(name string) error {
 func (t *TmuxManager) ListSessions(prefix string) ([]string, error) {
 	out, err := TmuxCommand("list-sessions", "-F", "#{session_name}").Output()
 	if err != nil {
-		// tmux returns error if no sessions exist
-		return nil, nil
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			return nil, fmt.Errorf("tmux list-sessions: %s: %w", strings.TrimSpace(string(ee.Stderr)), err)
+		}
+		return nil, fmt.Errorf("tmux list-sessions: %w", err)
 	}
 	var names []string
 	for _, name := range strings.Split(strings.TrimSpace(string(out)), "\n") {

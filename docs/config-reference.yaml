@@ -135,7 +135,9 @@ session:
   git_default: false
   # Auto-commit project changes after session completes
   auto_git_commit: true
-  # Kill all sessions when daemon stops
+  # Kill all sessions when daemon stops. An Automaton worker ended this way is
+  # settled from records at the next start, not simply retried:
+  # docs/howto/restart-with-work-running.md "A worker a restart cut off".
   kill_sessions_on_exit: false
   # Max MCP channel restart attempts per session
   mcp_max_retries: 5

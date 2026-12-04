@@ -342,3 +342,43 @@ func TestAResumeFileIsSealedWithTheKey(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Owner restart rule, docs/howto/sessions-deep-dive.md "Gone session records": a task session whose
+// terminal is lost while the daemon runs pauses the pipeline; nothing is run again or recorded done.
+func TestALostTerminalPausesTheRunningPipeline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pipelines.rec")
+	w := &world{states: map[string]string{}}
+	e, j := startDaemon(t, path, &daemon{w: w})
+	p := chain(t, "one", "two")
+	if err := e.Start(p); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the launch", func() bool { return savedSession(j, p.ID, "t1") != "" })
+	w.set("sess-one", stateTerminalLost)
+	waitFor(t, "the pause", func() bool { rs := j.Records(); return len(rs) == 1 && rs[0].State == StatePaused })
+	if got := e.Get(p.ID); got.State != StatePaused || !strings.Contains(got.Error, "sess-one") || !strings.Contains(got.Error, "terminal was lost") {
+		t.Fatalf("not paused for the lost terminal: %+v", got)
+	}
+	time.Sleep(2500 * time.Millisecond)
+	if l := w.launched(); len(l) != 1 {
+		t.Fatalf("launches: %v", l)
+	}
+}
+
+func TestTheAdapterTellsALostTerminalFromARestart(t *testing.T) {
+	mgr, err := session.NewManager("testhost", t.TempDir(), "/bin/echo", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mgr.Close() })
+	for id, want := range map[string]string{"aa01": stateTerminalLost, "aa02": stateLost} {
+		s := &session.Session{ID: id, FullID: "testhost-" + id, State: session.StateFailed, UpdatedAt: time.Now()}
+		s.TerminalLost, s.LostInRestart = want == stateTerminalLost, want == stateLost
+		if err := mgr.SaveSession(s); err != nil {
+			t.Fatal(err)
+		}
+		if got := NewManagerAdapter(mgr, "shell").GetSessionState(s.FullID); got != want {
+			t.Errorf("%s: state %q, want %q", id, got, want)
+		}
+	}
+}

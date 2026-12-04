@@ -491,9 +491,9 @@ func (r *Router) handleCopy(cmd Command) {
 		sessionID = latest.FullID
 	}
 
-	resp := r.manager.GetLastResponse(sessionID)
+	resp, reason := r.manager.FinalResponse(sessionID)
 	if resp == "" {
-		r.send(fmt.Sprintf("[%s] No response captured for session %s.", r.hostname, sessionID))
+		r.send(fmt.Sprintf("[%s] No final message for session %s: %s.", r.hostname, sessionID, reason))
 		return
 	}
 	// Truncate for messaging channels (keep first 3000 chars)
@@ -1581,7 +1581,7 @@ func (r *Router) processMessage(msg messaging.Message, at ConfigureAttribution) 
 		// handleAutonomous — this is the command-level dispatch.
 		r.handleAutonomous(cmd)
 	case CmdQuestion:
-		r.handleQuestion(cmd)
+		r.handleQuestion(cmd, at.Caller)
 	case CmdAudit:
 		r.handleAudit(cmd)
 	case CmdDashboardConsole:
@@ -1675,7 +1675,7 @@ func (r *Router) processMessage(msg messaging.Message, at ConfigureAttribution) 
 		// answers it; with several open it is refused and the open
 		// questions listed. Not a bare reply, or the daemon is
 		// unreachable: fall through to the existing plain-text handling.
-		if r.tryQuestionBareReply(msg.Text) {
+		if r.tryQuestionBareReply(msg.Text, at.Caller) {
 			return
 		}
 

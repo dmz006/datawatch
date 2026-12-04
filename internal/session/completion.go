@@ -208,7 +208,9 @@ func goneEnd(s *Session, res runResult, shown bool) (State, string) {
 
 // endProofRunIfGone reports true for any run that needs proof, and ends it on
 // its own result: no route's fallback applies to it.
-func (m *Manager) endProofRunIfGone(fullID string) bool {
+func (m *Manager) endProofRunIfGone(fullID string) bool { return m.endProofRun(fullID, false) }
+
+func (m *Manager) endProofRun(fullID string, lost bool) bool {
 	sess, ok := m.store.Get(fullID)
 	if !ok {
 		return false
@@ -233,7 +235,10 @@ func (m *Manager) endProofRunIfGone(fullID string) bool {
 	if !shown && snap.OneTimeShell != nil {
 		reason = oneTimeUnreported(snap.OneTimeShell)
 	}
-	m.endRun(fullID, state, nil, EndReason{Caller: "run-result", Reason: reason})
+	why := EndReason{Caller: "run-result", Reason: reason, TerminalLost: lost && !shown && snap.TmuxSession != ""}
+	if m.endRun(fullID, state, nil, why) && why.TerminalLost {
+		m.noteLostTerminal(sess, snap.State)
+	}
 	return true
 }
 

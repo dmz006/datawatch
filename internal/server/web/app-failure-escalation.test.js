@@ -212,6 +212,24 @@ test('actions: Cancel posts action cancel after confirmation, and posts nothing 
   assert.deepEqual(calls[0].body, { task_id: 'T2', actor: 'operator', action: 'cancel' });
 });
 
+// howto/restart-with-work-running.md "A worker a restart cut off": the web app offers all three actions.
+test('actions: a task a restart cut off also offers mark done, posted as accept after confirmation', async () => {
+  const sandbox = boot();
+  const calls = recordFetch(sandbox, () => ({ id: 'PRD-1' }));
+  const cut = Object.assign({}, HELD_TASK, { failure_reason: { source: 'restart-cut-off-hold' } });
+  const codes = onclickCodes(sandbox.renderTask(PRD, PRD.stories[0], cut, true));
+  const done = codes.find(c => c.includes('prdReviewMarkDone'));
+  assert.ok(done && codes.some(c => c.includes('prdReviewRetry')) && codes.some(c => c.includes('prdReviewCancel')), 'three actions');
+
+  sandbox.confirm = () => false;
+  await runHandler(sandbox, done);
+  assert.equal(calls.length, 0, 'declined posts nothing');
+  sandbox.confirm = () => true;
+  await runHandler(sandbox, done);
+  assert.deepEqual(calls.map(c => c.body), [{ task_id: 'T2', actor: 'operator', action: 'accept' }]);
+  assert.ok(!onclickCodes(sandbox.renderTask(PRD, PRD.stories[0], HELD_TASK, true)).some(c => c.includes('prdReviewMarkDone')), 'only for a restart cut-off');
+});
+
 test('retry bodies: each form sends only the fields it changes', () => {
   const sandbox = boot();
   const body = vm.runInContext('_prdReviewBody', sandbox);

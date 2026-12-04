@@ -4259,9 +4259,13 @@ func (s *Server) handleSessionResponse(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing id parameter", http.StatusBadRequest)
 		return
 	}
-	resp := s.manager.GetLastResponse(id)
+	resp, reason := s.manager.FinalResponse(id)
+	out := map[string]string{"response": resp, "session_id": id, "kind": "final_message"}
+	if resp == "" {
+		out["kind"], out["reason"] = "none", reason
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"response": resp, "session_id": id}) //nolint:errcheck
+	json.NewEncoder(w).Encode(out) //nolint:errcheck
 }
 
 // handleSessionsOrphaned returns sessions whose parent_id points to a session

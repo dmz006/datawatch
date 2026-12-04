@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/audit"
+	"github.com/dmz006/datawatch/internal/auth"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/server/multiserver"
@@ -480,6 +481,83 @@ func TestFailureEscalationRESTResolveAccept(t *testing.T) {
 	}
 	if got := auditActions(t, auditPath); !hasAuditAction(got, "resolve_task_review") {
 		t.Fatalf("no resolve_task_review audit entry; actions = %v", got)
+	}
+}
+
+// howto/restart-with-work-running.md "A worker a restart cut off": only the person can mark it done
+// without the checks; a session that calls itself the operator cannot.
+func TestFailureEscalationRESTOnlyTheOperatorMarksARestartCutOffDone(t *testing.T) {
+	p := acceptRESTPRD("a1")
+	p.Story[0].Tasks[0].FailureReason = &autonomous.FailureReason{Source: "restart-cut-off-hold"}
+	s, mgr, _ := newFailureEscalationRESTServer(t, p)
+	mgr.SetSessionOutputFn(func(string) (string, bool) { return "still going\n", true })
+	store, err := auth.NewSessionTokenStore(filepath.Join(t.TempDir(), "session-tokens.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, err := store.Mint("host-sess-7", []string{"autonomous:write"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.sessionTokens = store
+	body := `{"task_id":"t-held","action":"accept","actor":"operator"}`
+	ctx := context.WithValue(context.Background(), sessionCapsKey, []string{"autonomous:write"})
+	ctx = context.WithValue(ctx, callerTokenKey, tok)
+	rr := httptest.NewRecorder()
+	s.handleAutonomousPRDs(rr, httptest.NewRequest(http.MethodPost, "/api/autonomous/prds/a1/resolve_task_review", strings.NewReader(body)).WithContext(ctx))
+	if rr.Code != http.StatusBadRequest || autoTask(t, s, "a1", "t-held").Status != autonomous.TaskReviewNeeded {
+		t.Fatalf("session accept: %d %s", rr.Code, rr.Body.String())
+	}
+	if rr := postAutomaton(t, s, "a1", "resolve_task_review", body); rr.Code != http.StatusOK {
+		t.Fatalf("operator accept: %d %s", rr.Code, rr.Body.String())
+	}
+	if task := autoTask(t, s, "a1", "t-held"); task.Status != autonomous.TaskCompleted {
+		t.Fatalf("status = %q, want completed", task.Status)
+	}
+
+	// The same section, "by answering the question": the bodies the command line, chat and web send.
+	for _, tc := range []struct {
+		name, body string
+		session    bool
+		want       autonomous.TaskStatus
+	}{
+		{"command line", `"surface":"cli","actor":"alice"`, false, autonomous.TaskCompleted},
+		{"chat", `"surface":"comm:signal","actor":"signal:group-1"`, false, autonomous.TaskCompleted},
+		{"web", `"surface":"pwa"`, false, autonomous.TaskCompleted},
+		{"command line inside a session", `"surface":"cli","actor":"session:host-sess-7"`, false, autonomous.TaskReviewNeeded},
+		{"chat sent for a session", `"surface":"comm:test","actor":"session:host-sess-7"`, false, autonomous.TaskReviewNeeded},
+		{"chat sent for a peer", `"surface":"comm:test","actor":"peer:other"`, false, autonomous.TaskReviewNeeded},
+		{"script naming itself", `"surface":"rest","actor":"nightly-script"`, false, autonomous.TaskReviewNeeded},
+		{"session credential under a login name", `"surface":"cli","actor":"alice"`, true, autonomous.TaskReviewNeeded},
+		{"session credential calling itself the operator", `"surface":"rest","actor":"operator"`, true, autonomous.TaskReviewNeeded},
+	} {
+		p := acceptRESTPRD("a1")
+		p.Story[0].Tasks[0].FailureReason = &autonomous.FailureReason{Source: "restart-cut-off-hold"}
+		qs, mgr, _ := newFailureEscalationRESTServer(t, p)
+		mgr.SetSessionOutputFn(func(string) (string, bool) { return "still going\n", true })
+		qs.sessionTokens = store
+		questions, err := autonomous.NewQuestionStore(filepath.Join(t.TempDir(), "questions.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		qs.questionStore = questions
+		questions.SetChangeHook(qs.autonomousMgr.(*autonomous.API).OnQuestionChange)
+		q, err := questions.Raise(autonomous.Question{Label: "decision", AskedBy: "infra-retry-hold", AskerKind: autonomous.QuestionAskerSystem,
+			Context: autonomous.QuestionContextTask, PRDID: "a1", TaskID: "t-held", Text: "Did it already happen?", Default: "hold",
+			Options: []autonomous.QuestionOption{{ID: "accept", Label: "It already happened: mark it done", Tradeoffs: "no check"},
+				{ID: "retry", Label: "Run it again", Tradeoffs: "can repeat"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/questions/"+q.ID+"/answer", strings.NewReader(`{"chosen_option_id":"accept",`+tc.body+`}`))
+		if tc.session {
+			req = req.WithContext(ctx)
+		}
+		rr := httptest.NewRecorder()
+		qs.handleQuestionAnswer(rr, req, q.ID)
+		if got := autoTask(t, qs, "a1", "t-held").Status; rr.Code != http.StatusCreated || got != tc.want {
+			t.Errorf("answer by %s: %d, task %q, want %q (%s)", tc.name, rr.Code, got, tc.want, rr.Body.String())
+		}
 	}
 }
 

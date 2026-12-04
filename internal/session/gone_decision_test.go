@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -208,4 +209,94 @@ func TestAKilledSubprocessStaysKilled(t *testing.T) {
 	}
 	mgr.subprocessFinish(sess, nil)
 	assertGoneState(t, mgr, sess.FullID, StateKilled)
+}
+
+// docs/howto/sessions-deep-dive.md "Gone session records": a terminal that vanishes before the run
+// showed it was done reads failed, never complete (records 5fb50001 and dec30001 item 1).
+func TestAVanishedTerminalIsCompleteOnlyWhereTheRunShowedIt(t *testing.T) {
+	for name, run := range map[string]closedRun{
+		"claude, nothing said":                {family: "claude-code", log: "working\r\n", want: StateFailed},
+		"shell, nothing said":                 {family: "shell", log: "$ make\r\n", want: StateFailed},
+		"shell, a completion line, then more": {family: "shell", log: "DATAWATCH_COMPLETE: first part\r\nmore\r\n", want: StateFailed},
+		"claude, a completion line last":      {family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: done\r\n", want: StateComplete},
+		"claude, clean exit, then the shell":  {family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: claude done\r\nuser@host:~$ exit\r\n", want: StateComplete},
+		"one-time shell, a printed line":      closedRuns()["one-time shell, a printed completion line"],
+		"one-time shell, no verdict":          closedRuns()["one-time shell, no printed completion line"],
+		"one-time shell, verdict exit 0":      closedRuns()["one-time shell, verdict exit 0"],
+	} {
+		for _, route := range []string{"reconciler", "daemon reconnect"} {
+			for _, state := range []State{StateRunning, StateWaitingInput} {
+				t.Run(name+"/"+route+"/"+string(state), func(t *testing.T) {
+					mgr, _ := newTestManagerWithFake(t)
+					sess := closedRecord(t, mgr, run, state)
+					n := watchNotices(mgr)
+					closedRoutes()[route](mgr)
+					mgr.reportLostTerminals()
+					assertGoneState(t, mgr, sess.FullID, run.want)
+					if want := map[State]int{StateFailed: 1}[run.want]; len(n.got) != want {
+						t.Fatalf("notices = %q, want %d", n.got, want)
+					}
+					got := mgr.store.Snapshot(sess)
+					lost, done := mgr.RestartOutcome(sess.FullID)
+					if wantLost := run.want == StateFailed; got.TerminalLost != wantLost || lost != wantLost || done {
+						t.Fatalf("terminal_lost=%v outcome=(%v,%v), want lost=%v", got.TerminalLost, lost, done, wantLost)
+					}
+					if (!run.oneTime && !strings.Contains(got.EndNote, "terminal gone")) || got.EndedAt == nil {
+						t.Fatalf("end record: %q %v", got.EndNote, got.EndedAt)
+					}
+				})
+			}
+		}
+	}
+}
+
+// A virtual session never had a terminal (live.go lifeFacts), so neither watcher can find one missing.
+func TestASessionWithoutATerminalIsNotLost(t *testing.T) {
+	mgr, _ := newTestManagerWithFake(t)
+	sess := endTestSession(t, mgr, "gd09", StateRunning)
+	mgr.store.Mutate(func() { sess.TmuxSession = "" })
+	for _, route := range []string{"reconciler", "daemon reconnect"} {
+		closedRoutes()[route](mgr)
+	}
+	assertGoneState(t, mgr, sess.FullID, StateRunning)
+}
+
+// docs/howto/sessions-deep-dive.md "When datawatch cannot show a task arrived": whatever the screen
+// prints, such a run is not complete, so its lost terminal is not a finished run either.
+func TestAnUnshownTaskWithALostTerminalIsNotDone(t *testing.T) {
+	mgr, _ := newTestManagerWithFake(t)
+	sess := closedRecord(t, mgr, closedRun{family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: done\r\n"}, StateRunning)
+	mgr.store.Mutate(func() { sess.DaemonDeliversTask, sess.TaskDeliveryUnverified = true, true })
+	closedRoutes()["reconciler"](mgr)
+	assertGoneState(t, mgr, sess.FullID, StateFailed)
+	if lost, done := mgr.RestartOutcome(sess.FullID); !lost || done || !mgr.store.Snapshot(sess).TerminalLost {
+		t.Fatalf("outcome=(%v,%v)", lost, done)
+	}
+}
+
+// howto/restart-with-work-running.md "A worker a restart cut off": a worker that had sent its finish
+// signal when the stopping daemon ended it (session.kill_sessions_on_exit) had finished.
+func TestAFinishSignalSurvivesTheShutdownKill(t *testing.T) {
+	for name, signalled := range map[string]bool{"signalled": true, "silent": false} {
+		t.Run(name, func(t *testing.T) {
+			mgr, _ := newTestManagerWithFake(t)
+			sess := closedRecord(t, mgr, closedRun{family: "claude-code", log: "work\r\n"}, StateRunning)
+			if signalled {
+				path := mgr.FinishSignalPath(sess)
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte("done\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := mgr.EndAllSessions(EndReason{Caller: "daemon.shutdown", Reason: "kill_sessions_on_exit is set", Restart: true}); err != nil {
+				t.Fatal(err)
+			}
+			mgr.WaitBackground()
+			if lost, done := mgr.RestartOutcome(sess.FullID); !lost || done != signalled {
+				t.Fatalf("outcome=(%v,%v), want (true,%v)", lost, done, signalled)
+			}
+		})
+	}
 }

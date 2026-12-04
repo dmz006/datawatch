@@ -41,7 +41,9 @@ Three situations account for nearly all of these failures:
 - **The worker session was killed before the task arrived.** The session ended
   after it started but before the task text was delivered to it. No work was
   done.
-- **The daemon restarted.** The worker went away with the daemon, mid-task.
+- **The daemon restarted** and left a task mid-run with no worker to take over.
+  A worker the restart cut off is not retried here: it is
+  [settled from datawatch's records](restart-with-work-running.md#a-worker-a-restart-cut-off).
 
 Without this feature each of these used up a failed attempt, so a task could be
 escalated, or held for review as if it were a bad task, after a few minutes of
@@ -57,7 +59,7 @@ you can list in `autonomous.infra_retry.categories`.
 | `spawn_error` | The worker could not be started at all. |
 | `storage_write` | A write failed because the device is full, the quota is used up, or the file system is read-only. |
 | `session_killed_before_delivery` | The worker session ended before the task was delivered to it. For a task datawatch types itself, [no proof that it arrived](sessions-deep-dive.md#when-an-automaton-worker-never-got-its-task) counts as not delivered. |
-| `daemon_restart` | The daemon restarted or shut down while the task was running. |
+| `daemon_restart` | The daemon restarted or shut down while the task was running. Not a [worker the restart cut off](restart-with-work-running.md#a-worker-a-restart-cut-off). |
 
 Everything else is not an infrastructure failure and takes the usual path: a
 verifier failure, a task that failed on its content or its file scope, a worker
@@ -381,8 +383,9 @@ left out; add an Automaton id or a smaller limit to narrow the list.
 ## Limits
 
 - **A restart-caused retry does not wait longer than the first delay.** When the
-  daemon comes back and finds a task whose worker is gone, that is recorded as a
-  `daemon_restart` retry, and the wait before the replacement starts is capped
+  daemon comes back and finds a task left mid-run with no worker, and no record
+  of a [worker the restart cut off](restart-with-work-running.md#a-worker-a-restart-cut-off),
+  that is recorded as a `daemon_restart` retry, and the wait before the replacement starts is capped
   at the first configured delay (60 seconds by default), even if the retry
   number would normally use a longer one. The restart already cost time, and
   the worker's own disk is rarely the cause.

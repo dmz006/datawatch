@@ -230,6 +230,10 @@ Operators can edit step-level `task:` text between runs to refine.
                        gate next       pause until operator
 ```
 
+A task session whose terminal is lost while datawatch runs, before it showed it
+was done, pauses the pipeline at once with a **Pipeline paused** alert: see
+[A session whose terminal is lost](sessions-deep-dive.md#a-session-whose-terminal-is-lost).
+
 ## After a restart
 
 A pipeline that was running when datawatch stopped carries on when it starts

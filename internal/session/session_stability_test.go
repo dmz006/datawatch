@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -308,5 +309,159 @@ func TestSubprocessStartNeedsNoModel(t *testing.T) {
 	mgr.WaitBackground()
 	if got := state(); got != StateComplete {
 		t.Fatalf("state = %q, want complete", got)
+	}
+}
+
+// Record dec30001 item 1: after the terminal server disappears and returns, the sessions that were
+// running are marked ended with that reason, with one alert listing them, and none is run twice.
+func TestSessionsThatLoseTheirTerminalsAreFailedAndListedOnce(t *testing.T) {
+	mgr, f := newTestManagerWithFake(t)
+	lost := []*Session{
+		addNamedHolder(t, mgr, f, "aa01", "one", StateRunning, idlePane),
+		addNamedHolder(t, mgr, f, "aa02", "two", StateWaitingInput, idlePane),
+		addNamedHolder(t, mgr, f, "aa03", "three", StateRateLimited, idlePane),
+		addNamedHolder(t, mgr, f, "aa04", "four", StateStalled, idlePane),
+	}
+	first := addNamedHolder(t, mgr, f, "aa05", "five", StateRunning, idlePane)
+	n := watchNotices(mgr)
+	lose := func(sessions ...*Session) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		for _, s := range sessions {
+			delete(f.Pane, s.TmuxSession)
+		}
+	}
+	lose(lost...)
+	check := func(s *Session, state State) {
+		t.Helper()
+		cur, _ := mgr.GetSession(s.FullID)
+		if got := mgr.store.Snapshot(cur); got.State != state || !got.TerminalLost {
+			t.Errorf("%s: state=%s lost=%v note=%q, want %s", s.ID, got.State, got.TerminalLost, got.EndNote, state)
+		}
+	}
+	// The stall watcher passes first and marks the shell stalled before the reconciler sees it.
+	mgr.paneChildFn = func(string) bool { return false }
+	mgr.store.Mutate(func() { lost[0].BackendFamily, lost[0].LastChannelEventAt = "shell", time.Now().Add(-time.Hour) })
+	mgr.runChannelStateWatcherTick(time.Now(), 15*time.Second)
+	if cur, _ := mgr.GetSession(lost[0].FullID); mgr.store.Snapshot(cur).State != StateStalled {
+		t.Fatalf("the watcher did not mark it stalled: %s", mgr.store.Snapshot(cur).State)
+	}
+	mgr.reconcileSessions(t.Context())
+	if len(n.got) != 1 || !strings.HasPrefix(n.got[0], "4 session(s) lost their terminal") {
+		t.Fatalf("notices = %q, want one for the four", n.got)
+	}
+	for _, s := range lost {
+		check(s, StateFailed)
+		if !strings.Contains(n.got[0], s.ID) {
+			t.Errorf("notice does not name %s: %s", s.ID, n.got[0])
+		}
+	}
+	// Where the finaliser reaches one first, its documented end is killed.
+	lose(first)
+	mgr.RunFinalise(time.Now())
+	mgr.reconcileSessions(t.Context())
+	check(first, StateKilled)
+	if len(n.got) != 2 || !strings.Contains(n.got[1], first.ID) {
+		t.Fatalf("notices = %q, want a second naming %s", n.got, first.ID)
+	}
+	mgr.reconcileSessions(t.Context())
+	mgr.RunFinalise(time.Now())
+	if len(n.got) != 2 || f.Count("new") != 0 {
+		t.Fatalf("a later pass said or started something: notices=%q sessions started=%d", n.got, f.Count("new"))
+	}
+}
+
+// Defect e37f0001: a new session drew the short id of an earlier one, and Claude Code refused to
+// start because the transcript named from that id existed.
+func TestStartNeverReusesAnEarlierSessionID(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	mgr, _ := newTestManagerWithFake(t)
+	draw := drawSessionID
+	t.Cleanup(func() { drawSessionID = draw })
+	drawSessionID = func() (string, error) { return "fffe", nil }
+	endTestSession(t, mgr, "fffe", StateComplete)
+	if err := os.MkdirAll(filepath.Join(mgr.dataDir, "sessions", "testhost-ffff"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	history := filepath.Join(home, ".claude", "projects", "-some-folder")
+	if err := os.MkdirAll(history, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(history, claudeSessionUUID("testhost-0000")+".jsonl"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for range 2 {
+		stub := &claudeModelStubBackend{}
+		sess, err := mgr.Start(context.Background(), "", "", t.TempDir(), &StartOptions{
+			Model: "haiku", BackendObj: stub, LaunchFn: stub.Launch,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, sess.ID)
+	}
+	if !slices.Equal(ids, []string{"0001", "0002"}) {
+		t.Fatalf("ids = %v, want the first two no earlier session held", ids)
+	}
+}
+
+// sessions-deep-dive "A session whose terminal is lost": a terminal server that cannot be asked shows
+// nothing, so no route ends a session; once it answers without the terminal, the session is lost.
+func TestATerminalServerThatCannotBeAskedLosesNoSession(t *testing.T) {
+	routes := map[string]func(t *testing.T, mgr *Manager){
+		"reconciler": func(t *testing.T, mgr *Manager) { mgr.reconcileSessions(t.Context()) },
+		"finaliser":  func(_ *testing.T, mgr *Manager) { mgr.RunFinalise(time.Now()) },
+		"daemon reconnect": func(_ *testing.T, mgr *Manager) {
+			mgr.ReconnectBackends(func(*Session, *BackendState) {})
+		},
+		"daemon start": func(t *testing.T, mgr *Manager) {
+			ctx, cancel := context.WithCancel(t.Context())
+			mgr.ResumeMonitors(ctx)
+			cancel()
+		},
+		"pane monitor": func(t *testing.T, mgr *Manager) {
+			if testing.Short() {
+				t.Skip("waits for the 30s terminal check")
+			}
+			sess, _ := mgr.GetSession("testhost-aa01")
+			ctx, cancel := context.WithCancel(t.Context())
+			mgr.goBG(func() { mgr.monitorOutput(ctx, sess, NewProjectGit(sess.ProjectDir)) })
+			time.Sleep(33 * time.Second)
+			cancel()
+		},
+	}
+	for name, route := range routes {
+		t.Run(name, func(t *testing.T) {
+			mgr, f := newTestManagerWithFake(t)
+			sess := addNamedHolder(t, mgr, f, "aa01", "one", StateRunning, idlePane)
+			dir := t.TempDir()
+			mgr.store.Mutate(func() { sess.TrackingDir, sess.LogFile = dir, filepath.Join(dir, "output.log") })
+			if err := os.WriteFile(sess.LogFile, []byte("made-up work\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			n := watchNotices(mgr)
+			f.mu.Lock()
+			f.ListSessionsErr = errors.New("tmux list-sessions: fork/exec /usr/bin/tmux: resource temporarily unavailable")
+			f.Unanswerable = map[string]bool{sess.TmuxSession: true}
+			f.mu.Unlock()
+			route(t, mgr)
+			mgr.WaitBackground()
+			cur, _ := mgr.GetSession(sess.FullID)
+			if got := mgr.store.Snapshot(cur); got.State.IsTerminal() || got.TerminalLost || got.LostInRestart || len(n.got) != 0 {
+				t.Fatalf("ended without an answer: state=%s lost=%v note=%q notices=%q", got.State, got.TerminalLost, got.EndNote, n.got)
+			}
+			f.mu.Lock()
+			f.ListSessionsErr, f.Unanswerable = nil, nil
+			delete(f.Pane, sess.TmuxSession)
+			f.mu.Unlock()
+			mgr.reconcileSessions(t.Context())
+			cur, _ = mgr.GetSession(sess.FullID)
+			if got := mgr.store.Snapshot(cur); got.State != StateFailed || !got.TerminalLost {
+				t.Fatalf("not lost once the server answered: state=%s lost=%v", got.State, got.TerminalLost)
+			}
+		})
 	}
 }

@@ -20,8 +20,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/dmz006/datawatch/internal/pilog"
+	"github.com/google/uuid"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -73,11 +76,133 @@ func claudeTranscriptPath(projectDir, fullID string) string {
 	return filepath.Join(home, ".claude", "projects", escaped, claudeSessionUUID(fullID)+".jsonl")
 }
 
+// conversationIDs are the ids under which an agent's own log for s may be kept.
+// A launch names it from the terminal or the session name, a restart from the record.
+func conversationIDs(s *Session) []string {
+	names := []string{s.FullID}
+	if s.ResumeID != "" {
+		names = append(names, s.ResumeID)
+	}
+	var ids []string
+	switch {
+	case s.BackendFamily == "claude-code":
+		if launched := strings.TrimPrefix(s.TmuxSession, "cs-"); launched != "" && launched != s.FullID {
+			names = append(names, launched)
+		}
+		for _, name := range names {
+			if _, err := uuid.Parse(name); err == nil && len(name) == 36 {
+				ids = append(ids, name)
+			} else {
+				ids = append(ids, claudeSessionUUID(name))
+			}
+		}
+	case IsPiBackendFamily(s.BackendFamily):
+		if s.Name != "" {
+			names = append(names, s.Name)
+		}
+		for _, name := range names {
+			ids = append(ids, pilog.SessionID(name))
+		}
+	}
+	return ids
+}
+
+func sharesAny(a, b []string) bool {
+	return slices.ContainsFunc(a, func(id string) bool { return slices.Contains(b, id) })
+}
+
+func claudeTranscripts(ids []string) []string {
+	root := os.Getenv("CLAUDE_CONFIG_DIR")
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil
+		}
+		root = filepath.Join(home, ".claude")
+	}
+	var found []string
+	for _, id := range ids {
+		paths, _ := filepath.Glob(filepath.Join(root, "projects", "*", id+".jsonl"))
+		found = append(found, paths...)
+	}
+	return found
+}
+
+func within(at, since, until time.Time) bool {
+	return !at.Before(since) && (until.IsZero() || at.Before(until))
+}
+
+func claudeFinalMessage(paths []string, since, until time.Time) string {
+	var best string
+	var bestAt time.Time
+	for _, path := range paths {
+		if text, at := finalInTranscript(path, since, until); text != "" && !at.Before(bestAt) {
+			best, bestAt = text, at
+		}
+	}
+	return best
+}
+
+// One message is written over several lines; one that goes on to call a tool is not finished.
+func finalInTranscript(path string, since, until time.Time) (final string, finalAt time.Time) {
+	f, err := os.Open(path) // #nosec G304 -- path is derived from this daemon's own session record, not external input
+	if err != nil {
+		return "", time.Time{}
+	}
+	defer f.Close() //nolint:errcheck
+	var id, text string
+	var at time.Time
+	var callsTool bool
+	keep := func() {
+		if text != "" && !callsTool {
+			final, finalAt = text, at
+		}
+	}
+	r := bufio.NewReader(f)
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			break
+		}
+		var e claudeUsageEntry
+		if json.Unmarshal(line, &e) != nil || e.Type != "assistant" || e.Sidechain {
+			continue
+		}
+		written, err := time.Parse(time.RFC3339Nano, e.Timestamp)
+		if err != nil || !within(written, since, until) {
+			continue
+		}
+		if e.Message.ID == "" || e.Message.ID != id {
+			keep()
+			id, text, callsTool = e.Message.ID, "", false
+		}
+		var blocks []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(e.Message.Content, &blocks) != nil {
+			continue
+		}
+		for _, b := range blocks {
+			switch b.Type {
+			case "text":
+				text = strings.TrimSpace(text + "\n" + b.Text)
+				at = written
+			case "tool_use":
+				callsTool = true
+			}
+		}
+	}
+	keep()
+	return final, finalAt
+}
+
 // claudeUsageEntry is the subset of one JSONL transcript line this
 // package cares about. Unrelated line types (type != "assistant", or
 // an assistant line with no usage, e.g. a tool-only turn) harmlessly
 // decode to zero values and contribute nothing.
 type claudeUsageEntry struct {
+	Sidechain bool   `json:"isSidechain"`
 	Type      string `json:"type"`
 	Timestamp string `json:"timestamp"`
 	RequestID string `json:"requestId"`

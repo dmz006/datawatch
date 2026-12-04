@@ -892,7 +892,7 @@ func (s *Server) handleKGStats(_ context.Context, _ mcpsdk.CallToolRequest) (*mc
 
 func (s *Server) toolCopyResponse() mcpsdk.Tool {
 	return mcpsdk.NewTool("copy_response",
-		mcpsdk.WithDescription("Get the last captured LLM response for a session. If no session_id given, uses the most recently updated session."),
+		mcpsdk.WithDescription("Get a session's own final message (Claude Code and pi sessions), or the reason there is none. If no session_id given, uses the most recently updated session."),
 		mcpsdk.WithString("session_id", mcpsdk.Description("Session ID (short or full). Empty = most recent.")),
 		mcpsdk.WithReadOnlyHintAnnotation(true),
 	)
@@ -913,9 +913,9 @@ func (s *Server) handleCopyResponse(_ context.Context, req mcpsdk.CallToolReques
 		}
 		sessionID = latest.FullID
 	}
-	resp := s.manager.GetLastResponse(sessionID)
+	resp, reason := s.manager.FinalResponse(sessionID)
 	if resp == "" {
-		return mcpsdk.NewToolResultText(fmt.Sprintf("No response captured for session %s.", sessionID)), nil
+		return mcpsdk.NewToolResultText(fmt.Sprintf("No final message for session %s: %s.", sessionID, reason)), nil
 	}
 	return mcpsdk.NewToolResultText(resp), nil
 }

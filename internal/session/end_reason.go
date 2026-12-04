@@ -34,6 +34,8 @@ type EndReason struct {
 	Reason string
 	// Restart marks an end the daemon's own stop causes, not a result of the work.
 	Restart bool
+	// TerminalLost is saved with the end state, so no watcher reads one without the other.
+	TerminalLost bool
 }
 
 // noReasonGiven is recorded for an end that comes in through Kill, which
@@ -223,6 +225,7 @@ func (m *Manager) markEnded(sess *Session, state State, why EndReason) {
 		now := time.Now()
 		sess.State = state
 		sess.UpdatedAt = now
+		sess.TerminalLost = sess.TerminalLost || why.TerminalLost
 		stampEnd(sess, now, endNoteFor(from, state, why))
 	})
 }
@@ -235,6 +238,7 @@ func clearEndStamp(sess *Session) {
 	sess.EndedAt = nil
 	sess.EndNote = ""
 	sess.LostInRestart = false
+	sess.TerminalLost = false
 }
 
 // endNoteFor is the exit note an end through EndSession leaves on the record:

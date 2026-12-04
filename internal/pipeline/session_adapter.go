@@ -74,6 +74,9 @@ func (a *ManagerAdapter) GetSessionState(sessionID string) string {
 		if done {
 			return "complete"
 		}
+		if sess.TerminalLost {
+			return stateTerminalLost
+		}
 		return stateLost
 	}
 	return string(sess.State)

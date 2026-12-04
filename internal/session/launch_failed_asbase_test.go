@@ -141,8 +141,9 @@ func TestNoTmuxAnswerAndAnOldDialogProveNothing(t *testing.T) {
 		l.fake.Unanswerable = map[string]bool{l.sess.TmuxSession: true}
 		l.fake.mu.Unlock()
 		l.reconcile()
-		if l.seen.count(StateFailed) != 0 || l.seen.count(StateComplete) != 1 {
-			t.Fatalf("transitions %v, want complete once as without the rule", l.seen.list())
+		// Record 5fb50001: the watcher's own end is a lost terminal, never complete.
+		if s := l.snap(); s.LaunchFailure != "" || !s.TerminalLost || l.seen.count(StateComplete) != 0 || l.seen.count(StateFailed) != 1 {
+			t.Fatalf("transitions %v launch failure %q, want one lost-terminal end", l.seen.list(), s.LaunchFailure)
 		}
 	})
 	t.Run("three minutes after the dialog", func(t *testing.T) {

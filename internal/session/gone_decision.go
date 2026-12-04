@@ -12,18 +12,19 @@ type goneEvidence struct {
 }
 
 // A function, not a variable: the evidence leads back here through its callbacks.
-func goneEvidences() []goneEvidence {
+func goneEvidences(lost bool) []goneEvidence {
+	proofRun := func(m *Manager, fullID string) bool { return m.endProofRun(fullID, lost) }
 	return []goneEvidence{
 		{(*Manager).endIfLaunchFailed, (*Manager).folderLaunchFailure},
 		{(*Manager).endIfClaudeRunFailed, (*Manager).folderAgentExit},
-		{(*Manager).endProofRunIfGone, (*Manager).folderProofRun},
+		{proofRun, (*Manager).folderProofRun},
 	}
 }
 
-// endGone ends a stored session whose terminal or process has gone. unshown is
-// how the calling route records one that left nothing saying how it ended.
-func (m *Manager) endGone(fullID string, unshown func()) {
-	for _, evidence := range goneEvidences() {
+// endGone ends a stored session whose terminal or process has gone. lost: the
+// route watched its terminal go. unshown records one that left nothing saying how it ended.
+func (m *Manager) endGone(fullID string, lost bool, unshown func()) {
+	for _, evidence := range goneEvidences(lost) {
 		if evidence.endRecord(m, fullID) {
 			return
 		}
@@ -35,9 +36,28 @@ func (m *Manager) endGone(fullID string, unshown func()) {
 	unshown()
 }
 
+// endVanished ends a run whose terminal went and left nothing saying how it
+// ended. It reads complete only where the run itself showed it was done.
+func (m *Manager) endVanished(sess *Session, projGit *ProjectGit, caller, when string) {
+	snap := m.store.Snapshot(sess)
+	done := m.reportedDone(&snap)
+	// Committed before the end is saved, so nothing reads the end while the work is uncommitted.
+	m.commitOnCompletion(sess, projGit)
+	state, reason := StateFailed, "terminal gone "+when+", before the run showed it was done"
+	if done {
+		state, reason = StateComplete, "terminal gone "+when+", after the run showed it was done"
+	}
+	m.markEnded(sess, state, EndReason{Caller: caller, Reason: reason, TerminalLost: !done})
+	m.store.Mutate(func() { sess.ClaudeAlive = nil })
+	_ = m.store.Save(sess)
+	if !done {
+		m.noteLostTerminal(sess, snap.State)
+	}
+}
+
 // judgeGoneFolder is endGone for a saved session folder with no record.
 func (m *Manager) judgeGoneFolder(snap *Session, unshown func() (State, string)) (State, string) {
-	for _, evidence := range goneEvidences() {
+	for _, evidence := range goneEvidences(false) {
 		if state, note, shown := evidence.judgeFolder(m, snap); shown {
 			return state, note
 		}

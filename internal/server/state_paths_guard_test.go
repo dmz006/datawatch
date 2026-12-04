@@ -38,9 +38,6 @@ package server
 //     handleFilesJSONUpload / handleFilesUpload / handleFilesDelete — user
 //     file roots: operator-chosen folders (FileServiceRoot/RootPath, or
 //     their tilde prefixes).
-//   - session_progress.go piSessionsRootServer — pi tool session JSONL
-//     logs, read-only, PI_CODING_AGENT_DIR environment override checked
-//     first.
 //   - v52710_channel_info.go scanStaleMCPJSON — read-only staleness check
 //     of the operator's own project MCP file ($HOME/.mcp.json).
 
@@ -72,7 +69,6 @@ const statePathAllowList = `
 	bl333_file_service.go	handleFilesUpload	user file root — operator-chosen folder (FileServiceRoot/RootPath) or its ~/... tilde prefix
 	bl333_file_service.go	handleFilesDelete	user file root — operator-chosen folder (FileServiceRoot/RootPath) or its ~/... tilde prefix
 	state_paths.go	dataDirPath	single-source builder for datawatch-owned state paths; reads the home directory only to expand an operator-written tilde data directory or the default data directory
-	session_progress.go	piSessionsRootServer	pi tool session JSONL logs, read-only; PI_CODING_AGENT_DIR environment override is checked first
 	v52710_channel_info.go	scanStaleMCPJSON	read-only staleness check of the operator's own project MCP file ($HOME/.mcp.json)
 `
 

@@ -176,12 +176,15 @@ verdict decides. The worker is not run again and no retry is counted.
 
 **A worker that finished while the daemon was down** is not run again. Its task
 goes to its checks when its output holds its completion line, also when a
-`pi-prompt` worker left its shell open. The completion line never completes the
-task by itself.
+`pi-prompt` worker left its shell open, or when its terminal is gone and it had
+[shown it was done](sessions-deep-dive.md#a-session-whose-terminal-is-lost),
+for example with its finish signal. Neither completes the task by itself.
 
 Only when nothing usable survives (no live session, no verdict on disk) does
 the daemon fall back to the old behaviour: a finished worker is re-verified
-once, and a task with no worker result is reset to `pending`.
+once, and a task with no worker result is reset to `pending`, unless a
+[restart cut its worker off](#a-worker-a-restart-cut-off) or its
+[terminal was lost](#a-worker-whose-terminal-was-lost).
 
 **A guardrail judgment in flight** — for example the completion guardrail
 judging a finished Automaton — resumes the same way: re-attach to the live
@@ -279,6 +282,78 @@ each worker launch on the task before it starts it (`worker_launches` in the
 raw JSON). A launch an older daemon was cut off in is not recorded.
 
 The read-only report is `GET /api/autonomous/restart-interruptions` (also the `restart_interruptions` MCP tool, `datawatch autonomous restart-interruptions`, and the chat verb `autonomous restart-interruptions`): the same lists it names in the refusal, plus `needs_force`, which is set while any of them is in flight. A non-forced restart is refused while `needs_force` is set, and every refusal below reuses the report as is.
+
+## A worker a restart cut off
+
+A restart cuts an Automaton worker off in two ways: datawatch finds its terminal
+gone when it starts, or datawatch ended the worker itself when it stopped
+(`session.kill_sessions_on_exit`). Running such a task again could do an action
+twice, so datawatch first settles it from its own records: when it typed the
+task, the worker's finish signal, result and output, and its commit. A daemon
+that is stopping books nothing about the worker it ends; the next start decides.
+This also holds for a paused Automaton, whose worker is settled when it runs
+again, and for a later attempt of a task whose earlier attempt committed.
+
+| What the records say | What datawatch does |
+|---|---|
+| **It finished**: the worker had [shown it was done](sessions-deep-dive.md#a-session-whose-terminal-is-lost), or its output holds its completion line | The task goes to its checks and is marked done when they pass. The worker is not run again. |
+| **It did not happen**: datawatch had not begun to type the task into the worker | The task is run again as a fresh run that is told so. The Automaton's decision history records it and one alert, **Automaton task run again: its worker was cut off before it did anything**, says why. |
+| **The records cannot say** (anything else; a commit alone does not show the work finished) | The task pauses (`review_needed`, failure source `restart-cut-off-hold`). One alert, **Automaton task paused: its worker lost its terminal**, says what was recorded. With [`autonomous.questions.enabled`](decision-queue.md) on, one question is raised at once with the same facts and the three actions below. |
+
+For a paused task you have three actions. Read the session's output and the
+project's changes, then choose by answering the question, with the buttons on the
+task in the web app, or from a command:
+
+```bash
+# It already happened: mark it done
+datawatch autonomous resolve-review <automaton-id> --task <task-id> --action accept
+# Run it again
+datawatch autonomous resolve-review <automaton-id> --task <task-id> --action retry
+# Cancel it
+datawatch autonomous resolve-review <automaton-id> --task <task-id> --action cancel
+```
+
+- **Mark it done** completes the task on your word. datawatch runs none of the
+  [Accept checks](failure-escalation.md#what-accept-checks), commits nothing for
+  it and does not run it again. Only you can do it: the same `accept` from a
+  session still needs the checks. Your answer to the question counts as yours
+  from the web app, from chat and from
+  `datawatch question answer <question-id> --option accept`. Run inside a
+  session, or sent for a session or peer, that answer is theirs and needs the
+  checks.
+- **Run it again** starts a fresh worker whose prompt says what was cut off and
+  what was recorded. It can repeat what the earlier worker did.
+- **Cancel** ends the task; tasks that depend on it do not run.
+
+With the question channel off there is no question; the alert names the three
+actions. The other surfaces are listed under
+[the operator actions](failure-escalation.md#the-operator-actions).
+
+## A worker whose terminal was lost
+
+An Automaton task whose worker lost its terminal while datawatch was running,
+before it showed it was done, is paused. Nothing shows what the worker had
+already done, so the task is not verified, not completed and not run again. Its
+status is `review_needed`, and one alert, **Automaton task paused: its worker
+lost its terminal**, names the Automaton, the task and the session. Read the
+session's output and the project's changes, then decide:
+
+```bash
+datawatch autonomous resolve-review <automaton-id> --task <task-id> --action retry
+datawatch autonomous resolve-review <automaton-id> --task <task-id> --action cancel
+```
+
+`retry` runs the task again, which can repeat what the lost worker did. The
+other surfaces are listed under
+[the operator actions](failure-escalation.md#the-operator-actions).
+
+Two cases are not paused:
+
+- **The worker had shown it was done** before the terminal went: the task goes
+  to its checks and the worker is not run again.
+- **datawatch had not begun to type the task** into the worker: nothing was
+  done, so the task is run again as a failed launch, within its retry budget.
+  The task's error says that it is run again and why.
 
 ## Waiting for running final gates
 

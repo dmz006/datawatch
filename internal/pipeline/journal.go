@@ -336,13 +336,7 @@ func (e *Executor) Resume() {
 			why = e.unknownOutcome(p, run.Launching)
 		}
 		if why != "" {
-			// A task that already reported it was done keeps that result.
-			for _, t := range p.Tasks {
-				if t.State == StateRunning && e.starter.GetSessionState(t.SessionID) == "complete" {
-					p.MarkCompleted(t.ID)
-				}
-			}
-			p.State, p.Error = StatePaused, why
+			e.pause(p, why)
 		}
 		e.mu.Lock()
 		e.pipelines[p.ID] = p
@@ -361,6 +355,21 @@ func (e *Executor) Resume() {
 	}
 }
 
+// pause stops a pipeline that cannot show what a task did. A task that already
+// reported it was done keeps that result.
+func (e *Executor) pause(p *Pipeline, why string) {
+	for _, t := range p.Tasks {
+		if t.State == StateRunning && e.starter.GetSessionState(t.SessionID) == "complete" {
+			p.MarkCompleted(t.ID)
+		}
+	}
+	p.State, p.Error = StatePaused, why
+}
+
+func terminalLostWhy(t *Task) string {
+	return fmt.Sprintf("task %s was running in session %s, whose terminal was lost before it reported a result; running it again could repeat what it already did", t.ID, t.SessionID)
+}
+
 func (e *Executor) unknownOutcome(p *Pipeline, launching string) string {
 	if launching != "" {
 		return fmt.Sprintf("task %s was being started when datawatch stopped, and whether it started is not known", launching)
@@ -372,6 +381,8 @@ func (e *Executor) unknownOutcome(p *Pipeline, launching string) string {
 		switch e.starter.GetSessionState(t.SessionID) {
 		case "unknown":
 			return fmt.Sprintf("task %s was running in session %s, which has no record now, so whether it finished is not known", t.ID, t.SessionID)
+		case stateTerminalLost:
+			return terminalLostWhy(t)
 		case stateLost:
 			return fmt.Sprintf("task %s was running in session %s, which the restart ended before it reported a result; running it again could repeat what it already did", t.ID, t.SessionID)
 		}

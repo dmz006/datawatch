@@ -299,6 +299,12 @@ func (m *Manager) TaskDeliveryFailure(fullID string) string {
 // markDaemonDeliversTask records on the stored session that the daemon, not the
 // command line, delivers its task, so AgentStarted waits for the delivery.
 func (m *Manager) markDaemonDeliversTask(sess *Session) {
+	// Written at once, so a killed daemon still knows the task was its to type.
+	defer func() {
+		if err := m.store.FlushIfDirty(); err != nil {
+			fmt.Printf("[warn] task delivery mark for %s: write the session record: %v\n", sess.FullID, err)
+		}
+	}()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sess.DaemonDeliversTask = true

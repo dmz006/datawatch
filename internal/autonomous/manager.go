@@ -1892,6 +1892,7 @@ type Manager struct {
 	// tasks whose session is still running (B90). Nil = conservative:
 	// all stuck tasks are failed regardless of session state.
 	sessionAliveFn func(sessionID string) bool
+	sessionLostFn  func(sessionID string) (bool, error)
 	// sessionContextTokensFn — when set, a retry after a verifier failure reads
 	// the previous session's context size through it to decide resume (see
 	// retry_resume_flow.go). Nil = size unknown.
@@ -3172,6 +3173,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					log.Printf("[autonomous] boot-resume: task %s (was %s) reset with %q for prd=%s; session %s never started its agent", t.ID, prevStatus, SessionStartFailureReason, prd.ID, oldSession)
 					continue
 				case VerifyingResumeReverify:
+					if m.cutOffBeforeResult(t) {
+						break
+					}
 					// Worker finished, no verdict recorded: keep the task verifying
 					// with its session, result and SHAs untouched. No kill, no
 					// retry counted; executeOne verifies it once.
@@ -3229,11 +3233,18 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 						m.store.MutateTask(t.ID, func(x *Task) { x.Verification = v })
 					}
 				}
-				// Reset: fall through to the reset-to-pending path below;
-				// it was an orphaned verifying task re-queued for retry.
-				requeuedCount++
+				// Reset: fall through to the reset-to-pending path below.
 			default:
 				continue
+			}
+			if settled, toChecks := m.settleLostWorker(prd, t); settled {
+				if toChecks {
+					reset = append(reset, pendingTaskEvent{t: t, oldStatus: prevStatus, oldSession: t.SessionID})
+				}
+				continue
+			}
+			if prevStatus == TaskVerifying || prevStatus == TaskRunningTests {
+				requeuedCount++
 			}
 			if killerFn != nil && t.SessionID != "" {
 				why := fmt.Sprintf("boot-resume: task %s was %s with no live session; the orphaned session is ended before the task is requeued", t.ID, prevStatus)
@@ -8134,6 +8145,9 @@ func (m *Manager) reconcileStuckTasks() {
 						// A missing/unparseable file at consume time falls through to
 						// the reset below with no verdict recorded.
 					case VerifyingResumeReverify:
+						if m.cutOffBeforeResult(t) {
+							break
+						}
 						// The worker finished and no verdict is recorded: keep the
 						// task verifying with its session, result and SHAs
 						// untouched, so executeOne verifies it once instead of
@@ -8172,6 +8186,12 @@ func (m *Manager) reconcileStuckTasks() {
 						// Older live matches would run beside the adopted session.
 						m.endDuplicateSessions(prd, t, id, "autonomous.boot-reconcile.duplicate", fmt.Sprintf("duplicate of the session adopted on daemon restart (keep %s)", m.duplicateSessionKeep()))
 						adoptedAny = true
+						continue
+					}
+				}
+				if !completing && !startFailed {
+					if settled, toChecks := m.settleLostWorker(prd, t); settled {
+						adoptedAny = adoptedAny || toChecks
 						continue
 					}
 				}
