@@ -1,10 +1,69 @@
 package server
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
+
+// Source: the autonomous keys are config fields in internal/config/config.go AutonomousConfig; the served copy is what the daemon serves at /api/openapi.yaml.
+func TestOpenAPIBothCopiesDocumentAutonomousRetryAndFirstAttemptKeys(t *testing.T) {
+	keys := []string{
+		"`autonomous.infra_retry.enabled`",
+		"`autonomous.attempt_cap.enabled`",
+		"`autonomous.first_attempt`",
+		"`autonomous.first_attempt_escalate_after_failures`",
+		"`autonomous.retry_resume_max_context_tokens`",
+	}
+	for _, rel := range []string{"docs/api/openapi.yaml", "internal/server/web/openapi.yaml"} {
+		body := flatten(readRepoFile(t, rel))
+		for _, k := range keys {
+			if !strings.Contains(body, k) {
+				t.Errorf("%s does not document config key %s", rel, k)
+			}
+		}
+	}
+}
+
+// Each documented upper bound must equal what PUT /api/config refuses above (infra_retry.go, attempt_cap.go), in both copies.
+func TestOpenAPIRetryAndAttemptCapDocumentServerLimits(t *testing.T) {
+	limits := []struct {
+		key, phrase string
+	}{
+		{"`autonomous.infra_retry.max_tries`", fmt.Sprintf("whole number from 1 to %d,", infraRetryMaxTriesLimit)},
+		{"`autonomous.infra_retry.backoff_seconds`", fmt.Sprintf("each 0 to %d;", infraRetryMaxDelaySecs)},
+		{"`autonomous.attempt_cap.max_total`", fmt.Sprintf("whole number from 1 to %d,", attemptCapMaxTotalLimit)},
+		{"`autonomous.attempt_cap.free_attempts`", fmt.Sprintf("whole number from 1 to %d,", attemptCapFreeAttemptLimit)},
+		{"`autonomous.attempt_cap.backoff_minutes`", fmt.Sprintf("each 0 to %d;", attemptCapMaxDelayMinutes)},
+	}
+	for _, rel := range []string{"docs/api/openapi.yaml", "internal/server/web/openapi.yaml"} {
+		body := flatten(readRepoFile(t, rel))
+		for _, l := range limits {
+			section := documentedSection(body, l.key)
+			if !strings.Contains(section, l.phrase) {
+				t.Errorf("%s: %s does not state the server limit %q", rel, l.key, l.phrase)
+			}
+		}
+	}
+}
+
+func flatten(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func documentedSection(body, key string) string {
+	start := strings.Index(body, key)
+	if start < 0 {
+		return ""
+	}
+	rest := body[start+len(key):]
+	if end := strings.Index(rest, "`autonomous."); end >= 0 {
+		return rest[:end]
+	}
+	return rest
+}
 
 // Source: internal/server/questions.go handleQuestionRaise (201 wrapper with warnings, 422 refuse mode) and handleQuestionGet (403, context_ref), per review-openapi-queue-step-report.md.
 func TestOpenAPIQuestionsDocumentHandlerResponses(t *testing.T) {
