@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- Direct dependencies upgraded to releases at least 72 hours old: pgx 5.13.0, mcp-go 1.7.0, client_golang 1.25.0, slack 0.36.0, x/crypto 0.59.0, x/net 0.63.0, x/sys 0.50.0, x/term 0.48.0, x/text 0.44.0, mautrix 0.33.0, sqlite 1.64.0; miekg/dns 1.1.74 waits (released 2026-12-02).
+
 ## v9.188.0 — Restarts keep accepted events, runs and untyped tasks
 
 ### Fixed
