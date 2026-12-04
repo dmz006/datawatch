@@ -1471,7 +1471,10 @@ func (m *Manager) emitSessionEnd(sess *Session) {
 		m.sessionTempRelease(sess)
 	}
 	if m.dataDir != "" && finishSignalOffered(sess) {
-		_ = os.Remove(m.FinishSignalPath(sess))
+		// The next start reads a cut-off worker's signal to learn it had finished.
+		if !m.store.Snapshot(sess).LostInRestart {
+			_ = os.Remove(m.FinishSignalPath(sess))
+		}
 		m.forgetNotDelivered(sess.FullID)
 	}
 	if m.traceIngest != nil {
@@ -4605,6 +4608,10 @@ func (m *Manager) ClaimTaskDelivery(fullID string) bool {
 	// echo of the task while it is being typed cannot read as a completion.
 	m.taskDeliveredAt[fullID] = now
 	_ = m.store.Save(sess)
+	// A killed daemon must not forget a claim: it would read the task as never typed.
+	if err := m.store.FlushIfDirty(); err != nil {
+		fmt.Printf("[warn] task delivery claim for %s: write the session record: %v\n", fullID, err)
+	}
 	return true
 }
 

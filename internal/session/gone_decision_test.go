@@ -273,3 +273,30 @@ func TestAnUnshownTaskWithALostTerminalIsNotDone(t *testing.T) {
 		t.Fatalf("outcome=(%v,%v)", lost, done)
 	}
 }
+
+// howto/restart-with-work-running.md "A worker a restart cut off": a worker that had sent its finish
+// signal when the stopping daemon ended it (session.kill_sessions_on_exit) had finished.
+func TestAFinishSignalSurvivesTheShutdownKill(t *testing.T) {
+	for name, signalled := range map[string]bool{"signalled": true, "silent": false} {
+		t.Run(name, func(t *testing.T) {
+			mgr, _ := newTestManagerWithFake(t)
+			sess := closedRecord(t, mgr, closedRun{family: "claude-code", log: "work\r\n"}, StateRunning)
+			if signalled {
+				path := mgr.FinishSignalPath(sess)
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte("done\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := mgr.EndAllSessions(EndReason{Caller: "daemon.shutdown", Reason: "kill_sessions_on_exit is set", Restart: true}); err != nil {
+				t.Fatal(err)
+			}
+			mgr.WaitBackground()
+			if lost, done := mgr.RestartOutcome(sess.FullID); !lost || done != signalled {
+				t.Fatalf("outcome=(%v,%v), want (true,%v)", lost, done, signalled)
+			}
+		})
+	}
+}
