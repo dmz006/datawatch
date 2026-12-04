@@ -2860,3 +2860,14 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Actual** | Before: 6 of 1500 FAIL on the previous release candidate, 12 of 1500 on `main`; the probe found the session id missing right after start in over 2800 of 3000. Count test FAILed with section 96. After: race x200 0 failures, 0 race reports; the two named reap fixture tests x1500 0 failures; count test passes. |
 | **Result** | PASS |
 
+## Lost terminal, reused session ID and the response read (2026-12-04)
+
+### BUG: a vanished terminal read complete, a new session reused an old ID, and a response read could return other text
+
+| Field | Details |
+|-------|---------|
+| **Description** | The reconciler, the log monitor and a daemon reconnect recorded a session `complete` when its terminal vanished. The short session ID was drawn without a check, so Claude Code refused to start where its transcript existed. The response read could return a shared file or screen text. |
+| **Steps** | Offline sandbox, `TMUX` and `TMUX_TMPDIR` removed. `go test ./internal/session ./internal/pipeline`; `bash scripts/release-smoke-restart-claim.sh` (smoke section 96: real daemon and tmux, a scripted program for Claude Code); a sandbox daemon with real Claude Code 2.1.336 on a scripted model, its own terminal server killed, and a data folder holding all but 40 IDs; restart matrix states `pipeline-running`, `pipeline-check-off`, `pipeline-killed-on-exit`, `worker-running`, `restart-during-launch`, `finished-while-down`, `verify-session`, TERM and KILL. |
+| **Expected** | A lost terminal reads `failed` with `terminal_lost` unless the run showed it was done, one alert lists the sessions and a waiting pipeline pauses; a new session takes an unused ID; the response read gives the session's own final message or `kind: none` with a reason. |
+| **Actual** | Fixed: unit tests pass, smoke 11 of 11, real Claude run 20 of 20, matrix 14 of 14. Unfixed: the real Claude run fails 10 checks, including `Session ID ... is already in use`; the new smoke checks fail 5; each unit test fails with its fix taken out. Real pi and a real model were not run. |
+| **Result** | PASS |

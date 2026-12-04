@@ -13,7 +13,7 @@ func (m *Manager) RestartOutcome(fullID string) (lost, reportedDone bool) {
 		return false, false
 	}
 	snap := m.store.Snapshot(sess)
-	if !(snap.LostInRestart || snap.TerminalLost) || !snap.State.IsTerminal() {
+	if (!snap.LostInRestart && !snap.TerminalLost) || !snap.State.IsTerminal() {
 		return false, false
 	}
 	return true, m.reportedDone(&snap)

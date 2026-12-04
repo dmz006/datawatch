@@ -6412,3 +6412,12 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | No typing after take-by; a later role holder is told once | **Yes** (`internal/delivery/request_decisions_later_test.go`) | **No** | Real store reopened as a restart, fake typer and clock; not run with a real Claude Code or on a live daemon |
 | Only datawatch creates kinds that close on receipt | **Yes** (`internal/delivery/request_decisions_kinds_test.go`) | **No** | Every caller kind and surface at the store |
 | Repair of damaged request storage; damage never stops a start | **Yes** (`internal/delivery/request_repair_test.go`, `cmd/datawatch/delivery_wiring_damage_test.go`) | **No** | Damage planted in temporary stores; not run on a live daemon |
+
+## Lost terminal, unused session IDs, final-message read
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| REST `GET /api/sessions/response` (`kind`, `reason`) | **Yes** (`internal/session/claude_usage_test.go`) | **Sandbox** | Smoke section 96 and a sandbox daemon with real Claude Code on a scripted model; the pi log reader is checked by unit test only |
+| MCP `copy_response`, chat `copy`, web response viewer | **Yes** (the same reader) | **No** | These surfaces were not driven themselves; the web viewer was not opened in a browser |
+| Lost terminal: `terminal_lost`, one alert, pipeline pause | **Yes** (`internal/session/gone_decision_test.go`, `session_stability_test.go`, `internal/pipeline/resume_test.go`) | **Sandbox** | The sandbox's own terminal server killed under a running daemon |
+| New session takes an unused short ID | **Yes** (`internal/session/session_stability_test.go`) | **Sandbox** | Data folder filled by the test with all but a few IDs |
