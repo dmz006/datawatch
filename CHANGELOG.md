@@ -5,6 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.1 — Dependency security updates
+
+### Security
+- The dependency upgrade brings four security fixes: mcp-go redirect handling (GO-2026-6911), the x/crypto openpgp advisory (GO-2026-5932), a pgx panic (GHSA-w9rp-vfrh-q8vv) and a slack callback parsing advisory (GHSA-pj2x-fjjr-q84c; that call is not used by datawatch).
+
+### Changed
+- Direct dependencies upgraded to releases at least 72 hours old: pgx 5.13.0, mcp-go 1.7.0, client_golang 1.25.0, slack 0.36.0, x/crypto 0.59.0, x/net 0.63.0, x/sys 0.50.0, x/term 0.48.0, x/text 0.44.0, mautrix 0.33.0, sqlite 1.64.0; miekg/dns 1.1.74 waits (released 2026-12-02).
+
 ## v9.188.0 — Restarts keep accepted events, runs and untyped tasks
 
 ### Fixed
