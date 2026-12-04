@@ -38,7 +38,22 @@ func lostWorker(mgr *session.Manager, s *session.Session) (done bool, err error)
 	if !s.LostInRestart {
 		return false, autonomouspkg.WorkerTerminalLostError(s.FullID)
 	}
+	// The boot passes send a restarted worker to its checks on this line; the input box below it
+	// must not undo that. A task nothing shows arrived proves nothing by it.
+	if out, ok := recordedOutput(mgr, s.FullID); ok && !s.TaskNeverProven() && autonomouspkg.OutputHasCompletionMarker(out) {
+		return true, nil
+	}
 	return false, &autonomouspkg.RestartCutOff{SessionID: s.FullID, Records: cutOffRecords(s)}
+}
+
+// recordedOutput is what the boot passes and lostWorker read of a session's output. A failed
+// launch's completion line proves nothing.
+func recordedOutput(mgr *session.Manager, sessionID string) (string, bool) {
+	if mgr.LaunchFailed(sessionID) != "" {
+		return "", false
+	}
+	out, err := mgr.TailOutput(sessionID, 500)
+	return out, err == nil
 }
 
 func cutOffRecords(s *session.Session) string {

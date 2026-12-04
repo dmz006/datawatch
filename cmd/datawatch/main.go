@@ -8270,16 +8270,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			})
 			// Boot-resume: recorded output of a session that ended while the daemon
 			// was down, so a finished worker is verified instead of redone.
-			amgr.SetSessionOutputFn(func(sessionID string) (string, bool) {
-				if mgr.LaunchFailed(sessionID) != "" {
-					return "", false // its completion line proves nothing
-				}
-				out, err := mgr.TailOutput(sessionID, 500)
-				if err != nil {
-					return "", false
-				}
-				return out, true
-			})
+			amgr.SetSessionOutputFn(func(sessionID string) (string, bool) { return recordedOutput(mgr, sessionID) })
 			// Boot-resume: adopt a live session only once its agent has started. A
 			// live bare shell from a boot-time launch failure is ended and requeued.
 			amgr.SetSessionAgentStartedFn(mgr.AgentStarted)

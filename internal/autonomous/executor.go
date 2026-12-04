@@ -1733,7 +1733,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				// killing and respawning.
 				finished := t.Verification == nil && (taskHasWorkerResult(t) || t.VerifierFaultRetries > 0)
 				if !finished && outputFn != nil {
-					if out, ok := outputFn(t.SessionID); ok && outputHasCompletionMarker(out) {
+					if out, ok := outputFn(t.SessionID); ok && OutputHasCompletionMarker(out) {
 						finished = true
 					}
 				}

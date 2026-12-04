@@ -333,7 +333,7 @@ func (m *Manager) heldTaskHasCompletionMarker(t *Task) bool {
 		return false
 	}
 	out, ok := fn(sid)
-	return ok && outputHasCompletionMarker(out)
+	return ok && OutputHasCompletionMarker(out)
 }
 
 // acceptHeldTask completes a held task with its stored result or commit. It

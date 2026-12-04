@@ -262,7 +262,7 @@ func (m *Manager) workerFinished(t Task) bool {
 		return false
 	}
 	out, ok := outputFn(t.SessionID)
-	return ok && outputHasCompletionMarker(out)
+	return ok && OutputHasCompletionMarker(out)
 }
 
 // resumeOwedDecision parks the running task on a decided question it owes and

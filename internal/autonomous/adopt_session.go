@@ -50,17 +50,16 @@ func decideInProgressResume(aliveFn func(string) bool, agentStartedFn func(strin
 		return resumeStartFailed
 	}
 	if outputFn != nil {
-		if out, ok := outputFn(sessionID); ok && outputHasCompletionMarker(out) {
+		if out, ok := outputFn(sessionID); ok && OutputHasCompletionMarker(out) {
 			return resumeFinished
 		}
 	}
 	return resumeReset
 }
 
-// outputHasCompletionMarker reports whether session output carries a real
-// DATAWATCH_COMPLETE: line, using the session monitor's own detection (the
-// echoed command and the instruction placeholder do not count).
-func outputHasCompletionMarker(output string) bool {
+// OutputHasCompletionMarker reports a real DATAWATCH_COMPLETE: line, by the session monitor's own
+// detection: the echoed command and the instruction placeholder do not count.
+func OutputHasCompletionMarker(output string) bool {
 	s := session.ExtractCompletionSummary(output)
 	return s != "" && !session.IsShellSourceSummary(s)
 }
@@ -75,7 +74,7 @@ func finishedInShell(outputFn func(string) (string, bool), sessionID string) boo
 		return false
 	}
 	out, ok := outputFn(sessionID)
-	return ok && outputHasCompletionMarker(out) &&
+	return ok && OutputHasCompletionMarker(out) &&
 		!session.IsLauncherExitSummary(session.ExtractCompletionSummary(out))
 }
 

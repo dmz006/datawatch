@@ -367,7 +367,7 @@ func (m *Manager) cutOffBeforeResult(t *Task) bool {
 	outputFn := m.sessionOutputFn
 	m.mu.Unlock()
 	if outputFn != nil {
-		if out, ok := outputFn(sid); ok && outputHasCompletionMarker(out) {
+		if out, ok := outputFn(sid); ok && OutputHasCompletionMarker(out) {
 			return false
 		}
 	}
