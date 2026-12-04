@@ -504,7 +504,7 @@ not a plain requeue. Re-targeting an entry that already carries the desired
 placement is a no-op, so changing the pair twice leaves exactly one queue
 entry and no leaked capacity. Cancelling or rejecting the PRD still drops a
 queued planner at once ("decompose cancelled"), not consuming the retry
-budget. See [`howto/autonomous-planning.md`](../howto/autonomous-planning.md)
+budget. Cancel also ends a planner session that is already running. See [`howto/autonomous-planning.md`](../howto/autonomous-planning.md)
 (“Changing the planning backend while planning”) and
 [`howto/automata-capacity.md`](../howto/automata-capacity.md) (“Retargeting
 while queued”).

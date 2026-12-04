@@ -5,21 +5,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Fixed
-- Run-file cleanup no longer deletes a file tracked by a repository between its folder and the project folder when a deeper folder later became a repository of its own.
-- A `merge_step` shipped record on an Automation whose member branches are in the merge repository is now checked there, as on an Automaton: the commit must be a commit id and, with a remote, be on it. Before, any text such as `HEAD` was stored, which made a cancelled Automation read Completed. A `backfill` record is still stored unchecked, as documented.
-- Planning on an LLM entry of kind `pi` or `pi-prompt` with a name of your own now gets `autonomous.planning_model`. Before, the model read as belonging to another backend, was dropped, and the planner failed with "empty model at launch". With no model set, such an entry now stops early and names the settings to fill in.
-- `datawatch session stop-all` with `--server` or `--url` stops the sessions of that datawatch. Before, it read this host's saved sessions, could close their terminals and printed `Killed` for sessions the target never had.
-- `datawatch start --no-server` (and `server.enabled: false`) no longer crashes during startup, and a chat `reload` on such a daemon answers with an error instead of reaching the missing web server.
-- **A session whose terminal vanishes is no longer recorded complete.** When the terminal server crashed or a pane was closed under a running session, datawatch could record the session `complete`. It now reads `complete` only if it had shown it was done: its finish signal, this launch's own success result (even with output after it), or, for a session that needs no result of its own, a completion line as the last line of its output. A Claude Code task datawatch typed and never saw arrive never does. Otherwise it reads `failed` (`killed` if the finaliser reaches it first), carries `terminal_lost`, one alert lists every session found that way, and a pipeline waiting on it pauses. Nothing is run again by itself.
-- **Claude Code's own exit line is now read after its full screen closes.** The line follows the screen teardown with no line break, so datawatch did not find it in the session's output log.
-- **An Automaton task whose worker lost its terminal now pauses with an alert.** It could be verified, or run again, although nothing showed what the worker had done. It is now held for review. A worker that had shown it was done goes to its checks, also after a restart (it could be run a second time), and a task that was never typed into the worker is run again and says so.
-- **A terminal server that cannot be asked no longer ends sessions.** When tmux could not be run or its listing failed, datawatch treated every terminal as gone.
-- **A new session no longer takes an earlier session's ID.** The short ID was drawn without a check, so on a long-used install a launch could land on an old session's folder, and Claude Code then refused to start with `Session ID ... is already in use`.
-- **Reading a session's response now gives its own final message or nothing.** `GET /api/sessions/response`, `copy_response`, the chat `copy` command and the web viewer could return a shared `/tmp/claude/response.md` file or up to 200 lines of screen text. They now read the session's Claude Code transcript or pi log, and answer `kind: none` with a reason for any other backend or when there is no finished message.
-- **Cancelling a planning Automaton now ends its planner session.** Before, the planner ran on and kept its capacity slot, so the next planning run could wait for it. The slot is freed and no other planner is started, also when the cancel arrives while the session is still starting. Reject, reset and delete still leave a running planner alone.
-- **The undeclared-edit check now runs on Automata with a git branch (worktree mode).** A task that commits files outside its planned and generated files is flagged on the task and the Automaton with an alert; `autonomous.undeclared_edit_mode` stays `warn` by default, and `block` now holds such tasks too. Commits brought in from the base branch, and datawatch's own ignore-file lines, rules-file blocks and tree lock, are not reported. A read-only task in worktree mode is not checked.
-
 ## v9.188.4 — sessions search typing fix
 
 ### Fixed
@@ -48,7 +33,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - Direct dependencies upgraded to releases at least 72 hours old: pgx 5.13.0, mcp-go 1.7.0, client_golang 1.25.0, slack 0.36.0, x/crypto 0.59.0, x/net 0.63.0, x/sys 0.50.0, x/term 0.48.0, x/text 0.44.0, mautrix 0.33.0, sqlite 1.64.0; miekg/dns 1.1.74 waits (released 2026-12-02).
-
 
 ## v9.188.0 — Restarts keep accepted events, runs and untyped tasks
 

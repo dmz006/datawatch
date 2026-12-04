@@ -1379,6 +1379,7 @@ func (a *API) cancel(id string, in OutcomeInput) error {
 	}
 	a.M.emitPRDStatus(prd, old, a.M.lastDecisionLocked(prd, "cancel"), nil)
 	a.M.EmitPRDUpdate(id)
+	a.M.endCancelledPlanners(id)
 	// Worktree cleanup — cancelled end path: release the work branch
 	// and its work tree if the work is on the base branch and the
 	// entry is safe to remove (live sessions and leases still hold

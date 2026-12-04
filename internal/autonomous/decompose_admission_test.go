@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -244,6 +245,89 @@ func TestDecompose_CancelWhileWaitingDropsPlanner(t *testing.T) {
 	}
 	if plannerQueued(led, prd.ID) {
 		t.Fatal("cancelled planner still in the wait queue")
+	}
+}
+
+// Records e1650001 items 2 and 3c: cancel ends the planner session, frees its
+// slot, and neither the planning run nor an engine pass starts another.
+func TestDecompose_CancelEndsRunningPlanner(t *testing.T) {
+	for _, when := range []string{"planner recorded", "planner still starting"} {
+		t.Run(when, func(t *testing.T) {
+			m, led := decomposeCapFixture(t)
+			api := NewAPI(m)
+			drainOnCleanup(t, m, api)
+			prd, _ := m.CreatePRD("s", t.TempDir(), "opencode", "", EffortNormal)
+
+			var calls atomic.Int32
+			var live, ended atomic.Bool
+			starting, cancelled, gone := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			m.SetDecomposeSessionsFn(func(string) []string {
+				if live.Load() && !ended.Load() {
+					return []string{"host-s1"}
+				}
+				return nil
+			})
+			m.SetSessionKillerFn(func(id, _, _ string) error {
+				if id == "host-s1" && ended.CompareAndSwap(false, true) {
+					close(gone)
+				}
+				return nil
+			})
+			m.decompose = func(req DecomposeRequest) (string, error) {
+				calls.Add(1)
+				if when == "planner still starting" {
+					close(starting)
+					<-cancelled
+				}
+				live.Store(true)
+				req.OnPlannerSpawned("s1", filepath.Join(req.ProjectDir, ".decompose-output-aaaaaaaaaaaaaaaa.json"))
+				if when == "planner recorded" {
+					close(starting)
+				}
+				select {
+				case <-gone:
+					return "", errors.New("planner session killed")
+				case <-time.After(5 * time.Second):
+					return "", errors.New("planner session was left running")
+				}
+			}
+
+			done := make(chan error, 1)
+			go func() { _, err := m.Decompose(prd.ID); done <- err }()
+			<-starting
+			if err := api.Cancel(prd.ID); err != nil {
+				t.Fatal(err)
+			}
+			close(cancelled)
+			select {
+			case err := <-done:
+				if !errors.Is(err, errPlanRunEnded) {
+					t.Fatalf("planning err = %v, want the run ended with no failure booked", err)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("planning did not end after the cancel")
+			}
+			if !ended.Load() {
+				t.Fatal("the planner session was not ended")
+			}
+			if heldBy(led, planHolder(prd.ID)) {
+				t.Fatal("the planner slot is still held")
+			}
+
+			if _, err := m.DecomposeAutomatic(prd.ID); err == nil {
+				t.Fatal("an engine start planned a cancelled Automaton")
+			}
+			api.resumeRunningPRDs()
+			if err := api.WaitIdle(10 * time.Second); err != nil {
+				t.Fatal(err)
+			}
+			if n := calls.Load(); n != 1 {
+				t.Fatalf("planner starts = %d, want 1", n)
+			}
+			if got, _ := m.Store().SnapshotPRD(prd.ID); got.Status != PRDCancelled {
+				t.Fatalf("status = %s, want cancelled", got.Status)
+			}
+		})
 	}
 }
 

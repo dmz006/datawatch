@@ -242,7 +242,6 @@ func (d *startupDaemon) webhookYAML(v startupVariant, freePort func() int) strin
 	return fmt.Sprintf("webhook:\n  enabled: true\n  addr: 127.0.0.1:%d\n", d.webhook)
 }
 
-// chat sends one command through the generic webhook chat backend.
 func (d *startupDaemon) chat(text string) error {
 	resp, err := d.client().Post(fmt.Sprintf("http://127.0.0.1:%d/task", d.webhook), "application/json",
 		strings.NewReader(fmt.Sprintf(`{"task":%q}`, text)))

@@ -4623,6 +4623,8 @@ autonomous:
   # task (undeclared_edits), log an undeclared_edit_detected decision and
   # raise a warn-level alert, the task continues (default); block = the
   # task is set to blocked and the Automaton stops walking its tasks.
+  # Runs in direct and worktree mode (a read-only task in worktree mode is
+  # not checked).
   # Global-only. Only off, warn and block are accepted; any other value is
   # rejected at the config surface and resolves to warn if stored anyway.
   # The check never reverts or modifies any file.

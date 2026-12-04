@@ -2565,6 +2565,17 @@ func (m *Manager) liveDecomposeSessions(prdID string) []string {
 // restart the decompose goroutine that would consume its output is gone, so an
 // unowned session is an orphan burning compute.
 func (m *Manager) killOrphanDecomposeSessions(prdID string, keep ...string) int {
+	why := fmt.Sprintf("orphan planning session for PRD %s: the decompose goroutine that reads it did not survive the daemon restart", prdID)
+	return m.killDecomposeSessions(prdID, "autonomous.boot-resume.orphan-decompose", why, keep...)
+}
+
+// endCancelledPlanners ends the planning sessions of a cancelled PRD. Call it only
+// once the status is stored, so the planner's reader books no failure and retries nothing.
+func (m *Manager) endCancelledPlanners(prdID string) {
+	m.killDecomposeSessions(prdID, "autonomous.cancel.prd", fmt.Sprintf("PRD %s cancelled: its planning session ends with the PRD", prdID))
+}
+
+func (m *Manager) killDecomposeSessions(prdID, caller, why string, keep ...string) int {
 	m.mu.Lock()
 	find, kill := m.decomposeSessionsFn, m.sessionKillerFn
 	m.mu.Unlock()
@@ -2572,18 +2583,17 @@ func (m *Manager) killOrphanDecomposeSessions(prdID string, keep ...string) int 
 		return 0
 	}
 	n := 0
-	why := fmt.Sprintf("orphan planning session for PRD %s: the decompose goroutine that reads it did not survive the daemon restart", prdID)
 	for _, id := range find(prdID) {
 		// keep carries the recorded (short) planner id; the list reports full
 		// host-prefixed ids, so match either form (see plannerSessionLive).
 		if plannerSessionLive(keep, id) {
 			continue
 		}
-		if err := kill(id, "autonomous.boot-resume.orphan-decompose", why); err != nil {
-			log.Printf("[autonomous] boot-resume: kill orphan decompose session %s (prd=%s): %v", id, prdID, err)
+		if err := kill(id, caller, why); err != nil {
+			log.Printf("[autonomous] %s: kill decompose session %s (prd=%s): %v", caller, id, prdID, err)
 			continue
 		}
-		log.Printf("[autonomous] boot-resume: killed orphan decompose session %s (prd=%s)", id, prdID)
+		log.Printf("[autonomous] %s: killed decompose session %s (prd=%s)", caller, id, prdID)
 		n++
 	}
 	return n

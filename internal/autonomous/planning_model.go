@@ -60,12 +60,8 @@ func resolvePlannedModel(kindOf EntryKindFn, backend, prdDecompositionModel, prd
 	return ""
 }
 
-// EntryKindFn reports the kind of a named LLM entry ("" when no entry has
-// that name).
 type EntryKindFn func(name string) string
 
-// SetEntryKind wires the entry kinds planning pairs a model against. Nil
-// pairs against the backend name alone.
 func (m *Manager) SetEntryKind(fn EntryKindFn) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

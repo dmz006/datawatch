@@ -28,6 +28,7 @@ func TestPiSessionIDAlreadyValidUnchanged(t *testing.T) {
 func TestPiSessionIDRejectedNamesBecomeValid(t *testing.T) {
 	names := []string{
 		"Pi: fix two page bugs", // the production incident name that refused to launch
+		"autonomous:decompose",  // every planner session; refused, it left a session with no pi
 		"a/b",                   // slash
 		"",                      // empty (launch paths skip the flag, but the value must still be safe)
 		" ",                     // blank only

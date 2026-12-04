@@ -4539,7 +4539,7 @@ to (the reply carries the `planning` object) instead of starting a second
 run; while the run is already started it answers plainly that the run is in
 progress and was left alone. Cancelling or rejecting the PRD still drops a
 queued planner at once ("decompose cancelled", not consuming the retry
-budget).
+budget). Cancel also ends a planner session that is already running.
 
 **Guardrail judge LLM** — `guardrail_backend` / `guardrail_model` choose
 the LLM that judges guardrail/verification results, per Automaton
@@ -5754,10 +5754,14 @@ autonomous:
 > No setting changed. Operator review: a refused subcommand shows as
 > `git subcommand ... not allowed` in the daemon log.
 
-Every direct-mode (non-worktree) autonomous task is checked after
+Every autonomous task, in direct and in worktree mode, is checked after
 verification for **undeclared edits**: files the task's own worker
 committed in `<pre-task SHA>..HEAD` that were clean before the task started
-and are in neither the task's planned `files` nor its generated files.
+and are in neither the task's planned `files` nor its generated files. In
+worktree mode, commits brought in from the base branch, what datawatch
+itself wrote to ignore files and the rules file, and its tree lock
+`.datawatch/tree.lock` are not reported, and a read-only task is not
+checked (it shares the Automaton's worktree).
 Pre-existing uncommitted files it swept in belong to `drift_mode` (see
 [docs/howto/file-drift-guardrail.md](howto/file-drift-guardrail.md)), and a
 file is never reported by both. The check never reverts or modifies
@@ -5773,7 +5777,7 @@ Only `off`, `warn` and `block` are accepted. `PUT /api/config` and
 `PUT /api/autonomous/config` reject anything else with HTTP 400; a bad value
 that is stored another way (hand-edited YAML) resolves to `warn`, never `off`.
 
-**How the checks run git.** The file drift check and this check run git read-only (`diff`, `log`) with `-c core.fsmonitor=false`, `-c core.hooksPath=` and `--no-optional-locks`, and `git diff` also gets `--no-ext-diff`, so a program that a project's own git configuration names (a file-system monitor, a hooks directory or an external diff program) is never started by the check. A project folder that is empty, contains a NUL byte, is relative, starts with a dash or is not an existing directory is refused (`invalid git directory`) and git is not run; that task gets no finding from the check. There is no setting for this and the modes above are unchanged. Operator review: a project that relied on a custom `core.fsmonitor` or diff program to change what the check sees now gets plain git state. See [howto/file-drift-guardrail.md](howto/file-drift-guardrail.md#how-the-checker-runs-git).
+**How the checks run git.** The file drift check and this check run git read-only (`diff`, `log`, `show`, `rev-parse`) with `-c core.fsmonitor=false`, `-c core.hooksPath=` and `--no-optional-locks`, and `git diff` also gets `--no-ext-diff`, so a program that a project's own git configuration names (a file-system monitor, a hooks directory or an external diff program) is never started by the check. A project folder that is empty, contains a NUL byte, is relative, starts with a dash or is not an existing directory is refused (`invalid git directory`) and git is not run; that task gets no finding from the check. There is no setting for this and the modes above are unchanged. Operator review: a project that relied on a custom `core.fsmonitor` or diff program to change what the check sees now gets plain git state. See [howto/file-drift-guardrail.md](howto/file-drift-guardrail.md#how-the-checker-runs-git).
 
 ### Reading and writing it
 
