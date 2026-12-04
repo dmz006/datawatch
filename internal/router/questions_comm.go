@@ -187,7 +187,7 @@ func questionQuote(text string, n int) string {
 
 // handleQuestion implements the `question` chat verb: it parses the
 // subverb and performs the matching loopback.
-func (r *Router) handleQuestion(cmd Command) {
+func (r *Router) handleQuestion(cmd Command, caller string) {
 	v, err := parseQuestionVerb(cmd.Text)
 	if err != nil {
 		r.reply("question", err.Error())
@@ -201,7 +201,7 @@ func (r *Router) handleQuestion(cmd Command) {
 	case "show":
 		r.handleQuestionShow(v.id)
 	case "answer":
-		r.handleQuestionAnswer(v.id, v.option, v.quote)
+		r.handleQuestionAnswer(v.id, v.option, v.quote, caller)
 	case "quality":
 		r.handleQuestionQuality()
 	}
@@ -314,7 +314,7 @@ func (r *Router) handleQuestionShow(id string) {
 // handleQuestionAnswer resolves the option token (a 1-based number or
 // an option id) against the question, then POSTs the answer with the
 // verbatim quote, the comm surface and the sender identity.
-func (r *Router) handleQuestionAnswer(id, optionToken, quote string) {
+func (r *Router) handleQuestionAnswer(id, optionToken, quote, caller string) {
 	body, err := r.commGet(questionPath(id, ""), nil)
 	if err != nil {
 		r.reply("question answer failed", err.Error())
@@ -332,14 +332,14 @@ func (r *Router) handleQuestionAnswer(id, optionToken, quote string) {
 				optionToken, id, questionOptionList(&vb.Question)))
 		return
 	}
-	r.recordQuestionAnswer(id, optID, quote)
+	r.recordQuestionAnswer(id, optID, quote, caller)
 }
 
 // recordQuestionAnswer performs the POST /api/questions/{id}/answer
 // loopback and reports the result. Shared by the explicit subverb and
 // the bare-reply rule.
-func (r *Router) recordQuestionAnswer(id, optionID, quote string) {
-	body, err := r.postQuestionAnswer(id, optionID, quote)
+func (r *Router) recordQuestionAnswer(id, optionID, quote, caller string) {
+	body, err := r.postQuestionAnswer(id, optionID, quote, caller)
 	if err != nil {
 		r.reply("question answer failed", err.Error())
 		return
@@ -349,12 +349,17 @@ func (r *Router) recordQuestionAnswer(id, optionID, quote string) {
 
 // postQuestionAnswer sends the answer with surface comm:<channel> and the
 // sender's comm identity, returning the daemon's response body.
-func (r *Router) postQuestionAnswer(id, optionID, quote string) (string, error) {
+func (r *Router) postQuestionAnswer(id, optionID, quote, caller string) (string, error) {
+	actor := r.commSubIdentity()
+	// An accept sent for a session or peer must not read as the person's.
+	if optionID == "accept" && caller != "" {
+		actor = caller
+	}
 	b, err := json.Marshal(map[string]string{
 		"chosen_option_id": optionID,
 		"quote":            quote,
 		"surface":          "comm:" + r.commChannelName(),
-		"actor":            r.commSubIdentity(),
+		"actor":            actor,
 	})
 	if err != nil {
 		return "", err
@@ -412,7 +417,7 @@ func labelForQuestionOption(q *questionWire, optionID string) string {
 // plain-text handling. A daemon request failure — down, unconfigured, or
 // an unreadable response — also returns false (fall through), never a
 // refusal.
-func (r *Router) tryQuestionBareReply(text string) bool {
+func (r *Router) tryQuestionBareReply(text, caller string) bool {
 	if r.webPort == 0 {
 		return false
 	}
@@ -459,13 +464,13 @@ func (r *Router) tryQuestionBareReply(text string) bool {
 	q := &open[0]
 	// First word is an option number: the words after it are the quote.
 	if n, err := strconv.Atoi(first); err == nil && n >= 1 && n <= len(q.Options) {
-		r.recordQuestionAnswer(q.ID, q.Options[n-1].ID, bareReplyQuote(trimmed, first))
+		r.recordQuestionAnswer(q.ID, q.Options[n-1].ID, bareReplyQuote(trimmed, first), caller)
 		return true
 	}
 	// The message exactly matches an option label.
 	for _, o := range q.Options {
 		if trimmed == o.Label {
-			r.recordQuestionAnswer(q.ID, o.ID, "")
+			r.recordQuestionAnswer(q.ID, o.ID, "", caller)
 			return true
 		}
 	}

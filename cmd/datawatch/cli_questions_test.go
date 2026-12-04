@@ -335,6 +335,26 @@ func TestQuestionAnswerSendsTheWordsVerbatimAndPrintsTheLabel(t *testing.T) {
 	)
 }
 
+// howto/restart-with-work-running.md "A worker a restart cut off": an accept answered from inside a
+// session is that session's, so it cannot mark a task done on the person's word.
+func TestQuestionAcceptAnswerFromInsideASessionIsTheSessions(t *testing.T) {
+	d := &questionRouteDaemon{routes: map[string]questionRouteReply{
+		"POST /api/questions/q_1/answer": {code: http.StatusCreated,
+			body: `{"answer":` + testCurrentAnswerJSON + `,"question":` + testQuestionJSON + `}`},
+	}}
+	withQuestionRouteServer(t, d)
+	t.Setenv("USER", "alice")
+	for i, tc := range []struct{ session, want string }{{"", "alice"}, {"host-sess-7", "session:host-sess-7"}} {
+		t.Setenv("DATAWATCH_SESSION_ID", tc.session)
+		if out, err := runQuestionCmd(t, "answer", "q_1", "--option", "accept"); err != nil {
+			t.Fatalf("err: %v (output: %s)", err, out)
+		}
+		if got := d.bodyJSON(t, i)["actor"]; got != tc.want {
+			t.Errorf("inside session %q: actor = %q, want %q", tc.session, got, tc.want)
+		}
+	}
+}
+
 func TestQuestionAnswerTextOnlyIsAllowed(t *testing.T) {
 	d := &questionRouteDaemon{routes: map[string]questionRouteReply{
 		"POST /api/questions/q_1/answer": {code: http.StatusCreated,

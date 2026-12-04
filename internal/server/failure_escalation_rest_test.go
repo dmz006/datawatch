@@ -514,6 +514,51 @@ func TestFailureEscalationRESTOnlyTheOperatorMarksARestartCutOffDone(t *testing.
 	if task := autoTask(t, s, "a1", "t-held"); task.Status != autonomous.TaskCompleted {
 		t.Fatalf("status = %q, want completed", task.Status)
 	}
+
+	// The same section, "by answering the question": the bodies the command line, chat and web send.
+	for _, tc := range []struct {
+		name, body string
+		session    bool
+		want       autonomous.TaskStatus
+	}{
+		{"command line", `"surface":"cli","actor":"alice"`, false, autonomous.TaskCompleted},
+		{"chat", `"surface":"comm:signal","actor":"signal:group-1"`, false, autonomous.TaskCompleted},
+		{"web", `"surface":"pwa"`, false, autonomous.TaskCompleted},
+		{"command line inside a session", `"surface":"cli","actor":"session:host-sess-7"`, false, autonomous.TaskReviewNeeded},
+		{"chat sent for a session", `"surface":"comm:test","actor":"session:host-sess-7"`, false, autonomous.TaskReviewNeeded},
+		{"chat sent for a peer", `"surface":"comm:test","actor":"peer:other"`, false, autonomous.TaskReviewNeeded},
+		{"script naming itself", `"surface":"rest","actor":"nightly-script"`, false, autonomous.TaskReviewNeeded},
+		{"session credential under a login name", `"surface":"cli","actor":"alice"`, true, autonomous.TaskReviewNeeded},
+		{"session credential calling itself the operator", `"surface":"rest","actor":"operator"`, true, autonomous.TaskReviewNeeded},
+	} {
+		p := acceptRESTPRD("a1")
+		p.Story[0].Tasks[0].FailureReason = &autonomous.FailureReason{Source: "restart-cut-off-hold"}
+		qs, mgr, _ := newFailureEscalationRESTServer(t, p)
+		mgr.SetSessionOutputFn(func(string) (string, bool) { return "still going\n", true })
+		qs.sessionTokens = store
+		questions, err := autonomous.NewQuestionStore(filepath.Join(t.TempDir(), "questions.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		qs.questionStore = questions
+		questions.SetChangeHook(qs.autonomousMgr.(*autonomous.API).OnQuestionChange)
+		q, err := questions.Raise(autonomous.Question{Label: "decision", AskedBy: "infra-retry-hold", AskerKind: autonomous.QuestionAskerSystem,
+			Context: autonomous.QuestionContextTask, PRDID: "a1", TaskID: "t-held", Text: "Did it already happen?", Default: "hold",
+			Options: []autonomous.QuestionOption{{ID: "accept", Label: "It already happened: mark it done", Tradeoffs: "no check"},
+				{ID: "retry", Label: "Run it again", Tradeoffs: "can repeat"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/questions/"+q.ID+"/answer", strings.NewReader(`{"chosen_option_id":"accept",`+tc.body+`}`))
+		if tc.session {
+			req = req.WithContext(ctx)
+		}
+		rr := httptest.NewRecorder()
+		qs.handleQuestionAnswer(rr, req, q.ID)
+		if got := autoTask(t, qs, "a1", "t-held").Status; rr.Code != http.StatusCreated || got != tc.want {
+			t.Errorf("answer by %s: %d, task %q, want %q (%s)", tc.name, rr.Code, got, tc.want, rr.Body.String())
+		}
+	}
 }
 
 func TestFailureEscalationRESTResolveAcceptWithoutMarkerRefused(t *testing.T) {

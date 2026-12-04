@@ -316,7 +316,11 @@ datawatch autonomous resolve-review <automaton-id> --task <task-id> --action can
 - **Mark it done** completes the task on your word. datawatch runs none of the
   [Accept checks](failure-escalation.md#what-accept-checks), commits nothing for
   it and does not run it again. Only you can do it: the same `accept` from a
-  session still needs the checks.
+  session still needs the checks. Your answer to the question counts as yours
+  from the web app, from chat and from
+  `datawatch question answer <question-id> --option accept`. Run inside a
+  session, or sent for a session or peer, that answer is theirs and needs the
+  checks.
 - **Run it again** starts a fresh worker whose prompt says what was cut off and
   what was recorded. It can repeat what the earlier worker did.
 - **Cancel** ends the task; tasks that depend on it do not run.

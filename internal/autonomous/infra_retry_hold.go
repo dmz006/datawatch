@@ -312,6 +312,11 @@ func infraHoldResolution(c QuestionChange) (prdID, taskID string, req ReviewReso
 	if actor == "" {
 		actor = reviewDecisionActor
 	}
+	// The command line and chat record the person by login or sender name; a session or peer is named as one.
+	if surface := c.Answer.Surface; c.Answer.ChosenOptionID == reviewActionAccept &&
+		(surface == "cli" || strings.HasPrefix(surface, "comm:")) && !isAgentActor(actor) && !strings.HasPrefix(actor, "peer:") {
+		actor = operatorActor
+	}
 	req = ReviewResolution{Action: c.Answer.ChosenOptionID, Note: "answered operator question " + q.ID}
 	return q.PRDID, q.TaskID, req, actor, true
 }

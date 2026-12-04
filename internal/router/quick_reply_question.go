@@ -195,7 +195,7 @@ func (r *Router) tryQuickReplyQuestion(shortID, fullID, raw, expanded string) bo
 			t, q.ID, questionOptionLabels(q), q.ID))
 		return true
 	}
-	if _, err := r.postQuestionAnswer(q.ID, optID, ""); err != nil {
+	if _, err := r.postQuestionAnswer(q.ID, optID, "", ""); err != nil {
 		r.reply("question answer failed", err.Error())
 		return true
 	}

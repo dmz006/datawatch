@@ -718,6 +718,10 @@ func (s *Server) handleQuestionAnswer(w http.ResponseWriter, r *http.Request, id
 	if actor == "" {
 		actor = s.auditActor(r.Context())
 	}
+	// Accept can take the operator's word, so the daemon decides who is calling.
+	if reqBody.ChosenOptionID == "accept" {
+		actor = s.resetActor(r, actor)
+	}
 
 	a := autonomous.Answer{
 		Actor:           actor,

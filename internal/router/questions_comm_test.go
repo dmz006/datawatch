@@ -449,6 +449,24 @@ func TestQuestionAnswerFailed(t *testing.T) {
 
 // ── bare-reply rule ───────────────────────────────────────────────────────
 
+// howto/restart-with-work-running.md "A worker a restart cut off", "by answering the question": a chat
+// answer sent for a session or peer is recorded as that caller, so it cannot mark a task done.
+func TestQuestionAcceptAnswerNamesTheSessionOrPeerItIsSentFor(t *testing.T) {
+	q := questionQuestion("q_1", "decision", "Did it already happen?",
+		questionOption("accept", "It already happened: mark it done"), questionOption("retry", "Run it again"))
+	for _, msg := range []string{"question answer q_1 accept", "It already happened: mark it done", "1"} {
+		for caller, want := range map[string]string{"": "test:grp1", "session:host-7": "session:host-7", "peer:other": "peer:other"} {
+			f := &questionFixture{open: []map[string]any{q}, byID: map[string]map[string]any{"q_1": q}}
+			port, stop := fakeQuestionDaemon(t, f)
+			questionRouter(t, port).HandleAttributedTestMessage(msg, ConfigureAttribution{Caller: caller})
+			stop()
+			if len(f.answers) != 1 || f.answers[0].Actor != want || f.answers[0].ChosenOptionID != "accept" {
+				t.Errorf("%q sent for %q: answers = %+v, want actor %q", msg, caller, f.answers, want)
+			}
+		}
+	}
+}
+
 func TestQuestionBareReplyOneOpenAnswers(t *testing.T) {
 	q := questionQuestion("q_1", "Rollback", "Roll back, or keep going?",
 		questionOption("opt_a", "Roll back"), questionOption("opt_b", "Keep going"))

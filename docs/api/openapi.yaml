@@ -13374,6 +13374,12 @@ paths:
         answer arrived on: `pwa`, `android`, `ios`, `cli`, `rest`, `mcp` or
         `comm:<channel name>`; empty defaults to `rest`.
 
+        On an `accept` answer a session or peer credential is recorded as
+        itself, whatever `actor` says. On a task a restart cut off, the
+        operator's `accept` on surface `cli` or `comm:<channel name>` marks it
+        done whatever login or sender name `actor` carries; an `actor` naming
+        a session or peer does not.
+
         An answer is immutable: a changed mind is a new answer that supersedes
         the old one via `supersedes` (which must name the current answer of an
         answered question; a supersedes on an open question is a 409 — there
