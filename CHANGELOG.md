@@ -5,12 +5,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Fixed
-- **A smoke run that is stopped no longer ends the test daemons of the run that started it.** `release-smoke.sh` now keeps its daemon in a state folder of its own instead of the one its runner exports. Before, the runner's 180-second timeout on the smoke ended the runner's e2e daemon, and every later daemon-dependent story failed. Regression check: `go test ./tests/ci -run TestSmokeRunEndsOnlyItsOwnDaemon`.
-- The autonomous retry and attempt-cap limits in the API documentation now state the upper bounds the daemon enforces (retry tries 1 to 1000, delays up to 604800 seconds; attempt cap 1 to 1000 attempts, waits up to 10080 minutes), in both the served and the docs OpenAPI copies. A regression test checks the limits. The event-driven supervisor how-to again applies with the event wake on, as before.
-- The scan rules grader has a test that proves a grader fail verdict fails a scan that otherwise passes.
-- A smoke run no longer leaves an empty `/tmp/dw-daemon-state.*` folder when it is rerun after a signal in a background job.
-
 ## v9.188.2 — cross-spawn security fix
 
 ### Security
