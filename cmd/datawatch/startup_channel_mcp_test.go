@@ -29,6 +29,8 @@ type startupDaemon struct {
 	log       string
 	baseURL   string
 	healthURL string
+	webhook   int
+	data      string
 	process   *os.Process
 	exited    chan struct{}
 	stop      func()
@@ -50,6 +52,20 @@ const startupMaxStarts = 5
 // at once.
 func startStartupDaemon(t *testing.T, mcpList string, recorded ...string) *startupDaemon {
 	t.Helper()
+	return startStartupDaemonAs(t, startupVariant{}, mcpList, recorded...)
+}
+
+// startupVariant is a start that differs from the default one: extra start
+// flags, extra config, and the log line that shows a daemon without a web
+// server is up.
+type startupVariant struct {
+	flags       []string
+	webhookPort bool
+	upLine      string
+}
+
+func startStartupDaemonAs(t *testing.T, v startupVariant, mcpList string, recorded ...string) *startupDaemon {
+	t.Helper()
 	bin := filepath.Join(t.TempDir(), "datawatch")
 	build := exec.Command("go", "build", "-o", bin, ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
@@ -57,7 +73,7 @@ func startStartupDaemon(t *testing.T, mcpList string, recorded ...string) *start
 		t.Fatalf("build daemon: %v\n%s", err, out)
 	}
 	for start := 1; ; start++ {
-		d, taken := startStartupDaemonOnce(t, bin, mcpList, recorded)
+		d, taken := startStartupDaemonOnce(t, bin, v, mcpList, recorded)
 		if taken == "" {
 			return d
 		}
@@ -70,7 +86,7 @@ func startStartupDaemon(t *testing.T, mcpList string, recorded ...string) *start
 
 // startStartupDaemonOnce makes one start in a folder of its own. It returns
 // the started daemon, or the chosen address the daemon could not bind.
-func startStartupDaemonOnce(t *testing.T, bin, mcpList string, recorded []string) (*startupDaemon, string) {
+func startStartupDaemonOnce(t *testing.T, bin string, v startupVariant, mcpList string, recorded []string) (*startupDaemon, string) {
 	t.Helper()
 	root := t.TempDir()
 	dirs := map[string]string{}
@@ -86,6 +102,7 @@ func startStartupDaemonOnce(t *testing.T, bin, mcpList string, recorded []string
 		pids:     filepath.Join(root, "claude-list-pids"),
 		released: filepath.Join(root, "release-mcp-list"),
 		log:      filepath.Join(root, "daemon.log"),
+		data:     dirs["data"],
 	}
 	if len(recorded) > 0 {
 		body := `{"names":["` + strings.Join(recorded, `","`) + `"]}`
@@ -137,7 +154,7 @@ server:
   token: ""
 update:
   enabled: false
-`, dirs["data"], startupHostname, httpPort, tlsPort)), 0o600); err != nil {
+`, dirs["data"], startupHostname, httpPort, tlsPort)+d.webhookYAML(v, freePort)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	logFile, err := os.Create(d.log)
@@ -145,7 +162,7 @@ update:
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = logFile.Close() })
-	daemon := exec.Command(bin, "--config", cfg, "start", "--foreground")
+	daemon := exec.Command(bin, append([]string{"--config", cfg, "start", "--foreground"}, v.flags...)...)
 	daemon.Dir = root
 	// INVOCATION_ID makes the daemon take itself for supervised: a restart then
 	// only exits. Without it a restart starts a detached daemon, which would
@@ -197,13 +214,17 @@ update:
 	// decides: a bind of a chosen port that failed is a retry, anything else
 	// that stops the start fails the test now.
 	deadline := time.Now().Add(60 * time.Second)
-	for !d.healthy() {
-		if taken := takenPort(d.logText(), httpPort, tlsPort); taken != "" {
+	up := d.healthy
+	if v.upLine != "" {
+		up = func() bool { return strings.Contains(d.logText(), v.upLine) }
+	}
+	for !up() {
+		if taken := takenPort(d.logText(), httpPort, tlsPort, d.webhook); taken != "" {
 			return d, taken
 		}
 		select {
 		case <-exited:
-			t.Fatalf("the daemon exited before a health answer\ndaemon log tail:\n%s", d.logTail())
+			t.Fatalf("the daemon exited before it was up\ndaemon log tail:\n%s", d.logTail())
 		default:
 		}
 		if time.Now().After(deadline) {
@@ -212,6 +233,28 @@ update:
 		time.Sleep(20 * time.Millisecond)
 	}
 	return d, ""
+}
+
+func (d *startupDaemon) webhookYAML(v startupVariant, freePort func() int) string {
+	if !v.webhookPort {
+		return ""
+	}
+	d.webhook = freePort()
+	return fmt.Sprintf("webhook:\n  enabled: true\n  addr: 127.0.0.1:%d\n", d.webhook)
+}
+
+// chat sends one command through the generic webhook chat backend.
+func (d *startupDaemon) chat(text string) error {
+	resp, err := d.client().Post(fmt.Sprintf("http://127.0.0.1:%d/task", d.webhook), "application/json",
+		strings.NewReader(fmt.Sprintf(`{"task":%q}`, text)))
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("webhook: %s", resp.Status)
+	}
+	return nil
 }
 
 // takenPort names the first chosen port that the daemon log reports as
@@ -383,4 +426,30 @@ func TestDaemonRestart_EndsTheUnansweredCleanupCall(t *testing.T) {
 		t.Fatalf("restart request: %s", resp.Status)
 	}
 	d.waitFor("the end of the first daemon's `claude mcp list`", func() bool { return syscall.Kill(pid, 0) != nil })
+}
+
+// docs/commands.md "datawatch start" flag table: --no-server disables the web
+// server only; the daemon and its chat backends keep running.
+func TestDaemonStart_NoServerKeepsTheChatBackendRunning(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a real daemon")
+	}
+	d := startStartupDaemonAs(t, startupVariant{
+		flags:       []string{"--no-server"},
+		webhookPort: true,
+		upLine:      "[" + startupHostname + "] datawatch v" + Version + " started.",
+	}, "")
+	d.waitFor("the webhook listener", func() bool { return d.chat("help") == nil })
+	for _, text := range []string{"reload", "schedule spawn task=after-reload cron=0 0 1 1 *"} {
+		if err := d.chat(text); err != nil {
+			t.Fatalf("chat %q: %v\ndaemon log tail:\n%s", text, err, d.logTail())
+		}
+	}
+	d.waitFor("the chat command sent after reload to be saved", func() bool {
+		if strings.Contains(d.logText(), "panic") {
+			t.Fatalf("the daemon panicked\ndaemon log tail:\n%s", d.logTail())
+		}
+		saved, _ := os.ReadFile(filepath.Join(d.data, "schedule.json"))
+		return strings.Contains(string(saved), "after-reload")
+	})
 }

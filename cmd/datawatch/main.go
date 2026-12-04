@@ -3355,6 +3355,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// MCP surfaces hit, so chat parity stays in sync without extra
 		// HTTP plumbing.
 		r.SetReloadFn(func(sub string) (string, error) {
+			if httpServer == nil {
+				return "", fmt.Errorf("reload runs through the web server, which is disabled; restart datawatch instead")
+			}
 			res := httpServer.ReloadSubsystem(sub)
 			if res.Error != "" {
 				return "", fmt.Errorf("%s", res.Error)
@@ -10449,10 +10452,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	// Wire the MCP SSE listener state into /api/health (mcp_sse) so
 	// operators read the bind state from the health endpoint rather
 	// than the server logs.
-	if cfg.MCP.SSEEnabled {
-		httpServer.SetMCPSSEStateFn(func() string { return mcpSrv.SSEListenerState() })
-	} else {
-		httpServer.SetMCPSSEStateFn(func() string { return "disabled" })
+	if httpServer != nil {
+		if cfg.MCP.SSEEnabled {
+			httpServer.SetMCPSSEStateFn(func() string { return mcpSrv.SSEListenerState() })
+		} else {
+			httpServer.SetMCPSSEStateFn(func() string { return "disabled" })
+		}
 	}
 
 	// Remote channel alert bundler: collects events per-session for 5s

@@ -1077,6 +1077,7 @@ Start the datawatch daemon. By default, daemonizes (background process + PID fil
 | `--verbose` / `-v` | false | Enable debug logging |
 
 **Notes:**
+- With `--no-server` (or `server.enabled: false`) the daemon needs a messaging backend or the MCP SSE server to run. The chat `reload` command is refused then; restart to reload the config.
 - In daemon mode, logs go to `~/.datawatch/daemon.log` and the PID is written to `~/.datawatch/daemon.pid`.
 - With an encrypted config (`--secure`), use `--foreground` — daemon mode cannot prompt for a password.
 
