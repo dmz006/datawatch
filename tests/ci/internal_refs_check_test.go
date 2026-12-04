@@ -159,6 +159,14 @@ func TestInternalRefsCheckFailsOnLeak(t *testing.T) {
 			wantNamed: "internal/server/web/openapi.yaml",
 		},
 		{
+			name: "docs OpenAPI summary",
+			leak: func(x *internalRefsTree) {
+				x.writeFile("docs/api/openapi.yaml",
+					"openapi: 3.0.0\npaths:\n  /sessions:\n    get:\n      summary: Lists "+id+" sessions\n")
+			},
+			wantNamed: "docs/api/openapi.yaml",
+		},
+		{
 			name: "API note",
 			leak: func(x *internalRefsTree) {
 				x.writeFile("internal/server/api.go",
