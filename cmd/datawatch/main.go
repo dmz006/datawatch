@@ -7381,6 +7381,10 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			scratchOwnerReleaseHook = amgr.RecordOwnerTempRelease
 			// Planning/verification pairing check at startup. Each warning is
 			// written to the daemon log once; the status endpoint keeps them.
+			amgr.SetEntryKind(func(name string) string {
+				kind, _, _ := resolveAskCompatibleKind(autonomousInferenceReg, name, func(string) bool { return true })
+				return kind
+			})
 			amgr.ReportPairingWarnings()
 			amgr.SetGuardrail(autonomousGuardrail)
 			// Per-commit judge verdict cache (judge_verdict_cache.go): replay a

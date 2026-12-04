@@ -143,7 +143,7 @@ func TestJudgeKeepsPinnedModel_PRDShape(t *testing.T) {
 	// decompose session: the global planning tier must resolve the exact
 	// pinned model (the PRD has no decomposition_model override), and
 	// the pi-family launch gate must accept it rather than fail loudly.
-	got := resolvePlannedModel("pi", "", prd.Backend, prd.Model, "pi", regressionPinnedModel, regressionPinnedModel)
+	got := resolvePlannedModel(nil, "pi", "", prd.Backend, prd.Model, "pi", regressionPinnedModel, regressionPinnedModel)
 	if got != regressionPinnedModel {
 		t.Fatalf("decompose session model = %q, want exactly %q", got, regressionPinnedModel)
 	}
@@ -317,7 +317,7 @@ func TestGuardrailJudgeModel_FailLoudlyWhenNoTier(t *testing.T) {
 		assertJudgePathFailsLoudly(t, blocked, nil, rec, prd.Verdicts)
 	})
 	t.Run("decompose-session", func(t *testing.T) {
-		got := resolvePlannedModel("pi", "", "pi", "", "pi", "", "")
+		got := resolvePlannedModel(nil, "pi", "", "pi", "", "pi", "", "")
 		if got != "" {
 			t.Fatalf("decompose resolved model %q with no tiers set, want empty (+ fail loudly)", got)
 		}
@@ -500,7 +500,7 @@ func TestResolvePlannedModel_Tiers(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := resolvePlannedModel(tc.backend, tc.prdDecomp, tc.prdBack, tc.prdModel, tc.gBack, tc.gPlan, tc.gVerify)
+			got := resolvePlannedModel(nil, tc.backend, tc.prdDecomp, tc.prdBack, tc.prdModel, tc.gBack, tc.gPlan, tc.gVerify)
 			if got != tc.want {
 				t.Fatalf("model = %q, want exactly %q", got, tc.want)
 			}

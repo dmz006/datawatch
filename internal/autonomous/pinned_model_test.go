@@ -1,6 +1,7 @@
 package autonomous
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -123,6 +124,49 @@ func TestResolvePinnedModel(t *testing.T) {
 						t.Errorf("error should name tier key %q, got: %v", tier.Key, err)
 					}
 				}
+			}
+		})
+	}
+}
+
+// docs/llm-backends.md "Decompose (planning) sessions": planning_model applies
+// when it belongs to the planning backend; a pi-family planner with no model stops early.
+func TestDecompose_OwnNamedPiPromptEntryPairsAsPiPrompt(t *testing.T) {
+	for _, tc := range []struct{ name, planningModel string }{
+		{"planning_model reaches the planner", "ollama/qwen3.8:27b"},
+		{"no model stops before a session is started", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.PlanningBackend, cfg.PlanningModel = "my-pi", tc.planningModel
+			var asked []DecomposeRequest
+			m, err := NewManager(t.TempDir(), cfg, func(req DecomposeRequest) (string, error) {
+				asked = append(asked, req)
+				return `{"title":"P","stories":[{"title":"S","tasks":[{"title":"T","spec":"do it"}]}]}`, nil
+			})
+			if err != nil {
+				t.Fatalf("NewManager: %v", err)
+			}
+			m.SetEntryKind(func(name string) string { return map[string]string{"my-pi": "pi-prompt"}[name] })
+			if w := m.PairingWarnings(); len(w) != 0 {
+				t.Fatalf("warnings before any PRD: %v", w)
+			}
+			prd, err := m.CreatePRD("build something", t.TempDir(), "", "", EffortNormal)
+			if err != nil {
+				t.Fatalf("CreatePRD: %v", err)
+			}
+			if w := m.PairingWarnings(); len(w) != 0 {
+				t.Errorf("pairing warnings: %v", w)
+			}
+			_, err = m.Decompose(prd.ID)
+			if tc.planningModel == "" {
+				if !errors.Is(err, ErrNoPinnedModel) || len(asked) != 0 {
+					t.Fatalf("err = %v with %d planner requests, want ErrNoPinnedModel and none", err, len(asked))
+				}
+				return
+			}
+			if err != nil || len(asked) != 1 || asked[0].Model != tc.planningModel {
+				t.Fatalf("err = %v, planner requests = %+v, want one with model %q", err, asked, tc.planningModel)
 			}
 		})
 	}

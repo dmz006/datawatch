@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- Planning on an LLM entry of kind `pi` or `pi-prompt` with a name of your own now gets `autonomous.planning_model`. Before, the model read as belonging to another backend, was dropped, and the planner failed with "empty model at launch". With no model set, such an entry now stops early and names the settings to fill in.
 - `datawatch session stop-all` with `--server` or `--url` stops the sessions of that datawatch. Before, it read this host's saved sessions, could close their terminals and printed `Killed` for sessions the target never had.
 - `datawatch start --no-server` (and `server.enabled: false`) no longer crashes during startup, and a chat `reload` on such a daemon answers with an error instead of reaching the missing web server.
 

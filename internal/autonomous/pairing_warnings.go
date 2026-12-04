@@ -29,7 +29,7 @@ import (
 //
 // Pure: it reads only its arguments. The result is never nil and is sorted by
 // decompose backend, so repeated calls give the same output.
-func PairingWarnings(cfg Config, decomposeRefs map[string][]string) []string {
+func PairingWarnings(kindOf EntryKindFn, cfg Config, decomposeRefs map[string][]string) []string {
 	out := []string{}
 	if cfg.PlanningModel != "" {
 		backends := make([]string, 0, len(decomposeRefs))
@@ -40,7 +40,7 @@ func PairingWarnings(cfg Config, decomposeRefs map[string][]string) []string {
 		}
 		sort.Strings(backends)
 		for _, b := range backends {
-			planned := resolvePlannedModel(b, "", "", "", cfg.PlanningBackend, cfg.PlanningModel, cfg.VerificationModel)
+			planned := resolvePlannedModel(kindOf, b, "", "", "", cfg.PlanningBackend, cfg.PlanningModel, cfg.VerificationModel)
 			if planned == cfg.PlanningModel {
 				continue // the operator's planning model reaches this session
 			}
@@ -150,7 +150,7 @@ func (m *Manager) pairingDecomposeRefs(cfg Config) map[string][]string {
 func (m *Manager) PairingWarnings() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return PairingWarnings(m.cfg, m.pairingDecomposeRefs(m.cfg))
+	return PairingWarnings(m.entryKind, m.cfg, m.pairingDecomposeRefs(m.cfg))
 }
 
 // ReportPairingWarnings returns the current pairing warnings and writes each

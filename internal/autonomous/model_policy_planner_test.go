@@ -133,7 +133,7 @@ func TestClaudeExplicitModelPlanner(t *testing.T) {
 		if backend == "" {
 			return "", ""
 		}
-		return backend, resolvePlannedModel(backend, prdDecomp, prdBackend, prdModel, planBackend, globalModel, cfg.VerificationModel)
+		return backend, resolvePlannedModel(nil, backend, prdDecomp, prdBackend, prdModel, planBackend, globalModel, cfg.VerificationModel)
 	}
 
 	t.Run("first claude-code row, empty model: daemon default sonnet (not the escalation row's model)", func(t *testing.T) {

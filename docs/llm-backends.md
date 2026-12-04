@@ -290,7 +290,8 @@ Decompose sessions follow the same no-built-in-default rule. Their model
 resolves as the PRD's `decomposition_model`, then `autonomous.planning_model`
 (when it belongs to the resolved planning backend), then the PRD's own
 model, then `autonomous.verification_model` — with each tier checked against
-the resolved backend. When no tier resolves and the backend is pi-family,
+the resolved backend (an LLM entry of kind `pi` or `pi-prompt` is checked as
+that kind, whatever the entry is named). When no tier resolves and the backend is pi-family,
 the decompose attempt fails immediately (without consuming infrastructure
 retry budget) with a message naming the same set of keys. A decompose
 session is therefore never launched on the backend's built-in default.
