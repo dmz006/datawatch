@@ -174,7 +174,8 @@ full id is stored), contain the Automaton's branch and, when there is a remote,
 be on the remote's default branch. See
 [What gets recorded after a push](landing-record.md#what-gets-recorded-after-a-push).
 The 200 body is the record as stored. The Automation form is the same body
-on `POST /api/automations/<id>/shipped`. A repeat with the same commit
+on `POST /api/automations/<id>/shipped`; its `merge_step` record is checked for
+the commit and the remote when a member's branch is in the merge repository. A repeat with the same commit
 returns 200 and changes nothing.
 
 ### MCP

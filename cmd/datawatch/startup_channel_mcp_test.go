@@ -55,9 +55,8 @@ func startStartupDaemon(t *testing.T, mcpList string, recorded ...string) *start
 	return startStartupDaemonAs(t, startupVariant{}, mcpList, recorded...)
 }
 
-// startupVariant is a start that differs from the default one: extra start
-// flags, extra config, and the log line that shows a daemon without a web
-// server is up.
+// upLine replaces the web server's listening line as the sign of a started
+// daemon, for a start that has no web server.
 type startupVariant struct {
 	flags       []string
 	webhookPort bool

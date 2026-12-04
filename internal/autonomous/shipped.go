@@ -3,6 +3,7 @@ package autonomous
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -152,7 +153,7 @@ func (m *Manager) RecordPRDShipped(id, release string, mergedAt time.Time, commi
 // confirmShippedCommit holds a merge step record to git: when the
 // Automaton's branch is in the merge repository, the commit must hold that
 // branch, and when the repository has a remote it must also be on the
-// remote's default branch. An Automation has no branch of its own. It returns the commit to store (the full id once
+// remote's default branch. It returns the commit to store (the full id once
 // checked) and whether the remote confirmed it. A backfill record, and work
 // of another repository, cannot be checked here and is recorded as given.
 // Text that is not a commit id is refused before git runs.
@@ -161,10 +162,12 @@ func (m *Manager) confirmShippedCommit(p *PRD, commit, source string) (string, b
 	m.readLocked(func() {
 		branch, recorded, recordedSource = strings.TrimSpace(p.Git.Branch), p.MergeCommit, p.ShippedSource
 	})
-	return m.confirmMergeStepCommit(commit, source, recorded, recordedSource, branch, true)
+	return m.confirmMergeStepCommit(commit, source, recorded, recordedSource, []string{branch}, true)
 }
 
-func (m *Manager) confirmMergeStepCommit(commit, source, recorded, recordedSource, branch string, ownsBranch bool) (string, bool, error) {
+// mustContain is false for an Automation: it has no branch of its own, and its members'
+// branches only show that its work is in the merge repository.
+func (m *Manager) confirmMergeStepCommit(commit, source, recorded, recordedSource string, branches []string, mustContain bool) (string, bool, error) {
 	if source != ShippedSourceMergeStep {
 		return commit, false, nil
 	}
@@ -175,7 +178,8 @@ func (m *Manager) confirmMergeStepCommit(commit, source, recorded, recordedSourc
 		return recorded, false, nil
 	}
 	repo := strings.TrimSpace(m.MergeBaseRepo())
-	if repo == "" || (ownsBranch && branch == "") {
+	branches = slices.DeleteFunc(branches, func(b string) bool { return b == "" })
+	if repo == "" || len(branches) == 0 {
 		return commit, false, nil
 	}
 	refuse := func(err error) (string, bool, error) {
@@ -188,12 +192,13 @@ func (m *Manager) confirmMergeStepCommit(commit, source, recorded, recordedSourc
 	ctx, cancel := context.WithTimeout(context.Background(), mergeSelectGitTimeout)
 	defer cancel()
 	git := m.archivedUnmergedGitRunner()
-	var tip string
-	if ownsBranch {
-		var ok bool
-		if tip, ok = branchCommit(ctx, git, repo, branch); !ok {
-			return commit, false, nil
-		}
+	var branch, tip string
+	if !slices.ContainsFunc(branches, func(b string) (ok bool) {
+		branch = b
+		tip, ok = branchCommit(ctx, git, repo, b)
+		return ok
+	}) {
+		return commit, false, nil
 	}
 	remoteName := mergeRemote(ctx, git, repo)
 	full, err := fetchedCommit(ctx, git, repo, remoteName, id)
@@ -206,7 +211,7 @@ func (m *Manager) confirmMergeStepCommit(commit, source, recorded, recordedSourc
 			return refuse(err)
 		}
 	}
-	if ownsBranch && !isAncestor(ctx, git, repo, tip, full) {
+	if mustContain && !isAncestor(ctx, git, repo, tip, full) {
 		return refuse(fmt.Errorf("commit %s does not contain its branch %s: give the commit that holds the work (work ported by hand is recorded with source %s)",
 			full, branch, ShippedSourceBackfill))
 	}
@@ -246,7 +251,13 @@ func (m *Manager) RecordAutomationShipped(id, release string, mergedAt time.Time
 	if a.MergeCommit == c {
 		return a, nil // idempotent: already recorded with this commit
 	}
-	c, _, err = m.confirmMergeStepCommit(c, source, a.MergeCommit, a.ShippedSource, "", false)
+	var branches []string
+	for _, mem := range a.Members {
+		if p, found := m.store.GetPRD(mem.PRDID); found {
+			m.readLocked(func() { branches = append(branches, strings.TrimSpace(p.Git.Branch)) })
+		}
+	}
+	c, _, err = m.confirmMergeStepCommit(c, source, a.MergeCommit, a.ShippedSource, branches, false)
 	if err != nil {
 		return nil, err
 	}

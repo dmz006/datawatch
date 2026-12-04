@@ -273,4 +273,9 @@ func TestShippedMergeStepOnAnAutomationIsCheckedLikeAnAutomatons(t *testing.T) {
 			t.Fatalf("pushed %q: record %+v err %v, want the full id %s", v, got, err, unpushed)
 		}
 	}
+	gitRun(t, r.repo, "branch", "-D", p.Git.Branch)
+	other := strings.Repeat("b", 40)
+	if got, err := r.m.RecordAutomationShipped(a.ID, "v1.0.2", time.Now(), other, ShippedSourceMergeStep); err != nil || got.MergeCommit != other {
+		t.Fatalf("no member branch in the merge repository: record %+v err %v, want it stored as given", got, err)
+	}
 }
