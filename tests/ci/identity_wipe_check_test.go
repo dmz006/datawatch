@@ -169,10 +169,7 @@ func TestIdentityWipeCheckFailsOnEmptyWrite(t *testing.T) {
 	}
 }
 
-// newPlaceholderAuthorRepo is a scratch repository made with git init under
-// t.TempDir(). It installs hooks/pre-commit-leak-check as .git/hooks/pre-commit
-// the way the howto does, with the leak checker and its configuration copied
-// beside it, so a real git commit runs the real hook.
+// The hook runs scripts/check-no-local-leaks.sh, so the checker and its config are copied beside it.
 func newPlaceholderAuthorRepo(t *testing.T) string {
 	t.Helper()
 
@@ -206,9 +203,7 @@ func newPlaceholderAuthorRepo(t *testing.T) string {
 	return root
 }
 
-// runScratchGit runs git in a scratch repository and fails the test on error.
-// Only GIT_* variables from the outer environment are dropped, so no outer
-// repository leaks in.
+// GIT_* variables from the outer environment are dropped so no outer repository leaks in.
 func runScratchGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	out, err := scratchGitCmd(dir, args...).CombinedOutput()
@@ -231,8 +226,6 @@ func scratchGitCmd(dir string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// commitAsIdentity makes an empty commit with the given author and committer
-// addresses, so the pre-commit hook sees exactly those identities.
 func commitAsIdentity(root, author, committer string) (string, error) {
 	cmd := scratchGitCmd(root, "commit", "-q", "--allow-empty", "-m", "scratch")
 	cmd.Env = append(cmd.Env,
@@ -243,10 +236,7 @@ func commitAsIdentity(root, author, committer string) (string, error) {
 	return string(out), err
 }
 
-// TestPreCommitRefusesPlaceholderCommitIdentity: operator 2026-12-04, no
-// placeholder author enters history. example.com, example.org, example.net and
-// .invalid identities (subdomains included) are refused before any commit is
-// made, and the refusal names the fix.
+// operator 2026-12-04: no placeholder author enters history; the refusal names the fix.
 func TestPreCommitRefusesPlaceholderCommitIdentity(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -266,7 +256,7 @@ func TestPreCommitRefusesPlaceholderCommitIdentity(t *testing.T) {
 			if err == nil {
 				t.Fatalf("commit was accepted, want refused:\n%s", out)
 			}
-			if !strings.Contains(out, "placeholder") || !strings.Contains(out, "git config user.email") {
+			if !strings.Contains(out, "placeholder") || !strings.Contains(out, "git config user.email") || !strings.Contains(out, "git commit --amend --reset-author") {
 				t.Fatalf("refusal does not name the fix, got:\n%s", out)
 			}
 			if n := strings.TrimSpace(runScratchGit(t, root, "rev-list", "--all", "--count")); n != "0" {
@@ -276,9 +266,7 @@ func TestPreCommitRefusesPlaceholderCommitIdentity(t *testing.T) {
 	}
 }
 
-// TestPreCommitAcceptsRealCommitIdentity: operator 2026-12-04 refuses only the
-// placeholder domains; a .test identity, the one the repository's test
-// fixtures use, still commits through the same hook.
+// operator 2026-12-04: only placeholder domains are refused; a .test identity still commits.
 func TestPreCommitAcceptsRealCommitIdentity(t *testing.T) {
 	root := newPlaceholderAuthorRepo(t)
 

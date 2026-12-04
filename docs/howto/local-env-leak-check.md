@@ -262,7 +262,8 @@ scripts/release-smoke.sh (before a release) ─► scripts/check-no-local-leaks.
   (`git config user.email`, or `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL`);
   a test repository uses a `.test` address. The check runs before the
   whole-tree leak check, and it does not change which addresses file contents
-  may carry.
+  may carry. To amend a commit already made with a placeholder address, fix
+  the config first, then run `git commit --amend --reset-author`.
 
 - **`make lint`**: `check-leaks` is one of its steps (it runs the whole-tree
   check and the generated reports folder scan together), so a failing lint

@@ -26,6 +26,7 @@ for ident_var in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
     example.com | example.org | example.net | *.example.com | *.example.org | *.example.net | *.invalid)
       printf 'commit refused: author or committer email %s is a placeholder address (example.com, example.org, example.net or .invalid).\n' "$email" >&2
       printf 'fix: commit with your own address (git config user.email you@your-domain, or GIT_AUTHOR_EMAIL and GIT_COMMITTER_EMAIL); a test repository uses a .test address.\n' >&2
+      printf 'to amend a commit already made with the placeholder: after fixing the config run git commit --amend --reset-author.\n' >&2
       exit 1 ;;
   esac
 done
