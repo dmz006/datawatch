@@ -38,7 +38,7 @@ for f in internal/server/web/locales/*.json; do
 done
 
 # 2. OpenAPI summaries (Swagger UI is operator-facing).
-for f in internal/server/web/openapi.yaml internal/server/web/docs/api/openapi.yaml; do
+for f in internal/server/web/openapi.yaml docs/api/openapi.yaml; do
     [[ -f "$f" ]] || continue
     if grep -qE '^\s*summary:.*\b(BL[0-9]+|F[0-9]+\b|B[0-9]+\b|S[0-9]+\b)' "$f"; then
         while IFS= read -r line; do
