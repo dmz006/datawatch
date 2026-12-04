@@ -237,9 +237,9 @@ For example, a task edit that names a missing file blocks Approve until you
 edit it again:
 
 ```sh
-datawatch autonomous prd-edit-task <id> <task-id> "Read internal/nothere/parser.go"
+datawatch autonomous prd-edit-task <id> --task <task-id> --spec "Read internal/nothere/parser.go"
 datawatch autonomous prd-coverage <id>     # the missing-file finding is listed
-datawatch autonomous prd-edit-task <id> <task-id> "Read the README"
+datawatch autonomous prd-edit-task <id> --task <task-id> --spec "Read the README"
 datawatch autonomous prd-approve <id>
 ```
 

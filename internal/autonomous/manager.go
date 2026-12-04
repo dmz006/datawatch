@@ -1497,7 +1497,6 @@ var builtinTypes = []AutomatonType{
 
 // Manager is the public façade for the autonomous package.
 type Manager struct {
-	// planRecheckMu serialises plan-coverage recomputes after plan changes.
 	planRecheckMu sync.Mutex
 
 	// archivedTaskCursor is the archived Automaton the last periodic pass

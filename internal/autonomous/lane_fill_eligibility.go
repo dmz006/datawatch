@@ -45,7 +45,7 @@ const (
 	// LaneFillReasonPlanCoverageBlocked: a needs_review candidate whose
 	// stored plan coverage record fails in block mode without a covering
 	// acknowledgment — the plan coverage gate refuses approval; lane fill
-	// never acknowledges on the operator's behalf, the remedy is a plan change, an
+	// never acknowledges on the operator's behalf, the remedy is a plan change, an explicit
 	// AcknowledgePlanCoverage with a non-empty note, or a re-decompose with a
 	// covering plan.
 	LaneFillReasonPlanCoverageBlocked = "plan_coverage_blocked"
