@@ -13,6 +13,18 @@ await runStory(async (page) => {
   await assertCount(page, '#nav [data-view], nav [data-view]', 4, 5000); // at least 4 nav buttons (Automation is a sub-tab of Automata, not a nav button)
   await screenshot(page, '02-sessions-view');
 
+  // Search box typed while the list redraws keeps every letter (task 10c70001, 26dd0001).
+  await page.locator('#sessionFilterInput').focus();
+  await page.keyboard.type('foo', { delay: 30 });
+  await page.waitForTimeout(250);
+  await page.keyboard.type('b', { delay: 30 });
+  await page.evaluate(() => renderSessionsView());
+  await page.keyboard.type('ar', { delay: 30 });
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  const typed = await page.locator('#sessionFilterInput').inputValue();
+  if (typed !== 'foobar') throw new Error(`search box lost letters while the list redrew: "${typed}"`);
+  await page.evaluate(() => sessionsSearchClear());
+
   // Alerts view
   await navigateTo(page, 'alerts');
   await assertVisible(page, '[data-view="alerts"].active, #view', 'alerts view');

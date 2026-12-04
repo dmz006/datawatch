@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Typing in the Sessions search box no longer scrambles the text when the list redraws.** Letters typed after a redraw are kept, and `& < "` stay as typed instead of turning into `&amp;` and similar.
+
 ## v9.188.3 — smoke cleanup, API limits and commit author check
 
 ### Fixed

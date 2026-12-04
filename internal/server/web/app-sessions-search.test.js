@@ -114,3 +114,55 @@ test('typing debounces to one timer and clear cancels it', () => {
   assert.equal(vm.runInContext('state.sessionFilter', sb), '');
   assert.equal(vm.runInContext('state._sessionsSearchTimer', sb), null);
 });
+
+// Real focused search box: its own live node, focus held while typing, and a
+// list redraw (session push or the debounce timer) landing between keystrokes.
+function focusedSearchBox() {
+  const input = { id: 'sessionFilterInput', value: '', innerHTML: '', scrollTop: 0, children: [], listeners: {} };
+  input.focus = () => {};
+  input.contains = (n) => n === input;
+  input.addEventListener = (type, fn) => { (input.listeners[type] = input.listeners[type] || []).push(fn); };
+  input.fire = (type, e) => { for (const fn of (input.listeners[type] || [])) fn(e || {}); };
+  return input;
+}
+
+// Each step is text typed one key at a time, or 'R' for a list redraw.
+// Returns the box value after the operator leaves the box (blur).
+function typeWhileListRedraws(steps) {
+  const { el } = viewElement();
+  const input = focusedSearchBox();
+  const sb = loadApp({ byId: { view: el, sessionFilterInput: input } });
+  vm.runInContext(`state.activeView = 'sessions'; state.showHistory = true; state.sessionStateChip = 'all';
+    state.sessionWatchFilter = false; state.sessionsViewMode = 'list'; state._filtersCollapsed = true;
+    state.sessions = [
+      { id: 'a1', full_id: 'local/a1', name: 'alpha & <b>', state: 'running', backend_family: 'claude-code' },
+      { id: 'b1', full_id: 'local/b1', name: 'beta one', state: 'running', backend_family: 'claude-code' }];
+    state.sessionFilter = '';`, sb);
+  sb.setTimeout = () => 1;
+  sb.clearTimeout = () => {};
+  sb.document.activeElement = input;
+  input.focus();
+  sb.renderSessionsView();
+  let typed = '';
+  for (const step of steps) {
+    if (step === 'R') { sb.renderSessionsView(); continue; }
+    for (const ch of step) {
+      typed += ch;
+      input.value = typed;
+      sb.sessionsSearchInput({ value: typed, selectionStart: typed.length, selectionEnd: typed.length });
+    }
+  }
+  input.fire('focusout', { relatedTarget: null });
+  return input.value;
+}
+
+// Design 10c70001 (search box) and 26dd0001 (a focused control is not re-rendered):
+// letters typed after a redraw while the box has focus must survive the blur.
+test('search box keeps every letter typed after a list redraw, on blur', () => {
+  assert.equal(typeWhileListRedraws(['foo', 'R', 'b', 'R', 'ar']), 'foobar');
+});
+
+// The value is typed text, not HTML: & < " must reach the box as typed.
+test('search box keeps & < " as typed after a list redraw, on blur', () => {
+  assert.equal(typeWhileListRedraws(['a&b<"', 'R']), 'a&b<"');
+});
