@@ -86,7 +86,9 @@ if plan_out:
         time.sleep(3600)
     plan = {"title": "stand-in plan", "stories": [{"title": "S1", "description": "ZQACTL one story", "files": ["declared.txt"],
             "tasks": [{"title": "Add the declared file ZQACTL", "spec": "ZQACTL STRAYWORK add declared.txt. Write the script to verify.sh and chmod +x verify.sh", "files": ["declared.txt"],
-                       "files_generated": ["verify.sh"], "verification_script": "verify.sh"}]}]}
+                       "files_generated": ["verify.sh"], "verification_script": "verify.sh"},
+                      {"title": "Add the second file ZQACTL", "spec": "ZQACTL SECONDWORK add second.txt. Write the script to verify2.sh and chmod +x verify2.sh", "files": ["second.txt"],
+                       "files_generated": ["verify2.sh"], "verification_script": "verify2.sh"}]}]}
     with open(plan_out.group(1), "w") as f:
         json.dump(plan, f)
 elif judge_out:
@@ -95,11 +97,14 @@ elif judge_out:
         json.dump({"ok": True, "outcome": "pass", "severity": "info", "summary": "stand-in pass", "issues": []}, f)
 else:
     log("worker start " + os.getcwd())
-    if "STRAYWORK" in flat:
-        for name, body in (("declared.txt", "declared\n"), ("stray.txt", "one\ntwo\n"), ("verify.sh", "#!/bin/sh\ntest -f declared.txt\n")):
+    second = "SECONDWORK" in flat
+    if second or "STRAYWORK" in flat:
+        files = [("second.txt", "second\n"), ("verify2.sh", "#!/bin/sh\ntest -f second.txt\n")] if second else [
+            ("declared.txt", "declared\n"), ("stray.txt", "one\ntwo\n"), ("verify.sh", "#!/bin/sh\ntest -f declared.txt\n")]
+        for name, body in files:
             with open(name, "w") as f:
                 f.write(body)
-        os.chmod("verify.sh", 0o755)
+        os.chmod("verify2.sh" if second else "verify.sh", 0o755)
         subprocess.run(["git", "add", "-A"], check=False)
         subprocess.run(["git", "commit", "-qm", "stand-in work"], check=False)
     draw([sent[0], "● DATAWATCH_COMPLETE: stand-in done", rule, "❯ ", rule, foot])
@@ -246,6 +251,18 @@ if api "$URL/api/alerts" | jq -e --arg p "$ID" '[(if type=="array" then . else .
   pass "an alert names the stray edit"
 else
   fail "no 'Undeclared edit detected' alert"
+fi
+# Record 30060001 item 9: only the worker's own changes are flagged, also past datawatch's second snapshot.
+second_task() { prd "$ID" | jq -c '[.stories[]?.tasks[]?] | map(select(.title | contains("second file")))[0]'; }
+second_ended() { second_task | jq -e '.status | . == "completed" or . == "failed" or . == "blocked"' >/dev/null 2>&1; }
+if ! await 240 second_ended; then
+  echo "FAIL: the second branch task did not end: $(second_task | head -c 600)"
+  exit 1
+fi
+if second_task | jq -e '.status == "completed" and ((.undeclared_edits // []) | length) == 0' >/dev/null; then
+  pass "the next task is not blamed for datawatch's own snapshot and files"
+else
+  fail "second task: $(second_task | jq -c '{status,error,undeclared_edits}') snapshot=$(git -C "$BASE_DIR/repos/web" log --all --format=%s --name-only --grep='snapshot before task Add the second' | tr '\n' ' ')"
 fi
 api -X DELETE "$URL/api/autonomous/prds/$ID" >/dev/null
 kill "$PLAN_PID" 2>/dev/null

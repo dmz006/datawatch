@@ -14,7 +14,7 @@ Do not mark **Validated=Yes** based solely on unit tests.
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Cancel ends the planner session | `TestDecompose_CancelEndsRunningPlanner` | `go test ./internal/autonomous -run CancelEndsRunningPlanner` | Planner ended, slot released, one planner start after engine passes; also a cancel while the session starts | Go unit | **Yes** (`internal/autonomous/decompose_admission_test.go`) | Pass | **Yes** (smoke section 97) | Real daemon, tmux and git; a script stands in for Claude Code. |
-| Undeclared edits in worktree mode | `TestCheckUndeclaredEdits_WorktreeMode*`, `TestCheckUndeclaredEdits_FilesGeneratedExempt` | `go test ./internal/autonomous -run CheckUndeclaredEdits` | Warn and block on a committed stray file; silent for declared, generated, base-branch and datawatch-written changes; read-only task not checked | Go unit, real git | **Yes** (`internal/autonomous/undeclared_edit_classifier_test.go`) | Pass | **Yes** for warn (smoke section 97) | Block mode and base-branch merges are unit-tested only. |
+| Undeclared edits in worktree mode | `TestCheckUndeclaredEdits_WorktreeMode*`, `TestCheckUndeclaredEdits_FilesGeneratedExempt` | `go test ./internal/autonomous -run CheckUndeclaredEdits` | Warn and block on a committed stray file; silent for declared, generated, base-branch and datawatch-written changes, and for the tree lock in datawatch's snapshot before a second task; read-only task not checked | Go unit, real git | **Yes** (`internal/autonomous/undeclared_edit_classifier_test.go`) | Pass | **Yes** for warn (smoke section 97) | Block mode and base-branch merges are unit-tested only. |
 
 ---
 

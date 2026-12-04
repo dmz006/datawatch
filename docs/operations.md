@@ -5754,9 +5754,10 @@ Every autonomous task, in direct and in worktree mode, is checked after
 verification for **undeclared edits**: files the task's own worker
 committed in `<pre-task SHA>..HEAD` that were clean before the task started
 and are in neither the task's planned `files` nor its generated files. In
-worktree mode, commits brought in from the base branch and what datawatch
-itself wrote to ignore files and the rules file are not reported, and a
-read-only task is not checked (it shares the Automaton's worktree).
+worktree mode, commits brought in from the base branch, what datawatch
+itself wrote to ignore files and the rules file, and its tree lock
+`.datawatch/tree.lock` are not reported, and a read-only task is not
+checked (it shares the Automaton's worktree).
 Pre-existing uncommitted files it swept in belong to `drift_mode` (see
 [docs/howto/file-drift-guardrail.md](howto/file-drift-guardrail.md)), and a
 file is never reported by both. The check never reverts or modifies

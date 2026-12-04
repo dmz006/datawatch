@@ -612,7 +612,8 @@ func (m *Manager) checkUndeclaredEdits(ctx context.Context, prd *PRD, t *Task) (
 	}
 	var findings []string
 	for _, f := range inRun {
-		if declared[f] || isIgnoreFileName(f) && isDaemonIgnoreChangeSince(ctx, taskDir, t.PreTaskSHA, f, m.baseCommitRunner()) {
+		// datawatch's snapshot, committed after the pre-task SHA, carries its own tree lock.
+		if f == treeLockRelPath || declared[f] || isIgnoreFileName(f) && isDaemonIgnoreChangeSince(ctx, taskDir, t.PreTaskSHA, f, m.baseCommitRunner()) {
 			continue
 		}
 		findings = append(findings, f)

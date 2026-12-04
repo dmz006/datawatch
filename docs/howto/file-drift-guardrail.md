@@ -79,7 +79,8 @@ make is hardened:
 | `--no-optional-locks` | git taking optional locks (such as refreshing the index) in your tree |
 | `--no-ext-diff` (on `git diff` only) | An external diff program named by the repository or its attributes |
 
-The calls are read-only (`git diff` and `git log`). The check also
+The calls are read-only (`git diff`, `git log`, `git show` and `git
+rev-parse`). The check also
 refuses to run for a project folder that is empty, contains a NUL byte,
 is relative, starts with a dash (it would be read as a git option), or
 is not an existing directory: the call fails with `invalid git
@@ -334,7 +335,7 @@ YAML: per-Automaton settings live in the Automaton record, not in
 2. it was clean before the task started (so it is the worker's own edit, not pre-existing drift), and
 3. it is in neither the task's planned `files` nor its **generated files** (files the task is expected to produce, such as a verification script's output).
 
-What datawatch itself wrote is not the worker's edit: its ignore-file lines in `.gitignore` (and `.cfignore` / `.dockerignore`) and its own blocks in the rules file are not reported when a worker commits them. Any other change to those files is.
+What datawatch itself wrote is not the worker's edit: its ignore-file lines in `.gitignore` (and `.cfignore` / `.dockerignore`) and its own blocks in the rules file are not reported when a worker commits them. Any other change to those files is. Its tree lock, `.datawatch/tree.lock`, is never reported: in a project that does not ignore `.datawatch/`, the snapshot datawatch commits before a task carries it.
 
 Generated files count as declared, so a task that creates the files it is expected to create is not flagged. The typical hit is a worker taking a drive-by edit, for example fixing an unrelated flaky test or tweaking an adjacent file.
 
