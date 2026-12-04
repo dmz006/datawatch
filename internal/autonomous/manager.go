@@ -3232,9 +3232,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 						m.store.MutateTask(t.ID, func(x *Task) { x.Verification = v })
 					}
 				}
-				// Reset: fall through to the reset-to-pending path below;
-				// it was an orphaned verifying task re-queued for retry.
-				requeuedCount++
+				// Reset: fall through to the reset-to-pending path below.
 			default:
 				continue
 			}
@@ -3243,6 +3241,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					reset = append(reset, pendingTaskEvent{t: t, oldStatus: prevStatus, oldSession: t.SessionID})
 				}
 				continue
+			}
+			if prevStatus == TaskVerifying || prevStatus == TaskRunningTests {
+				requeuedCount++
 			}
 			if killerFn != nil && t.SessionID != "" {
 				why := fmt.Sprintf("boot-resume: task %s was %s with no live session; the orphaned session is ended before the task is requeued", t.ID, prevStatus)

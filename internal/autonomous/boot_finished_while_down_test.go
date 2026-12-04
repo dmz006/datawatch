@@ -236,6 +236,7 @@ func TestBootWorkerThatFinishedBeforeItsTerminalWasLostIsOnlyChecked(t *testing.
 				m, prd, killed := downPRD(t, status, false, map[string]string{"sess-w": "worker tick 1\n"})
 				m.SetSessionLostFn(func(string) (bool, error) { return true, nil })
 				pass(m, prd)
+				assertNotRecordedAsRequeued(t, prd)
 				task := &prd.Story[0].Tasks[0]
 				if task.Status != TaskVerifying || task.SessionID != "sess-w" || len(*killed) != 0 {
 					t.Fatalf("status=%s session=%q killed=%v, want kept for its checks", task.Status, task.SessionID, *killed)
@@ -396,6 +397,7 @@ func TestARestartCutOffIsNeverReadAsFinishedOrRunAgain(t *testing.T) {
 				var alerts []string
 				m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
 				route(m, prd)
+				assertNotRecordedAsRequeued(t, prd)
 				spawns, verifies := runOnce(t, m, prd, nil)
 				if spawns != 0 || verifies != 0 {
 					t.Errorf("worker starts=%d checker runs=%d, want none", spawns, verifies)
@@ -475,5 +477,16 @@ func assertPausedForLostTerminal(t *testing.T, task *Task, alerts []string) {
 	}
 	if len(alerts) != 1 || !strings.Contains(alerts[0], "lost its terminal") || !strings.Contains(alerts[0], "sess-w") {
 		t.Errorf("alerts = %q, want one naming the session", alerts)
+	}
+}
+
+// Operator decision 2026-12-02 (restart cut-off): the record says what was done, so work that goes
+// to its checks or is held is not recorded as queued again.
+func assertNotRecordedAsRequeued(t *testing.T, prd *PRD) {
+	t.Helper()
+	for _, d := range prd.Decisions {
+		if strings.Contains(d.Note, "re-queued 1") {
+			t.Errorf("recorded as queued again: %q", d.Note)
+		}
 	}
 }
