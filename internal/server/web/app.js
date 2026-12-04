@@ -9542,8 +9542,10 @@ function renderSessionsView() {
   const paint = (html) => {
     view.innerHTML = html;
     _sheetRestore(view, searchSnapBefore, (root) => {
-      if (typeof root.value === 'string' && root.value !== filterVal) {
-        try { root.value = filterVal; } catch (_) { /* harness: no value */ }
+      // Read at patch time: a patch deferred while the box is focused must not write an older typed value.
+      const typed = state.sessionFilter || '';
+      if (typeof root.value === 'string' && root.value !== typed) {
+        try { root.value = typed; } catch (_) { /* harness: no value */ }
       }
     });
     if (sheetSnapBefore) _sheetRestore(view, sheetSnapBefore, _sessionsSheetLivePatch);

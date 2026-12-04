@@ -13,6 +13,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A new session no longer takes an earlier session's ID.** The short ID was drawn without a check, so on a long-used install a launch could land on an old session's folder, and Claude Code then refused to start with `Session ID ... is already in use`.
 - **Reading a session's response now gives its own final message or nothing.** `GET /api/sessions/response`, `copy_response`, the chat `copy` command and the web viewer could return a shared `/tmp/claude/response.md` file or up to 200 lines of screen text. They now read the session's Claude Code transcript or pi log, and answer `kind: none` with a reason for any other backend or when there is no finished message.
 
+## v9.188.4 — sessions search typing fix
+
+### Fixed
+- **Typing in the Sessions search box no longer scrambles the text when the list redraws.** Letters typed after a redraw are kept, and `& < "` stay as typed instead of turning into `&amp;` and similar.
+
 ## v9.188.3 — smoke cleanup, API limits and commit author check
 
 ### Fixed
