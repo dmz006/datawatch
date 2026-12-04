@@ -2069,6 +2069,15 @@ if echo "$SRV_CREATE" | python3 -c 'import json,sys; d=json.load(sys.stdin); ass
   else
     ko "server get: unexpected response: ${SRV_GET:0:120}"
   fi
+  if [[ -n "${TEST_CONFIG:-}" ]]; then
+    STOP_RC=0
+    STOP_OUT=$("$_DW_BIN" --config "$TEST_CONFIG" --server "$SRV_NAME" session stop-all 2>&1) || STOP_RC=$?
+    if [[ $STOP_RC -ne 0 && "$STOP_OUT" == *"nothing was stopped"* && "$STOP_OUT" != *"Killed session"* ]]; then
+      ok "session stop-all --server: a server that does not answer stops nothing and exits non-zero"
+    else
+      ko "session stop-all --server: rc=$STOP_RC ${STOP_OUT:0:200}"
+    fi
+  fi
   SRV_DEL=$(curl "${curl_args[@]}" -s -X DELETE "$BASE/api/servers/$SRV_NAME" 2>/dev/null || true)
   if echo "$SRV_DEL" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok")' 2>/dev/null; then
     ok "server delete: $SRV_NAME removed"

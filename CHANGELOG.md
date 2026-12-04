@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- `datawatch session stop-all` with `--server` or `--url` stops the sessions of that datawatch. Before, it read this host's saved sessions, could close their terminals and printed `Killed` for sessions the target never had.
 - `datawatch start --no-server` (and `server.enabled: false`) no longer crashes during startup, and a chat `reload` on such a daemon answers with an error instead of reaching the missing web server.
 
 ## v9.188.3 — smoke cleanup, API limits and commit author check
