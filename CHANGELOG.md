@@ -5,6 +5,33 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.0 — Restarts keep accepted events, runs and untyped tasks
+
+### Fixed
+- Release checks: the session end reap tests no longer fail now and then by looking for their test process before the system shows it (test setup only, no product change), and the testing page again states the right number of release smoke sections.
+- **A restart or a busy screen no longer marks an untyped task as delivered.** If the daemon restarted while a fresh Claude worker was still busy, or the worker was still working at the end of a delivery window, the task could be saved as delivered with nothing typed, and a one-shot could then read complete. A turn that ends before the last delivery attempt still gets the task. Such a task, one left unsent in the input box, and one with no input box within the window are now paused: listed as a held schedule that is never typed, with one alert. A session with an unverified delivery cannot read complete unless you set it.
+- A clean plan can again be approved with default settings: the plan check no longer reports a missing verification script or an unresolved file for the standard tasks datawatch appends itself (for example docs set and final gate). Only datawatch can mark such a task, editing it removes the mark, and every other finding is unchanged. Automata decomposed before this keep their findings until acknowledged or decomposed again.
+- The session manager's wait for its background writes now includes the close-out of a finished `subprocess` session. Before, it could return while the session's end was still being written, so removing the data folder right after could fail with `directory not empty`. A running subprocess is not waited for, and daemon stop and restart behave as before.
+- A pipeline that a restart cuts off now carries on without starting any task twice, including a task that was still waiting for a free place; if a task was being started, or its session ended with the restart before reporting a result, or datawatch cannot tell, it pauses the pipeline and says why (also with the delivery check off).
+- A daemon restart in the middle of a supervisor-loop run no longer loses it: a wake run carries on after its finished steps and keeps its queued follow-up. A cut-off step that is safe to repeat runs again, and the run history says so. A cut-off deploy, merge, apply answers or next chain step is paused, with an alert, and is not repeated until you run it once with `datawatch supervisor-loop run <step>`; a cut-off wake line is not typed again.
+- A one-time message to a session is no longer lost when datawatch stops before it handled the event that fires it: the event is saved when accepted, handled once after the restart, and never typed twice.
+- A one-time webhook, peer or mcp_queue subscription now saves the event it accepted and sends it once after a restart. A webhook or peer call is recorded as sending before it is made and as sent after, so a call that is recorded as sent is never made again, and one that was recorded as sending when datawatch stopped is not repeated: the subscription is paused with the reason and an alert until you delete it.
+- Supervisor wakes, saved as soon as they arrive, and the record of what was already typed into each session are now kept in the data folder (encrypted in secure mode) and loaded at start, so a daemon restart keeps wakes that were not yet typed and does not make typed ones new again. A saved file that cannot be loaded is kept aside unchanged, with an alert.
+- The hourly limit on test messages now holds across a datawatch restart.
+- A quality-gate test command or baseline that runs again because of a restart now says so, in the task's history or, for the run baseline, the Automaton's Decisions log.
+- A council run cut off by a daemon restart now carries on after its last finished round; if one of its personas is gone it runs again with the rest, and the run's `note` says what happened. A cancelled run is saved as cancelled and is not resumed.
+- A council run that cannot run again can now be cancelled, and the web run list and viewer show a running council run as running with its restart note.
+
+### Changed
+- The plan coverage report is now recomputed when a story or task of a planned Automaton is added, edited or removed (also by a held-task retry, a dependency repair or datawatch's own corrective tasks), not only at decompose. The recompute uses the settings in force then, so an edited plan can become blocked at Approve, and fixing it clears the block. A change to nothing the check reads leaves the report as it is, an acknowledgement still covers only the exact failing surface, and an Automaton with no report gets none. Reports stored before this are recomputed at their next such change.
+- An accepted GitHub webhook and an accepted forwarded event are now saved to disk before the sender gets success, and handled once after a restart if they were not yet handled; if the save fails or the saved queue (256 items) is full the sender gets 503 and can retry, and a forwarded event whose id was already saved or handled is ignored.
+- Evaluation runs cut off by a restart now continue at start-up from the first unsaved case without repeating one; a run stopped before a command case that may already have run is paused with a reason and an alert, and a run whose suite changed is closed as "ran again, suite changed" and run again.
+
+### Added
+- The independent reviewer for "done when" lists is now connected: with `acceptance.reviewer_model` set to a Claude Sonnet or Haiku name, each review is a fresh one-shot Claude Code session in a folder of its own, no run starts while a usage back-off, the burn guard or a spent budget holds Claude, and a run whose transcript does not name the model asked for is not used. Proved with real Claude Code and a scripted stand-in model, not yet with a real model.
+### Docs
+- The federated observer how-to names the real peer commands: no mint or push-to-primary control in the PWA steps, `observer.federation` described as the primary-to-root push, peer setup with the `datawatch-stats` flags, and `observer peer stats` and `observer pull status` shown.
+
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 
 ### Security
