@@ -304,7 +304,7 @@ func infraHoldResolution(c QuestionChange) (prdID, taskID string, req ReviewReso
 		return "", "", ReviewResolution{}, "", false
 	}
 	switch c.Answer.ChosenOptionID {
-	case reviewActionRetry, reviewActionCancel:
+	case reviewActionRetry, reviewActionCancel, reviewActionAccept:
 	default:
 		return "", "", ReviewResolution{}, "", false
 	}

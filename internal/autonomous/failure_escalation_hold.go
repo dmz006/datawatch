@@ -12,6 +12,8 @@ package autonomous
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -263,8 +265,17 @@ func WorkerTerminalLostError(sessionID string) error {
 	return fmt.Errorf("%w (session=%s)", ErrWorkerTerminalLost, sessionID)
 }
 
+// RestartCutOff is a worker a restart cut off with nothing to show whether its work happened.
+// Records is what datawatch did record, for the person who has to say.
+type RestartCutOff struct{ SessionID, Records string }
+
+func (c *RestartCutOff) Error() string { return WorkerTerminalLostError(c.SessionID).Error() }
+
+func (c *RestartCutOff) Unwrap() error { return ErrWorkerTerminalLost }
+
 const (
 	terminalLostHoldSource      = "terminal-lost-hold"
+	restartCutOffHoldSource     = "restart-cut-off-hold"
 	lostWorkerRerunDecisionKind = "lost_worker_run_again"
 )
 
@@ -305,7 +316,7 @@ func (m *Manager) settleLostWorker(prd *PRD, t *Task) (settled, toChecks bool) {
 	done, lerr := m.askLostWorker(sid)
 	switch {
 	case errors.Is(lerr, ErrWorkerTerminalLost):
-		if err := m.holdForLostTerminal(context.Background(), prd, t, run); err != nil {
+		if err := m.holdForLostTerminal(context.Background(), prd, t, run, lerr); err != nil {
 			log.Printf("[autonomous] prd=%s task=%s: save the lost terminal hold: %v", prd.ID, t.ID, err)
 		}
 		return true, false
@@ -313,8 +324,11 @@ func (m *Manager) settleLostWorker(prd *PRD, t *Task) (settled, toChecks bool) {
 		note := fmt.Sprintf("task %s is run again: %v", t.ID, lerr)
 		m.store.WithLock(func() {
 			prd.Decisions = append(prd.Decisions, Decision{At: m.attemptNow(), Kind: lostWorkerRerunDecisionKind, Actor: "autonomous", Note: note})
+			t.PriorAttemptHint = fmt.Sprintf("This is a fresh run: the earlier worker was cut off before it did anything (%v).", lerr)
 		})
 		log.Printf("[autonomous] prd=%s %s", prd.ID, note)
+		m.alert("warn", "Automaton task run again: its worker was cut off before it did anything", fmt.Sprintf(
+			"Automaton: %s (%s)\nTask: %s (%s)\nIt is run again as a fresh run: %v.", prd.ID, prd.Title, t.ID, t.Title, lerr))
 	case done && !attemptRejected(t):
 		m.adoptCapacity(prd, t)
 		m.store.WithLock(func() {
@@ -328,9 +342,52 @@ func (m *Manager) settleLostWorker(prd *PRD, t *Task) (settled, toChecks bool) {
 	return false, false
 }
 
+func (m *Manager) alert(level, title, body string) {
+	m.mu.Lock()
+	sink := m.alertSink
+	m.mu.Unlock()
+	if sink != nil {
+		sink(level, title, body)
+	}
+}
+
+// cutOffBeforeResult reports a task left mid-run whose worker was cut off with no result of its own.
+// An earlier attempt's commit is not this worker's result; its completion line is.
+func (m *Manager) cutOffBeforeResult(t *Task) bool {
+	var sid string
+	var asked bool
+	m.store.WithLock(func() {
+		sid = t.SessionID
+		asked = t.Verification == nil && t.VerifierFaultRetries == 0 && (t.Status == TaskInProgress || t.Status == TaskVerifying)
+	})
+	if !asked || sid == "" {
+		return false
+	}
+	m.mu.Lock()
+	outputFn := m.sessionOutputFn
+	m.mu.Unlock()
+	if outputFn != nil {
+		if out, ok := outputFn(sid); ok && outputHasCompletionMarker(out) {
+			return false
+		}
+	}
+	_, err := m.askLostWorker(sid)
+	return err != nil
+}
+
+// leftForNextStart keeps a stopping daemon from booking a worker its own stop cut off: it waits out
+// the stop, and the next start settles the task from the records.
+func (m *Manager) leftForNextStart(ctx context.Context, err error) bool {
+	if !m.stopping.Load() || !errors.Is(err, ErrWorkerTerminalLost) && !errors.Is(err, ErrSessionKilledBeforeDelivery) {
+		return false
+	}
+	<-ctx.Done()
+	return true
+}
+
 // holdForLostTerminal pauses t for review: nothing shows what its worker had already done, so it is
-// neither verified nor run again until the operator says so.
-func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, run attemptRun) error {
+// neither verified nor run again until the operator says so. cause names a restart that cut it off.
+func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, run attemptRun, cause error) error {
 	var sid string
 	var recorded bool
 	m.store.WithLock(func() {
@@ -339,7 +396,16 @@ func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, ru
 		recorded = last != nil && last.SessionID == sid
 		t.AdoptedSession = false
 	})
-	why := fmt.Sprintf("the worker's terminal was lost before it reported a result (session %s); running it again could repeat what it already did", sid)
+	var cut *RestartCutOff
+	source, how, records, actions := terminalLostHoldSource, "", "", "retry|cancel"
+	if errors.As(cause, &cut) {
+		source, how, records = restartCutOffHoldSource, " in a restart", cut.Records
+		actions = "accept (it already happened: mark it done) | retry (run it again) | cancel"
+	}
+	why := fmt.Sprintf("the worker's terminal was lost%s before it reported a result (session %s); running it again could repeat what it already did", how, sid)
+	if records != "" {
+		records = "What datawatch recorded: " + records + ".\n"
+	}
 	m.releaseCapacity(t.ID)
 	if !recorded {
 		run.SessionID = sid
@@ -348,26 +414,60 @@ func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, ru
 		})
 	}
 	if _, err := m.parkTaskForReview(prd, t, reviewParking{
-		reason: FailureReason{Category: infraRetryFailureCategory, Source: terminalLostHoldSource, Detail: why},
+		reason: FailureReason{Category: infraRetryFailureCategory, Source: source, Detail: why},
 		describe: func(t *Task) (string, string) {
 			return "held for operator review: " + why, fmt.Sprintf("task %s paused: %s", t.ID, why)
 		},
 		report: func(t *Task, now time.Time) *ReviewSummary {
 			var b strings.Builder
-			fmt.Fprintf(&b, "Task %s (%s) is paused: %s. It was not verified.\n\n", t.ID, t.Title, why)
+			fmt.Fprintf(&b, "Task %s (%s) is paused: %s. It was not verified.\n%s\n", t.ID, t.Title, why, records)
 			return finishReviewSummary(&b, t, now)
 		},
 	}); err != nil {
 		return err
 	}
-	m.mu.Lock()
-	alert := m.alertSink
-	m.mu.Unlock()
-	if alert != nil {
-		alert("error", "Automaton task paused: its worker lost its terminal", fmt.Sprintf(
-			"Automaton: %s (%s)\nTask: %s (%s)\nThe task is not verified, completed or run again: %s.\n"+
-				"Read the session's output and the project's changes, then: datawatch autonomous resolve-review %s --task %s --action retry|cancel",
-			prd.ID, prd.Title, t.ID, t.Title, why, prd.ID, t.ID))
+	m.alert("error", "Automaton task paused: its worker lost its terminal", fmt.Sprintf(
+		"Automaton: %s (%s)\nTask: %s (%s)\nThe task is not verified, completed or run again: %s.\n%s"+
+			"Read the session's output and the project's changes, then: datawatch autonomous resolve-review %s --task %s --action %s",
+		prd.ID, prd.Title, t.ID, t.Title, why, records, prd.ID, t.ID, actions))
+	if cut != nil {
+		m.raiseRestartCutOffQuestion(prd, t, sid, cut.Records)
 	}
 	return nil
+}
+
+// raiseRestartCutOffQuestion asks at once whether a cut-off task's work happened. It shares the infra
+// hold's asker, so the answer, a retry and a cancel close it the same way.
+func (m *Manager) raiseRestartCutOffQuestion(prd *PRD, t *Task, sessionID, records string) {
+	store, enabled := m.operatorQuestionChannel()
+	if !enabled {
+		return
+	}
+	sum := sha256.Sum256([]byte(fmt.Sprintf("restart-cut-off\x00%s\x00%s\x00%s", prd.ID, t.ID, sessionID)))
+	q := Question{
+		Label:     infraHoldQuestionLabel,
+		AskedBy:   infraHoldQuestionAsker,
+		AskerKind: QuestionAskerSystem,
+		Context:   QuestionContextTask,
+		PRDID:     prd.ID,
+		TaskID:    t.ID,
+		Text: fmt.Sprintf("A restart cut off task %s in Automaton %s, and the records cannot say whether its work happened. "+
+			"What datawatch recorded: %s. Did it already happen, should it run again, or should it be cancelled?",
+			t.Title, automatonLabel(prd), records),
+		Options: []QuestionOption{
+			{ID: reviewActionAccept, Label: "It already happened: mark it done",
+				Tradeoffs: "Completes the task on your word. datawatch runs no check on it and does not run it again."},
+			{ID: reviewActionRetry, Label: "Run it again",
+				Tradeoffs: "Starts a fresh worker that is told what was cut off; it can repeat what the earlier one did."},
+			{ID: reviewActionCancel, Label: "Cancel the task",
+				Tradeoffs: "Cancels the task; tasks that depend on it do not run."},
+		},
+		Default:          "hold",
+		Priority:         QuestionPriorityHigh,
+		Blocking:         true,
+		SourceLineSHA256: hex.EncodeToString(sum[:]),
+	}
+	if _, _, err := store.RaiseUnlessOpenSourceLine(q); err != nil {
+		log.Printf("[autonomous] prd=%s task=%s: raise restart cut-off question: %v", prd.ID, t.ID, err)
+	}
 }

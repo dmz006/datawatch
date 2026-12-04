@@ -3172,6 +3172,9 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					log.Printf("[autonomous] boot-resume: task %s (was %s) reset with %q for prd=%s; session %s never started its agent", t.ID, prevStatus, SessionStartFailureReason, prd.ID, oldSession)
 					continue
 				case VerifyingResumeReverify:
+					if m.cutOffBeforeResult(t) {
+						break
+					}
 					// Worker finished, no verdict recorded: keep the task verifying
 					// with its session, result and SHAs untouched. No kill, no
 					// retry counted; executeOne verifies it once.
@@ -8138,6 +8141,9 @@ func (m *Manager) reconcileStuckTasks() {
 						// A missing/unparseable file at consume time falls through to
 						// the reset below with no verdict recorded.
 					case VerifyingResumeReverify:
+						if m.cutOffBeforeResult(t) {
+							break
+						}
 						// The worker finished and no verdict is recorded: keep the
 						// task verifying with its session, result and SHAs
 						// untouched, so executeOne verifies it once instead of

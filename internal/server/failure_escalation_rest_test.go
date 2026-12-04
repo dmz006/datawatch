@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/audit"
+	"github.com/dmz006/datawatch/internal/auth"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/server/multiserver"
@@ -480,6 +481,38 @@ func TestFailureEscalationRESTResolveAccept(t *testing.T) {
 	}
 	if got := auditActions(t, auditPath); !hasAuditAction(got, "resolve_task_review") {
 		t.Fatalf("no resolve_task_review audit entry; actions = %v", got)
+	}
+}
+
+// howto/restart-with-work-running.md "A worker a restart cut off": only the person can mark it done
+// without the checks; a session that calls itself the operator cannot.
+func TestFailureEscalationRESTOnlyTheOperatorMarksARestartCutOffDone(t *testing.T) {
+	p := acceptRESTPRD("a1")
+	p.Story[0].Tasks[0].FailureReason = &autonomous.FailureReason{Source: "restart-cut-off-hold"}
+	s, mgr, _ := newFailureEscalationRESTServer(t, p)
+	mgr.SetSessionOutputFn(func(string) (string, bool) { return "still going\n", true })
+	store, err := auth.NewSessionTokenStore(filepath.Join(t.TempDir(), "session-tokens.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, err := store.Mint("host-sess-7", []string{"autonomous:write"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.sessionTokens = store
+	body := `{"task_id":"t-held","action":"accept","actor":"operator"}`
+	ctx := context.WithValue(context.Background(), sessionCapsKey, []string{"autonomous:write"})
+	ctx = context.WithValue(ctx, callerTokenKey, tok)
+	rr := httptest.NewRecorder()
+	s.handleAutonomousPRDs(rr, httptest.NewRequest(http.MethodPost, "/api/autonomous/prds/a1/resolve_task_review", strings.NewReader(body)).WithContext(ctx))
+	if rr.Code != http.StatusBadRequest || autoTask(t, s, "a1", "t-held").Status != autonomous.TaskReviewNeeded {
+		t.Fatalf("session accept: %d %s", rr.Code, rr.Body.String())
+	}
+	if rr := postAutomaton(t, s, "a1", "resolve_task_review", body); rr.Code != http.StatusOK {
+		t.Fatalf("operator accept: %d %s", rr.Code, rr.Body.String())
+	}
+	if task := autoTask(t, s, "a1", "t-held"); task.Status != autonomous.TaskCompleted {
+		t.Fatalf("status = %q, want completed", task.Status)
 	}
 }
 

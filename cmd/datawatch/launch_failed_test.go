@@ -46,8 +46,8 @@ func TestStateAlertSaysWhyALaunchFailed(t *testing.T) {
 	}
 }
 
-// Owner restart rule, howto/restart-with-work-running.md "A worker whose terminal was lost": which
-// session records pause an Automaton task, and the one case that is run again.
+// Owner restart rule, howto/restart-with-work-running.md "A worker a restart cut off" and "A worker
+// whose terminal was lost": which session records pause an Automaton task, and which are run again.
 func TestWhichLostWorkersPauseAnAutomatonTask(t *testing.T) {
 	mgr, err := session.NewManager("testhost", t.TempDir(), "/bin/echo", 0)
 	if err != nil {
@@ -65,7 +65,8 @@ func TestWhichLostWorkersPauseAnAutomatonTask(t *testing.T) {
 		{"gone at daemon start", session.Session{State: session.StateFailed, LostInRestart: true}, autonomouspkg.ErrWorkerTerminalLost},
 		{"task typed, then lost", session.Session{State: session.StateFailed, TerminalLost: true, BackendFamily: "claude-code", DaemonDeliversTask: true, TaskDeliveredAt: &claimed}, autonomouspkg.ErrWorkerTerminalLost},
 		{"task never typed", session.Session{State: session.StateFailed, TerminalLost: true, BackendFamily: "claude-code", DaemonDeliversTask: true}, autonomouspkg.ErrSessionKilledBeforeDelivery},
-		{"ended by the shutdown", session.Session{State: session.StateKilled, LostInRestart: true}, nil},
+		{"ended by the shutdown", session.Session{State: session.StateKilled, LostInRestart: true, EndNote: "killed by daemon.shutdown: kill_sessions_on_exit is set"}, autonomouspkg.ErrWorkerTerminalLost},
+		{"ended by the shutdown before the task was typed", session.Session{State: session.StateKilled, LostInRestart: true, BackendFamily: "claude-code", DaemonDeliversTask: true}, autonomouspkg.ErrSessionKilledBeforeDelivery},
 		{"finished", session.Session{State: session.StateComplete}, nil},
 		{"printed its completion line, then gone at start", session.Session{State: session.StateFailed, LostInRestart: true}, nil},
 		{"failed on its own", session.Session{State: session.StateFailed}, nil},
@@ -95,6 +96,16 @@ func TestWhichLostWorkersPauseAnAutomatonTask(t *testing.T) {
 		}
 		if tc.want == autonomouspkg.ErrSessionKilledBeforeDelivery && !strings.Contains(got.Error(), "nothing was done") {
 			t.Errorf("%s: does not say why it runs again: %v", tc.name, got)
+		}
+		// Operator decision 2026-12-02 (restart cut-off): a restart's cut-off carries what is known
+		// to the question; a terminal lost while datawatch runs is not one.
+		var cut *autonomouspkg.RestartCutOff
+		wantCut := s.LostInRestart && tc.want == autonomouspkg.ErrWorkerTerminalLost
+		if errors.As(got, &cut) != wantCut {
+			t.Errorf("%s: restart cut-off = %v, want %v", tc.name, !wantCut, wantCut)
+		}
+		if cut != nil && (!strings.Contains(cut.Records, "nothing it left shows it finished") || !strings.Contains(cut.Records, s.EndNote)) {
+			t.Errorf("%s: records = %q", tc.name, cut.Records)
 		}
 	}
 	if _, err := lostWorker(mgr, nil); err != nil {

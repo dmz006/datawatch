@@ -4,7 +4,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/pipeline"
 )
 
@@ -185,6 +187,8 @@ func TestBootWorkerLostBeforeItsTaskWasTypedIsRunAgainAndSaysSo(t *testing.T) {
 			m.SetSessionLostFn(func(id string) (bool, error) {
 				return false, LaunchFailureErrorWithReason(id, "claude-code", "failed", "nothing was typed, so nothing was done")
 			})
+			var alerts []string
+			m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
 			pass(m, prd)
 			got, _ := m.Store().GetPRD(prd.ID)
 			if st := got.Story[0].Tasks[0].Status; st != TaskPending {
@@ -198,6 +202,26 @@ func TestBootWorkerLostBeforeItsTaskWasTypedIsRunAgainAndSaysSo(t *testing.T) {
 			}
 			if said != 1 {
 				t.Errorf("decisions saying why it runs again = %d: %+v", said, got.Decisions)
+			}
+			// Operator decision 2026-12-02 (restart cut-off): the person is told, and the new run is
+			// fresh with something changed.
+			if len(alerts) != 1 || !strings.Contains(alerts[0], "run again") || !strings.Contains(alerts[0], "nothing was done") {
+				t.Errorf("alerts = %q, want one saying it runs again and why", alerts)
+			}
+			var hint string
+			task := &prd.Story[0].Tasks[0]
+			spawn := func(_ context.Context, r SpawnRequest) (SpawnResult, error) {
+				hint = r.RetryHint
+				return SpawnResult{SessionID: "sess-new"}, nil
+			}
+			verify := func(context.Context, *PRD, *Task) (VerificationResult, error) {
+				return VerificationResult{OK: true}, nil
+			}
+			if err := m.executeOne(context.Background(), prd, task, spawn, verify, 0, pipeline.QualityGateConfig{}, nil); err != nil {
+				t.Fatalf("executeOne: %v", err)
+			}
+			if !strings.Contains(hint, "fresh run") || !strings.Contains(hint, "nothing was done") {
+				t.Errorf("the new run is not told what changed: %q", hint)
 			}
 		})
 	}
@@ -271,6 +295,153 @@ func TestAWorkerThatLosesItsTerminalPausesItsTask(t *testing.T) {
 			}
 			if _, err := m.ResolveTaskReview(prd.ID, task.ID, ReviewResolution{Action: "retry"}, "operator"); err != nil {
 				t.Fatalf("retry after review: %v", err)
+			}
+		})
+	}
+}
+
+const cutRecords = "datawatch typed its task at 2026-12-02T00:00:00Z; nothing it left shows it finished"
+
+func restartCutOff(id string) (bool, error) {
+	return false, &RestartCutOff{SessionID: id, Records: cutRecords}
+}
+
+// Operator decision 2026-12-02 (restart cut-off): when the records cannot say, the task pauses, a
+// question is raised at once with what is known, and the person can mark it done, run it again or cancel it.
+func TestARestartCutOffAsksAtOnceAndTakesTheThreeAnswers(t *testing.T) {
+	for passName, pass := range bootPasses {
+		for _, answer := range []string{reviewActionAccept, reviewActionRetry, reviewActionCancel} {
+			t.Run(passName+"/"+answer, func(t *testing.T) {
+				m, prd, _ := downPRD(t, TaskVerifying, false, map[string]string{"sess-w": "worker tick 1\n"})
+				store := wireQuestions(t, m)
+				m.SetDecisionGate(store, func() config.AutonomousQuestionsConfig {
+					return config.AutonomousQuestionsConfig{Enabled: true, HeldMode: config.HeldModeOn}
+				})
+				api := NewAPI(m)
+				store.SetChangeHook(api.OnQuestionChange)
+				m.SetSessionLostFn(restartCutOff)
+				var alerts []string
+				m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+				pass(m, prd)
+				task := &prd.Story[0].Tasks[0]
+				assertPausedForLostTerminal(t, task, alerts)
+				if len(alerts) == 1 && (!strings.Contains(alerts[0], cutRecords) || !strings.Contains(alerts[0], "--action accept")) {
+					t.Errorf("alert lacks what is known or the mark-done action: %q", alerts[0])
+				}
+				NewCoordinator(m, nil).heldQuestionPass()
+				var open []Question
+				for _, q := range store.List(QuestionFilter{State: QuestionOpen}) {
+					if q.TaskID == task.ID {
+						open = append(open, q)
+					}
+				}
+				if len(open) != 1 {
+					t.Fatalf("open questions on the task = %d, want one: %+v", len(open), open)
+				}
+				var ids []string
+				for _, o := range open[0].Options {
+					ids = append(ids, o.ID)
+				}
+				if strings.Join(ids, ",") != "accept,retry,cancel" || !strings.Contains(open[0].Text, cutRecords) || open[0].Priority != QuestionPriorityHigh {
+					t.Errorf("question options=%v priority=%q text=%q", ids, open[0].Priority, open[0].Text)
+				}
+				if _, err := m.ResolveTaskReview(prd.ID, task.ID, ReviewResolution{Action: reviewActionAccept}, "testhost-ab12"); err == nil || task.Status != TaskReviewNeeded {
+					t.Errorf("only the person's word marks it done: err=%v status=%s", err, task.Status)
+				}
+				if _, err := store.Answer(open[0].ID, Answer{ChosenOptionID: answer, Actor: "operator"}); err != nil {
+					t.Fatalf("Answer: %v", err)
+				}
+				switch answer {
+				case reviewActionAccept:
+					if task.Status != TaskCompleted || task.FailureReason != nil {
+						t.Fatalf("status=%s reason=%+v, want completed", task.Status, task.FailureReason)
+					}
+					got, _ := m.Store().GetPRD(prd.ID)
+					said := false
+					for _, d := range got.Decisions {
+						said = said || strings.Contains(d.Note, "marked done by operator") && strings.Contains(d.Note, "ran no check")
+					}
+					if !said {
+						t.Errorf("the record does not say whose word completed it: %+v", got.Decisions)
+					}
+				case reviewActionRetry:
+					if normTaskStatus(task.Status) != TaskPending || task.SessionID != "" || !strings.Contains(task.PriorAttemptHint, "in a restart") {
+						t.Errorf("status=%s session=%q hint=%q, want a fresh run told what was cut off", task.Status, task.SessionID, task.PriorAttemptHint)
+					}
+				case reviewActionCancel:
+					if task.Status != TaskCancelled {
+						t.Errorf("status=%s, want cancelled", task.Status)
+					}
+				}
+			})
+		}
+	}
+}
+
+// The same decision: an earlier attempt's commit is not the cut-off worker's result, and a paused
+// Automaton, which the boot passes skip, settles its worker the same way when it runs again.
+func TestARestartCutOffIsNeverReadAsFinishedOrRunAgain(t *testing.T) {
+	routes := map[string]func(*Manager, *PRD){"paused, no boot pass": func(*Manager, *PRD) {}}
+	for name, pass := range bootPasses {
+		routes["earlier attempt committed/"+name] = func(m *Manager, p *PRD) {
+			p.Story[0].Tasks[0].AttemptCommitSHAs = []string{"0123456789012345678901234567890123456789"}
+			pass(m, p)
+		}
+	}
+	for name, route := range routes {
+		for _, status := range []TaskStatus{TaskInProgress, TaskVerifying} {
+			t.Run(name+"/"+string(status), func(t *testing.T) {
+				m, prd, _ := downPRD(t, status, false, map[string]string{"sess-w": "worker tick 1\n"})
+				m.SetSessionLostFn(restartCutOff)
+				var alerts []string
+				m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+				route(m, prd)
+				spawns, verifies := runOnce(t, m, prd, nil)
+				if spawns != 0 || verifies != 0 {
+					t.Errorf("worker starts=%d checker runs=%d, want none", spawns, verifies)
+				}
+				assertPausedForLostTerminal(t, &prd.Story[0].Tasks[0], alerts)
+			})
+		}
+	}
+}
+
+// The same decision, session.kill_sessions_on_exit: the daemon that is stopping books nothing about
+// the worker it ended; the next start settles it from the records.
+func TestAStoppingDaemonLeavesTheWorkerItEndedForTheNextStart(t *testing.T) {
+	for name, adopted := range map[string]bool{"fresh worker": false, "adopted worker": true} {
+		t.Run(name, func(t *testing.T) {
+			status := TaskPending
+			if adopted {
+				status = TaskInProgress
+			}
+			m, prd, _ := downPRD(t, status, adopted, nil)
+			if !adopted {
+				prd.Story[0].Tasks[0].SessionID = ""
+			}
+			m.SetSessionAgentStartedFn(func(string) bool { return true })
+			var alerts []string
+			m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+			if adopted {
+				m.resetInProgressTasksForResume(prd)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			stop := func() error {
+				m.BeginShutdown()
+				time.AfterFunc(50*time.Millisecond, cancel)
+				_, err := restartCutOff("sess-w")
+				return err
+			}
+			m.SetSessionWaitFn(func(context.Context, AdoptedWait) error { return stop() })
+			spawn := func(context.Context, SpawnRequest) (SpawnResult, error) { return SpawnResult{SessionID: "sess-w"}, nil }
+			verify := func(context.Context, *PRD, *Task) (VerificationResult, error) { return VerificationResult{}, stop() }
+			task := &prd.Story[0].Tasks[0]
+			if err := m.executeOne(ctx, prd, task, spawn, verify, 3, pipeline.QualityGateConfig{}, nil); err != nil {
+				t.Fatalf("executeOne: %v", err)
+			}
+			if ctx.Err() == nil || task.Status == TaskReviewNeeded || task.Status == TaskPending || task.SessionID != "sess-w" || len(alerts) != 0 {
+				t.Errorf("status=%s session=%q alerts=%q, want the task left as it ran", task.Status, task.SessionID, alerts)
 			}
 		})
 	}

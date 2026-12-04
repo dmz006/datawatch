@@ -292,7 +292,8 @@ model, effort) for the task, a narrowed file scope (--files), a read-only mark
 under .datawatch/reports/; the task must be read-only). A refused change leaves
 the task held. cancel cancels the task. accept completes the held task; it is
 only allowed when the task's last worker session left a completion marker (a held
-task without a marker answers 409). It works while the Automaton is running and other tasks are
+task without a marker answers 409). On a task a restart cut off, your accept marks
+it done on your word and no check is run. It works while the Automaton is running and other tasks are
 live. A task that is not held answers 409.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -320,7 +321,7 @@ live. A task that is not held answers 409.`,
 		},
 	}
 	cmd.Flags().StringVar(&taskID, "task", "", "task ID held for review (required)")
-	cmd.Flags().StringVar(&action, "action", "", "retry, cancel or accept (required; accept completes the held task and needs a completion marker from its last worker session)")
+	cmd.Flags().StringVar(&action, "action", "", "retry, cancel or accept (required; accept completes the held task and needs a completion marker from its last worker session, except for a task a restart cut off, where it marks the task done on your word)")
 	cmd.Flags().StringVar(&spec, "spec", "", "retry only: replacement task spec")
 	cmd.Flags().StringVar(&backend, "backend", "", "retry only: worker backend for the task")
 	cmd.Flags().StringVar(&model, "model", "", "retry only: worker model for the task")

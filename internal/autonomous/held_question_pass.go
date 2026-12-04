@@ -281,7 +281,7 @@ func (c *Coordinator) collectHeldItems(qcfg config.AutonomousQuestionsConfig, st
 						Reason:            reason,
 						AttemptsUsed:      t.EscalationFailures,
 						AvailableBackends: aCtx.backends,
-					}, "")
+					}, heldQuestionCutOff(store, t))
 					continue
 				}
 				if t.Status == TaskWaitingDecision ||
@@ -325,6 +325,20 @@ type heldQuestionAutoCtx struct {
 	automationID   string
 	automationName string
 	backends       []string
+}
+
+// heldQuestionCutOff is the open restart cut-off question of t, if any: it alone offers "it already
+// happened", so no second question is raised beside it.
+func heldQuestionCutOff(store *QuestionStore, t *Task) string {
+	if store == nil || t.FailureReason == nil || t.FailureReason.Source != restartCutOffHoldSource {
+		return ""
+	}
+	for _, q := range store.List(QuestionFilter{State: QuestionOpen, Asker: infraHoldQuestionAsker, PRDID: t.PRDID, Limit: 1000}) {
+		if q.TaskID == t.ID {
+			return q.ID
+		}
+	}
+	return ""
 }
 
 // heldQuestionLinkedDecision returns the id of the open question a task is
