@@ -168,3 +168,125 @@ func TestIdentityWipeCheckFailsOnEmptyWrite(t *testing.T) {
 		})
 	}
 }
+
+// newPlaceholderAuthorRepo is a scratch repository made with git init under
+// t.TempDir(). It installs hooks/pre-commit-leak-check as .git/hooks/pre-commit
+// the way the howto does, with the leak checker and its configuration copied
+// beside it, so a real git commit runs the real hook.
+func newPlaceholderAuthorRepo(t *testing.T) string {
+	t.Helper()
+
+	root := t.TempDir()
+	runScratchGit(t, root, "init", "-q", "-b", "main")
+
+	hook, err := filepath.Abs(filepath.Join("..", "..", "hooks", "pre-commit-leak-check"))
+	if err != nil {
+		t.Fatalf("resolving hook: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "scripts"), 0o755); err != nil {
+		t.Fatalf("mkdir scripts: %v", err)
+	}
+	sources, err := filepath.Glob(filepath.Join("..", "..", "scripts", "leak-check.*"))
+	if err != nil {
+		t.Fatalf("globbing leak-check config: %v", err)
+	}
+	sources = append(sources, filepath.Join("..", "..", "scripts", "check-no-local-leaks.sh"))
+	for _, src := range sources {
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatalf("reading %s: %v", src, err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "scripts", filepath.Base(src)), data, 0o755); err != nil {
+			t.Fatalf("copying %s: %v", src, err)
+		}
+	}
+	if err := os.Symlink(hook, filepath.Join(root, ".git", "hooks", "pre-commit")); err != nil {
+		t.Fatalf("installing hook: %v", err)
+	}
+	return root
+}
+
+// runScratchGit runs git in a scratch repository and fails the test on error.
+// Only GIT_* variables from the outer environment are dropped, so no outer
+// repository leaks in.
+func runScratchGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := scratchGitCmd(dir, args...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return string(out)
+}
+
+func scratchGitCmd(dir string, args ...string) *exec.Cmd {
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "GIT_") {
+			env = append(env, kv)
+		}
+	}
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = env
+	return cmd
+}
+
+// commitAsIdentity makes an empty commit with the given author and committer
+// addresses, so the pre-commit hook sees exactly those identities.
+func commitAsIdentity(root, author, committer string) (string, error) {
+	cmd := scratchGitCmd(root, "commit", "-q", "--allow-empty", "-m", "scratch")
+	cmd.Env = append(cmd.Env,
+		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL="+author,
+		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL="+committer,
+	)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// TestPreCommitRefusesPlaceholderCommitIdentity: operator 2026-12-04, no
+// placeholder author enters history. example.com, example.org, example.net and
+// .invalid identities (subdomains included) are refused before any commit is
+// made, and the refusal names the fix.
+func TestPreCommitRefusesPlaceholderCommitIdentity(t *testing.T) {
+	cases := []struct {
+		name      string
+		author    string
+		committer string
+	}{
+		{"author at example.com", "dev@example.com", "ci@ci.test"},
+		{"committer at example.org", "ci@ci.test", "dev@example.org"},
+		{"author on a subdomain of example.net", "dev@mail.example.net", "ci@ci.test"},
+		{"committer on a .invalid domain", "ci@ci.test", "dev@build.invalid"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := newPlaceholderAuthorRepo(t)
+
+			out, err := commitAsIdentity(root, tc.author, tc.committer)
+			if err == nil {
+				t.Fatalf("commit was accepted, want refused:\n%s", out)
+			}
+			if !strings.Contains(out, "placeholder") || !strings.Contains(out, "git config user.email") {
+				t.Fatalf("refusal does not name the fix, got:\n%s", out)
+			}
+			if n := strings.TrimSpace(runScratchGit(t, root, "rev-list", "--all", "--count")); n != "0" {
+				t.Fatalf("refused commit left %s commits behind", n)
+			}
+		})
+	}
+}
+
+// TestPreCommitAcceptsRealCommitIdentity: operator 2026-12-04 refuses only the
+// placeholder domains; a .test identity, the one the repository's test
+// fixtures use, still commits through the same hook.
+func TestPreCommitAcceptsRealCommitIdentity(t *testing.T) {
+	root := newPlaceholderAuthorRepo(t)
+
+	out, err := commitAsIdentity(root, "ci@ci.test", "ci@ci.test")
+	if err != nil {
+		t.Fatalf("commit with a .test identity was refused: %v\n%s", err, out)
+	}
+	if n := strings.TrimSpace(runScratchGit(t, root, "rev-list", "--all", "--count")); n != "1" {
+		t.Fatalf("expected 1 commit, got %s", n)
+	}
+}

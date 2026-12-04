@@ -255,6 +255,15 @@ scripts/release-smoke.sh (before a release) ─► scripts/check-no-local-leaks.
   ln -s -f ../../hooks/pre-commit-leak-check .git/hooks/pre-commit-leak-check
   ```
 
+- **Placeholder commit identity**: the same pre-commit hook first refuses a
+  commit whose author or committer email is at `example.com`, `example.org`,
+  `example.net` (or a subdomain of them) or a `.invalid` domain. The refusal
+  prints the address and the fix: commit with your own address
+  (`git config user.email`, or `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL`);
+  a test repository uses a `.test` address. The check runs before the
+  whole-tree leak check, and it does not change which addresses file contents
+  may carry.
+
 - **`make lint`**: `check-leaks` is one of its steps (it runs the whole-tree
   check and the generated reports folder scan together), so a failing lint
   means a leak finding until you act on the report.

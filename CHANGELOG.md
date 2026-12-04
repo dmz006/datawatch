@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The pre-commit hook (`hooks/pre-commit-leak-check`) refuses a commit whose author or committer email is at `example.com`, `example.org`, `example.net` or a `.invalid` domain, and names the fix (use your own address, or a `.test` address in a test repository).
+
 ## v9.188.2 — cross-spawn security fix
 
 ### Security
