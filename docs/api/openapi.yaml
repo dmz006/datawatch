@@ -1127,6 +1127,28 @@ paths:
         `autonomous.failure_escalation.max_failures` (whole number of 1 or more, default 3),
         `autonomous.failure_escalation.steps` (a JSON array of step objects, or the text
         `backend:model[@attempts],...`; empty clears the ladder),
+        `autonomous.infra_retry.enabled` (true|false, default true),
+        `autonomous.infra_retry.max_tries` (whole number of 1 or more, default 3),
+        `autonomous.infra_retry.backoff_seconds` (a JSON array of whole seconds, 0 or
+        more each, or a comma list such as `60,300,540`; the last entry repeats when
+        there are more tries than entries; an empty list means no delay),
+        `autonomous.infra_retry.categories` (a JSON array of failure classes, or a
+        comma list: `spawn_error`, `storage_write`, `session_killed_before_delivery`,
+        `daemon_restart`; an empty list retries no class),
+        `autonomous.infra_retry.exhausted_action` (`hold` or `count`, default `hold`),
+        `autonomous.infra_retry.retry_dependents` (true|false, default true) and
+        `autonomous.infra_retry.raise_question` (true|false, default true). GET returns
+        the values in effect under `autonomous.infra_retry`.
+        `autonomous.attempt_cap.enabled` (true|false, default true),
+        `autonomous.attempt_cap.max_total` (whole number of 1 or more, default 6: the
+        attempts a task may be started for in all),
+        `autonomous.attempt_cap.free_attempts` (whole number of 1 or more, default 3:
+        the attempts that start with no wait) and
+        `autonomous.attempt_cap.backoff_minutes` (a JSON array of whole minutes, 0 or
+        more each, or a comma list such as `5,15,45`; the wait before each attempt after
+        the free ones, the last entry repeating; an empty list means no wait; unset reads
+        as `5,15,45`). GET returns the values in effect under `autonomous.attempt_cap`.
+        A project may set its own cap in its policy block as `attempt_cap`.
         `autonomous.first_attempt` (a JSON object mapping a task kind —
         implementation, docs, note or final_gate — to an object with an
         optional `backend` and an optional `model` string),
