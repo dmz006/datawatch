@@ -89,8 +89,8 @@ REPO_PARENT=$(cd "$REPO_DIR/.." && pwd)
 #     removes the scratch dirs, so the data dir is never deleted while its
 #     daemon is still running.
 # A run inside a runner must not end the runner's daemons, so it takes its own
-# state dir; a rerun after a signal (TD_REEXEC_GUARD set) keeps the first one.
-if [[ -z "${TD_REEXEC_GUARD:-}" ]]; then
+# state dir; a rerun after a signal (TD_REEXEC_GUARD holds this pid) keeps the first one.
+if [[ "${TD_REEXEC_GUARD:-}" != "$$" ]]; then
   unset TD_STATE_DIR TD_OWNER
 fi
 source "$SMOKE_DIR/test-daemon-lib.sh"

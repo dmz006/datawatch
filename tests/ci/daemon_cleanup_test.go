@@ -871,7 +871,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// Source: scripts/release-smoke.sh (td_stop_all ends only the smoke's own daemons, never the runner's inherited TD_STATE_DIR); a signalled smoke inside a runner must leave the runner's daemon alive.
+// Source: AGENT.md:58 (Test Rule: cleanup stops only what the run started); a signalled smoke inside a runner must leave the runner's daemon alive.
 func TestSmokeRunEndsOnlyItsOwnDaemon(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs release-smoke.sh twice, about 40 seconds each")
@@ -981,6 +981,7 @@ python3 -c 'import time; time.sleep(600)' "$2" &
 sentinel=$!
 td_track_pid "$sentinel" "$2"
 echo "$sentinel" > "$3"
+export TD_REEXEC_GUARD=$$
 bash "$5" >"$6" 2>&1 &
 smoke=$!
 echo "$smoke" > "$4"
