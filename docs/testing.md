@@ -2837,3 +2837,16 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | After the restart the claim stays unverified, the task is listed with `not_typed_again`, one alert is raised, the task is not typed and the one-shot is not complete. |
 | **Actual** | Fixed: unit tests pass, smoke 6 of 6 PASS. Unfixed: 8 new tests FAIL (the on-screen guard passes on both); smoke FAILs four checks, including `the one-shot reads 'complete'`. |
 | **Result** | PASS |
+
+## Release-gate test failures: reap fixtures and smoke section count (2026-12-03)
+
+### BUG: two Go tests failed in the full run of the rebuilt release
+
+| Field | Details |
+|-------|---------|
+| **Description** | `TestSessionEndReap_OwnProcessByEnvironmentIsEnded` reaped right after `exec.Cmd.Start`, when `/proc` can still show the child with no environment or command line, so nothing was proven (`Count:0`). `TestSmokeSectionCountDocMatches`: smoke section 96 was added without raising the section count on this page (99, script 100). |
+| **Steps** | Offline sandbox. Compiled `cmd/datawatch` tests, the first test with `-test.count=1500`; a temporary probe over 3000 starts; `go test ./cmd/datawatch -race -count=200 -run 'SessionEndReap\|HostLoadReap'`; `go test ./tests/ci -run TestSmokeSectionCountDocMatches`. |
+| **Expected** | The fixture returns only after its script reports in, so every reap finds it; the stated count equals the script's. |
+| **Actual** | Before: 6 of 1500 FAIL on the previous release candidate, 12 of 1500 on `main`; the probe found the session id missing right after start in over 2800 of 3000. Count test FAILed with section 96. After: race x200 0 failures, 0 race reports; the two named reap fixture tests x1500 0 failures; count test passes. |
+| **Result** | PASS |
+
