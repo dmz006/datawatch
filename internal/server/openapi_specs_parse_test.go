@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Source: the autonomous keys are config fields in internal/config/config.go AutonomousConfig; the served copy is what the daemon serves at /api/openapi.yaml.
+// Source: AGENT.md:272 (each surface documents its functions in its own reference, REST in docs/api and the openapi files); the served copy is what the daemon serves.
 func TestOpenAPIBothCopiesDocumentAutonomousRetryAndFirstAttemptKeys(t *testing.T) {
 	keys := []string{
 		"`autonomous.infra_retry.enabled`",
@@ -27,7 +27,7 @@ func TestOpenAPIBothCopiesDocumentAutonomousRetryAndFirstAttemptKeys(t *testing.
 	}
 }
 
-// Each documented upper bound must equal what PUT /api/config refuses above (infra_retry.go, attempt_cap.go), in both copies.
+// Source: docs/datawatch-definitions.md:3172 (infra retry back-off) and :3223-3239 (attempt cap); each documented bound must match what the daemon accepts, in both copies.
 func TestOpenAPIRetryAndAttemptCapDocumentServerLimits(t *testing.T) {
 	limits := []struct {
 		key, phrase string
