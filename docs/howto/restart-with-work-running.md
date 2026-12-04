@@ -44,7 +44,8 @@ planned again too.
 
 **Only the current run saves a plan.** A plan is saved only by the latest
 planning run of an Automaton, and only while the Automaton is in `planning`.
-Cancel, reject, reset and delete do not stop a planner that is already running:
+Cancel ends the planner session, which frees its slot, and starts no other.
+Reject, reset and delete do not stop a planner that is already running:
 it runs until it ends, and the daemon saves nothing from that run. The same
 holds for the earlier of two plan runs; whoever asked for it gets an error that
 says the planning run ended. A restarted round that waits for the operator pause
@@ -56,7 +57,7 @@ that is named after the exact request. A later run that sends the identical
 request (an unchanged spec and prompt) in the same folder can take the answer an
 earlier planner wrote there. After changing the spec the file name differs. To
 be sure of a fresh answer without changing the spec, wait for the old planner
-session to end, or end it, before planning again.
+session to end, or end it, before planning again. Cancel ends it for you.
 
 A further planner round that a restart carries on, including the replacement of
 a re-attached planner that ended without a plan, is a start the engine makes: it

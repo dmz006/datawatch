@@ -332,6 +332,11 @@ func ignoreFileLines(text string) map[string]bool {
 // compared with an empty one. Any other change, including one the worker made,
 // is not the daemon's.
 func isDaemonIgnoreChange(ctx context.Context, dir, rel string, run driftGitRunner) bool {
+	return isDaemonIgnoreChangeSince(ctx, dir, "HEAD", rel, run)
+}
+
+// isDaemonIgnoreChangeSince is isDaemonIgnoreChange against the file at base.
+func isDaemonIgnoreChangeSince(ctx context.Context, dir, base, rel string, run driftGitRunner) bool {
 	// Containment, checked inline on rel before any file call: reject empty,
 	// NUL-byte, absolute, '.' and any '..' escape; the cleaned local form is
 	// what is joined and read. The resolved-base check (a symlink pointing
@@ -355,7 +360,7 @@ func isDaemonIgnoreChange(ctx context.Context, dir, rel string, run driftGitRunn
 	if err != nil {
 		return false
 	}
-	head, herr := run(ctx, dir, "show", "HEAD:"+rel)
+	head, herr := run(ctx, dir, "show", base+":"+rel)
 	if herr != nil {
 		head = ""
 	}

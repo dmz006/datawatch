@@ -330,13 +330,15 @@ YAML: per-Automaton settings live in the Automaton record, not in
 
 `drift_mode` governs files that were **already uncommitted before the task started**. A separate check covers the other half: files the task's own worker edited or created that the task never declared. A file is reported as an **undeclared edit** when all of these are true:
 
-1. a commit made during the task touched it (`<pre-task SHA>..HEAD`),
+1. a commit made during the task touched it (`<pre-task SHA>..HEAD`; in worktree mode, commits the worker merged or rebased in from the base branch do not count),
 2. it was clean before the task started (so it is the worker's own edit, not pre-existing drift), and
 3. it is in neither the task's planned `files` nor its **generated files** (files the task is expected to produce, such as a verification script's output).
 
+What datawatch itself wrote is not the worker's edit: its ignore-file lines in `.gitignore` (and `.cfignore` / `.dockerignore`) and its own blocks in the rules file are not reported when a worker commits them. Any other change to those files is.
+
 Generated files count as declared, so a task that creates the files it is expected to create is not flagged. The typical hit is a worker taking a drive-by edit, for example fixing an unrelated flaky test or tweaking an adjacent file.
 
-A file is never reported by both checks. Pre-existing files belong to `drift_mode` and the worker's own edits belong to `undeclared_edit_mode`, so a single file can never trigger both. If both would block in the same attempt, the drift block fires first and the undeclared check is not reached for that attempt. Like the drift check it runs only in direct mode, right after the verifier, with read-only git commands, and it never reverts or modifies anything.
+A file is never reported by both checks. Pre-existing files belong to `drift_mode` and the worker's own edits belong to `undeclared_edit_mode`, so a single file can never trigger both. If both would block in the same attempt, the drift block fires first and the undeclared check is not reached for that attempt. Unlike the drift check, it runs in both direct and worktree mode, with one exception: a read-only task in worktree mode is not checked, because it shares the Automaton's worktree while other tasks' work is merged into it. It runs right after the verifier, with read-only git commands, and it never reverts or modifies anything.
 
 ### off / warn / block
 

@@ -17,7 +17,15 @@ func undeclaredPaths(task *Task) []string {
 }
 
 func TestCheckUndeclaredEdits_FilesGeneratedExempt(t *testing.T) {
+	for _, branch := range []string{"", "automaton/x"} {
+		checkGeneratedExempt(t, branch)
+	}
+}
+
+func checkGeneratedExempt(t *testing.T, branch string) {
+	t.Helper()
 	m, prd, task, dir, _, alerts := undeclaredFixture(t, "block", []string{"a.go"})
+	prd.Git.Branch = branch
 	task.FilesGenerated = []string{".datawatch/verify/t1.sh"}
 	driftWrite(t, dir, "a.go", "package main\n\ntype a int\n")
 	if err := os.MkdirAll(filepath.Join(dir, ".datawatch/verify"), 0o755); err != nil {
@@ -66,16 +74,89 @@ func TestCheckUndeclaredEdits_PreDirtyPlannedFileNotReported(t *testing.T) {
 	}
 }
 
-func TestCheckUndeclaredEdits_WorktreeModeSkipped(t *testing.T) {
-	m, prd, task, dir, audit, alerts := undeclaredFixture(t, "block", []string{"a.go"})
-	prd.Git.Branch = "automaton/x"
+// Record 30060001 item 9: a worktree mode Automaton with a committed stray file
+// warns in warn mode and holds in block mode.
+func TestCheckUndeclaredEdits_WorktreeMode(t *testing.T) {
+	for _, tc := range []struct {
+		mode    string
+		blocked bool
+	}{{"warn", false}, {"block", true}} {
+		m, prd, task, dir, audit, alerts := undeclaredFixture(t, tc.mode, []string{"a.go"})
+		prd.Git.Branch = "automaton/x"
+		driftGit(t, dir, "checkout", "-q", "-b", prd.Git.Branch)
+		workerCommit(t, dir)
+
+		got := m.checkUndeclaredEdits(context.Background(), prd, task)
+		if got != tc.blocked || (task.Status == TaskBlocked) != tc.blocked {
+			t.Fatalf("%s: blocked=%v status=%s", tc.mode, got, task.Status)
+		}
+		if p := undeclaredPaths(task); !reflect.DeepEqual(p, []string{"b.go"}) {
+			t.Fatalf("%s: undeclared = %v, want b.go", tc.mode, p)
+		}
+		if len(audit.acts) != 1 || len(alerts.all()) != 1 {
+			t.Fatalf("%s: audit = %v alerts = %v", tc.mode, audit.acts, alerts.all())
+		}
+	}
+}
+
+// Record 30060001 item 9: only the worker's own changes count, so commits it
+// merged from the base branch are not its edits.
+func TestCheckUndeclaredEdits_WorktreeModeMergedBaseNotReported(t *testing.T) {
+	m, prd, task, dir, _, _ := undeclaredFixture(t, "block", []string{"a.go", "b.go"})
+	prd.Git.Branch, prd.Git.BaseBranch = "automaton/x", "trunk"
+	driftGit(t, dir, "branch", "-q", "-M", "trunk")
+	driftGit(t, dir, "checkout", "-q", "-b", prd.Git.Branch)
 	workerCommit(t, dir)
+	driftGit(t, dir, "checkout", "-q", "trunk")
+	driftWrite(t, dir, "from-base.go", "package main\n")
+	driftGit(t, dir, "add", "from-base.go")
+	driftGit(t, dir, "commit", "-q", "-m", "someone else's work")
+	driftGit(t, dir, "checkout", "-q", prd.Git.Branch)
+	driftGit(t, dir, "merge", "-q", "--no-edit", "trunk")
 
 	if m.checkUndeclaredEdits(context.Background(), prd, task) || len(task.UndeclaredEdits) != 0 {
-		t.Fatal("worktree-mode PRD must be skipped")
+		t.Fatalf("base commits reported as the worker's: %v", task.UndeclaredEdits)
 	}
-	if len(audit.acts) != 0 || len(alerts.all()) != 0 {
-		t.Fatal("no audit/alert expected")
+}
+
+// Record 30060001 item 9: only the worker's own changes count. A worker that
+// commits everything also commits what datawatch wrote at session start.
+func TestCheckUndeclaredEdits_WorktreeModeDaemonWritesNotReported(t *testing.T) {
+	for _, tc := range []struct {
+		ignore string
+		want   []string
+	}{
+		{"# datawatch-managed (BL219)\n.mcp.json\n__pycache__/\n", nil},
+		{"# datawatch-managed (BL219)\n.mcp.json\nbuild/\n", []string{".gitignore"}},
+	} {
+		m, prd, task, dir, _, _ := undeclaredFixture(t, "warn", []string{"a.go"})
+		prd.Git.Branch = "automaton/x"
+		m.SetDaemonRulesTextFn(standInDaemonText(gateStandIns))
+		writeRulesFile(t, dir, baseRulesContent)
+		driftGit(t, dir, "add", "-A")
+		driftGit(t, dir, "commit", "-q", "-m", "rules")
+		task.PreTaskSHA = driftGit(t, dir, "rev-parse", "HEAD")
+		writeRulesFile(t, dir, baseRulesContent+daemonSectionsBlock)
+		driftWrite(t, dir, ".gitignore", tc.ignore)
+		driftGit(t, dir, "add", "-A")
+		driftGit(t, dir, "commit", "-q", "-m", "work")
+
+		m.checkUndeclaredEdits(context.Background(), prd, task)
+		if got := undeclaredPaths(task); !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("ignore %q: undeclared = %v, want %v", tc.ignore, got, tc.want)
+		}
+	}
+}
+
+// A read-only task shares the Automaton worktree, where other tasks' merges land.
+func TestCheckUndeclaredEdits_WorktreeModeReadOnlyTaskNotChecked(t *testing.T) {
+	m, prd, task, dir, _, alerts := undeclaredFixture(t, "block", nil)
+	prd.Git.Branch = "automaton/x"
+	task.ReadOnly = true
+	workerCommit(t, dir)
+
+	if m.checkUndeclaredEdits(context.Background(), prd, task) || len(alerts.all()) != 0 {
+		t.Fatalf("sibling work charged to a read-only task: %v", task.UndeclaredEdits)
 	}
 }
 

@@ -535,7 +535,8 @@ without waiting for the run to finish or being cancelled:
 A requeued run starts no new attempt: it neither consumes the decompose retry
 budget nor rolls the PRD back to draft, and the wait budget is not reset — the
 run keeps the time bound it was admitted with. Cancelling or rejecting the PRD
-still drops a queued planner at once ("decompose cancelled").
+still drops a queued planner at once ("decompose cancelled"). Cancel also ends
+a planner session that is already running.
 
 The outcome is the `planning` object of the reply (present on `set_llm`
 whenever a planning field — `decomposition_profile` or `decomposition_model`

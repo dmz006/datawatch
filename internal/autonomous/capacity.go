@@ -863,6 +863,10 @@ func (m *Manager) decomposeLeased(prd *PRD, backend, model string, req Decompose
 		prdID, run := prd.ID, req.run
 		req.OnPlannerSpawned = func(sessionID, outputFile string) {
 			m.recordPlannerSession(prdID, sessionID, outputFile, run)
+			// A cancel that came while the session was starting found nothing to end.
+			if status, ok := m.prdStatusOf(prdID); ok && status == PRDCancelled {
+				m.endCancelledPlanners(prdID)
+			}
 		}
 	}
 	// A start the engine made waits for an operator pause before each planner

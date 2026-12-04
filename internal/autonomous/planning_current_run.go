@@ -2,9 +2,9 @@ package autonomous
 
 // Which planning run of an Automaton may still act.
 //
-// A planner that is running is not stopped by a cancel, a reject, a reset, a
-// delete or a second plan run, so its run can come back after the Automaton has
-// moved on. Every planning run therefore has a number, held in memory (a restart
+// A cancel ends the planner session; a reject, a reset, a delete or a second plan
+// run does not. Either way a run can come back after the Automaton has moved on.
+// Every planning run therefore has a number, held in memory (a restart
 // ends every run in the daemon). A run starts a planner, records one and saves a
 // plan only while its number is the latest one and the Automaton is in planning.
 

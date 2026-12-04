@@ -8129,6 +8129,25 @@ else
   fi
 fi
 
+H "97. Automaton control: cancel ends the planner, branch Automata flag undeclared edits"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section: do not start the throwaway daemon
+else
+  ACT_OUT=$(env -u TMUX -u TMUX_TMPDIR DATAWATCH_BIN="${_DW_BIN:-}" bash "$SMOKE_DIR/release-smoke-automaton-control.sh" 2>&1)
+  ACT_RC=$?
+  if [[ $ACT_RC -eq 2 ]]; then
+    skip "automaton control: $(echo "$ACT_OUT" | grep -F 'SKIP:' | tail -1 | sed 's/^SKIP: //')"
+  else
+    while IFS= read -r line; do
+      case "$line" in
+        "PASS: "*) ok "automaton control: ${line#PASS: }" ;;
+        "FAIL: "*) ko "automaton control: ${line#FAIL: }" ;;
+      esac
+    done <<<"$ACT_OUT"
+    [[ $ACT_RC -eq 0 ]] || grep -q '^FAIL: ' <<<"$ACT_OUT" || ko "automaton control: harness fault (rc=$ACT_RC): $(tail -2 <<<"$ACT_OUT" | tr '\n' ' ' | head -c 300)"
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"

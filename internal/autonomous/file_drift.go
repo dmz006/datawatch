@@ -175,14 +175,18 @@ func CapturePreTaskDirtyFiles(ctx context.Context, dir string, run driftGitRunne
 // CommittedFilesSince returns the de-duplicated union of every file
 // touched by any commit in preSHA..HEAD in dir (git log --name-only).
 // An empty preSHA yields nil, nil.
-func CommittedFilesSince(ctx context.Context, dir, preSHA string, run driftGitRunner) ([]string, error) {
+func CommittedFilesSince(ctx context.Context, dir, preSHA string, run driftGitRunner, notOn ...string) ([]string, error) {
 	if preSHA == "" || strings.ContainsRune(preSHA, 0) || strings.HasPrefix(preSHA, "-") || strings.HasPrefix(preSHA, "/") || strings.ContainsRune(dir, 0) {
 		return nil, nil
 	}
 	if run == nil {
 		run = defaultDriftGitRunner
 	}
-	out, err := run(ctx, dir, "log", preSHA+"..HEAD", "--name-only", "--format=")
+	args := []string{"log", preSHA + "..HEAD", "--name-only", "--format="}
+	for _, ref := range notOn {
+		args = append(args, "^"+ref)
+	}
+	out, err := run(ctx, dir, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -533,6 +537,26 @@ func (m *Manager) checkForeignFileDrift(ctx context.Context, prd *PRD, t *Task) 
 	return blockPreExisting
 }
 
+// mergeableBaseRefs names the base branch refs of a worktree-mode Automaton: a
+// worker that merges the base brings their commits into its range, not its edits.
+func (m *Manager) mergeableBaseRefs(ctx context.Context, prd *PRD, dir string) []string {
+	if prd.Git.Branch == "" {
+		return nil
+	}
+	run := m.baseCommitRunner()
+	base := m.baseBranchFor(ctx, prd, dir, run)
+	var refs []string
+	for _, ref := range []string{base, "origin/" + base} {
+		if !safeRevisionArg(ref) {
+			continue
+		}
+		if _, err := run(ctx, dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}"); err == nil {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
+}
+
 // appendDriftAudit emits the file-drift audit event for one finding
 // group, if an audit sink is wired.
 func (m *Manager) appendDriftAudit(taskID, prdID, kind string, files []string) {
@@ -560,19 +584,21 @@ func (m *Manager) appendDriftAudit(taskID, prdID, kind string, files []string) {
 // (autonomous_undeclared_edit_detected), logged and raised as a warn alert
 // through the alert sink (nil-safe). Mode (EffectiveUndeclaredEditMode):
 // "off" is a full no-op, "warn" never blocks, "block" sets TaskBlocked
-// with error "undeclared_edit: <files>" and returns true. Worktree-mode
-// PRDs, an empty task dir and an empty PreTaskSHA are skipped, as in
-// checkForeignFileDrift. It never reverts, resets or un-stages anything.
+// with error "undeclared_edit: <files>" and returns true. It runs in direct
+// and worktree mode. An empty task dir and an empty PreTaskSHA are skipped. It
+// never reverts, resets or un-stages anything.
 func (m *Manager) checkUndeclaredEdits(ctx context.Context, prd *PRD, t *Task) (blocked bool) {
 	mode := m.EffectiveUndeclaredEditMode("")
 	if mode == "off" {
 		return false
 	}
 	taskDir := m.resolveTaskProjectDir(prd, t)
-	if prd.Git.Branch != "" || taskDir == "" || t.PreTaskSHA == "" {
+	// A read-only task shares the Automaton worktree while sibling branches merge into it.
+	sharesMergingTree := prd.Git.Branch != "" && m.readOnlyTaskSkipsLock(prd, t)
+	if sharesMergingTree || taskDir == "" || t.PreTaskSHA == "" {
 		return false
 	}
-	committed, err := CommittedFilesSince(ctx, taskDir, t.PreTaskSHA, m.driftGit)
+	committed, err := CommittedFilesSince(ctx, taskDir, t.PreTaskSHA, m.driftGit, m.mergeableBaseRefs(ctx, prd, taskDir)...)
 	if err != nil {
 		log.Printf("[autonomous] %s/%s undeclared-edit: git log since %s: %v", prd.ID, t.ID, t.PreTaskSHA, err)
 		return false
@@ -586,10 +612,12 @@ func (m *Manager) checkUndeclaredEdits(ctx context.Context, prd *PRD, t *Task) (
 	}
 	var findings []string
 	for _, f := range inRun {
-		if !declared[f] {
-			findings = append(findings, f)
+		if declared[f] || isIgnoreFileName(f) && isDaemonIgnoreChangeSince(ctx, taskDir, t.PreTaskSHA, f, m.baseCommitRunner()) {
+			continue
 		}
+		findings = append(findings, f)
 	}
+	findings = m.withoutDaemonOnlyChanges(ctx, taskDir, t.PreTaskSHA, findings)
 	if len(findings) == 0 {
 		return false
 	}

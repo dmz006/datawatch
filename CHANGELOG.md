@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Cancelling a planning Automaton now ends its planner session.** Before, the planner ran on and kept its capacity slot, so the next planning run could wait for it. The slot is freed and no other planner is started, also when the cancel arrives while the session is still starting. Reject, reset and delete still leave a running planner alone.
+- **The undeclared-edit check now runs on Automata with a git branch (worktree mode).** A task that commits files outside its planned and generated files is flagged on the task and the Automaton with an alert; `autonomous.undeclared_edit_mode` stays `warn` by default, and `block` now holds such tasks too. Commits brought in from the base branch, and datawatch's own ignore-file lines and rules-file blocks, are not reported. A read-only task in worktree mode is not checked.
+
 ## v9.188.3 — smoke cleanup, API limits and commit author check
 
 ### Fixed
