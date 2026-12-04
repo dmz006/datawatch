@@ -234,3 +234,43 @@ func TestShippedBackfillRecordRunsNoGit(t *testing.T) {
 		t.Fatalf("err=%v commit=%q git=%q", err, got.MergeCommit, g.calls)
 	}
 }
+
+// docs/howto/landing-record.md "choose merge_step to have the daemon check it": the commit
+// must be a commit id of the merge repository that the remote contains, on an Automation too.
+func TestShippedMergeStepOnAnAutomationIsCheckedLikeAnAutomatons(t *testing.T) {
+	r := newMERig(t)
+	p, _ := r.automaton(PRDCompleted)
+	a, err := r.m.CreateAutomation(AutomationInput{Name: "chain", Members: []AutomationMember{{PRDID: p.ID}}}, "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.m.automations.Update(a.ID, 0, func(a *Automation) error {
+		a.Status = AutomationCancelled
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	unpushed := r.mergeLocally(p.Git.Branch)
+	for v, why := range map[string]string{
+		"HEAD": "not a commit id", "origin/main": "not a commit id",
+		strings.Repeat("a", 40): "unknown commit", unpushed: "remote",
+	} {
+		_, err := r.m.RecordAutomationShipped(a.ID, "v1.0.1", time.Now(), v, ShippedSourceMergeStep)
+		if err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("%q: err = %v, want a refusal saying %q", v, err, why)
+		}
+	}
+	if _, err := r.m.MigrateCompleted(context.Background(), CompletedMigrationOpts{ID: a.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.m.automations.Get(a.ID); got.IsShipped() || got.Status != AutomationCancelled {
+		t.Fatalf("after refused records: commit %q status %s, want none and cancelled", got.MergeCommit, got.Status)
+	}
+	gitRun(t, r.repo, "push", "-q", "origin", "main")
+	for _, v := range []string{unpushed[:8], unpushed[:8]} {
+		got, err := r.m.RecordAutomationShipped(a.ID, "v1.0.1", time.Now(), v, ShippedSourceMergeStep)
+		if err != nil || got.MergeCommit != unpushed {
+			t.Fatalf("pushed %q: record %+v err %v, want the full id %s", v, got, err, unpushed)
+		}
+	}
+}
