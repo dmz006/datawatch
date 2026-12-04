@@ -10,6 +10,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A new session no longer takes an earlier session's ID.** The short ID was drawn without a check, so on a long-used install a launch could land on an old session's folder, and Claude Code then refused to start with `Session ID ... is already in use`.
 - **Reading a session's response now gives its own final message or nothing.** `GET /api/sessions/response`, `copy_response`, the chat `copy` command and the web viewer could return a shared `/tmp/claude/response.md` file or up to 200 lines of screen text. They now read the session's Claude Code transcript or pi log, and answer `kind: none` with a reason for any other backend or when there is no finished message.
 
+## v9.188.2 — cross-spawn security fix
+
+### Security
+- The channel bridge's `cross-spawn` is upgraded from 7.0.6 to 7.1.2 by an override in `channel/package.json`, closing Dependabot alerts 85 (GHSA-ghv9-86vm-4v8m, critical) and 86 (GHSA-m6qr-m48x-3xhh, high). Downstream review: `cross-spawn` is reached only through `@modelcontextprotocol/sdk`'s stdio client (`client/stdio.js`); the channel bridge uses only the server side, and the 7.x API it relies on is unchanged. No other dependency changed.
+
+## v9.188.1 — Dependency security updates
+
+### Security
+- The dependency upgrade brings four security fixes: mcp-go redirect handling (GO-2026-6911), the x/crypto openpgp advisory (GO-2026-5932), a pgx panic (GHSA-w9rp-vfrh-q8vv) and a slack callback parsing advisory (GHSA-pj2x-fjjr-q84c; that call is not used by datawatch).
+
+### Changed
+- Direct dependencies upgraded to releases at least 72 hours old: pgx 5.13.0, mcp-go 1.7.0, client_golang 1.25.0, slack 0.36.0, x/crypto 0.59.0, x/net 0.63.0, x/sys 0.50.0, x/term 0.48.0, x/text 0.44.0, mautrix 0.33.0, sqlite 1.64.0; miekg/dns 1.1.74 waits (released 2026-12-02).
+
+
 ## v9.188.0 — Restarts keep accepted events, runs and untyped tasks
 
 ### Fixed
