@@ -8039,6 +8039,8 @@ paths:
     get:
       summary: Read an Automaton's stored plan coverage record
       description: |
+        The record is computed at decompose and recomputed, with the settings then in force, when a story or task of the plan changes.
+
         Read-only view of an Automaton's plan-coverage state: `plan_coverage`
         is the stored record (null when no report has been computed yet); it
         pins its own `filters` as they were in effect when the report was
@@ -8551,6 +8553,8 @@ paths:
     post:
       summary: Edit a task's spec, read-only mark, report path, verification script or script exemption reason
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Rewrites a task's spec and/or sets its `read_only` mark, its
         `report_path`, its `verification_script` or its
         `verification_script_reason`. At least one of `new_spec`, `read_only`,
@@ -8599,6 +8603,8 @@ paths:
     post:
       summary: Add a task to a story
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Appends a task to an existing story without re-running decompose. Allowed
         while the Automaton is needs_review, revisions_asked or cancelled. Set
         `read_only` true for a task that changes no files, and `report_path` to the
@@ -8630,6 +8636,8 @@ paths:
     post:
       summary: Edit a story's title and/or description
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Rewrites a story's `new_title` and/or `new_description`. At least one is
         required; an omitted field is left unchanged. Accepted while the
         Automaton is needs_review, revisions_asked or cancelled. A
@@ -8660,6 +8668,8 @@ paths:
     post:
       summary: Add a story to a PRD
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Appends a story (title plus optional description) without re-running
         decompose. Allowed while the Automaton is needs_review, revisions_asked
         or cancelled. A `description` that carries the capped-view truncation
@@ -8725,6 +8735,8 @@ paths:
     post:
       summary: Retry, cancel or accept a task held for operator review
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         The operator's decision on a task whose status is review_needed. A
         retry requeues the task; it may carry a replaced spec, a worker (backend,
         model and effort for this task) and a narrowed list of files it may

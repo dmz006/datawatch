@@ -2826,6 +2826,16 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Actual** | `go test -count=5 -run '^TestSignalChildProcScan$' ./internal/shutdowncause/` was `ok` (0.09s) on 2026-11-16; `go vet ./internal/shutdowncause/` clean. |
 | **Result** | PASS |
 
+## Plan coverage report follows plan changes (2026-12-03)
+
+| Field | Details |
+|-------|---------|
+| **Description** | The stored plan coverage report is recomputed when stories or tasks change ([how-to](howto/plan-coverage-filters.md#after-you-change-the-plan)). |
+| **Steps** | Offline sandbox. `go test ./internal/autonomous -run 'PlanReport\|PlanWithoutReport'`, with and without the recompute; story `TS-863` against a sandbox daemon with a scripted stand-in planner. |
+| **Expected** | An edit that fails a check refuses Approve in `block` mode; fixing it lets Approve through; add and remove cases behave the same. |
+| **Actual** | Without the recompute the change tests FAIL (the two nothing-changes guards pass on both); with it all pass. TS-863: PASS. A real planner model was not run. |
+| **Result** | PASS |
+
 ## Restart during task delivery (2026-12-03)
 
 ### BUG: a restart marked a never-typed task delivered, and a one-shot then read complete

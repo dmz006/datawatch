@@ -40,6 +40,13 @@ All tests use hand-built entries, fake channels, temp folders and a stubbed brow
 
 ---
 
+## Plan coverage report follows plan changes — next patch above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Report recomputed on story and task changes | `TestPlanReport*`, `TestPlanWithoutReportStaysWithoutOne` | `go test ./internal/autonomous -run 'PlanReport\|PlanWithoutReport'` | Edit, add, remove, files, held-task retry, dependency repair, corrective work; ack bound to the surface; modes; no report stays none | Go unit | **Yes** (`internal/autonomous/plan_coverage_recheck_test.go`) | Pass | **Yes** | The change tests fail without the recompute. |
+| Approve follows plan changes on a daemon | `TS-863` | `bash scripts/run-tests.sh --stories=TS-863` | Approve refused after a failing edit or add, accepted after the fix and removal | E2E (sandbox daemon) | **Yes** (`scripts/test-stories/TS-863.sh`) | Pass | **Yes** | Run with a scripted stand-in planner; a real planner model was not run. |
+
 ## Session launch files and tokens — next patch above main
 
 A session's `datawatch` MCP entry (token and identity) moved from the shared project folder to a private per-session launch file. Every test runs on temp folders, temp git repositories and a stub `tmux`; no daemon and no real session was started.

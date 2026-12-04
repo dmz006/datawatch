@@ -116,8 +116,9 @@ and nothing in the *Read first* block does.
 
 The record — the report, the findings, the **suppressed counts** (the
 created-file findings and the requirements each filter withheld) and the
-filters it was computed under — is stored on the Automaton at decompose
-time and readable on every surface:
+filters it was computed under — is stored on the Automaton at decompose,
+recomputed [after you change the plan](#after-you-change-the-plan), and
+readable on every surface:
 
 **PWA.** Open the Automaton; the plan coverage panel shows the status line,
 the covered/missing requirement list, the findings, and the suppressed
@@ -186,15 +187,17 @@ datawatch config set autonomous.plan_coverage_scoped_requirements=false      # e
 ```
 
 Or flip either toggle off on the automaton card in Settings. A change
-applies to the **next decompose** — an already-stored report keeps the
+applies the **next time the report is computed** (a decompose, or a change
+to the plan's stories or tasks) — until then the stored report keeps the
 values it was computed under, and the suppressed counts it shows belong to
 the filters it was pinned with.
 
 ## 6. What still needs your acknowledgement
 
-Genuine findings still fail the report in `block` mode and are cleared
-only by acknowledging that exact failing surface, with an actor and a
-non-empty note:
+Genuine findings still fail the report in `block` mode. Clear one by
+[changing the plan](#after-you-change-the-plan) so the finding is gone, by
+decomposing again, or by acknowledging that exact failing surface with an
+actor and a non-empty note:
 
 ```sh
 # Read the failing surface first.
@@ -210,7 +213,35 @@ REST (`POST /api/autonomous/prds/<id>/plan_coverage/acknowledge`), MCP
 (`autonomous_prd_plan_coverage_acknowledge`) and chat. The acknowledgement
 is bound to the stored report's fingerprint, and the **suppressed count is
 not part of that fingerprint**: an acknowledgement of a genuine finding
-stays valid when only the filters change, and a plan change still voids it.
+stays valid when only the filters change, and a plan change that alters the
+failing surface voids it.
+
+### After you change the plan
+
+When an Automaton has a stored report, adding, editing or removing a story
+or task recomputes it before the change is saved, on every surface (web,
+REST, MCP, command line and chat). This includes setting a story's or task's
+files, retrying a held task with a new spec, files, read-only mark or report
+path, repairing dependencies, and the corrective tasks datawatch adds itself.
+
+- The recompute is the same check as at decompose, with the mode, ratio and
+  filters in force **at the time of the change**. An edit can therefore make
+  a plan blocked at Approve, or clear the block.
+- A change to nothing the check reads (for example the same spec again, or a
+  task's LLM or effort) leaves the stored report as it is.
+- An acknowledgement still covers only the exact failing surface it
+  acknowledged.
+- An Automaton with no stored report gets none from an edit.
+
+For example, a task edit that names a missing file blocks Approve until you
+edit it again:
+
+```sh
+datawatch autonomous prd-edit-task <id> <task-id> "Read internal/nothere/parser.go"
+datawatch autonomous prd-coverage <id>     # the missing-file finding is listed
+datawatch autonomous prd-edit-task <id> <task-id> "Read the README"
+datawatch autonomous prd-approve <id>
+```
 
 ## 7. How to tell a genuine finding from a suppressed one
 
@@ -225,7 +256,7 @@ A suppressed finding is not hidden — it is **counted**. Read the record and:
   broken reference the gate exists to catch, and its path is named in the
   report, so you can verify it against the tree.
 - **Check what the record was computed under.** The stored record carries
-  the four filter values pinned at decompose time; if the panel still looks
+  the four filter values pinned when it was computed; if the panel still looks
   like it has noise, confirm those values are the ones you expect before
   concluding a filter is off.
 - **A name cut at a space reads as a different file.** If the spec mentions a

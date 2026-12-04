@@ -60,8 +60,9 @@ other finding still applies to it, and the planner's own tasks are checked in fu
 Only datawatch sets the mark. Planner output, adding a task and instantiating a copy cannot
 set it. Changing what a marked task says or touches (its spec, files, read-only flag, report
 path or verification script, by edit or by a held-task retry) removes it; choosing its LLM or
-effort does not. The plan coverage report is computed when the plan is decomposed, so an edit
-does not recompute the stored report.
+effort does not. An edit that removes the mark recomputes the stored plan coverage report, so
+the task is then checked in full (see
+[after you change the plan](plan-coverage-filters.md#after-you-change-the-plan)).
 
 An Automaton decomposed before this mark existed has none: acknowledge its findings, or
 decompose it again.

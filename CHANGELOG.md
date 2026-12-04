@@ -21,6 +21,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A council run that cannot run again can now be cancelled, and the web run list and viewer show a running council run as running with its restart note.
 
 ### Changed
+- The plan coverage report is now recomputed when a story or task of a planned Automaton is added, edited or removed (also by a held-task retry, a dependency repair or datawatch's own corrective tasks), not only at decompose. The recompute uses the settings in force then, so an edited plan can become blocked at Approve, and fixing it clears the block. A change to nothing the check reads leaves the report as it is, an acknowledgement still covers only the exact failing surface, and an Automaton with no report gets none. Reports stored before this are recomputed at their next such change.
 - An accepted GitHub webhook and an accepted forwarded event are now saved to disk before the sender gets success, and handled once after a restart if they were not yet handled; if the save fails or the saved queue (256 items) is full the sender gets 503 and can retry, and a forwarded event whose id was already saved or handled is ignored.
 - Evaluation runs cut off by a restart now continue at start-up from the first unsaved case without repeating one; a run stopped before a command case that may already have run is paused with a reason and an alert, and a run whose suite changed is closed as "ran again, suite changed" and run again.
 

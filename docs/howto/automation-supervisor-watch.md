@@ -337,7 +337,7 @@ Each stalled Automaton is named with exactly one blocker and one action.
 | Blocker | Meaning | The one action |
 |---|---|---|
 | `lane_full` | Every lane is busy. | Wait for a lane or free one. |
-| `plan_coverage_blocked` | The plan coverage check failed and nobody has acknowledged it. | Acknowledge the coverage failure or re-decompose the Automaton. |
+| `plan_coverage_blocked` | The plan coverage check failed and nobody has acknowledged it. | Fix the plan, acknowledge the coverage failure or re-decompose the Automaton. |
 | `held` | The Automaton is on hold. | Release the hold. |
 | `stale` | The Automaton has not been touched for too long. | Refresh the Automaton or re-decompose it. |
 | `proposal_not_confirmed` | Its proposal is not confirmed. | Confirm the proposal. |
