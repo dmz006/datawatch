@@ -17,11 +17,20 @@ func TestOpenAPIBothCopiesDocumentAutonomousRetryAndFirstAttemptKeys(t *testing.
 		"`autonomous.first_attempt_escalate_after_failures`",
 		"`autonomous.retry_resume_max_context_tokens`",
 	}
+	sentences := []string{
+		"GET returns the three under `autonomous`",
+		"a task kind outside implementation/docs/note/final_gate, or a backend that needs a model (pi, pi-prompt or ollama) whose entry names no model rejects the whole PUT with 400",
+	}
 	for _, rel := range []string{"docs/api/openapi.yaml", "internal/server/web/openapi.yaml"} {
 		body := flatten(readRepoFile(t, rel))
 		for _, k := range keys {
 			if !strings.Contains(body, k) {
 				t.Errorf("%s does not document config key %s", rel, k)
+			}
+		}
+		for _, s := range sentences {
+			if !strings.Contains(body, s) {
+				t.Errorf("%s does not state the first_attempt rule %q", rel, s)
 			}
 		}
 	}
