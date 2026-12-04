@@ -269,9 +269,6 @@ check-tmux:
 check-test-daemons:
 	bash scripts/check-test-daemon-cleanup.sh
 
-check-smoke-daemon-scope:
-	bash scripts/check-smoke-daemon-scope.sh
-
 # Live test daemons (started with `start --foreground --config <path>` whose
 # path is under /tmp, in $TMPDIR, or in a datawatch-<hex> run folder). The
 # snapshot file is named by LEFTOVER_BASELINE; its default is a file that

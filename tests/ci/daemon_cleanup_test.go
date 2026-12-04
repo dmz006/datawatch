@@ -870,3 +870,181 @@ func TestMain(m *testing.M) {
 	}()
 	os.Exit(m.Run())
 }
+
+// Source: scripts/release-smoke.sh (td_stop_all ends only the smoke's own daemons, never the runner's inherited TD_STATE_DIR); a signalled smoke inside a runner must leave the runner's daemon alive.
+func TestSmokeRunEndsOnlyItsOwnDaemon(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs release-smoke.sh twice, about 40 seconds each")
+	}
+	repo := dcRepoRoot(t)
+	bash := dcBash(t)
+	scratch, err := os.MkdirTemp("", "smoke-daemon-scope.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	standalonePID := filepath.Join(scratch, "standalone.pid")
+	nestedPID := filepath.Join(scratch, "nested.pid")
+	smokePID := filepath.Join(scratch, "nested-smoke.pid")
+	sentinelPID := filepath.Join(scratch, "sentinel.pid")
+	doneMarker := filepath.Join(scratch, "smoke-done")
+	releaseMarker := filepath.Join(scratch, "release")
+	var driver *exec.Cmd
+	t.Cleanup(func() {
+		for _, p := range []string{standalonePID, nestedPID, sentinelPID} {
+			if pid := smokeReadPID(p); pid > 0 && smokeAlive(pid) {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
+		}
+		if driver != nil && driver.Process != nil {
+			_ = driver.Process.Kill()
+		}
+		if t.Failed() {
+			t.Logf("proof kept in %s (smoke logs and pid files)", scratch)
+			return
+		}
+		_ = os.RemoveAll(scratch)
+	})
+	fake := filepath.Join(scratch, "fake-datawatch")
+	if err := os.WriteFile(fake, []byte(smokeFakeDaemon), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	smokeScript := filepath.Join(repo, "scripts", "release-smoke.sh")
+	smokeEnv := func(drop []string, extra ...string) []string {
+		env := append([]string{"DATAWATCH_BIN=" + fake}, smokeSkipEnv...)
+		return append(smokeFilterEnv(drop, env...), extra...)
+	}
+
+	standalone := exec.Command(bash, smokeScript)
+	standalone.Dir = repo
+	standalone.Env = smokeEnv([]string{"TD_STATE_DIR", "TD_OWNER"}, "FAKE_DW_PIDFILE="+standalonePID)
+	standaloneLog, err := os.Create(filepath.Join(scratch, "standalone.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	standalone.Stdout, standalone.Stderr = standaloneLog, standaloneLog
+	_ = standalone.Run()
+	_ = standaloneLog.Close()
+	pid := smokeWaitPID(standalonePID)
+	if pid == 0 {
+		t.Fatalf("standalone: the smoke never started its daemon (see %s)", standaloneLog.Name())
+	}
+	if smokeAlive(pid) {
+		t.Errorf("standalone: its fake daemon %d survived the run", pid)
+	}
+
+	runnerState := filepath.Join(scratch, "runner-state")
+	if err := os.MkdirAll(runnerState, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	driver = exec.Command(bash, "-c", smokeRunnerScript, "runner",
+		filepath.Join(repo, "scripts", "test-daemon-lib.sh"), filepath.Join(scratch, "sentinel.yaml"),
+		sentinelPID, smokePID, smokeScript, filepath.Join(scratch, "nested.log"), doneMarker, releaseMarker)
+	driver.Dir = repo
+	driver.Env = smokeEnv(nil, "TD_STATE_DIR="+runnerState, "FAKE_DW_PIDFILE="+nestedPID)
+	if err := driver.Start(); err != nil {
+		t.Fatal(err)
+	}
+	fakePID := smokeWaitPID(nestedPID)
+	smokeRunPID := smokeWaitPID(smokePID)
+	if fakePID == 0 || smokeRunPID == 0 {
+		t.Fatalf("nested: the smoke never started its daemon (see %s)", filepath.Join(scratch, "nested.log"))
+	}
+	_ = syscall.Kill(smokeRunPID, syscall.SIGTERM)
+	if !smokeWaitGone(smokeRunPID, 120*time.Second) {
+		t.Errorf("nested: the signalled smoke %d did not end", smokeRunPID)
+	}
+	if !smokeWaitGone(fakePID, 10*time.Second) {
+		t.Errorf("nested: its own fake daemon %d survived the signal", fakePID)
+	}
+	runnerPID := smokeWaitPID(sentinelPID)
+	if !smokeAlive(runnerPID) {
+		t.Errorf("nested: the runner's daemon %d was ended by the smoke run", runnerPID)
+	}
+	_ = os.WriteFile(releaseMarker, nil, 0o644)
+	_ = driver.Wait()
+}
+
+const smokeFakeDaemon = "#!/usr/bin/env bash\necho $$ > \"$FAKE_DW_PIDFILE\"\nexec python3 -c 'import time; time.sleep(600)' \"$@\"\n"
+
+var smokeSkipEnv = []string{
+	"DW_SKIP_TIDY_CHECK=1", "DW_SKIP_DOCS_CHECK=1", "DW_SKIP_INTERNAL_REFS_CHECK=1",
+	"DW_SKIP_LOCAL_LEAKS_CHECK=1", "DW_SKIP_VERSION_BUMP_CHECK=1",
+	"DW_SKIP_DOCKERFILE_GO_VERSION_CHECK=1", "DW_SKIP_UNSAFE_TMUX_CALLS_CHECK=1",
+	"DW_SKIP_DOCS_AS_MCP_CHECK=1",
+}
+
+// The runner holds its own daemon in TD_STATE_DIR and starts the smoke as its child, as the runner's timeout does.
+const smokeRunnerScript = `set -u
+source "$1"
+td_install_traps
+python3 -c 'import time; time.sleep(600)' "$2" &
+sentinel=$!
+td_track_pid "$sentinel" "$2"
+echo "$sentinel" > "$3"
+bash "$5" >"$6" 2>&1 &
+smoke=$!
+echo "$smoke" > "$4"
+wait "$smoke"
+touch "$7"
+while [[ ! -e "$8" ]]; do sleep 0.2; done
+`
+
+func smokeFilterEnv(drop []string, extra ...string) []string {
+	var env []string
+	for _, kv := range dcEnv() {
+		name := strings.SplitN(kv, "=", 2)[0]
+		skip := false
+		for _, d := range drop {
+			if name == d {
+				skip = true
+			}
+		}
+		if !skip {
+			env = append(env, kv)
+		}
+	}
+	return append(env, extra...)
+}
+
+func smokeReadPID(path string) int {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	return pid
+}
+
+func smokeWaitPID(path string) int {
+	deadline := time.Now().Add(120 * time.Second)
+	for time.Now().Before(deadline) {
+		if pid := smokeReadPID(path); pid > 0 {
+			return pid
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return 0
+}
+
+func smokeAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return false
+	}
+	i := strings.LastIndex(string(b), ") ")
+	return i >= 0 && i+2 < len(b) && b[i+2] != 'Z'
+}
+
+func smokeWaitGone(pid int, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for smokeAlive(pid) {
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return true
+}

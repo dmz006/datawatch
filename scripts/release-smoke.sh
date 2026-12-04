@@ -88,9 +88,11 @@ REPO_PARENT=$(cd "$REPO_DIR/.." && pwd)
 #   TD_EXTRA_CLEANUP (smoke_extra_cleanup) runs AFTER td_stop_all and
 #     removes the scratch dirs, so the data dir is never deleted while its
 #     daemon is still running.
-# A run inside a runner inherits the runner's TD_STATE_DIR, and td_stop_all
-# would end the runner's daemons too: take a state dir of this run's own.
-unset TD_STATE_DIR TD_OWNER
+# A run inside a runner must not end the runner's daemons, so it takes its own
+# state dir; a rerun after a signal (TD_REEXEC_GUARD set) keeps the first one.
+if [[ -z "${TD_REEXEC_GUARD:-}" ]]; then
+  unset TD_STATE_DIR TD_OWNER
+fi
 source "$SMOKE_DIR/test-daemon-lib.sh"
 source "$SMOKE_DIR/lib/sandbox.sh"
 smoke_pre_stop_cleanup() {
