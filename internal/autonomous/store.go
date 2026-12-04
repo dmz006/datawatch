@@ -621,6 +621,7 @@ func (s *Store) setStoriesIf(prdID string, stories []Story, allowed func() bool)
 	}
 	prd.Story = stories
 	prd.PlanRanAt = planNotRun() // a new plan has not run
+	prd.RunBaselineStarted, prd.RunBaselineLost = false, false
 	prd.UpdatedAt = time.Now()
 	return s.persistPRD(prdID)
 }

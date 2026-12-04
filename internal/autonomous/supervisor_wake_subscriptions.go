@@ -60,6 +60,8 @@ type SupervisorWakeConfig struct {
 	SendInput func(sessionID, text string) error
 	Clock     supervisorloop.WakeClock
 	Record    *supervisorloop.WakeRecord
+	// Journal, when set, saves each wake run so a restart carries it on.
+	Journal *supervisorloop.Journal
 	// Run, when set, is called first for each delivered batch: it is the
 	// supervisor loop pass the daemon runs at once instead of waiting for the
 	// scheduled check; a retry never runs it again. The wake record counts
@@ -83,6 +85,11 @@ type noticeRaiser interface {
 
 // The daemon's subscriber is the Manager: its wake alerts depend on this.
 var _ noticeRaiser = (*Manager)(nil)
+
+// RaiseWakeAlert raises an operator alert the way the wake set does.
+func RaiseWakeAlert(subscriber WakeSubscriber, level, title, body string) {
+	SupervisorWakeConfig{Subscriber: subscriber}.alert(level, title, body)
+}
 
 // alert raises an operator alert, resolving the sink at the time of the alert.
 func (c SupervisorWakeConfig) alert(level, title, body string) {
@@ -136,16 +143,21 @@ func RegisterSupervisorWake(c SupervisorWakeConfig) *SupervisorWakeSet {
 	set.runner = supervisorloop.NewRunner(func(b supervisorloop.WakeBatch) {
 		if c.Run != nil {
 			c.Run(b)
+			if c.Journal.Blocked(b.Run) {
+				return
+			}
 			if c.Record != nil {
 				c.Record.MarkPass()
 			}
 		}
-		set.send(b.Events)
+		set.sendRun(b.Events, b.Run)
 	})
+	set.runner.SetJournal(c.Journal)
 	window := time.Duration(c.Settings.CoalesceSeconds) * time.Second
 	set.coalescer = supervisorloop.NewCoalescer(c.Clock, window, func(b supervisorloop.WakeBatch) {
 		set.runner.Submit(b)
 	})
+	set.coalescer.Accepted = memory.Arrive
 	for _, kind := range set.Kinds {
 		cancel := c.Subscriber.Subscribe(LifecycleFilter{Kinds: []string{kind}}, func(ev LifecycleEvent) {
 			set.coalescer.Offer(supervisorloop.WakeEvent{
@@ -154,6 +166,10 @@ func RegisterSupervisorWake(c SupervisorWakeConfig) *SupervisorWakeSet {
 			})
 		})
 		set.cancels = append(set.cancels, cancel)
+	}
+	set.runner.Resume()
+	for _, ev := range memory.TakeRestored() {
+		set.coalescer.Offer(ev)
 	}
 	// Wakes a replaced set left waiting.
 	if memory.Waiting() > 0 {
@@ -166,6 +182,14 @@ func RegisterSupervisorWake(c SupervisorWakeConfig) *SupervisorWakeSet {
 // Whatever was certainly not typed stays waiting and a retry is scheduled.
 // events is empty for a retry.
 func (s *SupervisorWakeSet) send(events []supervisorloop.WakeEvent) {
+	s.sendRun(events, "")
+}
+
+// sendRun is send for the events of wake run `run`, whose line is typed once.
+func (s *SupervisorWakeSet) sendRun(events []supervisorloop.WakeEvent, run string) {
+	if s.cfg.Journal.StepDone(run, supervisorloop.WakeLineStep) {
+		return
+	}
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
 	pending := s.memory.Hold(events)
@@ -211,7 +235,19 @@ func (s *SupervisorWakeSet) send(events []supervisorloop.WakeEvent) {
 		return
 	}
 	line := wakeBatchText(supervisorloop.WakeBatch{Events: news})
-	err := c.SendInput(sid, line)
+	var sent func()
+	var err error
+	if run != "" {
+		if sent, err = c.Journal.Track(run, supervisorloop.WakeLineStep, now); err != nil {
+			log.Printf("[supervisor-wake] session %s: nothing typed, cannot save that the send started: %v", sid, err)
+			s.wait(pending, "datawatch cannot save its work under way")
+			return
+		}
+	}
+	err = c.SendInput(sid, line)
+	if sent != nil {
+		sent()
+	}
 	finishing := errors.Is(err, session.ErrSessionFinishing)
 	if finishing || session.RefusedBeforeTyping(err) {
 		log.Printf("[supervisor-wake] session %s: nothing typed, %d wake(s) waiting: %v", sid, len(pending), err)
@@ -252,7 +288,7 @@ func (s *SupervisorWakeSet) count() {
 func (s *SupervisorWakeSet) wait(pending []supervisorloop.WakeEvent, why string) {
 	if s.memory.FirstNotice() {
 		s.cfg.alert("warn", "Supervisor wake not delivered yet", fmt.Sprintf(
-			"%s. Nothing was typed; %d wake(s) wait. datawatch keeps trying, into the designated supervisor session only, while the daemon runs with the wake on: a restart drops waiting wakes without another alert, the oldest are dropped beyond 200, and nothing is tried while the wake is turned off. First: %s. See datawatch supervisor-loop wake.",
+			"%s. Nothing was typed; %d wake(s) wait. datawatch keeps trying, into the designated supervisor session only, while the wake is on. Waiting wakes are saved and kept across a daemon restart (a save that fails is logged), the oldest are dropped beyond 200, and nothing is tried while the wake is turned off. First: %s. See datawatch supervisor-loop wake.",
 			why, len(pending), pending[0].Line()))
 	}
 	if n := s.memory.Dropped(); n > 0 {
@@ -333,6 +369,7 @@ func (s *SupervisorWakeSet) Close() {
 			s.stopRetry = nil
 		}
 		s.retryMu.Unlock()
+		s.runner.Close()
 		for _, c := range s.cancels {
 			c()
 		}

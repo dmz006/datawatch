@@ -8,11 +8,15 @@ package autonomous
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/statuslog"
 )
 
 // maxMemberStageLen is the longest a member's Stage label may be, in runes.
@@ -53,6 +57,8 @@ type AutomationStore struct {
 	objectTagDeriver ObjectTagDeriver
 	// idLeftoversFn, wired by NewManager, scans for leftover work (id_alloc.go).
 	idLeftoversFn func() idLeftovers
+	// Written after persist, so a failed save leaves no history entry.
+	statusLog *statuslog.Log
 }
 
 // NewAutomationStore opens (or creates) automations.jsonl under dir —
@@ -408,6 +414,7 @@ func (s *AutomationStore) Create(a *Automation) (*Automation, error) {
 		return nil, err
 	}
 	out, _ := s.Get(a.ID)
+	s.recordStatus(nil, out)
 	return out, nil
 }
 
@@ -475,6 +482,7 @@ func (s *AutomationStore) Update(id string, expectedVersion int64, mutate func(*
 			s.mu.Unlock()
 			return err
 		}
+		s.recordStatus(existing, clone)
 		out = cloneAutomation(clone)
 		return nil
 	})
@@ -489,6 +497,104 @@ func (s *AutomationStore) Update(id string, expectedVersion int64, mutate func(*
 // before the write (see ObjectTagDeriver and replaceSystemTags).
 func (s *AutomationStore) SetObjectTagDeriver(d ObjectTagDeriver) {
 	s.objectTagDeriver = d
+}
+
+func (s *AutomationStore) SetStatusLog(l *statuslog.Log) {
+	s.mu.Lock()
+	s.statusLog = l
+	s.mu.Unlock()
+}
+
+func (s *AutomationStore) recordStatus(old, cur *Automation) {
+	s.mu.Lock()
+	lg := s.statusLog
+	s.mu.Unlock()
+	if lg == nil {
+		return
+	}
+	for _, e := range automationStatusEntries(old, cur) {
+		if _, err := lg.Append(e); err != nil {
+			fmt.Fprintf(os.Stderr, "[warn] automation store: status history append: %v\n", err)
+		}
+	}
+}
+
+func automationStatusEntries(old, cur *Automation) []statuslog.Entry {
+	if old == nil && cur == nil {
+		return nil
+	}
+	base := old
+	if cur != nil {
+		base = cur
+	}
+	parents := []statuslog.Parent{{Level: statuslog.LevelAutomation, ID: base.ID, Title: base.Name}}
+	var out []statuslog.Entry
+	switch {
+	case old == nil:
+		out = append(out, statuslog.Entry{Type: statuslog.TypeCreated, Level: statuslog.LevelAutomation, ObjectID: cur.ID, Title: cur.Name, NewValue: string(cur.Status)})
+	case cur == nil:
+		out = append(out, statuslog.Entry{Type: statuslog.TypeRemoved, Level: statuslog.LevelAutomation, ObjectID: old.ID, Title: old.Name, OldValue: string(old.Status)})
+	case old.Status != cur.Status:
+		out = append(out, statuslog.Entry{Type: statuslog.TypeStatus, Level: statuslog.LevelAutomation, ObjectID: cur.ID, Title: cur.Name, OldValue: string(old.Status), NewValue: string(cur.Status)})
+	}
+
+	if old != nil && cur != nil && old.EntryMemberID != cur.EntryMemberID {
+		raw, _ := json.Marshal(map[string][2]string{"entry_member_id": {old.EntryMemberID, cur.EntryMemberID}})
+		out = append(out, statuslog.Entry{Type: statuslog.TypePath, Level: statuslog.LevelAutomation, ObjectID: cur.ID, Title: cur.Name, Detail: raw})
+	}
+
+	prev := map[string]AutomationMember{}
+	if old != nil {
+		for _, m := range old.Members {
+			prev[m.ID] = m
+		}
+	}
+	seen := map[string]bool{}
+	if cur != nil {
+		for _, m := range cur.Members {
+			seen[m.ID] = true
+			p, existed := prev[m.ID]
+			if !existed {
+				out = append(out, statuslog.Entry{Type: statuslog.TypeCreated, Level: statuslog.LevelMember, ObjectID: memberObjectID(base.ID, m.ID), Parents: parents, NewValue: string(m.Status)})
+				continue
+			}
+			if p.Status != m.Status {
+				out = append(out, statuslog.Entry{Type: statuslog.TypeStatus, Level: statuslog.LevelMember, ObjectID: memberObjectID(base.ID, m.ID), Parents: parents, OldValue: string(p.Status), NewValue: string(m.Status)})
+			}
+			if detail, changed := memberPathDetail(p, m); changed {
+				out = append(out, statuslog.Entry{Type: statuslog.TypePath, Level: statuslog.LevelMember, ObjectID: memberObjectID(base.ID, m.ID), Parents: parents, Detail: detail})
+			}
+		}
+	}
+	for id, p := range prev {
+		if !seen[id] {
+			out = append(out, statuslog.Entry{Type: statuslog.TypeRemoved, Level: statuslog.LevelMember, ObjectID: memberObjectID(base.ID, id), Parents: parents, OldValue: string(p.Status)})
+		}
+	}
+	return out
+}
+
+type memberPathChange struct {
+	OnComplete  [2]string   `json:"on_complete"`
+	OnBlocked   [2]string   `json:"on_blocked"`
+	OnFailed    [2]string   `json:"on_failed"`
+	ForkMembers [2][]string `json:"fork_members"`
+	JoinMembers [2][]string `json:"join_members"`
+}
+
+func memberPathDetail(old, cur AutomationMember) (json.RawMessage, bool) {
+	if old.OnComplete == cur.OnComplete && old.OnBlocked == cur.OnBlocked && old.OnFailed == cur.OnFailed &&
+		slices.Equal(old.ForkMembers, cur.ForkMembers) && slices.Equal(old.JoinMembers, cur.JoinMembers) {
+		return nil, false
+	}
+	raw, _ := json.Marshal(memberPathChange{
+		OnComplete:  [2]string{old.OnComplete, cur.OnComplete},
+		OnBlocked:   [2]string{old.OnBlocked, cur.OnBlocked},
+		OnFailed:    [2]string{old.OnFailed, cur.OnFailed},
+		ForkMembers: [2][]string{old.ForkMembers, cur.ForkMembers},
+		JoinMembers: [2][]string{old.JoinMembers, cur.JoinMembers},
+	})
+	return raw, true
 }
 
 // Delete removes the Automation with id. Only draft, completed and cancelled
@@ -520,6 +626,13 @@ func (s *AutomationStore) Delete(id string) error {
 			s.mu.Unlock()
 			return err
 		}
+		s.recordStatus(a, nil)
 		return nil
 	})
+}
+
+// memberObjectID keys a member's history by its Automation: member IDs are
+// only unique within one Automation, and imported graphs reuse them.
+func memberObjectID(automationID, memberID string) string {
+	return automationID + "/" + memberID
 }

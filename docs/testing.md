@@ -1557,7 +1557,7 @@ default. Recorded as a follow-up in the backlog.
 | `node --check internal/server/web/app.js` | PASS |
 | `make build` | PASS (`bin/datawatch` → `datawatch v9.0.82`) |
 | `make install` + `systemctl --user restart datawatch` | PASS (`datawatch version` → `datawatch v9.0.82`; `/api/info` → `9.0.82`) |
-| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 99 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon); section 73 covers capabilities, the summary list, alert counts and API gzip) |
+| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 100 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code); section 73 covers capabilities, the summary list, alert counts and API gzip) |
 
 ## v9.0.83 — Session-tracker git growth: output.log out of history, no implicit auto-gc (2026-10-14)
 
@@ -2825,3 +2825,38 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | vet is clean and the test passes every repeat run: the SIGTERM arrives within 30 seconds, the capture reports `terminated`, and on the procscan path the child pid with the test binary in its cmdline is among the candidates while every failing message names the candidates, the cause and its source. |
 | **Actual** | `go test -count=5 -run '^TestSignalChildProcScan$' ./internal/shutdowncause/` was `ok` (0.09s) on 2026-11-16; `go vet ./internal/shutdowncause/` clean. |
 | **Result** | PASS |
+
+## Plan coverage report follows plan changes (2026-12-03)
+
+| Field | Details |
+|-------|---------|
+| **Description** | The stored plan coverage report is recomputed when stories or tasks change ([how-to](howto/plan-coverage-filters.md#after-you-change-the-plan)). |
+| **Steps** | Offline sandbox. `go test ./internal/autonomous -run 'PlanReport\|PlanWithoutReport'`, with and without the recompute; story `TS-863` against a sandbox daemon with a scripted stand-in planner. |
+| **Expected** | An edit that fails a check refuses Approve in `block` mode; fixing it lets Approve through; add and remove cases behave the same. |
+| **Actual** | Without the recompute the change tests FAIL (the two nothing-changes guards pass on both); with it all pass. TS-863: PASS. A real planner model was not run. |
+| **Result** | PASS |
+
+## Restart during task delivery (2026-12-03)
+
+### BUG: a restart marked a never-typed task delivered, and a one-shot then read complete
+
+| Field | Details |
+|-------|---------|
+| **Description** | At boot a working screen counted as proof that a claimed task had arrived (`task_delivery_recovery.go`), and a worker still working at the end of the delivery window was marked delivered the same way. A one-shot that later printed a completion line read complete although the model never got the task. Such claims are now paused with an alert, never typed again, and an unverified claim cannot be written complete except by a person. |
+| **Steps** | Offline sandbox, `TMUX` and `TMUX_TMPDIR` removed. `go test ./internal/session -run 'RestartClaim\|WorkingAtWindowEnd\|RestartDuringDelivery\|TestTaskDelivery_'`; `bash scripts/release-smoke-restart-claim.sh` (smoke section 96: real daemon and tmux, a scripted program for Claude Code), each with the fixed and the unfixed code. |
+| **Expected** | After the restart the claim stays unverified, the task is listed with `not_typed_again`, one alert is raised, the task is not typed and the one-shot is not complete. |
+| **Actual** | Fixed: unit tests pass, smoke 6 of 6 PASS. Unfixed: 8 new tests FAIL (the on-screen guard passes on both); smoke FAILs four checks, including `the one-shot reads 'complete'`. |
+| **Result** | PASS |
+
+## Release-gate test failures: reap fixtures and smoke section count (2026-12-03)
+
+### BUG: two Go tests failed in the full run of the rebuilt release
+
+| Field | Details |
+|-------|---------|
+| **Description** | `TestSessionEndReap_OwnProcessByEnvironmentIsEnded` reaped right after `exec.Cmd.Start`, when `/proc` can still show the child with no environment or command line, so nothing was proven (`Count:0`). `TestSmokeSectionCountDocMatches`: smoke section 96 was added without raising the section count on this page (99, script 100). |
+| **Steps** | Offline sandbox. Compiled `cmd/datawatch` tests, the first test with `-test.count=1500`; a temporary probe over 3000 starts; `go test ./cmd/datawatch -race -count=200 -run 'SessionEndReap\|HostLoadReap'`; `go test ./tests/ci -run TestSmokeSectionCountDocMatches`. |
+| **Expected** | The fixture returns only after its script reports in, so every reap finds it; the stated count equals the script's. |
+| **Actual** | Before: 6 of 1500 FAIL on the previous release candidate, 12 of 1500 on `main`; the probe found the session id missing right after start in over 2800 of 3000. Count test FAILed with section 96. After: race x200 0 failures, 0 race reports; the two named reap fixture tests x1500 0 failures; count test passes. |
+| **Result** | PASS |
+

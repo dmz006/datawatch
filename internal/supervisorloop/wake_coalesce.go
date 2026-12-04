@@ -33,6 +33,8 @@ func (e WakeEvent) Key() string {
 // WakeBatch is the set of distinct conditions delivered together as one wake.
 type WakeBatch struct {
 	Events []WakeEvent
+	// Run is the saved id of the wake run carrying this batch.
+	Run string
 }
 
 // Coalescer folds a burst of wake events into one batch and never hands out
@@ -43,6 +45,9 @@ type Coalescer struct {
 	clock   WakeClock
 	window  time.Duration
 	deliver func(WakeBatch)
+	// Accepted, when set before the first Offer, is told of each condition taken
+	// in, before it can be delivered.
+	Accepted func(WakeEvent)
 
 	mu       sync.Mutex
 	pending  []WakeEvent
@@ -74,6 +79,9 @@ func (c *Coalescer) Offer(ev WakeEvent) bool {
 	if c.taken[key] || c.pendingK[key] {
 		c.mu.Unlock()
 		return false
+	}
+	if c.Accepted != nil {
+		c.Accepted(ev)
 	}
 	c.pendingK[key] = true
 	c.pending = append(c.pending, ev)

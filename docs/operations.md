@@ -2320,7 +2320,8 @@ Two append-only JSON-lines logs under `data_dir`:
 Neither log ever records the `Authorization` header or a token/nonce
 value — only request metadata (method, path, status, remote IP, user
 agent) and the resolved principal (`admin`, `session-scoped`,
-`peer:<name>`, `proxy:<name>`, or `unauthenticated`).
+`peer:<name>`, `proxy:<name>`, `observer-peer:<name>`, or
+`unauthenticated`).
 
 **Retention**: `audit.retention_days` (default 30; negative = never
 prune) applies to both logs, pruned at daemon startup and every 24h.
@@ -4712,12 +4713,14 @@ filled in by the system and are read-only; view them with
 
 Before an Automaton is Approved for its first `Run`, datawatch runs a
 **deterministic, no-LLM** plan-requirement coverage check and stores the result
-on the PRD as the `plan_coverage` record. It is a function of the spec text and
+on the PRD as the `plan_coverage` record. It is computed at decompose and
+recomputed when the plan's stories or tasks change (see
+[after you change the plan](howto/plan-coverage-filters.md#after-you-change-the-plan)). It is a function of the spec text and
 the plan text — the same inputs always produce the same report — so nothing
 about it varies from run to run the way a model judgment would.
 
 **What the report contains.** The settings the PRD was pinned to (gate `mode`
-and `plan_coverage_min_ratio` at decompose time), the report (the covered /
+and `plan_coverage_min_ratio` when the report was computed), the report (the covered /
 missing / weakened requirement counts and each unmatched requirement with its
 verdict — `covered`, `missing` or `weak`), any **structural findings** (a
 dangling `DependsOn`, a dependency cycle, a plan entry with no file provenance,
@@ -4827,6 +4830,9 @@ record fails in `block` mode without a covering acknowledgment is refused the
 ready slot as `plan_coverage_blocked` — it is not started and left stuck at the
 gate, and lane fill never acknowledges on the operator's behalf.
 
+**Clearing a block.** Edit, add or remove stories or tasks so nothing fails
+(the report is recomputed), decompose again, or acknowledge the report.
+
 **Acknowledging a failing report (the `block`-mode override).** To unblock
 Approve without fixing the plan, an operator acknowledges the *exact* failing
 surface. Every surface requires a **non-empty note** (the justification) and an
@@ -4868,11 +4874,11 @@ on every parity surface that carries `autonomous.*` config: YAML `config.yaml`,
 REST `PUT /api/config`, REST `GET/PUT /api/autonomous/config`, MCP
 `autonomous_config_set`, CLI `datawatch config set autonomous.plan_coverage_check=…`
 / `autonomous.plan_coverage_min_ratio=…`, comm `configure
-autonomous.plan_coverage_check=…`, and the PWA Settings fields. A PRD is pinned
-**at decompose time**: a mode/ratio changed later does not retroactively
-re-evaluate an already-`needs_review` PRD's stored report, and does not undo an
-ack — the ack is bound to the stored report's fingerprint, not to the live
-settings.
+autonomous.plan_coverage_check=…`, and the PWA Settings fields. A report is
+pinned to the settings **in force when it was computed** (at decompose, or at
+a later change to the plan's stories or tasks): changing a mode or ratio alone
+does not re-evaluate a stored report and does not undo an ack. The ack is bound
+to the report's fingerprint, not to the live settings.
 
 ### Plan coverage filters
 
@@ -4962,8 +4968,9 @@ requirements from the whole spec again (with the standalone-token pass
 restored). Tighten or widen what counts as a requirement with
 `autonomous.plan_coverage_requirement_sections` (an empty list restores
 `scope,constraints`) and `autonomous.plan_coverage_min_requirement_chars`
-(0 or negative restores 30). All four apply on the **next decompose**:
-an already-stored report keeps the values it was computed with.
+(0 or negative restores 30). All four apply the **next time a report is
+computed** (decompose, or a change to the plan's stories or tasks): until
+then a stored report keeps the values it was computed with.
 
 ### Session idle timeout (autonomous.session_idle_timeout_seconds)
 

@@ -36,6 +36,7 @@ const defectBasePath = "/api/autonomous/defects"
 type defectIntakeArgs struct {
 	id, title, description, kind, area, project string
 	priority                                    int
+	priorityGiven                               bool
 	files                                       []string
 }
 
@@ -56,7 +57,10 @@ func (a *defectIntakeArgs) body() (map[string]any, error) {
 	}
 	body := map[string]any{
 		"id": id, "title": a.title, "description": a.description,
-		"project": a.project, "priority": a.priority,
+		"project": a.project,
+	}
+	if a.priorityGiven {
+		body["priority"] = a.priority
 	}
 	if a.kind != "" {
 		body["kind"] = a.kind
@@ -137,7 +141,10 @@ an open batch or a new batch) and replies with the route and the reason.`,
 		Use:   "intake",
 		Short: "Route one defect (--title, --project required); prints the route and the reason",
 		Args:  cobra.NoArgs,
-		RunE:  func(_ *cobra.Command, _ []string) error { return in.run() },
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			in.priorityGiven = cmd.Flags().Changed("priority")
+			return in.run()
+		},
 	}
 	intake.Flags().StringVar(&in.id, "id", "", "Defect id (default: generated)")
 	intake.Flags().StringVar(&in.title, "title", "", "Defect title (required)")
@@ -145,7 +152,7 @@ an open batch or a new batch) and replies with the route and the reason.`,
 	intake.Flags().StringVar(&in.project, "project", "", "Project (required)")
 	intake.Flags().StringVar(&in.kind, "kind", "", "Change kind, e.g. bug")
 	intake.Flags().StringVar(&in.area, "area", "", "Code area used for batching")
-	intake.Flags().IntVar(&in.priority, "priority", 0, "Priority")
+	intake.Flags().IntVar(&in.priority, "priority", 0, "Priority (omit to follow the kind table)")
 	intake.Flags().StringSliceVar(&in.files, "file", nil, "File the fix touches (repeatable)")
 	cmd.AddCommand(intake)
 

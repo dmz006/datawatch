@@ -337,7 +337,7 @@ Each stalled Automaton is named with exactly one blocker and one action.
 | Blocker | Meaning | The one action |
 |---|---|---|
 | `lane_full` | Every lane is busy. | Wait for a lane or free one. |
-| `plan_coverage_blocked` | The plan coverage check failed and nobody has acknowledged it. | Acknowledge the coverage failure or re-decompose the Automaton. |
+| `plan_coverage_blocked` | The plan coverage check failed and nobody has acknowledged it. | Fix the plan, acknowledge the coverage failure or re-decompose the Automaton. |
 | `held` | The Automaton is on hold. | Release the hold. |
 | `stale` | The Automaton has not been touched for too long. | Refresh the Automaton or re-decompose it. |
 | `proposal_not_confirmed` | Its proposal is not confirmed. | Confirm the proposal. |
@@ -430,7 +430,9 @@ finding that already alerted does not alert again after the restart.
 last woken for each Automaton) is kept in memory only. After a restart the first
 pass that finds a stall publishes its `priority_stall` event again, even if the
 same blocker was already woken before the restart. This is one extra wake per
-stalled Automaton, not a repeat every pass.
+stalled Automaton, not a repeat every pass. The supervisor loop's record of what
+it typed is saved, so an unchanged stall list is not typed into the supervisor
+session again (see [Event wake](supervisor-loop.md#event-wake)).
 
 **Audit.** The durable trace is the finding itself (first and last seen, the
 would-alert mark, the alert time), the triage-record notes and the comparison

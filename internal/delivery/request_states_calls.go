@@ -203,7 +203,7 @@ func (w *work) dropHolder(r *Request) {
 	if n, ok := typedSend(r); ok {
 		w.t.meta = append(w.t.meta, func(m *storeMeta) { m.Notices = append(m.Notices, n) })
 	}
-	r.Holder, r.Delivery = nil, DeliveryRecord{}
+	r.Holder, r.Delivery, r.RulesVersionGiven = nil, DeliveryRecord{}, ""
 }
 
 // loseHolder applies what happens to one request when its holder ends, or

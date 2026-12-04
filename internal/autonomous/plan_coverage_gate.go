@@ -1,8 +1,8 @@
 // Plan-coverage gate — the consumer side of the stored per-PRD
 // plan-coverage record introduced alongside CheckPlanCoverage /
 // CheckPlanStructure (see plan_coverage.go and plan_coverage_findings.go):
-// compute the deterministic (non-LLM) report at decompose time for EVERY
-// mode, store it on the PRD, gate Approve in "block" mode (default), and
+// compute the deterministic (non-LLM) report at decompose time and after a
+// plan change, for EVERY mode, store it on the PRD, gate Approve in "block" mode (default), and
 // let the operator acknowledge an exact failing surface with an actor +
 // note instead of flipping the setting.
 package autonomous
@@ -193,7 +193,7 @@ func (m *Manager) planCoverageApprovalGate(prdID string, prd *PRD) error {
 		unmatched = append(unmatched, strconv.Quote(u.Requirement))
 	}
 	return fmt.Errorf(
-		"plan-coverage gate (plan_coverage_check=block): prd %q is missing %d requirement(s) from its spec — %s — and carries %d structural finding(s); approval is blocked. Re-decompose with a plan that covers the spec, or explicitly acknowledge exactly this failing surface with an actor and a non-empty note (AcknowledgePlanCoverage). A different set of unmatched requirements or findings is a new failing surface and needs a fresh acknowledgement",
+		"plan-coverage gate (plan_coverage_check=block): prd %q is missing %d requirement(s) from its spec — %s — and carries %d structural finding(s); approval is blocked. Edit the plan's stories or tasks (the report is recomputed) or re-decompose so that nothing fails, or explicitly acknowledge exactly this failing surface with an actor and a non-empty note (AcknowledgePlanCoverage). A different set of unmatched requirements or findings is a new failing surface and needs a fresh acknowledgement",
 		prdID, len(unmatched), strings.Join(unmatched, ", "), len(pc.Findings))
 }
 

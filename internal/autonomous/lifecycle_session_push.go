@@ -374,7 +374,12 @@ func (e *LifecycleSubscriptionEngine) resync() {
 			next[sub.ID] = prevActive[sub.ID]
 			continue
 		}
-		subCancel := e.m.Subscribe(sub.Filter, func(ev LifecycleEvent) { e.handle(sub, ev) })
+		var subCancel func()
+		if isOneTimeSaved(sub) {
+			subCancel = e.m.subscribeAccepting(sub.Filter, func(ev LifecycleEvent) { e.acceptOneShot(sub.ID, ev) }, func(ev LifecycleEvent) { e.handle(sub, ev) })
+		} else {
+			subCancel = e.m.Subscribe(sub.Filter, func(ev LifecycleEvent) { e.handle(sub, ev) })
+		}
 		var comm *CommFanoutSink
 		if sub.Sink.Type == SinkComm && sub.Coalesce {
 			comm = NewCommFanoutSink(e.cfg.Comm.Send, e.cfg.Comm.Window)
@@ -456,9 +461,11 @@ func (e *LifecycleSubscriptionEngine) resync() {
 }
 
 // withoutDelivery is the subscription as its owner defined it: a change of
-// the one-time message state is not an update.
+// the one-time message state or of the saved accepted event is not an update.
 func withoutDelivery(sub Subscription) Subscription {
 	sub.Delivery = nil
+	sub.Queued = nil
+	sub.Send = nil
 	return sub
 }
 
@@ -505,6 +512,14 @@ func isDeliverySink(sinkType string) bool {
 // executor's emit path — so slow targets (a stalled bridge, a busy
 // session) delay only this subscription's queue.
 func (e *LifecycleSubscriptionEngine) handle(sub Subscription, ev LifecycleEvent) {
+	if isOneTimeSaved(sub) {
+		e.handleQueuedOneShot(sub, ev)
+		return
+	}
+	e.handleEvent(sub, ev)
+}
+
+func (e *LifecycleSubscriptionEngine) handleEvent(sub Subscription, ev LifecycleEvent) {
 	if sub.ExpiresAt != nil && !sub.ExpiresAt.After(e.nowFn()) {
 		return // expired: never fires (resync also drops the filter)
 	}
@@ -599,14 +614,13 @@ func (e *LifecycleSubscriptionEngine) deliverPeer(sub Subscription, ev Lifecycle
 	if !ok {
 		return // removed while this event was queued
 	}
-	if err := e.cfg.Forwarder.Forward(ctx, sub, ev); err != nil {
-		log.Printf("[autonomous] lifecycle sub %s: peer forward: %v", sub.ID, err)
+	send := func() error { return e.cfg.Forwarder.Forward(ctx, sub, ev) }
+	if sub.OneShot {
+		e.sendOneTime(ctx, sub, ev, send)
 		return
 	}
-	if sub.OneShot {
-		if derr := e.store.Delete(sub.ID); derr != nil {
-			log.Printf("[autonomous] lifecycle sub %s: one-shot removal: %v", sub.ID, derr)
-		}
+	if err := send(); err != nil {
+		log.Printf("[autonomous] lifecycle sub %s: peer forward: %v", sub.ID, err)
 	}
 }
 
@@ -625,14 +639,13 @@ func (e *LifecycleSubscriptionEngine) deliverWebhook(sub Subscription, ev Lifecy
 	if !ok {
 		return // removed while this event was queued
 	}
-	if err := e.cfg.Webhook.Deliver(ctx, sub, ev); err != nil {
-		log.Printf("[autonomous] lifecycle sub %s: webhook delivery: %v", sub.ID, err)
+	send := func() error { return e.cfg.Webhook.Deliver(ctx, sub, ev) }
+	if sub.OneShot {
+		e.sendOneTime(ctx, sub, ev, send)
 		return
 	}
-	if sub.OneShot {
-		if derr := e.store.Delete(sub.ID); derr != nil {
-			log.Printf("[autonomous] lifecycle sub %s: one-shot removal: %v", sub.ID, derr)
-		}
+	if err := send(); err != nil {
+		log.Printf("[autonomous] lifecycle sub %s: webhook delivery: %v", sub.ID, err)
 	}
 }
 

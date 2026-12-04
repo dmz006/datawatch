@@ -433,6 +433,7 @@ func (a *API) resumeRunningPRDs() {
 			if a.M.finishIfMerged(prd) {
 				continue
 			}
+			a.M.noteRunCutOff(prd)
 			dec, now, parkedNow := a.gateBootResume(prd, PRDRunning)
 			if parkedNow {
 				parked++

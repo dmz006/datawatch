@@ -635,6 +635,9 @@ func CheckPlanStructureWithOptions(prd *PRD, stories []Story, opts PlanStructure
 			if daemonRunsTask(t) {
 				continue // daemon-mode template task: no per-task rule (daemon_mode_checks.go)
 			}
+			if t.DaemonAdded {
+				continue
+			}
 			checkFileTokens("task "+t.ID, &s, si, ti, t.Title, t.Spec)
 			// Task FilesGenerated entries are declared outputs by
 			// construction (that list *is* the producer record);
@@ -646,7 +649,7 @@ func CheckPlanStructureWithOptions(prd *PRD, stories []Story, opts PlanStructure
 	// --- Rule 4: verification script OR explicit B124 reason. ---
 	for _, s := range stories {
 		for _, t := range s.Tasks {
-			if daemonRunsTask(t) {
+			if daemonRunsTask(t) || t.DaemonAdded {
 				continue
 			}
 			if t.VerificationScript == "" && t.VerificationScriptReason == "" {

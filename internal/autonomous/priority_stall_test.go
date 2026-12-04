@@ -51,7 +51,7 @@ func TestStallBlockerMapping(t *testing.T) {
 		action string
 	}{
 		{"lane full", func(f *fakeStallSource) { f.full["a"] = true }, StallBlockerLaneFull, "wait for a lane or free one"},
-		{"coverage", func(f *fakeStallSource) { f.refusal["a"] = [2]string{LaneFillReasonPlanCoverageBlocked, "x"} }, StallBlockerPlanCoverage, "acknowledge the coverage failure or re-decompose the Automaton"},
+		{"coverage", func(f *fakeStallSource) { f.refusal["a"] = [2]string{LaneFillReasonPlanCoverageBlocked, "x"} }, StallBlockerPlanCoverage, "fix the plan, acknowledge the coverage failure or re-decompose the Automaton"},
 		{"held", func(f *fakeStallSource) { f.refusal["a"] = [2]string{LaneFillReasonHeld, "x"} }, StallBlockerHeld, "release the hold"},
 		{"operator hold", func(f *fakeStallSource) { f.refusal["a"] = [2]string{LaneFillReasonOperatorHold, "x"} }, StallBlockerHeld, "release the hold"},
 		{"stale", func(f *fakeStallSource) { f.refusal["a"] = [2]string{LaneFillReasonStale, "x"} }, StallBlockerStale, "refresh the Automaton or re-decompose it"},

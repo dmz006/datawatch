@@ -828,8 +828,8 @@ needs no restart.
   `needs_review` Automaton whose stored coverage record fails the approve gate
   in `block` mode without a covering acknowledgment is refused as
   `plan_coverage_blocked`; only the operator can acknowledge that exact failing
-  surface (with an actor and a non-empty note) or re-decompose with a covering
-  plan.
+  surface (with an actor and a non-empty note), change its stories or tasks so
+  the check passes, or re-decompose with a covering plan.
 - **It never starts an Automaton it has refused.** The ten eligibility
   reasons (see "Why lane fill skips an Automaton") apply in every mode, and a
   refused Automaton is not counted as eligible work anywhere, including the
@@ -855,7 +855,7 @@ It refuses, writes one decision-log line (found, done, how to undo) and raises e
 |---|---|
 | Every GPU lane is blocked with `pool evidence unavailable: ...` | A node could not be read and the failure is blocking. The error names the node. If the node holds work, a lane is placed on it, or it has been unreachable for less than `host_down_after_minutes`, it blocks; restore the node, or for a certificate error set the node's own TLS options (see the certificate section above). A node that is switched off and holds no work stops blocking after `host_down_after_minutes` and shows under Degraded hosts instead. If `host_down_after_minutes` is `0` every failure blocks. See the section on a degraded host. |
 | A "Degraded hosts" block shows on the card | A node is unreachable but holds no work. The lanes are judged from the other nodes. It clears on the first successful read. |
-| A lane stays idle and its newest decision is `blocked <id>: [plan_coverage_blocked] ...` | The Automaton is awaiting review and the plan-coverage gate blocks approval (`block` mode, failing stored record, no covering acknowledgment). This is the refusal rule working: the lane does not sit on an Automaton it cannot approve. Acknowledge the exact failing surface with an actor and a note, or re-decompose with a covering plan; lane fill picks it up on the next poll. |
+| A lane stays idle and its newest decision is `blocked <id>: [plan_coverage_blocked] ...` | The Automaton is awaiting review and the plan-coverage gate blocks approval (`block` mode, failing stored record, no covering acknowledgment). This is the refusal rule working: the lane does not sit on an Automaton it cannot approve. Fix the plan's stories or tasks, acknowledge the exact failing surface with an actor and a note, or re-decompose with a covering plan; lane fill picks it up on the next poll. |
 | A lane shows idle although an Automaton is running | The Automaton holds no live work and is listed in the `waiting` list with its reason. `waiting_review_merge` means it waits for the completion review; `merge_stalled` means a verified task's merge has been pending past `stalled_merge_minutes`; `no_task_startable` means no task can start. The lane is free on purpose. |
 | A running Automaton keeps a lane while its merge waits | The merge is still inside `stalled_merge_minutes`, or the setting is `0` (rule off). Lower the number to free the lane sooner. |
 | "Task merge stalled" alert | A verified task's merge has been pending past `stalled_merge_minutes` and lane fill is in `on` mode. The merge is retried. If the merge is held for the operator (a merge block, a hold or a review), it is alerted and never retried: clear the hold. |

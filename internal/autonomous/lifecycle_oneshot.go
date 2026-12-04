@@ -404,11 +404,52 @@ func (e *LifecycleSubscriptionEngine) forgetOneShot(id string) {
 	e.one.mu.Unlock()
 }
 
+// acceptOneShot saves the first event a one-time session subscription accepts,
+// before the subscriber queue can lose it.
+func (e *LifecycleSubscriptionEngine) acceptOneShot(id string, ev LifecycleEvent) {
+	if ev.ID == "" {
+		return
+	}
+	if _, err := e.store.setQueued(id, ev); err != nil {
+		log.Printf("[autonomous] lifecycle sub %s: accepted event not saved: %v", id, err)
+	}
+}
+
+// handleQueuedOneShot handles the saved accepted event first, then ev; saving the
+// message clears the saved event in the same write, so it is not acted on twice.
+func (e *LifecycleSubscriptionEngine) handleQueuedOneShot(sub Subscription, ev LifecycleEvent) {
+	cur, ok := e.store.Get(sub.ID)
+	if !ok {
+		return
+	}
+	if cur.Queued != nil {
+		saved := *cur.Queued
+		e.handleEvent(sub, saved)
+		if _, err := e.store.clearQueued(sub.ID); err != nil {
+			log.Printf("[autonomous] lifecycle sub %s: accepted event not cleared: %v", sub.ID, err)
+		}
+		if saved.ID == ev.ID {
+			return
+		}
+		if _, ok := e.store.Get(sub.ID); !ok {
+			return
+		}
+	}
+	e.handleEvent(sub, ev)
+}
+
 // resumeOneShots picks up the messages an earlier daemon run left. One saved
 // as sending may have been typed; the others never were.
 func (e *LifecycleSubscriptionEngine) resumeOneShots() {
 	for _, sub := range e.store.List("") {
+		if sub.Send != nil {
+			e.resumeSend(sub)
+			continue
+		}
 		if sub.Delivery == nil {
+			if sub.Queued != nil && isOneTimeSaved(sub) {
+				go e.handleQueuedOneShot(sub, *sub.Queued)
+			}
 			continue
 		}
 		switch sub.Delivery.State {

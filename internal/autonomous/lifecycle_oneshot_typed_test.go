@@ -33,6 +33,7 @@ type oneShotRig struct {
 	bridged []string
 	alerts  []string
 	missing bool // the session is not found
+	nowFn   func() time.Time
 	timers  []*oneShotTimer
 	delays  []time.Duration
 }
@@ -85,6 +86,9 @@ func (r *oneShotRig) engine(t *testing.T) *LifecycleSubscriptionEngine {
 			tm.f = nil
 			return stopped
 		}
+	}
+	if r.nowFn != nil {
+		e.nowFn = r.nowFn
 	}
 	if err := e.Start(); err != nil {
 		t.Fatalf("Start: %v", err)

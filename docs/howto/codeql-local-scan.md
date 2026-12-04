@@ -223,7 +223,11 @@ The change is your working tree, committed or not (ignored files are left out),
 compared with the merge base of `BASE` (default `main`) and `HEAD`. Exit 0 means
 it adds nothing. A new finding prints as `NEW file:line rule message` followed by
 the command that reruns that check; findings the base already has print as `old`.
-A check that cannot run fails and says why.
+A check that cannot run fails and says why. For `gosec` that includes a package
+Go or `gosec` cannot load, and an analysis `gosec` skipped (an import cycle skips
+its taint analysis); only `testdata` fixtures may stay unscanned, and their load
+errors must not grow against the base. While the base has such a package, the
+change that repairs it fails too.
 
 - Tool versions come from the CI workflows. CI takes the latest `gosec` and
   `govulncheck`; locally the installed ones are used and their versions printed.

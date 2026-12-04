@@ -57,6 +57,9 @@ func TestSubprocessSurvivesDaemonRestart(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start: %v", err)
 	}
+	// The re-attached watcher finishes the record after the test returns; wait
+	// for it before the task folder is removed.
+	t.Cleanup(m.WaitBackground)
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() })
 	if err := os.WriteFile(subprocessFile(sess, subprocessPIDFile), []byte(fmt.Sprint(cmd.Process.Pid)), 0644); err != nil {
 		t.Fatal(err)

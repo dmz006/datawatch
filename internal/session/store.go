@@ -610,6 +610,8 @@ type Session struct {
 	// why for a kill, how it exited for a natural end, or "process gone,
 	// finalised" for a gone record. Empty while the session runs.
 	EndNote string `json:"end_note,omitempty"`
+	// LostInRestart: a restart ended it, so its record is not a result of its work.
+	LostInRestart bool `json:"lost_in_restart,omitempty"`
 }
 
 // UnmarshalJSON accepts both the v7.0.0-alpha.27 field name

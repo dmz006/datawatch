@@ -1073,7 +1073,9 @@ is not verified and not done. It is retried as a [launch
 failure](infrastructure-retry.md#what-counts-as-transient) and held when the
 retries run out. Proof is the task seen on screen after datawatch typed it, or,
 after a daemon restart mid-delivery, the task on screen or an answer recorded
-since this start.
+since this start. A worker whose task is
+[paused](#a-task-datawatch-cannot-show-arrived) is not ended for silence or
+retried while the paused entry is open.
 None of these stands in for it: that datawatch had started typing, a commit made
 when the session ended, a screen captured on an earlier start, a finished
 checkpoint file with a passing check, or the `DATAWATCH_COMPLETE: claude done`
@@ -1086,6 +1088,23 @@ never typed the task again, is retried too.
 With the channel off the task is part of the launch command. Such a worker is
 judged by what it left: a completion line of its own plus a commit or a stored
 response. The launch command's exit line does not count as its own.
+
+### A task datawatch cannot show arrived
+
+A restart can catch a delivery half done. If datawatch then sees the agent
+working with no sign of the task, the task unsent in the box, or no input box
+for the whole delivery window, it cannot tell whether the task ran. It types
+nothing and you get one alert, **Task paused, not shown to have arrived**.
+
+1. Open the session and look at what it did.
+2. If the task is not there, send it yourself. Once it shows above the input box
+   datawatch marks it delivered and closes the paused entry.
+3. If the work is already done, set the session state to complete yourself;
+   nothing the session prints does that while the task is unverified.
+4. To drop the entry, cancel the schedule (`datawatch session schedule list`,
+   then `cancel <id>`). datawatch still does not type the task again.
+
+Field details: [api/sessions.md](../api/sessions.md#task-delivery-on-launch).
 
 ### The check before datawatch types on its own
 
@@ -1131,6 +1150,20 @@ which is typed without Enter.
 - A task delivery that stays refused ends the session. The reason says the task
   was not typed again; an earlier attempt may already have typed it, so check
   what ran in that terminal.
+- A restarted session that resumes its conversation and is already working
+  never shows an empty prompt. When no ready prompt appears by the end of the
+  last delivery attempt, task delivery reads
+  the screen and asks the liveness check (process alive, output or channel
+  activity within the liveness window). An active session whose screen shows
+  work, with its input row on screen, is left running with nothing typed, even
+  when text is already in its input box, and the daemon logs it. Unless its task
+  is on screen above the input box, the task is then
+  [paused](#a-task-datawatch-cannot-show-arrived): not marked delivered. A choice
+  dialog, a rate-limit screen, a worker with no input row, a dead process or a
+  session silent past the window is still ended. The one exception is text in the box
+  that is not the task's, found at the end of the window while a schedule store
+  is running: the task is held until the box is free and the session is left
+  running.
 - A refused scheduled command is marked failed and is not retried, and a
   recurring one stops. This includes a shell command you scheduled for a Claude
   session whose Claude Code has left.

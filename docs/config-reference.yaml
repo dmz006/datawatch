@@ -4390,7 +4390,7 @@ autonomous:
   override_queued_tasks: true
   # Plan-requirement coverage gate mode — how the deterministic, no-LLM
   # plan-requirement coverage check (internal/autonomous/plan_coverage.go,
-  # recorded on the PRD at decompose time) gates PRD approval. Valid values
+  # recorded on the PRD at decompose and recomputed on plan changes) gates PRD approval. Valid values
   # off, warn, block; anything else is rejected. Default block: approving a
   # PRD with a failing plan-coverage report is blocked until the operator
   # acknowledges that exact failing surface (REST POST
@@ -4472,7 +4472,7 @@ autonomous:
   # They shape the findings and the requirement set of a NEWly computed
   # report; a stored report keeps the values it was computed with (pinned at
   # compute time, like the gate mode and the ratio), and a config change
-  # applies on the next decompose. See
+  # applies at the next decompose or plan change. See
   # docs/operations.md#plan-coverage-filters.
   #
   # Filter 1: a file a task says it creates, adds, writes or generates, or
@@ -5718,8 +5718,8 @@ acceptance:
   # Early warning before a needed-by time, in hours (0 = 24).
   warn_hours: 0
   # The independent reviewer's model: a Claude Sonnet or Haiku name, never
-  # Opus. Empty (default) = no reviewer. No effect until the daemon can start
-  # reviewer runs.
+  # Opus. Empty (default) = no reviewer. Each run is a fresh one-shot Claude
+  # Code session; none starts during a usage hold.
   reviewer_model: ""
   # File only (no API writes it): a YAML file that replaces default item lists.
   defaults_file: ""

@@ -22,7 +22,8 @@ decides what may go to the next holder and lists the rest for you.
 ## What this does not cover
 
 - **Do not use pipelines or graphs for work that must not be lost.** They are
-  not requests. An interrupted pipeline is only listed.
+  not requests. A pipeline carries on after a restart, or is paused (see
+  [After a restart](pipeline-chaining.md#after-a-restart)).
 - **This computer only.** A request to or from another datawatch computer is
   refused and nothing is saved.
 - **Containers, opencode and other workers** have no proven way to receive a
@@ -45,6 +46,8 @@ decides what may go to the next holder and lists the rest for you.
 - The proof is per session. It carries to a second role while the session holds
   one. A session that holds no role any more (released, or ended) proves it
   again at its next one.
+- A supervisor's handover lists the open requests for its project: their IDs,
+  kinds, states and reason codes, never their words.
 
 ## Workers
 

@@ -160,8 +160,10 @@ func (m *Manager) pushAfterCommit(sess *Session, sha string) {
 	var res git.PushResult
 	switch p {
 	case git.PushBranch:
-		branch, err := NewProjectGit(dir).CurrentBranch()
-		if err != nil || branch == "" || branch == "HEAD" {
+		pg := NewProjectGit(dir)
+		if refusal := pg.refuseInSubfolder("push"); refusal != nil {
+			res = git.PushResult{Kind: git.PushFailOther, Reason: refusal.Error()}
+		} else if branch, err := pg.CurrentBranch(); err != nil || branch == "" || branch == "HEAD" {
 			// Detached HEAD with no branch to push.
 			res = git.PushResult{Kind: git.PushFailOther, Reason: "detached HEAD: no branch to push"}
 		} else {
@@ -295,6 +297,13 @@ func (m *Manager) pushUnpushedBeforeTeardown(sess *Session) PushReport {
 	rep.Count = count
 	if count == 0 {
 		return rep // nothing unpushed — no push attempt at all
+	}
+	if refusal := NewProjectGit(dir).refuseInSubfolder("push"); refusal != nil {
+		rep.Reason = refusal.Error()
+		m.recordTeardownPushRefused(sess, rep.Reason)
+		m.saveTeardownPushState(sess)
+		log.Printf("session %s: teardown push refused (%s), commits stay local", sess.ID, rep.Reason)
+		return rep
 	}
 	if branch == "" {
 		// Detached HEAD: there is no working branch to push, so the

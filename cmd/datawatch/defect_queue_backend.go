@@ -217,7 +217,8 @@ func storedDefects(prd *autonomouspkg.PRD, meta defectBatchMeta) []autonomouspkg
 		title := strings.TrimPrefix(st.Title, "Fix defect "+id+": ")
 		out = append(out, autonomouspkg.QueueDefect{
 			ID: id, Title: title, Description: st.Description, Priority: prd.Priority,
-			Project: meta.Project, Area: meta.Area, Files: append([]string(nil), st.FilesPlanned...),
+			NoPriority: st.DefectNoPriority,
+			Project:    meta.Project, Area: meta.Area, Files: append([]string(nil), st.FilesPlanned...),
 		})
 	}
 	return out
@@ -243,10 +244,22 @@ func defectBatchEditable(prd *autonomouspkg.PRD) error {
 	return fmt.Errorf("batch %s is %s; only a draft, needs_review or revisions_asked batch can change", prd.ID, prd.Status)
 }
 
-func (b *defectQueueBackend) setPriority(prdID string, n int) {
+// A pin intake did not set is the operator's (or predates the mark): never cleared or lowered.
+func (b *defectQueueBackend) applyPriority(prdID string, n int, explicit bool, rule string) {
+	table := b.amgr.PriorityByKind()
 	b.amgr.Store().MutatePRD(prdID, func(p *autonomouspkg.PRD) bool {
-		p.Priority = n
-		p.PrioritySource = autonomouspkg.PrioritySourceExplicit
+		pinned := p.PrioritySource == autonomouspkg.PrioritySourceExplicit
+		if pinned && !p.PriorityFromIntake &&
+			(!explicit || n <= p.Priority || rule == config.DefectPriorityFirstMember) {
+			return false
+		}
+		if explicit {
+			p.Priority, p.PriorityFromIntake = n, true
+			p.PrioritySource = autonomouspkg.PrioritySourceExplicit
+			return true
+		}
+		p.PrioritySource, p.PriorityFromIntake = "", false
+		p.Priority, p.PrioritySource = autonomouspkg.ResolvePriority(p, table)
 		return true
 	})
 }
@@ -311,7 +324,7 @@ func (b *defectQueueBackend) CreateBatch(d autonomouspkg.QueueDefect) (string, e
 	if err := b.amgr.SetPRDKind(prd.ID, autonomouspkg.PRDKindBug); err != nil {
 		return fail(err)
 	}
-	b.setPriority(prd.ID, plan.Batch.Priority)
+	b.applyPriority(prd.ID, plan.Batch.Priority, plan.Batch.HasExplicitPriority(), set.PriorityRule)
 	return prd.ID, nil
 }
 
@@ -373,7 +386,7 @@ func (b *defectQueueBackend) AddToBatch(batchID string, d autonomouspkg.QueueDef
 	if _, err := store.UpdatePRDFieldsDatawatch(batchID, defectBatchTitle(meta), renderDefectBatchSpec(meta, set, all)); err != nil {
 		return err
 	}
-	b.setPriority(batchID, batch.Priority)
+	b.applyPriority(batchID, batch.Priority, batch.HasExplicitPriority(), set.PriorityRule)
 	return nil
 }
 
@@ -410,7 +423,7 @@ func (b *defectQueueBackend) CreateTinyFix(d autonomouspkg.QueueDefect, change a
 	if err := b.amgr.SetPRDKind(prd.ID, autonomouspkg.PRDKindBug); err != nil {
 		return fail(err)
 	}
-	b.setPriority(prd.ID, d.Priority)
+	b.applyPriority(prd.ID, d.Priority, !d.NoPriority, "")
 	return prd.ID, nil
 }
 
@@ -498,7 +511,7 @@ func (b *defectQueueBackend) SplitStory(batchID, storyID string) (string, error)
 	if err := b.amgr.SetPRDKind(np.ID, autonomouspkg.PRDKindBug); err != nil {
 		return fail(err)
 	}
-	b.setPriority(np.ID, split.Batch.Priority)
+	b.applyPriority(np.ID, split.Batch.Priority, split.Batch.HasExplicitPriority(), set.PriorityRule)
 
 	// The original batch: drop the moved story, unhook the shared
 	// dependencies, refresh the spec and priority.
@@ -512,7 +525,7 @@ func (b *defectQueueBackend) SplitStory(batchID, storyID string) (string, error)
 	if _, err := store.UpdatePRDFieldsDatawatch(batchID, defectBatchTitle(meta), renderDefectBatchSpec(meta, set, plan.Batch.Defects)); err != nil {
 		return "", err
 	}
-	b.setPriority(batchID, plan.Batch.Priority)
+	b.applyPriority(batchID, plan.Batch.Priority, plan.Batch.HasExplicitPriority(), set.PriorityRule)
 	return np.ID, nil
 }
 

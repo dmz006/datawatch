@@ -86,25 +86,28 @@ func (m *Manager) ShownSchedules(entries []*ScheduledCommand) []*ScheduledComman
 		return m.store.Snapshot(sess), true
 	})
 	for _, sc := range out {
-		if sc.StartedSessionID != "" && sc.StartedSessionNote == "" && m.schedStore.taskNeverTyped(sc.StartedSessionID) {
-			sc.StartedSessionNote = "its task was never typed (see the held schedule of that session)"
+		if sc.StartedSessionID != "" && sc.StartedSessionNote == "" {
+			sc.StartedSessionNote = m.schedStore.heldTaskNote(sc.StartedSessionID)
 		}
 	}
 	return out
 }
 
-// taskNeverTyped reports that fullID's task was held and never typed from
-// there. A one-time shell is told apart by its own record.
-func (s *ScheduleStore) taskNeverTyped(fullID string) bool {
+// heldTaskNote says what a held task that was never typed from its entry
+// leaves unsaid about fullID. A one-time shell is told apart by its own record.
+func (s *ScheduleStore) heldTaskNote(fullID string) string {
 	if s == nil {
-		return false
+		return ""
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, sc := range s.entries {
 		if sc.HeldSource == heldTaskSource && sc.SessionID == fullID && sc.State != SchedDone {
-			return true
+			if sc.NotTypedAgain {
+				return "its task was not shown to have arrived (see the held schedule of that session)"
+			}
+			return "its task was never typed (see the held schedule of that session)"
 		}
 	}
-	return false
+	return ""
 }

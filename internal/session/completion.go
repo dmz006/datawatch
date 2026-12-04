@@ -91,6 +91,9 @@ func (m *Manager) ownResult(s *Session) (runResult, bool) {
 // read is what the caller itself read; reported: an agent's report or signal.
 func (m *Manager) proveComplete(sess *Session, read []string, reported bool) bool {
 	snap := m.store.Snapshot(sess)
+	if claimUnshown(&snap) {
+		return snap.proof.Shown()
+	}
 	if !proofRequired(&snap) {
 		return true
 	}
@@ -164,7 +167,13 @@ func (m *Manager) findSession(id string) (*Session, bool) {
 const refusedNote = "recorded failed: written complete with nothing showing that the run succeeded"
 
 func unproven(s *Session) bool {
-	return s.State == StateComplete && !s.proof.Shown() && proofRequired(s)
+	return s.State == StateComplete && !s.proof.Shown() && (proofRequired(s) || claimUnshown(s))
+}
+
+// claimUnshown reports a task datawatch set out to type and has not seen
+// arrive: whatever the screen prints, only a person can call that complete.
+func claimUnshown(s *Session) bool {
+	return s.BackendFamily == "claude-code" && s.DaemonDeliversTask && s.TaskDeliveryUnverified
 }
 
 // refuseUnproven is the last word on complete, however it was written.

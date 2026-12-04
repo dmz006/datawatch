@@ -137,6 +137,9 @@ type ScheduledCommand struct {
 	HeldSince   *time.Time `json:"held_since,omitempty"`
 	HeldAlerted bool       `json:"held_alerted,omitempty"`
 	HeldSource  string     `json:"held_source,omitempty"`
+	// NotTypedAgain marks a task nothing shows arrived: it is listed and
+	// alerted, and never typed from this entry.
+	NotTypedAgain bool `json:"not_typed_again,omitempty"`
 
 	// The next three are never stored: ShownSchedules sets them on the copy
 	// it returns for a schedule that started a session.

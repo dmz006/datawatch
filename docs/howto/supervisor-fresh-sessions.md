@@ -77,9 +77,18 @@ Every fresh session starts from one handover with three layers, in this order:
    supervisor pack** that ships with datawatch, the **project rules pack** you
    write, and the project's own **rules file**. The project texts come after the
    default, so on a conflict they win.
+   The default pack also names the sections of `AGENT.md` (the test, comment,
+   documentation, testing, git, versioning, release and decision rules), the doer and watcher playbooks, the
+   supervisor rules and lessons plan and the recorded standing corrections that a
+   fresh session reads before it acts, so those rules stay in one place.
 3. **Direction.** Each plan of the project in order, with its goal, its next
    piece of work, and every Automaton with its state. A blocked Automaton shows
    the reason it is blocked.
+
+The handover also has an **Open requests for this role** section, placed after
+the build context: the project's open requests by ID, kind, state and reason
+code, never their words. Closed ones (done, failed, expired, cancelled) are left
+out, and a request store that cannot be read says so instead of listing nothing.
 
 Corrections and the pinned state record ride along with the handover (see the
 next two sections). The handover is assembled at the moment the session starts,

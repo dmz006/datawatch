@@ -585,6 +585,10 @@ func (m *Manager) synthesizeCorrectiveWorkAttempt(prd *PRD, verdict GuardrailVer
 	title := autoFixTaskTitlePrefix + fmt.Sprintf("%s findings (attempt %d)", verdict.Guardrail, attempt)
 	spec := contentFixHint(verdict)
 
+	recheck, err := m.planRecheck(prd.ID)
+	if err != nil {
+		return nil, nil, err
+	}
 	var storyID string
 	if targetStoryID != "" {
 		storyID = targetStoryID
@@ -624,6 +628,11 @@ func (m *Manager) synthesizeCorrectiveWorkAttempt(prd *PRD, verdict GuardrailVer
 			if prd != fresh {
 				m.store.WithLock(func() { *prd = *fresh })
 			}
+		}
+	}
+	if cur, ok := m.store.GetPRD(prd.ID); ok && recheck() {
+		if err := m.store.SavePRD(cur); err != nil {
+			return nil, nil, err
 		}
 	}
 	story, _ := m.store.GetPRD(prd.ID)

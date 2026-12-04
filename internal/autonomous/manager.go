@@ -25,6 +25,7 @@ import (
 	"github.com/dmz006/datawatch/internal/autonomous/scan"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/git"
+	"github.com/dmz006/datawatch/internal/inboundq"
 	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/metrics"
 	"github.com/dmz006/datawatch/internal/pipeline"
@@ -1496,6 +1497,8 @@ var builtinTypes = []AutomatonType{
 
 // Manager is the public façade for the autonomous package.
 type Manager struct {
+	planRecheckMu sync.Mutex
+
 	// archivedTaskCursor is the archived Automaton the last periodic pass
 	// stopped at while releasing task work (worktree_cleanup_archived.go).
 	// Guarded by mu.
@@ -1752,7 +1755,8 @@ type Manager struct {
 	lifeHistory lifecycleHistory
 	// BL427 (phase 5) — receiving side of peer forwarding; nil until
 	// SetForwardReceive. Read on every forwarded envelope (lifecycle_forward_receive.go).
-	forwardRecv atomic.Pointer[ForwardReceiveConfig]
+	forwardRecv  atomic.Pointer[ForwardReceiveConfig]
+	forwardInbox atomic.Pointer[inboundq.Queue]
 
 	// Holder-name resolver (capacity_titles.go) — lazily created, one shared
 	// title snapshot so a whole capacity response resolves in one store read.
@@ -4742,6 +4746,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 		m.endPlanRun(id)
 		prd.Story = nil
 		prd.PlanRanAt = planNotRun()
+		prd.RunBaselineStarted, prd.RunBaselineLost = false, false
 		prd.ApprovedBy = ""
 		prd.ApprovedAt = nil
 		prd.RejectionReason = ""
@@ -4982,6 +4987,10 @@ func (m *Manager) EditTask(prdID, taskID, newSpec string, readOnly *bool, report
 	if prd.Status != PRDNeedsReview && prd.Status != PRDRevisionsAsked && prd.Status != PRDCancelled && prd.Status != PRDBlocked && prd.Status != PRDFailed {
 		return nil, fmt.Errorf("prd %q status %q is locked; only needs_review / revisions_asked / cancelled / blocked / failed (scope-lint tasks only) accept task edits", prdID, prd.Status)
 	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	found := false
 	var editErr error
 	m.store.WithLock(func() {
@@ -5035,6 +5044,7 @@ func (m *Manager) EditTask(prdID, taskID, newSpec string, readOnly *bool, report
 					if verificationScriptReason != "" {
 						prd.Story[si].Tasks[ti].VerificationScriptReason = verificationScriptReason
 					}
+					prd.Story[si].Tasks[ti].DaemonAdded = false
 					prd.Story[si].Tasks[ti].UpdatedAt = time.Now()
 					found = true
 					break
@@ -5061,6 +5071,7 @@ func (m *Manager) EditTask(prdID, taskID, newSpec string, readOnly *bool, report
 			applyEditVerifyScriptPreflight(prd, verificationScript)
 		}
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -5070,6 +5081,10 @@ func (m *Manager) EditTask(prdID, taskID, newSpec string, readOnly *bool, report
 
 // RepairDependsOn (v8.36.6) — see Store.RepairDependsOn's doc comment.
 func (m *Manager) RepairDependsOn(prdID, actor string) (*PRD, error) {
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	prd, err := m.store.RepairDependsOn(prdID)
 	if err != nil {
 		return nil, err
@@ -5080,6 +5095,7 @@ func (m *Manager) RepairDependsOn(prdID, actor string) (*PRD, error) {
 			Note: "resolved DependsOn titles to real story/task IDs",
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -5215,6 +5231,13 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 				}
 				return m.recoverPendingTask(prd, si, taskID, actor)
 			}
+		}
+	}
+	recheck := func() bool { return false }
+	if review != nil { // only a review retry changes the task's plan
+		var err error
+		if recheck, err = m.planRecheck(prdID); err != nil {
+			return nil, err
 		}
 	}
 	found := false
@@ -5444,6 +5467,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 	if lockedErr != nil {
 		return nil, lockedErr
 	}
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -5758,6 +5782,10 @@ func (m *Manager) AddStory(prdID, title, description, actor string) (*PRD, error
 	if strings.TrimSpace(title) == "" {
 		return nil, fmt.Errorf("title is required")
 	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	story, err := m.store.AddStory(prdID, title, description)
 	if err != nil {
 		return nil, err
@@ -5769,6 +5797,7 @@ func (m *Manager) AddStory(prdID, title, description, actor string) (*PRD, error
 			Note: fmt.Sprintf("story=%s title=%q", story.ID, title),
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -5785,6 +5814,10 @@ func (m *Manager) RemoveStory(prdID, storyID, actor string) (*PRD, error) {
 	if !statusAcceptsStructuralEdits(prd.Status) {
 		return nil, fmt.Errorf("prd %q status %q is locked; only needs_review / revisions_asked / cancelled / failed accept structural edits", prdID, prd.Status)
 	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	if err := m.store.RemoveStory(prdID, storyID); err != nil {
 		return nil, err
 	}
@@ -5795,6 +5828,7 @@ func (m *Manager) RemoveStory(prdID, storyID, actor string) (*PRD, error) {
 			Note: fmt.Sprintf("story=%s", storyID),
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -5866,6 +5900,10 @@ func (m *Manager) AddTaskReadOnly(prdID, storyID, title, spec, actor string, dep
 	if strings.TrimSpace(title) == "" {
 		return nil, fmt.Errorf("title is required")
 	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	task, err := m.store.AddTask(prdID, storyID, title, spec, dependsOn)
 	if err != nil {
 		return nil, err
@@ -5906,6 +5944,7 @@ func (m *Manager) AddTaskReadOnly(prdID, storyID, title, spec, actor string, dep
 			Note: note,
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -5956,6 +5995,10 @@ func (m *Manager) RemoveTask(prdID, storyID, taskID, actor string) (*PRD, error)
 			return nil, refuse
 		}
 	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	if err := m.store.RemoveTask(prdID, storyID, taskID); err != nil {
 		return nil, err
 	}
@@ -5999,6 +6042,7 @@ func (m *Manager) RemoveTask(prdID, storyID, taskID, actor string) (*PRD, error)
 			Note: fmt.Sprintf("story=%s task=%s", storyID, taskID),
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -6013,6 +6057,10 @@ func (m *Manager) EditStory(prdID, storyID, newTitle, newDescription, actor stri
 	}
 	if !statusAcceptsStructuralEdits(prd.Status) {
 		return nil, fmt.Errorf("prd %q status %q is locked; only needs_review / revisions_asked / cancelled / failed accept story edits", prdID, prd.Status)
+	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
 	}
 	found := false
 	m.store.WithLock(func() {
@@ -6044,6 +6092,7 @@ func (m *Manager) EditStory(prdID, storyID, newTitle, newDescription, actor stri
 			Note: fmt.Sprintf("story=%s title_chars=%d desc_chars=%d", storyID, len(newTitle), len(newDescription)),
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -6309,6 +6358,10 @@ func (m *Manager) SetStoryFiles(prdID, storyID string, files []string, actor str
 	if len(files) > 50 {
 		files = files[:50]
 	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	found := false
 	m.store.WithLock(func() {
 		for si := range prd.Story {
@@ -6330,6 +6383,7 @@ func (m *Manager) SetStoryFiles(prdID, storyID string, files []string, actor str
 			Note: fmt.Sprintf("story=%s n=%d", storyID, len(files)),
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -6350,12 +6404,17 @@ func (m *Manager) SetTaskFiles(prdID, taskID string, files []string, actor strin
 	if len(files) > 50 {
 		files = files[:50]
 	}
+	recheck, err := m.planRecheck(prdID)
+	if err != nil {
+		return nil, err
+	}
 	found := false
 	m.store.WithLock(func() {
 		for si := range prd.Story {
 			for ti := range prd.Story[si].Tasks {
 				if prd.Story[si].Tasks[ti].ID == taskID {
 					prd.Story[si].Tasks[ti].FilesPlanned = files
+					prd.Story[si].Tasks[ti].DaemonAdded = false
 					prd.Story[si].Tasks[ti].UpdatedAt = time.Now()
 					found = true
 					break
@@ -6376,6 +6435,7 @@ func (m *Manager) SetTaskFiles(prdID, taskID string, files []string, actor strin
 			Note: fmt.Sprintf("task=%s n=%d", taskID, len(files)),
 		})
 	})
+	recheck()
 	if err := m.store.SavePRD(prd); err != nil {
 		return nil, err
 	}
@@ -7740,6 +7800,7 @@ func (m *Manager) InstantiateTemplate(templateID string, vars map[string]string,
 				t2 := t
 				t2.Spec = subst(t.Spec)
 				t2.Title = subst(t.Title)
+				t2.DaemonAdded = false
 				tasks2 = append(tasks2, t2)
 			}
 			st2.Tasks = tasks2
@@ -8665,6 +8726,7 @@ func (m *Manager) SetPRDPriority(prdID string, n int) error {
 	m.store.WithLock(func() {
 		prd.Priority = n
 		prd.PrioritySource = PrioritySourceExplicit
+		prd.PriorityFromIntake = false
 		prd.UpdatedAt = time.Now()
 	})
 	if err := m.store.SavePRD(prd); err != nil {

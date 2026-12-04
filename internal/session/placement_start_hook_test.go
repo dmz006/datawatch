@@ -38,6 +38,7 @@ func startPlacementSubprocess(t *testing.T, f placementHookFixture) *Session {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
+	t.Cleanup(f.mgr.WaitBackground)
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		if cur, ok := f.mgr.store.Get(sess.FullID); ok && cur.State.IsTerminal() {

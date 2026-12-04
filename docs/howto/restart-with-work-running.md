@@ -254,6 +254,12 @@ restart interrupted keeps its saved baseline until it completes or you reset
 it, so its own work is never part of what it is compared with. A task launched
 by an older daemon has no saved picture.
 
+Test results held only in memory are lost at a restart, so the command runs again
+and datawatch says so: a cut-off gate run on the task's history, a task
+folder's baseline on the task's history, and the run baseline (taken in the
+Automaton's own folder when its run starts or resumes) in the Automaton's
+Decisions log.
+
 Release check 80 restarts a sandbox daemon in every matrix state, with a clean
 stop and with a hard kill, ending what the shipped unit (`KillMode=process`)
 ends. No state is skipped. The older

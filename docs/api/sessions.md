@@ -46,7 +46,7 @@ running when the daemon shuts down, and a state set through
 Restarting a session, setting it back to a live state, or the daemon bringing it
 back because its terminal is still alive clears both fields, so the next end is
 recorded. The two writes made outside the daemon's session manager set them too:
-`datawatch session stop-all` run against the saved store
+`datawatch session stop-all` run against the saved store (the daemon is not answering)
 (`killed by cli.session-stop-all: <reason>`) and the virtual sessions of a
 council run (`complete` or `failed by council.persona: <reason>`).
 
@@ -79,10 +79,22 @@ reads the screen before doing anything:
 
 | What the screen or output shows | What the daemon does |
 |---|---|
-| An answer in the recorded output, a working agent, or the task above the input box | Marks delivery verified. Nothing is typed. |
-| The task, or a paste chip, still sitting unsent in the input box | Types nothing and leaves the session as it is. The launch does not count as started. |
+| An answer in the recorded output, or the task above the input box (also while the agent works) | Marks delivery verified. Nothing is typed. |
+| A working agent with no sign of the task above its input box | Pauses the task. |
+| The task, or a paste chip, still sitting unsent in the input box | Pauses the task. |
 | An empty input box that stays unchanged for 3 seconds | Types the task again under the same claim, with the normal attempts and window. The launch reads as started while this runs; if it fails, the session ends with the usual delivery failure reason. |
-| No input box within the delivery window | Types nothing and leaves the session as it is. |
+| No input box within the delivery window | Pauses the task. |
+
+A **paused task** is also what a delivery leaves when the agent is alive and
+working at the end of its last window and the task is not on screen. It is listed as
+a schedule of the session holding the task, with `not_typed_again: true` and the
+reason in `last_error`, and raises one alert, `Task paused, not shown to have
+arrived`. datawatch never types the task from it, and a later restart does not
+type it either, also after you cancel the entry. When the task shows above the
+input box (for example because you sent it), delivery is marked verified and the
+entry closes. While `task_delivery_unverified` is true the session cannot be
+written `complete`, whatever it prints; only a person setting the state can do
+that, and a run whose terminal is gone reads `failed` instead of `complete`.
 
 Each outcome is written to the daemon log as `task delivery for <id> ...`. A
 record saved before these two fields existed reads as verified, so an upgrade

@@ -1,0 +1,92 @@
+package server
+
+import (
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Source: internal/server/questions.go handleQuestionRaise (201 wrapper with warnings, 422 refuse mode) and handleQuestionGet (403, context_ref), per review-openapi-queue-step-report.md.
+func TestOpenAPIQuestionsDocumentHandlerResponses(t *testing.T) {
+	served := loadSpec(t, "internal/server/web/openapi.yaml")
+	post := specOperation(t, served, "/api/questions", "post")
+	if !hasKey(post, "warnings") || !hasKey(post, "422") {
+		t.Fatalf("served POST /api/questions must document the 201 warnings and the 422 refuse-mode response")
+	}
+	if !hasKey(specOperation(t, served, "/api/questions/{id}", "get"), "403") {
+		t.Fatalf("served GET /api/questions/{id} must document the 403 for a peer without the read capability")
+	}
+	if !hasKey(specOperation(t, served, "/api/questions", "get"), "context_ref") || !hasKey(specOperation(t, served, "/api/questions/{id}", "get"), "context_ref") {
+		t.Fatalf("served GET /api/questions and /api/questions/{id} must document the computed context_ref")
+	}
+
+	docs := loadSpec(t, "docs/api/openapi.yaml")
+	created := specOperation(t, docs, "/api/questions", "post")
+	if !hasKey(created, "question") || !hasKey(created, "warnings") || !hasKey(created, "422") {
+		t.Fatalf("docs POST /api/questions must wrap the 201 record under \"question\", document its warnings, and the 422 refuse-mode response")
+	}
+	if !hasKey(specOperation(t, docs, "/api/questions/{id}", "get"), "403") {
+		t.Fatalf("docs GET /api/questions/{id} must document the 403 for a peer without the read capability")
+	}
+	if !hasKey(specOperation(t, docs, "/api/questions", "get"), "context_ref") || !hasKey(specOperation(t, docs, "/api/questions/{id}", "get"), "context_ref") {
+		t.Fatalf("docs GET /api/questions and /api/questions/{id} must document the computed context_ref")
+	}
+	components, _ := docs["components"].(map[string]any)
+	schemas, _ := components["schemas"].(map[string]any)
+	if _, ok := schemas["QuestionContextRef"]; !ok {
+		t.Fatalf("docs spec must define the QuestionContextRef component that context_ref refers to")
+	}
+}
+
+func loadSpec(t *testing.T, rel string) map[string]any {
+	t.Helper()
+	var spec map[string]any
+	if err := yaml.Unmarshal([]byte(readRepoFile(t, rel)), &spec); err != nil {
+		t.Fatalf("%s does not parse as YAML: %v", rel, err)
+	}
+	return spec
+}
+
+func specOperation(t *testing.T, spec map[string]any, path, method string) map[string]any {
+	t.Helper()
+	paths, _ := spec["paths"].(map[string]any)
+	item, _ := paths[path].(map[string]any)
+	op, _ := item[method].(map[string]any)
+	if op == nil {
+		t.Fatalf("spec has no %s %s", method, path)
+	}
+	return op
+}
+
+func hasKey(v any, key string) bool {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, child := range x {
+			if k == key || hasKey(child, key) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range x {
+			if hasKey(child, key) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// The daemon serves internal/server/web/openapi.yaml at /api/openapi.yaml (server.go:232) and docs/api/openapi.yaml is the source; yaml.v3 rejects duplicate keys that PyYAML accepts silently.
+func TestOpenAPISpecsParseAsYAML(t *testing.T) {
+	for _, rel := range []string{"docs/api/openapi.yaml", "internal/server/web/openapi.yaml"} {
+		t.Run(rel, func(t *testing.T) {
+			var spec map[string]any
+			if err := yaml.Unmarshal([]byte(readRepoFile(t, rel)), &spec); err != nil {
+				t.Fatalf("%s does not parse as YAML: %v", rel, err)
+			}
+			if _, ok := spec["paths"]; !ok {
+				t.Fatalf("%s has no paths", rel)
+			}
+		})
+	}
+}

@@ -65,7 +65,7 @@ type defectIntakeRequest struct {
 	Files       []string `json:"files"`
 	Kind        string   `json:"kind"`
 	Area        string   `json:"area"`
-	Priority    int      `json:"priority"`
+	Priority    *int     `json:"priority,omitempty"`
 	Project     string   `json:"project"`
 }
 
@@ -104,10 +104,16 @@ func (s *Server) handleDefectIntake(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "defect queue is disabled for project "+req.Project, http.StatusConflict)
 		return
 	}
-	dec, err := autonomous.Intake(autonomous.IntakeDefect{
+	in := autonomous.IntakeDefect{
 		ID: req.ID, Title: req.Title, Description: req.Description, Files: req.Files,
-		Kind: req.Kind, Area: req.Area, Priority: req.Priority, Project: req.Project,
-	}, autonomous.IntakeState{Store: s.defectQueue, Log: s.defectLog},
+		Kind: req.Kind, Area: req.Area, Project: req.Project,
+	}
+	if req.Priority != nil {
+		in.Priority = *req.Priority
+	} else {
+		in.NoPriority = true
+	}
+	dec, err := autonomous.Intake(in, autonomous.IntakeState{Store: s.defectQueue, Log: s.defectLog},
 		autonomous.IntakeConfig{Queue: q})
 	if err != nil {
 		http.Error(w, "defect intake failed: "+err.Error(), http.StatusInternalServerError)

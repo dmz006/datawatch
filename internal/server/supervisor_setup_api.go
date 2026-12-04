@@ -56,6 +56,7 @@ type SupervisorSetupDeps struct {
 	Records     *supervisorloop.StateRecords
 	Corrections *supervisorloop.Corrections
 	Clock       supervisorloop.Clock
+	Requests    supervisorloop.OpenRequestSource
 }
 
 // SetSupervisorSetup wires the set-up routes. Nil leaves them answering 503.
@@ -283,7 +284,7 @@ func (d *SupervisorSetupDeps) SpawnTask(project, model, pass, scheduleName strin
 	// The handover carries the explicit model: override the stored settings.
 	asm := &supervisorloop.HandoverAssembler{
 		Session: d.Session, Rules: d.Rules, Plans: d.Plans, Clock: d.Clock,
-		Overrides: modelOverride{base: d.Overrides, model: model},
+		Overrides: modelOverride{base: d.Overrides, model: model}, Requests: d.Requests,
 	}
 	ho, err := asm.AssembleHandover(project)
 	if err != nil {

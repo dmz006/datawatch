@@ -5516,6 +5516,55 @@ paths:
         "403": {description: "Federated peer lacks the autonomous write capability"}
         "405": {description: "Only POST is provided"}
         "409": {description: "A final gate is running; try again when it has finished"}
+  /api/autonomous/defects/intake:
+    post:
+      summary: Route one defect into the defect queue
+      description: |
+        Routes one defect to a tiny-fix Automaton, an open draft batch of the same
+        project and area, or a new batch. The tiny-fix lane is tried first when
+        the change is eligible (`files` and `kind` pass the lane's rules) and a
+        re-check of the operator-visible paths passes; otherwise the defect goes
+        to a batch and `tiny_fix_refusal` names the refused paths. Writes: it
+        creates or extends an Automaton and appends the decision to the intake
+        log. Refused with 409 when `autonomous.defect_queue.enabled` is off for
+        the project. Same as the `autonomous_defect_intake` MCP tool.
+      operationId: autonomousDefectIntake
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, title, project]
+              properties:
+                id: {type: string, description: Defect id}
+                title: {type: string, description: Short defect title}
+                description: {type: string}
+                files: {type: array, items: {type: string}, description: Repo-relative paths the fix is expected to touch}
+                kind: {type: string, description: "Declared change kind: test_only, docs_only, script_only, rule_tweak or lint_tweak. Any other value is not a tiny fix."}
+                area: {type: string, description: Area used to pick an open batch}
+                priority: {type: integer, description: "Higher is more urgent. Omit it to take the priority from the kind table (priority_by_kind). An explicit value, 0 included, pins the batch or Automaton."}
+                project: {type: string, description: Project the defect belongs to}
+      responses:
+        "200":
+          description: The routing decision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [route, reason]
+                properties:
+                  route: {type: string, enum: [tiny_fix, open_batch, new_batch]}
+                  batch_id: {type: string, description: "The batch or Automaton the defect went to; absent when none"}
+                  reason: {type: string}
+                  tiny_fix_refusal: {type: string, description: "Set when the tiny-fix lane refused a change that looked eligible and the defect went to a batch"}
+        "400": {description: "Invalid JSON, or id, title or project is missing"}
+        "403": {description: "Federated peer or session lacks the autonomous write capability"}
+        "405": {description: "Only POST is provided"}
+        "409": {description: "The defect queue is disabled for the project"}
+        "500": {description: "The store or the intake decision log failed; the message names the error"}
+        "503": {description: "The defect queue or the config is not available"}
   /api/autonomous/prds/{id}/request_revision:
     parameters: [{name: id, in: path, required: true, schema: {type: string}}]
     post:
@@ -7990,6 +8039,8 @@ paths:
     get:
       summary: Read an Automaton's stored plan coverage record
       description: |
+        The record is computed at decompose and recomputed, with the settings then in force, when a story or task of the plan changes.
+
         Read-only view of an Automaton's plan-coverage state: `plan_coverage`
         is the stored record (null when no report has been computed yet); it
         pins its own `filters` as they were in effect when the report was
@@ -8502,6 +8553,8 @@ paths:
     post:
       summary: Edit a task's spec, read-only mark, report path, verification script or script exemption reason
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Rewrites a task's spec and/or sets its `read_only` mark, its
         `report_path`, its `verification_script` or its
         `verification_script_reason`. At least one of `new_spec`, `read_only`,
@@ -8550,6 +8603,8 @@ paths:
     post:
       summary: Add a task to a story
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Appends a task to an existing story without re-running decompose. Allowed
         while the Automaton is needs_review, revisions_asked or cancelled. Set
         `read_only` true for a task that changes no files, and `report_path` to the
@@ -8581,6 +8636,8 @@ paths:
     post:
       summary: Edit a story's title and/or description
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Rewrites a story's `new_title` and/or `new_description`. At least one is
         required; an omitted field is left unchanged. Accepted while the
         Automaton is needs_review, revisions_asked or cancelled. A
@@ -8611,6 +8668,8 @@ paths:
     post:
       summary: Add a story to a PRD
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         Appends a story (title plus optional description) without re-running
         decompose. Allowed while the Automaton is needs_review, revisions_asked
         or cancelled. A `description` that carries the capped-view truncation
@@ -8676,6 +8735,8 @@ paths:
     post:
       summary: Retry, cancel or accept a task held for operator review
       description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
         The operator's decision on a task whose status is review_needed. A
         retry requeues the task; it may carry a replaced spec, a worker (backend,
         model and effort for this task) and a narrowed list of files it may
@@ -10733,6 +10794,8 @@ paths:
         Push body wraps the StatsResponse v2 with `shape` and
         `peer_name` fields so the parent can roll up envelopes
         per-peer. peer_name in the body must match the path segment.
+        When the daemon has `server.token` set, the peer's own token alone
+        is accepted on this route, and only for this peer's name.
       operationId: observerPeerPush
       tags: [Observer]
       security:
@@ -13155,11 +13218,32 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/QuestionRaise"}
       responses:
-        "201": {description: "The stored question record"}
+        "201":
+          description: The stored question record under `question`; `warnings` is present only in warn mode when the quality check found something
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  question: {type: object}
+                  warnings:
+                    type: array
+                    items: {type: object, properties: {code: {type: string, enum: [no_tradeoffs, text_too_short, tracker_id]}, message: {type: string}}}
         "400": {description: "Malformed body, or a validation rule failed (every offending field named); nothing is stored", content: {"text/plain": {schema: {type: string}}}}
         "403": {description: "Federated peer lacks the autonomous write capability", content: {"text/plain": {schema: {type: string}}}}
         "405": {description: "Method not allowed", content: {"text/plain": {schema: {type: string}}}}
         "413": {description: "Body over the 64 KiB cap", content: {"text/plain": {schema: {type: string}}}}
+        "422":
+          description: Refused by the quality check in refuse mode; nothing was stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: {type: string}
+                  findings:
+                    type: array
+                    items: {type: object, properties: {code: {type: string, enum: [no_tradeoffs, text_too_short, tracker_id]}, message: {type: string}}}
         "500": {description: "The store could not append or replay the question", content: {"text/plain": {schema: {type: string}}}}
         "503": {description: "The autonomous.questions.enabled switch is off (named in the message), or the question store is not wired", content: {"text/plain": {schema: {type: string}}}}
     get:
@@ -13170,8 +13254,9 @@ paths:
         `text` is a case-insensitive substring over the question text, the
         option labels and tradeoffs, and the answer quotes; `asker` is an
         exact match on `asked_by`. `limit` is a positive integer, default 100,
-        capped at 1000. Needs the autonomous read capability when called by a
-        federated peer.
+        capped at 1000. Every row also carries a computed `context_ref` (see the
+        QuestionContextRef schema); it is built for this read and is not stored.
+        Needs the autonomous read capability when called by a federated peer.
       operationId: questionList
       tags: [Questions]
       parameters:
@@ -13181,7 +13266,21 @@ paths:
         - {name: text, in: query, required: false, schema: {type: string}, description: "Case-insensitive substring over question text, option labels and tradeoffs, and answer quotes"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, default: 100, maximum: 1000}}
       responses:
-        "200": {description: "count and questions, newest first"}
+        "200":
+          description: count and questions, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: {type: integer}
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      description: The stored question fields, plus the computed context_ref.
+                      properties:
+                        context_ref: {$ref: "#/components/schemas/QuestionContextRef"}
         "400": {description: "An unknown state or context (named in the error), or a limit that is not a positive integer (\"limit must be a positive integer\")", content: {"text/plain": {schema: {type: string}}}}
         "403": {description: "Federated peer lacks the autonomous read capability", content: {"text/plain": {schema: {type: string}}}}
         "405": {description: "Method not allowed", content: {"text/plain": {schema: {type: string}}}}
@@ -13201,13 +13300,25 @@ paths:
         option, the verbatim quote exactly as stored, actor, surface,
         created_at). An asker that cannot subscribe polls this one read
         for the whole return path. The full answer log, with text, is the
-        answers read.
+        answers read. The question also carries a computed `context_ref`, built for
+        this read and not stored (see the QuestionContextRef schema).
       operationId: questionGet
       tags: [Questions]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "question (state, priority, return_path included on the record), answer_count, current_answer_id, and the standing answer's summary, or null while it has no answer"}
+        "200":
+          description: question (state, priority, return_path included on the record, with context_ref), answer_count, current_answer_id, and the standing answer's summary, or null while it has no answer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  question:
+                    type: object
+                    properties:
+                      context_ref: {$ref: "#/components/schemas/QuestionContextRef"}
+        "403": {description: "Federated peer lacks the autonomous read capability", content: {"text/plain": {schema: {type: string}}}}
         "404": {description: Unknown question id, content: {"text/plain": {schema: {type: string}}}}
         "405": {description: Method not allowed, content: {"text/plain": {schema: {type: string}}}}
         "503": {description: "The autonomous.questions.enabled switch is off, or the question store is not wired", content: {"text/plain": {schema: {type: string}}}}
@@ -16203,6 +16314,7 @@ components:
         spec: {type: string}
         depends_on: {type: array, items: {type: string}}
         read_only: {type: boolean, description: "The task changes no files, so it may skip the tree lock when autonomous.parallel.read_only_tasks is on. Absent = false. Set through add_task and edit_task, or by decompose"}
+        daemon_added: {type: boolean, readOnly: true, description: "datawatch appended this task from a standard task. The plan check does not report missing_verification or unresolved_file for it. No request can set it; editing the task removes it"}
         report_path: {type: string, description: "The one clean repo-relative report file this read-only task may write; under .datawatch/reports/. Absent = the task writes nothing. Only honored on a read-only task"}
         merge_state: {type: string, enum: [pending, merged, conflict, held], description: "State of the merge of the task branch into the PRD branch (worktree-per-task mode). Absent for a task that works in the PRD worktree"}
         merge_commit: {type: string, description: "The PRD branch commit that carries the task work once merge_state is merged"}
@@ -16389,12 +16501,12 @@ components:
           example: "hal9000-a3f2"
         name:
           type: string
+          description: Optional human-readable name (set at creation or via rename)
+          example: "auth refactor"
         priority:
           type: integer
           default: 0
           description: Capacity-queue priority; higher is admitted first when capacity is contended
-          description: Optional human-readable name (set at creation or via rename)
-          example: "auth refactor"
         task:
           type: string
           description: Original task description
@@ -16855,6 +16967,9 @@ components:
           type: string
           description: "Re-arm state: empty, `retrying` (after a failed start), `waiting_capacity` (refused for capacity; retries with backoff, never later than the next scheduled time), `gave_up` (the re-arm policy gave up; the schedule stays failed and an alert was raised) or `waiting_session` (a command schedule with a session_name and no live session of that name; it stays pending)"
           enum: ["", retrying, waiting_capacity, gave_up, waiting_session]
+        not_typed_again:
+          type: boolean
+          description: A paused session task. datawatch cannot show it arrived, so it is listed and alerted and never typed from this entry; the entry closes once the task shows on screen.
         firing_since:
           type: string
           format: date-time
@@ -17530,6 +17645,17 @@ components:
           description: "Set when a pending create merged into the keeper tag named in tag"
           allOf: [{$ref: "#/components/schemas/TagRegistryNote"}]
 
+    QuestionContextRef:
+      type: object
+      description: |
+        Where a question was raised, computed on every read from the stored
+        context links. Never stored on the question record.
+      properties:
+        kind: {type: string, enum: [proposal, automaton, task, registry_row, none], description: "none when the question has no context or its link is missing"}
+        title: {type: string, description: "A proposal's file name; an Automaton's or task's stored name when it can be resolved and its id otherwise; a registry row's key"}
+        id: {type: string, description: "The Automaton id, task id or registry row key; empty for a proposal or no context"}
+        doc_path: {type: string, description: "A proposal's repository-relative path; empty when the stored path is not repository-relative"}
+        viewer_url: {type: string, description: "The in-app documents viewer link for a proposal that is a markdown file inside the served docs tree (for example /diagrams.html#docs/plans/plan.md); empty for any other path"}
     QuestionOption:
       description: "One named option of an operator question. A question must carry 2 to 20 options with unique ids."
       type: object

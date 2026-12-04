@@ -50,6 +50,23 @@ When a story is decomposed:
 Standard tasks are applied in the `shadow` and `enforce` decompose-lint modes. With
 `off`, the decomposer applies none.
 
+### Appended tasks and the plan check
+
+datawatch marks each task it appends (`daemon_added` in the task record). The plan check
+does not report `missing_verification` or `unresolved_file` for a marked task, because the
+planner did not write it, so a clean plan can be approved without an acknowledgement. Every
+other finding still applies to it, and the planner's own tasks are checked in full.
+
+Only datawatch sets the mark. Planner output, adding a task and instantiating a copy cannot
+set it. Changing what a marked task says or touches (its spec, files, read-only flag, report
+path or verification script, by edit or by a held-task retry) removes it; choosing its LLM or
+effort does not. An edit that removes the mark recomputes the stored plan coverage report, so
+the task is then checked in full (see
+[after you change the plan](plan-coverage-filters.md#after-you-change-the-plan)).
+
+An Automaton decomposed before this mark existed has none: acknowledge its findings, or
+decompose it again.
+
 ## The built-in standard tasks
 
 The built-in pack holds six standard tasks. Each one is written to avoid blocking

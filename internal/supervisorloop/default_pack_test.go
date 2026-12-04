@@ -168,3 +168,53 @@ func TestDefaultPackRulesReachTheHandover(t *testing.T) {
 		}
 	}
 }
+
+// Design source: docs/howto/supervisor-fresh-sessions.md, "The three layers":
+// a fresh supervisor learns the AGENT.md rules by name from the default pack.
+func TestDefaultPackNamesAgentMdRuleSectionsThatExist(t *testing.T) {
+	rules, err := os.ReadFile(filepath.Join(defaultPackDir, "rules.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := os.ReadFile("../../AGENT.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ named, heading string }{
+		{"Test Rule: Tests Prove Designed Use", "## Test Rule: Tests Prove Designed Use"},
+		{"Comment Rule: Minimalist AI Commenting", "## Comment Rule: Minimalist AI Commenting"},
+		{"Documentation Rules", "## Documentation Rules"},
+		{"Definitions follow the app; each surface has its own reference; workflows get how-tos", "### Definitions follow the app; each surface has its own reference; workflows get how-tos"},
+		{"Testing Requirements", "## Testing Requirements"},
+		{"Design-document verification", "### Design-document verification"},
+		{"Section C", "### Section C"},
+		{"Git Discipline", "## Git Discipline"},
+		{"Versioning", "## Versioning"},
+		{"Release vs Patch Discipline", "## Release vs Patch Discipline"},
+		{"Decision Making", "## Decision Making"},
+		{"Decision Interview Protocol (DIP)", "## Decision Interview Protocol"},
+	} {
+		if !strings.Contains(string(rules), c.named) {
+			t.Errorf("rules.md does not name %q", c.named)
+		}
+		if !strings.Contains(string(agent), c.heading) {
+			t.Errorf("AGENT.md has no heading %q", c.heading)
+		}
+	}
+	if strings.Contains(string(rules), "Tests Prove Designed Use.\n- A test checks") {
+		t.Error("rules.md copies the rule text instead of naming the section")
+	}
+	for _, named := range []string{
+		"datawatch result get doer-playbook",
+		"datawatch result get watcher-playbook",
+		"docs/plans/2026-10-17-supervisor-rules-and-lessons.md",
+		"datawatch supervisor-setup correction list --project",
+	} {
+		if !strings.Contains(string(rules), named) {
+			t.Errorf("rules.md does not point at %q", named)
+		}
+	}
+	if _, err := os.Stat("../../docs/plans/2026-10-17-supervisor-rules-and-lessons.md"); err != nil {
+		t.Errorf("rules plan named by rules.md is missing: %v", err)
+	}
+}

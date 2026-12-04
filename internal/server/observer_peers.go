@@ -275,6 +275,32 @@ func (s *Server) handlePeerRegister(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func observerPeerPushTarget(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, "/api/observer/peers/")
+	if !ok {
+		return "", false
+	}
+	name, ok := strings.CutSuffix(rest, "/stats")
+	if !ok || name == "" || strings.Contains(name, "/") {
+		return "", false
+	}
+	return name, true
+}
+
+func (s *Server) verifyObserverPeerPushToken(r *http.Request, tok string) (string, bool) {
+	if s.peerRegistry == nil || tok == "" || r.Method != http.MethodPost {
+		return "", false
+	}
+	name, ok := observerPeerPushTarget(r.URL.Path)
+	if !ok {
+		return "", false
+	}
+	if _, err := s.peerRegistry.Verify(name, tok); err != nil {
+		return "", false
+	}
+	return name, true
+}
+
 // handlePeerPush accepts a Shape B / C peer's stats push. Auth is
 // bearer-token in this Phase A; HMAC signature verification is added
 // in Task 3 alongside the peer-side push loop.

@@ -44,7 +44,7 @@ Each datawatch instance is identified by `name` + `shape`:
 - **Shape C** = Cluster — a single representative for a whole
   Kubernetes cluster.
 
-Peers register with each other via `datawatch observer peer-register`
+Peers register with each other via `datawatch observer peer register`
 (or auto-register from the agent fleet). Once registered, each pushes
 periodic snapshots (process envelopes, system stats, optional memory
 summaries) over the same Tailscale mesh used for agent workloads.
@@ -152,8 +152,8 @@ true` (warned at startup).
 - `datawatch start` — daemon up on each host.
 - Tailscale or Headscale mesh established between hosts (see
   [`tailscale-mesh.md`](tailscale-mesh.md)).
-- Operator role on each host (peer-register is gated).
-- **`observer.peers.allow_register: true`** must be set in `~/.datawatch/datawatch.yaml` on the **primary** host before any peer (including `datawatch-stats` sidecars and agent workers) can register. Without this flag, all inbound peer-register calls are rejected — no error is surfaced on the registering peer; it simply cannot push.
+- Operator role on each host (peer registration is gated).
+- **`observer.peers.allow_register: true`** must be set in `~/.datawatch/datawatch.yaml` on the **primary** host before any peer (including `datawatch-stats` sidecars and agent workers) can register. Without this flag, all inbound peer registration calls are rejected — no error is surfaced on the registering peer; it simply cannot push.
 
 > **Pre-conditions for peer registration**: The primary daemon's config must include `observer.peers.allow_register: true` (see the Setup block below). This flag gates all inbound observer peer registrations. When automating or testing observer peer operations, confirm this flag is present before calling `observer_peer_register` or `compute_node_attach_observer`.
 
@@ -167,23 +167,21 @@ observer:
   enabled: true
   peers:
     allow_register: true               # accept inbound registrations
-    push_interval: 5s                  # default push cadence
 ```
 
-On each **peer** that should push to the primary:
+On each **peer** that should push to the primary, run the `datawatch-stats`
+sidecar with these flags (see the [install guide](../install-ollama-host.md)):
 
-```yaml
-observer:
-  enabled: true
-  peers:
-    push_to:
-      - name: primary-kona
-        url: https://198.51.100.1:8443    # primary's tailnet IP
-        token: ${secret:PRIMARY_TOKEN}
-        shape: B                        # or A / C
+```sh
+datawatch-stats \
+  --datawatch https://198.51.100.1:8443 \
+  --name lab-east-peer \
+  --push-interval 5s \
+  --token-file /path/to/peer.token
 ```
 
-`datawatch reload` on each.
+`observer.federation` is not the peer setup: it makes a primary push its
+own stats to a root primary (see "Federation push (primary → root)").
 
 > The peer URLs in this guide are placeholders; each node's real URL lives in
 > its operator config and is not committed to this repository.
@@ -193,35 +191,27 @@ observer:
 ### 4a. Happy path — CLI
 
 ```sh
-# On the PRIMARY:
+# On the PRIMARY, as the operator:
 
-# 1. Mint a peer-registration token + share with the peer.
-datawatch observer peer-token-mint --name lab-east-peer
-#  → token: ops_...
-#    expires: 2026-05-13T14:00:00Z
+# 1. Register the peer. The token is returned once: copy it now.
+datawatch observer peer register lab-east-peer B
+#  → {"name":"lab-east-peer","shape":"B","token":"…"}
 
-# (Manually share with the peer's operator. On the PEER:)
+# (Share the token with the peer's operator over a private channel. On the PEER:)
 
-# 2. Register.
-datawatch secrets set PRIMARY_TOKEN "ops_..."
-datawatch observer peer-register \
-  --primary-url https://198.51.100.1:8443 \
-  --name lab-east-peer \
-  --shape B
-#  → registered; pushing every 5s
-
-# On the PEER — start datawatch-stats pushing to multiple primaries:
+# 2. Put the token in its token file (docs/install-ollama-host.md, steps 2-3),
+#    then start datawatch-stats pushing to multiple primaries:
 datawatch-stats \
   --datawatch https://198.51.100.1:8443,https://198.51.100.2:8443 \
   --insecure-tls
 
 # Back on the PRIMARY:
 
-# 3. Confirm peers are pushing (includes is_self:true entry for local daemon).
-datawatch observer peers
-#  → (self)           shape:A   is_self:true  ip:local
-#    lab-east-peer    shape:B   last_push:3s ago   ip:198.51.100.142
-#                                compute_node:datawatch-ollama
+# 3. Confirm peers are pushing (the list includes the local daemon as a self entry).
+datawatch observer peer list
+# One peer's last snapshot, and the pull state of every peer:
+datawatch observer peer stats lab-east-peer
+datawatch observer pull status
 
 # 4. View free peers (not yet bound to a Compute Node).
 datawatch compute node observer-free
@@ -234,17 +224,14 @@ datawatch compute node observer-by-node
 #  → datawatch-ollama: [lab-east-peer]
 #    (unbound):        []
 
-# 7. View envelopes from a specific peer.
-datawatch observer envelopes --peer lab-east-peer
-#  → backend:claude-docker  cpu_pct=4.2  rss_mb=512  ...
+# 7. This daemon's envelope rollup.
+datawatch observer envelopes
 
-# 8. Cross-host envelope view (every peer).
-datawatch observer envelopes --all-peers
-#  → primary-kona      backend:claude-docker  cpu=2.1  ...
-#    lab-east-peer     backend:claude-docker  cpu=4.2  ...
+# 8. Cross-host envelope view (every peer, with cross-peer caller attribution).
+datawatch observer envelopes-all-peers
 
-# 9. Remove a peer.
-datawatch observer peer-remove lab-east-peer
+# 9. Remove a peer (its token is rotated; register it again to reconnect).
+datawatch observer peer delete lab-east-peer
 ```
 
 ### 4b. Happy path — PWA
@@ -253,12 +240,13 @@ datawatch observer peer-remove lab-east-peer
    Peers** card.
 2. The list now always includes a **local self-peer** row (marked
    "(this daemon)") so you see the complete host picture in one table.
-3. Empty remote-peers state shows the registration command. Click
-   **Mint peer token** → modal with name + shape inputs → **Generate**
-   → token copied to clipboard.
+3. The card has no register control. Register the peer from the CLI
+   (step 4a) or REST (5b), which returns its token once. An empty
+   remote-peers list shows "no peers registered".
 4. Hand the token to the peer's operator (private channel).
-5. On the peer's PWA: Observer → Federated Peers → **+ Push to
-   primary** → paste the primary's URL + token → **Save**.
+5. On the peer, put the token in its token file and start `datawatch-stats`
+   with `--datawatch` and `--token-file` (see "Install the datawatch-stats
+   peer"). The peer's PWA has no push-to-primary control.
 6. Within ~5s the primary's Federated Peers card shows the new peer
    with a green health dot and the bound Compute Node name (or a
    "free" pill if not yet bound).
@@ -333,7 +321,7 @@ individual peer opted in (`observer_pull: true`).
 | | Push mode | Pull mode |
 |---|---|---|
 | **Who initiates** | The peer daemon (or its `datawatch-stats` sidecar) pushes into the primary | The primary's daemon pulls `GET /api/observer/stats?v=2` from the peer |
-| **Credential** | A peer-minted registration token the peer presents on push (peer stores it in `push_to`) | The peer's bearer token stored in the primary's federation peer store; the primary sends it as `Authorization: Bearer …` on the outbound fetch, and the peer enforces the `observers:read` capability on it |
+| **Credential** | An operator-registered peer token the peer presents on push (the peer stores it in its token file). On a primary with `server.token` set, that token alone is accepted only for the peer's own `POST /api/observer/peers/<name>/stats` (access log principal `observer-peer:<name>`), while registering a peer there still needs an operator credential | The peer's bearer token stored in the primary's federation peer store; the primary sends it as `Authorization: Bearer …` on the outbound fetch, and the peer enforces the `observers:read` capability on it |
 | **Firewall direction** | Inbound to the primary (the peer must be able to reach it) | Outbound from the primary (the peer just needs its API reachable on the mesh) |
 | **Snapshot trigger** | The peer's own push cadence (`push_interval`) | The primary's per-peer ticker: `observer_pull_interval_s` per peer, else the global `observer.pull.default_interval_s` (default **30 s**, minimum **5 s**); each fetch is bounded by the per-peer timeout (`observer_pull_timeout_s`, else `observer.pull.default_timeout_s`, default **5 s**) |
 | **Staleness rules** | A peer with no push in >60 s goes stale (cog badge) | Per-peer `stale` flag plus a `stale_reason`: `none` \| `timeout` \| `error` \| `forbidden` (401/403) \| `not_permitted` (peer lacks the `observers:read` capability — no request is even issued) \| `bad_payload` (stats v2 decode failed) \| `unknown` |
@@ -414,8 +402,9 @@ the `observers:read` capability.
 
 ### 5a. Mobile (Compose Multiplatform)
 
-Observer → Federated Peers card. Same mint / register flow + per-peer
-drill-down. Useful for monitoring the fleet from your phone.
+Observer → Federated Peers card, with the per-peer drill-down. Useful for
+monitoring the fleet from your phone. Register peers from the CLI or REST
+(sections 4a and 5b).
 
 ### 5b. REST
 
@@ -424,17 +413,14 @@ drill-down. Useful for monitoring the fleet from your phone.
 curl -sk -H "Authorization: Bearer $TOKEN" $BASE/api/observer/peers
 # Each entry now carries compute_node (bound CN name, or "" if free).
 
-# Mint a registration token (primary).
+# Register a peer (operator credential). The token is returned once.
 curl -sk -X POST -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"lab-east-peer","shape":"B"}' \
-  $BASE/api/observer/peer-token-mint
+  $BASE/api/observer/peers
 
-# Register (called by the peer).
-curl -sk -X POST -H "Authorization: Bearer $PRIMARY_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"lab-east-peer","shape":"B","url":"https://198.51.100.142:8443"}' \
-  $PRIMARY_BASE/api/observer/peers
+# On a daemon with server.token set the peer does not register itself:
+# the operator runs the call above and places the token (docs/install-ollama-host.md, steps 2-3).
 
 # Remove.
 curl -sk -X DELETE -H "Authorization: Bearer $TOKEN" \
@@ -483,9 +469,9 @@ to find unbound peers that can be attached to a new Compute Node.
 
 | Verb | Example |
 |---|---|
-| `observer peers` | Returns the peer list with health dots (includes local self-peer). |
+| `peers` | Returns the peer list as JSON (includes the local self-peer). |
+| `peers register <name> [shape] [version]` | Registers a peer and returns its token once. |
 | `observer envelopes` | Top-level envelopes summary. |
-| `observer status` | One-liner across the federation. |
 | `compute node attach-observer <node> <peer>` | Bind a peer to a Compute Node. |
 | `compute node detach-observer <node>` | Remove the binding. |
 | `compute node observer-free` | List free (unbound) observer peers. |
@@ -502,13 +488,11 @@ observer:
   enabled: true
   peers:
     allow_register: true              # primary only
-    push_interval: 5s
-    push_to:                          # peer-side: where to push
-      - name: primary-kona
-        url: https://198.51.100.1:8443
-        token: ${secret:PRIMARY_TOKEN}
-        shape: B
-        push_memory_summaries: true   # opt-in: forward memory snippets
+  federation:                         # primary → root push; empty parent_url disables it
+    parent_url: https://datawatch-root:8443
+    peer_name: lab-east-primary
+    push_interval_seconds: 10
+    token_path: /path/to/federation.token
 ```
 
 `datawatch reload` picks up changes; restart only required for major
@@ -626,7 +610,7 @@ the clang or bpf2go pin, change the Makefile, `.github/workflows/ebpf-gen-drift.
 
 ## Common pitfalls
 
-- **Peer can't reach primary.** Mesh is up but `push_to.url` wrong
+- **Peer can't reach primary.** Mesh is up but `observer.federation.parent_url` wrong
   (probably `127.0.0.1` instead of the tailnet IP). Use the primary's
   100.x.y.z address.
 - **Worker push fails the TLS handshake after upgrading.** Pushes
@@ -634,14 +618,14 @@ the clang or bpf2go pin, change the Makefile, `.github/workflows/ebpf-gen-drift.
   with `DATAWATCH_PARENT_CERT_FINGERPRINT`, or set
   `DATAWATCH_OBSERVER_PUSH_INSECURE=1` and accept the startup warning
   (see [Push-channel TLS (verified by default)](#push-channel-tls-verified-by-default)).
-- **Token expired.** Peer-mint tokens default to 7-day TTL. Mint a
-  fresh one + re-register on the peer.
+- **Token rejected (401).** The peer's token stops working once the
+  peer is deleted or its token is rotated (`datawatch observer peer
+  delete` rotates it). Register the peer again and place the new token
+  in its token file.
 - **Stale peer in the list.** Peer crashed; daemon restarted but the
-  push config got removed. Either re-register on the peer or
-  `observer peer-remove` on the primary to clean up.
-- **Memory summaries not flowing.** Opt-in: `push_memory_summaries:
-  true` on the peer. Off by default to avoid leaking content across
-  trust boundaries.
+  push config got removed. Either register the peer again with
+  `datawatch observer peer register` and place the new token, or run
+  `datawatch observer peer delete` on the primary to clean up.
 - **Peer row shows "Stale" or "Never pushed".** A registered peer
   hasn't pushed in over a minute (or ever). Either bring it back or
   remove the peer record. The Settings nav button no longer carries a
@@ -660,11 +644,11 @@ the clang or bpf2go pin, change the Makefile, `.github/workflows/ebpf-gen-drift.
 ## Screenshots needed (operator weekend pass)
 
 - [ ] Observer → Federated Peers card with mixed health dots
-- [ ] Mint peer token modal
+- [ ] Federated Peers card with a registered peer (snapshot and remove buttons)
 - [ ] Peer drill-down with last snapshot
 - [ ] Cross-host envelope view
 - [ ] Peer row with the inline "Stale (age)" and "Never pushed" notes
-- [ ] CLI `datawatch observer peers` output
+- [ ] CLI `datawatch observer peer list` output
 
 ---
 

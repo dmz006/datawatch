@@ -46,3 +46,38 @@ func TestPersistRunWritesOnlyAPlainRunID(t *testing.T) {
 		t.Fatalf("a file was written outside the runs folder (stat: %v)", err)
 	}
 }
+
+func TestCancelAndResumeRefuseAnUnsafeRunID(t *testing.T) {
+	o := NewOrchestrator(t.TempDir())
+	if err := os.MkdirAll(o.RunsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(o.RunsDir(), "..", "outside")
+	outside := target + ".json"
+	if err := os.WriteFile(outside, []byte(`{"id":"outside","running":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(outside)
+
+	if o.Cancel("../outside") {
+		t.Fatal("Cancel accepted an unsafe id")
+	}
+
+	hostile := `{"id":"../outside","running":true,"personas":["x"]}`
+	if err := os.WriteFile(filepath.Join(o.RunsDir(), "3f2b8c1e-9d4a-4f6b-8a7c-1e2d3c4b5a69.json"), []byte(hostile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o.ResumeInterrupted()
+
+	after, _ := os.ReadFile(outside)
+	if !bytes.Equal(before, after) {
+		t.Fatalf("a file outside the runs folder changed: %s", after)
+	}
+	if _, err := os.Stat(target + ".json.tmp"); !os.IsNotExist(err) {
+		t.Fatalf("a temp file was written outside the runs folder (stat: %v)", err)
+	}
+	runs, err := o.ListRuns(0)
+	if err != nil || len(runs) != 1 || runs[0].ID != "3f2b8c1e-9d4a-4f6b-8a7c-1e2d3c4b5a69" {
+		t.Fatalf("ListRuns = %+v, %v; want the run under its file name id", runs, err)
+	}
+}

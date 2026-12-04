@@ -34,9 +34,9 @@ func acceptanceSettings(cfg *config.Config) acceptance.Settings {
 	}
 }
 
-// acceptanceReviewBackend is where a way to start reviewer runs is plugged in.
-// There is none yet: it is built with the request sources, and until then
-// every item that needs a reviewer reads "cannot tell: no reviewer".
+// acceptanceReviewBackend is where the way to start reviewer runs is plugged
+// in. The daemon sets it at start; until then every item that needs a reviewer
+// reads "cannot tell: no reviewer".
 var acceptanceReviewBackend acceptance.ReviewBackend
 
 // acceptanceReviewer is the reviewer and drafter on backend, using the model

@@ -1,15 +1,13 @@
 // Taking over task deliveries the last daemon never verified.
 //
-// The delivery claim is saved before anything is typed, so a daemon that stops
-// mid-delivery leaves a claim that proves nothing. At boot the screen and the
-// recorded output decide: a task the worker visibly has is marked verified,
-// text still sitting unsent in the box is left alone, and only an empty box
-// that holds still is typed into again.
+// The claim is saved before anything is typed, so after a stop it proves nothing: a visible
+// task is verified, a still, empty box is typed again, anything else is paused with an alert.
 
 package session
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -24,6 +22,7 @@ const (
 	claimDelivered                     // the worker has the task
 	claimUnsent                        // the box holds text that was never sent
 	claimBoxEmpty                      // a ready, empty box and no sign of the task
+	claimBusy                          // the agent works and the task is not shown
 )
 
 const (
@@ -141,7 +140,10 @@ func (m *Manager) readTaskClaim(fullID string) (claimScreen, string, string) {
 	why := describeDeliveryScreen(kind, detail)
 	switch kind {
 	case inputBoxBusy:
-		return claimDelivered, pane, why
+		if m.taskShownAboveBox(snap) {
+			return claimDelivered, pane, "the task is on screen above the input box"
+		}
+		return claimBusy, pane, why
 	case inputBoxHoldsText:
 		return claimUnsent, pane, why
 	}
@@ -159,6 +161,91 @@ func (m *Manager) readTaskClaim(fullID string) (claimScreen, string, string) {
 	return claimUnreadable, pane, why
 }
 
+// taskShownAboveBox reports whether the screen shows the task as submitted: its
+// start, paste chip or the end of a long one, above the input box.
+func (m *Manager) taskShownAboveBox(snap Session) bool {
+	for _, capture := range []func() (string, error){
+		func() (string, error) { return m.tmux.CapturePaneScrollback(snap.TmuxSession, claimScrollbackLines) },
+		func() (string, error) { return m.tmux.CapturePaneVisible(snap.TmuxSession) },
+	} {
+		screen, err := capture()
+		if err != nil {
+			continue
+		}
+		lines := strings.Split(StripANSI(screen), "\n")
+		for i := len(lines) - 1; i >= 0; i-- {
+			if strings.HasPrefix(strings.TrimSpace(lines[i]), agentPromptMarker) {
+				above := strings.Join(lines[:i], "\n")
+				if taskOnScreen(above, snap.Task) || taskEndOnScreen(above, snap.Task) {
+					return true
+				}
+				break
+			}
+		}
+	}
+	return false
+}
+
+// holdUnshownTask pauses a claim nothing shows arrived: the task is listed as
+// a held message that raises one alert and is never typed from there.
+func (m *Manager) holdUnshownTask(fullID, why string) error {
+	reason := "datawatch cannot show that this task arrived (" + why + "), so it is not typed again"
+	m.journalf("[session] task delivery for %s not verified, paused: %s\n", fullID, reason)
+	sess, ok := m.store.Get(fullID)
+	if !ok || m.schedStore == nil {
+		return fmt.Errorf("%w: %s", ErrInputHeld, reason)
+	}
+	sc, err := m.schedStore.addHeld(fullID, m.store.Snapshot(sess).Task, heldTaskSource, "", time.Now(), true)
+	if err != nil {
+		m.journalf("[session] task for %s could not be listed as held: %v\n", fullID, err)
+		return fmt.Errorf("%w: %s", ErrInputHeld, reason)
+	}
+	m.noteScheduleHeld(m.schedStore, sc.ID, reason)
+	return fmt.Errorf("%w: %s (schedule %s)", ErrInputHeld, reason, sc.ID)
+}
+
+// settleUnshownTask is a schedule pass over a task paused by holdUnshownTask:
+// it closes the entry once the task is shown to have arrived and types nothing.
+func (m *Manager) settleUnshownTask(store *ScheduleStore, fullID string, sc *ScheduledCommand) error {
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		return ErrScheduleTargetGone
+	}
+	snap := m.store.Snapshot(sess)
+	// A later claim belongs to a new launch, which delivers on its own.
+	current := snap.TaskDeliveryUnverified && snap.TaskDeliveredAt != nil && !snap.TaskDeliveredAt.After(sc.CreatedAt)
+	if current && !m.settleSignalledDelivery(fullID) {
+		if !m.taskShownAboveBox(snap) {
+			m.noteScheduleHeld(store, sc.ID, sc.LastError)
+			return fmt.Errorf("%w: %s", ErrInputBoxNotFree, sc.LastError)
+		}
+		m.mu.Lock()
+		m.verifyTaskClaimLocked(fullID)
+		m.mu.Unlock()
+		m.journalf("[session] task delivery for %s verified: the task is on screen above the input box\n", fullID)
+	}
+	if err := store.MarkDone(sc.ID, false); err != nil {
+		return err
+	}
+	return ErrFireTaken
+}
+
+// pausedSinceClaim reports that this claim was already paused, even where the
+// held entry has since been cancelled.
+func (s *ScheduleStore) pausedSinceClaim(fullID string, claimed *time.Time) bool {
+	if s == nil || claimed == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sc := range s.entries {
+		if sc.NotTypedAgain && sc.SessionID == fullID && !sc.CreatedAt.Before(*claimed) {
+			return true
+		}
+	}
+	return false
+}
+
 // settleTaskClaim records the outcomes that need no typing and reports whether
 // the claim still has to be watched for an empty box.
 func (m *Manager) settleTaskClaim(fullID string, kind claimScreen, why string) (stillOpen bool) {
@@ -169,8 +256,8 @@ func (m *Manager) settleTaskClaim(fullID string, kind claimScreen, why string) (
 		m.mu.Unlock()
 		m.journalf("[session] task delivery for %s verified at boot: %s\n", fullID, why)
 		return false
-	case claimUnsent:
-		m.journalf("[session] task delivery for %s not verified at boot, nothing typed: %s\n", fullID, why)
+	case claimUnsent, claimBusy:
+		_ = m.holdUnshownTask(fullID, why)
 		return false
 	}
 	return true
@@ -195,7 +282,7 @@ func (m *Manager) recoverUnverifiedDeliveries(ctx context.Context) {
 		}
 		fullID := sess.FullID
 		// A task that is held is typed by its schedule, not typed again here.
-		if m.schedStore.taskIsHeld(fullID) {
+		if m.schedStore.taskIsHeld(fullID) || m.schedStore.pausedSinceClaim(fullID, sess.TaskDeliveredAt) {
 			continue
 		}
 		kind, _, why := m.readTaskClaim(fullID)
@@ -213,8 +300,8 @@ func (m *Manager) recoverUnverifiedDeliveries(ctx context.Context) {
 // retypeTask waits for an empty box that holds still, then delivers the task
 // under the claim already saved on the session. The claim is never released
 // first, so a channel bridge ready call cannot type the task a second time.
-// When no such box appears within the delivery window, nothing is typed and the
-// session is left as it is.
+// When no such box appears within the delivery window, or the agent is working,
+// nothing is typed and the task is paused.
 func (m *Manager) retypeTask(ctx context.Context, fullID string) {
 	attempts, window := 3, defaultTaskDeliveryWindow
 	if m.cfg != nil {
@@ -264,7 +351,7 @@ func (m *Manager) retypeTask(ctx context.Context, fullID string) {
 			return
 		}
 		if !now.Before(deadline) {
-			m.journalf("[session] task delivery for %s not verified, nothing typed: no empty input box within %s (%s)\n", fullID, window, why)
+			_ = m.holdUnshownTask(fullID, fmt.Sprintf("no empty input box within %s: %s", window, why))
 			return
 		}
 		m.sleep(claimPoll)

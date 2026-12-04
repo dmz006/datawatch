@@ -101,6 +101,11 @@ type supervisorWakeDeps struct {
 	Clock    supervisorloop.WakeClock
 	// Stalls returns the current priority stall list; may be nil.
 	Stalls func() []string
+	// MemoryPath and MemoryKey save the wake memory across a restart.
+	MemoryPath string
+	MemoryKey  []byte
+	// Journal saves wake runs across a restart; may be nil.
+	Journal *supervisorloop.Journal
 }
 
 // target resolves the wake target from the live settings.
@@ -119,9 +124,9 @@ func (d supervisorWakeDeps) target() supervisorloop.WakeTarget {
 func startSupervisorWake(ctx context.Context, d supervisorWakeDeps, every time.Duration) *server.SupervisorWakeController {
 	run := d.Run
 	if run == nil {
-		run = func(supervisorloop.WakeBatch) {
+		run = func(b supervisorloop.WakeBatch) {
 			if d.Steps != nil {
-				d.Steps.RunPass(ctx)
+				d.Steps.RunWakePass(ctx, b.Run)
 			}
 		}
 	}
@@ -134,7 +139,7 @@ func startSupervisorWake(ctx context.Context, d supervisorWakeDeps, every time.D
 	c := server.NewSupervisorWakeController(server.SupervisorWakeControllerConfig{
 		Subscriber: d.Subscriber, Settings: d.Settings, Run: run,
 		Session: func() string { return d.target().Target }, SendInput: send, Clock: d.Clock, Record: d.Record,
-		Stalls: d.Stalls,
+		Stalls: d.Stalls, MemoryPath: d.MemoryPath, MemoryKey: d.MemoryKey, Journal: d.Journal,
 	})
 	c.Start(ctx, every)
 	return c
@@ -183,7 +188,7 @@ func supervisorLoopTaskRetry(aAPI *autonomouspkg.API) func(string, string, auton
 // follows supervisor_loop.wake.* live, and the scheduled check runs at
 // supervisor_loop.wake.fallback_interval_minutes while the wake is on. The
 // returned func stops the wake path (nil when nothing was wired).
-func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Manager, aAPI *autonomouspkg.API, cfg *config.Config, reg *inference.Registry, srv *server.HTTPServer, sessions supervisorSessionAPI) func() {
+func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Manager, aAPI *autonomouspkg.API, cfg *config.Config, reg *inference.Registry, srv *server.HTTPServer, sessions supervisorSessionAPI, memoryKey []byte) func() {
 	if coord == nil || amgr == nil || cfg == nil {
 		return nil
 	}
@@ -196,6 +201,11 @@ func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Ma
 		Clock:     supervisorLoopClock{},
 		Store:     store,
 	}
+	journal, jerr := supervisorloop.OpenJournal(filepath.Join(expandHome(cfg.DataDir), "supervisor_loop_inflight.json"))
+	if jerr != nil {
+		log.Printf("[supervisor-loop] the work under way cannot be read, so a restart is not carried on: %v", jerr)
+	}
+	engine.Journal = journal
 	// Model jobs: oneshot calls go through the decision assistant's call path
 	// (and its timeout) onto the LLM registry; session style starts a session.
 	amgr.SetDecisionAssistantModelFn(gateModelCall(func() *inference.Registry { return reg }, inference.UseCheck, supervisorLoopAskFn(cfg, reg)))
@@ -205,6 +215,9 @@ func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Ma
 	hooks := daemonSupervisorLoopHooks(amgr, cfg, settings, srv)
 	hooks.ResolveTaskReview = supervisorLoopTaskRetry(aAPI)
 	steps := autonomouspkg.NewSupervisorLoopSteps(coord, engine, hooks)
+	if err := steps.Recover(); err != nil {
+		log.Printf("[supervisor-loop] settle the work a restart cut off: %v", err)
+	}
 	coord.SetSupervisorLoopSteps(steps)
 	// The standing check of closed work reads this host's deploy facts.
 	amgr.SetOutcomeCheckEnv(autonomouspkg.OutcomeCheckEnv{
@@ -222,7 +235,8 @@ func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Ma
 	ctx, cancel := context.WithCancel(context.Background())
 	deps := supervisorWakeDeps{
 		Subscriber: amgr, Settings: settings, Steps: steps, Sessions: sessions,
-		Record: wakeRecord, Clock: supervisorLoopClock{},
+		Record: wakeRecord, Clock: supervisorLoopClock{}, Journal: journal,
+		MemoryKey: memoryKey,
 		Stalls: func() []string {
 			var list []string
 			for _, st := range amgr.PriorityStalls(time.Now()) {
@@ -230,6 +244,9 @@ func wireSupervisorLoop(coord *autonomouspkg.Coordinator, amgr *autonomouspkg.Ma
 			}
 			return list
 		},
+	}
+	if cfg != nil {
+		deps.MemoryPath = filepath.Join(expandHome(cfg.DataDir), "supervisor_wake_memory.json")
 	}
 	if srv != nil {
 		srv.SetSupervisorWakeTarget(deps.target)

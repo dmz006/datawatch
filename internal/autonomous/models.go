@@ -287,6 +287,10 @@ type PRD struct {
 	// work only after a run; nil is a record saved before the field existed
 	// (see planRan).
 	PlanRanAt *time.Time `json:"plan_ran_at,omitempty"`
+	// RunBaselineStarted and RunBaselineLost let a quality-gate run baseline
+	// taken again because of a restart say so.
+	RunBaselineStarted bool `json:"run_baseline_started,omitempty"`
+	RunBaselineLost    bool `json:"run_baseline_lost,omitempty"`
 	// Archive is the marker of an archived Automaton: its bulky parts (decision
 	// log, session history, raw judge text) live in the archive file the marker
 	// names. Nil on every live record. See prd_archive.go.
@@ -733,6 +737,8 @@ type PRD struct {
 	// ResolvePriority/PrioritySource constants in priority_by_kind.go), or
 	// "default" (no explicit value and no table entry).
 	PrioritySource string `json:"priority_source,omitempty"`
+	// Tells an intake pin, which leaves with its defect, from an operator's, which stays.
+	PriorityFromIntake bool `json:"priority_from_intake,omitempty"`
 
 	// BL386 Phase 1 — warm-start seeding. When Enabled, the executor
 	// seeds each spawned task's session-local scope from project-shared,
@@ -1153,6 +1159,9 @@ type Story struct {
 	VerificationBackend string `json:"verification_backend,omitempty"`
 	VerificationModel   string `json:"verification_model,omitempty"`
 	VerificationEffort  Effort `json:"verification_effort,omitempty"`
+
+	// Saved with the defect: the batch's pin cannot say which member was given a priority.
+	DefectNoPriority bool `json:"defect_no_priority,omitempty"`
 
 	// Phase 4 (v5.26.64) — file association. FilesPlanned is
 	// LLM-extracted at decompose time (the decomposer prompt asks
@@ -1725,6 +1734,9 @@ type Task struct {
 	// DaemonRun true means the daemon performs the task itself and no
 	// session is started for it.
 	DaemonRun bool `json:"daemon_run,omitempty"`
+	// DaemonAdded is set only on a task datawatch appends itself: the planner never wrote it, so the
+	// plan check asks it for no script or existing file. Planner output and edits clear it.
+	DaemonAdded bool `json:"daemon_added,omitempty"`
 	// PackInputs holds the redacted pack input values resolved when the task
 	// was created. Secret inputs show their vault reference or a mask. Never
 	// updated after creation.

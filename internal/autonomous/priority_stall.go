@@ -60,7 +60,7 @@ func stallBlocker(code, refusalText string) (outCode, text, action string) {
 		return code, "every lane is busy", "wait for a lane or free one"
 	case LaneFillReasonPlanCoverageBlocked:
 		return StallBlockerPlanCoverage, "the plan coverage check failed and nobody has acknowledged it",
-			"acknowledge the coverage failure or re-decompose the Automaton"
+			"fix the plan, acknowledge the coverage failure or re-decompose the Automaton"
 	case LaneFillReasonHeld, LaneFillReasonOperatorHold:
 		return StallBlockerHeld, "the Automaton is on hold", "release the hold"
 	case LaneFillReasonStale:

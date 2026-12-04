@@ -86,6 +86,7 @@ const (
 	oneShotTimedOut                                      // window elapsed, prompt still not visible
 	oneShotSessionExited                                 // session missing, terminal, or its tmux session is gone
 	oneShotBoxInUse                                      // window elapsed with text in the box that is not ours
+	oneShotWorking
 )
 
 // sleep is time.Sleep behind one injection point: a nil Manager.sleepFn

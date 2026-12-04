@@ -1791,6 +1791,7 @@ the agent MUST stop and run the DIP before writing any code or files:
 4. **Interview question** — one clear, specific question phrased as: *"Which option do you prefer?"*
    with a final option always being *"Let's chat about this instead."*
 5. **Wait** for the operator's answer before proceeding.
+6. **Queue beside the terminal** — the terminal protocol stays and the question queue is added beside it. An agent may use either. Answers given in the terminal are copied into the queue afterwards by the supervisor, with the operator's quotation, so the decision record is complete either way.
 
 DIP applies to:
 - Architectural choices (new subsystem design, API shape, data model)

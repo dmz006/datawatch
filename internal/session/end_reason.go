@@ -32,6 +32,8 @@ import (
 type EndReason struct {
 	Caller string
 	Reason string
+	// Restart marks an end the daemon's own stop causes, not a result of the work.
+	Restart bool
 }
 
 // noReasonGiven is recorded for an end that comes in through Kill, which
@@ -126,6 +128,7 @@ func (m *Manager) endSessionAs(fullID string, why EndReason, final State) error 
 		oldState = sess.State
 		if !oldState.IsTerminal() {
 			sess.State = final
+			sess.LostInRestart = why.Restart
 			sess.UpdatedAt = time.Now()
 		}
 		newState = sess.State
@@ -231,6 +234,7 @@ func clearEndStamp(sess *Session) {
 	sess.proof = runproof.Proof{}
 	sess.EndedAt = nil
 	sess.EndNote = ""
+	sess.LostInRestart = false
 }
 
 // endNoteFor is the exit note an end through EndSession leaves on the record:

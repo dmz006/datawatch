@@ -125,13 +125,23 @@ if os.path.exists("LOADTEXTS"):
 else:
     count = int(open("LOAD").read()) if os.path.exists("LOAD") else 0
     texts = ["load"] * count
-errors = {"example/pkg": [{"Err": text} for text in texts]} if texts else {}
+# Under testdata: the one kind of load error that is compared with the base instead of failing outright.
+errors = {os.environ.get("FAKE_PKG", "example/testdata/pkg"): [{"Err": text} for text in texts]} if texts else {}
 # The shape gosec really prints: file name -> line, column and message.
 if os.path.exists("LOADREAL"):
     rows = [row.split(":", 2) for row in open("LOADREAL").read().splitlines() if row]
     for line, name, message in rows:
-        errors.setdefault(os.path.join(os.getcwd(), name), []).append(
+        errors.setdefault(os.path.join(os.getcwd(), "testdata", name), []).append(
             {"line": int(line), "column": 3, "error": message})
+for path in os.environ.get("FAKE_CHECKED", "").split():
+    sys.stderr.write("[gosec] 2026/01/01 00:00:00 Checking file: %s\\n" % path)
+for name in os.environ.get("FAKE_SKIPPED", "").split():
+    sys.stderr.write("[gosec] 2026/01/01 00:00:00 Error building the SSA representation of the package %s: "
+                     "package %s has type errors, skipping SSA analysis, no ssa result\\n" % (name, name))
+if os.environ.get("FAKE_ANALYZER_ERROR"):
+    sys.stderr.write("[gosec] 2026/01/01 00:00:00 Error running analyzer G704: boom\\n")
+if os.environ.get("FAKE_NO_REPORT"):
+    sys.exit(0)
 with open(out, "w") as fh:
     json.dump({"Stats": {"files": 3}, "Issues": [], "Golang errors": errors}, fh)
 """
@@ -173,6 +183,9 @@ class GosecLoadErrorTest(unittest.TestCase):
         with open(self.fake, "w") as fh:
             fh.write(FAKE_GOSEC)
         os.chmod(self.fake, 0o755)
+        patched = mock.patch.object(vc, "built_go_files", return_value=set())
+        patched.start()
+        self.addCleanup(patched.stop)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -251,6 +264,98 @@ class GosecLoadErrorTest(unittest.TestCase):
         with mock.patch.object(vc, "tool", return_value=self.fake):
             new, _ = vc.check_gosec(change, notes)
         self.assertEqual(new, [], notes)
+
+    def refused(self, errors=0, built=(), **fake_env):
+        """The message when the change and the base give the same result, which used to pass."""
+        change = GosecLoadErrorChange(tempfile.mkdtemp(dir=self.tmp), errors, errors)
+        with mock.patch.object(vc, "tool", return_value=self.fake), \
+                mock.patch.object(vc, "built_go_files", return_value=set(built)), \
+                mock.patch.dict(os.environ, fake_env):
+            with self.assertRaises(vc.CannotRun) as caught:
+                vc.check_gosec(change, [])
+        return str(caught.exception)
+
+    def test_a_package_that_cannot_load_fails_even_when_the_base_cannot_load_it_either(self):
+        self.assertIn("could not load", self.refused(errors=1, FAKE_PKG="/x/internal/server/api.go"))
+
+    def test_a_built_file_gosec_never_checked_fails(self):
+        message = self.refused(built=["/x/a.go", "/x/llm/claudecode/b.go"], FAKE_CHECKED="/x/a.go")
+        self.assertIn("did not check 1 of the 2", message)
+        self.assertIn("/x/llm/claudecode/b.go", message)
+
+    def test_a_skipped_taint_pass_fails_even_when_the_base_skips_it_too(self):
+        """docs/howto/codeql-local-scan.md "A check that cannot run fails": a new import cycle."""
+        message = self.refused(FAKE_SKIPPED="a")
+        self.assertIn("did not analyse", message)
+        self.assertIn("named a", message)
+
+    def test_an_analyzer_that_failed_to_run_fails(self):
+        """docs/howto/codeql-local-scan.md "A check that cannot run fails"."""
+        self.assertIn("G704", self.refused(FAKE_ANALYZER_ERROR="1"))
+
+    def fixture_check(self, skipped):
+        change = GosecLoadErrorChange(tempfile.mkdtemp(dir=self.tmp), 0, 0)
+        for path in change.dirs.values():
+            os.makedirs(os.path.join(path, "testdata", "f"))
+            with open(os.path.join(path, "testdata", "f", "a.go"), "w") as fh:
+                fh.write("// fixture\npackage server\n")
+            with open(os.path.join(path, "LOADREAL"), "w") as fh:
+                fh.write("3:f/a.go:undefined: Server\n")
+        with mock.patch.object(vc, "tool", return_value=self.fake), \
+                mock.patch.dict(os.environ, {"FAKE_SKIPPED": skipped}):
+            return vc.check_gosec(change, [])[0]
+
+    def test_the_skip_of_a_testdata_fixture_is_tolerated(self):
+        """docs/howto/codeql-local-scan.md: only testdata fixtures may stay unscanned."""
+        self.assertEqual(self.fixture_check("server"), [])
+
+    def test_a_second_skip_with_a_fixture_name_fails(self):
+        """docs/howto/codeql-local-scan.md: a real package sharing a fixture's name is not excused."""
+        with self.assertRaises(vc.CannotRun) as caught:
+            self.fixture_check("server server")
+        self.assertIn("1 package(s) named server", str(caught.exception))
+
+    def test_no_report_with_exit_0_fails(self):
+        self.assertIn("wrote no report", self.refused(FAKE_NO_REPORT="1"))
+
+
+class GosecPackageLoadTest(unittest.TestCase):
+    def test_a_package_level_error_is_tolerated_only_for_testdata(self):
+        def data(path):
+            return {"Golang errors": {"": [{"error": "# command-line-arguments\n%s:5:10: undefined: S" % path}]}}
+        self.assertEqual(vc.broken_packages(data("scripts/x/testdata/f/api.go")), [])
+        self.assertEqual(len(vc.broken_packages(data("internal/server/api.go"))), 1)
+        self.assertEqual(len(vc.broken_packages({"Golang errors": {"": [{"error": "no position"}]}})), 1)
+
+    def test_a_package_go_reports_as_broken_fails(self):
+        """docs/howto/codeql-local-scan.md "A check that cannot run fails": an import cycle."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (("go.mod", "module example\n\ngo 1.22\n"),
+                               ("a/a.go", 'package a\n\nimport _ "example/b"\n'),
+                               ("b/b.go", 'package b\n\nimport _ "example/a"\n')):
+                os.makedirs(os.path.dirname(os.path.join(tmp, name)), exist_ok=True)
+                with open(os.path.join(tmp, name), "w") as fh:
+                    fh.write(text)
+            with self.assertRaises(vc.CannotRun) as caught:
+                vc.built_go_files(None, tmp, dict(os.environ))
+            self.assertIn("import cycle not allowed", str(caught.exception))
+
+    def test_part_of_a_file_list_is_widened_to_the_whole_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.realpath(tmp)
+            module = os.path.join(tmp, "module")
+            os.makedirs(module)
+            for name, text in (("go.mod", "module example\n\ngo 1.22\n"), ("a.go", "package p\n"),
+                               ("b.go", "package p\n"), ("b_test.go", "package p\n")):
+                with open(os.path.join(module, name), "w") as fh:
+                    fh.write(text)
+            go = os.path.join(vc.gosec_go_dir(os.path.join(tmp, "work")), "go")
+            out = vc.run([go, "list", "-e", "-f", "{{range .GoFiles}}{{println .}}{{end}}", "--",
+                          os.path.join(module, "a.go")], cwd=module).stdout.split()
+            self.assertEqual(sorted(os.path.basename(p) for p in out), ["a.go", "b.go"])
+            env = dict(os.environ)
+            built = vc.built_go_files(None, module, env)
+            self.assertEqual(built, {os.path.join(module, n) for n in ("a.go", "b.go")})
 
 
 if __name__ == "__main__":

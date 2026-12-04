@@ -5,11 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-
 ## v9.187.65 — Saved council and evaluation runs can no longer be read from outside their folders
 
 ### Security
 - Ids used in file paths are now checked: council runs and eval runs are read and saved only under a plain id (no path parts). Any other id answers like a missing run and is logged without repeating it. Run ids that datawatch creates are unaffected.
+### Added
+- Engine support to decide whether a project's supervisor may be started for a waiting request: only a defined supervisor whose worker family has a proven take, with no global, project or supervisor pause, no spending hold, no start already running for the project and the start count (saved before each launch) under a limit passed in; anything unreadable means no start. Nothing calls it yet, so behavior does not change.
+- Engine support to retry a failed bug intake up to a limit and then report it as used up. No timer, setting or command calls it yet, so behavior does not change. A retry is saved before it offers the defect; if a save fails, nothing is offered or counted unsaved and the error is returned.
+- Every supervisor handover, at set-up and at each scheduled spawn, has an "Open requests for this role" section listing the project supervisor's open requests by ID, kind, state and reason code; a store that cannot be read says so.
+- Engine pass for rule changes: one rule edit asks each live session it applies to once, and a restart asks nothing twice. Nothing calls it yet, so no user-visible behavior changes.
+
+### Changed
+- A defect intake with no priority (CLI `--priority` omitted, REST `priority` absent, MCP `priority` omitted) now takes its priority from the kind table instead of pinning the batch or Automaton to 0. An explicit priority, 0 included, still pins it; a batch pins only when one of its defects was given a priority. This is now saved with each defect, so after a split intake pins a side only if a defect in it was given a priority. A priority set directly on a batch is not cleared or lowered by intake or split (a higher explicit defect still raises it under `highest_member`). Batches saved earlier read as before: every defect counts as given and the pin stays.
+
+### Fixed
+- A delivery request no longer tells a new holder the rules version given to the earlier holder: when the holder ends, the saved "rules version given" is cleared with the delivery record, so the next holder is given the current version.
 
 ## v9.187.64 — Typing protection and proof of completion
 
@@ -31,6 +41,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A schedule that started a session reads `started`, not `done`.** Spawn and new-session schedules with no further fire show `started` with the session they started and that session's result, on `GET /api/schedules` and `GET /api/schedule`, the web list and `datawatch schedule list`; recurring ones name their last session there and in the chat and MCP lists. New read-only fields: `started_session_id`, `started_session_state`, `started_session_note`. **API change:** `?state=done` no longer lists them; use `?state=started`. The stored state is unchanged.
 - **Upgrade: Claude sessions already running.** They keep suggestions on until restarted: while a grey suggestion that datawatch cannot tell from typed text is in the box, scheduled commands and messages from other sessions are held. Ending such a session to restart it cancels the messages waiting for it (with an alert): send them again.
 - The channel bridge test now fails if `server/discover` is answered with a result, so an MCP library upgrade cannot ship while Claude Code would skip the channel handshake.
+- In a plain subfolder of a repository, datawatch no longer writes session checkpoint tags, rolls back, or pushes for a session (this includes the one-shot push when work completes and the push before a session is stopped), and it no longer makes any Automaton completion push (push-on-complete, the push before a pull request, and the ship step). It also applies below a linked work copy or a submodule. A repository's own top folder works as before, including your home folder when you choose it as the task folder. Commits and staging from a subfolder are unchanged.
+- The completion check now looks only at files inside the task folder, for uncommitted edits, commits made during the task, work committed by an earlier attempt and the touched-files list. Edits to files with non-ASCII names now count.
+
+- Acceptance: an item added to a fixed list and then removed now waits for review like any other removed item, instead of reading as done.
 
 ## v9.187.63 — Model limits for schedules, pipelines and agent starts
 

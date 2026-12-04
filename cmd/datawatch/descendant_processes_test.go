@@ -284,19 +284,9 @@ func startReapFixture(t *testing.T) (string, int) {
 	t.Helper()
 	wt := t.TempDir()
 	script := wt + "/fixture-sleep.sh"
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 60\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	cmd := exec.Command("/bin/sh", script)
 	cmd.Dir = wt
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	pid := cmd.Process.Pid
-	go func() { _ = cmd.Wait() }()
-	t.Cleanup(func() { _ = syscall.Kill(-pid, syscall.SIGKILL) })
-	return wt, pid
+	return wt, startSleepScript(t, cmd, script)
 }
 
 func TestSessionEndReapEndsFixtureAndRecords(t *testing.T) {

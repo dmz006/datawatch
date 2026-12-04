@@ -198,6 +198,18 @@ type deliveryDeps struct {
 	firstPassDelay time.Duration
 }
 
+func (w *deliveryWiring) openPipelineJournal(d deliveryDeps) (*pipelinePkg.Journal, error) {
+	path := filepath.Join(expandHome(d.cfg.DataDir), delivery.HeartbeatDir, "pipelines.rec")
+	// With the check off nothing else saves the key: the first write does.
+	journal, err := pipelinePkg.NewJournal(path, w.key.Key(), w.key.AdoptPlain(), w.key.Commit)
+	if err != nil {
+		log.Printf("[delivery] %v", err)
+		return nil, err
+	}
+	d.pipelines.SetJournal(journal)
+	return journal, nil
+}
+
 // start runs the check. Call it only once every other store has opened: it is
 // the first thing here that writes. It returns nil when the check is off.
 func (w *deliveryWiring) start(ctx context.Context, d deliveryDeps) (*delivery.Engine, error) {
@@ -209,7 +221,16 @@ func (w *deliveryWiring) start(ctx context.Context, d deliveryDeps) (*delivery.E
 	}
 	if !d.cfg.Delivery.EnabledOn() {
 		fmt.Println("[delivery] the check is off (delivery.enabled: false)")
-		return nil, w.startOff(d)
+		if err := w.startOff(d); err != nil {
+			return nil, err
+		}
+		// Keeping and resuming pipelines does not depend on the check.
+		if d.pipelines != nil {
+			if _, err := w.openPipelineJournal(d); err == nil {
+				d.pipelines.Resume()
+			}
+		}
+		return nil, nil
 	}
 	if d.pause == nil {
 		d.pause = w.pause
@@ -224,12 +245,7 @@ func (w *deliveryWiring) start(ctx context.Context, d deliveryDeps) (*delivery.E
 	var journal *pipelinePkg.Journal
 	var journalErr error
 	if d.pipelines != nil {
-		journal, journalErr = pipelinePkg.NewJournal(filepath.Join(dir, "pipelines.rec"), w.key.Key(), adopt)
-		if journalErr != nil {
-			log.Printf("[delivery] %v", journalErr)
-		} else {
-			d.pipelines.SetJournal(journal)
-		}
+		journal, journalErr = w.openPipelineJournal(d)
 	}
 
 	sources := deliverySources(w, d)
@@ -299,6 +315,10 @@ func (w *deliveryWiring) start(ctx context.Context, d deliveryDeps) (*delivery.E
 	}
 	if reqs != nil {
 		w.startRequests(ctx, d, reqs)
+	}
+	// Last, so that a start that fails has launched nothing.
+	if d.pipelines != nil {
+		d.pipelines.Resume()
 	}
 
 	delay := d.firstPassDelay
