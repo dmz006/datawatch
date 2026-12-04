@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **A smoke run that is stopped no longer ends the test daemons of the run that started it.** `release-smoke.sh` now keeps its daemon in a state folder of its own instead of the one its runner exports. Before, the runner's 180-second timeout on the smoke ended the runner's e2e daemon, and every later daemon-dependent story failed. Regression check: `go test ./tests/ci -run TestSmokeRunEndsOnlyItsOwnDaemon`.
+- The autonomous retry and attempt-cap limits in the API documentation now state the upper bounds the daemon enforces (retry tries 1 to 1000, delays up to 604800 seconds; attempt cap 1 to 1000 attempts, waits up to 10080 minutes), in both the served and the docs OpenAPI copies. A regression test checks the limits. The event-driven supervisor how-to again applies with the event wake on, as before.
+- The scan rules grader has a test that proves a grader fail verdict fails a scan that otherwise passes.
+- A smoke run no longer leaves an empty `/tmp/dw-daemon-state.*` folder when it is rerun after a signal in a background job.
+
 ## v9.188.1 — Dependency security updates
 
 ### Security
@@ -16,7 +22,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## v9.188.0 — Restarts keep accepted events, runs and untyped tasks
 
 ### Fixed
-- **A smoke run that is stopped no longer ends the test daemons of the run that started it.** `release-smoke.sh` now keeps its daemon in a state folder of its own instead of the one its runner exports. Before, the runner's 180-second timeout on the smoke ended the runner's e2e daemon, and every later daemon-dependent story failed. Regression check: `make check-smoke-daemon-scope`.
 - Release checks: the session end reap tests no longer fail now and then by looking for their test process before the system shows it (test setup only, no product change), and the testing page again states the right number of release smoke sections.
 - **A restart or a busy screen no longer marks an untyped task as delivered.** If the daemon restarted while a fresh Claude worker was still busy, or the worker was still working at the end of a delivery window, the task could be saved as delivered with nothing typed, and a one-shot could then read complete. A turn that ends before the last delivery attempt still gets the task. Such a task, one left unsent in the input box, and one with no input box within the window are now paused: listed as a held schedule that is never typed, with one alert. A session with an unverified delivery cannot read complete unless you set it.
 - A clean plan can again be approved with default settings: the plan check no longer reports a missing verification script or an unresolved file for the standard tasks datawatch appends itself (for example docs set and final gate). Only datawatch can mark such a task, editing it removes the mark, and every other finding is unchanged. Automata decomposed before this keep their findings until acknowledged or decomposed again.
