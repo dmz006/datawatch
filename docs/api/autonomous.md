@@ -764,7 +764,7 @@ POST /api/autonomous/prds/{id}/resolve_task_review
 {"task_id": "t1", "action": "cancel", "note": "out of scope for this release", "actor": "operator"}
 ```
 
-- `action` is `retry` or `cancel`. The other fields apply to `retry` only.
+- `action` is `retry`, `cancel` or `accept`. The other fields apply to `retry` only. `accept` completes the task after the daemon's [checks](../howto/failure-escalation.md#what-accept-checks); on a [task a restart cut off](../howto/restart-with-work-running.md#a-worker-a-restart-cut-off) the operator's accept marks it done without them.
 - Each change in a retry is checked before anything is written, so a refused change leaves the task held.
 - `note` is recorded on the Automaton's decision log and given to the next attempt.
 - The call works while the Automaton is running and other tasks are live. It answers at once, does not wait for the executor, and starts no second executor: a running executor is woken to read the Automaton again and launch the retried task (or fail the dependents of a cancelled one). An Automaton with no running executor is relaunched, as Resume does.

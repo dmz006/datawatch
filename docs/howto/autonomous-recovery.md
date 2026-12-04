@@ -495,10 +495,11 @@ with a live worker session. On boot, the resumed run looks at each
   Claude Code's launch command prints as it leaves does not count either.
 - **Resets the task to `pending`** only when no completion line counts and
   the session is dead, or is a bare shell whose agent never started (see the
-  next section). A worker whose terminal was lost is not simply reset: its
-  task goes to its checks if the worker had shown it was done, is run again if
-  its task was never typed, and is otherwise paused for review
-  ([A worker whose terminal was lost](restart-with-work-running.md#a-worker-whose-terminal-was-lost)).
+  next section). A worker a restart cut off, or whose terminal was lost, is not
+  simply reset: its task goes to its checks if the worker had shown it was
+  done, is run again if its task was never typed, and is otherwise paused for
+  you ([A worker a restart cut off](restart-with-work-running.md#a-worker-a-restart-cut-off),
+  [A worker whose terminal was lost](restart-with-work-running.md#a-worker-whose-terminal-was-lost)).
   The old behavior was to reset unconditionally
   and kill the worker; that is no longer the case.
 

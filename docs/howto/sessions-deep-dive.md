@@ -310,7 +310,7 @@ A terminal found gone when datawatch starts reads `failed` with
 `"lost_in_restart": true`, whatever the session had printed; only a
 [run that needs proof](#runs-that-need-proof) reads `complete` there, on its
 success result. A [pipeline](pipeline-chaining.md#after-a-restart) or an
-[Automaton](restart-with-work-running.md#a-worker-whose-terminal-was-lost)
+[Automaton](restart-with-work-running.md#a-worker-a-restart-cut-off)
 waiting on the session still counts what it had shown.
 
 In an interactive `shell` session one typed `exit` only leaves the shell
