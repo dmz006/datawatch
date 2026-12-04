@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- Run-file cleanup no longer deletes a file tracked by a repository between its folder and the project folder when a deeper folder later became a repository of its own.
 - A `merge_step` shipped record on an Automation is now checked against the merge repository, as on an Automaton: the commit must be a commit id there and, with a remote, be on it. Before, any text such as `HEAD` was stored, which made a cancelled Automation read Completed. A `backfill` record is still stored unchecked, as documented.
 - Planning on an LLM entry of kind `pi` or `pi-prompt` with a name of your own now gets `autonomous.planning_model`. Before, the model read as belonging to another backend, was dropped, and the planner failed with "empty model at launch". With no model set, such an entry now stops early and names the settings to fill in.
 - `datawatch session stop-all` with `--server` or `--url` stops the sessions of that datawatch. Before, it read this host's saved sessions, could close their terminals and printed `Killed` for sessions the target never had.
