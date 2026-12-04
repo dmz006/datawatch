@@ -6,7 +6,7 @@ exec_params:
   - {name: kinds, required: false, default: "task.failed,automaton.stuck_running,judge.verdict_block", description: "Comma-separated event kinds that wake the supervisor (run the event-kinds step first to see every valid kind)"}
   - {name: coalesce_seconds, required: false, default: "30", description: "Quiet window in seconds, 0 to 3600; 0 wakes on every event"}
   - {name: fallback_interval_minutes, required: false, default: "20", description: "Minutes between scheduled passes when no event wakes the supervisor, 1 to 1440"}
-  - {name: enabled, required: false, default: "true", description: "true turns the event wake on; false leaves the supervisor on its schedule alone"}
+  - {name: enabled, required: false, default: "false", description: "true turns the event wake on; false leaves the supervisor on its schedule alone"}
 exec_steps:
   - tool: autonomous_event_kinds
     description: List every event kind a subscription or the wake can name, grouped, with the ones in the default wake set marked
