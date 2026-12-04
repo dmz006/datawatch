@@ -253,8 +253,10 @@ disabled loop spends none of it.
   task free re-attempts. The scan fix loop is about the *work* failing its own
   quality scan, and pays for each round with the fix budget, not with the
   task's failure budget.
-- **Not the rules grader on its own.** `rules_grader_enabled` lets an LLM pass
-  or fail findings; the loop reacts to the scan's verdict either way.
+- **Not the rules grader on its own.** `rules_grader_enabled` lets an LLM grade
+  the findings, but it can only fail a scan: a `fail` verdict fails it, and a
+  `pass` verdict never clears a failing scan. The loop reacts to the scan's
+  result either way.
 - **Not an approval override.** Approval gates on the corrective task belong to
   the operator, and the loop goes around them by recording the refusal, not by
   bypassing them.

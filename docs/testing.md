@@ -498,6 +498,11 @@ two checkers plus a set of regression tests.
   sessions — and the report says so; take a `snapshot` right before the run you
   are investigating to tell new daemons from existing ones, and end only daemons
   a job of your own owns (never by name search).
+- **`TestSmokeRunEndsOnlyItsOwnDaemon` in `tests/ci/daemon_cleanup_test.go` — the nested-run scope check, run by
+  `go test ./tests/ci`.** It runs `scripts/release-smoke.sh` against a fake datawatch twice: once standalone, and once
+  inside a runner that holds its own daemon in the shared state folder and then receives a TERM, as the runner's
+  180-second timeout does. It fails when the runner's daemon is ended, or when the smoke's own fake daemon survives.
+  It takes about 80 seconds and is skipped under `go test -short`; a failing run keeps its logs in a folder the output names.
 - **`scripts/check-test-daemon-cleanup.sh` — the static cleanup audit, run as
   `make check-test-daemons` and included in `make lint`, in CI, and as part of
   `go test ./tests/ci/` via the regression tests.** It scans every `*.sh` under

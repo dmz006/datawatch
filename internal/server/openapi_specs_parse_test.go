@@ -1,10 +1,78 @@
 package server
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
+
+// Source: AGENT.md:272 (each surface documents its functions in its own reference, REST in docs/api and the openapi files); the served copy is what the daemon serves.
+func TestOpenAPIBothCopiesDocumentAutonomousRetryAndFirstAttemptKeys(t *testing.T) {
+	keys := []string{
+		"`autonomous.infra_retry.enabled`",
+		"`autonomous.attempt_cap.enabled`",
+		"`autonomous.first_attempt`",
+		"`autonomous.first_attempt_escalate_after_failures`",
+		"`autonomous.retry_resume_max_context_tokens`",
+	}
+	sentences := []string{
+		"GET returns the three under `autonomous`",
+		"a task kind outside implementation/docs/note/final_gate, or a backend that needs a model (pi, pi-prompt or ollama) whose entry names no model rejects the whole PUT with 400",
+	}
+	for _, rel := range []string{"docs/api/openapi.yaml", "internal/server/web/openapi.yaml"} {
+		body := flatten(readRepoFile(t, rel))
+		for _, k := range keys {
+			if !strings.Contains(body, k) {
+				t.Errorf("%s does not document config key %s", rel, k)
+			}
+		}
+		for _, s := range sentences {
+			if !strings.Contains(body, s) {
+				t.Errorf("%s does not state the first_attempt rule %q", rel, s)
+			}
+		}
+	}
+}
+
+// Source: docs/datawatch-definitions.md:3172 (infra retry back-off) and :3223-3239 (attempt cap); each documented bound must match what the daemon accepts, in both copies.
+func TestOpenAPIRetryAndAttemptCapDocumentServerLimits(t *testing.T) {
+	limits := []struct {
+		key, phrase string
+	}{
+		{"`autonomous.infra_retry.max_tries`", fmt.Sprintf("whole number from 1 to %d,", infraRetryMaxTriesLimit)},
+		{"`autonomous.infra_retry.backoff_seconds`", fmt.Sprintf("each 0 to %d;", infraRetryMaxDelaySecs)},
+		{"`autonomous.attempt_cap.max_total`", fmt.Sprintf("whole number from 1 to %d,", attemptCapMaxTotalLimit)},
+		{"`autonomous.attempt_cap.free_attempts`", fmt.Sprintf("whole number from 1 to %d,", attemptCapFreeAttemptLimit)},
+		{"`autonomous.attempt_cap.backoff_minutes`", fmt.Sprintf("each 0 to %d;", attemptCapMaxDelayMinutes)},
+	}
+	for _, rel := range []string{"docs/api/openapi.yaml", "internal/server/web/openapi.yaml"} {
+		body := flatten(readRepoFile(t, rel))
+		for _, l := range limits {
+			section := documentedSection(body, l.key)
+			if !strings.Contains(section, l.phrase) {
+				t.Errorf("%s: %s does not state the server limit %q", rel, l.key, l.phrase)
+			}
+		}
+	}
+}
+
+func flatten(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func documentedSection(body, key string) string {
+	start := strings.Index(body, key)
+	if start < 0 {
+		return ""
+	}
+	rest := body[start+len(key):]
+	if end := strings.Index(rest, "`autonomous."); end >= 0 {
+		return rest[:end]
+	}
+	return rest
+}
 
 // Source: internal/server/questions.go handleQuestionRaise (201 wrapper with warnings, 422 refuse mode) and handleQuestionGet (403, context_ref), per review-openapi-queue-step-report.md.
 func TestOpenAPIQuestionsDocumentHandlerResponses(t *testing.T) {
