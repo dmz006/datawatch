@@ -16,7 +16,6 @@ func (m *Manager) RestartOutcome(fullID string) (lost, reportedDone bool) {
 	return true, m.reportedDone(&snap)
 }
 
-// reportedDone reports a finish signal, or a completion line that is the last output.
 func (m *Manager) reportedDone(snap *Session) bool {
 	if finishSignalOffered(snap) {
 		if fi, err := os.Lstat(m.FinishSignalPath(snap)); err == nil && fi.Mode().IsRegular() {

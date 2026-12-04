@@ -188,7 +188,6 @@ func (m *Manager) piLogs(s *Session) []string {
 	return []string{first}
 }
 
-// piFinalMessage is the newest finished assistant message pi logged in the run of s, or "".
 func (m *Manager) piFinalMessage(s *Session) string {
 	ids := conversationIDs(s)
 	until := m.nextStart(s, func(o *Session) bool { return o.ProjectDir == s.ProjectDir && sharesAny(conversationIDs(o), ids) })

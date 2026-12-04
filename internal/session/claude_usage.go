@@ -111,7 +111,6 @@ func sharesAny(a, b []string) bool {
 	return slices.ContainsFunc(a, func(id string) bool { return slices.Contains(b, id) })
 }
 
-// claudeTranscripts lists the transcripts Claude Code keeps under ids, in any project folder.
 func claudeTranscripts(ids []string) []string {
 	root := os.Getenv("CLAUDE_CONFIG_DIR")
 	if root == "" {
@@ -129,12 +128,10 @@ func claudeTranscripts(ids []string) []string {
 	return found
 }
 
-// within reports a time inside the run: at or after since, and before until where one is set.
 func within(at, since, until time.Time) bool {
 	return !at.Before(since) && (until.IsZero() || at.Before(until))
 }
 
-// claudeFinalMessage is the newest finished assistant message written in the run, or "".
 func claudeFinalMessage(paths []string, since, until time.Time) string {
 	var best string
 	var bestAt time.Time

@@ -219,20 +219,27 @@ func TestAVanishedTerminalIsCompleteOnlyWhereTheRunShowedIt(t *testing.T) {
 		"shell, nothing said":                 {family: "shell", log: "$ make\r\n", want: StateFailed},
 		"shell, a completion line, then more": {family: "shell", log: "DATAWATCH_COMPLETE: first part\r\nmore\r\n", want: StateFailed},
 		"claude, a completion line last":      {family: "claude-code", log: "work\r\nDATAWATCH_COMPLETE: done\r\n", want: StateComplete},
+		"one-time shell, no verdict":          closedRuns()["one-time shell, no printed completion line"],
+		"one-time shell, verdict exit 0":      closedRuns()["one-time shell, verdict exit 0"],
 	} {
 		for _, route := range []string{"reconciler", "daemon reconnect"} {
 			for _, state := range []State{StateRunning, StateWaitingInput} {
 				t.Run(name+"/"+route+"/"+string(state), func(t *testing.T) {
 					mgr, _ := newTestManagerWithFake(t)
 					sess := closedRecord(t, mgr, run, state)
+					n := watchNotices(mgr)
 					closedRoutes()[route](mgr)
+					mgr.reportLostTerminals()
 					assertGoneState(t, mgr, sess.FullID, run.want)
+					if want := map[State]int{StateFailed: 1}[run.want]; len(n.got) != want {
+						t.Fatalf("notices = %q, want %d", n.got, want)
+					}
 					got := mgr.store.Snapshot(sess)
 					lost, done := mgr.RestartOutcome(sess.FullID)
 					if wantLost := run.want == StateFailed; got.TerminalLost != wantLost || lost != wantLost || done {
 						t.Fatalf("terminal_lost=%v outcome=(%v,%v), want lost=%v", got.TerminalLost, lost, done, wantLost)
 					}
-					if !strings.Contains(got.EndNote, "terminal gone") || got.EndedAt == nil {
+					if (!run.oneTime && !strings.Contains(got.EndNote, "terminal gone")) || got.EndedAt == nil {
 						t.Fatalf("end record: %q %v", got.EndNote, got.EndedAt)
 					}
 				})

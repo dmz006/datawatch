@@ -61,7 +61,7 @@ func (m *Manager) FinaliseGoneSessions(now time.Time) FinaliseResult {
 			continue
 		}
 		var saveErr error
-		m.endLostTerminal(current.FullID, func() {
+		m.endGone(current.FullID, true, func() {
 			snap := *current
 			oldState := snap.State
 			state, note := GoneFinalState(ReadOutputTail(snap.LogFile, goneTailBytes))

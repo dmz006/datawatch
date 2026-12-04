@@ -594,7 +594,7 @@ type Session struct {
 	// stored: a record that arrives complete keeps that.
 	proof runproof.Proof
 
-	// ResumeID is the conversation the start was asked to resume.
+	// ResumeID is kept because the log of a resumed conversation is named from it.
 	ResumeID string `json:"resume_id,omitempty"`
 
 	// FailureExitCode (BL468) — exit code reported by the pi failure line

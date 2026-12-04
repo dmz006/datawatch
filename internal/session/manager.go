@@ -1542,7 +1542,6 @@ func (m *Manager) FinalResponse(id string) (text, reason string) {
 	return "", reason
 }
 
-// nextStart is when the first later session that match accepts was created, or zero.
 func (m *Manager) nextStart(s *Session, match func(*Session) bool) (first time.Time) {
 	for _, other := range m.store.List() {
 		o := m.store.Snapshot(other)
@@ -7086,7 +7085,7 @@ func (m *Manager) ReconnectBackends(reconnectFn func(sess *Session, bs *BackendS
 		// Verify tmux session still exists
 		if sess.TmuxSession != "" && !m.tmux.SessionExists(sess.TmuxSession) {
 			caller := callerAt(0)
-			m.endLostTerminal(sess.FullID, func() {
+			m.endGone(sess.FullID, true, func() {
 				m.debugf("reconnect: tmux session %s gone", sess.TmuxSession)
 				m.endVanished(sess, NewProjectGit(sess.ProjectDir), caller, "when the daemon reconnected after a restart")
 			})
@@ -7500,7 +7499,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				continue
 			}
 			was, fellBack := m.store.Snapshot(sess).State, false
-			m.endGone(sess.FullID, func() {
+			m.endGone(sess.FullID, false, func() {
 				fellBack = true
 				oldState := sess.State
 				sess.State = StateFailed
@@ -7530,7 +7529,7 @@ func (m *Manager) ResumeMonitors(ctx context.Context) {
 				goto resumeSession // tmux recovered
 			}
 			was, caller, fellBack := m.store.Snapshot(sess).State, callerAt(0), false
-			m.endGone(sess.FullID, func() {
+			m.endGone(sess.FullID, false, func() {
 				fellBack = true
 				oldState := sess.State
 				m.store.Mutate(func() { sess.LostInRestart = true })
@@ -8365,7 +8364,7 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 				continue // transient
 			}
 			caller := callerAt(0)
-			m.endLostTerminal(sess.FullID, func() {
+			m.endGone(sess.FullID, true, func() {
 				m.debugf("reconcile: session %s marked running but tmux gone", sess.FullID)
 				oldState := sess.State
 				m.endVanished(sess, NewProjectGit(sess.ProjectDir), caller, "while datawatch was running")
@@ -9096,7 +9095,7 @@ func (m *Manager) monitorOutput(ctx context.Context, sess *Session, projGit *Pro
 					}
 					busy := false
 					caller := callerAt(0)
-					m.endLostTerminal(sess.FullID, func() {
+					m.endGone(sess.FullID, true, func() {
 						release, claimed := m.claimCompletion(sess.FullID)
 						if !claimed {
 							busy = true
@@ -9708,7 +9707,6 @@ func generateID() (string, error) {
 // drawSessionID is a variable only so a test can make the draw land on a used id.
 var drawSessionID = generateID
 
-// unusedSessionID draws a short id and walks on until one no earlier session has held.
 func (m *Manager) unusedSessionID() (string, error) {
 	first, err := drawSessionID()
 	if err != nil {
