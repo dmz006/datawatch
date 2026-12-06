@@ -408,6 +408,12 @@ func (m *Manager) withRulesContextBlock(spec, dir, backend string) string {
 	return withWorkerCheckpointRule(spec + block)
 }
 
+// withRulesContextBlockFor is withRulesContextBlock followed by the goals
+// above the task: the goal of its Automation and the requirement it serves.
+func (m *Manager) withRulesContextBlockFor(spec, dir, backend string, auto *Automation, task *Task) string {
+	return appendLevelsAbove(m.withRulesContextBlock(spec, dir, backend), auto, task)
+}
+
 // resolvedRulesContext resolves the rules/context policy for this PRD's
 // project directory: the installed autonomous.rules_context config
 // (project override first, then its global values), then the legacy

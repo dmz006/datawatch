@@ -4126,6 +4126,7 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 	rulesSuffix, digestInjected, digestBytes := m.rulesContextSuffixFor(prd, planningRulesBackend(backend))
 	prompt += rulesSuffix
 	m.SetRulesContextDigest(prd, digestInjected, digestBytes)
+	prompt = appendLevelsAbove(prompt, m.AutomationForPRD(prd), nil)
 	// BL416 Phase 2 — see verification_script_prompt.go. Twin call in decomposeStreamingCore(); keep both in sync.
 	// The digest, when due, is already in rulesSuffix above.
 	prompt += m.verificationScriptSuffixFor(prd, planningRulesBackend(backend), false)
@@ -4392,6 +4393,7 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 	rulesSuffix, digestInjected, digestBytes := m.rulesContextSuffixFor(prd, planningRulesBackend(backend))
 	prompt += rulesSuffix
 	m.SetRulesContextDigest(prd, digestInjected, digestBytes)
+	prompt = appendLevelsAbove(prompt, m.AutomationForPRD(prd), nil)
 	// BL416 Phase 2 — see verification_script_prompt.go. Twin call in Decompose(); keep both in sync.
 	// The digest, when due, is already in rulesSuffix above.
 	prompt += m.verificationScriptSuffixFor(prd, planningRulesBackend(backend), false)
