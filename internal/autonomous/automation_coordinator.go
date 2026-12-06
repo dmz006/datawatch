@@ -372,8 +372,6 @@ func (c *Coordinator) onMemberTerminal(ev LifecycleEvent) {
 	c.advance(autoID, stepInput{memberID: mem.ID, end: end})
 }
 
-// onMemberApproved starts the member a never-started Automation was blocked on
-// (a draft first member) once it is approved, through the retried-start gate.
 func (c *Coordinator) onMemberApproved(autoID, prdID string) {
 	for attempt := 0; attempt < coordinatorCASRetries; attempt++ {
 		a, ok := c.m.automations.Get(autoID)
@@ -407,8 +405,6 @@ func (c *Coordinator) onMemberApproved(autoID, prdID string) {
 	log.Printf("[autonomous] automation %s: approve on member %s dropped after %d version conflicts", autoID, prdID, coordinatorCASRetries)
 }
 
-// waitsOnUnstartedMember reports whether a is blocked, with no budget episode
-// and nothing started, on a member whose cursor never started it.
 func waitsOnUnstartedMember(a *Automation, mem *AutomationMember) bool {
 	return a.Status == AutomationBlocked && a.BudgetState == nil && mem != nil &&
 		memberUnstarted(mem) && isLiveCursor(a, mem.ID) && neverStarted(a)

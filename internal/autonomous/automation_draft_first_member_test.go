@@ -2,7 +2,7 @@ package autonomous
 
 import "testing"
 
-// docs/howto/automation-chains.md section 10: an Automation blocked before any member started (an entry the gate refused) goes back to draft.
+// docs/howto/automation-chains.md section 10: an Automation blocked before any member started (an entry the gate refused) goes back to draft; inputs/OPERATOR-ANSWERS.md Q-A3: it starts the member once approved.
 func TestActivatingAnAutomationWhoseFirstMemberIsADraftDoesNotStickBlocked(t *testing.T) {
 	blockedOnDraft := func(t *testing.T) (*coordHarness, *Automation) {
 		t.Helper()

@@ -30,8 +30,7 @@ func checkReturnable(a *Automation) error {
 	return nil
 }
 
-// neverStarted reports whether no member of a has begun. A cursor resting on a
-// member that could not start (a draft) is not progress.
+// A cursor resting on a member that could not start (a draft) is not progress.
 func neverStarted(a *Automation) bool {
 	for i := range a.Members {
 		if !memberUnstarted(&a.Members[i]) || a.Members[i].StartedAt != nil {
@@ -47,8 +46,8 @@ func neverStarted(a *Automation) bool {
 // and every member is back to pending with no timestamps, so the Automation
 // can be re-activated as if it had never run. It is refused with a 409 when
 // the Automation is not blocked (naming its status) or when any member has
-// started or any cursor was ever started. expectedVersion is the
-// compare-and-set version; zero skips the check, like the other control verbs.
+// started. expectedVersion is the compare-and-set version; zero skips the
+// check, like the other control verbs.
 func (m *Manager) ReturnAutomationToDraft(id, actor string, expectedVersion int64) (*Automation, error) {
 	if actor == "" {
 		actor = "operator"
