@@ -10,7 +10,6 @@ import (
 	"github.com/dmz006/datawatch/internal/capacity"
 )
 
-// managerWithVerifierSlots has 3 verifier slots on one node, 1 of them held.
 func managerWithVerifierSlots(t *testing.T) *Manager {
 	t.Helper()
 	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
