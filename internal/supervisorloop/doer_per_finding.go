@@ -1,6 +1,9 @@
 package supervisorloop
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // DoerRole is the role core addresses a finding's request to.
 const DoerRole = "doer"
@@ -25,7 +28,24 @@ type DoerDecision struct {
 	WouldStart bool
 }
 
-// RequestDoer makes at most one doer request per finding key.
+// RequestDoer makes one doer request per finding key, none while one is open.
+// Shadow: no session starts; the decision to start is only recorded.
 func RequestDoer(ctx context.Context, reqs DoerRequests, record func(DoerDecision), f DoerFinding) (DoerDecision, error) {
-	return DoerDecision{FindingKey: f.Key}, nil
+	d := DoerDecision{FindingKey: f.Key}
+	if reqs == nil || f.Key == "" || f.Kind == "" {
+		return d, errors.New("doer request: a finding needs a kind, a key and a request store")
+	}
+	open, err := reqs.OpenFor(ctx, f.Key)
+	if err != nil || open {
+		return d, err
+	}
+	id, err := reqs.Create(ctx, DoerRole, f)
+	if err != nil {
+		return d, err
+	}
+	d.RequestID, d.WouldStart = id, true
+	if record != nil {
+		record(d)
+	}
+	return d, nil
 }
