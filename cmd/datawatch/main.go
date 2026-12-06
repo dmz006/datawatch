@@ -8340,27 +8340,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// daemon) into the autonomous manager's policy reads. A PRD with
 			// no project policy resolves to pure daemon defaults, so absent
 			// policy is behaviorally unchanged.
-			projPolicy := func(prd *autonomouspkg.PRD) *config.ProjectPolicy {
-				if prd == nil || prd.ProjectDir == "" {
-					return nil
-				}
-				for _, entry := range cfg.Projects {
-					if entry.Dir == prd.ProjectDir {
-						return entry.Policy
-					}
-				}
-				return nil
-			}
-			amgr.SetEffectivePolicy(func(prd *autonomouspkg.PRD) config.EffectivePolicy {
-				var auto config.AutomatonOverrides
-				if prd != nil {
-					auto = prd.PolicyOverrides()
-				}
-				return config.ResolveProjectPolicy(config.DaemonPolicySource{
-					Autonomous: cfg.Autonomous,
-					BurnGuard:  cfg.Usage.BurnGuard,
-				}, projPolicy(prd), auto)
-			})
+			amgr.SetEffectivePolicy(effectivePolicyFn(cfg))
 			// Shared-budget lane caps: a project's lanes are a floor, so the
 			// daemon runs the shared budget at no more than the smallest
 			// count any project's tier sets per lane kind (0 = off);

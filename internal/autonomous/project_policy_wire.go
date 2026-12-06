@@ -46,6 +46,20 @@ func (m *Manager) SetEffectivePolicy(fn PolicyFn) {
 	}
 }
 
+// ProjectPolicyFor returns the policy block of the project prd belongs to, or
+// nil when it has none.
+func ProjectPolicyFor(projects map[string]config.ProjectConfigEntry, prd *PRD) *config.ProjectPolicy {
+	if prd == nil || prd.ProjectDir == "" {
+		return nil
+	}
+	for _, entry := range projects {
+		if entry.Dir == prd.ProjectDir {
+			return entry.Policy
+		}
+	}
+	return nil
+}
+
 // effectivePolicyOf returns the resolved policy of prd and whether a
 // resolver is wired at all. ok=false means "unwired": callers must fall
 // through to the historical read.
