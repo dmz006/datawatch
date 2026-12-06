@@ -153,6 +153,11 @@ func (m *Manager) supervisorWatchRawFindings(now time.Time, cfg SupervisorWatchC
 	out = append(out, work.CheckPriorityStall(now, cfg)...)
 	out = append(out, work.CheckBacklog(now)...)
 
+	capw := NewSupervisorWatchCapacity(supervisorWatchCapacityView{m: m})
+	out = append(out, capw.CheckPoolOver()...)
+	out = append(out, capw.CheckClaudeOver()...)
+	out = append(out, capw.CheckLedgerMismatch()...)
+
 	if baseRepo != "" {
 		wt := NewSupervisorWatchWorktree(
 			NewShellSupervisorWatchWorktreeFS(),

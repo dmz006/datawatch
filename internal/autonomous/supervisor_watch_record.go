@@ -99,6 +99,15 @@ const (
 	SupervisorWatchBacklog SupervisorWatchKind = "backlog"
 	// The subject is the project name, so a project is one record however often it is asked for.
 	SupervisorWatchWorkAreaFallback SupervisorWatchKind = "work_area_fallback"
+	// SupervisorWatchPoolOver — a capacity pool holds more leases than its
+	// limit. Subject: the pool name.
+	SupervisorWatchPoolOver SupervisorWatchKind = "pool_over"
+	// SupervisorWatchClaudeOver — more Claude task workers are live than the
+	// Claude pool allows. Subject: SupervisorWatchClaudeOverSubject.
+	SupervisorWatchClaudeOver SupervisorWatchKind = "claude_over"
+	// SupervisorWatchLedgerMismatch — more task workers of a backend are live
+	// than the ledger holds leases for. Subject: the pool name.
+	SupervisorWatchLedgerMismatch SupervisorWatchKind = "ledger_mismatch"
 )
 
 // SupervisorWatchKinds is the complete stable finding vocabulary, in
@@ -123,6 +132,9 @@ var SupervisorWatchKinds = []SupervisorWatchKind{
 	SupervisorWatchPriorityStall,
 	SupervisorWatchBacklog,
 	SupervisorWatchWorkAreaFallback,
+	SupervisorWatchPoolOver,
+	SupervisorWatchClaudeOver,
+	SupervisorWatchLedgerMismatch,
 }
 
 // ValidSupervisorWatchKind reports whether k is one of the stable

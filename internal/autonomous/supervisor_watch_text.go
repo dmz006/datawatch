@@ -115,6 +115,13 @@ func SupervisorWatchText(kind SupervisorWatchKind, subject string) (string, erro
 	case SupervisorWatchWorkAreaFallback:
 		return fmt.Sprintf("project %s is still handled in the daemon-wide repository, not in a folder of its own: register the folder its Automata work in", subject), nil
 
+	case SupervisorWatchPoolOver:
+		return fmt.Sprintf("capacity pool %s holds more leases than its limit: Automata workers are running past what was allowed", subject), nil
+	case SupervisorWatchClaudeOver:
+		return "more Claude workers of Automata are live than the Claude pool limit allows", nil
+	case SupervisorWatchLedgerMismatch:
+		return fmt.Sprintf("more Automata workers are live than the ledger holds leases for in pool %s", subject), nil
+
 	default:
 		return "", fmt.Errorf("supervisor watch: no text for unknown kind %q (must be one of %s)",
 			kind, strings.Join(supervisorWatchKindStrings(), ", "))
@@ -153,4 +160,20 @@ func SupervisorWatchWorkAreaFallbackText(project, projectDir, repo string) strin
 		return fmt.Sprintf("project %s is registered at %s but its Automata are merged in the daemon-wide repository %s: make the two folders the same", project, projectDir, repo)
 	}
 	return fmt.Sprintf("project %s has no folder of its own, so its Automata are merged in the daemon-wide repository %s: register the project's folder", project, repo)
+}
+
+// SupervisorWatchPoolOverText is the one-line text of a pool_over finding.
+func SupervisorWatchPoolOverText(pool string, held, limit int, holders []string) string {
+	return fmt.Sprintf("Pool over its limit: %s %d of %d (holders: %s)", pool, held, limit, strings.Join(holders, ", "))
+}
+
+// SupervisorWatchClaudeOverText is the claude_over line; live is the whole count, not the excess.
+func SupervisorWatchClaudeOverText(live, limit int) string {
+	return fmt.Sprintf("Claude workers %d over the pool limit %d: relaunch paths do not take a lease", live, limit)
+}
+
+// SupervisorWatchLedgerMismatchText is the one-line text of a
+// ledger_mismatch finding.
+func SupervisorWatchLedgerMismatchText(pool string, held, live int) string {
+	return fmt.Sprintf("Ledger shows %s %d held but %d workers are live: workers started by relaunch, route or adopt paths hold no lease", pool, held, live)
 }
