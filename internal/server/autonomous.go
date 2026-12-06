@@ -1166,9 +1166,10 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 			}
 			// v5.19.0 — edit PRD-level title + spec on a non-running PRD.
 			var req struct {
-				Title string `json:"title"`
-				Spec  string `json:"spec"`
-				Actor string `json:"actor"`
+				Title       string `json:"title"`
+				Spec        string `json:"spec"`
+				Actor       string `json:"actor"`
+				ExpectedRev int    `json:"expected_rev"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
@@ -1178,9 +1179,23 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, msg, http.StatusBadRequest)
 				return
 			}
-			updated, err := s.autonomousMgr.EditPRDFields(id, req.Title, req.Spec, req.Actor)
+			var updated any
+			var err error
+			if api, ok := s.autonomousMgr.(*autonomous.API); ok && api.M != nil {
+				// The autonomousMgr interface has no revision-checked edit yet.
+				updated, err = api.M.EditPRDFieldsIfRev(id, req.Title, req.Spec, req.Actor, req.ExpectedRev)
+				if err == nil {
+					api.M.EmitPRDUpdate(id)
+				}
+			} else {
+				updated, err = s.autonomousMgr.EditPRDFields(id, req.Title, req.Spec, req.Actor)
+			}
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
+				code := http.StatusBadRequest
+				if errors.Is(err, autonomous.ErrPRDStale) {
+					code = http.StatusConflict
+				}
+				http.Error(w, err.Error(), code)
 				return
 			}
 			s.audit(r.Context(), "edit", "automaton", id, map[string]any{"title": req.Title}) // GH#201 Phase 4

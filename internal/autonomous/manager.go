@@ -4930,6 +4930,12 @@ func (m *Manager) SetPRDProfiles(id, projectProfile, clusterProfile string) erro
 // running PRD. Records a Decision so the timeline shows the edit.
 // Use EditTaskSpec for per-task spec changes.
 func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
+	return m.EditPRDFieldsIfRev(id, title, spec, actor, 0)
+}
+
+// EditPRDFieldsIfRev is EditPRDFields that refuses with ErrPRDStale when the
+// PRD's revision is no longer expectedRev (0 = no check).
+func (m *Manager) EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (*PRD, error) {
 	if spec != "" {
 		if err := m.checkInjectionGuard("prd spec edit", spec); err != nil {
 			return nil, err
@@ -4937,7 +4943,7 @@ func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
 	}
 	// The title and its kind are saved together in updatePRDFields; this
 	// records the edit on the timeline and saves that.
-	prd, err := m.store.updatePRDFields(id, title, spec, titleMarkEdit)
+	prd, err := m.store.updatePRDFields(id, title, spec, titleMarkEdit, expectedRev)
 	if err != nil {
 		return nil, err
 	}
@@ -9354,8 +9360,4 @@ func (m *Manager) RepoCIWatchInfraRetryLimit() int {
 		return v
 	}
 	return 0
-}
-
-func (m *Manager) EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (*PRD, error) {
-	return nil, nil
 }

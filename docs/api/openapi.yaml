@@ -8083,9 +8083,11 @@ paths:
                 title: {type: string, description: "New title; omit to keep the current title. A changed title is kept as typed, so planning and re-planning never replace it. Resending the same title (ignoring surrounding space) does not pin it. A blank title clears the typed mark so planning can name the Automaton again."}
                 spec: {type: string, description: "New spec text; omit to keep the current spec"}
                 actor: {type: string, description: "Defaults to operator"}
+                expected_rev: {type: integer, description: "Optional. The Automaton's `rev` as the caller read it; 0 or omitted skips the check"}
       responses:
         "200": {description: Updated PRD}
         "400": {description: "Neither title nor spec given, a spec carrying the truncation marker (a capped copy), or the Automaton is not editable"}
+        "409": {description: "The Automaton changed since it was read (its `rev` is no longer `expected_rev`); nothing was saved"}
         "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
   /api/autonomous/prds/{id}/plan_coverage/acknowledge:
     post:

@@ -236,7 +236,7 @@ func (s *Store) DeletePRD(id string) error {
 // updated PRD. Refuses to edit a PRD that's currently `running` to
 // avoid racing the executor walk.
 func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
-	return s.updatePRDFields(id, title, spec, titleMarkKeep)
+	return s.updatePRDFields(id, title, spec, titleMarkKeep, 0)
 }
 
 // UpdatePRDFieldsDatawatch is UpdatePRDFields for a title datawatch itself
@@ -245,7 +245,7 @@ func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
 // held is cleared, so planning can name the Automaton again. The title and its
 // kind are saved in one write.
 func (s *Store) UpdatePRDFieldsDatawatch(id, title, spec string) (*PRD, error) {
-	return s.updatePRDFields(id, title, spec, titleMarkDatawatch)
+	return s.updatePRDFields(id, title, spec, titleMarkDatawatch, 0)
 }
 
 // titleMark says how a title write sets TitleKind. It is applied inside the
@@ -267,8 +267,9 @@ const (
 // updatePRDFields sets the title and spec of a non-running PRD and applies
 // mark to its TitleKind, then saves once. Title, kind and revision reach disk
 // together. A title write that marks the record bumps its revision, as
-// SavePRD did before the kind moved into this write.
-func (s *Store) updatePRDFields(id, title, spec string, mark titleMark) (*PRD, error) {
+// SavePRD did before the kind moved into this write. A non-zero expectedRev
+// that no longer matches the record returns ErrPRDStale and changes nothing.
+func (s *Store) updatePRDFields(id, title, spec string, mark titleMark, expectedRev int) (*PRD, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
@@ -277,6 +278,9 @@ func (s *Store) updatePRDFields(id, title, spec string, mark titleMark) (*PRD, e
 	}
 	if p.Status == PRDRunning {
 		return nil, fmt.Errorf("prd %q is running; cancel first", id)
+	}
+	if expectedRev != 0 && p.Rev != expectedRev {
+		return nil, ErrPRDStale
 	}
 	before := p.Title
 	if title != "" {
