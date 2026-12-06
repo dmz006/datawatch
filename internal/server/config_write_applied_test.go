@@ -1,7 +1,5 @@
-// A settings write either takes effect and persists, or is refused with an
-// error that names the key (feature 16-F001; design piece 59, one settings
-// table). The fault: autonomous.scan.rules_grader_enabled was dropped by
-// applyConfigPatch and still listed as applied.
+// A settings write takes effect and persists, or is refused with an error naming the key
+// (design piece 59, feature 16-F001): autonomous.scan.rules_grader_enabled was dropped and listed as applied.
 
 package server
 
