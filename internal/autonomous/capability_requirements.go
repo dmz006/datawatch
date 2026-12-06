@@ -376,11 +376,12 @@ type ReportCapability struct {
 // (minimums + overrides + per-capability nodes), what is missing, and the
 // automation backend minimums.
 type RequirementsReport struct {
-	GeneratedAt  time.Time          `json:"generated_at"`
-	Capabilities []ReportCapability `json:"capabilities"`
-	Backends     AutomationBackends `json:"backends"`
-	Missing      []string           `json:"missing"` // every unmet requirement, human-readable
-	OK           bool               `json:"ok"`      // true when Missing is empty
+	GeneratedAt   time.Time          `json:"generated_at"`
+	Capabilities  []ReportCapability `json:"capabilities"`
+	Backends      AutomationBackends `json:"backends"`
+	Missing       []string           `json:"missing"` // every unmet requirement, human-readable
+	OK            bool               `json:"ok"`      // true when Missing is empty
+	VerifierSlots VerifierSlots      `json:"verifier_slots"`
 }
 
 // RequirementsReportInput is everything a requirements report needs. It

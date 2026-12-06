@@ -137,6 +137,7 @@ type LaneUtilization struct {
 	BackendMix    []LaneUtilizationBackendShare `json:"backend_mix"`
 	LaneFill      LaneUtilizationFill           `json:"lane_fill"`
 	PlanUsage     LaneUtilizationPlan           `json:"plan_usage"`
+	VerifierSlots VerifierSlots                 `json:"verifier_slots"`
 }
 
 // laneUtilizationTask is one task run as read from the store, with the
