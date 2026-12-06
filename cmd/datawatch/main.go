@@ -20196,6 +20196,17 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 	_ = mgr.EndSession(sess.FullID, session.EndReason{Caller: endCallerExitHook, Reason: exitHookRestartEndReason(hook.ID)})
 	time.Sleep(500 * time.Millisecond)
 	ctx := context.Background()
+	newSess, err := mgr.Start(ctx, sess.Task, sess.GroupID, sess.ProjectDir, exitHookRestartOptions(sess))
+	if err != nil {
+		fmt.Printf("[exit-hook] restart failed for session %q: %v\n", sess.Name, err)
+		return
+	}
+	fmt.Printf("[exit-hook] restarted session %q as %s\n", sess.Name, newSess.ID)
+}
+
+// exitHookRestartOptions is how the exit hook relaunches sess; it is apart from
+// runExitHookRestart so a test can read it without starting a tmux session.
+func exitHookRestartOptions(sess *session.Session) *session.StartOptions {
 	opts := &session.StartOptions{
 		Name:    sess.Name,
 		Backend: sess.BackendFamily,
@@ -20205,16 +20216,12 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 		StoryID:     sess.StoryID,
 		AutomatonID: sess.AutomatonID,
 		SpendRole:   sess.SpendRole,
+		LaunchRole:  sess.LaunchRole,
 		ModelUse:    sess.ModelUse,
 	}
 	// A worker keeps the worker class and re-enters the queue at the head.
 	opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
-	newSess, err := mgr.Start(ctx, sess.Task, sess.GroupID, sess.ProjectDir, opts)
-	if err != nil {
-		fmt.Printf("[exit-hook] restart failed for session %q: %v\n", sess.Name, err)
-		return
-	}
-	fmt.Printf("[exit-hook] restarted session %q as %s\n", sess.Name, newSess.ID)
+	return opts
 }
 
 // runExitHookNotify sends a message to the notify target session.

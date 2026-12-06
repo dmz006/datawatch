@@ -78,6 +78,7 @@ func rateLimitFallback(cfg *config.Config, chain []string, reg useRegistry,
 			StoryID:     sess.StoryID,
 			AutomatonID: sess.AutomatonID,
 			SpendRole:   sess.SpendRole,
+			LaunchRole:  sess.LaunchRole,
 			// The new session's own rate limit is checked the same way.
 			ModelUse: string(use),
 		}
