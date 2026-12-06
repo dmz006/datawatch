@@ -10,7 +10,7 @@ import (
 	"github.com/dmz006/datawatch/internal/pause"
 )
 
-// 02-F028: a pause holds the repo CI watch judge, which starts a session (design 82, docs/howto/pause-new-work.md).
+// 02-F028 line 1, operator 2026-11-23: a pause holds every automated pass, including the repo CI watch judge.
 func TestRepoCIJudgeDoesNotRunWhileThePauseHoldsTheRepository(t *testing.T) {
 	dir := t.TempDir()
 	m, c, _ := newPollHarness(t, dir, RepoCIWatchConfig{
