@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Operator decision of 2026-11-14 (design piece 34): the release workflow runs go test on a tag.
-# Reads .github/workflows/release.yaml; fails unless a go-test job needs test, has a long enough
-# timeout, runs the exact command s_go_test runs, and gates the publishing job goreleaser.
+# Fails unless go-test needs test, has timeout >= 45, runs the s_go_test command and gates goreleaser.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WF="${1:-$ROOT/.github/workflows/release.yaml}"

@@ -86,7 +86,6 @@ jobs:
       - name: unsafe tmux call check
         run: bash scripts/check-unsafe-tmux-calls.sh
 
-# ── Stage 1b: go test (operator decision 2026-11-14, design piece 34) ────────
 # Same command as `make pre-tag`; opt-in slow tests skip themselves without their switches.
 
   go-test:
