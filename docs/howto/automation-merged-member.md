@@ -148,17 +148,18 @@ datawatch autonomous merged-members <automation-id> # one Automation
 
 ## 6. Reopen a member
 
-If you cancelled a member and then decide it should run after all, run the
-Automaton again. When its status goes back to `running` and the Automation is
-blocked on exactly that member because it was cancelled, the Automation
-resumes by itself: the member goes back to `running`, the Automation goes
-back to `active`, and a `reopened` entry is written to the decision log. You do not
+If a member was cancelled, blocked or failed and you then decide it should run
+after all, run the Automaton again. When its status goes back to `running` and
+the Automation is blocked on exactly that member, whatever the reason (a
+cancellation, a block, an error or a failure), the Automation resumes by
+itself: the member goes back to `running`, the Automation goes back to
+`active`, and a `reopened` entry is written to the decision log. You do not
 need to resume the Automation by hand.
 
 Nothing is revived that should stay as it is. A reopened member does not
 restart an Automation that is cancelled, completed or paused, or one that is
-blocked for any other reason (a failure, for example). The same run-again does
-nothing a second time if the event repeats.
+blocked on a different member or for a reason that is not its member ending.
+The same run-again does nothing a second time if the event repeats.
 
 Under `manual`, two choices are open to you from the blocked Automation:
 resume it, or skip the member and name the edge to follow (see

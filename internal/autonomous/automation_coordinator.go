@@ -445,18 +445,11 @@ func (c *Coordinator) advance(autoID string, in stepInput) {
 	}
 	for attempt := 0; attempt < coordinatorCASRetries; attempt++ {
 		a, ok := c.m.automations.Get(autoID)
-		reopen := ok && reopenedCursorEnd(a, in)
-		if !ok || (a.Status != AutomationActive && a.Status != AutomationPaused && !reopen) {
+		if !ok || (a.Status != AutomationActive && a.Status != AutomationPaused) {
 			return
 		}
 		snap := c.snapshotMembers(a)
-		dryA := cloneAutomation(a)
-		if reopen {
-			if err := reopenCursorMember(dryA, in); err != nil {
-				return
-			}
-		}
-		dry, err := step(dryA, in, snap)
+		dry, err := step(cloneAutomation(a), in, snap)
 		if err != nil {
 			return // stale: the member is no longer a live cursor
 		}
@@ -469,11 +462,6 @@ func (c *Coordinator) advance(autoID string, in stepInput) {
 		}
 		var eff *stepEffects
 		updated, err := c.m.automations.Update(a.ID, a.Version, func(cur *Automation) error {
-			if reopen {
-				if rerr := reopenCursorMember(cur, in); rerr != nil {
-					return rerr
-				}
-			}
 			var serr error
 			eff, serr = step(cur, in, snap)
 			return serr

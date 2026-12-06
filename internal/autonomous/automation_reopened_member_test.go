@@ -2,38 +2,98 @@ package autonomous
 
 import "testing"
 
-// docs/plans/2026-10-14-automation-orchestration-design.md 'Active cursor set and advance rule':
-// the chain follows its cursor member. No how-to says it for a member that ended blocked.
-func TestBlockedAutomationFollowsAReopenedMember(t *testing.T) {
-	for _, ended := range []PRDStatus{PRDBlocked, PRDApproved} {
+// operator 2026-12-06, Q-A2 in the deep-review answers: follow any member that is run again,
+// whatever blocked the Automation.
+
+// blockOn ends member 0 of a two-member chain as ended, so the Automation goes blocked on it.
+func blockOn(t *testing.T, ended PRDStatus) (*coordHarness, *Automation) {
+	t.Helper()
+	h := newCoordHarness(t, 2)
+	h.c.SetReady()
+	a := h.force(h.makeAuto([][3]string{{"m1", "", ""}}, 2))
+	h.setStatus(0, ended)
+	h.event(0, ended)
+	if got := h.get(a); got.Status != AutomationBlocked || got.CurrentMemberID != "m0" {
+		t.Fatalf("setup: status=%s cursor=%q, want blocked on m0", got.Status, got.CurrentMemberID)
+	}
+	return h, a
+}
+
+func countCoordDecisions(ds []Decision, kind string) int {
+	n := 0
+	for _, d := range ds {
+		if d.Kind == kind {
+			n++
+		}
+	}
+	return n
+}
+
+func TestBlockedAutomationFollowsAMemberThatIsRunAgain(t *testing.T) {
+	for _, ended := range []PRDStatus{PRDBlocked, PRDApproved, PRDFailed} {
 		t.Run("member ended "+string(ended), func(t *testing.T) {
-			h := newCoordHarness(t, 2)
-			h.c.SetReady()
-			a := h.force(h.makeAuto([][3]string{{"m1", "", ""}}, 2))
-			h.setStatus(0, ended)
-			h.event(0, ended)
-			if got := h.get(a); got.Status != AutomationBlocked || got.Members[0].Status != MemberBlocked {
-				t.Fatalf("setup: status=%s member=%s, want blocked on m0", got.Status, got.Members[0].Status)
+			h, a := blockOn(t, ended)
+			h.setStatus(0, PRDRunning)
+			h.event(0, PRDRunning)
+
+			got := h.get(a)
+			if got.Status != AutomationActive || got.Members[0].Status != MemberRunning {
+				t.Fatalf("status=%s member=%s, want active with the member running", got.Status, got.Members[0].Status)
 			}
+			if n := countCoordDecisions(got.Decisions, decisionReopened); n != 1 {
+				t.Fatalf("%d reopened decisions, want 1: %+v", n, got.Decisions)
+			}
+			if runs, resumes := h.fake.counts(); len(runs) != 0 || len(resumes) != 0 {
+				t.Fatalf("reopen started members: runs=%v resumes=%v, want none", runs, resumes)
+			}
+
+			h.event(0, PRDRunning)
+			if n := countCoordDecisions(h.get(a).Decisions, decisionReopened); n != 1 {
+				t.Fatalf("%d reopened decisions after a repeated event, want 1", n)
+			}
+		})
+	}
+}
+
+func TestBlockedAutomationCarriesOnWhenAReopenedMemberCompletes(t *testing.T) {
+	for _, ended := range []PRDStatus{PRDBlocked, PRDApproved, PRDFailed} {
+		t.Run("member ended "+string(ended), func(t *testing.T) {
+			h, a := blockOn(t, ended)
 			h.setStatus(0, PRDRunning)
 			h.event(0, PRDRunning)
 			h.setStatus(0, PRDCompleted)
 			h.event(0, PRDCompleted)
 
 			got := h.get(a)
-			if got.Status != AutomationActive && got.Status != AutomationCompleted {
-				t.Fatalf("status = %s, want active or completed", got.Status)
-			}
 			if got.Members[0].Status != MemberCompleted || got.CurrentMemberID != "m1" {
 				t.Fatalf("member 0 = %s cursor = %q, want completed and the cursor on m1", got.Members[0].Status, got.CurrentMemberID)
-			}
-			if !hasCoordDecision(got.Decisions, decisionReopened) {
-				t.Fatalf("no reopened decision: %+v", got.Decisions)
 			}
 			if runs, _ := h.fake.counts(); len(runs) != 1 || runs[0] != h.prds[1].ID {
 				t.Fatalf("starter runs = %v, want [%s]", runs, h.prds[1].ID)
 			}
 		})
+	}
+}
+
+func TestAutomationThatIsNotBlockedIsNotRestartedByAMemberRunAgain(t *testing.T) {
+	for _, ended := range []PRDStatus{PRDBlocked, PRDFailed} {
+		for _, status := range []AutomationStatus{AutomationCancelled, AutomationCompleted, AutomationPaused} {
+			t.Run(string(status)+" after member ended "+string(ended), func(t *testing.T) {
+				h, a := blockOn(t, ended)
+				h.forceState(a, func(a *Automation) { a.Status = status })
+				before := h.get(a)
+				h.setStatus(0, PRDRunning)
+				h.event(0, PRDRunning)
+
+				got := h.get(a)
+				if got.Status != status || got.Version != before.Version || got.Members[0].Status != before.Members[0].Status {
+					t.Fatalf("status=%s version %d -> %d member=%s, want it left as it was", got.Status, before.Version, got.Version, got.Members[0].Status)
+				}
+				if hasCoordDecision(got.Decisions, decisionReopened) || h.hasAudit("automation_reopened") {
+					t.Fatalf("reopened on a %s Automation: %+v", status, got.Decisions)
+				}
+			})
+		}
 	}
 }
 

@@ -1,9 +1,9 @@
-// Reopened-member handling in the Automation coordinator. A member PRD that was
-// cancelled (so its Automation went blocked on it) and is then run again must be
-// followed: the member goes back to running and the Automation back to active,
-// as if the operator had resumed it. A reopened member never revives an
-// Automation that is cancelled, completed, paused or otherwise not blocked on
-// that member.
+// Reopened-member handling in the Automation coordinator. A member PRD that
+// ended cancelled, blocked, errored or failed (so its Automation went blocked on
+// it) and is then run again must be followed: the member goes back to running
+// and the Automation back to active, as if the operator had resumed it. A
+// reopened member never revives an Automation that is cancelled, completed,
+// paused or otherwise not blocked on that member.
 package autonomous
 
 import (
@@ -14,20 +14,21 @@ import (
 	"time"
 )
 
-// decisionReopened is the Automation Decision kind recorded when a cancelled
-// member was run again and the chain resumed.
+// decisionReopened is the Automation Decision kind recorded when a member that
+// ended the chain was run again and the chain resumed.
 const decisionReopened = "reopened"
 
 // reopenable reports whether a is blocked on member mem because the member PRD
-// was cancelled outside the Automation. A linear Automation must still hold its
+// ended cancelled, blocked, errored or failed. A linear Automation must still hold its
 // cursor on mem; the other Automation statuses (active, paused, cancelled,
 // completed, ...) are never reopened.
 func reopenable(a *Automation, mem *AutomationMember) bool {
-	if a.Status != AutomationBlocked || mem == nil || mem.Status != MemberBlocked {
+	if a.Status != AutomationBlocked || mem == nil || (mem.Status != MemberBlocked && mem.Status != MemberFailed) {
 		return false
 	}
 	switch mem.Outcome {
-	case string(PRDCancelled), string(PRDArchived), string(PRDRejected):
+	case string(PRDCancelled), string(PRDArchived), string(PRDRejected),
+		string(PRDBlocked), string(PRDApproved), string(PRDFailed):
 	default:
 		return false
 	}
@@ -38,7 +39,7 @@ func reopenable(a *Automation, mem *AutomationMember) bool {
 }
 
 // onMemberReopened handles a member PRD moving back to running. When the
-// Automation is blocked on that member because of a cancellation, it sets the
+// Automation is blocked on that member because it ended, it sets the
 // member running, the Automation active and records a Decision. It starts
 // nothing: the member is already running. The start mark is claimed around the
 // write, so a start the coordinator itself has in flight (whose running event
@@ -60,13 +61,13 @@ func (c *Coordinator) onMemberReopened(autoID, prdID string) {
 		if !ok || !reopenable(a, memberByPRD(a, prdID)) {
 			return
 		}
-		var memID string
+		var memID, outcome string
 		updated, err := c.m.automations.Update(a.ID, a.Version, func(cur *Automation) error {
 			mem := memberByPRD(cur, prdID)
 			if !reopenable(cur, mem) {
 				return errStaleStep
 			}
-			memID = mem.ID
+			memID, outcome = mem.ID, mem.Outcome
 			mem.Status = MemberRunning
 			mem.FinishedAt = nil
 			mem.Outcome = ""
@@ -81,7 +82,7 @@ func (c *Coordinator) onMemberReopened(autoID, prdID string) {
 			cur.IdleSince = nil
 			cur.Decisions = trimDecisions(append(cur.Decisions, Decision{
 				At: c.now(), Kind: decisionReopened, Actor: coordinatorActor,
-				Note: fmt.Sprintf("Automaton reopened: member %s was run again after it was cancelled; the chain resumed", name),
+				Note: fmt.Sprintf("Automaton reopened: member %s was run again after it ended %s; the chain resumed", name, outcome),
 			}))
 			return nil
 		})
