@@ -251,6 +251,34 @@ func step(a *Automation, in stepInput, snap map[string]memberInfo) (*stepEffects
 	return st.eff, nil
 }
 
+// reopenedCursorEnd says a is blocked only on its linear cursor member, which
+// ended blocked or errored (approved) and has now completed.
+func reopenedCursorEnd(a *Automation, in stepInput) bool {
+	if a.Status != AutomationBlocked || in.reeval || in.startPending || in.pendingCheck ||
+		!in.end.success || in.end.edge != edgeOnComplete || !automationIsLinear(a) {
+		return false
+	}
+	mem := automationMember(a, in.memberID)
+	if mem == nil || mem.Status != MemberBlocked || a.CurrentMemberID != mem.ID {
+		return false
+	}
+	return mem.Outcome == string(PRDBlocked) || mem.Outcome == string(PRDApproved)
+}
+
+// reopenCursorMember puts the blocked member back to running and a to active,
+// so the normal step takes the member's end.
+func reopenCursorMember(a *Automation, in stepInput) error {
+	if !reopenedCursorEnd(a, in) {
+		return errStaleStep
+	}
+	mem := automationMember(a, in.memberID)
+	mem.Status, mem.FinishedAt, mem.Outcome, mem.EdgeTaken = MemberRunning, nil, "", ""
+	a.Status, a.IdleSince = AutomationActive, nil
+	a.Decisions = trimDecisions(append(a.Decisions, Decision{At: in.at(), Kind: decisionReopened, Actor: coordinatorActor,
+		Note: fmt.Sprintf("Automaton reopened: member %s was run again after it ended blocked; the chain resumed", mem.ID)}))
+	return nil
+}
+
 // endJoinMember ends a member that sits on a fork branch. A chain member that
 // finished moves its own cursor to the next chain member; anything else ends
 // the branch here and the join rule decides what that means.
