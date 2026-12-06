@@ -35,6 +35,7 @@ func TestGPULaneCountIsTheSmallerOfPoolCapAndRealEngines(t *testing.T) {
 	}
 }
 
+// Lane counts and occupancy are true (design piece 57): the engine figure only lowers a count.
 func TestGPULaneCountEngineFigureNeverRaisesOrGuesses(t *testing.T) {
 	src := &laneFillCapsFake{}
 	src.set(LaneCapEntry{Backend: "pi-prompt", Enabled: true, Cap: 3})
