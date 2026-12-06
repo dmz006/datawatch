@@ -8,6 +8,8 @@
 package autonomous
 
 import (
+	"path/filepath"
+
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -46,14 +48,23 @@ func (m *Manager) SetEffectivePolicy(fn PolicyFn) {
 	}
 }
 
-// ProjectPolicyFor returns the policy block of the project prd belongs to, or
-// nil when it has none.
+// ProjectPolicyFor finds prd's project policy by its project link; only an
+// Automaton with no link is matched by its cleaned directory.
 func ProjectPolicyFor(projects map[string]config.ProjectConfigEntry, prd *PRD) *config.ProjectPolicy {
-	if prd == nil || prd.ProjectDir == "" {
+	if prd == nil {
 		return nil
 	}
+	if prd.Project != "" {
+		if entry, ok := projects[prd.Project]; ok {
+			return entry.Policy
+		}
+	}
+	if prd.ProjectDir == "" {
+		return nil
+	}
+	dir := filepath.Clean(prd.ProjectDir)
 	for _, entry := range projects {
-		if entry.Dir == prd.ProjectDir {
+		if entry.Dir != "" && filepath.Clean(entry.Dir) == dir {
 			return entry.Policy
 		}
 	}
