@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 var ErrRuleItem = errors.New("rules: a rule or who it is for cannot be told; no version is made")
@@ -31,11 +32,15 @@ type RulesBundle struct {
 	Text      string
 	ItemIDs   []string
 	Uncovered []string
+	// Measured so a size per role can be chosen from real figures; runes, not bytes.
+	Chars         int
+	CharsBySource map[string]int
 }
 
 type rulesBundlePair struct {
-	id   string
-	text string
+	id     string
+	text   string
+	source string
 }
 
 func BuildRulesBundle(ctx context.Context, inputs []RuleInput, uncovered []string, role, project string) (RulesBundle, error) {
@@ -90,7 +95,7 @@ func BuildRulesBundle(ctx context.Context, inputs []RuleInput, uncovered []strin
 				return RulesBundle{}, fmt.Errorf("rules: item %s: duplicate: %w", it.ID, ErrRuleItem)
 			}
 			seen[it.ID] = true
-			applying = append(applying, rulesBundlePair{id: it.ID, text: it.Text})
+			applying = append(applying, rulesBundlePair{id: it.ID, text: it.Text, source: in.ID})
 		}
 	}
 
@@ -113,8 +118,14 @@ func BuildRulesBundle(ctx context.Context, inputs []RuleInput, uncovered []strin
 	var length [8]byte
 	var text strings.Builder
 	ids := make([]string, 0, len(applying))
+	bySource := map[string]int{}
+	chars := 0
 	for _, p := range applying {
-		text.WriteString("[" + p.id + "]\n" + p.text + "\n")
+		piece := "[" + p.id + "]\n" + p.text + "\n"
+		text.WriteString(piece)
+		n := utf8.RuneCountInString(piece)
+		bySource[p.source] += n
+		chars += n
 		binary.BigEndian.PutUint64(length[:], uint64(len(p.id)))
 		h.Write(length[:])
 		h.Write([]byte(p.id))
@@ -125,9 +136,11 @@ func BuildRulesBundle(ctx context.Context, inputs []RuleInput, uncovered []strin
 	}
 
 	return RulesBundle{
-		Version:   "rv1." + hex.EncodeToString(h.Sum(nil)),
-		Text:      text.String(),
-		ItemIDs:   ids,
-		Uncovered: uniq,
+		Version:       "rv1." + hex.EncodeToString(h.Sum(nil)),
+		Text:          text.String(),
+		ItemIDs:       ids,
+		Uncovered:     uniq,
+		Chars:         chars,
+		CharsBySource: bySource,
 	}, nil
 }
