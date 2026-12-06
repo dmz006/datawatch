@@ -311,6 +311,8 @@ func HeldQuestionText(item *HeldItem) string {
 	}
 	if reason := strings.TrimSpace(item.Reason); reason != "" {
 		b.WriteString(" Why it is held: " + reason + ".")
+	} else if item.State == HeldBlocked {
+		b.WriteString(" Why it is held: no reason was recorded.")
 	}
 	if item.FailureCategory != "" {
 		b.WriteString(" Failure category: " + item.FailureCategory + ".")
