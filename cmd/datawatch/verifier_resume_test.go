@@ -1,0 +1,89 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/config"
+)
+
+func verifierResumeFixture(t *testing.T) (*autonomouspkg.Manager, *config.Config, string, string, string) {
+	t.Helper()
+	dataDir, projectDir := t.TempDir(), t.TempDir()
+	amgr, err := autonomouspkg.NewManager(dataDir, autonomouspkg.Config{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(amgr.Stop)
+	prd, err := amgr.CreatePRD("spec", projectDir, "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now().Add(-time.Hour)
+	err = amgr.Store().SetStories(prd.ID, []autonomouspkg.Story{{Title: "s", Tasks: []autonomouspkg.Task{{
+		Title: "t", Status: autonomouspkg.TaskVerifying, SessionID: "worker-dead",
+		VerifierSessionID: "st-verify", StartedAt: &started,
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := amgr.Store().GetPRD(prd.ID)
+	return amgr, &config.Config{DataDir: dataDir}, projectDir, prd.ID, got.Story[0].Tasks[0].ID
+}
+
+// 05-F032: the reader returns the persisted verdict (see verifier_resume_boot_test.go).
+func TestVerifierResumeReaderReturnsTheVerdictOfTheCurrentRunOnly(t *testing.T) {
+	amgr, cfg, dir, prdID, taskID := verifierResumeFixture(t)
+	if _, ok := readPersistedVerifierVerdict(amgr, cfg, prdID, taskID); ok {
+		t.Fatal("no verdict file, yet the reader returned a verdict")
+	}
+	file := filepath.Join(dir, ".verify-output-0123456789abcdef.json")
+	if err := os.WriteFile(file, []byte(`{"ok":true,"summary":"fine"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(file, time.Now().Add(-2*time.Hour), time.Now().Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readPersistedVerifierVerdict(amgr, cfg, prdID, taskID); ok {
+		t.Fatal("a verdict older than the task's run was returned")
+	}
+	if err := os.Chtimes(file, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	v, ok := readPersistedVerifierVerdict(amgr, cfg, prdID, taskID)
+	if !ok || !v.OK || v.Summary != "fine" {
+		t.Fatalf("verdict = %+v ok=%v, want the persisted pass", v, ok)
+	}
+}
+
+// 05-F032: the waiter applies the surviving verifier's verdict (see verifier_resume_boot_test.go).
+func TestVerifierResumeWaiterAppliesTheSurvivingSessionsVerdict(t *testing.T) {
+	useRunCapFastPoll(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/sessions/st-verify", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"id":"st-verify","state":"running"}`)
+	})
+	mux.HandleFunc("/api/sessions/kill", func(http.ResponseWriter, *http.Request) {})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	pointLoopbackAt(t, srv.URL)
+
+	amgr, cfg, dir, prdID, taskID := verifierResumeFixture(t)
+	if err := os.WriteFile(filepath.Join(dir, ".verify-output-0123456789abcdef.json"), []byte(`{"ok":true,"summary":"fine"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	reattachVerifierWaiter(amgr, cfg, prdID, taskID, "st-verify")
+
+	got, _ := amgr.Store().GetPRD(prdID)
+	task := got.Story[0].Tasks[0]
+	if task.Status != autonomouspkg.TaskCompleted || task.Verification == nil || !task.Verification.OK {
+		t.Fatalf("task = status %q verification %+v, want completed with the surviving verifier's pass", task.Status, task.Verification)
+	}
+}
