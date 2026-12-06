@@ -454,6 +454,9 @@ type PRD struct {
 	UncommittedWork *UncommittedWorkHold `json:"uncommitted_work,omitempty"`
 	CreatedAt       time.Time            `json:"created_at"`
 	UpdatedAt       time.Time            `json:"updated_at"`
+	// FinishedAt is when the status first became completed, failed,
+	// cancelled, rejected or archived; the store stamps it and clears it on reopen.
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
 	// BL451 — optimistic-concurrency revision, bumped by Store.SavePRD
 	// (and Store.CommitPRDIfRev) on every save. 0 for PRDs persisted
 	// before BL451; load tolerates the missing field.
