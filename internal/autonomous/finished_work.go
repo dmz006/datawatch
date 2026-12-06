@@ -511,6 +511,7 @@ func finishedWorkQuestionKey(id, cause, reaskAt string) string {
 
 type fwCandidate struct {
 	id       string
+	dir      string
 	cause    string
 	restOpen int
 	reask    bool
@@ -526,7 +527,8 @@ type fwCandidate struct {
 // finding with an owner and, in mode on, raises one open question and writes
 // one decision-log line; a finding whose work has landed is dropped and its
 // question withdrawn. In mode on it also sends the daily digest. Shadow
-// records the findings only. The pass reads git read-only.
+// records the findings only. The pass reads git read-only and skips every
+// Automaton whose project the operator paused.
 func (m *Manager) RunFinishedWorkSweep(ctx context.Context, now time.Time) FinishedWorkPass {
 	mode := m.Config().EffectiveFinishedWork()
 	pass := FinishedWorkPass{Mode: mode, Findings: []FinishedWorkFinding{}}
@@ -556,7 +558,7 @@ func (m *Manager) RunFinishedWorkSweep(ctx context.Context, now time.Time) Finis
 			if !ok {
 				continue
 			}
-			c := fwCandidate{id: p.ID, cause: cause, restOpen: rest, since: p.UpdatedAt}
+			c := fwCandidate{id: p.ID, dir: p.ProjectDir, cause: cause, restOpen: rest, since: p.UpdatedAt}
 			has, due, _ := reaskState(p, now)
 			switch {
 			case p.Landing != nil && p.Landing.State == LandingKept && !has:
@@ -578,6 +580,14 @@ func (m *Manager) RunFinishedWorkSweep(ctx context.Context, now time.Time) Finis
 			cands = append(cands, c)
 		}
 	})
+	// Checked after the read lock is released: pauseBlock takes m.mu.
+	unpaused := cands[:0]
+	for _, c := range cands {
+		if _, blocked := m.pauseBlock(c.dir); !blocked {
+			unpaused = append(unpaused, c)
+		}
+	}
+	cands = unpaused
 	sort.Slice(cands, func(i, j int) bool { return cands[i].id < cands[j].id })
 
 	// Rotate so a capped pass resumes after the Automaton the last one ended on.
@@ -637,7 +647,7 @@ func (m *Manager) RunFinishedWorkSweep(ctx context.Context, now time.Time) Finis
 		sw.cursor = ""
 		sw.mu.Unlock()
 	}
-	if mode == FinishedWorkOn {
+	if _, paused := m.pauseBlock(""); mode == FinishedWorkOn && !paused {
 		pass.Digest = m.sendFinishedWorkDigest(sw, now)
 	}
 	return pass
@@ -881,6 +891,10 @@ func (m *Manager) FinishedWorkTick(ctx context.Context, now time.Time) {
 	}
 	sw := m.FinishedWorkSweep()
 	if sw == nil {
+		return
+	}
+	// A global pause holds the whole pass, so the sweep's own clock does not run.
+	if _, paused := m.pauseBlock(""); paused {
 		return
 	}
 	st := sw.State()
