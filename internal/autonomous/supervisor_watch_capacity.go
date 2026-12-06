@@ -33,12 +33,10 @@ type SupervisorWatchCapacitySource interface {
 	LiveWorkerFamilies() []string
 }
 
-// SupervisorWatchCapacity runs the capacity checks. A nil source finds nothing.
 type SupervisorWatchCapacity struct {
 	Source SupervisorWatchCapacitySource
 }
 
-// NewSupervisorWatchCapacity wires the capacity checks over src.
 func NewSupervisorWatchCapacity(src SupervisorWatchCapacitySource) *SupervisorWatchCapacity {
 	return &SupervisorWatchCapacity{Source: src}
 }

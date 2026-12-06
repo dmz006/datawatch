@@ -162,18 +162,15 @@ func SupervisorWatchWorkAreaFallbackText(project, projectDir, repo string) strin
 	return fmt.Sprintf("project %s has no folder of its own, so its Automata are merged in the daemon-wide repository %s: register the project's folder", project, repo)
 }
 
-// SupervisorWatchPoolOverText is the one-line text of a pool_over finding.
 func SupervisorWatchPoolOverText(pool string, held, limit int, holders []string) string {
 	return fmt.Sprintf("Pool over its limit: %s %d of %d (holders: %s)", pool, held, limit, strings.Join(holders, ", "))
 }
 
-// SupervisorWatchClaudeOverText is the claude_over line; live is the whole count, not the excess.
+// live is the whole count of Claude workers, not the excess over the limit.
 func SupervisorWatchClaudeOverText(live, limit int) string {
 	return fmt.Sprintf("Claude workers %d over the pool limit %d: relaunch paths do not take a lease", live, limit)
 }
 
-// SupervisorWatchLedgerMismatchText is the one-line text of a
-// ledger_mismatch finding.
 func SupervisorWatchLedgerMismatchText(pool string, held, live int) string {
 	return fmt.Sprintf("Ledger shows %s %d held but %d workers are live: workers started by relaunch, route or adopt paths hold no lease", pool, held, live)
 }
