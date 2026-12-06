@@ -101,6 +101,11 @@ type SessionAutomatonDecision struct {
 	Actor          string    `json:"actor,omitempty"`
 	Note           string    `json:"note,omitempty"`
 	VerdictOutcome string    `json:"verdict_outcome,omitempty"`
+	TaskID         string    `json:"task_id,omitempty"`
+	FindingKey     string    `json:"finding_key,omitempty"`
+	Action         string    `json:"action,omitempty"`
+	QuestionID     string    `json:"question_id,omitempty"`
+	Outcome        string    `json:"outcome,omitempty"`
 }
 
 // SessionAutomatonCost is the session's token/cost accounting (same

@@ -97,7 +97,7 @@ type SessionDecision struct {
 // and mirrored into the security-grade audit log for compliance.
 type Decision struct {
 	At             time.Time `json:"at"`
-	Kind           string    `json:"kind"` // decompose | run | verify | approve | reject | request_revision | edit_task | template_instantiate | ci_watch | boot_reconcile | verifying_resolution | boot_resume_parked | resume | failure_escalation | review_needed | operator_decision | operator_answer | decision_gate_hold | decision_gate_shadow | rules_review_fix_failed | rules_review_retries_spent | rules_review_auto_fix_disabled | rules_context_missing | guardrail_rejudge | child_inherit | task_routing | project_link_backfill | completed_migration | verifier_materialize | hold | hold_extend | hold_release | hold_expired | capacity_fallthrough
+	Kind           string    `json:"kind"` // decompose | run | verify | approve | reject | request_revision | edit_task | template_instantiate | ci_watch | boot_reconcile | verifying_resolution | boot_resume_parked | resume | failure_escalation | review_needed | operator_decision | operator_answer | decision_gate_hold | decision_gate_shadow | rules_review_fix_failed | rules_review_retries_spent | rules_review_auto_fix_disabled | rules_context_missing | guardrail_rejudge | child_inherit | task_routing | project_link_backfill | completed_migration | verifier_materialize | hold | hold_extend | hold_release | hold_expired | capacity_fallthrough | doer_action
 	Backend        string    `json:"backend,omitempty"`
 	Model          string    `json:"model,omitempty"`
 	PromptChars    int       `json:"prompt_chars,omitempty"`
@@ -144,6 +144,14 @@ type Decision struct {
 	Surface string `json:"surface,omitempty"`
 	Option  string `json:"option,omitempty"`
 	Result  string `json:"result,omitempty"`
+
+	// Doer-action fields (Kind doer_action): TaskID is empty for the Automaton;
+	// Outcome is filled after the action; Note is the reason.
+	NoteID     string `json:"note_id,omitempty"`
+	TaskID     string `json:"task_id,omitempty"`
+	FindingKey string `json:"finding_key,omitempty"`
+	Action     string `json:"action,omitempty"`
+	Outcome    string `json:"outcome,omitempty"`
 }
 
 // GateDisagreement is the record of a verifier/quality-gate disagreement
