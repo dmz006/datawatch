@@ -1,5 +1,3 @@
-// Verifier resume (daemon side): see wireVerifierResume.
-
 package main
 
 import (
@@ -14,20 +12,17 @@ import (
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 )
 
-// verifierOutputGlob matches the verdict file a verifier session writes in the task folder.
 const verifierOutputGlob = ".verify-output-*.json"
 
-// wireVerifierResume installs the verifier waiter and verdict reader, once at daemon start.
 func wireVerifierResume(amgr *autonomouspkg.Manager, cfg *config.Config) {
 	amgr.SetVerifierReattachFn(func(prdID, taskID, sessionID string) {
 		go reattachVerifierWaiter(amgr, cfg, prdID, taskID, sessionID)
 	})
 	amgr.SetVerifierResultReader(func(prdID, taskID string) (*autonomouspkg.VerificationResult, bool) {
-		return readPersistedVerifierVerdict(amgr, cfg, prdID, taskID)
+		return readPersistedVerifierVerdict(amgr, prdID, taskID)
 	})
 }
 
-// verifyingTaskDir returns the task's folder and when its current run started (zero if unknown).
 func verifyingTaskDir(amgr *autonomouspkg.Manager, prdID, taskID string) (string, time.Time) {
 	prd, ok := amgr.Store().SnapshotPRD(prdID)
 	if !ok {
@@ -47,7 +42,7 @@ func verifyingTaskDir(amgr *autonomouspkg.Manager, prdID, taskID string) (string
 	return "", time.Time{}
 }
 
-// newestVerifierOutput returns the newest verdict file in dir written at or after since, or "".
+// A verdict file older than the task's current run belongs to an earlier attempt.
 func newestVerifierOutput(dir string, since time.Time) string {
 	matches, _ := filepath.Glob(filepath.Join(dir, verifierOutputGlob))
 	var best string
@@ -64,8 +59,7 @@ func newestVerifierOutput(dir string, since time.Time) string {
 	return best
 }
 
-// readPersistedVerifierVerdict reads the verdict file the task's verifier left; an older run's is skipped.
-func readPersistedVerifierVerdict(amgr *autonomouspkg.Manager, cfg *config.Config, prdID, taskID string) (*autonomouspkg.VerificationResult, bool) {
+func readPersistedVerifierVerdict(amgr *autonomouspkg.Manager, prdID, taskID string) (*autonomouspkg.VerificationResult, bool) {
 	dir, since := verifyingTaskDir(amgr, prdID, taskID)
 	if dir == "" {
 		return nil, false
@@ -78,17 +72,31 @@ func readPersistedVerifierVerdict(amgr *autonomouspkg.Manager, cfg *config.Confi
 	if !ok {
 		return nil, false
 	}
-	res, err := parseVerifierReply(content)
-	if err != nil {
+	res, ok := verdictFromVerifierReply(content)
+	if !ok {
 		return nil, false
 	}
-	res.RawJudge = truncate(content, 16*1024)
-	res.VerifiedAt = time.Now()
 	return &res, true
 }
 
-// reattachVerifierWaiter waits for the surviving verifier session and applies its verdict; no
-// readable verdict becomes the infra or invalid-response verdict a live run returns.
+func verdictFromVerifierReply(content string) (autonomouspkg.VerificationResult, bool) {
+	parsed, err := parseVerifierReply(content)
+	if err != nil {
+		return autonomouspkg.VerificationResult{
+			OK:         false,
+			Severity:   "medium",
+			Summary:    fmt.Sprintf("verifier judge returned %d bytes — its response could not be parsed as a verdict: %v", len(content), err),
+			VerifiedAt: time.Now(),
+			Category:   "invalid-response",
+			RawJudge:   truncate(content, 16*1024),
+		}, false
+	}
+	parsed.RawJudge = truncate(content, 16*1024)
+	parsed.VerifiedAt = time.Now()
+	return parsed, true
+}
+
+// No readable verdict must not leave the task verifying, so it becomes the live run's infra or invalid verdict.
 func reattachVerifierWaiter(amgr *autonomouspkg.Manager, cfg *config.Config, prdID, taskID, sessionID string) {
 	dir, since := verifyingTaskDir(amgr, prdID, taskID)
 	name := verifierSessionNamePrefix + ":" + taskID
@@ -107,19 +115,8 @@ func reattachVerifierWaiter(amgr *autonomouspkg.Manager, cfg *config.Config, prd
 	var verdict autonomouspkg.VerificationResult
 	if err != nil {
 		verdict = verifierSessionInfraResult(err)
-	} else if parsed, perr := parseVerifierReply(content); perr != nil {
-		verdict = autonomouspkg.VerificationResult{
-			OK:         false,
-			Severity:   "medium",
-			Summary:    fmt.Sprintf("verifier judge returned %d bytes — its response could not be parsed as a verdict: %v", len(content), perr),
-			VerifiedAt: time.Now(),
-			Category:   "invalid-response",
-			RawJudge:   truncate(content, 16*1024),
-		}
 	} else {
-		parsed.RawJudge = truncate(content, 16*1024)
-		parsed.VerifiedAt = time.Now()
-		verdict = parsed
+		verdict, _ = verdictFromVerifierReply(content)
 	}
 	if !amgr.ConsumeVerifierResult(prdID, taskID, verdict) {
 		fmt.Printf("[%s] prd=%s task=%s verdict not applied (task no longer verifying)\n", name, prdID, taskID)

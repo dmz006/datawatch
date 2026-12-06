@@ -39,8 +39,8 @@ func verifierResumeFixture(t *testing.T) (*autonomouspkg.Manager, *config.Config
 
 // 05-F032: the reader returns the persisted verdict (see verifier_resume_boot_test.go).
 func TestVerifierResumeReaderReturnsTheVerdictOfTheCurrentRunOnly(t *testing.T) {
-	amgr, cfg, dir, prdID, taskID := verifierResumeFixture(t)
-	if _, ok := readPersistedVerifierVerdict(amgr, cfg, prdID, taskID); ok {
+	amgr, _, dir, prdID, taskID := verifierResumeFixture(t)
+	if _, ok := readPersistedVerifierVerdict(amgr, prdID, taskID); ok {
 		t.Fatal("no verdict file, yet the reader returned a verdict")
 	}
 	file := filepath.Join(dir, ".verify-output-0123456789abcdef.json")
@@ -50,13 +50,13 @@ func TestVerifierResumeReaderReturnsTheVerdictOfTheCurrentRunOnly(t *testing.T) 
 	if err := os.Chtimes(file, time.Now().Add(-2*time.Hour), time.Now().Add(-2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := readPersistedVerifierVerdict(amgr, cfg, prdID, taskID); ok {
+	if _, ok := readPersistedVerifierVerdict(amgr, prdID, taskID); ok {
 		t.Fatal("a verdict older than the task's run was returned")
 	}
 	if err := os.Chtimes(file, time.Now(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	v, ok := readPersistedVerifierVerdict(amgr, cfg, prdID, taskID)
+	v, ok := readPersistedVerifierVerdict(amgr, prdID, taskID)
 	if !ok || !v.OK || v.Summary != "fine" {
 		t.Fatalf("verdict = %+v ok=%v, want the persisted pass", v, ok)
 	}
