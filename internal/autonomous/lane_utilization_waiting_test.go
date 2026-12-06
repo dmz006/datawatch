@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// utilTaskIn gives an Automaton one task that started started hours ago and
-// was last updated updated hours ago, in the given task status.
 func utilTaskIn(t *testing.T, h *laneFillHarness, p *PRD, status TaskStatus, started, updated float64) {
 	t.Helper()
 	s, err := h.m.store.AddStory(p.ID, "Stage", "")
@@ -48,7 +46,7 @@ func TestAutomatonWaitingForMergeDoesNotOccupyALane(t *testing.T) {
 	utilTaskIn(t, h, p, TaskInProgress, 3, 1)
 
 	c := laneByID(t, h.m.LaneUtilization(24*time.Hour, 6, laneUtilNow), "claude-1")
-	if !near(c.BusySeconds, 2*3600) { // started 3 h ago, last touched 1 h ago
+	if !near(c.BusySeconds, 2*3600) {
 		t.Fatalf("claude lane busy %v s, want 7200: a completed Automaton waiting for its merge holds no lane", c.BusySeconds)
 	}
 }
