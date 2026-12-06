@@ -251,8 +251,6 @@ func step(a *Automation, in stepInput, snap map[string]memberInfo) (*stepEffects
 	return st.eff, nil
 }
 
-// reopenedCursorEnd says a is blocked only on its linear cursor member, which
-// ended blocked or errored (approved) and has now completed.
 func reopenedCursorEnd(a *Automation, in stepInput) bool {
 	if a.Status != AutomationBlocked || in.reeval || in.startPending || in.pendingCheck ||
 		!in.end.success || in.end.edge != edgeOnComplete || !automationIsLinear(a) {
@@ -265,8 +263,6 @@ func reopenedCursorEnd(a *Automation, in stepInput) bool {
 	return mem.Outcome == string(PRDBlocked) || mem.Outcome == string(PRDApproved)
 }
 
-// reopenCursorMember puts the blocked member back to running and a to active,
-// so the normal step takes the member's end.
 func reopenCursorMember(a *Automation, in stepInput) error {
 	if !reopenedCursorEnd(a, in) {
 		return errStaleStep
