@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// Source: audit/true-done/plan-v7.md section 1 (one status model) and the
-// B4-21 row for piece 80: a finished Automaton carries one finish time, and
-// blocked always carries a stored reason.
+// Source: audit/true-done/plan-v7.md section 1 (one status model): a finished
+// Automaton carries one finish time and blocked always carries a reason.
 var finishedStatuses = []PRDStatus{PRDCompleted, PRDFailed, PRDCancelled, PRDRejected, PRDArchived}
 
 func newFinishTimeStore(t *testing.T) *Store {
