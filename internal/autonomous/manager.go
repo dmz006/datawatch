@@ -9355,3 +9355,7 @@ func (m *Manager) RepoCIWatchInfraRetryLimit() int {
 	}
 	return 0
 }
+
+func (m *Manager) EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (*PRD, error) {
+	return nil, nil
+}
