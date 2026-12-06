@@ -1603,6 +1603,8 @@ type Manager struct {
 	// projects' lane_fill_* counts, (0,0) when unwired.
 	effectivePolicy atomic.Pointer[PolicyFn]
 	laneFillCaps    atomic.Pointer[laneFillPolicyCapFn]
+	// laneEngines is the real engine count the GPU lane count is capped by.
+	laneEngines atomic.Pointer[LaneEngineCountFn]
 
 	// Closed-outcome standing check state (closed_outcome_check.go).
 	outcomeEnv     OutcomeCheckEnv
