@@ -4790,6 +4790,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 			prd.LastDecomposeFailure = nil
 		}
 		prd.UpdatedAt = now
+		setReopenedProofAsideLocked(prd, actor, "the Automaton was reset to draft", now)
 		clearClosedOutcomeLocked(prd, actor, "the Automaton was reset to draft", now)
 		prd.Decisions = trimDecisions(append(prd.Decisions, Decision{
 			At: now, Kind: "reset_to_draft", Actor: actor,
@@ -5169,6 +5170,9 @@ func (m *Manager) recoverPendingTask(prd *PRD, si int, taskID, actor string) (*P
 		now := time.Now()
 		prd.Status = PRDRunning
 		prd.UpdatedAt = now
+		if reopensClosedWork(prd, old) {
+			setReopenedProofAsideLocked(prd, actor, "task "+taskID+" was reset, which reopens the Automaton", now)
+		}
 		clearClosedOutcomeLocked(prd, actor, "task "+taskID+" was reset, which reopens the Automaton", now)
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: kind, Actor: actor,
 			Note: fmt.Sprintf("task=%s already pending; prd reopened from %s (force=true recovery)", taskID, old)})
@@ -5472,6 +5476,9 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 		// again (boot-resume does this automatically on the next restart, but
 		// that's not required for it to take effect).
 		resetOld = prd.Status
+		if reopensClosedWork(prd, resetOld) {
+			setReopenedProofAsideLocked(prd, actor, "task "+taskID+" was reset, which reopens the Automaton", now)
+		}
 		if prd.Status == PRDFailed || prd.Status == PRDBlocked || prd.Status == PRDCancelled || prd.Status == PRDCompleted {
 			prd.Status = PRDRunning
 		}

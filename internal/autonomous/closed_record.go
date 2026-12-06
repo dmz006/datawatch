@@ -146,6 +146,25 @@ func clearClosedOutcomeLocked(p *PRD, actor, why string, at time.Time) {
 		Note: fmt.Sprintf("Closed outcome cleared (it was %s): %s.", was, why)}))
 }
 
+// setReopenedProofAsideLocked moves a reopened record's old merge proof to
+// ProofHistory and logs the commit and release. The caller holds the store lock.
+func setReopenedProofAsideLocked(p *PRD, actor, why string, at time.Time) {
+	commit, release := strings.TrimSpace(p.MergeCommit), strings.TrimSpace(p.MergedInRelease)
+	setProofAsideLocked(p, actor, why, at)
+	p.ShippedRefusal = nil
+	if commit == "" && release == "" {
+		return
+	}
+	p.Decisions = trimDecisions(append(p.Decisions, Decision{At: at, Kind: DecisionClosedOutcomeCleared, Actor: actor,
+		Note: fmt.Sprintf("Merge proof set aside (commit %s, release %s): %s.", shortCommit(commit), release, why)}))
+}
+
+// reopensClosedWork says a task reset starts closed work again: the status was
+// closed or a closed outcome stands. A retry of a task on open work is not one.
+func reopensClosedWork(p *PRD, from PRDStatus) bool {
+	return closedWorkStatus(from) || p.ClosedOutcome != ""
+}
+
 // revivedClosedRecord reports whether the record carries a closed outcome that
 // still stands but reads running. The caller holds the store lock.
 func revivedClosedRecord(p *PRD) bool {
