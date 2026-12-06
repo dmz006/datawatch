@@ -17,6 +17,8 @@ type BugAskInput struct {
 	ProjectID      string
 	ProjectDir     string
 	Title, Summary string
+	// Role receives the request; empty is the supervisor, until the doer takes bugs.
+	Role delivery.Role
 }
 
 type BugAskCreator interface {
@@ -40,9 +42,13 @@ func BuildBugAsk(in BugAskInput) (delivery.CreateInput, error) {
 	if err != nil {
 		return delivery.CreateInput{}, fmt.Errorf("%w: %v", delivery.ErrRequestInput, err)
 	}
+	role := in.Role
+	if role == "" {
+		role = delivery.RoleSupervisor
+	}
 	return delivery.CreateInput{
 		Kind:   delivery.ReqBug,
-		Role:   delivery.RoleSupervisor,
+		Role:   role,
 		Scope:  delivery.Scope{Kind: delivery.ScopeProject, ID: in.ProjectID},
 		Key:    key,
 		Source: delivery.SourceRef{Type: "bug", ID: in.IntakeRecordID},

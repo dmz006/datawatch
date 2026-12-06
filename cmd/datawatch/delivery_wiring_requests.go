@@ -329,6 +329,7 @@ func (w *deliveryWiring) startRequests(ctx context.Context, d deliveryDeps, reqs
 		d.http.SetRequests(reqs)
 	}
 	moveQueue(d, reqs)
+	d.questions = w.questions
 	startRequestSources(ctx, d, reqs)
 	startRequestRules(ctx, d, reqs, engine)
 	delay := d.firstPassDelay
