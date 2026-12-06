@@ -92,6 +92,12 @@ s_gosec() {
 import json, sys
 from collections import Counter
 live = json.load(open(sys.argv[1]))
+# A package gosec could not load adds no issue, so the count alone would pass.
+for name, errs in (live.get("Golang errors") or {}).items():
+    first = errs[0] if errs else {}
+    msg = first.get("error", first) if isinstance(first, dict) else first
+    print(f"gosec: could not load package, first error: {name}: {msg}")
+    sys.exit(1)
 base = json.load(open(".gosec-baseline.json"))
 live_issues = live.get("Issues", [])
 live_n = len(live_issues)
