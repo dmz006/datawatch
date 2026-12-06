@@ -8706,7 +8706,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	skipped := applyConfigPatch(s.cfg, patch)
+	skipped, unknownKeys := applyConfigPatchReport(s.cfg, patch)
 	if routingRefused {
 		skipped = append(skipped, "autonomous.task_routing")
 	}
@@ -8964,7 +8964,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	// daemon refused to store (skipped) is in neither list.
 	saved := make([]string, 0, len(patch))
 	for k := range patch {
-		if !slices.Contains(skipped, k) {
+		if !slices.Contains(skipped, k) && !slices.Contains(unknownKeys, k) {
 			saved = append(saved, k)
 		}
 	}
@@ -8974,6 +8974,14 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(restart) > 0 {
 		resp["requires_restart"] = restart
+	}
+	if len(unknownKeys) > 0 {
+		slices.Sort(unknownKeys)
+		resp["status"] = "error"
+		resp["unknown_keys"] = unknownKeys
+		resp["error"] = "not stored, no such setting: " + strings.Join(unknownKeys, ", ") +
+			"; every other key of this request was stored"
+		w.WriteHeader(http.StatusBadRequest)
 	}
 	json.NewEncoder(w).Encode(resp) //nolint:errcheck
 }
@@ -9083,7 +9091,13 @@ func autonomousFieldJSONByTag(cfg config.AutonomousConfig, tag string) (json.Raw
 // stuck guessing when it stops working. Use POST /api/auth/rotate-token
 // instead, which hot-swaps the live credential with a 60s overlap).
 func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string {
-	var skipped []string
+	skipped, _ := applyConfigPatchReport(cfg, patch)
+	return skipped
+}
+
+// applyConfigPatchReport is applyConfigPatch that also names the keys the
+// switch below has no case for, so the reply can say they were not stored.
+func applyConfigPatchReport(cfg *config.Config, patch map[string]interface{}) (skipped, unknown []string) {
 	// gitHostsPatchApplied: the git host keys (git.hosts and
 	// git.hosts.<name>.<field>) are applied once, atomically over the whole
 	// patch, whichever key the loop hits first — the other git host keys in
@@ -11479,6 +11493,28 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 			}
 		case "autonomous.security_scan":
 			cfg.Autonomous.SecurityScan = toBool(v)
+		case "autonomous.scan.enabled":
+			cfg.Autonomous.Scan.Enabled = toBool(v)
+		case "autonomous.scan.sast_enabled":
+			cfg.Autonomous.Scan.SASTEnabled = toBool(v)
+		case "autonomous.scan.secrets_enabled":
+			cfg.Autonomous.Scan.SecretsEnabled = toBool(v)
+		case "autonomous.scan.deps_enabled":
+			cfg.Autonomous.Scan.DepsEnabled = toBool(v)
+		case "autonomous.scan.rules_grader_enabled":
+			cfg.Autonomous.Scan.RulesGraderEnabled = toBool(v)
+		case "autonomous.scan.fix_loop_enabled":
+			cfg.Autonomous.Scan.FixLoopEnabled = toBool(v)
+		case "autonomous.scan.fail_on_severity":
+			cfg.Autonomous.Scan.FailOnSeverity = toString(v)
+		case "autonomous.scan.max_findings":
+			if n, ok := toInt(v); ok && n >= 0 {
+				cfg.Autonomous.Scan.MaxFindings = n
+			}
+		case "autonomous.scan.fix_loop_max_retries":
+			if n, ok := toInt(v); ok && n >= 0 {
+				cfg.Autonomous.Scan.FixLoopMaxRetries = n
+			}
 		case "autonomous.security_scan_extensions":
 			// File extensions the security scan covers (e.g. ".py").
 			// Same dual-form handling as snapshot_never_stage above: JSON
@@ -12005,16 +12041,12 @@ func applyConfigPatch(cfg *config.Config, patch map[string]interface{}) []string
 				}
 				continue
 			}
-			// Unknown keys are logged so future mobile/PWA schema
-			// drift surfaces instead of silent no-op'ing again.
-			// Clients still get 200 for now — returning 4xx would
-			// break existing saves that mix known+unknown keys;
-			// a follow-up (issue #19 Option C) can add a stricter
-			// mode behind a flag.
+			// Named in the reply by handlePutConfig, never listed as applied.
+			unknown = append(unknown, k)
 			fmt.Fprintf(os.Stderr, "[config] applyConfigPatch: unknown key %q (no-op)\n", k)
 		}
 	}
-	return skipped
+	return skipped, unknown
 }
 
 // SetTestMessageHandler wires a function that routes simulated messages through

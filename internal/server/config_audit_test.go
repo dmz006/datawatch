@@ -62,7 +62,7 @@ func newBL110ConfigServer(t *testing.T, auditPath string) *Server {
 func TestRestConfigAudit_SessionCaller_OneRecordAllowed(t *testing.T) {
 	auditPath := filepath.Join(t.TempDir(), "audit.jsonl")
 	s := newBL110ConfigServer(t, auditPath)
-	body := `{"dashboard.console.enabled":true,"gitlab.token":"glpat-SECRET123"}`
+	body := `{"dashboard.console.enabled":true,"ntfy.token":"glpat-SECRET123"}`
 	req := httptest.NewRequest(http.MethodPut, "/api/config", bytes.NewBufferString(body))
 	req = req.WithContext(ctxWithPeer("peer-1"))
 	w := httptest.NewRecorder()
@@ -90,7 +90,7 @@ func TestRestConfigAudit_SessionCaller_OneRecordAllowed(t *testing.T) {
 	if _, ok := rec.Values["dashboard.console.enabled"]; !ok {
 		t.Errorf("changed key missing from record: %+v", rec.Values)
 	}
-	if rec.Values["gitlab.token"] == "glpat-SECRET123" {
+	if rec.Values["ntfy.token"] == "glpat-SECRET123" {
 		t.Fatalf("secret value not redacted: %+v", rec.Values)
 	}
 }
