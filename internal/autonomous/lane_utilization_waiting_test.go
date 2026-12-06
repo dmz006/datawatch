@@ -1,0 +1,57 @@
+package autonomous
+
+import (
+	"testing"
+	"time"
+)
+
+// utilTaskIn gives an Automaton one task that started started hours ago and
+// was last updated updated hours ago, in the given task status.
+func utilTaskIn(t *testing.T, h *laneFillHarness, p *PRD, status TaskStatus, started, updated float64) {
+	t.Helper()
+	s, err := h.m.store.AddStory(p.ID, "Stage", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := h.m.store.AddTask(p.ID, s.ID, "work", "spec", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := ago(started)
+	h.m.store.MutateTask(tk.ID, func(x *Task) {
+		x.CreatedAt = ago(started + 1)
+		x.Backend, x.Status, x.StartedAt, x.UpdatedAt = "claude-code", status, &st, ago(updated)
+	})
+}
+
+// Lane counts and occupancy are true (design piece 57): a finished Automaton frees its lane.
+func TestAutomatonWaitingForMergeDoesNotOccupyALane(t *testing.T) {
+	h := newLaneFillHarness(t, "shadow")
+	p := h.addPRD("Done, branch not landed", PRDCompleted, "any", "")
+	p.Landing = &Landing{State: LandingPending, At: ago(1)}
+	if err := h.m.store.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	utilTaskIn(t, h, p, TaskInProgress, 3, 1)
+
+	c := laneByID(t, h.m.LaneUtilization(24*time.Hour, 6, laneUtilNow), "claude-1")
+	if !near(c.BusySeconds, 2*3600) { // started 3 h ago, last touched 1 h ago
+		t.Fatalf("claude lane busy %v s, want 7200: a completed Automaton waiting for its merge holds no lane", c.BusySeconds)
+	}
+}
+
+// Lane counts and occupancy are true (design piece 57): a finished Automaton frees its lane.
+func TestAutomatonInBackoffDoesNotOccupyALane(t *testing.T) {
+	h := newLaneFillHarness(t, "shadow")
+	bo := NewBackoff()
+	bo.Clock = func() time.Time { return laneUtilNow }
+	bo.Set("claude-code", laneUtilNow.Add(time.Hour), "rate limit", BackoffSourceRateLimit)
+	h.m.SetBackoff(bo)
+	p := h.addPRD("Waiting for the back-off to end", PRDRunning, "any", "")
+	utilTaskIn(t, h, p, TaskWaitingCapacity, 3, 1)
+
+	c := laneByID(t, h.m.LaneUtilization(24*time.Hour, 6, laneUtilNow), "claude-1")
+	if !near(c.BusySeconds, 2*3600) {
+		t.Fatalf("claude lane busy %v s, want 7200: a task waiting out a back-off holds no lane", c.BusySeconds)
+	}
+}
