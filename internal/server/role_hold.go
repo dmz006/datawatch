@@ -3,13 +3,7 @@ package server
 import (
 	"fmt"
 	"strings"
-
-	"github.com/dmz006/datawatch/internal/roles"
 )
-
-// SetRoleList gives the server the one role list; without it a start takes
-// no hold on the role it names.
-func (s *Server) SetRoleList(l *roles.List) { s.roleList = l }
 
 // holdLaunchRole holds the named role so it cannot be deleted while a start
 // records it. The returned release is always safe to call.

@@ -440,7 +440,6 @@ type Server struct {
 	capacityBind       CapacityBindFn
 	capacityRelease    CapacityReleaseFn
 	inferenceDisp      *inference.Dispatcher
-	roleList           *roles.List
 
 	// summarizerSvc is the response summarizer (nil when disabled).
 	// Wired from main.go after daemon init via SetSummarizerSvc.
