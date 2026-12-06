@@ -1258,6 +1258,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	if _, err := wireRoles(expandHome(cfg.DataDir), encKey); err != nil {
 		return fmt.Errorf("open role list: %w", err)
 	}
+	wireRoleResolvers()
 	// Remove shell task files left behind by an earlier daemon in the project
 	// directories of the sessions known at startup. The session store is
 	// loaded by NewManager, so the list is complete here and before any shell

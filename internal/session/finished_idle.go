@@ -120,7 +120,7 @@ func (m *Manager) finishedIdleProof(sess *Session) (screen, pane string, proven 
 	// end, an Automaton's sessions belong to its executor, and supervisors
 	// wait to be woken.
 	if s.State != StateWaitingInput || s.OneShot || s.PRDID != "" || s.TaskID != "" ||
-		s.AgentID != "" || s.LaunchRole == launchRoleSupervisor ||
+		s.AgentID != "" || baseRole(s.LaunchRole) == launchRoleSupervisor ||
 		s.BackendFamily != finishedIdleBackend || s.TmuxSession == "" ||
 		s.AwaitingInputAfterRelaunch || (s.Hostname != "" && s.Hostname != m.hostname) {
 		return "", "", false

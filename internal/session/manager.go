@@ -2703,7 +2703,7 @@ func (m *Manager) SessionCap() SessionCapStatus {
 // empty (an operator start). The role is stored on the schedule record the
 // daemon itself fires; it is not read from any start request.
 func AdmitClassForLaunchRole(role string) string {
-	if role == "supervisor" {
+	if baseRole(role) == "supervisor" {
 		return "supervisor"
 	}
 	return ""

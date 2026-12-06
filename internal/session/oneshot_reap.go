@@ -58,7 +58,7 @@ const (
 // period, it is done, whatever the model printed. Interactive (not one-shot)
 // supervisor sessions are never ended here.
 func (m *Manager) supervisorPassFinishReason(sess *Session) string {
-	if !sess.OneShot || sess.LaunchRole != launchRoleSupervisor {
+	if !sess.OneShot || baseRole(sess.LaunchRole) != launchRoleSupervisor {
 		return ""
 	}
 	now := m.now()

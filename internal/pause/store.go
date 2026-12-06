@@ -230,6 +230,14 @@ func (s *Store) Pause(scope Scope, project, reason, actor string) (Entry, error)
 	return e, nil
 }
 
+// roleNamesFn lists the names of the role list; the pause package cannot
+// import the list.
+var roleNamesFn func() []string
+
+// SetRoleNames gives the package the role names so a custom role name is
+// refused as an actor like the built-in ones.
+func SetRoleNames(f func() []string) { roleNamesFn = f }
+
 // operatorActor reports whether actor may clear a pause. The rule is by
 // exclusion: anything naming a worker, watcher, supervisor, model, agent,
 // session or the autonomous manager is refused, and so is a blank actor.
@@ -237,6 +245,13 @@ func operatorActor(actor string) bool {
 	a := strings.ToLower(strings.TrimSpace(actor))
 	if a == "" {
 		return false
+	}
+	if roleNamesFn != nil {
+		for _, p := range roleNamesFn() {
+			if a == p || strings.HasPrefix(a, p+":") || strings.HasPrefix(a, p+"-") || strings.HasPrefix(a, p+"/") {
+				return false
+			}
+		}
 	}
 	for _, p := range []string{"doer", "fast-doer", "watcher", "supervisor", "llm", "model", "agent", "session", "autonomous", "claude", "worker", "task"} {
 		if a == p || strings.HasPrefix(a, p+":") || strings.HasPrefix(a, p+"-") || strings.HasPrefix(a, p+"/") {
