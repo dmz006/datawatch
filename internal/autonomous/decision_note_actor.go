@@ -5,11 +5,9 @@ import (
 	"strings"
 )
 
-// DecisionDoerAction is the decision-log kind of a doer or watcher action.
 const DecisionDoerAction = "doer_action"
 
-// AppendDoerActionNote writes one doer-action note and returns its id; taskID is
-// empty for the Automaton. No doer calls it yet: card B8-20 connects them.
+// No doer calls it yet: card B8-20 connects them.
 func (m *Manager) AppendDoerActionNote(prdID, taskID, actor, findingKey, action, reason, questionID string) (string, error) {
 	p, ok := m.store.GetPRD(prdID)
 	if !ok {

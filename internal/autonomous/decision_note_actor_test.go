@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// doerNoteWriter is the append and outcome functions the Manager must have.
 type doerNoteWriter interface {
 	AppendDoerActionNote(prdID, taskID, actor, findingKey, action, reason, questionID string) (string, error)
 	SetDoerActionOutcome(prdID, noteID, outcome string) error
