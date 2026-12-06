@@ -160,6 +160,9 @@ func renderLaneUtilizationText(r autonomous.LaneUtilization) string {
 			fmt.Fprintf(&b, "  %-14s %3.0f%%  %s busy\n", m.Backend, m.Share*100, laneUtilizationSeconds(m.BusySeconds))
 		}
 	}
+	if r.VerifierSlots.Total > 0 {
+		fmt.Fprintf(&b, "Verifier slots: %s\n", r.VerifierSlots.Text())
+	}
 	fmt.Fprintf(&b, "Lane fill mode: %s\n", r.LaneFill.Mode)
 	if len(r.LaneFill.Decisions) == 0 {
 		b.WriteString("No decisions yet.\n")

@@ -223,7 +223,9 @@ func (m *Manager) LaneUtilization(window time.Duration, buckets int, now time.Ti
 	if usageSrc != nil {
 		in.usage = usageSrc.LaneUtilizationUsage(start, now)
 	}
-	return buildLaneUtilization(in, window, buckets, now)
+	out := buildLaneUtilization(in, window, buckets, now)
+	out.VerifierSlots = m.VerifierSlots()
+	return out
 }
 
 // laneUtilizationFirstEligible names, per lane, the item it could have taken:

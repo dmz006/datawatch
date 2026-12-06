@@ -497,7 +497,9 @@ func (m *Manager) RequirementsReport(b AutomationBackends) RequirementsReport {
 	for _, capability := range KnownCapabilities() {
 		in.Nodes[capability] = m.CapabilityNodeRows(capability)
 	}
-	return BuildRequirementsReport(in)
+	rep := BuildRequirementsReport(in)
+	rep.VerifierSlots = m.VerifierSlots()
+	return rep
 }
 
 // Text renders the report for the text surfaces (CLI, comm channel, MCP
@@ -530,6 +532,7 @@ func (r RequirementsReport) Text() string {
 	sb.WriteString("  verification: " + joinOrNone(r.Backends.Verification) + "\n")
 	fmt.Fprintf(&sb, "  claude configured: %s\n", yesNo(r.Backends.ClaudeConfigured, "yes", "no"))
 	fmt.Fprintf(&sb, "  local model pool configured: %s\n", yesNo(r.Backends.LocalPoolConfigured, "yes", "no"))
+	fmt.Fprintf(&sb, "  verifier slots: %s\n", r.VerifierSlots.Text())
 	sb.WriteString("\n")
 	if r.OK {
 		sb.WriteString("All requirements are met.\n")
