@@ -437,10 +437,10 @@ type Server struct {
 	capacityUnmapped   func() []CapacityUnmapped
 	capacityFederation func(local []capacity.PoolStatus) *CapacityFederation
 	capacityAdmit      CapacityAdmitFn
-	roleList           *roles.List
 	capacityBind       CapacityBindFn
 	capacityRelease    CapacityReleaseFn
 	inferenceDisp      *inference.Dispatcher
+	roleList           *roles.List
 
 	// summarizerSvc is the response summarizer (nil when disabled).
 	// Wired from main.go after daemon init via SetSummarizerSvc.
