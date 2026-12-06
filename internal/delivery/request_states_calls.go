@@ -330,6 +330,15 @@ var roleNames = map[Role]bool{RoleSupervisor: true, RoleSession: true, RoleDoer:
 
 var itemMethods = map[string]bool{"receipt": true, "state:file": true, "confirm": true, "review": true}
 
+// roleAccepted says whether a request may be addressed to the role: one of the
+// fixed names, or a role of the role list. The session address is not a list role.
+func (s *Requests) roleAccepted(r Role) bool {
+	if roleNames[r] {
+		return true
+	}
+	return s.opts.RoleKnown != nil && r != RoleSession && s.opts.RoleKnown(r)
+}
+
 func (s *Requests) checkCreate(in *CreateInput) (KindRule, error) {
 	rule, ok := RuleFor(in.Kind)
 	if !ok {
@@ -338,7 +347,7 @@ func (s *Requests) checkCreate(in *CreateInput) (KindRule, error) {
 	if in.Host != "" && in.Host != s.opts.Host {
 		return rule, ErrCrossHost
 	}
-	if !roleNames[in.Role] || !scopeKinds[in.Scope.Kind] {
+	if !s.roleAccepted(in.Role) || !scopeKinds[in.Scope.Kind] {
 		return rule, inputErr("unknown role or scope")
 	}
 	if (in.Role == RoleSession) != (in.Scope.Kind == ScopeSession) {

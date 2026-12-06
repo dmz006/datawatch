@@ -225,6 +225,9 @@ func (w *deliveryWiring) openRequests(d deliveryDeps, engine *delivery.Engine, l
 		Starter:      requestHolderStarter(d),
 		RulesVersion: requestRulesVersion(d),
 	}
+	if roleList != nil {
+		opts.RoleKnown = func(r delivery.Role) bool { _, ok := roleList.Get(string(r)); return ok }
+	}
 	if engine != nil {
 		opts.Record = engine.Record
 		opts.Backlog = func(key string) (int, bool) {
