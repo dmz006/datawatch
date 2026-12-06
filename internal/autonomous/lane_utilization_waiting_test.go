@@ -20,7 +20,20 @@ func utilTaskIn(t *testing.T, h *laneFillHarness, p *PRD, status TaskStatus, sta
 	st := ago(started)
 	h.m.store.MutateTask(tk.ID, func(x *Task) {
 		x.CreatedAt = ago(started + 1)
-		x.Backend, x.Status, x.StartedAt, x.UpdatedAt = "claude-code", status, &st, ago(updated)
+		x.Backend, x.Status, x.StartedAt = "claude-code", status, &st
+	})
+	// MutateTask stamps the real clock, so the last update is set in place.
+	prds := h.m.store.ListPRDs()
+	h.m.store.WithLock(func() {
+		for _, q := range prds {
+			for si := range q.Story {
+				for ti := range q.Story[si].Tasks {
+					if q.Story[si].Tasks[ti].ID == tk.ID {
+						q.Story[si].Tasks[ti].UpdatedAt = ago(updated)
+					}
+				}
+			}
+		}
 	})
 }
 
