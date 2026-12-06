@@ -1278,15 +1278,17 @@ type TaskHistoryEntry struct {
 }
 
 type Task struct {
-	ID         string     `json:"id"`
-	StoryID    string     `json:"story_id"`
-	PRDID      string     `json:"prd_id"`
-	Title      string     `json:"title"`
-	Spec       string     `json:"spec"` // detailed task description for the worker
-	Status     TaskStatus `json:"status"`
-	DependsOn  []string   `json:"depends_on,omitempty"`  // other Task IDs
-	SessionID  string     `json:"session_id,omitempty"`  // datawatch session ID once running
-	WaitReason string     `json:"wait_reason,omitempty"` // why the task is waiting_capacity or waiting_decision
+	ID      string `json:"id"`
+	StoryID string `json:"story_id"`
+	PRDID   string `json:"prd_id"`
+	Title   string `json:"title"`
+	Spec    string `json:"spec"` // detailed task description for the worker
+	// Requirement is the sentence of the plan above that this task serves.
+	Requirement string     `json:"requirement,omitempty"`
+	Status      TaskStatus `json:"status"`
+	DependsOn   []string   `json:"depends_on,omitempty"`  // other Task IDs
+	SessionID   string     `json:"session_id,omitempty"`  // datawatch session ID once running
+	WaitReason  string     `json:"wait_reason,omitempty"` // why the task is waiting_capacity or waiting_decision
 	// WorkerProfile names the worker profile this task's session starts with.
 	// It overrides the global layer (config worker_profiles and the role and
 	// task-kind defaults). Empty means no task-level override.

@@ -12,8 +12,11 @@ import (
 // It carries only the fields an operator may set directly; runtime state
 // (status, cursor, member runtime fields, timestamps) is owned by the store.
 type AutomationInput struct {
-	Name                string             `json:"name"`
-	Description         string             `json:"description"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Goal: create stores a non-nil value; an update keeps the stored goal on
+	// nil and replaces it on any non-nil value, even an empty one.
+	Goal                *string            `json:"goal,omitempty"`
 	EntryMemberID       string             `json:"entry_member_id"`
 	Members             []AutomationMember `json:"members"`
 	BudgetPolicy        *BudgetPolicy      `json:"budget_policy"`
@@ -74,6 +77,9 @@ func (m *Manager) CreateAutomation(in AutomationInput, actor string) (*Automatio
 		VerificationEffort:  in.VerificationEffort,
 		DecisionAssistant:   in.DecisionAssistant,
 		AutoTags:            in.AutoTags,
+	}
+	if in.Goal != nil {
+		a.Goal = *in.Goal
 	}
 	if in.Milestone != nil {
 		a.Milestone = *in.Milestone
@@ -214,6 +220,9 @@ func (m *Manager) UpdateAutomation(id string, expectedVersion int64, in Automati
 		}
 		if in.AutoTags != nil {
 			a.AutoTags = in.AutoTags
+		}
+		if in.Goal != nil {
+			a.Goal = *in.Goal
 		}
 		if in.Milestone != nil {
 			a.Milestone = *in.Milestone
