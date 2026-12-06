@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# scripts/pre-tag-gosec_test.sh — shell tests for the s_gosec step of scripts/pre-tag.sh.
-# Source: plan 03-plan.md rule 8 (a check that cannot run fails), feature 07-F043.
-# A stub gosec on PATH prints canned JSON; the real script runs only the gosec step.
-#
-# Run independently: bash scripts/pre-tag-gosec_test.sh
-# Exit codes: 0 all cases passed, 1 at least one case failed.
+# Source: plan 03-plan.md rule 8 and feature 07-F043 (a check that cannot run fails).
 
 set -uo pipefail
 
@@ -16,18 +11,17 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin"
 
 fail_count=0
-check() { # check <name> <condition exit status: 0 = ok>
+check() {
     if [ "$2" -eq 0 ]; then echo "PASS: $1"; else echo "FAIL: $1"; fail_count=$((fail_count + 1)); fi
 }
 
-# stub_gosec <json>: a gosec that ignores its arguments and prints <json>.
 stub_gosec() {
     printf '%s\n' "$1" > "$TMP/report.json"
     printf '#!/bin/sh\ncat "%s"\n' "$TMP/report.json" > "$TMP/bin/gosec"
     chmod +x "$TMP/bin/gosec"
 }
 
-run_step() { # sets OUT and RC
+run_step() {
     OUT="$(PATH="$TMP/bin:$PATH" PRE_TAG_ONLY=gosec PRE_TAG_RECORD_FILE="$TMP/record" \
         bash scripts/pre-tag.sh 2>&1)"
     RC=$?
