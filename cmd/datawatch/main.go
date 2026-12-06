@@ -10348,6 +10348,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	if reqs := deliveryWire.requestStore(); reqs != nil {
 		mcpSrv.SetRequests(reqs)
 	}
+	wireRoleReaders(mgr, deliveryWire.requestStore())
 	mcpSrv.SetChannelStats(chanTracker.Get("mcp"))
 	mcpSrv.SetWebPort(cfg.Server.Port)
 	mcpSrv.SetToken(cfg.Server.Token)
