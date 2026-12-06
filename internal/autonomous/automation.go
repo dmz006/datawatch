@@ -65,13 +65,11 @@ const (
 // Automation is a graph of member Automations (PRDs) advanced by a single
 // cursor, with per-outcome edges and an optional budget policy.
 type Automation struct {
-	ID          string `json:"id"` // 8-hex, like PRD.ID
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	// Goal is the sentence of the plan above that this Automation serves, so
-	// every level's work can be checked against the plan above it.
-	Goal   string           `json:"goal,omitempty"`
-	Status AutomationStatus `json:"status"`
+	ID          string           `json:"id"` // 8-hex, like PRD.ID
+	Name        string           `json:"name"`
+	Description string           `json:"description,omitempty"`
+	Goal        string           `json:"goal,omitempty"` // so each level's work can be checked against the plan above it
+	Status      AutomationStatus `json:"status"`
 	// Shipped state — set when this Automation's work lands in a release,
 	// same four fields and rules as PRD's shipped block: the release name,
 	// the merge time, the merge commit, and the record source

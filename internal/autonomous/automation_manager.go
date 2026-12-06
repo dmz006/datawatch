@@ -12,10 +12,8 @@ import (
 // It carries only the fields an operator may set directly; runtime state
 // (status, cursor, member runtime fields, timestamps) is owned by the store.
 type AutomationInput struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	// Goal: create stores a non-nil value; an update keeps the stored goal on
-	// nil and replaces it on any non-nil value, even an empty one.
+	Name                string             `json:"name"`
+	Description         string             `json:"description"`
 	Goal                *string            `json:"goal,omitempty"`
 	EntryMemberID       string             `json:"entry_member_id"`
 	Members             []AutomationMember `json:"members"`
