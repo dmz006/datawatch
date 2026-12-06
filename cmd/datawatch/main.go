@@ -8340,6 +8340,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			autoCoord.SetLaneFillWorktreeFS(autonomouspkg.NewShellSupervisorWatchWorktreeFS())
 			autoCoord.SetLaneCapSource(newLaneFillCapSource(httpServer.InferenceRegistry,
 				func() map[string]int { return cfg.Autonomous.PlanTierMaxInflight }))
+			wireLaneUtilizationUsage(amgr, func() autoLanesAdvisor {
+				if svc := httpServer.UsageCalculator(); svc != nil {
+					return svc
+				}
+				return nil
+			}, spendLedger)
 			// 2026-11-01 — per-project policy tier: wire the three-tier
 			// resolver (config.ResolveProjectPolicy; automaton > project >
 			// daemon) into the autonomous manager's policy reads. A PRD with
