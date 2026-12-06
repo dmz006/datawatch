@@ -2137,7 +2137,7 @@ func (s *Server) toolStartSession() mcpsdk.Tool {
 			mcpsdk.Description("BL351 — when true, killing this session kills ALL descendants recursively, regardless of their own kill_children settings. Supersedes kill_children when both are set."),
 		),
 		mcpsdk.WithString("launch_role",
-			mcpsdk.Description("Optional placement role the session plays: worker | verifier | planner | judge | supervisor. Start the operator's supervisor session with launch_role=supervisor; it then carries the supervisor role tag plus compute, backend, lane and project tags and no automaton tag. Omit for an unchanged plain session."),
+			mcpsdk.Description("Optional placement role the session plays: a role from the role list. Start the operator's supervisor session with launch_role=supervisor; it then carries the supervisor role tag plus compute, backend, lane and project tags and no automaton tag. Omit for an unchanged plain session."),
 		),
 		mcpsdk.WithString("worker_profile_name",
 			mcpsdk.Description("Optional worker profile name (built-in or user-defined) applied at launch for any session kind: its tool server list, tools, skills and starting context. An unknown name starts the full harness and records the reason on the session record. A launch_role=supervisor session with no name takes the lean supervisor kind default."),

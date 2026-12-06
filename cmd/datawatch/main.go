@@ -3746,6 +3746,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		}
 		httpServer.Hub().SetVersion(Version)
 		httpServer.Hub().SetChannelStats(chanTracker.Get("web"))
+		httpServer.SetRoleList(roleList)
 		httpServer.SetScheduleStore(schedStore)
 		httpServer.SetExitHookStore(exitHookStore)
 		httpServer.SetQueueStore(queueStore)                 // BL357
@@ -13522,7 +13523,7 @@ func newSessionCmd() *cobra.Command {
 	newCmd.Flags().String("worker-profile-name", "", "worker profile name (built-in or user-defined) applied at launch for any session kind; unknown = full harness, reason recorded (sent as worker_profile_name)")
 	newCmd.Flags().String("model", "", "Model for this claude-code session (alias like sonnet or full name). Omit to use the LLM row's model or the daemon default")
 	newCmd.Flags().String("effort", "", "Session effort: quick|normal|thorough. Omit for the default")
-	newCmd.Flags().String("launch-role", "", "placement role: worker|verifier|planner|judge|supervisor (use supervisor for the operator's supervisor session; sent as launch_role)")
+	newCmd.Flags().String("launch-role", "", "placement role: a role from the role list (use supervisor for the operator's supervisor session; sent as launch_role)")
 	sessionCmd.AddCommand(newCmd)
 
 	// session status <id>
@@ -14228,7 +14229,7 @@ func sessionPriorityFlag(cmd *cobra.Command) (*int, error) {
 }
 
 // sessionNewStartBodyRole is sessionNewStartBodyPriority plus the optional
-// launch_role placement fact (worker|verifier|planner|judge|supervisor),
+// launch_role placement fact (a role from the role list),
 // sent only when one was given; the server validates it.
 func sessionNewStartBodyRole(task, dir, name, backend, llm, compute string, chrome bool, parent string, killChildren, killChildrenRecursive bool, validate []string, git bool, priority *int, launchRole string, profileName ...string) ([]byte, error) {
 	body, err := sessionNewStartBodyPriority(task, dir, name, backend, llm, compute, chrome, parent, killChildren, killChildrenRecursive, validate, git, priority)

@@ -62,6 +62,7 @@ import (
 	"github.com/dmz006/datawatch/internal/profile"
 	"github.com/dmz006/datawatch/internal/proxy"
 	"github.com/dmz006/datawatch/internal/requestwatch"
+	"github.com/dmz006/datawatch/internal/roles"
 	"github.com/dmz006/datawatch/internal/router"
 	"github.com/dmz006/datawatch/internal/rtk"
 	"github.com/dmz006/datawatch/internal/secrets"
@@ -365,6 +366,9 @@ type Server struct {
 
 	// v7.0.0 S1 — ComputeNode registry (nil when disabled).
 	computeReg *compute.Registry
+	// roleList is the one role list; nil in a bare Server, which then
+	// falls back to the five built-in launch roles.
+	roleList *roles.List
 	// headroomStore is the daemon's one verifier headroom-measurement store
 	// (nil until wired); the verifier_slots write gate reads it.
 	headroomStore *compute.HeadroomStore
@@ -5269,7 +5273,7 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if err := validateSessionLaunch(req.LaunchRole, req.LaunchKind); err != nil {
+	if err := validateSessionLaunch(s.roleList, req.LaunchRole, req.LaunchKind); err != nil {
 		jsonError(w, http.StatusBadRequest, err.Error())
 		return
 	}

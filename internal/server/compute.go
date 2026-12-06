@@ -31,11 +31,16 @@ import (
 	"github.com/dmz006/datawatch/internal/compute"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
+	"github.com/dmz006/datawatch/internal/roles"
 )
 
 // SetComputeRegistry wires the runtime *compute.Registry into the
 // server. Called from cmd/datawatch/main.go after registry init.
 func (s *Server) SetComputeRegistry(r *compute.Registry) { s.computeReg = r }
+
+// SetRoleList wires the one role list into the server. Called from
+// cmd/datawatch/main.go after the list is opened.
+func (s *Server) SetRoleList(l *roles.List) { s.roleList = l }
 
 // SetHeadroomStore wires the daemon's one headroom-measurement store into the
 // server. The verifier_slots write gate reads it; cmd/datawatch passes the

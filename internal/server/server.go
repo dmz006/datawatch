@@ -43,6 +43,7 @@ import (
 	"github.com/dmz006/datawatch/internal/plugins"
 	"github.com/dmz006/datawatch/internal/profile"
 	"github.com/dmz006/datawatch/internal/proxy"
+	"github.com/dmz006/datawatch/internal/roles"
 	"github.com/dmz006/datawatch/internal/secrets"
 	"github.com/dmz006/datawatch/internal/server/multiserver"
 	"github.com/dmz006/datawatch/internal/session"
@@ -1135,6 +1136,13 @@ func (s *HTTPServer) SetCouncilDrafts(d *council.DraftsStore) {
 func (s *HTTPServer) SetComputeRegistry(r *compute.Registry) {
 	if s.api != nil {
 		s.api.SetComputeRegistry(r)
+	}
+}
+
+// SetRoleList wires the daemon's one role list into the REST server.
+func (s *HTTPServer) SetRoleList(l *roles.List) {
+	if s.api != nil {
+		s.api.SetRoleList(l)
 	}
 }
 
