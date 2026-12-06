@@ -1255,6 +1255,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// Session store writes are coalesced by a background writer; flush and
 	// stop it on every exit path.
 	defer func() { _ = mgr.Close() }()
+	if _, err := wireRoles(expandHome(cfg.DataDir), encKey); err != nil {
+		return fmt.Errorf("open role list: %w", err)
+	}
 	// Remove shell task files left behind by an earlier daemon in the project
 	// directories of the sessions known at startup. The session store is
 	// loaded by NewManager, so the list is complete here and before any shell
