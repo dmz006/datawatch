@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/roles"
 )
 
 // TestSessionLaunchTags covers the launch fields of POST /api/sessions/start
@@ -156,4 +157,30 @@ func launchTagPresent(xs []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// Decision 2026-12-03: the role is set at session start. The start holds the
+// role in the list while it is recorded and lets go when the start returns.
+func TestStartAPIStoresRoleAndHoldsItWhileStarting(t *testing.T) {
+	s, _, _ := fedCapFixture(t)
+	list, err := roles.New(filepath.Join(t.TempDir(), "roles.json"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetRoleList(list)
+
+	fullID := startTagsSession(t, s, `{"task":"plain","project_dir":"`+t.TempDir()+`","launch_role":"verifier"}`)
+	sess, ok := s.manager.GetSession(fullID)
+	if !ok {
+		t.Fatalf("session %s not found", fullID)
+	}
+	if sess.LaunchRole != "verifier" {
+		t.Errorf("LaunchRole = %q, want verifier", sess.LaunchRole)
+	}
+
+	release, err := list.Hold("verifier")
+	if err != nil {
+		t.Fatalf("the start left its hold on the role: %v", err)
+	}
+	release()
 }

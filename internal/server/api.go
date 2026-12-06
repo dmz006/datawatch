@@ -437,6 +437,7 @@ type Server struct {
 	capacityUnmapped   func() []CapacityUnmapped
 	capacityFederation func(local []capacity.PoolStatus) *CapacityFederation
 	capacityAdmit      CapacityAdmitFn
+	roleList           *roles.List
 	capacityBind       CapacityBindFn
 	capacityRelease    CapacityReleaseFn
 	inferenceDisp      *inference.Dispatcher
@@ -5619,6 +5620,7 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 	workerProfileLaunchFn := s.workerProfileLaunchFn(req.WorkerProfile, req.Backend, &profileFallbackReason)
 
 	opts := &session.StartOptions{
+		LaunchRole:            req.LaunchRole,
 		LaunchFn:              workerProfileLaunchFn,
 		WorkerProfile:         startWorkerProfileValue(req.WorkerProfile),
 		Name:                  req.Name,
@@ -5802,7 +5804,16 @@ func (s *Server) handleStartSession(w http.ResponseWriter, r *http.Request) {
 			opts.Model = req.Model
 		}
 	}
+	releaseRole, rerr := s.holdLaunchRole(req.LaunchRole)
+	if rerr != nil {
+		if capacityHolder != "" && s.capacityRelease != nil {
+			s.capacityRelease(capacityHolder)
+		}
+		jsonError(w, http.StatusBadRequest, rerr.Error())
+		return
+	}
 	sess, err := s.manager.Start(context.Background(), req.Task, "", req.ProjectDir, opts)
+	releaseRole()
 	if err != nil {
 		if capacityHolder != "" && s.capacityRelease != nil {
 			s.capacityRelease(capacityHolder)

@@ -2456,6 +2456,9 @@ type StartOptions struct {
 	// spend ledger entry.
 	AutomatonID string
 	SpendRole   string
+	// LaunchRole is the role the session starts with; Start writes it to the
+	// record before the first save.
+	LaunchRole string
 	// ModelUse — see Session.ModelUse.
 	ModelUse string
 
@@ -3103,6 +3106,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 			sess.AutomatonID = opt.PRDID
 		}
 		sess.SpendRole = opt.SpendRole
+		sess.LaunchRole = strings.TrimSpace(opt.LaunchRole)
 		sess.ModelUse = opt.ModelUse
 		if opt.RequireUse != "" && m.runsModel(opt) {
 			sess.ModelUse = opt.RequireUse
