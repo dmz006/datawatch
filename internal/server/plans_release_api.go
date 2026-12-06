@@ -46,7 +46,7 @@ import (
 )
 
 // maxBulkAttachIDs bounds one bulk attach.
-const maxBulkAttachIDs = 500
+const maxBulkAttachIDs = planrecords.MaxLinkedItems
 
 // maxPlanThemes and maxPlanThemeItems bound the sizes a themes layout
 // request may name, before any of them is used to size an allocation. The

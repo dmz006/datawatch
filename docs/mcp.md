@@ -1970,7 +1970,7 @@ by id or name):
 | `plan_archive` | `plan` (required), `reason` (at most 1000 characters), `protected_plan` (refused with 409 while it holds Automata) |
 | `plan_restore` | `plan` (required) |
 | `plan_unattributed_list` | `project`, `current_release`, `next_release`, `limit`, `offset` (all optional) |
-| `plan_attach_bulk` | `plan` and `ids` (required, up to 500), `kind` (`automaton` by default), `theme` (must already exist) |
+| `plan_attach_bulk` | `plan` and `ids` (required, up to 2000), `kind` (`automaton` by default), `theme` (must already exist) |
 | `plan_row_plan_list` | `project` (optional) |
 | `plan_row_plan_convert` | `project`, `current_release`, `apply` (default false: preview), `preview_id` (required with `apply`) |
 | `plan_migrate` | `mode` (`arcs` by default, or `release`), `apply`; with `release`: `project` (required), `current_release` (default `10.0`), `next_release` (default `11.0`), `marks` (a JSON object of Automaton id to `{release, theme}`), `preview_id` (required with `apply`) |
