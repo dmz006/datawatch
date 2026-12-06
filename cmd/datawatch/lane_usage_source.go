@@ -9,8 +9,6 @@ import (
 	"github.com/dmz006/datawatch/internal/usagecalc"
 )
 
-// laneUsageSource feeds the lane utilization view: weekly points from the
-// usage calculator, tokens from the spend ledger.
 type laneUsageSource struct {
 	advisor func() autoLanesAdvisor
 	ledger  *spendledger.Ledger

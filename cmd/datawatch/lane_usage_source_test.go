@@ -44,6 +44,7 @@ func TestDaemonWiresTheLaneUtilizationUsageSource(t *testing.T) {
 	}
 }
 
+// Lane utilization how-to, "Plan usage": with no usage source the line reads zero points against no plan.
 func TestLaneUsageSourceWithoutCalculatorReportsZero(t *testing.T) {
 	src := &laneUsageSource{advisor: func() autoLanesAdvisor { return nil }}
 	if got := src.LaneUtilizationUsage(time.Now().Add(-time.Hour), time.Now()); got != (autonomouspkg.LaneUtilizationUsage{}) {
