@@ -360,6 +360,9 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if s.SavePRDFailHook != nil && s.SavePRDFailHook(p) {
 		return errors.New("SavePRD: forced failure (test hook)")
 	}
+	if err := settleFinishAndBlock(p); err != nil {
+		return err
+	}
 	if d != nil {
 		p.SystemTags = replaceSystemTags(p.SystemTags, derived)
 	}
@@ -403,8 +406,13 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	if p.Rev != expectedRev {
 		return ErrPRDStale
 	}
+	prevStatus, prevReason, prevFinished := p.Status, p.BlockedReason, p.FinishedAt
 	if !mutate(p) {
 		return ErrPRDStale
+	}
+	if err := settleFinishAndBlock(p); err != nil {
+		p.Status, p.BlockedReason, p.FinishedAt = prevStatus, prevReason, prevFinished
+		return err
 	}
 	p.UpdatedAt = time.Now()
 	if _, err := s.settleDecisionsLocked(p); err != nil {
@@ -414,6 +422,33 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
 	return s.persistPRD(id)
+}
+
+// settleFinishAndBlock is the one place a status is stored: it refuses blocked
+// with no reason and keeps FinishedAt equal to the first finish of the current run.
+func settleFinishAndBlock(p *PRD) error {
+	if p.Status == PRDBlocked && strings.TrimSpace(p.BlockedReason) == "" {
+		return fmt.Errorf("prd %q: refusing to save status blocked with no reason", p.ID)
+	}
+	switch p.Status {
+	case PRDCompleted, PRDFailed, PRDCancelled, PRDRejected, PRDArchived:
+		if p.FinishedAt == nil {
+			now := time.Now()
+			p.FinishedAt = &now
+		}
+	default:
+		p.FinishedAt = nil
+	}
+	return nil
+}
+
+// blockedReasonOr returns reason, or a plain sentence naming writer when the
+// writer had none, so the store never has to refuse a block that must happen.
+func blockedReasonOr(reason, writer string) string {
+	if strings.TrimSpace(reason) != "" {
+		return reason
+	}
+	return "blocked: no reason was recorded by " + writer
 }
 
 // clearStaleBlockedReason empties BlockedReason unless the PRD is blocked,
