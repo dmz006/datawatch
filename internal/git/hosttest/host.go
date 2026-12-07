@@ -105,7 +105,6 @@ func (h *Host) Merge(id string, method git.MergeMethod) {
 	pr.merge = git.MergeAnswer{State: git.PullRequestMerged, MergeCommit: commit, Method: method, Head: head}
 }
 
-// PushBranch implements git.RepositoryHost.
 func (h *Host) PushBranch(ctx context.Context, t git.Target, branch, expectedTip string) (git.PushAnswer, error) {
 	if h.down() {
 		return git.PushAnswer{}, git.ErrHostUnreachable
@@ -118,11 +117,13 @@ func (h *Host) PushBranch(ctx context.Context, t git.Target, branch, expectedTip
 		return git.PushAnswer{}, git.ErrBranchMoved
 	}
 	answer := git.PushAnswer{PushResult: git.PushWorkBranch(ctx, t.Dir, t.Remote, branch)}
+	if answer.Kind == git.PushFailNoRemote {
+		return answer, nil
+	}
 	answer.RemoteTip, err = remoteTip(ctx, t, branch)
 	return answer, err
 }
 
-// OpenPullRequest implements git.RepositoryHost.
 func (h *Host) OpenPullRequest(ctx context.Context, t git.Target, base, head, _, _ string) (git.PullRequest, error) {
 	if h.down() {
 		return git.PullRequest{}, git.ErrHostUnreachable
@@ -149,25 +150,21 @@ func (h *Host) OpenPullRequest(ctx context.Context, t git.Target, base, head, _,
 	return git.PullRequest{ID: id, URL: "https://host.invalid/" + t.Repo + "/pull/" + id}, nil
 }
 
-// ReadChecks implements git.RepositoryHost.
 func (h *Host) ReadChecks(_ context.Context, _ git.Target, id string) (git.ChecksAnswer, error) {
 	pr, err := h.read(id)
 	return pr.checks, err
 }
 
-// ReadReview implements git.RepositoryHost.
 func (h *Host) ReadReview(_ context.Context, _ git.Target, id string) (git.ReviewAnswer, error) {
 	pr, err := h.read(id)
 	return pr.review, err
 }
 
-// ReadMerge implements git.RepositoryHost.
 func (h *Host) ReadMerge(_ context.Context, _ git.Target, id string) (git.MergeAnswer, error) {
 	pr, err := h.read(id)
 	return pr.merge, err
 }
 
-// ClosePullRequest implements git.RepositoryHost.
 func (h *Host) ClosePullRequest(_ context.Context, _ git.Target, id string) (git.CloseAnswer, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -185,7 +182,6 @@ func (h *Host) ClosePullRequest(_ context.Context, _ git.Target, id string) (git
 	return git.CloseAnswer{}, nil
 }
 
-// DeleteBranch implements git.RepositoryHost.
 func (h *Host) DeleteBranch(ctx context.Context, t git.Target, branch, expectedTip string) (git.DeleteAnswer, error) {
 	if h.down() {
 		return git.DeleteAnswer{}, git.ErrHostUnreachable

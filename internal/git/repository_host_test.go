@@ -34,7 +34,6 @@ func commitFile(t *testing.T, dir, name, text string) string {
 	return gitIn(t, dir, "rev-parse", "HEAD")
 }
 
-// project is a bare remote with a main branch, and datawatch's own copy of it.
 func project(t *testing.T) (bare string, target git.Target) {
 	t.Helper()
 	root := t.TempDir()
@@ -50,7 +49,6 @@ func project(t *testing.T) (bare string, target git.Target) {
 	}
 }
 
-// workBranch makes an Automaton branch with two commits and returns its tip.
 func workBranch(t *testing.T, dir, branch string) string {
 	t.Helper()
 	gitIn(t, dir, "checkout", "-q", "-b", branch, "main")
@@ -135,6 +133,17 @@ func TestStandInHostPlaysEveryState(t *testing.T) {
 		}
 		if got := gitIn(t, bare, "for-each-ref", "--format=%(refname)", "refs/heads"); got != "refs/heads/main" {
 			t.Fatalf("remote branches = %q", got)
+		}
+	})
+
+	t.Run("push to a missing remote is a refusal, not an error", func(t *testing.T) {
+		bare, target := project(t)
+		h := hosttest.New(t, bare)
+		tip := workBranch(t, target.Dir, "work")
+		target.Remote = "nowhere"
+		res, err := h.PushBranch(ctx, target, "work", tip)
+		if err != nil || res.Pushed || res.Kind != git.PushFailNoRemote {
+			t.Fatalf("push: %+v, %v", res, err)
 		}
 	})
 

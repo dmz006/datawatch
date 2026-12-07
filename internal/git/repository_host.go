@@ -12,7 +12,6 @@ var ErrHostUnreachable = errors.New("git: repository host unreachable")
 // so commits the caller has not seen are never sent or removed.
 var ErrBranchMoved = errors.New("git: branch is not at the expected commit")
 
-// Target is carried by every RepositoryHost call.
 type Target struct {
 	Host   GitHostConfig
 	Repo   string // "owner/repo"
@@ -39,7 +38,6 @@ type PushAnswer struct {
 	RemoteTip string
 }
 
-// PullRequest identifies an opened pull request.
 type PullRequest struct {
 	ID  string
 	URL string
@@ -48,33 +46,27 @@ type PullRequest struct {
 // ChecksState uses the words PullRequestChecks already answers.
 type ChecksState string
 
-// The aggregate states of a pull request's checks.
 const (
 	ChecksPending ChecksState = "pending"
 	ChecksSuccess ChecksState = "success"
 	ChecksFailure ChecksState = "failure"
 )
 
-// ChecksAnswer is the aggregate state and how many checks it was read from.
 type ChecksAnswer struct {
 	State ChecksState
 	Count int
 }
 
-// ReviewRequirement says whether the host requires a review.
 type ReviewRequirement string
 
-// The review requirement answers.
 const (
 	ReviewRequiredYes     ReviewRequirement = "yes"
 	ReviewRequiredNo      ReviewRequirement = "no"
 	ReviewRequiredUnknown ReviewRequirement = "unknown"
 )
 
-// ReviewState is where the review of a pull request stands.
 type ReviewState string
 
-// The review states.
 const (
 	ReviewNone             ReviewState = "none"
 	ReviewPending          ReviewState = "pending"
@@ -82,37 +74,30 @@ const (
 	ReviewChangesRequested ReviewState = "changes_requested"
 )
 
-// Mergeability is whether the host says the pull request can merge.
 type Mergeability string
 
-// The mergeability answers.
 const (
 	MergeableYes       Mergeability = "yes"
 	MergeableConflicts Mergeability = "conflicts"
 	MergeableUnknown   Mergeability = "unknown"
 )
 
-// ReviewAnswer is the result of the review read.
 type ReviewAnswer struct {
 	Required  ReviewRequirement
 	State     ReviewState
 	Mergeable Mergeability
 }
 
-// PullRequestState is open, merged, or closed without merge.
 type PullRequestState string
 
-// The pull request states.
 const (
 	PullRequestOpen   PullRequestState = "open"
 	PullRequestMerged PullRequestState = "merged"
 	PullRequestClosed PullRequestState = "closed"
 )
 
-// MergeMethod is how the host merged.
 type MergeMethod string
 
-// The merge methods.
 const (
 	MergeMethodCommit  MergeMethod = "merge_commit"
 	MergeMethodSquash  MergeMethod = "squash"
@@ -129,7 +114,6 @@ type MergeAnswer struct {
 	Head        string
 }
 
-// CloseAnswer is the result of a close.
 type CloseAnswer struct {
 	AlreadyClosed bool
 }
