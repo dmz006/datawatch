@@ -88,8 +88,10 @@ choose peers with `--peers`, `all_peers` and `peers`, see Federation below.
 
 The daemon refuses a resume from a session-scoped credential (the kind an
 LLM session holds), even if that session was granted `pause:write`, and from
-any actor named like a worker, watcher, supervisor, model, agent or
-session. The refusal says why (HTTP 403, `only the operator can resume
+any actor named like a role of the
+[role list](../datawatch-definitions.md#role-list) (worker, verifier, planner,
+judge, supervisor, doer, watcher and any other in the list), or like a model,
+agent or session. The refusal says why (HTTP 403, `only the operator can resume
 paused work`) and is audited as `pause_resume_refused`. No rule has to be
 followed by a model; the daemon enforces it.
 

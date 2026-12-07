@@ -389,9 +389,10 @@ that.
 that sets all its facts is tagged along every axis by default; turn an axis
 off with `enabled: false`. A master switch covers all of them.
 
-The two axes with a fixed vocabulary: `role` takes one of `worker`,
-`verifier`, `planner`, `judge`, `supervisor`, and `kind` one of `task`,
-`decompose`, `review`, `rejudge`, `auto-fix`. The rest take the name of
+Two axes have a closed set of values: `role` takes a name from the
+[role list](../datawatch-definitions.md#role-list) (built in: `worker`,
+`verifier`, `planner`, `judge`, `supervisor`, `doer`, `watcher`), and `kind`
+one of `task`, `decompose`, `review`, `rejudge`, `auto-fix`. The rest take the name of
 whatever the engine records for them.
 
 To start the operator's supervisor session with the role, pass `launch_role: supervisor` to the session start (REST `POST /api/sessions/start`, MCP `start_session`, or `datawatch session new --launch-role supervisor`); it then carries `role:supervisor` plus the compute, backend, lane and project tags and no automaton tag.

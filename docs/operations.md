@@ -5361,6 +5361,18 @@ and [howto/automata-tags.md](howto/automata-tags.md) for the operator view.
 
 **Still to review (operator).** The Status/Backend multi-select behaviour described above is client-side PWA behaviour (`internal/server/web/app.js`), pinned by the PWA tests `app-sessions-filters-chips.test.js` and `app-sessions-filters-sheet.test.js`, but confirmed by code and tests only — the commits that shipped it record no live verification. Confirm on the build in use, in a running browser: pick two Status chips and the list keeps sessions matching *either* state; tap an active chip again and exactly that chip (and that state only) drops; **All** clears the group (active while nothing is picked); the same holds for the **Backend** group with the free-text search box untouched; the row above the list shows the picked Status and Backend values beside the selected tags, each removable with its ✕, and **Clear all** empties all three groups; and a device upgraded from an older build keeps its single stored status pick (it is read in as that one chip).
 
+**Role list file.** At start the daemon reads `<data dir>/roles.json` if it
+exists (roles of your own, added to the built-in ones). A file it cannot read
+or parse stops the start with `open role list: ...`. No command writes this
+file yet.
+
+**Rules requests.** With the delivery check on, the daemon keeps
+`<data dir>/delivery-rules/` (`rules_enabled`, `rules_start_mark.json`:
+session IDs and rule version hashes, not rule text; not encrypted). If only
+one of the two files is there, or the mark cannot be read, no rules request is
+made and the log says `[delivery] rules: ...`. See
+[Rules changes](howto/requests.md#rules-changes).
+
 **Placement tags on every session start (operator check).** A session
 started through `POST /api/sessions/start` (REST, the MCP `start_session`
 tool or `datawatch session new`) now carries the full set of axes that
@@ -5369,8 +5381,9 @@ stored no node, the local node, so the tag reads `compute:local` — and
 the backend, lane and project it records. A start with launch facts
 (`launch_role`, `launch_kind`, `launch_stage`, `launch_automaton`) also
 carries the recorded launch role, kind and stage and the Automaton (and
-its Automation) it names; an unknown role or kind is refused with 400
-before the session starts. Tagging is best-effort: a failure is logged
+its Automation) it names; a role that is not in the
+[role list](datawatch-definitions.md#role-list), or an unknown kind, is
+refused with 400 before the session starts. Tagging is best-effort: a failure is logged
 and the session stays usable without its tags. The daemon's start hook
 applies the same stamp on its own start paths — scheduled starts and
 comm-channel starts — so no start path is left with a partial set. A

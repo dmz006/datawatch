@@ -141,6 +141,17 @@ daemon starts it at boot and runs it every `session.finalise_interval_minutes`
 | `GET /api/sessions/{id}/telemetry` | Structured telemetry for a session (tasks, guardrail verdicts, sprint, progress). |
 | `GET /api/sessions/{id}/progress` | Live progress snapshot parsed from the session's own pi log: assistant turns, tool-call counts, last action (tool, args, summary), tokens. Same shape as the `progress` field of a running autonomous task. 404 for a non-pi session — a pi log from another session is never read. |
 
+#### Launch role
+
+`launch_role` on `POST /api/sessions/start` names the role the session
+plays. It must be a name from the
+[role list](../datawatch-definitions.md#role-list); the built-in roles are
+`worker`, `verifier`, `planner`, `judge`, `supervisor`, `doer` and
+`watcher`. Anything else answers `400`
+(`launch_role "x" is not in the role list (...)`) and no session starts. The
+role is on the session record (`launch_role`) from its first save, and a
+session that replaces it (rate-limit fallback, exit-hook restart) keeps it.
+
 #### Session tags
 
 A session carries its own managed tags (`tags`, a list of tag IDs). Set

@@ -48,6 +48,38 @@ decides what may go to the next holder and lists the rest for you.
   again at its next one.
 - A supervisor's handover lists the open requests for its project: their IDs,
   kinds, states and reason codes, never their words.
+- A request may be addressed to any role of the
+  [role list](../datawatch-definitions.md#role-list). Because only a project's
+  supervisor can be given today, a request to another role (other than one
+  addressed straight to a session) waits and is listed as `no_holder`.
+
+## Rules changes
+
+datawatch tells a running session about its rules with a request of kind
+`rules`, addressed straight to that session.
+
+- It looks 20 seconds after the daemon starts and then every
+  `delivery.interval_seconds` (300), when the delivery check is on and the
+  request storage opened.
+- It looks at sessions that have a launch role and have not ended.
+- Only the `supervisor` role has rule text: the built-in supervisor rules and,
+  when the session's folder is a registered project's folder, that project's
+  `packs/build-supervisor/rules.md` (if it differs from the built-in text) and
+  its rules file (`autonomous.rules_context.rules_file`, default `AGENT.md`).
+- The first look ever makes no request. It records the rules as they are, in
+  `<data dir>/delivery-rules/`. A session that was already running then gets a
+  request only when its rules change after that.
+- A session **started after that** gets one request at the next look, although
+  nothing changed. For a role other than `supervisor` that request has no text.
+- After that, a session gets a new request each time its rules change.
+- One look makes at most 50. If more are due, you get one alert, **Rules
+  changed for many sessions**, and no further rules request is made until the
+  daemon restarts.
+- The reply to a take, and the request record, name the rules version of the
+  session (`rules_version`, `rules_version_given`) for a request addressed to a
+  session with a launch role.
+
+It is delivered like any other request (see [Workers](#workers)).
 
 ## Workers
 
