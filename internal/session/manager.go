@@ -7840,16 +7840,15 @@ func (m *Manager) matchPromptInLines(lines []string, n int) (matched string, con
 	return m.matchPromptLines(lines, n, true)
 }
 
-// ModelUnknown is what Session.Model holds when a launch ran on a model
-// datawatch cannot know (pi with no configured model picks its own default).
+// ModelUnknown is what Session.Model holds for a pi launch datawatch had no
+// model to pass to; the pi backend refuses such a launch.
 const ModelUnknown = "unknown"
 
 // resetLaunchModel is for a launch or restart with no model of its own (own
 // ""; otherwise the caller sets that model). It replaces whatever an earlier
 // launch left on the shared backend with the pi family's configured model, or
-// none, so it never runs on another session's. Without the pi fallback a one-shot
-// `pi --print` uses pi's own default (a 27b model), which evicts the pinned
-// 64k model on the GPU node.
+// none, so it never runs on another session's. Without the pi fallback a pi
+// launch that names no model is refused even when one is configured.
 // It returns the model the launch uses, for the session record: ModelUnknown for
 // a pi launch with none configured, "" for a backend that records none here.
 func (m *Manager) resetLaunchModel(backendObj interface{}, backendName, own string) string {

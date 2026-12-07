@@ -3981,6 +3981,12 @@ configure whisper.enabled=true          — enable voice input
 
 Changes are applied via the REST API (`PUT /api/config`) and saved to `config.yaml`. Some settings (host, port, TLS) require a daemon restart.
 
+### A fault in the Telegram, Discord, Slack or Matrix router
+
+If the router for one of these backends panics on its own thread of work, the daemon catches it, logs `[<Backend>] router panic (recovered): ...` with a stack trace, then `<Backend> router error: ...`, and keeps running. That router has ended: restart the daemon to read messages from that backend again.
+
+For Telegram and Slack this covers handling an incoming message. Discord handles each message outside the router's thread, so a panic while handling a Discord message is not caught here. The Matrix library catches a panic raised while it processes a message by itself.
+
 ### Test Message Endpoint
 
 `POST /api/test/message` simulates an incoming comm channel message through the router. This enables testing all chat commands without needing actual Signal/Telegram connections:

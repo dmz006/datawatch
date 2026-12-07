@@ -9,6 +9,15 @@ Do not mark **Validated=Yes** based solely on unit tests.
 
 ---
 
+## pi model record, chat router guard — next patch above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| pi and pi-prompt record the launch model | `TestLaunchRecordsModel_PiAndPiPrompt` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/session -run LaunchRecordsModel` | Session `model` holds the model used, or `unknown` | Unit | Yes | Pass | No | No live pi session |
+| Telegram, Discord, Slack, Matrix router guard | `TestRunRouterGuarded_PanicIsContained`, `TestRunRouterGuarded_PassesResultThrough` | `go test ./cmd/datawatch -run RunRouterGuarded` | A panic becomes an error; a normal result passes through | Unit | Yes | Pass | No | Tests the wrapper only; Discord message handlers run outside it |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

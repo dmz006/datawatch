@@ -581,6 +581,22 @@ cd <project_dir> && pi --approve --session-id '<id>' '<task>'
 cd <project_dir> && pi --print --mode text --approve '<task>'
 ```
 
+### The model a pi session records
+
+A pi or pi-prompt session shows the model it was launched on in its `model`
+field (`GET /api/sessions`):
+
+- the model named for the session, when there is one;
+- otherwise `pi.model` for `pi`, or `pi_prompt.model` for `pi-prompt`;
+- otherwise `unknown`: datawatch had no model to pass. A pi launch with no model
+  is refused (datawatch does not let pi choose its own default), so name a model
+  or configure one and start or restart again.
+
+A restart passes the recorded model again, so changing the configured model does
+not change what a session with a recorded model restarts on. A session recorded as
+`unknown`, or with no model recorded by an earlier version, is restarted on the
+model configured at that time, if any, and records it.
+
 ### Which node a pi worker uses
 
 A pi or pi-prompt worker runs on the compute node its capacity lease holds.

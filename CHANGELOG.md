@@ -5,7 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- A pi or pi-prompt session records the model it was launched on in its `model` field, or `unknown` when the session names none and none is configured (pi then refuses the launch, as before). A restart uses the recorded model again; before, a session started without a model of its own was restarted on whatever model was configured at that time.
+
 ### Fixed
+- A panic on the Telegram, Slack, Discord or Matrix router's own thread of work is caught and logged instead of ending the daemon. Discord handles each message outside that thread, so a panic while handling a Discord message is not caught by this.
 - A held message is now listed and saved together with the reason it waits. Before, it could be read for a moment, or kept after a restart at that moment, with no reason and not marked as waiting.
 
 ## v9.188.5 — restart, planning and file-check fixes
