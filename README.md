@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.5 (2026-12-04).** Restart no longer loses or repeats cut-off Automaton work or records a lost terminal as complete; cancel ends the planner; fixes for remote stop-all, planning on pi entries and start without a web server. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.188.6 (2026-12-07).** pi and pi-prompt sessions record the model they were launched on; a fault on a Telegram, Discord, Slack or Matrix router thread no longer ends the daemon; a held message is saved together with the reason it waits. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
 
 Recent changes, newest first:
 
