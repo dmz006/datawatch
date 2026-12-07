@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/audit"
+	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -110,24 +111,58 @@ func TestAutomationReturnToDraftRestWiring(t *testing.T) {
 	}
 }
 
-// A blocked Automation the gate left a cursor on is not returnable: it was
-// started, and the operator has to cancel it instead. Draft is refused too,
-// because it is already a draft.
+// OPERATOR-ANSWERS.md Q-A3: a blocked Automation waiting on a draft member may return to draft;
+// one with a cursor on any other member was started and is refused. A draft is already a draft.
 func TestAutomationReturnToDraftRefusals(t *testing.T) {
 	s, mgr, _ := newActivateServer(t, true)
 	id := createDraftAutomation(t, s, mgr)
 
 	doAutomation(t, s, http.MethodPost, "/api/automations/"+id+"/return_to_draft", nil, http.StatusConflict)
 
-	// Gate-denied activation: blocked with the cursor on the member.
-	out := doAutomation(t, s, http.MethodPost, "/api/automations/"+id+"/activate", nil, http.StatusOK)
-	var act struct {
+	activateStatus := func(automationID string) string {
+		t.Helper()
+		out := doAutomation(t, s, http.MethodPost, "/api/automations/"+automationID+"/activate", nil, http.StatusOK)
+		var act struct {
+			Status string `json:"status"`
+		}
+		if err := json.Unmarshal([]byte(out), &act); err != nil {
+			t.Fatalf("decode activate: %v (%q)", err, out)
+		}
+		return act.Status
+	}
+
+	// Gate-denied activation of a draft first member: blocked with the cursor
+	// on it, and it returns to draft.
+	if got := activateStatus(id); got != "blocked" {
+		t.Fatalf("activate response = %q, want blocked", got)
+	}
+	back := doAutomation(t, s, http.MethodPost, "/api/automations/"+id+"/return_to_draft", nil, http.StatusOK)
+	var returned struct {
 		Status string `json:"status"`
 	}
-	if err := json.Unmarshal([]byte(out), &act); err != nil || act.Status != "blocked" {
-		t.Fatalf("activate response = %q (err=%v body=%s)", act.Status, err, out)
+	if err := json.Unmarshal([]byte(back), &returned); err != nil || returned.Status != "draft" {
+		t.Fatalf("return_to_draft response status = %q (err=%v body=%s), want draft", returned.Status, err, back)
 	}
-	conflict := doAutomation(t, s, http.MethodPost, "/api/automations/"+id+"/return_to_draft", nil, http.StatusConflict)
+	doAutomation(t, s, http.MethodPost, "/api/automations/"+id+"/return_to_draft", nil, http.StatusConflict)
+
+	// Gate-denied activation of a member that is not a draft (needs_review):
+	// blocked with the cursor on it, and it is not returnable.
+	reviewPRD := makeMemberPRD(t, mgr)
+	mgr.Store().MutatePRD(reviewPRD, func(p *autonomous.PRD) bool { p.Status = autonomous.PRDNeedsReview; return true })
+	created := doAutomation(t, s, http.MethodPost, "/api/automations", map[string]any{
+		"name": "review chain", "members": memberWire(reviewPRD),
+	}, http.StatusCreated)
+	var rv struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(created), &rv); err != nil || rv.ID == "" {
+		t.Fatalf("decode create: %v (%q)", err, created)
+	}
+	reviewID := rv.ID
+	if got := activateStatus(reviewID); got != "blocked" {
+		t.Fatalf("activate response = %q, want blocked", got)
+	}
+	conflict := doAutomation(t, s, http.MethodPost, "/api/automations/"+reviewID+"/return_to_draft", nil, http.StatusConflict)
 	if !strings.Contains(conflict, "cursor") {
 		t.Errorf("conflict body = %q, want the cursor named", conflict)
 	}
