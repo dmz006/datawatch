@@ -544,12 +544,20 @@ A named key-value store for passing structured results between agents.
 - **MCP:** `result_get(name="analysis-result")` — returns the stored entry or "Not found".
 - **MCP:** `result_list(prefix="analysis-")` — lists all entries with the given prefix.
 - **MCP:** `result_delete(name="analysis-result")`
-- **REST:** `GET/POST/DELETE /api/result-store`, `GET /api/result-store/{name}`
-- **CLI:** `datawatch result put/get/list/delete`
+- **REST:** `GET/POST /api/result-store`, `GET/DELETE /api/result-store/{name}`, `DELETE /api/result-store?prefix=<text>`
+- **CLI:** `datawatch result put/get/list/delete/restore` ([command reference](commands.md#datawatch-result-put--get--list--delete--restore))
 
 Entries with a TTL are automatically expired. Data survives daemon restarts.
 
-**How the store is protected.** The store is one file, and more than one process can open it (the daemon, a standalone `datawatch mcp` server, the `datawatch result` command). Every put, delete and expiry takes a lock on a sidecar `<file>.lock` file, re-reads the file and applies the change to what it finds, so a copy that is out of date can no longer erase entries another process wrote. Every save writes a temporary file in the same folder, syncs it, renames it over the old file and syncs the folder, so a crash or a full disk leaves the previous file whole. `datawatch result put` and `delete` go through the running daemon; `get` and `list` only read the file and work without the daemon.
+**Delete by prefix.** `DELETE /api/result-store?prefix=<text>` removes every entry whose name starts with that text. In a store of four or more entries, a delete that would remove more than a quarter of them is refused and removes nothing; repeat it with `override=true` to allow it. Expiry and restore are not limited this way. Only the REST API has this delete.
+
+**Earlier versions.** Before every save, the file as it stood is copied next to it as `result_store.json.ver-<number>` (the highest number is the newest). The last five are kept. Every put, delete, expiry and restore is a save, so on a busy store a good copy can soon be gone. If the copy cannot be written, the change is not saved. The copies are plain files like the store itself, so a deleted or expired entry stays in them until later saves push them out.
+
+**Restore.** `datawatch result restore <number>` puts a kept version back. It changes the files on the host where you run it, with or without a running daemon. The store as it was is kept as a new version, so you can undo a restore by restoring the highest number. A running daemon shows the restored entries within about a minute, or at once after its next put or delete. An entry whose TTL has passed stays expired. See [Result store versions](operations.md#result-store-versions).
+
+**Audit.** The daemon writes an audit log entry for each put, delete, delete by prefix and expiry, with the entry name or the prefix and counts, never the payload. The actor is the caller for REST, command line and chat, `system:expiry` for expiry and `unspecified` for the daemon's MCP tools. A restore, a refused delete and changes made by a standalone `datawatch mcp` server are not written to the audit log.
+
+**How the store is protected.** The store is one file, and more than one process can open it (the daemon, a standalone `datawatch mcp` server, the `datawatch result` command). Every put, delete, expiry and restore takes a lock on a sidecar `<file>.lock` file, re-reads the file and applies the change to what it finds, so a copy that is out of date can no longer erase entries another process wrote. Every save writes a temporary file in the same folder, syncs it, renames it over the old file and syncs the folder, so a crash or a full disk leaves the previous file whole. `datawatch result put` and `delete` go through the running daemon; `get` and `list` only read the file and work without the daemon.
 
 > Note: this is a generic named key-value store. The **scheduled-job result
 > panel** (below) is a different thing — structured per-session run results

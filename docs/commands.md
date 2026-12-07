@@ -1422,6 +1422,20 @@ datawatch schedule spawn --at 23:00 --shell "rsync -avz /data /backup"
 
 `schedule list` shows run history: FIRES / LAST-FIRE / LAST-RESULT columns (values: `spawned`, `skipped`, `failed`).
 
+### `datawatch result [put | get | list | delete | restore]`
+
+The [agent result store](datawatch-definitions.md#agent-result-store): named JSON results that agents pass to each other.
+
+| Subcommand | What it does |
+|---|---|
+| `datawatch result put <name> <json-object> [--ttl <seconds>]` | Store or replace an entry, through the running daemon |
+| `datawatch result get <name>` | Print one entry. Reads the file, so no daemon is needed |
+| `datawatch result list [--prefix <text>]` | List entries. Reads the file |
+| `datawatch result delete <name>` | Delete one entry, through the running daemon |
+| `datawatch result restore <version>` | Put back one of the last five kept versions |
+
+`restore` takes the number at the end of a `result_store.json.ver-<number>` file in the data folder: `datawatch result restore 12` restores `result_store.json.ver-00000012`. It prints `restored result store to version 12`, or fails with `result store version 12 not found`. Like `get` and `list` it works on this host's files, so `--server` and `--url` do not apply to it. See [Result store versions](operations.md#result-store-versions).
+
 ### `datawatch schedule-results [list | history | post]`
 
 Read and post the structured result panel for scheduled jobs — the same data the PWA result panel and the MCP `post_result` / `schedule_results_list` tools operate on.

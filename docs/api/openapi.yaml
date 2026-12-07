@@ -10827,6 +10827,27 @@ paths:
                 $ref: "#/components/schemas/ResultEntry"
         "400": {description: Bad Request}
         "401": {$ref: "#/components/responses/Unauthorized"}
+    delete:
+      summary: Delete every result store entry whose name starts with a prefix
+      operationId: resultStoreDeletePrefix
+      tags: [ResultStore]
+      parameters:
+        - {name: prefix, in: query, required: true, description: "Entries whose name starts with this text are removed", schema: {type: string}}
+        - {name: override, in: query, required: false, description: "true allows removing more than a quarter of the entries", schema: {type: boolean, default: false}}
+      responses:
+        "200":
+          description: Removed. The count is 0 when no name matched.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  removed: {type: integer}
+        "400": {description: "prefix is missing, or the store could not be read or written"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "409": {description: "Refused and nothing removed: the store has four or more entries, this would remove more than a quarter of them, and override is not true"}
+        "503": {description: Result store not available}
   /api/result-store/{name}:
     parameters:
       - {name: name, in: path, required: true, schema: {type: string}}

@@ -1653,6 +1653,7 @@ signal-cli -u +12125551234 unregister
 | `~/.datawatch/identity.yaml` and `~/.datawatch/identity-backups/` | The operator identity and the daemon's own timestamped copies of it | Important — it is injected into every session; the backups are what bring it back after a bad save |
 | `~/.datawatch/logs/` | Session output logs | Nice to have — historical output |
 | `~/.datawatch/status-history.log` | When statuses changed (see [Status history](#status-history)) | Nice to have — cannot be rebuilt |
+| `~/.datawatch/result_store.json` | Results that agents and jobs stored (see [Result store versions](#result-store-versions)) | Important if your jobs pass results through it |
 
 Autonomous Automata state lives as plain JSONL files under the autonomous data directory: `prds.jsonl` (Automata) and, alongside it, `automations.jsonl` (Automations — named groups of Automata with next-step edges). Both are captured automatically by any backup of that directory.
 
@@ -1721,6 +1722,19 @@ For Automata, stories, tasks, Automations and plans an entry is written after th
 **Nothing rotates or prunes the file yet**, and the daemon keeps all of it in memory. With titles of 50 characters a task status change takes about 480 bytes (520 encrypted), so 100 changes add about 48 KB (52 KB). Longer titles take more.
 
 If the file is damaged, or was written with a different encryption setting from the current one, the daemon warns `status history is off` at start and runs without recording. Rename the file and restart to begin a new one.
+
+### Result store versions
+
+The agent result store is `<data dir>/result_store.json` (by default under `~/.datawatch/`). Before each save the daemon or command copies the file as it stood to `result_store.json.ver-<number>` next to it and keeps the last five. The copies hold the payloads in plain JSON, readable only by the account that runs datawatch.
+
+To get lost entries back:
+
+1. Stop the daemon and anything else that writes results. Every put, delete and expiry is a save, and five saves are enough to push the good copy out.
+2. List the copies with `ls -l ~/.datawatch/result_store.json.ver-*`. A copy's time is when that state was replaced.
+3. Run `datawatch result restore <number>`, then check with `datawatch result list`.
+4. Start the daemon again.
+
+The state you replaced is kept as the newest version, so the restore can be undone the same way. A restore is not written to the audit log. If a save cannot write its copy (for example on a full disk), the change is not saved.
 
 ### Identity backups
 
