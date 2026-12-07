@@ -179,7 +179,7 @@ func SessionForPath(path string) (string, bool) {
 	return sid, ok && sid != ""
 }
 
-// ReleaseSession removes every temp path the daemon created for the
+// ReleaseSession removes every temp path this daemon process created for the
 // session (files with os.Remove, directories with os.RemoveAll), stamps the
 // end mark, and forgets the record — except when a path refused to be
 // removed: that path is left in place, stays recorded, and the end mark
