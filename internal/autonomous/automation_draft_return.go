@@ -3,8 +3,8 @@
 // whose members have already run has real progress to preserve and cannot be
 // un-run, so only a blocked Automation with no started member, and no cursor
 // unless it waits on a draft member, is returned; everything that would let
-// the operator tell the two apart is left in place. Written through the same compare-and-set the other control verbs
-// use (automation_control.go).
+// the operator tell the two apart is left in place. Written through the same
+// compare-and-set the other control verbs use (automation_control.go).
 
 package autonomous
 
@@ -25,8 +25,10 @@ const controlReturnToDraft = "automation_return_to_draft"
 // checkReturnable reports why a cannot be returned to draft, or nil when it
 // is safe to: it is blocked before anything in it started.
 func checkReturnable(a *Automation) error {
-	if !neverStarted(a) {
-		return fmt.Errorf("409: automation %s has a member that already started; only a blocked automation that never started a member can be returned to draft", a.ID)
+	for _, mem := range a.Members {
+		if mem.StartedAt != nil {
+			return fmt.Errorf("409: automation %s has a member that already started; only a blocked automation that never started a member can be returned to draft", a.ID)
+		}
 	}
 	if blockedOnDraftMember(a) {
 		return nil
