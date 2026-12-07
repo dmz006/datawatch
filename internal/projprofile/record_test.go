@@ -62,11 +62,19 @@ func TestProfileValidatesEveryField(t *testing.T) {
 			t.Errorf("landing kind %q must be accepted: %v", k, err)
 		}
 	}
+	for _, repo := range []string{"git@host.example:team/widget.git", "ssh://git@host.example/team/widget.git"} {
+		p := fullProfile()
+		p.Repository = repo
+		if err := p.Validate(); err != nil {
+			t.Errorf("%q signs in by key and must be accepted: %v", repo, err)
+		}
+	}
 	for name, c := range map[string]struct {
 		field string
 		bad   func(*projprofile.Profile)
 	}{
 		"repository with a password": {"repository", func(p *projprofile.Profile) { p.Repository = "https://u:fake-pw@host.example/x.git" }},
+		"repository with a token":    {"repository", func(p *projprofile.Profile) { p.Repository = "https://fake-pw@host.example/x.git" }},
 		"repository on two lines":    {"repository", func(p *projprofile.Profile) { p.Repository = "a\nb" }},
 		"branch with a space":        {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a b" }},
 		"branch like an option":      {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "-x" }},

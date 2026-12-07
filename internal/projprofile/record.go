@@ -188,8 +188,9 @@ func (p Profile) Validate() error {
 	}
 	// Secrets are never copied into records, and the refusal must not repeat one.
 	if u, err := url.Parse(p.Repository); err == nil && u.User != nil {
-		if _, has := u.User.Password(); has {
-			return refuse("repository", "the address carries a password; record it without one")
+		// On a web address the user name alone is often an access token.
+		if _, has := u.User.Password(); has || u.Scheme == "http" || u.Scheme == "https" {
+			return refuse("repository", "the address carries a sign-in; record it without one")
 		}
 	}
 	if err := branchName("default_branch", p.DefaultBranch); err != nil {
