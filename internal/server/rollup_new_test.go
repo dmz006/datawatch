@@ -104,6 +104,24 @@ func TestProjectRollupNewStatus(t *testing.T) {
 	if prds["completed"] != nil || prds[string(autonomous.PRDBuiltAwaitingProof)] != float64(1) {
 		t.Errorf("shipped card = %v", prds)
 	}
+
+	// Reopened after it shipped: the old merge commit does not prove the rebuilt work.
+	again := historyPRD("again1", autonomous.PRDBuiltAwaitingProof, historyNow.Add(-time.Hour))
+	again.MergeCommit = "abc1234"
+	again.ClosedWorkOverride = &autonomous.ClosedWorkOverride{Commit: "abc1234"}
+	reopened := summaryOf([]*autonomous.PRD{again})
+	total := buildProjectRollup(rollupInput{Project: "acme", Dir: "/srv/acme", Entries: reopened,
+		WindowDays: 7, Now: historyNow, ShippedEnabled: true}).Total
+	if total.Throughput.AutomataFinished != 0 || total.BuiltAwaitingProof != 1 || total.Automata[0].Finished {
+		t.Errorf("reopened: finished = %d, built = %d, line = %+v", total.Throughput.AutomataFinished,
+			total.BuiltAwaitingProof, total.Automata[0])
+	}
+	if got := timelineAutomatonStatus(&reopened[0]); got != tlStatusWaiting {
+		t.Errorf("reopened: timeline status = %q, want %q", got, tlStatusWaiting)
+	}
+	if got := timelineArcStatus("", []*autonomous.SummaryEntry{&reopened[0]}); got == tlStatusCompleted {
+		t.Error("reopened: a plan with rebuilt work reads completed")
+	}
 }
 
 // Source: status plan row "not in history as done".

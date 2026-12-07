@@ -348,6 +348,9 @@ func rollupFinished(p *autonomous.SummaryEntry, in rollupInput) (bool, time.Time
 	if p.MergedAt != nil {
 		shipAt = *p.MergedAt
 	}
+	if displayStatusOf(p, in.ShippedEnabled) == string(autonomous.PRDBuiltAwaitingProof) {
+		return false, time.Time{}
+	}
 	switch {
 	case p.IsShipped() && in.ShippedEnabled:
 		return true, at(shipAt)

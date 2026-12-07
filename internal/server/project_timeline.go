@@ -278,11 +278,10 @@ func timelineTaskStatus(st autonomous.TaskStatus) string {
 	return tlStatusWaiting
 }
 
-// timelineAutomatonStatus maps an Automaton to a timeline status. A shipped
-// Automaton reads as completed no matter its recorded status, including a
-// cancelled or rejected one; an unshipped Automaton maps its status as-is.
+// A shipped Automaton reads completed whatever its status, cancelled and rejected too, except
+// built work the operator reopened: its old merge commit does not prove the rebuilt work.
 func timelineAutomatonStatus(p *autonomous.SummaryEntry) string {
-	if p.IsShipped() || p.MergedInRelease != "" {
+	if (p.IsShipped() || p.MergedInRelease != "") && !(p.Status == autonomous.PRDBuiltAwaitingProof && p.ShippedReopened) {
 		return tlStatusCompleted
 	}
 	switch p.Status {
