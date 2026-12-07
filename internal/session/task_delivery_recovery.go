@@ -195,7 +195,7 @@ func (m *Manager) holdUnshownTask(fullID, why string) error {
 	if !ok || m.schedStore == nil {
 		return fmt.Errorf("%w: %s", ErrInputHeld, reason)
 	}
-	sc, err := m.schedStore.addHeld(fullID, m.store.Snapshot(sess).Task, heldTaskSource, "", time.Now(), true)
+	sc, err := m.schedStore.addHeld(fullID, m.store.Snapshot(sess).Task, heldTaskSource, "", reason, time.Now(), true)
 	if err != nil {
 		m.journalf("[session] task for %s could not be listed as held: %v\n", fullID, err)
 		return fmt.Errorf("%w: %s", ErrInputHeld, reason)
