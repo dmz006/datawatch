@@ -50,7 +50,7 @@ var dormantOffKeys = []string{
 	"supervisor_loop.run_merge_until_conflict.enabled",
 	"supervisor_loop.wake.enabled",
 	"autonomous.enabled",
-	"autonomous.automation.merge_deploy_run_enabled",
+	"autonomous.merge_deploy_run_enabled",
 	"autonomous.notify.webhook.enabled",
 }
 
