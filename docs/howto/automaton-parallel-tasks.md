@@ -43,8 +43,14 @@ All four live under `autonomous.parallel` and are changeable from the web app
 
 An explicit `false` is kept; only an absent key reads the default.
 
-The project's checkout never supplies a file that a task or story of the
-Automaton names as its verification script.
+A new task worktree also gets the files of the `.datawatch/verify/` folder, so a
+verification script finds the helpers it sources (for example `lib.sh`), whether
+or not the task names a script. For each file name the first copy found is used:
+the Automaton worktree, then the scripts datawatch saved for the Automaton, then
+the project's checkout (`autonomous.worktree_base_repo`). A file the worktree
+already has is not overwritten, and subfolders are not copied. The project's
+checkout never supplies a file that a task or story of the Automaton names as its
+verification script.
 
 ## Flag a task read only
 
