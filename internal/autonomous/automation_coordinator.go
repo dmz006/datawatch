@@ -379,7 +379,7 @@ func (c *Coordinator) onMemberTerminal(ev LifecycleEvent) {
 	c.advance(autoID, stepInput{memberID: mem.ID, end: end})
 }
 
-// noteLandingWait writes once per member that the Automation waits for a landing.
+// Live events and every reconcile pass both reach this, so the note is written once.
 func (c *Coordinator) noteLandingWait(autoID, prdID string) {
 	name, _, ok := c.prdState(prdID)
 	if !ok {
