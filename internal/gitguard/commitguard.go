@@ -6,12 +6,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/dmz006/datawatch/internal/ownership"
 )
+
+const guardRowPlace = "gitguard.NewRepoCommitGuard"
 
 // CommitTokenEnv is the environment variable that carries the per-session
 // commit token. Only the harness commit path sets it.
@@ -87,20 +92,60 @@ func NewRepoCommitGuard(sessionID, projectDir string) (*CommitGuard, error) {
 	if err != nil {
 		return nil, fmt.Errorf("commit guard dir: %w", err)
 	}
+	row := recordGuardDir(sessionID, dir)
+	discard := func() {
+		if os.RemoveAll(dir) == nil {
+			_, _ = ownership.Default().NeverMade(row)
+		}
+	}
 	g := &CommitGuard{dir: dir, token: token, repo: repositoryCommonDir(projectDir)}
 	script := hookScript(token, g.repo)
 	for _, name := range append(append([]string{}, guardHooks...), passThroughHooks...) {
 		// #nosec G306 -- git hooks must be executable.
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o700); err != nil {
-			_ = os.RemoveAll(dir)
+			discard()
 			return nil, fmt.Errorf("commit guard hook %s: %w", name, err)
 		}
 		if err := os.Chmod(filepath.Join(dir, name), 0o700); err != nil { // #nosec G302 -- hooks must be executable
-			_ = os.RemoveAll(dir)
+			discard()
 			return nil, fmt.Errorf("commit guard hook %s: %w", name, err)
 		}
 	}
 	return g, nil
+}
+
+// A failed write only warns: a session must not start unguarded because of the ledger.
+func recordGuardDir(sessionID, dir string) string {
+	if sessionID == "" {
+		return ""
+	}
+	r, err := ownership.Default().Register(ownership.Row{
+		Kind:      ownership.KindFolder,
+		Name:      filepath.Clean(dir),
+		Owner:     ownership.Ref{Level: ownership.LevelSession, ID: sessionID},
+		EndsWhen:  ownership.EndsWhen{Rule: ownership.EndsWithOwner},
+		CreatedBy: ownership.Creator{Place: guardRowPlace},
+	})
+	if err != nil {
+		log.Printf("[gitguard] %s is not in the ownership ledger: %v", dir, err)
+	}
+	return r.ID
+}
+
+func closeGuardRows(dir string) {
+	l := ownership.Default()
+	for _, r := range l.Named(ownership.KindFolder, "", filepath.Clean(dir)) {
+		if r.CreatedBy.Place != guardRowPlace {
+			continue
+		}
+		_, err := l.End(r.ID)
+		if err == nil {
+			_, err = l.Remove(r.ID, ownership.Evidence{})
+		}
+		if err != nil {
+			log.Printf("[gitguard] ownership ledger: %v", err)
+		}
+	}
 }
 
 // repositoryCommonDir returns the real path of the git common directory of the
@@ -240,6 +285,7 @@ func (g *CommitGuard) Cleanup() error {
 		return err
 	}
 	g.cleaned = true
+	closeGuardRows(g.dir)
 	return nil
 }
 
