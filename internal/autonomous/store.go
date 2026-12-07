@@ -53,8 +53,7 @@ type Store struct {
 	// rec is the per-PRD record layout state (store_records.go).
 	rec prdRecords
 
-	// statusLog and logged are the status history (store_statuslog.go); both
-	// are guarded by mu. logged is keyed by Automaton id.
+	// Both are guarded by mu; logged is keyed by Automaton id.
 	statusLog *statuslog.Log
 	logged    map[string]map[historyKey]historyObject
 

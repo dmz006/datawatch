@@ -1714,7 +1714,7 @@ The daemon appends status changes to `<data dir>/status-history.log` (by default
 | Plan | created, state change, archived, order change |
 | Session | state change |
 
-An entry is written after the change itself is saved. If the history cannot be written, the change is kept and the daemon logs a warning. Objects that already existed when recording began get no entry until they next change.
+For Automata, stories, tasks, Automations and plans an entry is written after the change itself is saved. A session record is written to disk later (see session.store_flush_interval, 1 second by default), so after a crash the history can be one step ahead of the session. If the history cannot be written, the change is kept and the daemon logs a warning. Objects that already existed when recording began get no entry until they next change.
 
 **Nothing rotates or prunes the file yet**, and the daemon keeps all of it in memory. With titles of 50 characters a task status change takes about 480 bytes (520 encrypted), so 100 changes add about 48 KB (52 KB). Longer titles take more.
 

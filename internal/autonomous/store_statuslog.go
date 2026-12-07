@@ -13,7 +13,6 @@ type historyKey struct {
 	id    string
 }
 
-// historyObject is an Automaton, story or task as the history last saw it.
 type historyObject struct {
 	historyKey
 	title     string
@@ -28,8 +27,7 @@ func (o historyObject) entry(t statuslog.Type) statuslog.Entry {
 		Parents: o.parents, SessionID: o.sessionID, Attempt: o.attempt}
 }
 
-// historyObjects lists p, its stories and its tasks. Titles are made valid
-// text because the log refuses an entry that is not.
+// Titles are made valid text because the log refuses an entry that is not.
 func historyObjects(p *PRD) []historyObject {
 	title := strings.ToValidUTF8(p.Title, "�")
 	out := []historyObject{{historyKey: historyKey{statuslog.LevelAutomaton, p.ID}, title: title, value: string(p.Status)}}
@@ -54,8 +52,7 @@ func historyObjects(p *PRD) []historyObject {
 	return out
 }
 
-// SetStatusLog attaches the status history; nil detaches it. Records already
-// held get no entry until they change from the value the log last wrote.
+// Records already held get no entry until they differ from the value the log last wrote.
 func (s *Store) SetStatusLog(l *statuslog.Log) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -80,8 +77,7 @@ func (s *Store) SetStatusLog(l *statuslog.Log) {
 	}
 }
 
-// recordHistoryLocked appends what changed in p since the last entries. It runs
-// after the record is on disk, so a history failure never loses the change.
+// Runs after the record is on disk, so a history failure never loses the change.
 func (s *Store) recordHistoryLocked(p *PRD) {
 	if s.statusLog == nil || p.ID == "" {
 		return
@@ -112,8 +108,6 @@ func (s *Store) recordHistoryLocked(p *PRD) {
 	s.recordRemovedLocked(p.ID, present)
 }
 
-// recordRemovedLocked appends a removed entry for every object of the
-// Automaton that is not in present.
 func (s *Store) recordRemovedLocked(prdID string, present map[historyKey]bool) {
 	if s.statusLog == nil {
 		return
