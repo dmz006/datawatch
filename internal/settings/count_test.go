@@ -54,7 +54,7 @@ func readByHandAtStart(t *testing.T) []string {
 		if strings.HasSuffix(file, "_test.go") {
 			continue
 		}
-		parsed, err := parser.ParseFile(fset, file, nil, parser.SkipObjectResolution)
+		parsed, err := parser.ParseFile(fset, file, nil, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,12 +68,21 @@ func readByHandAtStart(t *testing.T) []string {
 		t.Fatal("cmd/datawatch has no runStart function")
 	}
 	found := map[string]bool{}
+	aliases := map[*ast.Object][]string{}
 	ast.Inspect(body, func(n ast.Node) bool {
+		if as, ok := n.(*ast.AssignStmt); ok && as.Tok == token.DEFINE && len(as.Lhs) == len(as.Rhs) {
+			for i, rhs := range as.Rhs {
+				id, isIdent := as.Lhs[i].(*ast.Ident)
+				if path, ok := cfgPath(rhs, aliases); ok && isIdent && id.Obj != nil && len(path) > 0 {
+					aliases[id.Obj] = path
+				}
+			}
+		}
 		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true
 		}
-		path, ok := cfgPath(sel)
+		path, ok := cfgPath(sel, aliases)
 		if !ok {
 			return true
 		}
@@ -85,12 +94,17 @@ func readByHandAtStart(t *testing.T) []string {
 	return slices.Sorted(maps.Keys(found))
 }
 
-func cfgPath(e ast.Expr) ([]string, bool) {
+func cfgPath(e ast.Expr, aliases map[*ast.Object][]string) ([]string, bool) {
 	switch x := e.(type) {
 	case *ast.Ident:
+		if path, ok := aliases[x.Obj]; ok && x.Obj != nil {
+			return slices.Clone(path), true
+		}
 		return nil, x.Name == "cfg"
+	case *ast.UnaryExpr:
+		return cfgPath(x.X, aliases)
 	case *ast.SelectorExpr:
-		path, ok := cfgPath(x.X)
+		path, ok := cfgPath(x.X, aliases)
 		return append(path, x.Sel.Name), ok
 	}
 	return nil, false
@@ -107,6 +121,9 @@ func settingName(path []string) string {
 		}
 		f, ok := typ.FieldByName(name)
 		if !ok {
+			if _, method := reflect.PointerTo(typ).MethodByName(name); method {
+				return "cfg." + strings.Join(append(walked, name), ".")
+			}
 			break
 		}
 		walked = append(walked, name)
