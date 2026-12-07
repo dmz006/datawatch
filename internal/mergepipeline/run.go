@@ -672,6 +672,10 @@ const (
 	builtinMarkCompleted = "mark_completed"
 )
 
+// registryRowRetiredNote is the step note of the retired registry_row
+// built-in; the name stays valid so a stored hook list still loads.
+const registryRowRetiredNote = "the registry_row built-in is retired: shipped work is recorded by release, so no registry row was written"
+
 // runPostShipHooks runs the configured post-ship hooks when the block is on
 // and the push-release step succeeded. Each enabled hook is one step run
 // through the existing runStep path (kind post_ship_hook, source post_ship,
@@ -728,10 +732,7 @@ func (s *runState) builtinPostShipHook(ctx context.Context, builtin, version str
 	project := s.r.Project
 	switch builtin {
 	case builtinRegistryRow:
-		if cfg.WriteThrough && s.r.PlanRecords != nil {
-			return RunRegistryRowWriteThrough(ctx, s.r.PlanRecords, project, s.req.AutomatonID, s.req.Title, version, cfg)
-		}
-		return RunRegistryRow(ctx, dir, project, version, cfg)
+		return registryRowRetiredNote, nil
 	case builtinParityIssue:
 		if host, ok := s.r.configuredHost(); ok {
 			return RunParityIssueOnHost(ctx, host, project, version, cfg)

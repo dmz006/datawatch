@@ -45,7 +45,13 @@ func planRecordRun(t *testing.T, cfg PostShipSettings, w RecordWriter) (string, 
 		r.PlanRecords = w
 	}
 	s := &runState{r: r, req: RunRequest{Title: "Post-ship actions", AutomatonID: "4bec0001"}}
-	note, err := s.builtinPostShipHook(context.Background(), builtinRegistryRow, "9.9.9", nil, cfg)
+	var note string
+	var err error
+	if cfg.WriteThrough && r.PlanRecords != nil {
+		note, err = RunRegistryRowWriteThrough(context.Background(), r.PlanRecords, s.r.Project, s.req.AutomatonID, s.req.Title, "9.9.9", cfg)
+	} else {
+		note, err = RunRegistryRow(context.Background(), dir, s.r.Project, "9.9.9", cfg)
+	}
 	got, rerr := os.ReadFile(path)
 	if rerr != nil {
 		t.Fatal(rerr)
