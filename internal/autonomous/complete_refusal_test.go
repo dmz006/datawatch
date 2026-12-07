@@ -9,23 +9,15 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// unlandedAutomaton is the roll-up fixture on a real repository: every task is
-// finished and the work branch holds a commit the default branch does not.
 func unlandedAutomaton(t *testing.T, m *Manager) *uncommittedRollupRig {
 	t.Helper()
 	worktree, branch, _ := gitCompletionFixture(t)
-	git := func(args ...string) ([]byte, error) {
-		return exec.Command("git", append([]string{"-C", worktree, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput()
-	}
 	if err := os.WriteFile(filepath.Join(worktree, "work.txt"), []byte("work\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"add", "work.txt"}, {"commit", "-q", "-m", "work"}} {
-		if out, err := git(args...); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	if _, err := git("merge-base", "--is-ancestor", "HEAD", "origin/main"); err == nil {
+	snapTestGit(t, worktree, "add", "work.txt")
+	snapTestGit(t, worktree, "commit", "-q", "-m", "work")
+	if exec.Command("git", "-C", worktree, "merge-base", "--is-ancestor", "HEAD", "origin/main").Run() == nil {
 		t.Fatal("fixture: the work commit is already on the default branch")
 	}
 
@@ -52,7 +44,7 @@ func rollUpUnlanded(t *testing.T, r *uncommittedRollupRig) *PRD {
 	return got
 }
 
-// Source: operator decision 2026-11-26, completed means the work is proven landed on the default branch.
+// Source: deep-review 02-design.md, one status model (operator 11-28): completed once proven on main.
 func TestCompletedRefusedWithoutLandingAutomaton(t *testing.T) {
 	t.Skip("not built yet: the roll-up writes completed without checking that the work is on the default branch")
 	m, _ := newFailureEscalationFixture(t, t.TempDir())
@@ -63,7 +55,7 @@ func TestCompletedRefusedWithoutLandingAutomaton(t *testing.T) {
 	}
 }
 
-// Source: operator decision 2026-11-26, completed means the work is proven landed on the default branch.
+// Source: deep-review 02-design.md, one status model (operator 11-28): completed once proven on main.
 func TestCompletedRefusedWithoutLandingAutomation(t *testing.T) {
 	t.Skip("not built yet: an Automation reads completed when a member Automaton does, before the member work has landed")
 	h := newCoordHarness(t, 1)
