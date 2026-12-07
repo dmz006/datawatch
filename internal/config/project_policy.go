@@ -21,6 +21,7 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -151,7 +152,16 @@ type ProjectPolicy struct {
 	// project (nil = inherit the daemon value; an empty string explicitly
 	// unsets it for the project). Same validity rules as the daemon key.
 	ProjectGateCommand *string `yaml:"project_gate_command,omitempty" json:"project_gate_command,omitempty"`
+
+	// The project level of the autonomous.pull_request.* settings, read through the settings table.
+	PullRequestOpenCeiling       *string `yaml:"pull_request_open_ceiling,omitempty" json:"pull_request_open_ceiling,omitempty"`
+	PullRequestMaxOpen           *int    `yaml:"pull_request_max_open,omitempty" json:"pull_request_max_open,omitempty"`
+	PullRequestCheckPollSeconds  *int    `yaml:"pull_request_check_poll_seconds,omitempty" json:"pull_request_check_poll_seconds,omitempty"`
+	PullRequestReviewPollSeconds *int    `yaml:"pull_request_review_poll_seconds,omitempty" json:"pull_request_review_poll_seconds,omitempty"`
 }
+
+// PullRequestCeilings are the levels opening a pull request may be capped at, strictest first.
+var PullRequestCeilings = []string{"record_only", "ask_first", "act_and_tell", "act"}
 
 // FailureEscalationLevel is one tier's view of the failure escalation
 // (hold-for-review) policy. Each sub-field is independent: nil (or 0, or
@@ -361,6 +371,12 @@ func ValidateProjectPolicy(p *ProjectPolicy, keyPrefix string) error {
 			fatal("%v", err)
 		}
 	}
+	if v := p.PullRequestOpenCeiling; v != nil && !slices.Contains(PullRequestCeilings, *v) {
+		fatal("%s.pull_request_open_ceiling: %q is invalid; use %s", keyPath, *v, strings.Join(PullRequestCeilings, ", "))
+	}
+	countField("pull_request_max_open", p.PullRequestMaxOpen, 1)
+	countField("pull_request_check_poll_seconds", p.PullRequestCheckPollSeconds, 1)
+	countField("pull_request_review_poll_seconds", p.PullRequestReviewPollSeconds, 1)
 	return first
 }
 

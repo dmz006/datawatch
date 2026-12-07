@@ -4371,6 +4371,17 @@ type AutonomousConfig struct {
 	// the existing compute-node and marketplace pull paths. See
 	// ModelPullConsent and ValidateModelPullConsent.
 	ModelPullConsent ModelPullConsent `yaml:"model_pull_consent" json:"model_pull_consent"`
+
+	PullRequest AutonomousPullRequestConfig `yaml:"pull_request,omitempty" json:"pull_request,omitempty"`
+}
+
+// AutonomousPullRequestConfig is the daemon value of each pull-request landing setting; an
+// empty field reads as the start value the settings table declares.
+type AutonomousPullRequestConfig struct {
+	OpenCeiling       string `yaml:"open_ceiling,omitempty" json:"open_ceiling,omitempty"`
+	MaxOpen           int    `yaml:"max_open,omitempty" json:"max_open,omitempty"`
+	CheckPollSeconds  int    `yaml:"check_poll_seconds,omitempty" json:"check_poll_seconds,omitempty"`
+	ReviewPollSeconds int    `yaml:"review_poll_seconds,omitempty" json:"review_poll_seconds,omitempty"`
 }
 
 // ShippedSettingPrefix is the dotted key prefix shared by every
