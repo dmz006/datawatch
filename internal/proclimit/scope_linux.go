@@ -8,12 +8,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/ownership"
 )
 
 // Scope runs each command in a systemd scope of its own: one control group
@@ -152,6 +155,10 @@ func (s Scope) Prepare(cmd *exec.Cmd, maxRun time.Duration) (func() Result, erro
 		return nil, err
 	}
 	status := f.Name()
+	unit := UnitPrefix + hex.EncodeToString(id[:])
+	rows := commandRows(unit)
+	// The ledger has no kind for a file, so the status file is recorded as a folder.
+	rows.add(ownership.KindFolder, status)
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
@@ -168,9 +175,17 @@ func (s Scope) Prepare(cmd *exec.Cmd, maxRun time.Duration) (func() Result, erro
 	kept := Inside(env)
 	tmuxDir := ""
 	if own := envValue(kept, "TMUX_TMPDIR"); own == "" || own == os.Getenv("TMUX_TMPDIR") {
-		// A short path: tmux's socket lies below it.
-		if tmuxDir, err = os.MkdirTemp(shortTempDir(), "dwt-"); err != nil {
+		// A short path: tmux's socket lies below it. Named here, not by
+		// os.MkdirTemp, so that its row is written first.
+		parent := shortTempDir()
+		if parent == "" {
+			parent = os.TempDir()
+		}
+		tmuxDir = filepath.Join(parent, "dwt-"+hex.EncodeToString(id[:]))
+		rows.add(ownership.KindFolder, tmuxDir)
+		if err = os.Mkdir(tmuxDir, 0o700); err != nil {
 			_ = os.Remove(status)
+			rows.close()
 			return nil, err
 		}
 		kept = append(withoutVar(kept, "TMUX_TMPDIR"), "TMUX_TMPDIR="+tmuxDir)
@@ -181,7 +196,11 @@ func (s Scope) Prepare(cmd *exec.Cmd, maxRun time.Duration) (func() Result, erro
 		if tmuxDir != "" {
 			_ = os.RemoveAll(tmuxDir)
 		}
+		rows.close()
 		return nil, fmt.Errorf("make what refuses work outside the limit: %w", err)
+	}
+	if refuseDir != "" {
+		rows.add(ownership.KindFolder, refuseDir)
 	}
 	// systemd-run needs the user manager's address. The script takes it away
 	// again before it starts the command.
@@ -199,7 +218,7 @@ func (s Scope) Prepare(cmd *exec.Cmd, maxRun time.Duration) (func() Result, erro
 		args = append(args, "--user")
 	}
 	args = append(args, "--scope", "--quiet", "--collect", "--expand-environment=no",
-		"--unit="+UnitPrefix+hex.EncodeToString(id[:]),
+		"--unit="+unit,
 		"-p", "MemoryMax="+strconv.FormatInt(limit, 10), "-p", "MemorySwapMax=0",
 		"-p", "OOMPolicy=continue",
 		"-p", "RuntimeMaxSec="+strconv.FormatInt(int64((maxRun+scopeSlack)/time.Second), 10),
@@ -220,6 +239,8 @@ func (s Scope) Prepare(cmd *exec.Cmd, maxRun time.Duration) (func() Result, erro
 		}
 	}
 
+	// The caller starts the command, so the scope's name stands for its processes.
+	rows.add(ownership.KindProcess, unit+".scope")
 	return func() Result {
 		defer func() {
 			_ = os.Remove(status)
@@ -229,6 +250,7 @@ func (s Scope) Prepare(cmd *exec.Cmd, maxRun time.Duration) (func() Result, erro
 			if refuseDir != "" {
 				_ = os.RemoveAll(refuseDir)
 			}
+			rows.close()
 		}()
 		st := readStatus(status)
 		cg := st["cgroup"]
@@ -257,6 +279,47 @@ func (s Scope) Prepare(cmd *exec.Cmd, maxRun time.Duration) (func() Result, erro
 		r.Failed = strings.Join(why, "; ")
 		return r
 	}, nil
+}
+
+// The ledger names no level for a limited command; its scope's name is its id.
+const levelCommand ownership.Level = "limited_command"
+
+type commandRows string
+
+// A ledger failure never stops a command: a row is a record, not a gate.
+func (c commandRows) add(kind ownership.Kind, name string) {
+	_, err := ownership.Default().Register(ownership.Row{
+		Kind:      kind,
+		Name:      name,
+		Owner:     ownership.Ref{Level: levelCommand, ID: string(c)},
+		EndsWhen:  ownership.EndsWhen{Rule: ownership.EndsWithOwner},
+		CreatedBy: ownership.Creator{Place: "proclimit.Scope.Prepare"},
+	})
+	if err != nil {
+		log.Printf("[proclimit] %s is not in the ownership ledger: %v", name, err)
+	}
+}
+
+// A folder still there keeps its row. The scope's processes are stopped before this.
+func (c commandRows) close() {
+	ledger := ownership.Default()
+	for _, row := range ledger.Under(levelCommand, string(c)) {
+		if row.State == ownership.StateRemoved {
+			continue
+		}
+		if row.Kind == ownership.KindFolder {
+			if _, err := os.Lstat(row.Name); !errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+		}
+		_, err := ledger.End(row.ID)
+		if err == nil {
+			_, err = ledger.Remove(row.ID, ownership.Evidence{})
+		}
+		if err != nil {
+			log.Printf("[proclimit] ownership ledger: %v", err)
+		}
+	}
 }
 
 // readStatus reads the "name value" lines the scope's script wrote.
