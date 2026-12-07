@@ -384,6 +384,11 @@ func Resolve(cfg *config.Config, store LevelStore, scope Scope, key string) (Res
 
 func (s Setting) resolve(cfg *config.Config, store LevelStore, scope Scope, before Level) (Resolved, error) {
 	r := Resolved{Value: s.base(cfg), Level: LevelAll}
+	if s.Control {
+		if _, err := s.Type.value(r.Value); err != nil {
+			return Resolved{}, fmt.Errorf("%s at level %s: %w", s.Key, LevelAll, err)
+		}
+	}
 	for _, level := range Levels[1:] {
 		if level == before {
 			break
@@ -452,6 +457,9 @@ func apply(cfg *config.Config, store LevelStore, level Level, scope Scope, key s
 	}
 	v, err := s.Type.value(raw)
 	if err != nil {
+		if s.Secret {
+			return fmt.Errorf("%s: not text", key)
+		}
 		return fmt.Errorf("%s: %w", key, err)
 	}
 	// A client that sends back the masked read must not overwrite the secret.

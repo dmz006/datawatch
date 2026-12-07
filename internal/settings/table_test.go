@@ -141,6 +141,17 @@ func TestLowerLevelCannotLoosen(t *testing.T) {
 			t.Fatalf("resolved = %+v err=%v, want 3 from project", got, err)
 		}
 	})
+
+	t.Run("a mistyped top value is no floor to loosen", func(t *testing.T) {
+		cfg, store := &config.Config{Hostname: "Block"}, memoryStore{}
+		r := Apply(cfg, store, LevelProject, scope, map[string]any{"test.enum": "off"})
+		if r[0].Stored || len(store) != 0 || !strings.Contains(r[0].Reason, "test.enum") {
+			t.Fatalf("a write under a mistyped top value = %+v, store %v; want refused by key", r, store)
+		}
+		if got, err := Resolve(cfg, store, scope, "test.enum"); err == nil || !strings.Contains(err.Error(), "test.enum") {
+			t.Fatalf("a mistyped top value read as %+v err=%v, want an error that names the key", got, err)
+		}
+	})
 }
 
 // Source: design read 2, section 3 changes 7 to 9: each key is stored or refused by name; others are stored.
