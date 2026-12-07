@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// MergeQueueState is where one landing queue entry stands.
 type MergeQueueState string
 
 // States of a landing queue entry; the last three close it.
@@ -35,7 +34,6 @@ const (
 
 const auditMergeQueueMove = "merge_queue_move"
 
-// MergeQueueEntry is one Automaton at one branch tip, waiting to land or closed.
 type MergeQueueEntry struct {
 	ID           string          `json:"id"`
 	Project      string          `json:"project"`
@@ -83,7 +81,6 @@ func (s MergeQueueState) known() bool {
 // project cannot lose each other's writes.
 var mergeQueueMu sync.Mutex
 
-// MergeQueue is the persistent landing queue of one project.
 type MergeQueue struct {
 	project string
 	path    string
