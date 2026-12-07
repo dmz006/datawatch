@@ -10,7 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The Automata list accepts the status filter `held`.
 
 ### Changed
-- A plan now holds up to 2000 Automata, Automations and findings of each, and one bulk attach takes up to 2000 ids (both were 500).
+- A plan now holds up to 2000 Automata, 2000 Automations and 2000 findings, and one bulk attach takes up to 2000 ids (both were 500).
 - The web app's Automata and Automation lists no longer offer grouping by node; the Sessions list still does.
 
 ### Fixed
