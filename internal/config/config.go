@@ -1467,7 +1467,7 @@ type AiderConfig struct {
 type PiConfig struct {
 	Enabled bool   `yaml:"enabled"`
 	Binary  string `yaml:"binary"`
-	Model   string `yaml:"model,omitempty"` // e.g. "ollama/qwen3.8:27b"; empty uses pi's own default
+	Model   string `yaml:"model,omitempty"` // e.g. "ollama/qwen3.8:27b"; used when a session names none, with neither the launch is refused
 	// ThinkingLevel is the level passed to pi's own --thinking flag on
 	// pi-prompt launches. "" = don't pass the flag (pi's model default).
 	// Allowed: off, minimal, low, medium, high — see pi_thinking_level.go.

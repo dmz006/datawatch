@@ -563,7 +563,7 @@ session:
 pi:
   enabled: true
   binary: pi                      # path to pi binary; default: "pi"
-  model: ollama/qwen3.8:27b       # optional "provider/model"; empty uses pi's own default
+  model: ollama/qwen3.8:27b       # "provider/model", used when a session names none; with neither, the launch is refused
 
 pi_prompt:
   enabled: true

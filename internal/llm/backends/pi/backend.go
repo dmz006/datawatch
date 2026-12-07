@@ -327,7 +327,7 @@ func versionOf(binary string) string {
 // follow-up input, same shape as claude-code/goose interactive sessions.
 type Backend struct {
 	binary string
-	model  string // e.g. "ollama/qwen3.8:27b"; empty uses pi's own default
+	model  string // e.g. "ollama/qwen3.8:27b"; empty means the launch is refused (ErrNoModel)
 	// thinkingLevel is the value for pi's own --thinking flag
 	// ("" = don't pass the flag, pi picks its model default). Allowed:
 	// off, minimal, low, medium, high — validated by
