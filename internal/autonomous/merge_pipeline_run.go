@@ -243,6 +243,12 @@ func (m *Manager) MergeLocks() (*MergeLocks, error) {
 	return m.mergeLockStore, nil
 }
 
+// MergeQueue opens project's landing queue beside the merge locks. An error is
+// a refusal, never an empty queue.
+func (m *Manager) MergeQueue(project string) (*MergeQueue, error) {
+	return NewMergeQueue(m.store.dir, project, m.controlAudit)
+}
+
 // RecordMergeRun makes the Manager a MergeRunRecorder, so a pipeline run's
 // steps land in the merge status the operator already sees.
 func (m *Manager) RecordMergeRun(run MergePipelineRun) { m.mergeRuns().RecordMergeRun(run) }
