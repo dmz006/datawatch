@@ -28,12 +28,8 @@ type PoolConfig struct {
 
 // DefaultPoolConfig returns sensible defaults.
 func DefaultPoolConfig() PoolConfig {
-	return PoolConfig{
-		RequestTimeout:          10 * time.Second,
-		CircuitBreakerThreshold: 3,
-		CircuitBreakerReset:     30 * time.Second,
-		HealthInterval:          30 * time.Second,
-	}
+	pool, _ := PoolConfigFrom(&config.Config{})
+	return pool
 }
 
 // ServerHealth tracks a single remote server's health state.

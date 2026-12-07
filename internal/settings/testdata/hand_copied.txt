@@ -337,11 +337,6 @@ cfg.Plugins.Services.EffectiveHealthInterval
 cfg.Plugins.TimeoutMs
 cfg.Profiles
 cfg.Projects
-cfg.Proxy.CircuitBreakerReset
-cfg.Proxy.CircuitBreakerThreshold
-cfg.Proxy.HealthInterval
-cfg.Proxy.OfflineQueueSize
-cfg.Proxy.RequestTimeout
 cfg.Push.APNs
 cfg.Push.APNs.BundleID
 cfg.Push.APNs.Enabled

@@ -7378,14 +7378,6 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 				"unreachable_alert_after_seconds": s.cfg.Secrets.Vault.EffectiveUnreachableAlertAfterSeconds(),
 			},
 		},
-		"proxy": map[string]interface{}{
-			"enabled":                   s.cfg.Proxy.Enabled,
-			"health_interval":           s.cfg.Proxy.HealthInterval,
-			"request_timeout":           s.cfg.Proxy.RequestTimeout,
-			"offline_queue_size":        s.cfg.Proxy.OfflineQueueSize,
-			"circuit_breaker_threshold": s.cfg.Proxy.CircuitBreakerThreshold,
-			"circuit_breaker_reset":     s.cfg.Proxy.CircuitBreakerReset,
-		},
 		// F10 sprint 3: agent layer configuration.
 		"agents": map[string]interface{}{
 			"image_prefix":                      s.cfg.Agents.ImagePrefix,
@@ -7439,6 +7431,9 @@ func (s *Server) saveConfig() error {
 	}
 	return config.Save(s.cfg, s.cfgPath)
 }
+
+// Declared as the package loads, so the config write and read own the keys from the first request.
+func init() { proxy.DeclareSettings() }
 
 func addTableSettings(out map[string]interface{}, cfg *config.Config) {
 	for _, st := range settings.All() {
@@ -9978,30 +9973,6 @@ func applyConfigPatchReport(cfg *config.Config, patch map[string]interface{}) (s
 			}
 		case "memory.entity_detection":
 			cfg.Memory.EntityDetection = toBool(v)
-
-		// Proxy resilience config
-		case "proxy.enabled":
-			cfg.Proxy.Enabled = toBool(v)
-		case "proxy.health_interval":
-			if n, ok := toInt(v); ok && n > 0 {
-				cfg.Proxy.HealthInterval = n
-			}
-		case "proxy.request_timeout":
-			if n, ok := toInt(v); ok && n > 0 {
-				cfg.Proxy.RequestTimeout = n
-			}
-		case "proxy.offline_queue_size":
-			if n, ok := toInt(v); ok && n > 0 {
-				cfg.Proxy.OfflineQueueSize = n
-			}
-		case "proxy.circuit_breaker_threshold":
-			if n, ok := toInt(v); ok && n > 0 {
-				cfg.Proxy.CircuitBreakerThreshold = n
-			}
-		case "proxy.circuit_breaker_reset":
-			if n, ok := toInt(v); ok && n > 0 {
-				cfg.Proxy.CircuitBreakerReset = n
-			}
 
 		// F10 sprint 3: agent layer config
 		case "agents.image_prefix":

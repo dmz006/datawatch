@@ -3139,28 +3139,12 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			fmt.Printf("[proxy] %d remote server(s) configured\n", len(cfg.Servers))
 
 			// Connection pool with circuit breaker
-			poolCfg := proxyPkg.DefaultPoolConfig()
-			if cfg.Proxy.RequestTimeout > 0 {
-				poolCfg.RequestTimeout = time.Duration(cfg.Proxy.RequestTimeout) * time.Second
-			}
-			if cfg.Proxy.CircuitBreakerThreshold > 0 {
-				poolCfg.CircuitBreakerThreshold = cfg.Proxy.CircuitBreakerThreshold
-			}
-			if cfg.Proxy.CircuitBreakerReset > 0 {
-				poolCfg.CircuitBreakerReset = time.Duration(cfg.Proxy.CircuitBreakerReset) * time.Second
-			}
-			if cfg.Proxy.HealthInterval > 0 {
-				poolCfg.HealthInterval = time.Duration(cfg.Proxy.HealthInterval) * time.Second
-			}
+			poolCfg, queueSize := proxyPkg.PoolConfigFrom(cfg)
 			proxyPool = proxyPkg.NewPool(cfg.Servers, poolCfg)
 			proxyPool.Start()
 			defer proxyPool.Stop()
 
 			// Offline command queue — replays when servers recover
-			queueSize := cfg.Proxy.OfflineQueueSize
-			if queueSize <= 0 {
-				queueSize = 100
-			}
 			offlineQueue = proxyPkg.NewOfflineQueue(proxyPool, queueSize,
 				remoteDispatcher.ForwardCommand,
 				func(serverName string, count int) {
