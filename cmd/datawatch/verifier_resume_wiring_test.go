@@ -26,10 +26,16 @@ func TestTheDaemonWiringGivesTheManagerAVerifierReattachWaiterAndResultReader(t 
 					if s, ok := c.Fun.(*ast.SelectorExpr); ok {
 						called[s.Sel.Name] = true
 					}
+					if id, ok := c.Fun.(*ast.Ident); ok {
+						called[id.Name] = true
+					}
 				}
 				return true
 			})
 		}
+	}
+	if !called["wireVerifierResume"] {
+		t.Error("no daemon code calls wireVerifierResume: a verifier that survived a restart is never re-attached")
 	}
 	for _, setter := range []string{"SetVerifierReattachFn", "SetVerifierResultReader"} {
 		if !called[setter] {
