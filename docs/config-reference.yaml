@@ -945,7 +945,8 @@ pi_prompt:
   enabled: false
   # Path to pi binary; defaults to pi.binary when empty
   binary: ""
-  # Model as "provider/model"; empty uses pi.model or pi's own default
+  # Model as "provider/model". pi.model is not used here. When empty, a session must
+  # name its own model or the launch is refused.
   model: ""
   # Terminal width
   console_cols: 0
