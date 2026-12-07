@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// MergeQueuePlanPlace is where a plan holds an Automaton or an Automation.
 // Rank is the plan's place in priority order and Position the holder's place in its list, both from 1.
 type MergeQueuePlanPlace struct {
 	Plan     string
@@ -18,7 +17,6 @@ type MergeQueuePlanPlace struct {
 // It is passed in because this package does not read the plan records.
 type MergeQueuePlanLookup func(kind, id string) (MergeQueuePlanPlace, bool)
 
-// MergeQueueItem is one entry with its plan place and the Automata that must land before it.
 type MergeQueueItem struct {
 	Entry    MergeQueueEntry
 	Place    MergeQueuePlanPlace
@@ -59,7 +57,6 @@ func (m *Manager) automationTree() automationTree {
 	return t
 }
 
-// OrderMergeQueue orders entries by plan, holder, member order and time entered. It only reads.
 func (m *Manager) OrderMergeQueue(entries []MergeQueueEntry, lookup MergeQueuePlanLookup) MergeQueueOrder {
 	var out MergeQueueOrder
 	tree := m.automationTree()
@@ -137,14 +134,13 @@ func (m *Manager) unlandedBefore(a *Automation, at int, tree automationTree) []s
 	started := !memberNotStarted(a.Members[at].Status)
 	next := []AutomationMember{a.Members[at]}
 	seen := map[string]bool{a.Members[at].ID: true}
+	succ := automationSuccessors(a)
 	var out []string
 	for len(next) > 0 {
 		target := next[0]
 		next = next[1:]
 		for _, prev := range a.Members {
-			leads := prev.OnComplete == target.ID || prev.OnBlocked == target.ID || prev.OnFailed == target.ID ||
-				slices.Contains(prev.ForkMembers, target.ID) || slices.Contains(target.JoinMembers, prev.ID)
-			if !leads || seen[prev.ID] {
+			if !slices.Contains(succ[prev.ID], target.ID) || seen[prev.ID] {
 				continue
 			}
 			seen[prev.ID] = true
@@ -155,12 +151,16 @@ func (m *Manager) unlandedBefore(a *Automation, at int, tree automationTree) []s
 	return out
 }
 
-// A member that did not succeed, or was never reached by a path already taken, has nothing
-// to wait for; what came before it still counts.
+// A blocked member can still be resumed, so it is waited for until the Automation goes past it.
+// Failed, cancelled, skipped and untaken members have nothing to land.
 func (m *Manager) unlandedIn(mem AutomationMember, passed bool, tree automationTree) []string {
 	switch mem.Status {
-	case MemberFailed, MemberBlocked, MemberCancelled, MemberSkipped:
+	case MemberFailed, MemberCancelled, MemberSkipped:
 		return nil
+	case MemberBlocked:
+		if passed {
+			return nil
+		}
 	}
 	if passed && memberNotStarted(mem.Status) {
 		return nil
@@ -174,7 +174,7 @@ func (m *Manager) unlandedIn(mem AutomationMember, passed bool, tree automationT
 		var out []string
 		if child := tree.byID[mem.AutomationID]; child != nil {
 			for _, c := range child.Members {
-				out = append(out, m.unlandedIn(c, !memberNotStarted(mem.Status), tree)...)
+				out = append(out, m.unlandedIn(c, !memberNotStarted(mem.Status) && mem.Status != MemberBlocked, tree)...)
 			}
 		}
 		return out
@@ -191,7 +191,7 @@ func (m *Manager) queueWorkLanded(id string) bool {
 	var landed bool
 	m.readLocked(func() {
 		landed = landingLanded(p) || hasShippedRecord(p) ||
-			(strings.TrimSpace(p.Git.Branch) == "" && p.Status == PRDCompleted)
+			(strings.TrimSpace(p.Git.Branch) == "" && (p.Status == PRDCompleted || prdReadsDone(p, false)))
 	})
 	return landed
 }

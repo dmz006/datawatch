@@ -174,3 +174,46 @@ func TestNoPlanPositionIsNotOrdered(t *testing.T) {
 		t.Errorf("with no plan records: %+v, want both not ordered", none)
 	}
 }
+
+// Source: docs/howto/automation-chains.md: a blocked member keeps holding what is later until you resume or skip it.
+func TestBlockedPredecessorStillHoldsTheEntry(t *testing.T) {
+	m := openQueueManager(t, t.TempDir(), nil)
+	prds := makeAutomationMemberPRDs(t, m, 2)
+	a := chain(t, m, prds[0], prds[1])
+	if _, err := m.automations.Update(a.ID, a.Version, func(x *Automation) error {
+		x.Members[0].Status = MemberBlocked
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	awaitLanding(t, m, prds[1])
+	lookup := planStandIn(map[string]MergeQueuePlanPlace{"automation:" + a.ID: {Plan: "p", Rank: 1, Position: 1}})
+
+	got := m.OrderMergeQueue([]MergeQueueEntry{queueEntry(prds[1].ID, "t")}, lookup)
+
+	if len(got.Waiting) != 1 || !slices.Equal(got.Waiting[0].WaitsFor, []string{prds[0].ID}) {
+		t.Fatalf("ready %v, waiting %v; want the second waiting for the blocked first", queuedAutomata(got.Ready), queuedAutomata(got.Waiting))
+	}
+}
+
+// Source: landing queue design section 1: only a predecessor with work still to land holds an entry.
+func TestArchivedPredecessorWithNothingToLandDoesNotHold(t *testing.T) {
+	m := openQueueManager(t, t.TempDir(), nil)
+	prds := makeAutomationMemberPRDs(t, m, 2)
+	a := chain(t, m, prds[0], prds[1])
+	prds[0].Status = PRDCompleted
+	if err := m.store.SavePRD(prds[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.ArchiveWithOutcome(prds[0].ID, "operator", OutcomeInput{Outcome: OutcomeDelivered, Note: "nothing to merge"}); err != nil {
+		t.Fatal(err)
+	}
+	awaitLanding(t, m, prds[1])
+	lookup := planStandIn(map[string]MergeQueuePlanPlace{"automation:" + a.ID: {Plan: "p", Rank: 1, Position: 1}})
+
+	got := m.OrderMergeQueue([]MergeQueueEntry{queueEntry(prds[1].ID, "t")}, lookup)
+
+	if want := []string{prds[1].ID}; !slices.Equal(queuedAutomata(got.Ready), want) {
+		t.Fatalf("ready = %v, waiting %v; want %v ready", queuedAutomata(got.Ready), queuedAutomata(got.Waiting), want)
+	}
+}

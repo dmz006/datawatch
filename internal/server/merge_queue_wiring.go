@@ -9,6 +9,8 @@ import (
 
 // Plan ranks are read once, so one ordering sees one priority order.
 // An archived plan is not in that list and gives no place.
+//
+//nolint:unused // the queue runner that calls it lands in the next change
 func mergeQueuePlanLookup(st *planrecords.Store) autonomous.MergeQueuePlanLookup {
 	if st == nil {
 		return nil
