@@ -35,6 +35,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/gitguard"
+	"github.com/dmz006/datawatch/internal/ownership"
 )
 
 // errBadPathElement is returned for a name or PRD id that is not a single
@@ -90,10 +92,47 @@ func ScratchDir(dataDir, prdID string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("scratch dir: %w", err)
 	}
+	row := registerScratchDir(dir, prdID)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
+		if row != "" {
+			_, _ = ownership.Default().NeverMade(row)
+		}
 		return "", fmt.Errorf("mkdir scratch dir: %w", err)
 	}
 	return dir, nil
+}
+
+// Callers pass these names where an Automaton id goes: the folders are datawatch's own, not an Automaton's.
+var productScratchNames = map[string]bool{"supervisor-loop": true, "acceptance-review": true}
+
+// scratchRowMu stops two callers of one folder from writing two rows.
+var scratchRowMu sync.Mutex
+
+// registerScratchDir records the folder before it is made and returns the id of a row it wrote.
+// A ledger that cannot be written never stops the caller.
+func registerScratchDir(dir, prdID string) string {
+	l := ownership.Default()
+	scratchRowMu.Lock()
+	defer scratchRowMu.Unlock()
+	if len(l.Named(ownership.KindFolder, "", dir)) > 0 {
+		return ""
+	}
+	owner := ownership.Ref{Level: ownership.LevelAutomaton, ID: prdID}
+	ends := ownership.EndsWhen{Rule: ownership.EndsWithOwner}
+	if productScratchNames[prdID] {
+		owner.Level, ends.Rule = ownership.LevelProduct, ownership.EndsOnRelease
+	}
+	row, err := l.Register(ownership.Row{
+		Kind:      ownership.KindFolder,
+		Name:      dir,
+		Owner:     owner,
+		EndsWhen:  ends,
+		CreatedBy: ownership.Creator{Place: "internal/autonomous ScratchDir"},
+	})
+	if err != nil {
+		log.Printf("[autonomous] record scratch folder %s: %v", dir, err)
+	}
+	return row.ID
 }
 
 // RelocateProjectFile reads <projectDir>/<srcName> if present, copies its

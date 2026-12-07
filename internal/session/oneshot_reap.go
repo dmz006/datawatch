@@ -3,10 +3,14 @@ package session
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/ownership"
 )
 
 // oneShotCompletionMarker is the line a one-shot's command prints once its
@@ -21,6 +25,9 @@ const piFailureMarker = "DATAWATCH_PI_FAILED:"
 
 // defaultSessionRetentionDays is used when session_retention_days is unset.
 const defaultSessionRetentionDays = 30
+
+// NewTracker has no Manager, so the configured window is left here for its folder rows.
+var rowRetentionDays atomic.Int64
 
 // oneShotPruneInterval is how often finished session folders are checked for
 // retention. Folder scans are heavier than pane checks, so this runs hourly.
@@ -209,6 +216,7 @@ func (m *Manager) ReapFinishedOneShots() []string {
 // delivery claims the last daemon never verified are taken over. A second
 // process that only resumes monitors must never type a task.
 func (m *Manager) StartOneShotReaper(ctx context.Context) {
+	rowRetentionDays.Store(int64(m.sessionRetentionDays()))
 	m.recoverUnverifiedDeliveries(ctx)
 	go m.watchFinishSignals(ctx)
 	go func() {
@@ -283,7 +291,9 @@ func (m *Manager) PruneSessionFolders(now time.Time) []string {
 	if m.dataDir == "" {
 		return nil
 	}
-	cutoff := now.Add(-time.Duration(m.sessionRetentionDays()) * 24 * time.Hour)
+	days := m.sessionRetentionDays()
+	rowRetentionDays.Store(int64(days))
+	cutoff := now.Add(-time.Duration(days) * 24 * time.Hour)
 	var removed []string
 	// Copies taken under the store lock: other goroutines change a session's
 	// state and update time while this pass runs.
@@ -304,6 +314,11 @@ func (m *Manager) PruneSessionFolders(now time.Time) []string {
 		if _, err := os.Stat(dir); err != nil {
 			continue
 		}
+		rows := ownership.Default().Named(ownership.KindFolder, "", dir)
+		var size int64
+		if len(rows) > 0 {
+			size = folderBytes(dir)
+		}
 		// Deleting the earlier folders took time: this session may have been
 		// restarted since the list was made, so ask the store again.
 		if !m.store.Matches(sess.FullID, expired) {
@@ -311,7 +326,34 @@ func (m *Manager) PruneSessionFolders(now time.Time) []string {
 		}
 		if err := removeAll(dir); err == nil {
 			removed = append(removed, sess.FullID)
+			markFolderRemoved(rows, size)
 		}
 	}
 	return removed
+}
+
+func folderBytes(dir string) int64 {
+	var total int64
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			if info, ierr := d.Info(); ierr == nil {
+				total += info.Size()
+			}
+		}
+		return nil
+	})
+	return total
+}
+
+func markFolderRemoved(rows []ownership.Row, size int64) {
+	l := ownership.Default()
+	for _, r := range rows {
+		_, err := l.End(r.ID)
+		if err == nil {
+			_, err = l.Remove(r.ID, ownership.Evidence{Bytes: size})
+		}
+		if err != nil {
+			fmt.Printf("[warn] record removal of %s: %v\n", r.Name, err)
+		}
+	}
 }
