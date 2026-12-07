@@ -96,8 +96,11 @@ type ErrTitleConflict struct {
 }
 
 func (e *ErrTitleConflict) Error() string {
-	return fmt.Sprintf("planrecords: title %q is already used in project %s by %q (%s)",
-		e.Title, e.Existing.Project, e.Existing.Title, e.Existing.ID)
+	where := ""
+	if e.Existing.Project != "" {
+		where = " in project " + e.Existing.Project
+	}
+	return fmt.Sprintf("planrecords: title %q is already used%s by %q (%s)", e.Title, where, e.Existing.Title, e.Existing.ID)
 }
 
 // ErrLegacyNumberConflict is returned when a registry row number is already
@@ -129,9 +132,10 @@ type Store struct {
 	skipped []string
 	// profiles is keyed by project and kept out of the maps above on purpose.
 	profiles map[string]*Record
+	products map[string]*Record
 }
 
-var allKinds = []Kind{KindPlan, KindRegistryRow, KindFinding}
+var allKinds = []Kind{KindPlan, KindRegistryRow, KindFinding, KindProduct}
 
 // Open opens (creating if needed) the store under dir/plan-records and
 // rebuilds the index from the files. A file that cannot be read, decrypted or
@@ -146,6 +150,7 @@ func Open(dir string, sealer Sealer, opts ...Options) (*Store, error) {
 		li:      newLinkIndex(),
 
 		profiles: map[string]*Record{},
+		products: map[string]*Record{},
 	}
 	if len(opts) > 0 {
 		s.opts = opts[0]
@@ -159,8 +164,11 @@ func Open(dir string, sealer Sealer, opts ...Options) (*Store, error) {
 		}
 	}
 	for _, k := range allKinds {
-		s.loadKind(k)
+		if k != KindProduct {
+			s.loadKind(k)
+		}
 	}
+	s.loadProducts()
 	s.loadProfiles()
 	return s, nil
 }
@@ -642,6 +650,9 @@ func (s *Store) Create(in Record) (Record, error) {
 	rec := in.clone()
 	if rec.Kind == KindProjectProfile {
 		return Record{}, invalid("a project profile is not created as a general record")
+	}
+	if rec.Kind == KindProduct {
+		return Record{}, invalid("a product is not created as a general record")
 	}
 	rec.Title = strings.TrimSpace(rec.Title)
 	rec.Aliases = dedupeAliases(rec.Aliases, rec.Title)

@@ -25,6 +25,9 @@ const (
 // the general reads leave it out, so only internal/projprofile changes one.
 const KindProjectProfile Kind = "project_profile"
 
+// A product has no single project or state, so the store keeps it out of the general maps.
+const KindProduct Kind = "product"
+
 const (
 	StateProposed State = "proposed"
 	StateApproved State = "approved"
@@ -211,6 +214,10 @@ type Record struct {
 	AttachKind string `json:"attach_kind,omitempty"`
 	AttachRef  string `json:"attach_ref,omitempty"`
 
+	Projects    []string   `json:"projects,omitempty"`
+	RoadmapPlan string     `json:"roadmap_plan,omitempty"`
+	Relations   []Relation `json:"relations,omitempty"`
+
 	// Actor names who made the change for the audit event. It is never stored.
 	Actor string `json:"-"`
 }
@@ -280,7 +287,9 @@ var (
 )
 
 // ValidKind reports whether k is one of the record kinds.
-func ValidKind(k Kind) bool { return k == KindPlan || k == KindRegistryRow || k == KindFinding }
+func ValidKind(k Kind) bool {
+	return k == KindPlan || k == KindRegistryRow || k == KindFinding || k == KindProduct
+}
 
 // States returns the valid states for a kind, in display order.
 func States(k Kind) []State {
@@ -363,6 +372,12 @@ func validateLinks(ls []Link) error {
 
 // validate checks a whole record (after defaults were applied).
 func (r *Record) validate() error {
+	if r.Kind == KindProduct {
+		return r.validateProduct()
+	}
+	if len(r.Projects) > 0 || r.RoadmapPlan != "" || len(r.Relations) > 0 {
+		return invalid("projects, roadmap_plan and relations apply to products only")
+	}
 	if !ValidKind(r.Kind) && r.Kind != KindProjectProfile {
 		return invalid("kind must be plan, registry_row or finding, got %q", r.Kind)
 	}
@@ -487,8 +502,8 @@ func (r *Record) validateArchive() error {
 	if !r.Archived && (r.ArchivedAt != "" || r.ArchiveReason != "") {
 		return invalid("archived_at and archive_reason apply to an archived plan only")
 	}
-	if r.Archived && r.Kind != KindPlan {
-		return invalid("only a plan can be archived")
+	if r.Archived && r.Kind != KindPlan && r.Kind != KindProduct {
+		return invalid("only a plan or a product can be archived")
 	}
 	if runesOver(r.ArchiveReason, MaxArchiveReasonRunes) {
 		return invalid("archive reason longer than %d characters", MaxArchiveReasonRunes)
@@ -642,6 +657,12 @@ func (r Record) clone() Record {
 	if r.Hold != nil {
 		h := *r.Hold
 		r.Hold = &h
+	}
+	if r.Projects != nil {
+		r.Projects = append([]string(nil), r.Projects...)
+	}
+	if r.Relations != nil {
+		r.Relations = append([]Relation(nil), r.Relations...)
 	}
 	return r
 }
