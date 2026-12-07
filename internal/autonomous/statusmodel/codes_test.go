@@ -754,9 +754,12 @@ func TestOwnerWordingRules(t *testing.T) {
 		}
 	}
 	for _, level := range []sm.Level{sm.LevelAutomaton, sm.LevelStory, sm.LevelTask} {
-		want(level, sm.NoEngineValue, fact(sm.FactBuiltAwaitingProof), sm.KindWaiting, "Built, awaiting proof")
+		if level != sm.LevelAutomaton {
+			want(level, sm.NoEngineValue, fact(sm.FactBuiltAwaitingProof), sm.KindWaiting, "Built, awaiting proof")
+		}
 		want(level, sm.NoEngineValue, fact(sm.FactUsedRedoneResult), sm.KindWaiting, "{last}, awaiting recheck")
 	}
+	want(sm.LevelAutomaton, string(autonomous.PRDBuiltAwaitingProof), sm.Cause{}, sm.KindWaiting, "Built, awaiting proof")
 	for _, level := range []sm.Level{sm.LevelStory, sm.LevelTask} {
 		want(level, "completed", fact(sm.FactCheckPassed), sm.KindWaiting, "Verified, awaiting {next}")
 		// A completed value alone says no check ran.
