@@ -26,6 +26,11 @@ const (
 	HostAuditIssue   = "issue"
 	HostAuditRelease = "release"
 	HostAuditTag     = "tag"
+
+	HostAuditReviewRead   = "review_read"
+	HostAuditMergeRead    = "merge_read"
+	HostAuditMRClose      = "mr_close"
+	HostAuditBranchDelete = "branch_delete"
 )
 
 // HostAuditEvent describes one completed host operation. Host is the

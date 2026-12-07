@@ -22,6 +22,11 @@ const (
 	HostOpMerge       = "merge"
 	HostOpTag         = "tag"
 	HostOpCIRead      = "ci_read"
+
+	HostOpReviewRead       = "review_read"
+	HostOpMergeRead        = "merge_read"
+	HostOpPullRequestClose = "pull_request_close"
+	HostOpBranchDelete     = "branch_delete"
 )
 
 // HostOpWindow is how far back the per-kind counts look.
@@ -92,6 +97,7 @@ func HostOpStatsSnapshot() HostOpStats {
 		Window: HostOpWindow,
 		Operations: map[string]int{
 			HostOpPush: 0, HostOpPullRequest: 0, HostOpMerge: 0, HostOpTag: 0, HostOpCIRead: 0,
+			HostOpReviewRead: 0, HostOpMergeRead: 0, HostOpPullRequestClose: 0, HostOpBranchDelete: 0,
 		},
 	}
 	for _, e := range hostOpEvents {
