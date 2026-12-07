@@ -929,7 +929,8 @@ pi:
   enabled: false
   # Path to pi binary
   binary: pi
-  # Model as "provider/model" (e.g. ollama/qwen3.8:27b); empty uses pi's own default
+  # Model as "provider/model" (e.g. ollama/qwen3.8:27b), used when a session names
+  # none. With neither, the launch is refused: pi's own default is never used.
   model: ""
   # Level passed to pi's own --thinking flag on every pi launch (pi-prompt
   # one-shots and pi sessions). empty = don't pass the flag (pi's model

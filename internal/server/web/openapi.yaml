@@ -17526,6 +17526,14 @@ components:
           type: string
           description: LLM backend used for this session
           example: "claude-code"
+        model:
+          type: string
+          description: >-
+            Model the session was launched on, when datawatch records one. A pi or
+            pi-prompt record with no model of its own and none configured reads
+            `unknown`; a pi launch with no model is refused. Omitted when nothing
+            is recorded.
+          example: "ollama/qwen3.8:27b"
         tmux_session:
           type: string
           description: tmux session name
