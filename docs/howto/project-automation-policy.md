@@ -111,6 +111,34 @@ Each field is optional. If a field is absent, the daemon falls back to its own v
   project, the change is a confirmation question to the operator or a silent write. Off (the default)
   keeps it a silent write the operator can audit afterwards; on asks first.
 
+### Pull-request landing values
+
+These four are for landing an Automaton by pull request. **Nothing acts on them yet**, and none of
+their start values is approved. Each has a daemon value, `autonomous.pull_request.<name>`, and a
+project key that replaces it for that project, higher or lower.
+
+| Project key | Daemon key | Values | Start |
+|---|---|---|---|
+| `pull_request_open_ceiling` | `autonomous.pull_request.open_ceiling` | `record_only`, `ask_first`, `act_and_tell`, `act` | `ask_first` |
+| `pull_request_max_open` | `autonomous.pull_request.max_open` | whole number, 1 or more | 1 |
+| `pull_request_check_poll_seconds` | `autonomous.pull_request.check_poll_seconds` | seconds, 1 or more | 30 |
+| `pull_request_review_poll_seconds` | `autonomous.pull_request.review_poll_seconds` | seconds, 1 or more | 1800 (30 minutes) |
+
+Set the daemon value with `PUT /api/config`, for example
+`{"autonomous.pull_request.max_open": 2}`, and read it back with `GET /api/config`. Set a project
+value in its policy block, in the YAML file, with `POST /api/projects` or with `project_upsert`:
+
+```yaml
+projects:
+  core-api:
+    dir: ~/projects/core-api
+    policy:
+      pull_request_open_ceiling: act_and_tell
+      pull_request_max_open: 3
+```
+
+The **Project policy** panel and the effective-policy read do not list these four yet.
+
 ## How it is stored
 
 One object per project, in `~/.datawatch/config.yaml`, under `projects.<name>.policy`:

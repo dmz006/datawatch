@@ -8,6 +8,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - A `proxy.*` number that is 0, negative, a fraction or text is now refused and named (`PUT /api/config` answers 400 and stores the other keys); before, it was reported as applied although 0, negatives and text were ignored and a fraction was cut short. The chat `configure` command sends text, so it now says a proxy number was not set. `proxy.enabled` refuses a word that is not true or false, and reading the config shows the default for an unset proxy number instead of 0.
 
+### Added
+- Four pull-request landing settings can be set for the daemon (`autonomous.pull_request.*`, through `PUT /api/config`) and per project (`pull_request_*` in the project policy block): the highest level for opening a pull request, how many may be open, and how often the repository host is asked during checks and during review. Nothing acts on them yet, and their start values are not approved.
+
 ## v9.188.17 — verifier restart handling, member pause wait
 
 
