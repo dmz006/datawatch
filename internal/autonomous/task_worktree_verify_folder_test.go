@@ -13,7 +13,7 @@ func TestATaskWorktreeHasTheVerifyFolderAndLibSh(t *testing.T) {
 	repo, wtDir, prd := prdWorktreeFixture(t)
 	verifyDir := filepath.Join(repo, ".datawatch", "verify")
 	writeRestoreTestScript(t, verifyDir, "lib.sh", "have_lib() { return 0; }\n")
-	writeRestoreTestScript(t, verifyDir, "task1.sh", ". \"$(dirname \"$0\")/lib.sh\"\nhave_lib\n")
+	writeRestoreTestScript(t, savedVerifyScriptsDir(wtDir, prd.ID), "task1.sh", ". \"$(dirname \"$0\")/lib.sh\"\nhave_lib\n")
 
 	task := &Task{ID: "t1", Title: "Do the thing", VerificationScript: ".datawatch/verify/task1.sh"}
 	path, _, err := EnsureTaskWorktree(prd, task, repo, wtDir)
