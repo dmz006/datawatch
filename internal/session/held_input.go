@@ -86,7 +86,7 @@ func (m *Manager) resolveSessionID(id string) (*Session, bool) {
 // kept twice.
 func (m *Manager) holdInput(fullID, input, source, reason string) error {
 	filterID, _ := filterSourceID(source)
-	sc, err := m.schedStore.addHeld(fullID, input, source, filterID, time.Now(), false)
+	sc, err := m.schedStore.addHeld(fullID, input, source, filterID, reason, time.Now(), false)
 	if err != nil {
 		return fmt.Errorf("%w: %s; it could not be held either: %v", ErrInputBoxNotFree, reason, err)
 	}
@@ -162,7 +162,7 @@ func (s *ScheduleStore) taskIsHeld(fullID string) bool {
 	return false
 }
 
-func (s *ScheduleStore) addHeld(fullID, input, source, filterID string, now time.Time, notTypedAgain bool) (ScheduledCommand, error) {
+func (s *ScheduleStore) addHeld(fullID, input, source, filterID, reason string, now time.Time, notTypedAgain bool) (ScheduledCommand, error) {
 	s.mu.Lock()
 	for _, sc := range s.entries {
 		if sc.State == SchedPending && sc.Kind == SchedKindHeldInput && sc.SessionID == fullID &&
@@ -188,7 +188,9 @@ func (s *ScheduleStore) addHeld(fullID, input, source, filterID string, now time
 		return ScheduledCommand{}, err
 	}
 	sc := &ScheduledCommand{ID: id, SessionID: fullID, Command: input, FilterID: filterID,
-		Kind: SchedKindHeldInput, HeldSource: source, NotTypedAgain: notTypedAgain, RunAt: now, State: SchedPending, CreatedAt: now}
+		Kind: SchedKindHeldInput, HeldSource: source, NotTypedAgain: notTypedAgain, RunAt: now, State: SchedPending, CreatedAt: now,
+		// In the first write, so no reader or restart finds a held message without its reason.
+		HeldSince: &now, RearmState: RearmStateWaitingInputBox, LastError: reason, LastFireResult: heldFireResult}
 	s.entries = append(s.entries, sc)
 	if err := s.save(); err != nil {
 		s.entries = s.entries[:len(s.entries)-1]
