@@ -161,7 +161,6 @@ func TestACutOffLoopRunDoesNotRepeatAFinishedStepAndPausesAnUnknownAction(t *tes
 		path := filepath.Join(t.TempDir(), "j.json")
 		g := bootRig(t, path, "")
 		held := make(chan struct{})
-		defer close(held)
 		typing := make(chan string)
 		r := NewRunner(func(b WakeBatch) {
 			if _, err := g.journal.Track(b.Run, WakeLineStep, g.engine.Clock.Now()); err != nil {
@@ -170,6 +169,8 @@ func TestACutOffLoopRunDoesNotRepeatAFinishedStepAndPausesAnUnknownAction(t *tes
 			typing <- b.Run
 			<-held
 		})
+		// The released run still saves its journal; wait before the folder is removed.
+		defer func() { close(held); r.Wait() }()
 		r.SetJournal(g.journal)
 		r.Submit(runnerBatch("first"))
 		run := <-typing
