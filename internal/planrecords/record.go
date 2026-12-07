@@ -21,6 +21,17 @@ const (
 	KindFinding     Kind = "finding"
 )
 
+// KindProjectProfile is kept apart from the three kinds above: ValidKind and
+// the general reads leave it out, so only internal/projprofile changes one.
+const KindProjectProfile Kind = "project_profile"
+
+// Project-profile states.
+const (
+	StateProposed State = "proposed"
+	StateApproved State = "approved"
+	StateChanged  State = "changed"
+)
+
 // What a finding can be attached to.
 const (
 	AttachPlan      = "plan"
@@ -279,6 +290,8 @@ func States(k Kind) []State {
 		return []State{StateOpen, StatePlanned, StateInProgress, StateBlocked, StateShipped, StateDone, StateDeferred, StateCancelled}
 	case KindFinding:
 		return []State{StateOpen, StateTriaged, StateFixed, StateWontfix, StateDuplicate}
+	case KindProjectProfile:
+		return []State{StateProposed, StateApproved, StateChanged}
 	}
 	return nil
 }
@@ -351,7 +364,7 @@ func validateLinks(ls []Link) error {
 
 // validate checks a whole record (after defaults were applied).
 func (r *Record) validate() error {
-	if !ValidKind(r.Kind) {
+	if !ValidKind(r.Kind) && r.Kind != KindProjectProfile {
 		return invalid("kind must be plan, registry_row or finding, got %q", r.Kind)
 	}
 	if r.Project == "" || runesOver(r.Project, MaxProjectRunes) || !projectRe.MatchString(r.Project) {

@@ -127,6 +127,8 @@ type Store struct {
 	byTitle map[string]string // project|normTitle -> uid
 	li      linkIndex         // summary index and plan <-> Automaton/Automation lookups
 	skipped []string
+	// profiles is keyed by project and kept out of the maps above on purpose.
+	profiles map[string]*Record
 }
 
 var allKinds = []Kind{KindPlan, KindRegistryRow, KindFinding}
@@ -142,6 +144,8 @@ func Open(dir string, sealer Sealer, opts ...Options) (*Store, error) {
 		byID:    map[string]string{},
 		byTitle: map[string]string{},
 		li:      newLinkIndex(),
+
+		profiles: map[string]*Record{},
 	}
 	if len(opts) > 0 {
 		s.opts = opts[0]
@@ -157,6 +161,7 @@ func Open(dir string, sealer Sealer, opts ...Options) (*Store, error) {
 	for _, k := range allKinds {
 		s.loadKind(k)
 	}
+	s.loadProfiles()
 	return s, nil
 }
 
@@ -234,6 +239,79 @@ func (s *Store) loadKind(k Kind) {
 			s.logf("planrecords: %s shares a title with another record in project %s", p, rec.Project)
 		}
 	}
+}
+
+func (s *Store) loadProfiles() {
+	dir := filepath.Join(s.root, string(KindProjectProfile))
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		s.skip(dir, err)
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		p := filepath.Join(dir, e.Name())
+		rec, err := s.readFile(p)
+		switch {
+		case err != nil:
+			s.skip(p, err)
+		case rec.Kind != KindProjectProfile || rec.UID+".json" != e.Name():
+			s.skip(p, fmt.Errorf("kind or uid does not match the file location"))
+		case s.profiles[rec.Project] != nil:
+			s.skip(p, fmt.Errorf("second profile of project %s", rec.Project))
+		default:
+			s.profiles[rec.Project] = &rec
+		}
+	}
+}
+
+// Profile returns the profile record of a project, if it has one.
+func (s *Store) Profile(project string) (Record, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	r, ok := s.profiles[project]
+	if !ok {
+		return Record{}, false
+	}
+	return r.clone(), true
+}
+
+// SaveProfile writes the one profile record of a project. internal/projprofile
+// owns what the body holds and when the state may change.
+func (s *Store) SaveProfile(project string, state State, body, actor string) (Record, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ts := s.now().Format(time.RFC3339)
+	rec := Record{Kind: KindProjectProfile, Project: project, Title: "project profile of " + project, CreatedAt: ts}
+	cur, existed := s.profiles[project]
+	if existed {
+		rec = cur.clone()
+	} else {
+		rec.UID = uuid.NewString()
+		rec.ID = rec.UID
+	}
+	rec.State, rec.Body, rec.UpdatedAt = state, body, ts
+	if err := rec.validate(); err != nil {
+		return Record{}, err
+	}
+	if err := os.MkdirAll(filepath.Join(s.root, string(KindProjectProfile)), 0o700); err != nil {
+		return Record{}, fmt.Errorf("planrecords: create store dir: %w", err)
+	}
+	if err := s.writeFile(rec); err != nil {
+		return Record{}, fmt.Errorf("planrecords: write profile of %s: %w", project, err)
+	}
+	s.profiles[project] = &rec
+	action := AuditCreated
+	if existed {
+		action = AuditUpdated
+	}
+	s.audit(action, rec, map[string]any{"state": string(state)}, actor)
+	return rec.clone(), nil
 }
 
 // envelope is the on-disk form of a sealed record: the metadata that stays
@@ -563,6 +641,9 @@ func (s *Store) legacyHolder(project string, n int) *Record {
 // given. State defaults to open.
 func (s *Store) Create(in Record) (Record, error) {
 	rec := in.clone()
+	if rec.Kind == KindProjectProfile {
+		return Record{}, invalid("a project profile is not created as a general record")
+	}
 	rec.Title = strings.TrimSpace(rec.Title)
 	rec.Aliases = dedupeAliases(rec.Aliases, rec.Title)
 	if rec.State == "" {
