@@ -168,7 +168,7 @@ func (m *Manager) MergeStatus() MergeStatus {
 				wouldAlert = out.AlertMinutes > 0 && !c.now().Before(since.Add(time.Duration(out.AlertMinutes)*time.Minute))
 			}
 			e.WouldAlert = &wouldAlert
-		} else if prd.Status != PRDCompleted {
+		} else if !keepsMergeRecord(prd.Status) {
 			// the other covered states keep their episode in memory
 			if ep, ok := c.mergeEpisodeFor(prd.ID); ok && pending {
 				since := ep.since

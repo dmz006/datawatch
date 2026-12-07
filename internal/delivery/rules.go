@@ -74,6 +74,7 @@ var automatonRules = map[string]statusRule{
 	"held":            {limit: LimitHeldMax, reason: "held", waitsOn: WaitsOnOperator},
 	"running":         {limit: LimitWaiting, reason: "recorded_wait", waitsOn: "worker"},
 	"active":          {limit: LimitWaiting, reason: "recorded_wait", waitsOn: "worker"},
+	statusBuilt:       {limit: LimitWaiting, reason: "not_on_main", waitsOn: WaitsOnOperator},
 	"completed":       {finished: true},
 	"rejected":        {finished: true},
 	"cancelled":       {finished: true},
@@ -81,6 +82,8 @@ var automatonRules = map[string]statusRule{
 
 	"built_awaiting_proof": {limit: LimitWaiting, reason: "not_on_main", waitsOn: WaitsOnOperator},
 }
+
+const statusBuilt = "built_awaiting_proof"
 
 // How a task status is checked.
 const (
@@ -114,6 +117,7 @@ func TaskStatusRuled(status string) bool {
 // parked are the batch statuses in which nothing is working on its bugs.
 var parked = map[string]bool{
 	"draft": true, "held": true, "archived": true, "cancelled": true, "rejected": true, "completed": true,
+	statusBuilt: true,
 }
 
 // AutomatonCandidates applies the status rules to Automata, their tasks, the
@@ -148,6 +152,9 @@ func AutomatonCandidates(facts []AutomatonFact, now time.Time, interval time.Dur
 				Limit: rule.limit, Reason: rule.reason, WaitsOn: rule.waitsOn}
 			if f.Status == "blocked" && !f.HasBlockedReason {
 				c.Problem, c.Invariant = "no_reason", InvDeadlines
+			}
+			if f.Status == statusBuilt && f.OnMain {
+				c.Reason = statusBuilt
 			}
 			out = append(out, withStart(c))
 		}
@@ -247,7 +254,7 @@ func bugCandidates(f AutomatonFact) []Candidate {
 	if !f.IsBug || f.BugDropped || !parked[f.Status] {
 		return nil
 	}
-	if (f.Status == "completed" || f.Status == "archived") && f.OnMain {
+	if (f.Status == "completed" || f.Status == "archived" || f.Status == statusBuilt) && f.OnMain {
 		return nil
 	}
 	ids := make([]string, 0, len(f.BugIDs))

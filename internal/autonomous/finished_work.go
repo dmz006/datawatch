@@ -475,7 +475,7 @@ func codeProgress(p *PRD) (code, codeDone, restOpen int) {
 // a record that is not finished work (still being worked, or no code done).
 func finishedWorkCause(p *PRD) (cause string, restOpen int, ok bool) {
 	switch NormalizePRDStatus(p.Status) {
-	case PRDCompleted, PRDRejected, PRDCancelled, PRDArchived:
+	case PRDCompleted, PRDBuiltAwaitingProof, PRDRejected, PRDCancelled, PRDArchived:
 		return FinishedWorkNotMerged, 0, true
 	case PRDNeedsReview, PRDRunning, PRDActive, PRDFailed, PRDBlocked:
 		code, done, rest := codeProgress(p)
@@ -1207,7 +1207,7 @@ func (m *Manager) auditRecord(ctx context.Context, git MergeGitRunner, repo stri
 				return base, true
 			}
 		case branchCheckDropped:
-			if p.MergeCommit == "" && completedTasks(p) > 0 && closedWorkStatus(p.Status) {
+			if p.MergeCommit == "" && completedTasks(p) > 0 && (closedWorkStatus(p.Status) || ClassOfPRDStatus(p.Status) == StatusClassBuilt) {
 				base.Cause = FinishedWorkBranchGone
 				base.Action = "find where the work went: nothing records that it landed; restore the branch or record a drop"
 				return base, true

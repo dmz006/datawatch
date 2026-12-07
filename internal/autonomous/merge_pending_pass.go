@@ -93,10 +93,15 @@ var mergePendingTerminalStates = map[PRDStatus]bool{
 	PRDFailed:      true,
 }
 
-// mergePendingCovers reports whether the pass looks at an Automaton in
-// status: completed always, the terminal states only when includeTerminal.
+// Only these store the merge_pending record, which the not-merged watch reads.
+func keepsMergeRecord(status PRDStatus) bool {
+	return status == PRDCompleted || ClassOfPRDStatus(status) == StatusClassBuilt
+}
+
+// mergePendingCovers reports whether the pass looks at an Automaton in status:
+// completed and built always, the terminal states only when includeTerminal.
 func mergePendingCovers(status PRDStatus, includeTerminal bool) bool {
-	return status == PRDCompleted || (includeTerminal && mergePendingTerminalStates[status])
+	return keepsMergeRecord(status) || (includeTerminal && mergePendingTerminalStates[status])
 }
 
 // resolveMergeBase finds the branch Automaton work branches in repo are
@@ -428,8 +433,8 @@ func (c *Coordinator) mergePendingCheck(prd *PRD, mode, repo string, now time.Ti
 		name = prd.ID
 	}
 	pending := cmp.State == MergeStatePending
-	completed := prd.Status == PRDCompleted
-	if completed {
+	keeps := keepsMergeRecord(prd.Status)
+	if keeps {
 		c.m.noteCondition(KindAutomatonMergeReady, prd, pending)
 	}
 
@@ -461,10 +466,9 @@ func (c *Coordinator) mergePendingCheck(prd *PRD, mode, repo string, now time.Ti
 			CommitsAhead:   cmp.Ahead,
 			WouldAlert:     wouldAlert,
 		}, now)
-		// shadow never writes a merge_pending record; drop any stale one from
-		// a completed Automaton. Any other Automaton's record (a failed or
-		// blocked triage record) is never touched here.
-		if completed && prd.Triage != nil {
+		// shadow writes no record, so drop a stale one from finished work. A
+		// failed or blocked triage record is never touched here.
+		if keeps && prd.Triage != nil {
 			if err := c.m.ClearTriageRecord(prd.ID); err != nil {
 				log.Printf("[autonomous] clear triage record for %s: %v", prd.ID, err)
 			}
@@ -472,7 +476,7 @@ func (c *Coordinator) mergePendingCheck(prd *PRD, mode, repo string, now time.Ti
 		return "", "", false
 	}
 
-	if !completed {
+	if !keeps {
 		return c.mergePendingEpisode(prd, name, cmp, now, threshold)
 	}
 

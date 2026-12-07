@@ -76,7 +76,8 @@ func SessionCandidates(sessions []session.Session) []Candidate {
 
 // finishedAutomaton reports an Automaton whose answers can no longer matter.
 func finishedAutomaton(s autonomous.PRDStatus) bool {
-	return automatonRules[string(autonomous.NormalizePRDStatus(s))].finished
+	return automatonRules[string(autonomous.NormalizePRDStatus(s))].finished ||
+		autonomous.ClassOfPRDStatus(s) == autonomous.StatusClassBuilt
 }
 
 // AnswerCandidates reports answers and one-time messages that did not arrive.
