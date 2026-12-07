@@ -118,3 +118,10 @@ func TestBlockedWithoutAReasonIsRefused(t *testing.T) {
 		}
 	})
 }
+
+// Fixtures that park an Automaton at blocked give it the reason the store now requires.
+func blockedFixtureReason(p *PRD) {
+	if p.Status == PRDBlocked && strings.TrimSpace(p.BlockedReason) == "" {
+		p.BlockedReason = "fixture: blocked for the test"
+	}
+}

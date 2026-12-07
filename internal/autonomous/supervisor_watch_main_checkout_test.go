@@ -23,6 +23,7 @@ func mainCheckoutWatchPRD(t *testing.T, m *Manager, status PRDStatus, projectDir
 		t.Fatalf("GetPRD: not found")
 	}
 	got.Status = status
+	blockedFixtureReason(got)
 	got.ProjectDir = projectDir
 	if err := m.Store().SavePRD(got); err != nil {
 		t.Fatalf("SavePRD: %v", err)

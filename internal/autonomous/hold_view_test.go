@@ -136,6 +136,7 @@ func TestHoldSupervisorWatchShowsHeldGroupNotBlocked(t *testing.T) {
 		workTestTask("blocked-1", "t-fail", TaskFailed),
 		workTestTask("blocked-1", "t-review", TaskReviewNeeded))
 	control.Status = PRDBlocked
+	blockedFixtureReason(control)
 
 	w := NewSupervisorWatchWork(&fakeSupervisorWatchPRDLister{prds: []*PRD{held, control}}, nil, nil)
 	var raised []SupervisorWatchFinding

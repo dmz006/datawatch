@@ -127,7 +127,7 @@ func TestBlockedReason_CommitPRDIfRevNonBlockedStatusClearsReason(t *testing.T) 
 	}
 }
 
-func TestBlockedReason_ProjectRulesBlockLeavesReasonEmpty(t *testing.T) {
+func TestBlockedReason_ProjectRulesBlockCarriesAReason(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Scan.ProjectRules = []scan.ProjectRule{
 		{ID: "prd-rule", Name: "prd-level check", Type: scan.RuleTypePresence,
@@ -155,7 +155,7 @@ func TestBlockedReason_ProjectRulesBlockLeavesReasonEmpty(t *testing.T) {
 	if got.Status != PRDBlocked {
 		t.Fatalf("status = %s, want blocked by project-rules", got.Status)
 	}
-	if got.BlockedReason != "" {
-		t.Errorf("BlockedReason = %q for a project-rules block, want empty", got.BlockedReason)
+	if strings.TrimSpace(got.BlockedReason) == "" {
+		t.Error("a project-rules block has no BlockedReason, want one")
 	}
 }

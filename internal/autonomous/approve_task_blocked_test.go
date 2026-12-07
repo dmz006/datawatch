@@ -16,6 +16,7 @@ func seededBlockedPRD(t *testing.T, prdStatus PRDStatus, taskStatus TaskStatus, 
 	t.Helper()
 	m, prd := guidedModePRD(t)
 	prd.Status = prdStatus
+	blockedFixtureReason(prd)
 	prd.Story[0].Tasks[0].Status = taskStatus
 	prd.Story[0].Tasks[0].Error = taskErr
 	if err := m.Store().SavePRD(prd); err != nil {

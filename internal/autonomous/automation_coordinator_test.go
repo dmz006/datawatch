@@ -103,6 +103,7 @@ func (h *coordHarness) setStatus(i int, s PRDStatus) {
 		h.t.Fatalf("prd %d missing", i)
 	}
 	p.Status = s
+	blockedFixtureReason(p)
 	if err := h.m.store.SavePRD(p); err != nil {
 		h.t.Fatal(err)
 	}

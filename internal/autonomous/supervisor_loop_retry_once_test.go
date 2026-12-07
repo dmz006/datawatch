@@ -18,6 +18,7 @@ func holdForInfra(t *testing.T, h *coordHarness) {
 	}
 	h.m.Store().WithLock(func() {
 		p.Status = PRDBlocked
+		blockedFixtureReason(p)
 		if len(p.Story) == 0 {
 			p.Story = []Story{{ID: "s1", PRDID: p.ID, Title: "s", Tasks: []Task{{ID: "t1", StoryID: "s1", PRDID: p.ID, Title: "held", Spec: "do it"}}}}
 		}

@@ -159,10 +159,8 @@ func TestTriageBuilderBlockedReasonFallback(t *testing.T) {
 // sets the field: its reason is the Error text.
 func TestTriageBlockedReasonDerivation(t *testing.T) {
 	clearAutomatonReason := func(m *Manager, prd *PRD) {
-		prd.BlockedReason = ""
-		if err := m.Store().SavePRD(prd); err != nil {
-			t.Fatalf("SavePRD: %v", err)
-		}
+		// A record with no reason of its own is one saved before the store required it.
+		m.Store().MutatePRD(prd.ID, func(p *PRD) bool { p.BlockedReason = ""; return true })
 	}
 	cases := []struct {
 		name       string

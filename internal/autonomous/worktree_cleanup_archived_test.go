@@ -33,6 +33,7 @@ func saveOtherPRD(t *testing.T, m *Manager, id string, status PRDStatus, mutate 
 	t.Helper()
 	other := &PRD{ID: id, Title: "other " + id, Status: status}
 	mutate(other)
+	blockedFixtureReason(other)
 	if err := m.Store().SavePRD(other); err != nil {
 		t.Fatalf("SavePRD: %v", err)
 	}

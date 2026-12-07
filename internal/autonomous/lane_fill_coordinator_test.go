@@ -221,6 +221,7 @@ func (h *laneFillHarness) addPRD(title string, status PRDStatus, pref, backend s
 	}
 	h.nPRD++
 	p.Title, p.Status, p.LanePreference = title, status, pref
+	blockedFixtureReason(p)
 	p.CreatedAt = h.base.Add(time.Duration(h.nPRD) * time.Minute)
 	if err := h.m.store.SavePRD(p); err != nil {
 		h.t.Fatal(err)

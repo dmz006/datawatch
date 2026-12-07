@@ -41,6 +41,7 @@ func newMarkerHoldRig(t *testing.T, withStore bool, files ...string) *markerHold
 			Kind: UncommittedHoldKindWorktree, Files: files, QuestionID: r.qid, HeldAt: time.Now(),
 		}
 		prd.Status = PRDBlocked
+		blockedFixtureReason(prd)
 	})
 	if err := m.store.SavePRD(prd); err != nil {
 		t.Fatalf("SavePRD: %v", err)

@@ -25,6 +25,7 @@ func overrideFixture(t *testing.T, status PRDStatus, cfg *Config) (*Manager, *PR
 	}
 	prd, _ = m.Store().GetPRD(prd.ID)
 	prd.Status = status
+	blockedFixtureReason(prd)
 	if err := m.Store().SavePRD(prd); err != nil {
 		t.Fatalf("SavePRD: %v", err)
 	}
@@ -91,6 +92,7 @@ func TestTaskOverride_CustomListNarrowsToBlocked(t *testing.T) {
 	}
 
 	prd.Status = PRDBlocked
+	blockedFixtureReason(prd)
 	if err := m.Store().SavePRD(prd); err != nil {
 		t.Fatalf("SavePRD: %v", err)
 	}

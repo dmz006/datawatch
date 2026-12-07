@@ -731,6 +731,7 @@ func TestSupervisorWatchTriageNoteEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	prd.Status = PRDBlocked
+	blockedFixtureReason(prd)
 	prd.Triage = &TriageRecord{PRDID: prd.ID, Status: string(PRDBlocked), FirstSeenAt: now, UpdatedAt: now}
 	if err := m.Store().SavePRD(prd); err != nil {
 		t.Fatal(err)

@@ -31,6 +31,7 @@ func newHeldTaskManager(t *testing.T) (*Manager, string) {
 	}
 	cur, _ := mgr.Store().GetPRD(prd.ID)
 	cur.Status = PRDBlocked
+	blockedFixtureReason(cur)
 	if err := mgr.Store().SavePRD(cur); err != nil {
 		t.Fatalf("SavePRD: %v", err)
 	}

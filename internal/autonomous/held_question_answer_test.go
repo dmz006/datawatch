@@ -271,8 +271,7 @@ func reviewHoldSetup(h *heldHarness) {
 func (h *heldHarness) blockForReview(i int, reason string) {
 	h.t.Helper()
 	id := h.addTask(i)
-	h.setStatus(i, PRDBlocked)
-	h.setPRD(i, func(p *PRD) { p.BlockedReason = reason })
+	h.setPRD(i, func(p *PRD) { p.Status = PRDBlocked; p.BlockedReason = reason })
 	h.saveTask(i, func(tk *Task) { tk.Status = TaskReviewNeeded; tk.Error = "build failed on the edge case" })
 	_ = id
 }

@@ -23,6 +23,7 @@ func holdMigrationPRD(t *testing.T, m *Manager, title, spec string, status PRDSt
 	prd.Project = "datawatch"
 	prd.Status = status
 	prd.BlockedReason = blockedReason
+	blockedFixtureReason(prd)
 	prd.Story[0].Tasks[0].Status = taskStatus
 	prd.Decisions = append(prd.Decisions, decisions...)
 	if err := m.Store().SavePRD(prd); err != nil {

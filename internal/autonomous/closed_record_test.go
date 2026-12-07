@@ -39,6 +39,7 @@ func closeRecord(t *testing.T, m *Manager, id string, status PRDStatus, outcome 
 	at := time.Now()
 	m.Store().WithLock(func() {
 		p.Status = status
+		blockedFixtureReason(p)
 		if status == PRDCancelled {
 			p.Decisions = append(p.Decisions, Decision{At: at, Kind: "cancel", Actor: "operator"})
 		}

@@ -22,6 +22,7 @@ func newEmitPRD(t *testing.T, m *Manager, status PRDStatus) *PRD {
 	}
 	prd, _ = m.Store().GetPRD(prd.ID)
 	prd.Status = status
+	blockedFixtureReason(prd)
 	if err := m.Store().SavePRD(prd); err != nil {
 		t.Fatalf("SavePRD: %v", err)
 	}

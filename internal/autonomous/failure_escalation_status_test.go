@@ -10,9 +10,10 @@ import (
 // heldStatusPRD is an Automaton with one task held for review at heldAt.
 func heldStatusPRD(id, title, taskID string, heldAt time.Time) *PRD {
 	return &PRD{
-		ID:     id,
-		Title:  title,
-		Status: PRDBlocked,
+		ID:            id,
+		Title:         title,
+		Status:        PRDBlocked,
+		BlockedReason: "a task is held for review",
 		Story: []Story{{
 			ID: "s-" + id,
 			Tasks: []Task{{
