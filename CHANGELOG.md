@@ -5,6 +5,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `PATCH /api/autonomous/prds/{id}` takes an optional `expected_rev`; if the Automaton was saved since you read it, the edit answers `409` and nothing is changed.
+- The Automata list accepts the status filter `held`.
+
+### Changed
+- A plan now holds up to 2000 Automata, Automations and findings of each, and one bulk attach takes up to 2000 ids (both were 500).
+- The web app's Automata and Automation lists no longer offer grouping by node; the Sessions list still does.
+
+### Fixed
+- Resetting an Automaton to draft, or resetting a task of finished or closed work, now moves the old merge proof into `proof_history`, so redone work no longer reads completed on the old merge.
+- An Automation activated while its first member is a draft now starts it when you approve it, and can be returned to draft.
+- A project's automation policy is found through the Automaton's project link first, and a directory written with a trailing slash still matches.
+
 ## v9.188.18 — proxy settings table, landing settings, rules-file writing removed
 
 

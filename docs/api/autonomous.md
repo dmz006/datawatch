@@ -1079,7 +1079,7 @@ Fetch one Automaton in full with `GET /api/autonomous/prds/{id}`.
 |---|---|
 | `limit=<n>` | Rows per page. Default 50, maximum 500; anything below 1 or not a number returns 400. |
 | `cursor=<opaque>` | The `next_cursor` of the previous page. Pages run newest `updated_at` first, ties by id descending. An invalid cursor returns 400. `next_cursor` is absent on the last page. |
-| `status=<list>` | Comma list of statuses to keep, e.g. `running,blocked`. Matches the displayed status, so `completed` includes a cancelled record whose work landed. `shipped` is still accepted as a legacy alias that selects records carrying shipped state. |
+| `status=<list>` | Comma list of statuses to keep, e.g. `running,blocked` or `held` (Automata on an operator hold). Matches the displayed status, so `completed` includes a cancelled record whose work landed. `shipped` is still accepted as a legacy alias that selects records carrying shipped state. |
 | `shipped=<true|false>` | The shipped selection: `true` keeps only records that carry shipped state (a non-empty `merge_commit`), `false` only records that do not. Absent, the server's `autonomous.shipped.filter_default` view applies. Orthogonal to `status` — set either, both, or neither. |
 | `active=1` | Keep only running, queued, waiting, approved, blocked and paused work. |
 | `q=<text>` | Case-insensitive match against title and id. |
@@ -1180,6 +1180,11 @@ the entry member may only actually change while an Automation is in
 | 405 | wrong method (e.g. PATCH) |
 | 409 | `expected_version` stale; members/entry changed while not in draft; or delete of a non-deletable status |
 | 503 | the daemon runs with autonomous disabled |
+
+> **A draft first member.** An Automation activated while its first member is a
+> draft is `blocked` with that member as its cursor. Approving the member makes
+> it `active` and starts the member, and `POST /api/automations/{id}/return_to_draft`
+> accepts it. A member refused for any other status is not started by an approval.
 
 > **Creating stores; activating starts.** Creating an Automation stores
 > its definition, membership and any history. `POST

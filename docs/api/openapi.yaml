@@ -7751,6 +7751,7 @@ paths:
         records without a working branch, merged or empty branches,
         dropped branches, and whenever the state cannot be determined.
       parameters:
+        - {name: status, in: query, required: false, schema: {type: string}, description: "Comma list of statuses to keep (draft, planning, needs_review, approved, revisions_asked, running, queued, waiting, waiting_input, completed, rejected, cancelled, archived, blocked, failed, paused, held; legacy decomposing, active and shipped). An unknown word is a 400"}
         - {name: tag, in: query, required: false, schema: {type: string}, description: "Only Automata carrying this tag (name or id; a tag nothing knows is a 404, a name several tags share a 400)"}
         - {name: include_sub, in: query, required: false, schema: {type: boolean, default: true}, description: "With tag: also include Automata carrying any descendant tag"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, default: 50}, description: "Page size. Summary form: at most 500. With full=true: at most 100, so one call cannot write hundreds of megabytes"}

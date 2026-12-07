@@ -314,6 +314,9 @@ Reading any of these never writes anything; only a key you set in the panel, a
 
 - **A project is a value, not a switch.** A policy block set on a project applies to every Automaton
   that belongs to that project (see *Project membership* in the definitions), and does not apply to any other project. No
+
+  linked to that project and, for an Automaton with no link (or a link that names no entry), to one
+  whose project directory is that project's directory. It does not apply to any other project. No
   per-project on/off flag: absence of the key *is* the off position, and it means *defer to the
   daemon*.
 - **The effective read tells you which side won.** Every read surface resolves the same way the

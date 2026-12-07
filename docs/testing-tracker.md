@@ -275,6 +275,20 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Guarded spec edit, held filter, plan size, reopened proof, draft first member — next version above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `PATCH /api/autonomous/prds/{id}` `expected_rev` (`409`) | `prd_edit_stale_test.go`, `autonomous_prd_edit_stale_test.go` | `go test ./internal/autonomous ./internal/server` | Stale revision refused, nothing saved | unit | Yes | Pass | No | REST only |
+| `GET /api/autonomous/prds?status=held` | `automata_list_held_test.go`, `autonomous_list_held_test.go` | `go test ./internal/autonomous ./internal/server` | Held Automata selected | unit | Yes | Pass | No | No browser run |
+| Plan holds 2000 linked items | `plan_link_limit_test.go` | `go test ./internal/planrecords` | 2000 accepted, 2001 refused | unit | Yes | Pass | No | No timing at that size |
+| Reopening sets merge proof aside | `reopen_clears_merge_proof_test.go` | `go test ./internal/autonomous` | Reset no longer reads completed | unit | Yes | Pass | No | No real git landing |
+| Draft first member waits and starts on approval; `return_to_draft` accepts it | `automation_draft_first_member_test.go`, `automation_return_to_draft_test.go` | `go test ./internal/autonomous ./internal/server` | Starts once; other blocked entries stay | unit | Yes | Pass | No | Fake starter; the approval notice text is not asserted |
+| No node grouping on Automata and Automation lists | `app-list-group-by-node.test.js`, `app-automata-list-modes.test.js` | `node --test internal/server/web/` | Option absent, stored choice ignored | unit | Yes | Pass | No | No browser run |
+| Project policy found by project link | `project_policy_link_test.go`, `project_policy_lookup_test.go` | `go test ./internal/autonomous ./cmd/datawatch` | Link first, cleaned directory as fallback | unit | Yes | Pass | No |  |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

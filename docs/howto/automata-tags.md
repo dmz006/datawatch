@@ -138,7 +138,8 @@ it with two controls. The tag tree and drill-down views do not show it.
   narrower: List) and a resize keeps following it. Once you pick a mode it is
   remembered for that list on this device and the width no longer changes it.
 - **Group by.** *No grouping* (the default), *tag* (every tag), *state*,
-  *node*, *project*, or one placement axis: `automation:`, `stage:`, `kind:`,
+  *project* (there is no *node* choice here: Automata and Automations carry no
+  node; the Sessions list has it), or one placement axis: `automation:`, `stage:`, `kind:`,
   `compute:`, `peer:`, `backend:`, `lane:`, `role:` or `project:`. Each group
   has a header with a collapse toggle, the item count and a state mix such as
   `running 3 · done 1`. With *tag*, an item that carries several tags is listed
