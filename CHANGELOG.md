@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A held message is now listed and saved together with the reason it waits. Before, it could be read for a moment, or kept after a restart at that moment, with no reason and not marked as waiting.
+
 ## v9.188.5 — restart, planning and file-check fixes
 
 ### Fixed
