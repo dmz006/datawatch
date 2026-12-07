@@ -602,11 +602,11 @@ var laneFillRunningTask = map[TaskStatus]bool{
 	TaskQueued: true, TaskWaitingCapacity: true,
 }
 
-// laneFillTerminal says the Automaton has ended for good. A held Automaton has
-// not: it waits by operator decision and can be released.
+// laneFillTerminal says lane fill is done with the Automaton: ended, or built with only the
+// landing left. A held one is not: it waits by operator decision and can be released.
 func laneFillTerminal(s PRDStatus) bool {
 	switch NormalizePRDStatus(s) {
-	case PRDCompleted, PRDRejected, PRDCancelled, PRDArchived:
+	case PRDCompleted, PRDRejected, PRDCancelled, PRDArchived, PRDBuiltAwaitingProof:
 		return true
 	}
 	return false

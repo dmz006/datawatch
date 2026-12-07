@@ -229,6 +229,8 @@ func unshippedRefReason(ref string, lookup PRDRefLookup) string {
 	switch {
 	case !found:
 		return fmt.Sprintf("sequenced after %s, which resolves to no Automaton (counted as unshipped)", ref)
+	case NormalizePRDStatus(status) == PRDBuiltAwaitingProof:
+		return fmt.Sprintf("sequenced after %s, which is built, awaiting proof; waiting for it to land", ref)
 	case NormalizePRDStatus(status) != PRDCompleted:
 		return fmt.Sprintf("sequenced after %s, which is %s and not completed", ref, status)
 	}

@@ -77,7 +77,7 @@ func parseDefectBatchMeta(spec string) (defectBatchMeta, bool) {
 func defectPRDOpen(s autonomouspkg.PRDStatus) bool {
 	switch s {
 	case autonomouspkg.PRDCompleted, autonomouspkg.PRDRejected, autonomouspkg.PRDCancelled,
-		autonomouspkg.PRDArchived, autonomouspkg.PRDFailed:
+		autonomouspkg.PRDArchived, autonomouspkg.PRDFailed, autonomouspkg.PRDBuiltAwaitingProof:
 		return false
 	}
 	return true

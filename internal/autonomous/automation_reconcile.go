@@ -121,6 +121,8 @@ func (c *Coordinator) reconcileCursor(a *Automation, mem *AutomationMember) {
 			// the same PRD cannot advance the cursor twice.
 			c.reconcileAudit(a, mem, "route terminal member", string(status))
 			c.onMemberTerminal(LifecycleEvent{Level: LevelPRD, Kind: PRDStatusKind(status), PRDID: mem.PRDID, NewStatus: string(status)})
+		case PRDBuiltAwaitingProof:
+			c.noteLandingWait(a.ID, mem.PRDID)
 		case PRDApproved:
 			// Started, but the PRD is back at approved and not running: the
 			// run errored before or during the restart.
@@ -213,6 +215,18 @@ func (c *Coordinator) retryPendingStart(a *Automation, mem *AutomationMember) {
 	memID, prdID := mem.ID, mem.PRDID
 	if c.pauseStillHolds(a.ID, mem) {
 		return
+	}
+	if name, status, ok := c.prdState(prdID); ok {
+		if status == PRDBuiltAwaitingProof {
+			c.noteLandingWait(a.ID, prdID)
+			return
+		}
+		// The landing happened with no event seen: the member it waited for has ended.
+		if status == PRDCompleted && landingWaitRecorded(a, memID, name) {
+			c.reconcileAudit(a, mem, "waited-for member landed", string(status))
+			c.onMemberTerminal(LifecycleEvent{Level: LevelPRD, Kind: PRDStatusKind(status), PRDID: prdID, NewStatus: string(status)})
+			return
+		}
 	}
 	if stage := stageHold(a, mem); stage != "" {
 		// An earlier stage still has unfinished members: the member keeps its

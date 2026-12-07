@@ -37,13 +37,13 @@ type endOutcome struct {
 	answerID  string            // decision_wait: the operator answer that ended the wait
 }
 
-// prdEnd maps a PRD status onto a member's end. ok is false for the wait
-// statuses (needs_review, revisions_asked, planning, draft, paused, held). A
+// prdEnd maps a PRD status onto a member's end. ok is false for the wait statuses
+// (needs_review, revisions_asked, planning, draft, paused, held, built_awaiting_proof). A
 // held member waits by operator decision: it is neither finished, failed nor
 // blocked, so no edge is taken for it and the chain does not move past it.
 func prdEnd(s PRDStatus) (endOutcome, bool) {
 	switch s {
-	case PRDHeld:
+	case PRDHeld, PRDBuiltAwaitingProof:
 		return endOutcome{}, false
 	case PRDCompleted:
 		return endOutcome{edge: edgeOnComplete, memStatus: MemberCompleted, outcome: string(s), success: true}, true
@@ -502,6 +502,11 @@ func (st *stepper) enterAdmitted(next *AutomationMember) {
 			st.decision("held", fmt.Sprintf("next member %s is held by the operator; waiting for its release", info.name))
 			return
 		}
+		if info.prdStatus == PRDBuiltAwaitingProof {
+			addCursor(st.a, next.ID)
+			st.decision("waiting", landingWaitNote(next.ID, info.name))
+			return
+		}
 		mode := gateMode(info.prdStatus)
 		join := joinOf(st.a, next.ID)
 		if mode == "" {
@@ -682,6 +687,12 @@ func (st *stepper) fireFork(fork *AutomationMember) {
 			addCursor(st.a, b.ID)
 			st.decision("held", fmt.Sprintf("branch %s not started: %s is held by the operator", b.ID, info.name))
 			results[bid] = "held"
+			continue
+		}
+		if info.prdStatus == PRDBuiltAwaitingProof {
+			addCursor(st.a, b.ID)
+			st.decision("waiting", landingWaitNote(b.ID, info.name))
+			results[bid] = "waiting"
 			continue
 		}
 		if info.shipped != nil {
@@ -1041,6 +1052,20 @@ func edgeTarget(m *AutomationMember, edge string) string {
 		return m.OnFailed
 	}
 	return ""
+}
+
+func landingWaitNote(memberID, name string) string {
+	return fmt.Sprintf("member %s (%s) is built, awaiting proof; waiting for it to land", memberID, name)
+}
+
+func landingWaitRecorded(a *Automation, memberID, name string) bool {
+	note := landingWaitNote(memberID, name)
+	for _, d := range a.Decisions {
+		if d.Kind == "waiting" && d.Note == note {
+			return true
+		}
+	}
+	return false
 }
 
 // gateMode decides how a PRD may be started: "run" when cleanly approved,

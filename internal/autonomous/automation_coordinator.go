@@ -157,7 +157,7 @@ func NewCoordinator(m *Manager, starter AutomationStarter) *Coordinator {
 // which reopens a member that was cancelled).
 func coordinatorKinds() []string {
 	kinds := TerminalPRDKinds()
-	for _, s := range []PRDStatus{PRDApproved, PRDArchived, PRDNeedsReview, PRDRevisionsAsked, PRDPlanning, PRDDraft, PRDPaused, PRDHeld, PRDRunning} {
+	for _, s := range []PRDStatus{PRDApproved, PRDArchived, PRDNeedsReview, PRDRevisionsAsked, PRDPlanning, PRDDraft, PRDPaused, PRDHeld, PRDRunning, PRDBuiltAwaitingProof} {
 		kinds = append(kinds, PRDStatusKind(s))
 	}
 	return kinds
@@ -347,6 +347,10 @@ func (c *Coordinator) onMemberTerminal(ev LifecycleEvent) {
 		c.onMemberApproved(autoID, ev.PRDID)
 		return // an operator approval of a live member, not a failed run
 	}
+	if status == PRDBuiltAwaitingProof {
+		c.noteLandingWait(autoID, ev.PRDID)
+		return
+	}
 	end, ok := prdEnd(status)
 	if !ok {
 		return // a wait status: the member is still in progress
@@ -373,6 +377,49 @@ func (c *Coordinator) onMemberTerminal(ev LifecycleEvent) {
 		c.m.completeAttachedPendingItem(mem.PendingItemID, ev.PRDID)
 	}
 	c.advance(autoID, stepInput{memberID: mem.ID, end: end})
+}
+
+// noteLandingWait writes once per member that the Automation waits for a landing.
+func (c *Coordinator) noteLandingWait(autoID, prdID string) {
+	name, _, ok := c.prdState(prdID)
+	if !ok {
+		return
+	}
+	owed := func(a *Automation) (string, bool) {
+		mem := memberByPRD(a, prdID)
+		if (a.Status != AutomationActive && a.Status != AutomationPaused) || mem == nil ||
+			!isLiveCursor(a, mem.ID) || landingWaitRecorded(a, mem.ID, name) {
+			return "", false
+		}
+		return mem.ID, true
+	}
+	for attempt := 0; attempt < coordinatorCASRetries; attempt++ {
+		a, ok := c.m.automations.Get(autoID)
+		if !ok {
+			return
+		}
+		if _, ok := owed(a); !ok {
+			return
+		}
+		_, err := c.m.automations.Update(a.ID, a.Version, func(cur *Automation) error {
+			memID, ok := owed(cur)
+			if !ok {
+				return errStaleStep
+			}
+			cur.Decisions = trimDecisions(append(cur.Decisions, Decision{
+				At: c.now(), Kind: "waiting", Actor: coordinatorActor, Note: landingWaitNote(memID, name),
+			}))
+			return nil
+		})
+		if err == nil || errors.Is(err, errStaleStep) {
+			return
+		}
+		if !strings.HasPrefix(err.Error(), "409") {
+			log.Printf("[autonomous] automation %s landing wait on member %s: %v", autoID, prdID, err)
+			return
+		}
+	}
+	log.Printf("[autonomous] automation %s: landing wait on member %s dropped after %d version conflicts", autoID, prdID, coordinatorCASRetries)
 }
 
 func (c *Coordinator) onMemberApproved(autoID, prdID string) {
@@ -975,14 +1022,16 @@ func (c *Coordinator) triagePass() {
 				})
 			}
 		default:
-			if prd.Status != PRDCompleted {
+			// Built work still has to be merged, so it is checked like completed work.
+			toMerge := prd.Status == PRDCompleted || prd.Status == PRDBuiltAwaitingProof
+			if !toMerge {
 				// archived and needs_review: the merge-pending check first
 				// (it may seed its episode from a merge_pending record
 				// carried over from completed), then the record clearing
 				// below, as before
 				mergeTerminalCheck(prd)
 			}
-			if mergeActive && prd.Status == PRDCompleted && prd.Git.Branch != "" {
+			if mergeActive && toMerge && prd.Git.Branch != "" {
 				if prd.Triage != nil && prd.Triage.Status != TriageStatusMergePending {
 					// a completed Automaton holds no failed or blocked record
 					if err := m.ClearTriageRecord(prd.ID); err != nil {
@@ -1000,7 +1049,9 @@ func (c *Coordinator) triagePass() {
 				// work has landed on the base project. The cleanup's
 				// safety criteria still apply; an entry they hold is
 				// left with the reason recorded.
-				c.m.ReleaseAutomatonWorktree(prd)
+				if prd.Status == PRDCompleted {
+					c.m.ReleaseAutomatonWorktree(prd)
+				}
 				continue
 			}
 			if prd.Triage != nil && prd.Triage.Status != TriageStatusMergeBlocked {
