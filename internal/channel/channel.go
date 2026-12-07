@@ -197,6 +197,7 @@ func UnregisterSessionMCP(sessionID string) {
 		regMu.Lock()
 		defer regMu.Unlock()
 		forgetRegistrationLocked(name)
+		removeRowsLocked(name)
 	}
 }
 
@@ -368,11 +369,16 @@ func BridgePath() string { return channelBinPathForReg }
 // removes a global entry this data folder recorded (one made before records
 // were kept stays until the operator removes it), and the pre-launch
 // path removes any stale project-scoped "datawatch" .mcp.json entry.
-func registerMCPNamed(name, channelJSPath string, env map[string]string) error {
-	claimRegistration(name)
+func registerMCPNamed(name, channelJSPath string, env map[string]string) (err error) {
+	newRow := claimRegistration(name)
 
 	// Remove existing entry (ignore errors — may not exist).
-	claudeCmd("mcp", "remove", name, "-s", "user").Run() //nolint:errcheck
+	oldRemoved := claudeCmd("mcp", "remove", name, "-s", "user").Run() == nil
+	defer func() {
+		if err != nil {
+			closeRowsAfterFailedAdd(name, newRow, oldRemoved)
+		}
+	}()
 
 	var args []string
 	if channelBinPathForReg != "" {
