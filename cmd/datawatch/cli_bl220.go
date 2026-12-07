@@ -7,9 +7,15 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/mcp"
+	"github.com/dmz006/datawatch/internal/settings"
 )
 
 // ----- BL220-G14 analytics ---------------------------------------------------
@@ -60,6 +66,33 @@ func daemonGetSection(path, section string) error {
 	return nil
 }
 
+func init() { config.SetProxyTemplate(proxyTemplateLines) }
+
+func proxyTemplateLines(cfg *config.Config) []config.TemplateLine {
+	// The generated file words these three differently from the table.
+	wording := map[string]string{
+		"proxy.enabled":                   "Enable proxy aggregation mode",
+		"proxy.circuit_breaker_threshold": "Failures before marking server down",
+		"proxy.circuit_breaker_reset":     "Seconds before retrying downed server",
+	}
+	var lines []config.TemplateLine
+	for _, s := range mcp.ProxySettings() {
+		comment := wording[s.Key]
+		if comment == "" {
+			comment = s.Description
+		}
+		if s.Type.Kind != settings.Bool {
+			comment = fmt.Sprintf("%s (default %v)", comment, s.Default)
+		}
+		lines = append(lines, config.TemplateLine{
+			Key:     strings.TrimPrefix(s.Key, "proxy."),
+			Value:   reflect.ValueOf(s.Field(cfg)).Elem().Interface(),
+			Comment: comment,
+		})
+	}
+	return lines
+}
+
 func newProxyCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "proxy",
@@ -78,36 +111,23 @@ func newProxyConfigGetCmd() *cobra.Command {
 }
 
 func newProxyConfigSetCmd() *cobra.Command {
-	var (
-		enabled                 bool
-		healthInterval          int
-		requestTimeout          int
-		offlineQueueSize        int
-		circuitBreakerThreshold int
-		circuitBreakerReset     int
-	)
+	flags := map[string]string{}
+	bools := map[string]*bool{}
+	numbers := map[string]*int{}
 	cmd := &cobra.Command{
 		Use:   "config-set",
 		Short: "Update proxy aggregation config",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			patch := map[string]any{}
-			if cmd.Flags().Changed("enabled") {
-				patch["proxy.enabled"] = enabled
-			}
-			if cmd.Flags().Changed("health-interval") {
-				patch["proxy.health_interval"] = healthInterval
-			}
-			if cmd.Flags().Changed("request-timeout") {
-				patch["proxy.request_timeout"] = requestTimeout
-			}
-			if cmd.Flags().Changed("offline-queue-size") {
-				patch["proxy.offline_queue_size"] = offlineQueueSize
-			}
-			if cmd.Flags().Changed("circuit-breaker-threshold") {
-				patch["proxy.circuit_breaker_threshold"] = circuitBreakerThreshold
-			}
-			if cmd.Flags().Changed("circuit-breaker-reset") {
-				patch["proxy.circuit_breaker_reset"] = circuitBreakerReset
+			for key, flag := range flags {
+				if !cmd.Flags().Changed(flag) {
+					continue
+				}
+				if v, ok := bools[key]; ok {
+					patch[key] = *v
+				} else {
+					patch[key] = *numbers[key]
+				}
 			}
 			if len(patch) == 0 {
 				fmt.Println("no fields provided — nothing updated")
@@ -116,11 +136,14 @@ func newProxyConfigSetCmd() *cobra.Command {
 			return daemonJSON(http.MethodPut, "/api/config", patch)
 		},
 	}
-	cmd.Flags().BoolVar(&enabled, "enabled", false, "Enable or disable proxy aggregation")
-	cmd.Flags().IntVar(&healthInterval, "health-interval", 0, "Seconds between remote health checks (default 30)")
-	cmd.Flags().IntVar(&requestTimeout, "request-timeout", 0, "Seconds per remote request (default 10)")
-	cmd.Flags().IntVar(&offlineQueueSize, "offline-queue-size", 0, "Max queued commands per server when offline (default 100)")
-	cmd.Flags().IntVar(&circuitBreakerThreshold, "circuit-breaker-threshold", 0, "Failures before marking a server down (default 3)")
-	cmd.Flags().IntVar(&circuitBreakerReset, "circuit-breaker-reset", 0, "Seconds before retrying a downed server (default 30)")
+	for _, s := range mcp.ProxySettings() {
+		flag := strings.ReplaceAll(strings.TrimPrefix(s.Key, "proxy."), "_", "-")
+		flags[s.Key] = flag
+		if s.Type.Kind == settings.Bool {
+			bools[s.Key] = cmd.Flags().Bool(flag, false, "Enable or disable proxy aggregation")
+		} else {
+			numbers[s.Key] = cmd.Flags().Int(flag, 0, mcp.ProxySettingHelp(s))
+		}
+	}
 	return cmd
 }

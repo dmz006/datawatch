@@ -15,13 +15,19 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 
 	mcpsdk "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/dmz006/datawatch/internal/federation"
+	"github.com/dmz006/datawatch/internal/proxy"
+	"github.com/dmz006/datawatch/internal/settings"
 )
 
 // selfConfigGate is the BL110 permission gate: it returns a denied result if the allow_self_config
@@ -234,15 +240,44 @@ func (s *Server) handleProxyConfigGet(_ context.Context, _ mcpsdk.CallToolReques
 // ── proxy_config_set ─────────────────────────────────────────────────────────
 
 func (s *Server) toolProxyConfigSet() mcpsdk.Tool {
-	return mcpsdk.NewTool("proxy_config_set",
+	opts := []mcpsdk.ToolOption{
 		mcpsdk.WithDescription("Update reverse-proxy aggregation config. Requires mcp.allow_self_config=true."),
-		mcpsdk.WithBoolean("enabled", mcpsdk.Description("Enable or disable proxy aggregation mode.")),
-		mcpsdk.WithNumber("health_interval", mcpsdk.Description("Seconds between remote health checks (default 30).")),
-		mcpsdk.WithNumber("request_timeout", mcpsdk.Description("Seconds per remote request (default 10).")),
-		mcpsdk.WithNumber("offline_queue_size", mcpsdk.Description("Max queued commands per server when offline (default 100).")),
-		mcpsdk.WithNumber("circuit_breaker_threshold", mcpsdk.Description("Failures before marking a server down (default 3).")),
-		mcpsdk.WithNumber("circuit_breaker_reset", mcpsdk.Description("Seconds before retrying a downed server (default 30).")),
-	)
+	}
+	for _, st := range ProxySettings() {
+		name := strings.TrimPrefix(st.Key, "proxy.")
+		if st.Type.Kind == settings.Bool {
+			opts = append(opts, mcpsdk.WithBoolean(name, mcpsdk.Description("Enable or disable proxy aggregation mode.")))
+		} else {
+			opts = append(opts, mcpsdk.WithNumber(name, mcpsdk.Description(ProxySettingHelp(st)+".")))
+		}
+	}
+	return mcpsdk.NewTool("proxy_config_set", opts...)
+}
+
+// ProxySettings are the table's proxy settings, in the order the config template has always listed them.
+func ProxySettings() []settings.Setting {
+	proxy.DeclareSettings()
+	order := []string{"proxy.enabled", "proxy.health_interval", "proxy.request_timeout",
+		"proxy.offline_queue_size", "proxy.circuit_breaker_threshold", "proxy.circuit_breaker_reset"}
+	// A key the list does not name goes last, so a new setting is never left out.
+	rank := func(s settings.Setting) int {
+		if i := slices.Index(order, s.Key); i >= 0 {
+			return i
+		}
+		return len(order)
+	}
+	out := slices.DeleteFunc(settings.All(), func(s settings.Setting) bool { return !strings.HasPrefix(s.Key, "proxy.") })
+	slices.SortStableFunc(out, func(a, b settings.Setting) int { return cmp.Compare(rank(a), rank(b)) })
+	return out
+}
+
+// ProxySettingHelp is the help text of a number's command flag and tool parameter.
+func ProxySettingHelp(s settings.Setting) string {
+	text := s.Description
+	if s.Key == "proxy.offline_queue_size" {
+		text += " when offline"
+	}
+	return fmt.Sprintf("%s (default %v)", text, s.Default)
 }
 
 func (s *Server) handleProxyConfigSet(ctx context.Context, req mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
@@ -253,25 +288,16 @@ func (s *Server) handleProxyConfigSet(ctx context.Context, req mcpsdk.CallToolRe
 		return denied, nil
 	}
 	patch := map[string]any{}
-	if args, ok := req.Params.Arguments.(map[string]any); ok {
-		if v, exists := args["enabled"]; exists && v != nil {
-			patch["proxy.enabled"] = req.GetBool("enabled", false)
+	args, _ := req.Params.Arguments.(map[string]any)
+	for _, st := range ProxySettings() {
+		name := strings.TrimPrefix(st.Key, "proxy.")
+		if st.Type.Kind == settings.Bool {
+			if args[name] != nil {
+				patch[st.Key] = req.GetBool(name, false)
+			}
+		} else if v := req.GetFloat(name, -1); v >= 0 {
+			patch[st.Key] = int(v)
 		}
-	}
-	if v := req.GetFloat("health_interval", -1); v >= 0 {
-		patch["proxy.health_interval"] = int(v)
-	}
-	if v := req.GetFloat("request_timeout", -1); v >= 0 {
-		patch["proxy.request_timeout"] = int(v)
-	}
-	if v := req.GetFloat("offline_queue_size", -1); v >= 0 {
-		patch["proxy.offline_queue_size"] = int(v)
-	}
-	if v := req.GetFloat("circuit_breaker_threshold", -1); v >= 0 {
-		patch["proxy.circuit_breaker_threshold"] = int(v)
-	}
-	if v := req.GetFloat("circuit_breaker_reset", -1); v >= 0 {
-		patch["proxy.circuit_breaker_reset"] = int(v)
 	}
 	if len(patch) == 0 {
 		return textOK("no fields provided — nothing updated"), nil

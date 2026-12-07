@@ -344,12 +344,9 @@ func GenerateAnnotatedConfig(cfg *Config) string {
 
 	section(&b, "Proxy", "Connection pooling, circuit breaker, and offline queuing for remote servers.")
 	b.WriteString("proxy:\n")
-	fieldi(&b, "enabled", cfg.Proxy.Enabled, "Enable proxy aggregation mode")
-	fieldi(&b, "health_interval", cfg.Proxy.HealthInterval, "Seconds between remote health checks (default 30)")
-	fieldi(&b, "request_timeout", cfg.Proxy.RequestTimeout, "Seconds per remote request (default 10)")
-	fieldi(&b, "offline_queue_size", cfg.Proxy.OfflineQueueSize, "Max queued commands per server (default 100)")
-	fieldi(&b, "circuit_breaker_threshold", cfg.Proxy.CircuitBreakerThreshold, "Failures before marking server down (default 3)")
-	fieldi(&b, "circuit_breaker_reset", cfg.Proxy.CircuitBreakerReset, "Seconds before retrying downed server (default 30)")
+	for _, l := range proxyTemplate(cfg) {
+		fieldi(&b, l.Key, l.Value, l.Comment)
+	}
 	b.WriteString("\n")
 
 	section(&b, "Autonomous Automations", "Settings for the Automations datawatch runs itself.")
@@ -371,6 +368,18 @@ func GenerateAnnotatedConfig(cfg *Config) string {
 
 	return b.String()
 }
+
+// TemplateLine is one setting of a generated section, passed in because this package cannot read the settings table.
+type TemplateLine struct {
+	Key     string
+	Value   any
+	Comment string
+}
+
+var proxyTemplate = func(*Config) []TemplateLine { return nil }
+
+// SetProxyTemplate supplies the lines of the proxy section.
+func SetProxyTemplate(lines func(*Config) []TemplateLine) { proxyTemplate = lines }
 
 func section(b *strings.Builder, title, desc string) {
 	fmt.Fprintf(b, "# ── %s ──\n", title)
