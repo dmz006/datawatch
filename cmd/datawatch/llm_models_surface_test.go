@@ -8,10 +8,8 @@ import (
 	"testing"
 )
 
-// Source: docs/howto/llm-registry.md, "Models — list, add, remove" (and the
-// `datawatch llm models add` line): removing a model leaves the entry's other fields alone.
-// The stand-in serves only GET and PUT of /api/llms/{name}; any other route answers 404
-// as the daemon's handleLLMs does for "{name}/models" on DELETE.
+// Source: docs/howto/llm-registry.md "Models — list, add, remove": other fields stay unchanged.
+// The stand-in daemon serves GET and PUT of the entry only; any other route 404s as handleLLMs does.
 func TestCLILLMModelsRemove_Surface(t *testing.T) {
 	stored := map[string]any{
 		"name":         "my-ollama",
