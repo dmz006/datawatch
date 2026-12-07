@@ -20,6 +20,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/statuslog"
 )
 
 // Store is the in-memory + JSONL-backed PRD/Story/Task/Learning store.
@@ -50,6 +52,11 @@ type Store struct {
 
 	// rec is the per-PRD record layout state (store_records.go).
 	rec prdRecords
+
+	// statusLog and logged are the status history (store_statuslog.go); both
+	// are guarded by mu. logged is keyed by Automaton id.
+	statusLog *statuslog.Log
+	logged    map[string]map[historyKey]historyObject
 
 	// archiveSessionOpen reports whether a session id names a live session;
 	// the archive refuses an Automaton that has one. archiveHook is test-only:

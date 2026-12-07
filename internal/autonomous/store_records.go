@@ -200,17 +200,29 @@ func (s *Store) flushPRDsLocked() error {
 	s.rec.lastFlush = time.Now()
 	if !s.rec.active {
 		// Old whole-file format (migration failed or not yet possible).
+		deleted := s.rec.deleted
 		s.rec.dirty = map[string]struct{}{}
 		s.rec.deleted = map[string]struct{}{}
 		s.rec.allDirty = false
-		return writeJSONL(filepath.Join(s.dir, prdLegacyFile), len(s.prds), func(emit func(any) error) error {
+		if err := writeJSONL(filepath.Join(s.dir, prdLegacyFile), len(s.prds), func(emit func(any) error) error {
 			for _, p := range s.prds {
 				if err := emit(p); err != nil {
 					return err
 				}
 			}
 			return nil
-		})
+		}); err != nil {
+			return err
+		}
+		for _, p := range s.prds {
+			s.recordHistoryLocked(p)
+		}
+		for id := range deleted {
+			if _, live := s.prds[id]; !live {
+				s.recordRemovedLocked(id, nil)
+			}
+		}
+		return nil
 	}
 	if s.rec.allDirty {
 		for id := range s.prds {
@@ -231,6 +243,7 @@ func (s *Store) flushPRDsLocked() error {
 			continue
 		}
 		delete(s.rec.deleted, id)
+		s.recordRemovedLocked(id, nil)
 	}
 	for id := range s.rec.dirty {
 		p, ok := s.prds[id]
@@ -319,6 +332,7 @@ func (s *Store) writePRDRecord(p *PRD) error {
 	s.rec.fileWrites++
 	s.rec.truncated += int64(truncated)
 	s.rec.hashes[p.ID] = sum
+	s.recordHistoryLocked(p)
 	// Drop side files this record no longer references.
 	if entries, err := os.ReadDir(filesDir); err == nil {
 		for _, e := range entries {

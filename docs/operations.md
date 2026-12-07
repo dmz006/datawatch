@@ -1650,6 +1650,7 @@ signal-cli -u +12125551234 unregister
 | `~/.local/share/signal-cli/` | Signal account keys and identity | Critical — lose this and you must re-link from scratch |
 | `~/.datawatch/identity.yaml` and `~/.datawatch/identity-backups/` | The operator identity and the daemon's own timestamped copies of it | Important — it is injected into every session; the backups are what bring it back after a bad save |
 | `~/.datawatch/logs/` | Session output logs | Nice to have — historical output |
+| `~/.datawatch/status-history.log` | When statuses changed (see [Status history](#status-history)) | Nice to have — cannot be rebuilt |
 
 Autonomous Automata state lives as plain JSONL files under the autonomous data directory: `prds.jsonl` (Automata) and, alongside it, `automations.jsonl` (Automations — named groups of Automata with next-step edges). Both are captured automatically by any backup of that directory.
 
@@ -1701,6 +1702,23 @@ An apply run first copies every touched record (the record file and its side fil
 **Project timeline.** The per-project read of when each plan, Automaton and task started and finished (`GET /api/projects/{name}/timeline`, MCP `project_timeline`, `datawatch projects timeline`, chat `project timeline`) is a pure read: no configuration key, no state, nothing stored, so nothing to change live and nothing that needs a restart. It needs autonomous enabled (503 otherwise) and, for a federated peer, the autonomous read capability. It returns one level per call, paged with `limit` (1 to 200, default 50) and `cursor`, so a large project is read in small pages; `focus` returns one plan's Automata and tasks in one unpaged reply. Each row also carries its `start`, `end`, `status` (completed, running, waiting, blocked, failed or cancelled) and `release`; task rows carry `depends_on`, and Automata-level and `focus` replies carry `edges`, the chain between Automata. The status, spans, dependency order and edges are worked out on each read from the Automaton summary (see *Project roll-up and read speed*), so nothing is stored and no setting changes them. The web app's Projects Gantt and Focus view draw it; the expanded rows are remembered per browser in local storage (`cs_projects_gantt_expanded_<project>`) and so is the dependency-edge choice (`cs_projects_gantt_edges`: `on`, `all` or `off`), nothing daemon-side. See [howto/projects-tab.md](howto/projects-tab.md#the-project-timeline).
 
 **Timeline chart.** The interval chart of the Automata (the Gantt-style view across all projects — every task as a bar with its start and end, blocked and waiting intervals, the today marker and the projected finish) is a pure read: no configuration key, no state, nothing stored when it is read, and therefore nothing to change live and nothing that needs a restart. It needs autonomous enabled (the route answers 503 when autonomous is off) and, for a federated peer, the autonomous read capability. Every surface — `GET /api/autonomous/timeline`, MCP `autonomous_timeline`, `datawatch autonomous timeline` (with `--json` for the raw body), and the `timeline` comm channel command — decodes the exact same object, so the surfaces can never disagree. See [howto/automata-timeline.md](howto/automata-timeline.md).
+
+### Status history
+
+The daemon appends status changes to `<data dir>/status-history.log` (by default `~/.datawatch/status-history.log`), encrypted when encryption is on. Include it in your backups. There is no setting, and no screen, command or API reads it yet.
+
+| Object | What is recorded |
+|---|---|
+| Automaton, story, task | created, status change, removed |
+| Automation and its members | created, status change, removed, and changes to the path between members |
+| Plan | created, state change, archived, order change |
+| Session | state change |
+
+An entry is written after the change itself is saved. If the history cannot be written, the change is kept and the daemon logs a warning. Objects that already existed when recording began get no entry until they next change.
+
+**Nothing rotates or prunes the file yet**, and the daemon keeps all of it in memory. With titles of 50 characters a task status change takes about 480 bytes (520 encrypted), so 100 changes add about 48 KB (52 KB). Longer titles take more.
+
+If the file is damaged, or was written with a different encryption setting from the current one, the daemon warns `status history is off` at start and runs without recording. Rename the file and restart to begin a new one.
 
 ### Identity backups
 
