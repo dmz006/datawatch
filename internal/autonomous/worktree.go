@@ -128,6 +128,8 @@ func EnsureWorktree(prd *PRD, baseRepo, worktreeDir string) (path, branch string
 		}
 	}
 
+	refs := automatonRefs(prd)
+	neverMade := registerCreation(refs[0], refs[1:], "autonomous.EnsureWorktree", baseRepo, path, branch, base)
 	if out, werr := runGitIn(baseRepo, "worktree", "add", "-b", branch, path, base); werr != nil {
 		// The branch may already exist from a prior attempt that got
 		// this far and then crashed before SavePRD persisted
@@ -141,6 +143,7 @@ func EnsureWorktree(prd *PRD, baseRepo, worktreeDir string) (path, branch string
 					msg += " / existing directory: " + ierr.Reason
 				}
 			}
+			neverMade()
 			return "", "", fmt.Errorf("%s: %w", msg, werr2)
 		}
 	}

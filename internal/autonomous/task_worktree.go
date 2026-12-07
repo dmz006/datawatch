@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/ownership"
 )
 
 // maxTaskSlugLen bounds the title part of a task branch / directory name.
@@ -91,10 +92,13 @@ func EnsureTaskWorktree(prd *PRD, task *Task, baseRepo, worktreeDir string) (pat
 		return path, branch, nil
 	}
 
+	neverMade := registerCreation(ownership.Ref{Level: ownership.LevelTask, ID: task.ID}, automatonRefs(prd),
+		"autonomous.EnsureTaskWorktree", baseRepo, path, branch, prd.Git.Branch)
 	if out, werr := runGitIn(baseRepo, "worktree", "add", "-b", branch, path, prd.Git.Branch); werr != nil {
 		// The branch may be left over from an attempt that crashed before
 		// the worktree was recorded: check the existing branch out instead.
 		if out2, werr2 := runGitIn(baseRepo, "worktree", "add", path, branch); werr2 != nil {
+			neverMade()
 			return "", "", fmt.Errorf("task worktree add (%s): %s / retry on existing branch: %s: %w", branch, strings.TrimSpace(out), strings.TrimSpace(out2), werr2)
 		}
 	}
@@ -275,6 +279,12 @@ func (m *Manager) cleanupTaskWorktrees(ctx context.Context, prd *PRD, run taskCl
 		filepath.Join(repo, ".datawatch", "verify"),
 	}}
 	ended := run.assessOnly || m.cleanupFinishedStatus(prd.Status)
+	// off calls no git, so it reads no tips and records no outcome.
+	record := run.mode != config.CleanupModeOff && repo != ""
+	var tips map[string]string
+	if record {
+		tips = ownedBranchTips(ctx, repo, prd.ID)
+	}
 	for si := range prd.Story {
 		for ti := range prd.Story[si].Tasks {
 			t := &prd.Story[si].Tasks[ti]
@@ -302,5 +312,8 @@ func (m *Manager) cleanupTaskWorktrees(ctx context.Context, prd *PRD, run taskCl
 		}
 	}
 	p.finish()
+	if record {
+		recordTaskCleanupRows(ctx, repo, prd.ID, p.kept, tips)
+	}
 	return p.removed
 }

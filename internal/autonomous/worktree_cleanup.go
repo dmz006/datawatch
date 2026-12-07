@@ -965,7 +965,15 @@ func (m *Manager) worktreeCleanupRun(opts WorktreeCleanupOptions) WorktreeCleanu
 	opts.Audit = m.worktreeCleanupAudit()
 	opts.Record = m.recordWorktreeRemoval
 	opts.ParkedWork = m.releaseParkedWork(opts.Mode)
-	opts.Backup = branchBackupIn(opts.Repo)
+	// The backup reads each tip just before the removal; the ledger records it.
+	backup, tips := branchBackupIn(opts.Repo), map[string]string{}
+	opts.Backup = func(ctx context.Context, branch string, ts int64) (string, string, error) {
+		ref, tip, err := backup(ctx, branch, ts)
+		if tip != "" {
+			tips[branch] = tip
+		}
+		return ref, tip, err
+	}
 	opts.Needed = func(branch, worktree string) string {
 		owner := ""
 		if prd := (&managerWorktreeProbe{m: m}).prdFor(branch); prd != nil {
@@ -974,7 +982,13 @@ func (m *Manager) worktreeCleanupRun(opts WorktreeCleanupOptions) WorktreeCleanu
 		return m.worktreeNeededBy(owner, worktree, branch)
 	}
 	opts.Now = func() time.Time { return time.Now().UTC() }
-	return CleanupWorktrees(opts)
+	res := CleanupWorktrees(opts)
+	ctx := opts.Ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	m.recordCleanupRows(ctx, opts.Repo, res, tips)
+	return res
 }
 
 // releaseParkedWork is the release's check of the ignored folders. In on mode
@@ -1035,9 +1049,12 @@ func (m *Manager) ReleaseAutomatonWorktree(prd *PRD) {
 	if prd == nil || prd.ID == "" || prd.Git.Branch == "" {
 		return
 	}
-	var archived bool
-	m.readLocked(func() { archived = prd.Status == PRDArchived })
-	if archived && m.cleanupArchivedOn() {
+	var status PRDStatus
+	m.readLocked(func() { status = prd.Status })
+	if m.cleanupFinishedStatus(status) {
+		endAutomatonRows(prd.ID)
+	}
+	if status == PRDArchived && m.cleanupArchivedOn() {
 		return
 	}
 	m.mu.Lock()
@@ -1072,6 +1089,8 @@ func (m *Manager) ReleaseAutomatonWorktree(prd *PRD) {
 	// work or anything that cannot be checked stays, and so does a branch with
 	// commits that are not on the default branch (task_worktree_keep.go).
 	m.cleanupTaskWorktrees(ctx, prd, taskCleanupRun{mode: mode})
+	// The completion step may have removed the worktree before this one runs.
+	settleOwnedRows(ctx, repo, prd.ID, nil)
 	if _, exists, err := branchTip(ctx, repo, prd.Git.Branch); err == nil && !exists {
 		return // the branch ref is gone: spare the report over every branch
 	}
