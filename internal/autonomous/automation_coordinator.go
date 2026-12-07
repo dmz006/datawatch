@@ -1023,7 +1023,7 @@ func (c *Coordinator) triagePass() {
 			}
 		default:
 			// Built work still has to be merged, so it is checked like completed work.
-			toMerge := prd.Status == PRDCompleted || prd.Status == PRDBuiltAwaitingProof
+			toMerge := keepsMergeRecord(prd.Status)
 			if !toMerge {
 				// archived and needs_review: the merge-pending check first
 				// (it may seed its episode from a merge_pending record
