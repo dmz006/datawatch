@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,7 +41,6 @@ func mqfCommit(t *testing.T, dir, rel, body string, extra ...string) {
 	mqfGit(t, dir, append([]string{"commit", "-q", "-m", "change " + rel}, extra...)...)
 }
 
-// mqfRepo is a repository with a bare remote and one finished branch, feature.
 type mqfRepo struct{ dir, notes string }
 
 func newMqfRepo(t *testing.T, mainFiles map[string]string) mqfRepo {
@@ -64,7 +64,6 @@ func newMqfRepo(t *testing.T, mainFiles map[string]string) mqfRepo {
 	return mqfRepo{dir: dir, notes: t.TempDir()}
 }
 
-// onFeature adds one more commit to the finished branch.
 func (m mqfRepo) onFeature(t *testing.T, rel, body string, extra ...string) {
 	t.Helper()
 	mqfGit(t, m.dir, "checkout", "-q", "feature")
@@ -108,10 +107,20 @@ func mqfRun(ctx context.Context, r *mergepipeline.Runner) (mergepipeline.RunResu
 	return r.Run(ctx, mergepipeline.RunRequest{Title: "Add the feature", Branches: []string{"feature"}})
 }
 
-// silentPush reports a push that never reaches the remote.
 type silentPush struct{ mergepipeline.ExecShipRunner }
 
 func (silentPush) PushCommit(context.Context, string, string, string, string) error { return nil }
+
+type mqfMovingMain struct {
+	mergepipeline.ExecShipRunner
+	once *sync.Once
+	move func()
+}
+
+func (s mqfMovingMain) PushCommit(ctx context.Context, dir, commit, branch, tag string) error {
+	s.once.Do(s.move)
+	return s.ExecShipRunner.PushCommit(ctx, dir, commit, branch, tag)
+}
 
 type heldLock struct{}
 
@@ -264,6 +273,20 @@ func TestRunFailureKindPerCause(t *testing.T) {
 		}},
 		{"a check that failed on main before the merge", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
 			return mqfRun(ctx, newMqfRepo(t, nil).runner(t, mqfRefresh, mqfCheck("exit 1"), mqfMerge, mqfPush))
+		}},
+		{"a check that failed on a moved main before the redo's merge", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
+			m := newMqfRepo(t, nil)
+			r := m.runner(t, mqfRefresh, mqfCheck("test ! -f broken.txt"), mqfMerge, mqfPush)
+			bare := mqfGit(t, m.dir, "remote", "get-url", "origin")
+			other := filepath.Join(m.notes, "other")
+			r.Ship = mqfMovingMain{once: &sync.Once{}, move: func() {
+				mqfGit(t, m.dir, "clone", "-q", bare, other)
+				mqfGit(t, other, "config", "user.email", "o@example.invalid")
+				mqfGit(t, other, "config", "user.name", "Other")
+				mqfCommit(t, other, "broken.txt", "someone else broke main\n")
+				mqfGit(t, other, "push", "-q", "origin", "main")
+			}}
+			return mqfRun(ctx, r)
 		}},
 		{"a check whose command is missing", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
 			return mqfRun(ctx, newMqfRepo(t, nil).runner(t, mqfRefresh, mqfMerge, mqfCheck("no-such-check-tool"), mqfPush))

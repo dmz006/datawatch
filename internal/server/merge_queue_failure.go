@@ -11,7 +11,6 @@ import (
 	"github.com/dmz006/datawatch/internal/mergepipeline"
 )
 
-// mergeFailureKind says whose fault a failed landing run is.
 type mergeFailureKind string
 
 const (
@@ -33,6 +32,10 @@ func classifyMergeRunFailure(res mergepipeline.RunResult, err error) mergeFailur
 	// The failed steps are read too: a held push after a failed check returns no error.
 	merged := false
 	for _, st := range res.Run.Steps {
+		// A redo starts again on a new main that this work is not merged into yet.
+		if st.Source == "redo" {
+			merged = false
+		}
 		kind := mergepipeline.Kind(st.Kind)
 		if st.Result == autonomous.MergeStepOK && kind == mergepipeline.KindShip && strings.HasPrefix(st.Detail, "merged: ") {
 			merged = true
