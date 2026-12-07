@@ -20,10 +20,8 @@ import (
 	"github.com/dmz006/datawatch/internal/secfile"
 )
 
-// Kind is what a row records.
 type Kind string
 
-// The kinds.
 const (
 	KindWorktree        Kind = "worktree"
 	KindBranch          Kind = "branch"
@@ -39,10 +37,9 @@ const (
 var kinds = []Kind{KindWorktree, KindBranch, KindPushedBranch, KindCheckpoint, KindRef,
 	KindFolder, KindCache, KindProcess, KindMCPRegistration}
 
-// Level is the kind of object that owns a row.
 type Level string
 
-// The levels. Not a closed list: some creators are owned by something else, such as a merge run.
+// Not a closed list: some creators are owned by something else, such as a merge run.
 const (
 	LevelProduct    Level = "product"
 	LevelProject    Level = "project"
@@ -52,16 +49,13 @@ const (
 	LevelSession    Level = "session"
 )
 
-// Ref names an owner or an object above it.
 type Ref struct {
 	Level Level  `json:"level"`
 	ID    string `json:"id"`
 }
 
-// EndRule says what ends the thing a row records.
 type EndRule string
 
-// The end rules.
 const (
 	EndsWithOwner      EndRule = "owner_end"
 	EndsDaysAfterOwner EndRule = "days_after_owner_end"
@@ -69,16 +63,14 @@ const (
 	EndsOnRelease      EndRule = "operator_releases"
 )
 
-// EndsWhen is a row's end rule. Days is used by EndsDaysAfterOwner only.
+// Days is read by EndsDaysAfterOwner only.
 type EndsWhen struct {
 	Rule EndRule `json:"rule"`
 	Days int     `json:"days,omitempty"`
 }
 
-// State is where a row is in its life.
 type State string
 
-// The states.
 const (
 	StateAlive   State = "alive"
 	StateEnded   State = "ended"
@@ -86,7 +78,6 @@ const (
 	StateKeep    State = "work_to_keep"
 )
 
-// Creator is the code place and the actor that made the thing.
 type Creator struct {
 	Place string `json:"place,omitempty"`
 	Actor string `json:"actor,omitempty"`
@@ -100,13 +91,11 @@ type Evidence struct {
 	Reason        string `json:"reason,omitempty"`
 }
 
-// Pin says who asked for a thing to be kept, and when.
 type Pin struct {
 	By string    `json:"by"`
 	At time.Time `json:"at"`
 }
 
-// Row is one created thing.
 type Row struct {
 	ID         string     `json:"id"`
 	UID        string     `json:"uid"`
@@ -164,31 +153,24 @@ func (r Row) check() error {
 	return fmt.Errorf("ownership: unknown end rule %q", r.EndsWhen.Rule)
 }
 
-// Audit action names, one event per successful write.
 const (
 	AuditCreated = "ownership_row_created"
 	AuditUpdated = "ownership_row_updated"
 )
 
-// AuditFunc receives one audit event per successful write.
 type AuditFunc func(action, subject string, details map[string]any)
 
-// Options are the ledger's settings.
 type Options struct {
-	// Machine fills a row that names none.
 	Machine string
 	Audit   AuditFunc
 }
 
 var (
-	// ErrNotFound means no row has that id or uid.
 	ErrNotFound = errors.New("ownership: no row matches that reference")
-	// ErrMove means the row's state does not allow the change.
-	ErrMove = errors.New("ownership: a row cannot move that way")
+	ErrMove     = errors.New("ownership: a row cannot move that way")
 )
 
-// Ledger holds one file per row under its folder and an index in memory.
-// Every method on a nil Ledger does nothing.
+// Every method on a nil Ledger does nothing, so creators need no check.
 type Ledger struct {
 	root string
 	key  []byte
@@ -201,10 +183,8 @@ type Ledger struct {
 
 var defaultLedger atomic.Pointer[Ledger]
 
-// SetDefault sets the ledger that creators register into.
 func SetDefault(l *Ledger) { defaultLedger.Store(l) }
 
-// Default is the ledger set by SetDefault, or nil.
 func Default() *Ledger { return defaultLedger.Load() }
 
 type envelope struct {
@@ -224,7 +204,6 @@ type metadata struct {
 	RemovedAt *time.Time `json:"removed_at,omitempty"`
 }
 
-// Open opens (creating if needed) the ledger under dir/ownership. A nil key stores plain files.
 // A row file that cannot be read is logged and skipped; it never fails the open.
 func Open(dir string, key []byte, opts Options) (*Ledger, error) {
 	if key != nil && len(key) != 32 {
@@ -313,8 +292,7 @@ func (l *Ledger) writeFile(r Row) error {
 	return secfile.WriteFile(filepath.Join(l.root, r.UID+".json"), payload, 0o600, nil)
 }
 
-// Register writes the row of a thing that is about to be made, as alive.
-// The ledger assigns id, uid, state and times.
+// Call before making the thing, so nothing exists that the ledger does not know.
 func (l *Ledger) Register(in Row) (Row, error) {
 	if l == nil {
 		return Row{}, nil
@@ -351,7 +329,6 @@ func (l *Ledger) newID(uid string) string {
 	return "own-" + compact
 }
 
-// End marks that the row's owner ended. It also returns a work-to-keep row to ended.
 func (l *Ledger) End(ref string) (Row, error) {
 	return l.move(ref, StateEnded, []State{StateAlive, StateKeep}, func(r *Row, now time.Time) {
 		if r.EndedAt == nil {
@@ -361,14 +338,13 @@ func (l *Ledger) End(ref string) (Row, error) {
 	})
 }
 
-// Keep marks an ended row as work to keep, with the guard's reason.
 func (l *Ledger) Keep(ref, reason string) (Row, error) {
 	return l.move(ref, StateKeep, []State{StateEnded}, func(r *Row, _ time.Time) {
 		r.Evidence.Reason = reason
 	})
 }
 
-// Remove marks an ended row as removed. RemovedCommit, Bytes and Reason are taken from ev.
+// ev.Commit is ignored, so the commit seen at registration is kept.
 func (l *Ledger) Remove(ref string, ev Evidence) (Row, error) {
 	return l.move(ref, StateRemoved, []State{StateEnded}, func(r *Row, now time.Time) {
 		r.RemovedAt = &now
@@ -376,7 +352,6 @@ func (l *Ledger) Remove(ref string, ev Evidence) (Row, error) {
 	})
 }
 
-// NeverMade closes an alive row whose thing could not be made.
 func (l *Ledger) NeverMade(ref string) (Row, error) {
 	return l.move(ref, StateRemoved, []State{StateAlive}, func(r *Row, now time.Time) {
 		r.RemovedAt = &now
@@ -435,13 +410,11 @@ func (l *Ledger) audit(action string, r Row, from State, actor string) {
 	l.opts.Audit(action, r.Name, d)
 }
 
-// Under returns every row owned by the object or by anything below it, oldest first.
 func (l *Ledger) Under(level Level, id string) []Row {
 	at := Ref{Level: level, ID: id}
 	return l.rows(func(r *Row) bool { return r.Owner == at || slices.Contains(r.Parents, at) })
 }
 
-// Named returns the rows not yet removed for one thing, oldest first.
 func (l *Ledger) Named(kind Kind, repository, name string) []Row {
 	return l.rows(func(r *Row) bool {
 		return r.State != StateRemoved && r.Kind == kind && r.Repository == repository && r.Name == name
