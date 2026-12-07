@@ -6906,7 +6906,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// delivery/capture changes.
 			if useSession {
 				specHash := sha256.Sum256([]byte(task.ID + "|" + prompt))
-				outputFile := filepath.Join(taskDir, ".verify-output-"+hex.EncodeToString(specHash[:8])+".json")
+				outputFile := filepath.Join(taskDir, verifierOutputName(task.ID, hex.EncodeToString(specHash[:8])))
 				deliverPrompt := autonomouspkg.JudgePromptForDelivery(taskDir, task.ID+"-verify", vbackend, prompt, cfg.Autonomous.JudgePromptFileThresholdLines)
 				sessionTask := sessionJudgmentTask(deliverPrompt, taskDir, outputFile)
 				// A session ended at the run cap is retried exactly once on the

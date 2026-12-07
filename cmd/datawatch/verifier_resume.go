@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/config"
@@ -12,7 +13,15 @@ import (
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 )
 
-const verifierOutputGlob = ".verify-output-*.json"
+// Tasks can share a project folder, so the verdict file name carries the task it belongs to.
+func verifierOutputName(taskID, hash string) string {
+	return ".verify-output-" + taskID + "-" + hash + ".json"
+}
+
+// The hash is matched at its exact width so task "a" never matches the files of a task "a-test".
+func verifierOutputGlob(taskID string) string {
+	return verifierOutputName(taskID, strings.Repeat("[0-9a-f]", 16))
+}
 
 func wireVerifierResume(amgr *autonomouspkg.Manager, cfg *config.Config) {
 	amgr.SetVerifierReattachFn(func(prdID, taskID, sessionID string) {
@@ -43,8 +52,8 @@ func verifyingTaskDir(amgr *autonomouspkg.Manager, prdID, taskID string) (string
 }
 
 // A verdict file older than the task's current run belongs to an earlier attempt.
-func newestVerifierOutput(dir string, since time.Time) string {
-	matches, _ := filepath.Glob(filepath.Join(dir, verifierOutputGlob))
+func newestVerifierOutput(dir, taskID string, since time.Time) string {
+	matches, _ := filepath.Glob(filepath.Join(dir, verifierOutputGlob(taskID)))
 	var best string
 	var bestAt time.Time
 	for _, m := range matches {
@@ -64,7 +73,7 @@ func readPersistedVerifierVerdict(amgr *autonomouspkg.Manager, prdID, taskID str
 	if dir == "" {
 		return nil, false
 	}
-	name := newestVerifierOutput(dir, since)
+	name := newestVerifierOutput(dir, taskID, since)
 	if name == "" {
 		return nil, false
 	}
@@ -104,14 +113,20 @@ func reattachVerifierWaiter(amgr *autonomouspkg.Manager, cfg *config.Config, prd
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	fmt.Printf("[%s] prd=%s re-attached to verifier session %s\n", name, prdID, sessionID)
+	var readFrom string
 	relocate := func() (string, bool) {
-		if f := newestVerifierOutput(dir, since); f != "" {
-			return autonomouspkg.PeekProjectFile(dir, f)
+		f := newestVerifierOutput(dir, taskID, since)
+		if f == "" {
+			return "", false
 		}
-		return "", false
+		content, ok := autonomouspkg.PeekProjectFile(dir, f)
+		if ok {
+			readFrom = filepath.Join(dir, f)
+		}
+		return content, ok
 	}
 	content, _, err := waitOneShotJSONSession(ctx, cfg, prdID, name, "", "", dir,
-		filepath.Join(dir, verifierOutputGlob), timeout, sessionID, time.Now(), relocate)
+		filepath.Join(dir, verifierOutputGlob(taskID)), timeout, sessionID, time.Now(), relocate)
 	var verdict autonomouspkg.VerificationResult
 	if err != nil {
 		verdict = verifierSessionInfraResult(err)
@@ -120,5 +135,11 @@ func reattachVerifierWaiter(amgr *autonomouspkg.Manager, cfg *config.Config, prd
 	}
 	if !amgr.ConsumeVerifierResult(prdID, taskID, verdict) {
 		fmt.Printf("[%s] prd=%s task=%s verdict not applied (task no longer verifying)\n", name, prdID, taskID)
+		return
+	}
+	if readFrom != "" {
+		if rerr := autonomouspkg.RemoveJudgeOutputFile(readFrom); rerr != nil {
+			fmt.Printf("[%s] prd=%s task=%s verdict file not removed: %v\n", name, prdID, taskID, rerr)
+		}
 	}
 }

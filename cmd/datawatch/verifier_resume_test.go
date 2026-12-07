@@ -43,7 +43,7 @@ func TestVerifierResumeReaderReturnsTheVerdictOfTheCurrentRunOnly(t *testing.T) 
 	if _, ok := readPersistedVerifierVerdict(amgr, prdID, taskID); ok {
 		t.Fatal("no verdict file, yet the reader returned a verdict")
 	}
-	file := filepath.Join(dir, ".verify-output-0123456789abcdef.json")
+	file := filepath.Join(dir, ".verify-output-"+taskID+"-0123456789abcdef.json")
 	if err := os.WriteFile(file, []byte(`{"ok":true,"summary":"fine"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,8 @@ func TestVerifierResumeWaiterAppliesTheSurvivingSessionsVerdict(t *testing.T) {
 	pointLoopbackAt(t, srv.URL)
 
 	amgr, cfg, dir, prdID, taskID := verifierResumeFixture(t)
-	if err := os.WriteFile(filepath.Join(dir, ".verify-output-0123456789abcdef.json"), []byte(`{"ok":true,"summary":"fine"}`), 0o600); err != nil {
+	file := filepath.Join(dir, ".verify-output-"+taskID+"-0123456789abcdef.json")
+	if err := os.WriteFile(file, []byte(`{"ok":true,"summary":"fine"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -85,5 +86,31 @@ func TestVerifierResumeWaiterAppliesTheSurvivingSessionsVerdict(t *testing.T) {
 	task := got.Story[0].Tasks[0]
 	if task.Status != autonomouspkg.TaskCompleted || task.Verification == nil || !task.Verification.OK {
 		t.Fatalf("task = status %q verification %+v, want completed with the surviving verifier's pass", task.Status, task.Verification)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("the recorded verdict file is still in the project folder (stat error %v)", err)
+	}
+}
+
+// docs/datawatch-definitions.md "Verifying restart behavior": boot uses the verdict the task's own verifier left.
+func TestVerifierResumeReaderNeverReturnsAnotherTasksVerdict(t *testing.T) {
+	amgr, _, dir, prdID, _ := verifierResumeFixture(t)
+	started := time.Now().Add(-time.Hour)
+	task := func(id string) autonomouspkg.Task {
+		return autonomouspkg.Task{ID: id, Title: id, Status: autonomouspkg.TaskVerifying, StartedAt: &started}
+	}
+	err := amgr.Store().SetStories(prdID, []autonomouspkg.Story{{Title: "s", Tasks: []autonomouspkg.Task{task("task-a"), task("task-a-test")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, ".verify-output-task-a-test-0123456789abcdef.json")
+	if err := os.WriteFile(file, []byte(`{"ok":true,"summary":"verdict of task-a-test"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := readPersistedVerifierVerdict(amgr, prdID, "task-a"); ok {
+		t.Fatalf("task-a was given a verdict it never got: ok=%v summary=%q", v.OK, v.Summary)
+	}
+	if _, ok := readPersistedVerifierVerdict(amgr, prdID, "task-a-test"); !ok {
+		t.Fatal("task-a-test was not given its own verdict")
 	}
 }
