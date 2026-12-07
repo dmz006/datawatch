@@ -305,6 +305,8 @@ func (o ManagerAdvanceOps) Automata(_ context.Context) []AdvanceAutomaton {
 		switch prd.Status {
 		case PRDCompleted, PRDRejected, PRDCancelled, PRDArchived:
 			continue
+		case PRDBuiltAwaitingProof:
+			continue // only landing moves it on; a repair would run it again
 		case PRDHeld:
 			// A held Automaton waits by operator decision; no repair is
 			// found for it or applied to it.

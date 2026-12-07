@@ -446,7 +446,8 @@ func (s *Store) archiveEligibility(p *PRD, now time.Time, retention time.Duratio
 		return false, "template", false
 	}
 	shipped := strings.TrimSpace(p.MergeCommit) != ""
-	finished := p.Status == PRDCompleted || p.Status == PRDCancelled || shipped
+	// A shipped commit does not end built work: it keeps its detail until proven.
+	finished := p.Status != PRDBuiltAwaitingProof && (p.Status == PRDCompleted || p.Status == PRDCancelled || shipped)
 	if !finished {
 		return false, "not finished (status " + string(p.Status) + ")", false
 	}

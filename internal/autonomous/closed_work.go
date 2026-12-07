@@ -136,12 +136,16 @@ func shortCommit(c string) string {
 // Automaton must not start, or two empty strings. Only the Automaton's own
 // record is read. The caller holds the store lock or passes a snapshot.
 //
-//   - work_closed: the status is completed, cancelled, archived or rejected;
+//   - work_closed: the status is completed, cancelled, archived, rejected or
+//     built_awaiting_proof;
 //   - already_shipped: its own shipped record is set, the status is queued,
 //     failed or blocked, and no override covers the record.
 func closedWorkRefusal(p *PRD) (code, text string) {
 	if p == nil {
 		return "", ""
+	}
+	if NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
+		return LaneFillReasonWorkClosed, builtNoStartText
 	}
 	if closedWorkStatus(p.Status) {
 		text = fmt.Sprintf("is %s (closed work): it never runs", NormalizePRDStatus(p.Status))
@@ -156,6 +160,8 @@ func closedWorkRefusal(p *PRD) (code, text string) {
 	}
 	return "", ""
 }
+
+const builtNoStartText = "is built and waiting to land: it does not run again unless it is reset"
 
 // shadowNoted keeps the shadow log to one line per Automaton and reason.
 var shadowNoted sync.Map
@@ -312,6 +318,10 @@ func (m *Manager) ForceClosedWork(id, actor, reason string) (*PRD, error) {
 	at := m.holdNow()
 	var refuse error
 	err := m.store.CommitPRDIfRev(id, rev, func(p *PRD) bool {
+		if NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
+			refuse = fmt.Errorf("automaton %q %s", id, builtNoStartText)
+			return false
+		}
 		if forceStands(p) {
 			refuse = fmt.Errorf("automaton %q already carries a force for commit %s", id, shortCommit(p.ClosedWorkOverride.Commit))
 			return false

@@ -74,7 +74,8 @@ func (m *Manager) worktreeNeededBy(owner, folder, branch string) string {
 	found := ""
 	m.store.WithLock(func() {
 		for _, p := range prds {
-			if p == nil || p.ID == owner {
+			// Built work needs its own folder and branches until it has landed.
+			if p == nil || (p.ID == owner && NormalizePRDStatus(p.Status) != PRDBuiltAwaitingProof) {
 				continue
 			}
 			switch NormalizePRDStatus(p.Status) {
