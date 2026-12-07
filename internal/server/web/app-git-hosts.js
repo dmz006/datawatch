@@ -169,15 +169,21 @@ function hostTestPath(name) {
 // are kept; an empty credential source reads as host_login.
 function hostsFromConfig(cfg) {
   const list = cfg && cfg.git && Array.isArray(cfg.git.hosts) ? cfg.git.hosts : [];
-  return list.filter((h) => h && typeof h === 'object').map((h) => ({
-    name: String(h.name || ''),
-    kind: String(h.kind || 'github'),
-    base_url: String(h.base_url || ''),
-    credential_source: String(h.credential_source || 'host_login'),
-    vault_secret: String(h.vault_secret || ''),
-    sign_tags: h.sign_tags === true,
-    signing_key: String(h.signing_key || ''),
-  }));
+  return list.filter((h) => h && typeof h === 'object').map((h) => {
+    const group = {
+      name: String(h.name || ''),
+      kind: String(h.kind || 'github'),
+      base_url: String(h.base_url || ''),
+      credential_source: String(h.credential_source || 'host_login'),
+      vault_secret: String(h.vault_secret || ''),
+      sign_tags: h.sign_tags === true,
+      signing_key: String(h.signing_key || ''),
+    };
+    // GitHub Enterprise: the card has no base URL field for github, so a
+    // stored one is marked to be saved back unchanged.
+    if (group.kind === 'github' && group.base_url) group.keep_base_url = true;
+    return group;
+  });
 }
 
 // readinessRowsFromEntries flattens GET /api/git/hosts entries
@@ -221,7 +227,7 @@ function buildHostsPatch(groups) {
       credential_source: source,
       sign_tags: row.sign_tags === true,
     };
-    if (baseUrlVisible(kind) && base) entry.base_url = base;
+    if (base && (baseUrlVisible(kind) || row.keep_base_url)) entry.base_url = base;
     if (vaultSecretVisible(source)) entry.vault_secret = vault;
     const signingKey = String(row.signing_key || '').trim();
     if (signingKey) entry.signing_key = signingKey;

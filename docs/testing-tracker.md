@@ -15,6 +15,7 @@ Do not mark **Validated=Yes** based solely on unit tests.
 |---|---|---|---|---|---|---|---|---|
 | `PUT /api/config` stores a scan key | `TestConfigPut_AcceptedKeyTakesEffectAndPersists` | `go test ./internal/server -run ConfigPut_` | `rules_grader_enabled` is stored, saved and listed as applied | Unit | Yes | Pass | No | The test does not check the running Automata manager; a `false` or `0` write does not reach it until restart |
 | `PUT /api/config` answers 400 with `unknown_keys` | `TestConfigPut_UnknownKeyIsNamedNotApplied` | `go test ./internal/server -run ConfigPut_` | An unknown key is named and not listed as applied; known keys of the same request are stored | Unit | Yes | Pass | No | CLI, MCP, chat and web app not driven |
+| Every key the web app writes through `PUT /api/config` is stored, or is on the named list | `TestWebConfigKeys_ListsMatchTheHandler`, `internal/server/web/app-config-write-keys.test.js` | `go test ./internal/server -run WebConfigKeys` and `node --test internal/server/web/app-config-write-keys.test.js` | Proxy, Git hosts, Default LLM backend and the config editor send stored keys; the lists in `internal/server/testdata/web_config_keys.json` match the handler | Unit | Yes | Pass | No | Not tried in a browser against a running daemon |
 
 ## pi model record, chat router guard — next patch above main
 

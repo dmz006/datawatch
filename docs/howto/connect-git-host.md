@@ -231,7 +231,7 @@ Settings → General → **Git hosts** is the in-browser editor for the same `gi
 - Editable fields: **Name**, **Kind**, **Base URL** (hidden for GitHub), **Credential source**, and **Vault secret name** (shown only for `vault`; the entry name, never the value).
 - **Add host** and **Remove** change the list. **Save git hosts** validates the whole list and writes it in one `PUT /api/config` (`git.hosts`). A failure names the first problem.
 - **Test connection** runs the test for the host by its saved name.
-- The card does not edit `sign_tags` or `signing_key`. It keeps the values you set in the config.
+- The card does not edit `sign_tags`, `signing_key` or a GitHub entry's `base_url` (GitHub Enterprise). It keeps the values you set in the config.
 - If the config fails to load, the editor stays off, so a save cannot overwrite the list with one you did not see.
 
 ## All options (per channel)

@@ -97,6 +97,13 @@ test('buildHostsPatch drops fields hidden for the kind or source', () => {
   assert.equal(res.value[0].vault_secret, undefined);
 });
 
+test('a stored GitHub Enterprise base URL is saved back', () => {
+  const groups = G.hostsFromConfig({ git: { hosts: [
+    { name: 'ent', kind: 'github', base_url: 'https://github.example.test' },
+  ] } });
+  assert.equal(G.buildHostsPatch(groups).value[0].base_url, 'https://github.example.test');
+});
+
 test('buildHostsPatch reports each validation problem and returns no value', () => {
   const res = G.buildHostsPatch([
     { name: '', kind: 'github' },

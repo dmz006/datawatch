@@ -23002,7 +23002,13 @@ function saveConfigViewerEdit() {
     result.innerHTML = `<span style="color:var(--error);">✗ ${escHtml(t('config_viewer_invalid_json')||'Invalid JSON')}: ${escHtml(e.message)}</span>`;
     return;
   }
+  // Only what was edited is sent: the loaded document also holds read-only
+  // blocks that are not settings, and the daemon refuses those.
   const patch = _flattenConfigForPatch(parsed, '');
+  const loaded = _flattenConfigForPatch(window._configViewerData || {}, '');
+  for (const k of Object.keys(patch)) {
+    if (JSON.stringify(patch[k]) === JSON.stringify(loaded[k])) delete patch[k];
+  }
   result.textContent = t('config_viewer_saving') || 'Saving…';
   apiFetch('/api/config', { method: 'PUT', body: JSON.stringify(patch) }).then(() => {
     // Collapse back to view mode directly (not via toggleConfigViewerEdit,
@@ -27222,7 +27228,7 @@ function setActiveLLM(name) {
   fetch(_apiPath('/api/config'), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...tokenHeader() },
-    body: JSON.stringify({ 'session.backend_family': name }),
+    body: JSON.stringify({ 'session.llm_backend': name }),
   })
     .then(r => r.ok ? loadLLMTabConfig() : showToast('Save failed', 'error'))
     .catch(() => showToast('Save failed', 'error'));
@@ -27301,7 +27307,7 @@ const GENERAL_CONFIG_FIELDS = [
   { id: 'dw', section: 'datawatch', docs: 'howto/setup-and-install.md', fields: [
     { key: 'session.log_level', label: 'Log level', type: 'select', options: ['info','debug','warn','error'] },
     { key: 'server.auto_restart_on_config', label: 'Auto-restart on config save', type: 'toggle' },
-    { key: 'session.backend_family', label: 'Default LLM backend', type: 'llm_select' },
+    { key: 'session.llm_backend', label: 'Default LLM backend', type: 'llm_select' },
     // Memory ceiling: the share of host memory a verification run may use,
     // bounded by a floor and a cap. Each has a ? help entry that opens the
     // memory ceiling section of the operations docs.
@@ -32146,7 +32152,7 @@ function loadProxySettings() {
 }
 
 function toggleProxySetting(key, val) {
-  apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ key, value: val }) })
+  apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ [key]: val }) })
     .then(() => { showToast('Saved', 'success', 1500); loadProxySettings(); })
     .catch(e => showToast('Save failed: ' + e.message, 'error'));
 }
@@ -32154,7 +32160,7 @@ function toggleProxySetting(key, val) {
 function updateProxySetting(key, val) {
   const num = parseInt(val, 10);
   if (isNaN(num) || num < 0) return;
-  apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ key, value: num }) })
+  apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ [key]: num }) })
     .then(() => showToast('Saved', 'success', 1500))
     .catch(e => showToast('Save failed: ' + e.message, 'error'));
 }
@@ -32297,7 +32303,7 @@ function saveGitHosts() {
     if (msg) msg.textContent = t('git_hosts_row_label', [e.index + 1]) + ': ' + t(e.key);
     return;
   }
-  apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ key: 'git.hosts', value: res.value }) })
+  apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ 'git.hosts': res.value }) })
     .then(() => { showToast(t('git_hosts_saved'), 'success', 1500); loadGitHostsCard(); })
     .catch((e) => showToast(t('git_hosts_save_failed') + ': ' + e.message, 'error'));
 }
