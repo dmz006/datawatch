@@ -139,4 +139,19 @@ func TestBuiltWorkIsNotStartedAgain(t *testing.T) {
 	if err := m.refuseClosedWork(p); err != nil || p.Status != PRDDraft {
 		t.Fatalf("after a reset: %s %v", p.Status, err)
 	}
+
+	cfg := DefaultConfig()
+	cfg.ShippedRefusal = ShippedRefusalOff
+	off, err := NewManager(t.TempDir(), cfg, func(DecomposeRequest) (string, error) {
+		return `{"title":"x","stories":[{"title":"replanned","tasks":[{"title":"new task","spec":"y"}]}]}`, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = builtFixture(t, off)
+	_, err = off.Decompose(p.ID)
+	refused("plan with the setting off", err)
+	if got, _ := off.Store().GetPRD(p.ID); len(got.Story) != 1 || len(got.Story[0].Tasks) != 1 || got.Story[0].Tasks[0].ID != "t1" {
+		t.Errorf("planning replaced the tasks of built work: %+v", got.Story)
+	}
 }
