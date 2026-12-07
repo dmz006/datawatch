@@ -45,7 +45,7 @@ type arcMember struct {
 	// Stage is the operator's stage label; Maintenance members carry a
 	// label naming maintenance.
 	Stage  string
-	Status string // pending, running, completed, blocked, failed, skipped, cancelled
+	Status string // pending, running, completed, blocked, failed, skipped, cancelled, built_awaiting_proof
 	// BlockedReason is the member's own plain-language reason, when it has one.
 	BlockedReason string
 }
@@ -116,6 +116,8 @@ type arcStage struct {
 	Running int     `json:"running"`
 	Blocked int     `json:"blocked"`
 	Percent float64 `json:"percent"`
+
+	BuiltAwaitingProof int `json:"built_awaiting_proof,omitempty"`
 }
 
 // arcMaintenance is the maintenance lane: counts only.
@@ -124,6 +126,8 @@ type arcMaintenance struct {
 	Done    int `json:"done"`
 	Running int `json:"running"`
 	Blocked int `json:"blocked"`
+
+	BuiltAwaitingProof int `json:"built_awaiting_proof,omitempty"`
 }
 
 // arcBlockedStage names a blocked stage and says why in plain language.
@@ -199,8 +203,10 @@ func arcStageOf(label string) string {
 	return ""
 }
 
-func arcCount(st string, running, done, blocked *int) {
+func arcCount(st string, running, done, blocked, built *int) {
 	switch st {
+	case string(autonomous.PRDBuiltAwaitingProof):
+		*built++
 	case "completed", "skipped":
 		*done++
 	case "running":
@@ -274,11 +280,11 @@ func (b arcBuilder) buildArc(arcID string) arcArcView {
 			continue
 		case "maintenance":
 			maint.Total++
-			arcCount(m.Status, &maint.Running, &maint.Done, &maint.Blocked)
+			arcCount(m.Status, &maint.Running, &maint.Done, &maint.Blocked, &maint.BuiltAwaitingProof)
 		default:
 			s := stages[id]
 			s.Total++
-			arcCount(m.Status, &s.Running, &s.Done, &s.Blocked)
+			arcCount(m.Status, &s.Running, &s.Done, &s.Blocked, &s.BuiltAwaitingProof)
 			if (m.Status == "blocked" || m.Status == "failed") && reasons[id] == "" {
 				reasons[id] = arcMemberReason(m)
 			}
@@ -413,6 +419,17 @@ func (s *Server) arcBuilder() arcBuilder {
 
 type serverArcSource struct{ s *Server }
 
+// A built member's own status still says running or completed; neither is true of it.
+func arcMemberStatus(member autonomous.MemberStatus, prd autonomous.PRDStatus) string {
+	switch member {
+	case autonomous.MemberPending, autonomous.MemberRunning, autonomous.MemberCompleted:
+		if prd == autonomous.PRDBuiltAwaitingProof {
+			return string(prd)
+		}
+	}
+	return string(member)
+}
+
 func (a serverArcSource) Arcs() []arcInfo {
 	var out []arcInfo
 	for _, raw := range a.s.autonomousMgr.ListAutomations() {
@@ -427,6 +444,7 @@ func (a serverArcSource) Arcs() []arcInfo {
 				if v, found := a.s.autonomousMgr.GetPRD(m.PRDID); found {
 					if prd, isPRD := v.(*autonomous.PRD); isPRD && prd != nil {
 						mem.Title, mem.BlockedReason = prd.Title, prd.BlockedReason
+						mem.Status = arcMemberStatus(m.Status, prd.Status)
 					}
 				}
 			}

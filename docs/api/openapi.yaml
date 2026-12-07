@@ -7780,6 +7780,10 @@ paths:
       operationId: autonomousPRDList
       tags: [Autonomous]
       description: |
+        `status=built_awaiting_proof` selects Automata whose tasks are done and
+        whose work has not landed. `status=completed` does not select them and
+        `active=1` includes them.
+
         A row of the list can carry the derived, read-only merge_state field,
         with the value finished_not_merged when a finished record (completed,
         or archived since) still holds commits on its working branch that
@@ -12678,7 +12682,7 @@ paths:
       tags: [Singletons]
       parameters:
         - {name: arc, in: query, required: false, schema: {type: string}, description: Plan (Automation) id; default is the first plan with staged work}
-      responses: {"200": {description: "OK; a part this daemon cannot read reports available=false with a reason, never a 5xx"}}
+      responses: {"200": {description: "OK; a part this daemon cannot read reports available=false with a reason, never a 5xx. A stage or the maintenance lane counts built, not landed work in built_awaiting_proof (absent when none), not in done or running"}}
   /api/analytics:
     get:
       summary: Aggregate analytics — session counts, backend distribution, cost summary
@@ -12893,7 +12897,9 @@ paths:
         on the project's default branch, or when it carries a shipped record; its
         finish time is the merge or ship time when known, else its last update. A
         task counts from its own completion time, whatever the Automaton's final
-        status, and never twice.
+        status, and never twice. An Automaton in `built_awaiting_proof` is not
+        finished; each group counts those in `built_awaiting_proof`, left out when
+        there are none.
       operationId: projectsRollup
       tags: [Singletons]
       parameters:
@@ -12930,7 +12936,8 @@ paths:
         release work) merged with the project's daily progress snapshots, newest
         first and paged. `gantt` gives one row per Automaton and one per task
         with start, end and state from the stored timestamps. Gantt rows cover
-        every matching Automaton and are not paged.
+        every matching Automaton and are not paged. Automata in
+        `built_awaiting_proof` are not listed.
       operationId: projectsHistory
       tags: [Singletons]
       parameters:
@@ -12982,7 +12989,8 @@ paths:
         time), a task spans its start to its completion, and an arc spans the
         earliest Automaton start to the latest Automaton end. A shipped
         Automaton reads `completed` whatever its record says, and `release`
-        carries the release it merged into. Rows inside an arc are ordered by completion, then
+        carries the release it merged into. A `built_awaiting_proof` Automaton
+        reads `waiting`, with that value in `state`. Rows inside an arc are ordered by completion, then
         adjusted so a dependency sits above its dependent. Task rows carry
         `depends_on`; `level=automata` and `focus` replies carry `edges` taken
         from the Automation's member order and its on-complete, on-blocked and
@@ -14750,6 +14758,7 @@ components:
               session_ids: {type: array, items: {type: string}}
         tasks: {type: object, properties: {done: {type: integer}, total: {type: integer}}}
         points: {type: number}
+        built_awaiting_proof: {type: integer, description: "Automata built and not landed; absent when none"}
         throughput:
           type: object
           properties:

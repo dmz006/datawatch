@@ -8208,6 +8208,10 @@ paths:
       operationId: autonomousPRDList
       tags: [Autonomous]
       description: |
+        `status=built_awaiting_proof` selects Automata whose tasks are done and
+        whose work has not landed. `status=completed` does not select them and
+        `active=1` includes them.
+
         A row of the list can carry the derived, read-only merge_state field,
         with the value finished_not_merged when a finished record (completed,
         or since archived) still holds commits on its working branch that
@@ -13391,7 +13395,9 @@ paths:
         on the project's default branch, or when it carries a shipped record; its
         finish time is the merge or ship time when known, else its last update. A
         task counts from its own completion time, whatever the Automaton's final
-        status, and never twice.
+        status, and never twice. An Automaton in `built_awaiting_proof` is not
+        finished; each group counts those in `built_awaiting_proof`, left out when
+        there are none.
       operationId: projectsRollup
       tags: [Singletons]
       parameters:
@@ -13431,7 +13437,8 @@ paths:
         release work) merged with the project's daily progress snapshots, newest
         first and paged. `gantt` gives one row per Automaton and one per task
         with start, end and state from the stored timestamps. Gantt rows cover
-        every matching Automaton and are not paged.
+        every matching Automaton and are not paged. Automata in
+        `built_awaiting_proof` are not listed.
       operationId: projectsHistory
       tags: [Singletons]
       parameters:

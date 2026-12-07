@@ -346,6 +346,10 @@ func timelineAutomatonSpan(p *autonomous.SummaryEntry) timelineSpan {
 	case tlStatusCompleted, tlStatusFailed, tlStatusCancelled:
 		end = timePtr(p.UpdatedAt)
 	}
+	// Built work reads waiting, but its run is over, so the bar must not run to now.
+	if p.Status == autonomous.PRDBuiltAwaitingProof {
+		end = timePtr(p.UpdatedAt)
+	}
 	s.add(timePtr(p.CreatedAt), end, running)
 	return s
 }

@@ -84,11 +84,12 @@ type rollupFlight struct {
 
 // rollupMergeSensitive reports whether a roll-up built from entries shows a
 // derived merge state that git can change with no Automaton write: a
-// completed or archived Automaton that has a work branch.
+// completed, built or archived Automaton that has a work branch.
 func rollupMergeSensitive(entries []autonomous.SummaryEntry) bool {
 	for i := range entries {
 		e := &entries[i]
-		if e.GitBranch != "" && (e.Status == autonomous.PRDCompleted || e.Status == autonomous.PRDArchived) {
+		if e.GitBranch != "" && (e.Status == autonomous.PRDCompleted || e.Status == autonomous.PRDArchived ||
+			e.Status == autonomous.PRDBuiltAwaitingProof) {
 			return true
 		}
 	}

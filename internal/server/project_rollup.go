@@ -105,6 +105,8 @@ type rollupGroup struct {
 	Tasks        rollupTasks       `json:"tasks"`
 	Points       float64           `json:"points"`
 	Throughput   rollupThroughput  `json:"throughput"`
+	// BuiltAwaitingProof counts work that is built and not landed, so it is not finished.
+	BuiltAwaitingProof int `json:"built_awaiting_proof,omitempty"`
 }
 
 // projectRollup is the GET /api/projects/{name}/rollup response.
@@ -275,6 +277,7 @@ func buildProjectRollup(in rollupInput) projectRollup {
 		out.Total.Points += g.Points
 		out.Total.Throughput.AutomataFinished += g.Throughput.AutomataFinished
 		out.Total.Throughput.TasksFinished += g.Throughput.TasksFinished
+		out.Total.BuiltAwaitingProof += g.BuiltAwaitingProof
 	}
 	setPerDay(&out.Total.Throughput, in.WindowDays)
 
@@ -296,6 +299,9 @@ func rollupAutomatonFor(p *autonomous.SummaryEntry, auto string, in rollupInput,
 	}
 	if in.MergeState != nil {
 		ra.MergeState = in.MergeState(*p)
+	}
+	if display == string(autonomous.PRDBuiltAwaitingProof) {
+		g.BuiltAwaitingProof++
 	}
 	finished, finishedAt := rollupFinished(p, in)
 	ra.Finished = finished
