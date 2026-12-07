@@ -1,9 +1,7 @@
 package autonomous
 
-// StatusClass sorts the stored Automaton statuses by what can still happen to the work.
 type StatusClass string
 
-// The classes.
 const (
 	StatusClassOpen  StatusClass = "open"
 	StatusClassBuilt StatusClass = "built" // built and waiting to land

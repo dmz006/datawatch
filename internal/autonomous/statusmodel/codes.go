@@ -40,8 +40,7 @@ func (b *builder) cannotTell() {
 	b.add(NoEngineValue, fact(FactUnreadable), "cannot_tell", KindStopped, textCannotTell)
 }
 
-// proofStates records built-and-unproved and awaiting-recheck. Only the
-// Automaton stores a value for the first; other levels have to establish it.
+// Only the Automaton stores a value for built-and-unproved; other levels have to establish it.
 func (b *builder) proofStates() {
 	engine, cause := NoEngineValue, fact(FactBuiltAwaitingProof)
 	if b.level == LevelAutomaton {
