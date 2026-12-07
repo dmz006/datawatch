@@ -81,13 +81,23 @@ func TestBridgeHealth_WedgedBridgeTimeout(t *testing.T) {
 	var port int
 	_, _ = fmt.Sscanf(mustPort(l), "%d", &port)
 
+	var held []net.Conn
+	done := make(chan struct{})
+	defer func() {
+		_ = l.Close()
+		<-done
+		for _, c := range held {
+			_ = c.Close()
+		}
+	}()
 	go func() {
+		defer close(done)
 		for {
 			c, err := l.Accept()
 			if err != nil {
 				return
 			}
-			_ = c // accept and hold, never answer
+			held = append(held, c) // accept and hold, never answer
 		}
 	}()
 
