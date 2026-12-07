@@ -3512,7 +3512,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				if rErr := r.Run(ctx); rErr != nil && rErr != context.Canceled {
+				if rErr := runRouterGuarded("Telegram", func() error { return r.Run(ctx) }); rErr != nil && rErr != context.Canceled {
 					fmt.Printf("[%s] Telegram router error: %v\n", cfg.Hostname, rErr)
 				}
 			}()
@@ -3537,7 +3537,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				if rErr := r.Run(ctx); rErr != nil && rErr != context.Canceled {
+				if rErr := runRouterGuarded("Discord", func() error { return r.Run(ctx) }); rErr != nil && rErr != context.Canceled {
 					fmt.Printf("[%s] Discord router error: %v\n", cfg.Hostname, rErr)
 				}
 			}()
@@ -3562,7 +3562,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				if rErr := r.Run(ctx); rErr != nil && rErr != context.Canceled {
+				if rErr := runRouterGuarded("Slack", func() error { return r.Run(ctx) }); rErr != nil && rErr != context.Canceled {
 					fmt.Printf("[%s] Slack router error: %v\n", cfg.Hostname, rErr)
 				}
 			}()
@@ -4647,7 +4647,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					wg.Add(1)
 					go func() {
 						defer wg.Done()
-						if rErr := r.Run(ctx); rErr != nil && rErr != context.Canceled {
+						if rErr := runRouterGuarded("Matrix", func() error { return r.Run(ctx) }); rErr != nil && rErr != context.Canceled {
 							fmt.Printf("[%s] Matrix router error: %v\n", cfg.Hostname, rErr)
 						}
 					}()
