@@ -29,9 +29,10 @@ import (
 // pending task (t-pending).
 func heldRESTPRD(id string) *autonomous.PRD {
 	return &autonomous.PRD{
-		ID:     id,
-		Title:  "held automaton",
-		Status: autonomous.PRDBlocked,
+		ID:            id,
+		Title:         "held automaton",
+		Status:        autonomous.PRDBlocked,
+		BlockedReason: "task t-held needs operator review",
 		Story: []autonomous.Story{{
 			ID:    "s1",
 			Title: "story",
