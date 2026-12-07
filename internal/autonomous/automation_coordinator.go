@@ -407,7 +407,7 @@ func (c *Coordinator) onMemberApproved(autoID, prdID string) {
 
 func waitsOnUnstartedMember(a *Automation, mem *AutomationMember) bool {
 	return a.Status == AutomationBlocked && a.BudgetState == nil && mem != nil &&
-		memberUnstarted(mem) && isLiveCursor(a, mem.ID) && neverStarted(a)
+		memberUnstarted(mem) && isLiveCursor(a, mem.ID) && neverStarted(a) && blockedOnDraftMember(a)
 }
 
 // onChildTerminal routes a nested child Automation's terminal status to every
