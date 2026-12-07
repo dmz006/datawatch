@@ -270,7 +270,6 @@ func (s *Store) loadProfiles() {
 	}
 }
 
-// Profile returns the profile record of a project, if it has one.
 func (s *Store) Profile(project string) (Record, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

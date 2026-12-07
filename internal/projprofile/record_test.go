@@ -73,28 +73,31 @@ func TestProfileValidatesEveryField(t *testing.T) {
 		field string
 		bad   func(*projprofile.Profile)
 	}{
-		"repository with a password": {"repository", func(p *projprofile.Profile) { p.Repository = "https://u:fake-pw@host.example/x.git" }},
-		"repository with a token":    {"repository", func(p *projprofile.Profile) { p.Repository = "https://fake-pw@host.example/x.git" }},
-		"repository on two lines":    {"repository", func(p *projprofile.Profile) { p.Repository = "a\nb" }},
-		"branch with a space":        {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a b" }},
-		"branch like an option":      {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "-x" }},
-		"pack on two lines":          {"pack", func(p *projprofile.Profile) { p.Pack = "a\nb" }},
-		"pack profile padded":        {"pack_profile", func(p *projprofile.Profile) { p.PackProfile = " go" }},
-		"overlay on two lines":       {"overlay", func(p *projprofile.Profile) { p.Overlay = "a\nb" }},
-		"later landing kind":         {"landing_kind", func(p *projprofile.Profile) { p.LandingKind = "change_review" }},
-		"other later landing kind":   {"landing_kind", func(p *projprofile.Profile) { p.LandingKind = "patch_mail" }},
-		"merge method":               {"merge_method", func(p *projprofile.Profile) { p.MergeMethod = "octopus" }},
-		"target branch twice":        {"target_branches", func(p *projprofile.Profile) { p.TargetBranches = []string{"a", "a"} }},
-		"empty target branch":        {"target_branches", func(p *projprofile.Profile) { p.TargetBranches = []string{""} }},
-		"check with no name":         {"checks", func(p *projprofile.Profile) { p.Checks[0].Name = "" }},
-		"check kind":                 {"checks", func(p *projprofile.Profile) { p.Checks[0].Kind = "lint" }},
-		"check with no command":      {"checks", func(p *projprofile.Profile) { p.Checks[0].Command = " " }},
-		"check named twice":          {"checks", func(p *projprofile.Profile) { p.Checks = append(p.Checks, p.Checks[0]) }},
-		"release recipe":             {"release_recipe", func(p *projprofile.Profile) { p.ReleaseRecipe = "ship_it" }},
-		"real use kind":              {"real_use", func(p *projprofile.Profile) { p.RealUse.Kind = "telepathy" }},
-		"real use with no kind":      {"real_use", func(p *projprofile.Profile) { p.RealUse.Kind = "" }},
-		"limit with no key":          {"limits", func(p *projprofile.Profile) { p.Limits[0].Key = "" }},
-		"share set twice":            {"shares", func(p *projprofile.Profile) { p.Shares = append(p.Shares, p.Shares[0]) }},
+		"repository with a password":     {"repository", func(p *projprofile.Profile) { p.Repository = "https://u:fake-pw@host.example/x.git" }},
+		"repository with a token":        {"repository", func(p *projprofile.Profile) { p.Repository = "https://fake-pw@host.example/x.git" }},
+		"repository that cannot be read": {"repository", func(p *projprofile.Profile) { p.Repository = "https://u:fake-pw/x@host.example/x.git" }},
+		"repository on two lines":        {"repository", func(p *projprofile.Profile) { p.Repository = "a\nb" }},
+		"branch with a space":            {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a b" }},
+		"branch like an option":          {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "-x" }},
+		"branch like a forced refspec":   {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "+main" }},
+		"branch like a refspec":          {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "main:other" }},
+		"pack on two lines":              {"pack", func(p *projprofile.Profile) { p.Pack = "a\nb" }},
+		"pack profile padded":            {"pack_profile", func(p *projprofile.Profile) { p.PackProfile = " go" }},
+		"overlay on two lines":           {"overlay", func(p *projprofile.Profile) { p.Overlay = "a\nb" }},
+		"later landing kind":             {"landing_kind", func(p *projprofile.Profile) { p.LandingKind = "change_review" }},
+		"other later landing kind":       {"landing_kind", func(p *projprofile.Profile) { p.LandingKind = "patch_mail" }},
+		"merge method":                   {"merge_method", func(p *projprofile.Profile) { p.MergeMethod = "octopus" }},
+		"target branch twice":            {"target_branches", func(p *projprofile.Profile) { p.TargetBranches = []string{"a", "a"} }},
+		"empty target branch":            {"target_branches", func(p *projprofile.Profile) { p.TargetBranches = []string{""} }},
+		"check with no name":             {"checks", func(p *projprofile.Profile) { p.Checks[0].Name = "" }},
+		"check kind":                     {"checks", func(p *projprofile.Profile) { p.Checks[0].Kind = "lint" }},
+		"check with no command":          {"checks", func(p *projprofile.Profile) { p.Checks[0].Command = " " }},
+		"check named twice":              {"checks", func(p *projprofile.Profile) { p.Checks = append(p.Checks, p.Checks[0]) }},
+		"release recipe":                 {"release_recipe", func(p *projprofile.Profile) { p.ReleaseRecipe = "ship_it" }},
+		"real use kind":                  {"real_use", func(p *projprofile.Profile) { p.RealUse.Kind = "telepathy" }},
+		"real use with no kind":          {"real_use", func(p *projprofile.Profile) { p.RealUse.Kind = "" }},
+		"limit with no key":              {"limits", func(p *projprofile.Profile) { p.Limits[0].Key = "" }},
+		"share set twice":                {"shares", func(p *projprofile.Profile) { p.Shares = append(p.Shares, p.Shares[0]) }},
 		"evidence for no field": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["colour"] = projprofile.Provenance{Mark: projprofile.MarkInferred}
 		}},
@@ -243,7 +246,7 @@ func TestProfileRecordIsSealed(t *testing.T) {
 	}
 }
 
-// Source: card B4-80 step 6: general reads leave profiles out, so only the profile functions change one.
+// Source: B4-06 design 5: a profile is changed and approved only through the project.profile operations.
 func TestGeneralRecordReadsDoNotShowProfiles(t *testing.T) {
 	dir, st := openStore(t, nil)
 	if _, err := projprofile.NewStore(st).Propose("widget", fullProfile(), "proposer"); err != nil {

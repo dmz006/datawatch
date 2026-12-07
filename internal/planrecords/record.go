@@ -25,7 +25,6 @@ const (
 // the general reads leave it out, so only internal/projprofile changes one.
 const KindProjectProfile Kind = "project_profile"
 
-// Project-profile states.
 const (
 	StateProposed State = "proposed"
 	StateApproved State = "approved"

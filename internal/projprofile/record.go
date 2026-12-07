@@ -14,7 +14,6 @@ import (
 	"unicode"
 )
 
-// LandingKind is how a project's work reaches its default branch.
 type LandingKind string
 
 // change_review and patch_mail are known later kinds, added by a deliberate
@@ -26,20 +25,16 @@ const (
 	LandingNone            LandingKind = "none"
 )
 
-// MergeMethod is how the project joins a branch.
 type MergeMethod string
 
-// The merge methods.
 const (
 	MergeCommit MergeMethod = "merge_commit"
 	MergeSquash MergeMethod = "squash"
 	MergeRebase MergeMethod = "rebase"
 )
 
-// CheckKind is what a check of the project does.
 type CheckKind string
 
-// The check kinds.
 const (
 	CheckBuild   CheckKind = "build"
 	CheckTest    CheckKind = "test"
@@ -49,10 +44,8 @@ const (
 	CheckOther   CheckKind = "other"
 )
 
-// ReleaseRecipe is how the project releases.
 type ReleaseRecipe string
 
-// The release recipes.
 const (
 	ReleaseTag           ReleaseRecipe = "tag"
 	ReleaseTagAndHost    ReleaseRecipe = "tag_and_host_release"
@@ -61,10 +54,8 @@ const (
 	ReleaseNothingToShip ReleaseRecipe = "none"
 )
 
-// RealUseKind is what using the project for real means.
 type RealUseKind string
 
-// The kinds of real use.
 const (
 	RealUseBrowser      RealUseKind = "browser"
 	RealUseEmulator     RealUseKind = "emulator"
@@ -73,17 +64,14 @@ const (
 	RealUseNone         RealUseKind = "none"
 )
 
-// Mark says how sure a field's value is.
 type Mark string
 
-// The marks.
 const (
 	MarkFound        Mark = "found"
 	MarkInferred     Mark = "inferred"
 	MarkNothingFound Mark = "nothing_found"
 )
 
-// Check is one command the project's work is checked with.
 type Check struct {
 	Name    string    `json:"name"`
 	Kind    CheckKind `json:"kind"`
@@ -91,20 +79,17 @@ type Check struct {
 	Source  string    `json:"source,omitempty"`
 }
 
-// RealUse is how the project is tried for real.
 type RealUse struct {
 	Kind        RealUseKind `json:"kind,omitempty"`
 	Description string      `json:"description,omitempty"`
 	Command     string      `json:"command,omitempty"`
 }
 
-// Setting is one limit or share, carried as written.
 type Setting struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
 }
 
-// Evidence is the place in the repository a value was read from.
 type Evidence struct {
 	File     string `json:"file"`
 	Line     int    `json:"line,omitempty"`
@@ -112,14 +97,12 @@ type Evidence struct {
 	Commit   string `json:"commit,omitempty"`
 }
 
-// Provenance is the mark and evidence of one field.
 type Provenance struct {
 	Mark     Mark       `json:"mark"`
 	Evidence []Evidence `json:"evidence,omitempty"`
 }
 
-// Profile is the content of a project profile. An unset field means nothing
-// is recorded for it.
+// An unset field means nothing is recorded for it.
 type Profile struct {
 	Repository     string        `json:"repository,omitempty"`
 	DefaultBranch  string        `json:"default_branch,omitempty"`
@@ -172,13 +155,13 @@ func singleLine(field, v string) error {
 
 func branchName(field, v string) error {
 	if strings.HasPrefix(v, "-") || strings.Contains(v, "..") ||
+		strings.HasPrefix(v, "+") || strings.ContainsAny(v, ":~^?*[\\") ||
 		strings.ContainsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
 		return refuse(field, "%q is not a branch name", v)
 	}
 	return nil
 }
 
-// Validate refuses a value outside the lists, or a shape that cannot be used.
 func (p Profile) Validate() error {
 	for _, f := range [][2]string{{"repository", p.Repository}, {"pack", p.Pack},
 		{"pack_profile", p.PackProfile}, {"overlay", p.Overlay}} {
@@ -187,6 +170,9 @@ func (p Profile) Validate() error {
 		}
 	}
 	// Secrets are never copied into records, and the refusal must not repeat one.
+	if _, err := url.Parse(p.Repository); err != nil && strings.Contains(p.Repository, "://") && strings.Contains(p.Repository, "@") {
+		return refuse("repository", "the address cannot be read and may carry a sign-in; record it without one")
+	}
 	if u, err := url.Parse(p.Repository); err == nil && u.User != nil {
 		// On a web address the user name alone is often an access token.
 		if _, has := u.User.Password(); has || u.Scheme == "http" || u.Scheme == "https" {

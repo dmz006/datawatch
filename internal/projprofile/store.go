@@ -11,10 +11,9 @@ import (
 	"github.com/dmz006/datawatch/internal/planrecords"
 )
 
-// State is where a project's profile stands.
 type State = planrecords.State
 
-// The states. A project with no record is StateNone, which is never stored.
+// A project with no record is StateNone, which is never stored.
 const (
 	StateNone     State = "none"
 	StateProposed       = planrecords.StateProposed
@@ -23,13 +22,10 @@ const (
 )
 
 var (
-	// ErrNoProfile means the project has no profile record.
-	ErrNoProfile = errors.New("project profile: the project has no profile")
-	// ErrStaleVersion means the version named is not the current one.
+	ErrNoProfile    = errors.New("project profile: the project has no profile")
 	ErrStaleVersion = errors.New("project profile: that version is not the current one")
 )
 
-// Approval is what was approved, by whom and when.
 type Approval struct {
 	Version int     `json:"version"`
 	By      string  `json:"by"`
@@ -38,7 +34,6 @@ type Approval struct {
 	Content Profile `json:"content"`
 }
 
-// Record is one project's profile: the current version and the last approved one.
 type Record struct {
 	Project  string    `json:"project"`
 	State    State     `json:"state"`
@@ -53,17 +48,14 @@ type body struct {
 	Approved *Approval `json:"approved,omitempty"`
 }
 
-// Store keeps the profiles in the plan record store, sealed and audited there.
 type Store struct {
 	records *planrecords.Store
 	// mu keeps a write from landing between another write's read and save.
 	mu sync.Mutex
 }
 
-// NewStore returns the profile store over the plan record store.
 func NewStore(records *planrecords.Store) *Store { return &Store{records: records} }
 
-// Get returns the project's profile; with no record its state is StateNone.
 func (s *Store) Get(project string) (Record, error) {
 	rec, ok := s.records.Profile(project)
 	if !ok {
@@ -96,7 +88,6 @@ func (s *Store) Propose(project string, content Profile, actor string) (Record, 
 	return s.save(cur, actor)
 }
 
-// Approve approves the named version, which must be the current one.
 func (s *Store) Approve(project string, version int, by string) (Record, error) {
 	if strings.TrimSpace(by) == "" {
 		return Record{}, errors.New("project profile: an approval names who approved")
