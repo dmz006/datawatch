@@ -3334,7 +3334,9 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	if opt != nil {
 		ownModel = opt.Model
 	}
-	m.resetLaunchModel(backendObj, backendName, ownModel)
+	if used := m.resetLaunchModel(backendObj, backendName, ownModel); used != "" {
+		sess.Model = used
+	}
 	setLaunchPermissionMode(backendObj, "")
 
 	// Pi family: point the launch at the session's compute node. The backend
@@ -5477,7 +5479,9 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	}
 
 	// As on start: nothing an earlier launch left carries into a restart.
-	m.resetLaunchModel(backendObj, backendName, sess.Model)
+	if used := m.resetLaunchModel(backendObj, backendName, sess.Model); used != "" {
+		sess.Model = used
+	}
 	setLaunchPermissionMode(backendObj, sess.PermissionMode)
 
 	// Pi family: a restart reuses the node the session was started on.
@@ -5531,7 +5535,7 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 	// backstop guarantees a claude-code record carries the model its launch
 	// used, so the relaunch keeps passing exactly that --model value. A record
 	// with none keeps only what resetLaunchModel left.
-	if sess.Model != "" {
+	if sess.Model != "" && sess.Model != ModelUnknown {
 		if sm, ok := backendObj.(interface{ SetModel(string) }); ok {
 			sm.SetModel(sess.Model)
 		}
@@ -7836,16 +7840,28 @@ func (m *Manager) matchPromptInLines(lines []string, n int) (matched string, con
 	return m.matchPromptLines(lines, n, true)
 }
 
+// ModelUnknown is what Session.Model holds when a launch ran on a model
+// datawatch cannot know (pi with no configured model picks its own default).
+const ModelUnknown = "unknown"
+
 // resetLaunchModel is for a launch or restart with no model of its own (own
 // ""; otherwise the caller sets that model). It replaces whatever an earlier
 // launch left on the shared backend with the pi family's configured model, or
 // none, so it never runs on another session's. Without the pi fallback a one-shot
 // `pi --print` uses pi's own default (a 27b model), which evicts the pinned
 // 64k model on the GPU node.
-func (m *Manager) resetLaunchModel(backendObj interface{}, backendName, own string) {
+// It returns the model the launch uses, for the session record: ModelUnknown for
+// a pi launch with none configured, "" for a backend that records none here.
+func (m *Manager) resetLaunchModel(backendObj interface{}, backendName, own string) string {
 	sm, ok := backendObj.(interface{ SetModel(string) })
-	if !ok || own != "" {
-		return
+	if !ok {
+		return ""
+	}
+	if own == ModelUnknown {
+		own = ""
+	}
+	if own != "" {
+		return own
 	}
 	model := ""
 	if m.cfg != nil {
@@ -7857,6 +7873,10 @@ func (m *Manager) resetLaunchModel(backendObj interface{}, backendName, own stri
 		}
 	}
 	sm.SetModel(model)
+	if model == "" && (backendName == "pi" || backendName == "pi-prompt") {
+		return ModelUnknown
+	}
+	return model
 }
 
 // setLaunchPermissionMode sets this launch's own permission mode on a backend
