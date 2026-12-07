@@ -368,11 +368,29 @@ func newLLMModelsCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			node, _ := cmd.Flags().GetString("node")
 			model, _ := cmd.Flags().GetString("model")
-			body := map[string]any{"model": model}
-			if node != "" {
-				body["node"] = node
+			// The daemon has no remove route: GET the entry, drop the pair,
+			// PUT it back, the same way `models add` does.
+			raw, err := daemonGetBody("/api/llms/" + args[0])
+			if err != nil {
+				return err
 			}
-			return daemonJSON(http.MethodDelete, "/api/llms/"+args[0]+"/models", body)
+			body := map[string]any{}
+			if err := json.Unmarshal(raw, &body); err != nil {
+				return err
+			}
+			models, _ := body["models"].([]any)
+			kept := make([]any, 0, len(models))
+			for _, m := range models {
+				pair, _ := m.(map[string]any)
+				pairNode, _ := pair["node"].(string)
+				pairModel, _ := pair["model"].(string)
+				if pairModel == model && (node == "" || pairNode == node) {
+					continue
+				}
+				kept = append(kept, m)
+			}
+			body["models"] = kept
+			return daemonJSON(http.MethodPut, "/api/llms/"+args[0], body)
 		},
 	}
 	rmCmd.Flags().String("node", "", "compute node name (required for multi-node LLMs)")
