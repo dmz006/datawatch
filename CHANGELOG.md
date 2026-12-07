@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.6 — pi sessions record their model, a chat router fault no longer ends the daemon, held messages keep their reason
+
+
 ### Changed
 - A pi or pi-prompt session records the model it was launched on in its `model` field, or `unknown` when the session names none and none is configured (pi then refuses the launch, as before). A restart uses the recorded model again; before, a session started without a model of its own was restarted on whatever model was configured at that time.
 
