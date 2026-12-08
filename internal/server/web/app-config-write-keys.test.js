@@ -1,10 +1,5 @@
-// Every key the web app writes through PUT /api/config is one the daemon stores,
-// or is on the named list of keys it does not store. Both lists live in
-// ../testdata/web_config_keys.json; web_config_keys_test.go sends them to the
-// real handler, so neither list can drift from the daemon.
-//
-// After adding a setting, add its key to "stored" in that file, or rewrite the
-// file with: WEB_CONFIG_KEYS_UPDATE=1 node --test <this file>
+// Every key the web app writes is stored by the daemon or named as unstored (../testdata/web_config_keys.json,
+// checked by web_config_keys_test.go). WEB_CONFIG_KEYS_UPDATE=1 rewrites the "stored" list.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

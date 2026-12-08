@@ -22933,6 +22933,7 @@ function loadConfigViewer() {
   body.innerHTML = loadingEyeBlock();
   apiFetch('/api/config').then(cfg => {
     window._configViewerData = cfg;
+    window._configViewerStored = null;
     const pretty = JSON.stringify(cfg, null, 2);
     body.textContent = pretty;
     const ta = document.getElementById('configViewerTextarea');
@@ -22956,6 +22957,7 @@ function toggleConfigViewerEdit() {
     saveBtn.style.display = 'none';
     editBtn.textContent = t('config_viewer_edit') || 'Edit';
     if (result) result.textContent = '';
+    if (window._configViewerStored) loadConfigViewer();
   } else {
     ta.value = body.textContent;
     body.style.display = 'none';
@@ -23005,7 +23007,7 @@ function saveConfigViewerEdit() {
   // Only what was edited is sent: the loaded document also holds read-only
   // blocks that are not settings, and the daemon refuses those.
   const patch = _flattenConfigForPatch(parsed, '');
-  const loaded = _flattenConfigForPatch(window._configViewerData || {}, '');
+  const loaded = Object.assign(_flattenConfigForPatch(window._configViewerData || {}, ''), window._configViewerStored);
   for (const k of Object.keys(patch)) {
     if (JSON.stringify(patch[k]) === JSON.stringify(loaded[k])) delete patch[k];
   }
@@ -23025,9 +23027,21 @@ function saveConfigViewerEdit() {
     loadConfigViewer();
   }).catch(e => {
     result.innerHTML = `<span style="color:var(--error);">✗ ${escHtml(e.message || String(e))}</span>`;
+    _recheckConfigViewerKeys(Object.keys(patch));
   });
 }
 window.saveConfigViewerEdit = saveConfigViewerEdit;
+
+// A refused save can still store some keys, so the sent ones are compared with what the daemon
+// holds now. Until that is read, or if it cannot be, they are sent again.
+function _recheckConfigViewerKeys(sent) {
+  const compare = window._configViewerStored = Object.assign({}, window._configViewerStored);
+  for (const k of sent) compare[k] = undefined;
+  apiFetch('/api/config').then(cfg => {
+    const now = _flattenConfigForPatch(cfg, '');
+    for (const k of sent) compare[k] = now[k];
+  }).catch(() => {});
+}
 
 // GH#172 D80 — subsystem hot-reload trigger (POST /api/reload?subsystem=…),
 // previously reachable only via SIGHUP / MCP `reload` tool / CLI.
@@ -29090,8 +29104,9 @@ function loadGeneralConfig() {
   Promise.all([
     apiFetch('/api/config'),
     apiFetch('/api/llms').catch(() => null),
-    apiFetch('/api/interfaces').catch(() => [])
-  ]).then(([cfg, backendsData, interfaces]) => {
+    apiFetch('/api/interfaces').catch(() => []),
+    apiFetch('/api/info').catch(() => null)
+  ]).then(([cfg, backendsData, interfaces, daemonInfo]) => {
       if (!cfg) return;
       state._interfaces = interfaces || [];
       const enabledBackends = (backendsData?.llms || []).filter(b => !b.disabled).map(b => b.name);
@@ -29149,9 +29164,14 @@ function loadGeneralConfig() {
           } else if (f.type === 'platform_context_card') {
             html += platformContextCardHtml(cfg && cfg.platform_context, state._daemonVersion);
           } else if (f.type === 'llm_select') {
-            const opts = enabledBackends.map(n =>
+            // The daemon starts only on an adapter name; the names of LLM entries are not accepted.
+            const adapters = (daemonInfo && daemonInfo.available_backends) || [];
+            let opts = adapters.map(n =>
               `<option value="${escHtml(n)}" ${String(val) === n ? 'selected' : ''}>${escHtml(n)}</option>`
             ).join('');
+            if (val && !adapters.includes(String(val))) {
+              opts = `<option value="${escHtml(String(val))}" selected disabled>${escHtml(String(val))}</option>` + opts;
+            }
             html += `<div class="settings-row" style="justify-content:space-between;">
               <div class="settings-label">${escHtml(fLabel)}</div>
               <select class="form-select general-cfg-input" onchange="saveGeneralField('${f.key}', this.value)">${opts}</select>

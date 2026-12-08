@@ -8384,6 +8384,10 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if err := validateDefaultBackendPatch(patch, s.availableBackends); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	// ui.splash_min_seconds and ui.splash_min_seconds_new_version: a bad value
 	// rejects the whole PUT before anything is applied, by the same rules the
 	// config file load uses.
@@ -16880,6 +16884,16 @@ func livenessOverridesFromValue(v interface{}) (map[string]int, bool) {
 		return m, true
 	}
 	return nil, false
+}
+
+// The daemon does not start on a session.llm_backend that names no adapter, so it is not stored.
+func validateDefaultBackendPatch(patch map[string]interface{}, adapters []string) error {
+	v, sent := patch["session.llm_backend"]
+	name := toString(v)
+	if !sent || name == "" || adapters == nil || slices.Contains(adapters, name) {
+		return nil
+	}
+	return fmt.Errorf("session.llm_backend: unknown backend %q; use one of %s", name, strings.Join(adapters, ", "))
 }
 
 // validateLivenessPatch checks the two liveness keys in a config patch. It

@@ -12,7 +12,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - Web app: the Proxy Resilience card and the Git hosts card now store what you enter. Before, both said "Saved" while nothing was stored. Saving the Git hosts card keeps the `base_url` of a GitHub Enterprise entry.
-- Web app: **Default LLM backend** now stores `session.llm_backend`. Before, it wrote a key that is not a setting.
+- Web app: **Default LLM backend** now stores `session.llm_backend`. Before, it wrote a key that is not a setting. The list holds the built-in backend names, not the names of your LLM entries.
+- `PUT /api/config` (and so `config set`, `config_set` and `configure`) now refuses a `session.llm_backend` that is not a built-in backend name. The daemon does not start with such a value.
+- Web app: after a save that is refused in part, the config editor compares the next save with what the daemon stored, so putting a value back is sent.
 - Web app: the config editor now sends only the values you edited. Before, it sent the whole document, which was refused.
 - The scan settings `autonomous.scan.enabled`, `sast_enabled`, `secrets_enabled`, `deps_enabled`, `rules_grader_enabled`, `fix_loop_enabled`, `fail_on_severity`, `max_findings` and `fix_loop_max_retries` are now stored when written with `PUT /api/config`, `config set`, `config_set` or `configure`. Setting one to `false` or `0` this way takes effect only after a daemon restart.
 
