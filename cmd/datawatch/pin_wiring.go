@@ -34,7 +34,15 @@ func startPinKeepers(ctx context.Context, cfg *config.Config, reg *compute.Regis
 			logf("node %s: pinned to %s but has no address; not pinning", n.Name, n.NodePinnedModel)
 			continue
 		}
+		name := n.Name
 		k := pinkeeper.New(pinkeeper.Options{
+			Current: func() (string, string) {
+				now, err := reg.Get(name)
+				if err != nil {
+					return "", ""
+				}
+				return now.Address, now.NodePinnedModel
+			},
 			Node:     n.Name,
 			Address:  n.Address,
 			Model:    n.NodePinnedModel,

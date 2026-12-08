@@ -6849,8 +6849,11 @@ A pin has three parts:
 | `pin_check_seconds` | global | `300` | How often the pin keeper checks that each pinned node still has its model loaded. If the model was evicted, the keeper loads it again and raises a warning alert. `0` turns the keeper off. |
 
 The refusal and the default-model rule apply to every request as soon as the
-pin is saved. The keeper's check loop is started once at daemon boot, so after
-you change `pin_check_seconds` or add a pin to a node, restart the daemon.
+pin is saved. The keeper reads the node again before each check, so clearing or
+changing a pin takes effect at the next check, and so does deleting the node.
+A load that is already under way finishes first. Check loops are started at
+daemon boot, one for each node that had a pin then, so after you change
+`pin_check_seconds` or add a first pin to a node, restart the daemon.
 On a systemd install, use `systemctl --user restart datawatch`.
 
 ### Pin a model on a GPU node
