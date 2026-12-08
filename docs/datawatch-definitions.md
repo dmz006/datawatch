@@ -2305,10 +2305,7 @@ final hold) is in the scanned Automaton's decision log under actor
 scan, `scan_fix` for the single fix task). Not the same as
 `autonomous.infra_retry` (that retries tasks whose *machinery* failed,
 free) — the fix loop reacts to the *work* failing its quality scan and pays
-a budget. The general settings route also stores the two keys and the other
-scan switches (`datawatch config set`, MCP `config_set`, chat `configure`,
-`PUT /api/config`), but a `false` or `0` written that way reaches the running
-daemon only after a restart; the ways listed next change it at once. Set the two keys from YAML, the PWA (Settings → Automata, *Guardrail Library*
+a budget. The general settings route also stores and applies the two keys and the other scan switches (`datawatch config set`, MCP `config_set`, chat `configure`, `PUT /api/config`). Set the two keys from YAML, the PWA (Settings → Automata, *Guardrail Library*
 card: the *Auto-fix loop* toggle plus *Fix loop max retries*; each row saves
 itself the moment it changes), `PUT /api/autonomous/scan/config` (partial body
 OK), `datawatch autonomous scan-config-set fix_loop_enabled=true
