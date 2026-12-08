@@ -11,7 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A request can be addressed to any role of the list, including `planner` and `judge`. Only a project's supervisor can be given to a session, so a request to another role waits as `no_holder`.
 - **Rules requests.** With the delivery check on, a running session that has a launch role gets a `rules` request when its rules change; only the `supervisor` role has rule text. A session started after the first check gets one at the next check even with no change (with no text for other roles). More than 50 due at once raises the alert "Rules changed for many sessions" and stops new ones until a restart.
 - A take reply and a request record name the rules version of a session that has a launch role.
-- A task that carries a `requirement` has it added to the end of its worker's prompt under `--- Goals above this work ---`. An Automation can store a `goal` that is added the same way to the planner's and workers' prompts, but no route, command, tool or page sets it yet.
+- A task that carries a `requirement` has it added to the end of its worker's prompt under `--- Goals above this work ---`. An Automation can store a `goal` that is added the same way to the planner's and workers' prompts. `POST /api/automations` and `PUT /api/automations/{id}` take `goal`; the web app does not set it yet.
 
 ### Changed
 - A resume of paused work is now also refused for an actor named `planner`, `verifier` or `judge`, or like any other role of the list.

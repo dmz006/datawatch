@@ -108,7 +108,7 @@ POST   /api/automations              create (returns draft, version 1); body: {n
 GET    /api/automations/{id}         get one
 PUT    /api/automations/{id}         update; body: create fields + expected_version (required)
 DELETE /api/automations/{id}         delete (draft/completed/cancelled only); body: {actor?, reason?}
-#   An Automation record may carry `goal`, and a task `requirement`. Create and update do not take `goal` (it is ignored).
+#   An Automation record may carry `goal`, and a task `requirement`. Create and update take `goal`; an update that leaves it out keeps the stored goal, and `"goal": ""` clears it.
 #   When present they are added to prompts under "--- Goals above this work ---": the goal to planner and worker, the requirement to that task's worker.
 POST   /api/automations/{id}/set_llm               set the execution and planning defaults; body: {backend?, model?, effort?, planning_backend?, planning_model?, expected_version?, actor?, reason?}
 POST   /api/automations/{id}/set_verification_llm  set the verification default; body: {backend?, model?, effort?, expected_version?, actor?, reason?}

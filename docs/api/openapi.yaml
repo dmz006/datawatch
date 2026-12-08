@@ -17602,6 +17602,7 @@ components:
       properties:
         name: {type: string}
         description: {type: string}
+        goal: {type: string, description: "What the Automation is for; given to the planner and to the workers of its members. On update, left out keeps it and an empty string clears it"}
         entry_member_id: {type: string, description: "Entry member ID; when omitted, the first members entry is the entry"}
         members:
           type: array
