@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.7 (2026-12-07).** Channel messages no longer cover the terminal on pi and other terminal-only sessions. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.8 (2026-12-08).** A settings write that names an unknown setting now says so, and the web app sends the stored setting names. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 
