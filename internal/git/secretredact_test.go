@@ -23,3 +23,25 @@ func TestRedactSecretsDetectors(t *testing.T) {
 		t.Fatal("entropy floor not applied")
 	}
 }
+
+// Source: git.secret_scan generic_token detector; a prefixed variable name is the same assignment.
+func TestRedactSecretsPrefixedNames(t *testing.T) {
+	value := "aB3dE5gH7j" + "K9mN1pQ4rS"
+	for name, line := range map[string]string{
+		"one prefix":   "DEPLOY_" + "TOKEN=" + value,
+		"two prefixes": "MY_APP_" + "SECRET: " + value,
+	} {
+		if !ContainsSecret(line) {
+			t.Errorf("%s: not redacted", name)
+		}
+	}
+	for name, line := range map[string]string{
+		"longer word":       "tokenizer=" + value,
+		"prefix without _":  "mytoken=" + value,
+		"low-variety value": "DEPLOY_" + "TOKEN=" + "aaaaaaaaaaaaaaaaaaaa",
+	} {
+		if ContainsSecret(line) {
+			t.Errorf("%s: redacted", name)
+		}
+	}
+}
