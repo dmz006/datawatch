@@ -1283,8 +1283,10 @@ servers:
 # PUT /api/config {"proxy.health_interval": 60}, the CLI
 # (`datawatch proxy config-set --health-interval 60` or
 # `datawatch config set proxy.health_interval 60`), the MCP proxy_config_set or
-# config_set tool, or YAML. Each number is a whole number of 1 or more; any other
-# value is refused and the key is named. The values below are the defaults.
+# config_set tool, or YAML. Each number is a whole number of 1 or more:
+# PUT /api/config refuses any other value and names the key, 0 or below in YAML
+# means the default, and the MCP proxy_config_set tool ignores a negative number
+# and cuts a fraction short. The values below are the defaults.
 proxy:
   # Nothing reads this setting today: the proxy starts when servers are configured.
   enabled: false

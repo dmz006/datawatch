@@ -17,8 +17,7 @@ const (
 	keyCircuitBreakerReset     = "proxy.circuit_breaker_reset"
 )
 
-// DeclareSettings puts the proxy keys into the settings table. It is a call and not an init
-// because the table's own tests link this package and expect only their own keys.
+// A call and not an init: the table's own tests link this package and expect only their own keys.
 func DeclareSettings() { declareOnce() }
 
 var declareOnce = sync.OnceFunc(func() {
@@ -51,7 +50,6 @@ var declareOnce = sync.OnceFunc(func() {
 	}
 })
 
-// PoolConfigFrom reads the pool settings and the offline queue size in force.
 func PoolConfigFrom(cfg *config.Config) (PoolConfig, int) {
 	DeclareSettings()
 	seconds := func(key string) time.Duration { return time.Duration(number(cfg, key)) * time.Second }
