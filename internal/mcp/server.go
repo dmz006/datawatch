@@ -58,12 +58,16 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/federation"
+	"github.com/dmz006/datawatch/internal/ops"
 	dwserver "github.com/dmz006/datawatch/internal/server"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/shutdowncause"
 	"github.com/dmz006/datawatch/internal/stats"
 	"github.com/dmz006/datawatch/internal/tlsutil"
 )
+
+// producedOperations is empty until the first action moves off its hand-written tool.
+var producedOperations []ops.Definition
 
 // Server wraps the MCP server with session manager access.
 type Server struct {
@@ -649,6 +653,7 @@ func New(hostname string, manager *session.Manager, cfg *config.MCPConfig, dataD
 	mcpSrv.AddTool(s.toolDeliveryDrop(), tracked(s.handleDeliveryDrop))                     // delivery check
 	mcpSrv.AddTool(s.toolDeliveryTestMessage(), tracked(s.handleDeliveryTestMessage))       // delivery check
 	s.addRequestTools(mcpSrv, tracked)                                                      // delivery job 4
+	s.addOpsTools(mcpSrv, tracked, producedOperations...)
 	mcpSrv.AddTool(s.toolUsageBackoffStatus(), tracked(s.handleUsageBackoffStatus))         // BL428 Phase 4
 	mcpSrv.AddTool(s.toolUsageBackoffSet(), tracked(s.handleUsageBackoffSet))               // BL428 Phase 4
 	mcpSrv.AddTool(s.toolUsageBackoffClear(), tracked(s.handleUsageBackoffClear))           // BL428 Phase 4
