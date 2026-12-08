@@ -139,8 +139,7 @@ func describeWarningEvent(ev LifecycleEvent) string {
 // " (msg …)" when those fields are non-empty (truncate msg to ~160
 // chars). PRDID empty -> "task <TaskID>: <old> -> <new>". The opt-in
 // warning kinds (scope_warning, guardrail_warn) have no status
-// transition and render through describeWarningEvent instead; session
-// events render through describeSessionEvent.
+// transition and render through describeWarningEvent instead.
 func DescribeLifecycleEvent(ev LifecycleEvent) string {
 	// First: a worker's session event also names an Automaton and would read as its status change.
 	if ev.Level == LevelSession {
