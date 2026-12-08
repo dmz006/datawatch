@@ -1001,6 +1001,24 @@ paths:
         Apply one or more configuration changes using dot-path keys.
         Changes are written to the config file immediately.
 
+        `session.llm_backend` must be a built-in backend name (`available_backends`
+        of `GET /api/info`); any other name answers 400 and nothing of the request
+        is stored.
+
+        A key that is not a setting this route can store is not dropped quietly:
+        the reply is HTTP 400 and names it in `unknown_keys`. Every other key of
+        the same request is still stored.
+
+        Scan keys: `autonomous.scan.enabled`, `.sast_enabled`, `.secrets_enabled`,
+        `.deps_enabled`, `.rules_grader_enabled`, `.fix_loop_enabled` (true|false),
+        `.fail_on_severity` (info, warning, error or critical; the value is not
+        checked), `.max_findings` and `.fix_loop_max_retries` (whole numbers 0 or
+        more; a negative number is ignored and the earlier value stays).
+        Writing `false` or `0` here is stored, but the running daemon keeps the
+        earlier value until it restarts, even though the key is listed under
+        `applied`; `PUT /api/autonomous/scan/config` changes it at once.
+        `autonomous.scan.project_rules` cannot be written here.
+
         Delivery check keys: `delivery.enabled` (true|false, default true),
         `delivery.notify` (true|false, default true) and
         `delivery.interval_seconds` (whole seconds, 60 to 86400; 0 = the default, 300).
@@ -1357,7 +1375,34 @@ paths:
                     items: {type: string}
                     description: "The saved keys that are stored but only take effect after a daemon restart (for example server.port), sorted. Omitted when there are none. A key listed under skipped is in neither list."
         "400":
-          description: Invalid request body
+          description: >-
+            Either the request was refused (invalid body or a value that failed
+            validation), or it named a key that is not a setting. In the second
+            case the body is the JSON object below and every other key of the
+            request was stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "error"
+                  error:
+                    type: string
+                    example: "not stored, no such setting: autonomous.scan.no_such_setting; every other key of this request was stored"
+                  unknown_keys:
+                    type: array
+                    items: {type: string}
+                    description: "The keys that were not stored, sorted."
+                  applied:
+                    type: array
+                    items: {type: string}
+                    description: "As in the 200 reply, for the other keys."
+                  requires_restart:
+                    type: array
+                    items: {type: string}
+                    description: "As in the 200 reply, for the other keys."
         "401":
           $ref: "#/components/responses/Unauthorized"
 

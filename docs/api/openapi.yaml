@@ -1001,6 +1001,10 @@ paths:
         Apply one or more configuration changes using dot-path keys.
         Changes are written to the config file immediately.
 
+        `session.llm_backend` must be a built-in backend name (`available_backends`
+        of `GET /api/info`); any other name answers 400 and nothing of the request
+        is stored.
+
         A key that is not a setting this route can store is not dropped quietly:
         the reply is HTTP 400 and names it in `unknown_keys`. Every other key of
         the same request is still stored.

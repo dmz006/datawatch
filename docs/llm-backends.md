@@ -16,6 +16,14 @@ interact with it directly.
 | **REST API** | `PUT /api/config` with `{"session.llm_backend": "aider"}` |
 | **Comm channel** | `configure session.llm_backend=aider` |
 
+The value is a built-in backend name, one of `available_backends` in `GET /api/info`;
+the name of an LLM entry is not one. `PUT /api/config` (and so the web app,
+`config set`, `config_set` and `configure`) refuses any other name and stores
+nothing from that request, because the daemon does not start with it. A value
+written this way is saved at once, but the running daemon uses it for sessions
+that name no backend only after a restart; `POST /api/backends/active` switches
+that default at once.
+
 Per-backend settings (binary path, console size, output/input mode) are configurable via:
 - **Web UI**: Settings tab → **LLM** tab → click any backend to expand its config popup
 - **REST API**: `PUT /api/config` with e.g. `{"aider.binary": "/usr/local/bin/aider"}`

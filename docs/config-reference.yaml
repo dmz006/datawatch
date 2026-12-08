@@ -36,6 +36,7 @@ identity:
 # Controls session creation, LLM defaults, and project git integration.
 session:
   # Active LLM backend. Options: claude-code, aider, goose, gemini, opencode, opencode-acp, opencode-prompt, ollama, openwebui, shell
+  # and the other built-in names (GET /api/info, available_backends). PUT /api/config refuses any other name.
   llm_backend: claude-code
   # How many days to keep a finished session's folder under <data_dir>/sessions/
   # before it is deleted. The session record stays in the list. 0 or unset = 30.
