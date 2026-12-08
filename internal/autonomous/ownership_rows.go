@@ -274,7 +274,7 @@ func (m *Manager) recordCleanupRows(ctx context.Context, repo string, res Worktr
 
 var taskKeptAsWork = []string{taskKeepUncommitted, taskKeepUnmerged, taskKeepDetached, taskKeepUnverified, taskKeepNoDefaultBranch}
 
-func recordTaskCleanupRows(ctx context.Context, repo, prdID string, kept []TaskWorktreeKept, tips map[string]string) {
+func recordTaskCleanupRows(ctx context.Context, repo, prdID string, kept []TaskWorktreeKept, tips map[string]string, landed func(tip string) bool) {
 	l := ownership.Default()
 	if l == nil || repo == "" {
 		return
@@ -290,7 +290,10 @@ func recordTaskCleanupRows(ctx context.Context, repo, prdID string, kept []TaskW
 				continue
 			}
 			if removable {
-				unkeepRow(l, r)
+				// A result that names a work tree was returned before the branch was looked at.
+				if r.Kind == ownership.KindWorktree || k.Worktree == "" || landed(k.BranchTip) {
+					unkeepRow(l, r)
+				}
 			} else {
 				markRowKept(l, r, k.Reason+": "+k.Detail)
 			}

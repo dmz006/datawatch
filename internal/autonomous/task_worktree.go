@@ -313,7 +313,9 @@ func (m *Manager) cleanupTaskWorktrees(ctx context.Context, prd *PRD, run taskCl
 	}
 	p.finish()
 	if record {
-		recordTaskCleanupRows(ctx, repo, prd.ID, p.kept, tips)
+		recordTaskCleanupRows(ctx, repo, prd.ID, p.kept, tips, func(tip string) bool {
+			return commitsLanded(ctx, repo, p.defaultBranch(), prd, tip) != ""
+		})
 	}
 	return p.removed
 }
