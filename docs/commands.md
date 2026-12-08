@@ -277,6 +277,9 @@ configure list    - list configurable keys
 help              - show this help
 ```
 
+`configure` with a key that is not a setting answers `Configure failed:` and names
+the key in `unknown_keys`; nothing is stored for it.
+
 ---
 
 ### `copy [id]`
@@ -2074,6 +2077,9 @@ been reaped yet. Used by `datawatch session reconcile`.
 | `get <key>` | Get a single config key (dot-path) |
 | `set <key> <value>` | Set a single config key (dot-path); auto-reloads when the key is hot-reloadable |
 | `edit` | Open `$EDITOR` on the config file |
+
+`set` with a key that is not a setting fails with `HTTP 400` and the daemon's
+reply, which names the key in `unknown_keys`.
 
 ### `datawatch test [--pr]`
 

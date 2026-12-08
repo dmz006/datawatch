@@ -68,8 +68,10 @@ ollama pull llama3.1:8b
 
 # Channel: Telegram (free, fast to set up).
 datawatch secrets set TELEGRAM_BOT_TOKEN "<from-BotFather>"
-datawatch config set channels.telegram.enabled true
-datawatch config set channels.telegram.bot_token '${secret:TELEGRAM_BOT_TOKEN}'
+datawatch config set telegram.enabled true
+# telegram.token takes a reference to the stored secret TELEGRAM_BOT_TOKEN
+# (how to write a reference: secrets-manager.md).
+datawatch config set telegram.token '<reference to TELEGRAM_BOT_TOKEN>'
 datawatch reload
 ```
 

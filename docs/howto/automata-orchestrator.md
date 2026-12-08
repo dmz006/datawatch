@@ -78,9 +78,8 @@ States: `draft` → `planning` → `needs_review` → `approved` → `running`
 datawatch config get orchestrator.enabled
 #  → true
 
-# Configure guardrail backends as needed.
-datawatch config set orchestrator.guardrails.security.enabled true
-datawatch config set orchestrator.guardrails.security.tool trivy
+# Optional: choose the backend that runs the guardrails.
+datawatch config set orchestrator.guardrail_backend ollama
 datawatch reload
 ```
 

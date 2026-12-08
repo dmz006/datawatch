@@ -9,6 +9,13 @@ Do not mark **Validated=Yes** based solely on unit tests.
 
 ---
 
+## Settings write refusal and web app setting names — v9.188.8
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `PUT /api/config` stores a scan key | `TestConfigPut_AcceptedKeyTakesEffectAndPersists` | `go test ./internal/server -run ConfigPut_` | `rules_grader_enabled` is stored, saved and listed as applied | Unit | Yes | Pass | No | The test does not check the running Automata manager; a `false` or `0` write does not reach it until restart |
+| `PUT /api/config` answers 400 with `unknown_keys` | `TestConfigPut_UnknownKeyIsNamedNotApplied` | `go test ./internal/server -run ConfigPut_` | An unknown key is named and not listed as applied; known keys of the same request are stored | Unit | Yes | Pass | No | CLI, MCP, chat and web app not driven |
+
 ## pi model record, chat router guard — next patch above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

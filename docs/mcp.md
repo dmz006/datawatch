@@ -1555,6 +1555,12 @@ self_config_audit(limit=5)
 
 ---
 
+### `config_set` and keys that are not settings
+
+`config_set` returns a tool error, `config error:` followed by the daemon's reply,
+when the key is not a setting the daemon can store; the reply names it in
+`unknown_keys`. Before, the tool answered that the key was set.
+
 ### Sensitive write tools
 
 Every MCP tool belongs to one of three classes: configuration writes, **sensitive writes** and everything else. The sensitive class holds `secret_set`, `secret_delete`, `secret_get` (it only reads, but it returns the secret value), `set_identity`, `update_identity`, `configure_identity`, `restore_identity`, `reset_identity`, `restart_daemon`, `reload`, `plugin_install`, `plugin_run_subcommand`, `send_input`, `start_session`, `tailscale_acl_push`, `tailscale_auth_key` and `acme_renew`. `secret_list`, `secret_exists` and `secrets_vault_status` are not in it.

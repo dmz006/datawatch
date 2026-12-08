@@ -4727,9 +4727,9 @@ autonomous:
   # demand (POST /api/autonomous/prds/{id}/scan) and (once BL406 Phase 3
   # ships) at task/story/PRD-completion checkpoints. Config lives here
   # (daemon-wide); GET/PUT /api/autonomous/scan/config is the dedicated
-  # read/write surface (richer than the generic PUT /api/config patch
-  # below, which only exposes it read-only for consistency with
-  # default_quality_gates above).
+  # read/write surface. The generic PUT /api/config also stores every key
+  # below except project_rules (keys autonomous.scan.<name>); a false or 0
+  # written that way reaches the running daemon only after a restart.
   scan:
     enabled: true
     sast_enabled: true

@@ -97,9 +97,11 @@ Apply: `datawatch reload` (or `restart` for credential changes).
 datawatch secrets set TELEGRAM_BOT_TOKEN "<from BotFather>"
 
 # 2. Enable the channel + point at the secret.
-datawatch config set channels.telegram.enabled true
-datawatch config set channels.telegram.bot_token '${secret:TELEGRAM_BOT_TOKEN}'
-datawatch config set channels.telegram.allowed_chats '[123456]'
+datawatch config set telegram.enabled true
+# telegram.token takes a reference to the stored secret TELEGRAM_BOT_TOKEN
+# (how to write a reference: secrets-manager.md).
+datawatch config set telegram.token '<reference to TELEGRAM_BOT_TOKEN>'
+datawatch config set telegram.chat_id 123456
 datawatch reload
 
 # 3. List + verify.

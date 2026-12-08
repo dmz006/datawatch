@@ -89,8 +89,8 @@ datawatch reload
 ```sh
 datawatch config set whisper.enabled true
 datawatch config set whisper.backend openai_compat
-datawatch config set whisper.openai_compat_url https://my-stt.local/v1
-datawatch config set whisper.openai_compat_key '${secret:STT_KEY}'
+datawatch config set whisper.endpoint https://my-stt.local/v1
+datawatch config set whisper.api_key '${secret:STT_KEY}'
 datawatch reload
 ```
 

@@ -122,10 +122,11 @@ autonomous:
 ```
 
 Every value is refused on write if it is not one of the legal ones, and a
-blank `filter_default` reads as `all`. Set a key with `PUT /api/config`
-(body `{"autonomous.shipped.filter_default": "shipped"}`) or through the MCP
-`config_set` tool (key `autonomous.shipped.filter_default`). They are
-daemon-wide: there is no per-Automaton override.
+blank `filter_default` reads as `all`. Set them in the config file under
+`autonomous.shipped:` and restart the daemon. `PUT /api/config`,
+`datawatch config set`, the `config_set` MCP tool and the chat `configure` verb
+do not store these keys and refuse them. They are daemon-wide: there is no
+per-Automaton override.
 
 `count_separately` is still accepted and still validated, but it no longer
 changes anything: shipped records always count under Completed while

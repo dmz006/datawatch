@@ -86,12 +86,13 @@ whichever coding CLI you already have on your machine.
 
 ```sh
 # opencode
-datawatch config set llm.backends.opencode.enabled true
-datawatch config set llm.backends.opencode.path "$(which opencode)"
+datawatch config set opencode.enabled true
+datawatch config set opencode.binary "$(which opencode)"
 
 # — or — claude-code
-datawatch config set llm.backends.claude_code.enabled true
-datawatch config set llm.backends.claude_code.path "$(which claude)"
+datawatch config set session.claude_enabled true
+# claude is found on the PATH; for another location:
+#   datawatch llm update claude-code --binary /path/to/claude
 
 datawatch reload
 

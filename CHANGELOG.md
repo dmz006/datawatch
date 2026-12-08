@@ -5,6 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.8 — settings writes answer honestly, and the web app sends the stored names
+
+### Changed
+- `PUT /api/config` now answers HTTP 400 when a request names a key that is not a setting it can store. The reply lists those keys in `unknown_keys`; every other key in the same request is still stored. Before, such a key was dropped and listed as applied. `datawatch config set`, the `config_set` MCP tool and the chat `configure` verb report the refusal, and a Settings control in the web app that writes such a key shows a failed save (see "Settings the general settings route does not store" in the operations guide).
+
+### Fixed
+- The scan settings `autonomous.scan.enabled`, `sast_enabled`, `secrets_enabled`, `deps_enabled`, `rules_grader_enabled`, `fix_loop_enabled`, `fail_on_severity`, `max_findings` and `fix_loop_max_retries` are now stored when written with `PUT /api/config`, `config set`, `config_set` or `configure`. Setting one to `false` or `0` this way takes effect only after a daemon restart.
+
 ## v9.188.7 — channel lines no longer cover the terminal
 
 ### Fixed

@@ -54,8 +54,10 @@ failure is a suggestion you may ignore).
 
 ## Switch checks off
 
-Everything here is a setting, on by default and changed with `datawatch config
-set`, the `config_set` MCP tool, the `configure` chat verb or Settings in the PWA.
+Everything here is a setting. Change it in the config file under
+`onboarding_report:` and restart the daemon. `datawatch config set`, the
+`config_set` MCP tool, the `configure` chat verb and the Settings rows in the PWA
+do not store these three keys and report a refusal or a failed save.
 
 | Key | Default | Effect |
 |---|---|---|

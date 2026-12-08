@@ -72,8 +72,8 @@ ollama pull nomic-embed-text
 datawatch config set memory.enabled true
 datawatch config set memory.backend sqlite
 # Memory text is encrypted when the daemon runs with --secure (no memory setting for it)
-datawatch config set embedder.backend ollama
-datawatch config set embedder.model nomic-embed-text
+datawatch config set memory.embedder ollama
+datawatch config set memory.embedder_model nomic-embed-text
 datawatch reload
 ```
 

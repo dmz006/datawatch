@@ -111,6 +111,13 @@ set). Each attempt records the fix Automaton it opened and any error it hit.
 All the surfaces below write the same two keys; they apply to scan runs from
 that moment on.
 
+The general settings route stores them too (`datawatch config set
+autonomous.scan.fix_loop_enabled true`, MCP `config_set`, chat `configure`,
+`PUT /api/config`). Use it to turn something on. A `false` or `0` written that
+way is saved but reaches the running daemon only after a restart, so to turn the
+loop off at once use `PUT /api/autonomous/scan/config`,
+`datawatch autonomous scan-config-set` or the Settings card (below).
+
 ### YAML
 
 ```yaml

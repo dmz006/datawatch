@@ -2735,7 +2735,7 @@ Reply keys: `considered`, `changed`, `would_complete` (dry run) or `completed` (
 
 ### Settings
 
-Five keys, one block, daemon-wide (there is no per-record override): every one is refused on write when it is not a legal value, and settable from YAML, `PUT /api/config` / `PUT /api/autonomous/config`, MCP `autonomous_config_set`, the CLI (`datawatch config set autonomous.shipped.<key>=…`) and comm (`configure`).
+Five keys, one block, daemon-wide (there is no per-record override): set them in the config file under `autonomous.shipped:` and restart the daemon. `PUT /api/config` (and so `datawatch config set`, MCP `config_set` and comm `configure`) does not store these keys: it answers HTTP 400 and names them in `unknown_keys`.
 
 | Key | Default | Effect |
 |---|---|---|

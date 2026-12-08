@@ -638,7 +638,7 @@ Each session maintains a live AI-generated summary of its most recent output. A 
 
 **Summarizer model selection:**
 
-Configure which LLM handles summarization via `session.summarizer.llm_ref` and `session.summarizer.model` in `datawatch.yaml` or `PUT /api/config`. The PWA shows a datalist from all registered compute nodes with quality-tier hints. When unset, the session's own backend LLM is used.
+Configure which LLM handles summarization with `session.summarizer.llm_ref` (in `datawatch.yaml` or with `PUT /api/config`) and `session.summarizer.model` (in `datawatch.yaml` only: `PUT /api/config` refuses that key). The PWA shows a datalist from all registered compute nodes with quality-tier hints. When unset, the session's own backend LLM is used.
 
 **Plain-English / TTS-safe output (v8.10.19+):**
 
@@ -959,7 +959,7 @@ The shipped-state surfaces in the PWA everywhere a status is shown. **A record t
 - **Filter badge.** The Automata and Automations filter bars have no Shipped badge. Shipped records are selected by the **Completed** badge, because the status filter matches the displayed status. `status=shipped` is still accepted by the REST list as a legacy alias, and `shipped=true|false` still selects on shipped state.
 - **Counts.** Records that carry shipped state count in the **completed** bucket together with stored-completed records, so finished work is never counted as cancelled. `autonomous.shipped.count_separately` is kept for compatibility and no longer creates a second bucket. The dashboard shows the shipped total as a Completed count when it is greater than zero.
 
-Behavior is server-configured under `autonomous.shipped` — `enabled` (toggle the whole surface, default on), `show_chip` (the chip visibility, default on), `filter_default` (the starting filter selection — `all`, `shipped` or `unshipped` — default `all`), and `count_separately` (kept for compatibility; it no longer creates a separate bucket, default on) — and is reported with the shipped record counts at `/api/autonomous/shipped/counts`; the list endpoints take the selection as `shipped=true|false` and honor `filter_default` when it is absent.
+Behavior is server-configured under `autonomous.shipped` — `enabled` (toggle the whole surface, default on), `show_chip` (the chip visibility, default on), `filter_default` (the starting filter selection — `all`, `shipped` or `unshipped` — default `all`), and `count_separately` (kept for compatibility; it no longer creates a separate bucket, default on) — and is reported with the shipped record counts at `/api/autonomous/shipped/counts`; the list endpoints take the selection as `shipped=true|false` and honor `filter_default` when it is absent. Change these in the config file (`autonomous.shipped:`) and restart the daemon; the general settings route refuses the keys.
 
 ## Automation
 
@@ -2294,7 +2294,10 @@ final hold) is in the scanned Automaton's decision log under actor
 scan, `scan_fix` for the single fix task). Not the same as
 `autonomous.infra_retry` (that retries tasks whose *machinery* failed,
 free) — the fix loop reacts to the *work* failing its quality scan and pays
-a budget. Set the two keys from YAML, the PWA (Settings → Automata, *Guardrail Library*
+a budget. The general settings route also stores the two keys and the other
+scan switches (`datawatch config set`, MCP `config_set`, chat `configure`,
+`PUT /api/config`), but a `false` or `0` written that way reaches the running
+daemon only after a restart; the ways listed next change it at once. Set the two keys from YAML, the PWA (Settings → Automata, *Guardrail Library*
 card: the *Auto-fix loop* toggle plus *Fix loop max retries*; each row saves
 itself the moment it changes), `PUT /api/autonomous/scan/config` (partial body
 OK), `datawatch autonomous scan-config-set fix_loop_enabled=true
@@ -3460,7 +3463,7 @@ After a release ships, the daemon can build the new binary, install it, restart 
 
 The onboarding report tells you what is configured, what is missing and what to try next, so a new install can be set up without hunting through settings. It has three parts. **Configured** lists the checks that pass. **Missing** lists the checks that fail, each with the reason it failed. **Try next** lists ordered suggestions, each with a how-to link, the command, the MCP tool and the place in the PWA that does it. It is read with `GET /api/automation/onboarding-report` (add `?format=text` for plain text), the `onboarding_report` MCP tool, the `datawatch` CLI and the comm channel verb, and it is shown as the Onboarding report card in the Automation area with a refresh control. Each help link on the card and in its settings rows opens this section.
 
-**Onboarding report** (`onboarding_report.enabled`, on by default) — turns the report on. When it is off the route, the tool, the CLI, the comm verb and the card all say the report is disabled and run no check. It is for the operator who does not want a setup checklist shown.
+**Onboarding report** (`onboarding_report.enabled`, on by default) — turns the report on. When it is off the route, the tool, the CLI, the comm verb and the card all say the report is disabled and run no check. It is for the operator who does not want a setup checklist shown. The three onboarding report settings are changed in the config file (`onboarding_report:`), followed by a daemon restart; the general settings route does not store them.
 
 ### Onboarding report checks
 
