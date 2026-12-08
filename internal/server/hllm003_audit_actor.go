@@ -14,7 +14,11 @@
 
 package server
 
-import "context"
+import (
+	"context"
+
+	"github.com/dmz006/datawatch/internal/whois"
+)
 
 // auditActor derives the real caller identity for an audit entry's Actor
 // field from request context, mirroring fedCap's own precedence: a
@@ -25,18 +29,9 @@ import "context"
 // the token store isn't wired), matching the pre-HLLM-003 behavior for
 // that edge case rather than leaving the field empty.
 func (s *Server) auditActor(ctx context.Context) string {
-	if sessionCapsFromContext(ctx) != nil {
-		if s.sessionTokens != nil {
-			if tok := callerTokenFromContext(ctx); tok != "" {
-				if sessID := s.sessionTokens.SessionIDForToken(tok); sessID != "" {
-					return "session:" + sessID
-				}
-			}
-		}
-		return "operator"
-	}
-	if peer := peerFromContext(ctx); peer != nil {
-		return "peer:" + peer.Name
+	switch c := whois.From(s.webCredential(ctx)); c.Kind {
+	case whois.CallerSession, whois.CallerPeer:
+		return c.Observed()
 	}
 	return "operator"
 }
