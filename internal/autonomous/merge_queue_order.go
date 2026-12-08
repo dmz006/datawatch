@@ -174,7 +174,7 @@ func (m *Manager) unlandedIn(mem AutomationMember, passed bool, tree automationT
 		var out []string
 		if child := tree.byID[mem.AutomationID]; child != nil {
 			for _, c := range child.Members {
-				out = append(out, m.unlandedIn(c, !memberNotStarted(mem.Status) && mem.Status != MemberBlocked, tree)...)
+				out = append(out, m.unlandedIn(c, mem.Status == MemberCompleted, tree)...)
 			}
 		}
 		return out

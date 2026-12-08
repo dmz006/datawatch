@@ -217,3 +217,31 @@ func TestArchivedPredecessorWithNothingToLandDoesNotHold(t *testing.T) {
 		t.Fatalf("ready = %v, waiting %v; want %v ready", queuedAutomata(got.Ready), queuedAutomata(got.Waiting), want)
 	}
 }
+
+// Source: landing queue design section 1: an entry whose predecessor in its Automation has not landed waits.
+func TestRunningNestedAutomationStillHoldsTheEntry(t *testing.T) {
+	m := openQueueManager(t, t.TempDir(), nil)
+	prds := makeAutomationMemberPRDs(t, m, 2)
+	child := chain(t, m, prds[0])
+	parent, err := m.CreateAutomation(AutomationInput{Name: "parent", Members: []AutomationMember{
+		{ID: "m1", Kind: MemberKindAutomation, AutomationID: child.ID, OnComplete: "m2"},
+		{ID: "m2", PRDID: prds[1].ID},
+	}}, "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.automations.Update(parent.ID, parent.Version, func(a *Automation) error {
+		a.Members[0].Status = MemberRunning
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	awaitLanding(t, m, prds[1])
+	lookup := planStandIn(map[string]MergeQueuePlanPlace{"automation:" + parent.ID: {Plan: "p", Rank: 1, Position: 1}})
+
+	got := m.OrderMergeQueue([]MergeQueueEntry{queueEntry(prds[1].ID, "t")}, lookup)
+
+	if len(got.Waiting) != 1 || !slices.Equal(got.Waiting[0].WaitsFor, []string{prds[0].ID}) {
+		t.Fatalf("ready %v, waiting %v; want the second waiting for the nested first", queuedAutomata(got.Ready), queuedAutomata(got.Waiting))
+	}
+}
