@@ -48,14 +48,12 @@ func (h *Host) SetUnreachable(down bool) {
 	h.unreachable = down
 }
 
-// SetChecks scripts what the checks read of pull request id answers.
 func (h *Host) SetChecks(id string, a git.ChecksAnswer) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.scripted(id).checks = a
 }
 
-// SetReview scripts what the review read of pull request id answers.
 func (h *Host) SetReview(id string, a git.ReviewAnswer) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
