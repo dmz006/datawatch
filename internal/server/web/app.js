@@ -2639,7 +2639,8 @@ function handleChannelReply(data) {
   }
   // If viewing this session's detail, append the channel reply to the channel output area
   if (state.activeView === 'session-detail' && state.activeSession === session_id) {
-    const outputArea = document.getElementById('outputAreaChannel') || document.querySelector('.output-area');
+    // Never the first .output-area: on a session with no Channel tab that is the terminal.
+    const outputArea = document.getElementById('outputAreaChannel') || document.getElementById('chatArea');
     if (outputArea) {
       const wasAtBottom = outputArea.scrollHeight - outputArea.scrollTop <= outputArea.clientHeight + 40;
       const div = document.createElement('div');

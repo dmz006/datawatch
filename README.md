@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.6 (2026-12-07).** pi and pi-prompt sessions record the model they were launched on; a fault on a Telegram, Discord, Slack or Matrix router thread no longer ends the daemon; a held message is saved together with the reason it waits. Full history: [CHANGELOG.md](CHANGELOG.md). Older highlights: [docs/release-highlights.md](docs/release-highlights.md).
+**Current release: v9.188.7 (2026-12-07).** Channel messages no longer cover the terminal on pi and other terminal-only sessions. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 

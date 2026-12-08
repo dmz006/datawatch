@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.7 — channel lines no longer cover the terminal
+
+### Fixed
+- On a session with no Channel tab (pi and other terminal-only sessions), the web page drew every output line as a channel message on top of the terminal. Those lines are now kept off the terminal.
+
 ## v9.188.6 — pi sessions record their model, a chat router fault no longer ends the daemon, held messages keep their reason
 
 
