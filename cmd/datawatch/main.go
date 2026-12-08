@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/dmz006/datawatch/internal/acceptance"
+	"github.com/dmz006/datawatch/internal/ops"
 	"github.com/dmz006/datawatch/internal/trace"
 	"github.com/dmz006/datawatch/internal/trace/observe"
 	"io"
@@ -499,6 +500,12 @@ to AI coding tmux sessions. Send commands to start, monitor, and interact with A
 		newResultCmd(),          // BL360 — structured agent result store
 		newScheduleResultsCmd(), // GH#204 — scheduled-job result panel CLI
 	)
+
+	operations := &ops.Registry{}
+	if err := addOpsCommands(root, operations); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 
 	if err := root.Execute(); err != nil {
 		os.Exit(1)
