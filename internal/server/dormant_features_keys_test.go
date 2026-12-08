@@ -7,8 +7,8 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// Every key the dormant-features read names must be a setting the config patch
-// accepts: patching it on takes the row off the list.
+// docs/datawatch-definitions.md "Dormant feature", "The read lists, for each one, its key":
+// the key must be one the config patch accepts, or the operator cannot switch it on.
 func TestDormantFeatureKeysAreAcceptedByConfigPatch(t *testing.T) {
 	allDormant := func() *config.Config {
 		cfg := &config.Config{}

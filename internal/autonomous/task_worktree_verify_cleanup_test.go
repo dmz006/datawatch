@@ -8,9 +8,8 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// A verification file the daemon copied into a task worktree from the main
-// checkout is not the task's own work, so it does not keep the worktree. An
-// edited copy does.
+// docs/howto/automaton-worktree-cleanup.md, "A task worktree is removed only if all of these hold":
+// a verification script with an identical copy does not keep it, here the main checkout's.
 func TestCancelRemovesTaskWorktreeWithVerifyFileCopiedFromMainCheckout(t *testing.T) {
 	for _, tc := range []struct {
 		name, edit string
