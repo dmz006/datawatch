@@ -8215,6 +8215,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				<-ctx.Done()
 				stopPinKeepers()
 			}()
+			amgr.SetAreas(daemonWorkAreas(cfg, amgr))
 			// Wire session killer so Cancel also terminates running task sessions.
 			amgr.SetSessionKillerFn(sessionEndFromAutonomous(mgr))
 			wirePlanningReattach(amgr, cfg)

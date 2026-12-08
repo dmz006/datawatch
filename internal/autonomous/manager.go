@@ -31,6 +31,7 @@ import (
 	"github.com/dmz006/datawatch/internal/pipeline"
 	"github.com/dmz006/datawatch/internal/resources"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // maxDecisionsPerPRD (BL291, v5.5.0) — cap on PRD.Decisions to prevent
@@ -1560,6 +1561,7 @@ type Manager struct {
 	automations  *AutomationStore
 	// projectLink is the project link backfill state (project_link_backfill.go).
 	projectLink projectLinkBackfillState
+	areas       workarea.Areas
 	// Capability minimum-version enforcement (capability_requirements.go):
 	// per-capability -> per-node enablement and flag state. Guarded by mu;
 	// nil until EnableCapability/RecheckCapability first touch it.
