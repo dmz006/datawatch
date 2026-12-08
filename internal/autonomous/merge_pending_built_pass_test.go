@@ -7,7 +7,7 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// Source: definitions, "Merge pending"; B4-58 result, "Read before landing".
+// Source: docs/datawatch-definitions.md, "Merge pending": with the check on, one alert is raised per episode.
 func TestPeriodicPassKeepsBuiltMergeRecordAndAlertsOnce(t *testing.T) {
 	th, _ := newMergePendingHarness(t, config.MergePendingModeOn, 10)
 	th.setStatus(t, 0, PRDBuiltAwaitingProof)
