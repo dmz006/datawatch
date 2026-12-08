@@ -74,6 +74,7 @@ type traceSessionState struct {
 	adapter adapters.Adapter
 	ctx     *adapters.Context
 	emitted int
+	path    string // the file ctx's read position belongs to
 }
 
 // TraceIngestor feeds a session's trace events into the trace store and
@@ -310,6 +311,10 @@ func (t *TraceIngestor) ingest(s Session, final bool) {
 	}
 	var evs []trace.Event
 	if path := t.cfg.Locate(s); path != "" {
+		if st.path != "" && path != st.path {
+			st.ctx.Offset, st.ctx.Pending = 0, nil
+		}
+		st.path = path
 		evs, _ = adapters.ParseFile(st.adapter, path, st.ctx)
 	}
 	if final && st.emitted == 0 && len(evs) == 0 {

@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - A session's timeline no longer takes tool calls from another conversation in the same folder. Lines already written stay as they are.
+- When a session's transcript moves to another file, the new file is read from its start instead of from the old file's position, so its first tool calls are no longer lost.
 
 ## v9.188.17 — verifier restart handling, member pause wait
 
