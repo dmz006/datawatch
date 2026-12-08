@@ -40,6 +40,7 @@ import (
 	"github.com/dmz006/datawatch/internal/memory"
 	"github.com/dmz006/datawatch/internal/messaging"
 	"github.com/dmz006/datawatch/internal/metrics"
+	"github.com/dmz006/datawatch/internal/ops"
 	"github.com/dmz006/datawatch/internal/plugins"
 	"github.com/dmz006/datawatch/internal/profile"
 	"github.com/dmz006/datawatch/internal/proxy"
@@ -313,7 +314,8 @@ func New(cfg *config.ServerConfig, fullCfg *config.Config, cfgPath string, dataD
 	apiMux.HandleFunc("/api/acceptance/accept", api.handleAcceptanceAccept)
 	apiMux.HandleFunc("/api/acceptance/report", api.handleAcceptanceReport)
 	apiMux.HandleFunc("/api/acceptance/catalog", api.handleAcceptanceCatalog)
-	apiMux.HandleFunc("/api/pause", api.handlePause)
+	operations := &ops.Registry{}
+	apiMux.HandleFunc("/api/pause", api.opsRoute(operations, "/api/pause", api.handlePause))
 	apiMux.HandleFunc("/api/pause/resume", api.handlePauseResume)
 	apiMux.HandleFunc("/api/delivery", api.handleDelivery)
 	apiMux.HandleFunc("/api/delivery/check", api.handleDeliveryCheck)
