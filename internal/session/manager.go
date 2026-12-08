@@ -8430,6 +8430,10 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			if claudeExitStands(sess) {
 				continue
 			}
+			// The pass's listing can be older than a close that has just ended this session.
+			if !m.tmux.SessionExists(sess.TmuxSession) {
+				continue
+			}
 			// Session marked complete/failed but tmux is still alive — resume monitoring.
 			// Cancel any stale monitor first (goroutine may have exited without cleanup).
 			m.mu.Lock()

@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A session that datawatch closed as finished and idle is no longer set back to running, and then listed as failed, by a session check that looked at the terminals just before the close.
+
 ## v9.188.12 — a session adapter, a direct-read count test and a runner package
 
 
