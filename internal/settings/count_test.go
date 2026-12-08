@@ -68,7 +68,7 @@ func readByHandAtStart(t *testing.T) []string {
 		t.Fatal("cmd/datawatch has no runStart function")
 	}
 	found := map[string]bool{}
-	aliases := map[*ast.Object][]string{}
+	aliases := map[*ast.Object][]string{} //nolint:staticcheck // go/types would need all of cmd/datawatch type-checked; parser objects resolve these locals
 	ast.Inspect(body, func(n ast.Node) bool {
 		if as, ok := n.(*ast.AssignStmt); ok && as.Tok == token.DEFINE && len(as.Lhs) == len(as.Rhs) {
 			for i, rhs := range as.Rhs {
@@ -94,7 +94,7 @@ func readByHandAtStart(t *testing.T) []string {
 	return slices.Sorted(maps.Keys(found))
 }
 
-func cfgPath(e ast.Expr, aliases map[*ast.Object][]string) ([]string, bool) {
+func cfgPath(e ast.Expr, aliases map[*ast.Object][]string) ([]string, bool) { //nolint:staticcheck // go/types would need all of cmd/datawatch type-checked; parser objects resolve these locals
 	switch x := e.(type) {
 	case *ast.Ident:
 		if path, ok := aliases[x.Obj]; ok && x.Obj != nil {
