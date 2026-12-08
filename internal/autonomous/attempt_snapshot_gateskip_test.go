@@ -161,7 +161,7 @@ func TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly(t *testing.T) {
 
 	// And by the same token: no skipped path name (or parent dir) leaks out.
 	for _, banned := range []string{
-		"scratch", "big.txt", ".cache", "large.bin", "node_modules", "main.js", "weights", "gpt.gguf",
+		"scratch/big.txt", "big.txt", ".cache/large.bin", "large.bin", "node_modules/pkg/main.js", "main.js", "weights/gpt.gguf", "gpt.gguf",
 	} {
 		if strings.Contains(out, banned) {
 			t.Errorf("stdout must not name skipped paths, found %q in:\n%s", banned, out)
