@@ -197,7 +197,7 @@ func launchLaneForBackend(backend string) string {
 // sessionKindForLaunch maps the start request's launch facts to the session
 // kind whose workerprofile default applies. Empty = no session-kind default.
 func sessionKindForLaunch(role, launchKind string, oneShot bool) string {
-	switch strings.TrimSpace(role) {
+	switch session.BaseRole(strings.TrimSpace(role)) {
 	case "supervisor":
 		return workerprofile.KindSupervisor
 	case "planner":
