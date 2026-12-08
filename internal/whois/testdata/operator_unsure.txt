@@ -1,0 +1,122 @@
+cmd/datawatch/autonomous_plan_review.go	cmd.Flags().StringVar(&actor, "actor", "operator", "operator identity recorded on the audit entry")	1
+cmd/datawatch/autonomous_rejudge.go	cmd.Flags().StringVar(&actor, "actor", "operator", "operator identity recorded on the audit entry")	1
+cmd/datawatch/autonomous_resume.go	cmd.Flags().StringVar(&actor, "actor", "operator", "operator identity recorded on the audit entry")	1
+cmd/datawatch/cli_alert_rules.go	"operator":  operator,	1
+cmd/datawatch/cli_alert_rules.go	"operator": operator,	1
+cmd/datawatch/cli_autonomous.go	"actor":       "operator",	1
+cmd/datawatch/cli_autonomous.go	body := map[string]any{"actor": "operator"}	1
+cmd/datawatch/cli_autonomous.go	body := map[string]any{"story_id": storyID, "title": title, "actor": "operator"}	1
+cmd/datawatch/cli_autonomous.go	body := map[string]any{"task_id": taskID, "actor": "operator"}	1
+cmd/datawatch/cli_autonomous.go	body := map[string]string{"actor": "operator"}	1
+cmd/datawatch/cli_autonomous.go	body := verifierPolicyOverrideCLIBody(cmd, map[string]any{"actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body := verifierPolicyOverrideCLIBody(cmd, map[string]any{"task_id": taskID, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]any{"vars": vars, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"actor": "operator", "note": note})	2
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"actor": "operator", "reason": reason})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"description": description, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"story_id": storyID, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"story_id": storyID, "backend": backend, "effort": effort, "model": model, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"story_id": storyID, "new_title": newTitle, "new_description": newDescription, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"story_id": storyID, "task_id": taskID, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"story_id": storyID, "thinking_level": level, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"task_id": args[1], "project_dir": dir, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"task_id": taskID, "thinking_level": level, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"thinking_level": level, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(map[string]string{"title": title, "description": description, "actor": "operator"})	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(setLLMCLIBody(cmd, legacy, map[string]string{"task_id": taskID, "actor": "operator"}, guardrailBackend, guardrailModel, "backend", "effort", "model"))	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(verificationLLMCLIBody(cmd, map[string]string{"actor": "operator"}))	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(verificationLLMCLIBody(cmd, map[string]string{"story_id": storyID, "actor": "operator"}))	1
+cmd/datawatch/cli_autonomous.go	body, _ := json.Marshal(verificationLLMCLIBody(cmd, map[string]string{"task_id": taskID, "actor": "operator"}))	1
+cmd/datawatch/cli_autonomous.go	cmd.Flags().StringVar(&actor, "actor", "operator", "operator identity recorded on the ack")	1
+cmd/datawatch/cli_autonomous.go	cmd.Flags().StringVar(&actor, "actor", "operator", "who is deciding")	2
+cmd/datawatch/cli_autonomous_failure_escalation.go	"actor":   "operator",	1
+cmd/datawatch/cli_autonomous_failure_escalation.go	body := map[string]any{"task_id": taskID, "policy": nil, "actor": "operator"}	1
+cmd/datawatch/cli_autonomous_failure_escalation.go	body := map[string]any{"task_id": taskID, "policy": p, "actor": "operator"}	1
+cmd/datawatch/cli_autonomous_hold.go	cmd.Flags().StringVar(&actor, "actor", "operator", "Operator identity recorded on the hold")	1
+cmd/datawatch/cli_autonomous_hold.go	cmd.Flags().StringVar(&actor, "actor", "operator", "Operator identity recorded on the holds")	1
+cmd/datawatch/cli_autonomous_hold.go	cmd.Flags().StringVar(&actor, "actor", "operator", "Operator identity recorded on the release")	1
+cmd/datawatch/cli_docs.go	return daemonJSON("POST", "/api/docs/trust", map[string]string{"source": args[0], "granted_by": "operator"})	1
+cmd/datawatch/cli_llm_classifier.go	map[string]any{"publisher": args[0], "confirm": true, "actor": "operator"})	1
+cmd/datawatch/cli_memory.go	cmd.Flags().StringVar(&promotedBy, "promoted-by", "operator", "who/what initiated the promotion")	1
+cmd/datawatch/cli_merge_accept.go	cmd.Flags().StringVar(&actor, "actor", "operator", "who is accepting")	1
+cmd/datawatch/cli_model_routing.go	body, _ := json.Marshal(map[string]string{idKey: id, "node": node, "actor": "operator"})	1
+internal/acceptance/asks.go	l.Items = append(l.Items, Item{ID: id, Statement: s, From: s, Source: SourceAsk, Method: MethodConfirm, Checker: "operator"})	1
+internal/acceptance/draft.go	it.Checker = map[string]string{MethodReview: "reviewer", MethodConfirm: "operator"}[it.Method]	1
+internal/acceptance/gaps.go	RouteOperator = "operator"	1
+internal/acceptance/service.go	l.Items = append(l.Items, Item{ID: id, Statement: words, From: words, Source: SourceAsk, Method: MethodConfirm, Checker: "operator"})	1
+internal/acceptance/service.go	l.Items = append(l.Items, Item{ID: id, Statement: x, From: x, Source: SourceAsk, Method: MethodConfirm, Checker: "operator"})	1
+internal/autonomous/api.go	a.M.setOutcomeLocked(prd, in, "operator", now, outcomeMode)	1
+internal/autonomous/api.go	out, err := a.M.ArchiveGuarded(id, "operator")	1
+internal/autonomous/backoff.go	BackoffSourceOperator = "operator"	1
+internal/autonomous/branch_refresh_question.go	if err := m.recordLeaveAlone(prdID, "operator", "branch refresh: operator chose to leave the branch alone", questionID, answerID); err != nil {	1
+internal/autonomous/capacity_audit.go	AuditActorOperator = "operator"	1
+internal/autonomous/closed_outcome_api.go	out, err := a.M.ArchiveGuardedWithOutcome(id, "operator", in)	1
+internal/autonomous/completed_migration.go	_, err = m.MarkPRDCompleted(r.id, e.release, e.at, e.commit, "operator", e.reason)	1
+internal/autonomous/executor.go	_, err := m.RejudgeCompletionGuardrail(ctx, prdID, "operator", "")	1
+internal/autonomous/finished_work.go	if err := a.M.recordLandingDecision(id, "operator", decision, reason); err != nil {	1
+internal/autonomous/guided_mode.go	GuidedModeOperator      = "operator"	1
+internal/autonomous/model_policy.go	ModelSourceOperator = "operator"	1
+internal/autonomous/planning_failure.go	if _, err := m.RequestRevision(prdID, "operator", note); err != nil {	1
+internal/autonomous/questions.go	QuestionAskerOperator   AskerKind = "operator"	1
+internal/capacity/ledger.go	ClassOperator Class = "operator"	1
+internal/delivery/types.go	const WaitsOnOperator = "operator"	1
+internal/mcp/autonomous.go	"actor":           "operator",	1
+internal/mcp/autonomous.go	"actor":          req.GetString("actor", "operator"),	3
+internal/mcp/autonomous.go	"actor":       "operator",	2
+internal/mcp/autonomous.go	"actor":      "operator",	1
+internal/mcp/autonomous.go	"actor":    "operator",	5
+internal/mcp/autonomous.go	"actor":   "operator",	3
+internal/mcp/autonomous.go	body := map[string]any{"actor": req.GetString("actor", "operator")}	1
+internal/mcp/autonomous.go	body := map[string]string{"actor": req.GetString("actor", "operator")}	1
+internal/mcp/autonomous.go	body, _ := json.Marshal(map[string]any{"vars": vars, "actor": "operator"})	1
+internal/mcp/autonomous.go	body, _ := json.Marshal(map[string]string{"actor": "operator", "note": req.GetString("note", "")})	3
+internal/mcp/autonomous.go	body, _ := json.Marshal(map[string]string{"actor": "operator", "reason": req.GetString("reason", "")})	1
+internal/mcp/autonomous.go	body, _ := json.Marshal(map[string]string{"actor": "operator"})	3
+internal/mcp/autonomous.go	body, _ := json.Marshal(map[string]string{"actor": req.GetString("actor", "operator"), "note": req.GetString("note", "")})	2
+internal/mcp/autonomous.go	if gb := guardrailLLMBody(req, map[string]string{"task_id": req.GetString("task_id", ""), "actor": "operator"}, "backend", "effort", "model"); gb != nil {	1
+internal/mcp/autonomous_failure_escalation.go	"actor":   "operator",	2
+internal/mcp/effort_ceiling_tools.go	"actor":   "operator",	1
+internal/mcp/model_routing_tools.go	"actor":    "operator",	1
+internal/mcp/model_routing_tools.go	"actor":   "operator",	1
+internal/mcp/verifier_policy_tools.go	body := map[string]any{"actor": req.GetString("actor", "operator")}	1
+internal/memory/room_detector.go	return "operator"	1
+internal/memory/spellcheck.go	"orchestrator": true, "operator": true, "namespace": true,	1
+internal/memory/store.go	source = "operator"	1
+internal/roles/roles.go	var reservedNames = []string{"session", "interactive", "operator"}	1
+internal/router/autonomous_failure_escalation.go	body := map[string]any{"task_id": args[1], "action": action, "actor": "operator"}	1
+internal/router/autonomous_failure_escalation.go	body := map[string]any{"task_id": taskID, "actor": "operator"}	1
+internal/router/llm_classifier.go	body := map[string]any{"task_id": task, "action": action, "actor": "operator"}	1
+internal/router/llm_classifier.go	body, _ := json.Marshal(map[string]any{"publisher": args[0], "confirm": confirm, "actor": "operator"})	1
+internal/router/model_routing_comm.go	raw, _ := json.Marshal(map[string]string{idKey: unitID, "node": node, "actor": "operator"})	1
+internal/router/sx2_parity.go	addBody := map[string]any{"story_id": args[2], "title": title, "actor": "operator"}	1
+internal/router/sx2_parity.go	body := map[string]any{"actor": "operator"}	1
+internal/router/sx2_parity.go	body := map[string]string{"actor": "operator"}	2
+internal/router/sx2_parity.go	body := map[string]string{"reason": strings.Join(words, " "), "actor": "operator"}	1
+internal/router/sx2_parity.go	body := map[string]string{"story_id": args[2], "backend": args[3], "actor": "operator"}	1
+internal/router/sx2_parity.go	body := map[string]string{"task_id": args[2], "actor": "operator"}	1
+internal/router/sx2_parity.go	body := map[string]string{"task_id": args[2], "project_dir": "", "actor": "operator"}	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]any{"task_id": args[2], "actor": "operator", "force": force, "clean_restart": cleanRestart, "reason": reason})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]any{"vars": vars, "actor": "operator"})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"actor": "operator", "backend": backend})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"actor": "operator", "note": note})	3
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"actor": "operator", "reason": reason})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"note": strings.Join(args[2:], " "), "actor": "operator"})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"story_id": args[2], "actor": "operator"})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"story_id": args[2], "new_title": rest, "actor": "operator"})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"story_id": args[2], "task_id": args[3], "actor": "operator"})	1
+internal/router/sx2_parity.go	body, _ := json.Marshal(map[string]string{"title": title, "actor": "operator"})	1
+internal/router/sx2_parity.go	editBody := map[string]any{"task_id": args[2], "actor": "operator"}	1
+internal/router/sx2_parity.go	raw, _ := json.Marshal(map[string]any{"notify_events": events, "actor": "operator"})	1
+internal/router/sx2_parity.go	raw, _ := json.Marshal(map[string]string{"actor": "operator", "note": note})	1
+internal/router/sx2_parity.go	raw, _ := json.Marshal(map[string]string{"actor": "operator"})	1
+internal/router/sx2_parity.go	raw, _ := json.Marshal(map[string]string{"story_id": args[2], "reason": reason, "actor": "operator"})	1
+internal/router/sx2_parity.go	raw, _ := json.Marshal(map[string]string{"task_id": args[2], "actor": "operator"})	1
+internal/router/sx2_parity.go	raw, _ := json.Marshal(map[string]string{"task_id": args[2], "reason": reason, "actor": "operator"})	1
+internal/router/verifier_policy_cmd.go	body := map[string]any{"actor": "operator"}	1
+internal/server/api_packs.go	rec, err := store.Accept(p, "operator", time.Now())	1
+internal/server/capacity_admission.go	case "interactive", "operator":	1
+internal/server/compute_placement_asks.go	ask, err := PlacementAskRegistry().Answer(id, decision, time.Now(), "operator")	1
+internal/server/docs.go	if was, _ := rt.Trust().Trust(src, "operator", ""); was {	1
+internal/server/marketplace.go	if dec := s.modelPullGate(body.Model, "compute_node_model_pull", "operator"); !dec.Allowed {	1
+internal/server/marketplace.go	s.auditAs("operator", audit.ActionModelPullDenied, "model_pull", dec.Model,	1
+internal/session/manager.go	hook("operator", sess.OverSessionCap)	1
