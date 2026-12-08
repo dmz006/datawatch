@@ -49,6 +49,10 @@ func remoteReapGit(branch string) *reapFakeGit {
 	return g
 }
 
+func remoteReapDelete(b string) string {
+	return "push --force-with-lease=" + b + ":" + remoteReapTip + " origin :refs/heads/" + b
+}
+
 func TestRemoteReapMergedAgedBranchDeleted(t *testing.T) {
 	const b = "automaton/prd-1"
 	g := remoteReapGit(b)
@@ -56,7 +60,7 @@ func TestRemoteReapMergedAgedBranchDeleted(t *testing.T) {
 	g.out[reapRepo+" | for-each-ref --format=%(refname) refs/datawatch/remote-reap-backup/automaton-prd-1/"] = ""
 	g.out[reapRepo+" | update-ref "+ref+" "+remoteReapTip] = ""
 	g.out[reapRepo+" | rev-parse --verify "+ref] = remoteReapTip
-	g.out[reapRepo+" | push --delete origin "+b] = ""
+	g.out[reapRepo+" | "+remoteReapDelete(b)] = ""
 
 	rep, err := RemoteReapPass(context.Background(), g, reapRepo, []*PRD{reapTestPRD()}, reapNow, 30, true)
 	if err != nil {
@@ -75,7 +79,7 @@ func TestRemoteReapMergedAgedBranchDeleted(t *testing.T) {
 	if len(rep.Held) != 0 {
 		t.Fatalf("Held = %+v, want none", rep.Held)
 	}
-	if i := g.callIndex("push --delete origin " + b); i < 0 {
+	if i := g.callIndex(remoteReapDelete(b)); i < 0 {
 		t.Fatalf("the enabled pass never ran git push --delete; calls: %v", g.calls)
 	}
 }
@@ -87,13 +91,13 @@ func TestRemoteReapBackupWrittenBeforeDelete(t *testing.T) {
 	g.out[reapRepo+" | for-each-ref --format=%(refname) refs/datawatch/remote-reap-backup/automaton-prd-1/"] = ""
 	g.out[reapRepo+" | update-ref "+ref+" "+remoteReapTip] = ""
 	g.out[reapRepo+" | rev-parse --verify "+ref] = remoteReapTip
-	g.out[reapRepo+" | push --delete origin "+b] = ""
+	g.out[reapRepo+" | "+remoteReapDelete(b)] = ""
 
 	if _, err := RemoteReapPass(context.Background(), g, reapRepo, []*PRD{reapTestPRD()}, reapNow, 30, true); err != nil {
 		t.Fatalf("RemoteReapPass: %v", err)
 	}
 	upd := g.callIndex("update-ref " + ref + " " + remoteReapTip)
-	del := g.callIndex("push --delete origin " + b)
+	del := g.callIndex(remoteReapDelete(b))
 	if upd < 0 || del < 0 {
 		t.Fatalf("expected both backup and delete calls; calls: %v", g.calls)
 	}
@@ -122,7 +126,7 @@ func TestRemoteReapReportOnlyDeletesNothing(t *testing.T) {
 		t.Fatalf("report entry reason = %q, want the 'would be reaped' outcome", e.Reason)
 	}
 	for _, c := range g.calls {
-		if strings.Contains(c, "push --delete") || strings.Contains(c, "update-ref") {
+		if strings.Contains(c, " push ") || strings.Contains(c, "update-ref") {
 			t.Fatalf("the report side issued a mutating git call: %s (calls: %v)", c, g.calls)
 		}
 	}
@@ -148,7 +152,7 @@ func TestRemoteReapNotMergedBranchNeverDeleted(t *testing.T) {
 		t.Fatalf("Reaped = %+v, want none", rep.Reaped)
 	}
 	for _, c := range g.calls {
-		if strings.Contains(c, "push --delete") || strings.Contains(c, "update-ref") {
+		if strings.Contains(c, " push ") || strings.Contains(c, "update-ref") {
 			t.Fatalf("a not-merged branch triggered a mutating git call: %s (calls: %v)", c, g.calls)
 		}
 	}
@@ -172,7 +176,7 @@ func TestRemoteReapTooNewBranchHeldBeforeAnyDelete(t *testing.T) {
 		t.Fatalf("Reaped = %+v, want none", rep.Reaped)
 	}
 	for _, c := range g.calls {
-		if strings.Contains(c, "push --delete") || strings.Contains(c, "update-ref") {
+		if strings.Contains(c, " push ") || strings.Contains(c, "update-ref") {
 			t.Fatalf("a too-new branch triggered a mutating git call: %s (calls: %v)", c, g.calls)
 		}
 	}
@@ -196,7 +200,7 @@ func TestRemoteReapBackupFailureAbortsDelete(t *testing.T) {
 	if !strings.Contains(rep.Held[0].Reason, "backup ref could not be") {
 		t.Fatalf("held reason = %q, want the backup-failure explanation", rep.Held[0].Reason)
 	}
-	if i := g.callIndex("push --delete origin " + b); i >= 0 {
+	if i := g.callIndex(remoteReapDelete(b)); i >= 0 {
 		t.Fatalf("the delete ran despite the backup failure (call index %d); calls: %v", i, g.calls)
 	}
 }
@@ -220,7 +224,7 @@ func TestRemoteReapBackupVerifyFailureAbortsDelete(t *testing.T) {
 	if len(rep.Reaped) != 0 {
 		t.Fatalf("Reaped = %+v, want none", rep.Reaped)
 	}
-	if i := g.callIndex("push --delete origin " + b); i >= 0 {
+	if i := g.callIndex(remoteReapDelete(b)); i >= 0 {
 		t.Fatalf("the delete ran despite the backup verify failure; calls: %v", g.calls)
 	}
 }
@@ -242,7 +246,7 @@ func TestRemoteReapNoRemoteRefHeldBeforeAnyDelete(t *testing.T) {
 		t.Fatalf("Reaped = %+v, want none", rep.Reaped)
 	}
 	for _, c := range g.calls {
-		if strings.Contains(c, "push --delete") || strings.Contains(c, "update-ref") {
+		if strings.Contains(c, " push ") || strings.Contains(c, "update-ref") {
 			t.Fatalf("a branch with no remote ref triggered a mutating git call: %s (calls: %v)", c, g.calls)
 		}
 	}

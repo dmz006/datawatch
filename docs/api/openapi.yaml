@@ -4626,8 +4626,9 @@ paths:
         and at least the retention window old is backed up to
         refs/datawatch/remote-reap-backup/<branch>/<unix-ts> first, the
         backup ref is verified to point at the tip, and only then is the
-        branch deleted from origin (git push --delete); a branch whose
-        backup could not be verified is held instead of deleted. A branch
+        branch deleted from origin; a branch whose backup could not be
+        verified, that has commits on origin the local branch does not hold,
+        or that moves during the pass is held instead of deleted. A branch
         that is not merged, is too new for the retention window, has no
         remote ref on origin, has commits on origin that the local branch
         does not hold, or whose backup could not be verified lands in

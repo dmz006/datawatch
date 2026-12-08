@@ -372,7 +372,7 @@ func remoteReapPass(ctx context.Context, git MergeGitRunner, repo string, prds [
 		}
 
 		// 5. Only now, with the tip kept and verified, delete the remote ref.
-		if out, derr := git.Run(ctx, repo, "push", "--delete", "origin", branch); derr != nil {
+		if out, derr := git.Run(ctx, repo, "push", "--force-with-lease="+branch+":"+originTip, "origin", ":refs/heads/"+branch); derr != nil {
 			entry.BackupRef = ref
 			held("the remote branch could not be deleted; its tip is kept at " + ref + ": " + strings.TrimSpace(out) + " " + derr.Error())
 			continue
