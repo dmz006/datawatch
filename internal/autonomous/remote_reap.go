@@ -332,9 +332,17 @@ func remoteReapPass(ctx context.Context, git MergeGitRunner, repo string, prds [
 
 		// 3. Remote presence: an enabled pass would push, and a report should
 		// not list a branch whose remote ref is already gone as reaped.
-		if !remoteBranchOnOrigin(ctx, git, repo, branch) {
+		originTip := originBranchTip(ctx, git, repo, branch)
+		if originTip == "" {
 			held("the remote branch does not exist on origin; there is nothing to delete")
 			continue
+		}
+		// The backup keeps the local tip only, so anything else on origin would be lost.
+		if originTip != tip {
+			if _, err := git.Run(ctx, repo, "merge-base", "--is-ancestor", originTip, tip); err != nil {
+				held("origin has commits on " + branch + " that the local branch does not hold; the branch is kept")
+				continue
+			}
 		}
 
 		// Eligible.
@@ -381,22 +389,20 @@ func remoteReapPass(ctx context.Context, git MergeGitRunner, repo string, prds [
 	return rep, nil
 }
 
-// remoteBranchOnOrigin reports whether origin carries the remote ref for
-// branch. A git error (no origin configured, network refused) reads as
-// "not present": the engine then holds the entry instead of pushing.
-func remoteBranchOnOrigin(ctx context.Context, git MergeGitRunner, repo, branch string) bool {
+// A git error reads as "not on origin", so the entry is held and nothing is pushed.
+func originBranchTip(ctx context.Context, git MergeGitRunner, repo, branch string) string {
 	out, err := git.Run(ctx, repo, "ls-remote", "--heads", "origin", branch)
 	if err != nil {
-		return false
+		return ""
 	}
 	want := "refs/heads/" + branch
 	for _, line := range strings.Split(out, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 2 && fields[1] == want {
-			return true
+			return fields[0]
 		}
 	}
-	return false
+	return ""
 }
 
 // ErrNoRemoteReapBackup is the contract RestoreRemoteReaped reports when the

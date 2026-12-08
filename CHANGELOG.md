@@ -13,6 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The API description in the docs now lists the `launch_failure`, `startup_decline` and `launch_input_sent` fields of a session, as the daemon already sends them.
 - When the burn guard's first step finds the in-flight cap already at 1, its alert now says nothing was changed instead of "lowered ... from 1 to 1".
 - A new task worktree now gets every file of the verification script folder, including shared helpers such as `lib.sh`, so a verification script that sources one no longer fails there.
+- Remote reap no longer deletes a branch that has commits on origin which the local branch does not hold. The branch is listed as held, with that reason.
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 
