@@ -204,7 +204,8 @@ func TestDefaultTranscriptLocatorPicksNewestSinceCreation(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	old, cur := filepath.Join(dir, "old.jsonl"), filepath.Join(dir, "cur.jsonl")
+	const resumed = "11111111-2222-4333-8444-555555555555"
+	old, cur := filepath.Join(dir, resumed+".jsonl"), filepath.Join(dir, claudeSessionUUID("host-ab12")+".jsonl")
 	for _, p := range []string{old, cur} {
 		if err := os.WriteFile(p, []byte("{}\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -214,7 +215,7 @@ func TestDefaultTranscriptLocatorPicksNewestSinceCreation(t *testing.T) {
 	_ = os.Chtimes(old, created.Add(-time.Hour), created.Add(-time.Hour))
 	_ = os.Chtimes(cur, created.Add(time.Minute), created.Add(time.Minute))
 	loc := DefaultTranscriptLocator(cfg)
-	s := Session{BackendFamily: "claude-code", ProjectDir: work, CreatedAt: created}
+	s := Session{FullID: "host-ab12", ResumeID: resumed, BackendFamily: "claude-code", ProjectDir: work, CreatedAt: created}
 	if got := loc(s); got != cur {
 		t.Errorf("locator = %q, want %q", got, cur)
 	}

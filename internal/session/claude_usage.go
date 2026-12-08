@@ -111,8 +111,12 @@ func sharesAny(a, b []string) bool {
 	return slices.ContainsFunc(a, func(id string) bool { return slices.Contains(b, id) })
 }
 
-func claudeTranscripts(ids []string) []string {
-	root := os.Getenv("CLAUDE_CONFIG_DIR")
+func claudeTranscripts(ids []string) []string { return claudeTranscriptsIn("", ids) }
+
+func claudeTranscriptsIn(root string, ids []string) []string {
+	if root == "" {
+		root = os.Getenv("CLAUDE_CONFIG_DIR")
+	}
 	if root == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {

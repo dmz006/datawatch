@@ -80,6 +80,9 @@ this per backend instead of hiding it.
 | **partial** | Some event kinds are traced; others are not visible. | `opencode`, `opencode-prompt`, `aider`, `gemini` |
 | **events-only** | Only coarse events the daemon observes itself: request start and end, status, duration, tokens where known, and session state changes. | `ollama`, `openwebui`, `shell` |
 
+For `claude-code` the trace is read only from the session's own transcript, never
+from another conversation's file in the same folder.
+
 Missing detail is not the same as no activity. A backend with less coverage may
 have done work the trace cannot show. Events derived from daemon-observed state
 carry the note `detail unavailable: derived from daemon-observed state`.

@@ -12,6 +12,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Four pull-request landing settings can be set for the daemon (`autonomous.pull_request.*`, through `PUT /api/config`) and per project (`pull_request_*` in the project policy block): the highest level for opening a pull request, how many may be open, and how often the repository host is asked during checks and during review. Nothing acts on them yet, and their start values are not approved.
 
+### Fixed
+- A session's timeline no longer takes tool calls from another conversation in the same folder. Lines already written stay as they are.
+
 ## v9.188.17 — verifier restart handling, member pause wait
 
 

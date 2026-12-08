@@ -3,7 +3,6 @@ package session
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -383,33 +382,23 @@ func TimelineLine(ev trace.Event) string {
 	return b.String()
 }
 
-// DefaultTranscriptLocator finds a session's transcript. Claude Code
-// transcripts live under the Claude projects folder of the session's work
-// directory; the newest one written since the session was created is used.
-// claudeConfigDir "" reads the home directory's .claude. Other backends
-// have no locatable transcript and return "".
+// DefaultTranscriptLocator returns only the transcript of the session's own conversation ids: the
+// newest file of a shared work folder can be another conversation's. "" claudeConfigDir is the default.
 func DefaultTranscriptLocator(claudeConfigDir string) func(Session) string {
 	return func(s Session) string {
-		if backendOf(s) != "claude-code" || s.ProjectDir == "" {
+		if backendOf(s) != "claude-code" {
 			return ""
 		}
-		dir := filepath.Join(adapters.ClaudeProjectsDir(claudeConfigDir), adapters.ClaudeProjectDirName(s.ProjectDir))
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return ""
-		}
+		s.BackendFamily = "claude-code"
 		var best string
 		var bestMod time.Time
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
-				continue
-			}
-			info, err := e.Info()
-			if err != nil || info.ModTime().Before(s.CreatedAt) {
+		for _, path := range claudeTranscriptsIn(claudeConfigDir, conversationIDs(&s)) {
+			info, err := os.Stat(path)
+			if err != nil || info.IsDir() || info.ModTime().Before(s.CreatedAt) {
 				continue
 			}
 			if best == "" || info.ModTime().After(bestMod) {
-				best, bestMod = filepath.Join(dir, e.Name()), info.ModTime()
+				best, bestMod = path, info.ModTime()
 			}
 		}
 		return best
