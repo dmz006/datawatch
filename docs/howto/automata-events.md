@@ -27,6 +27,22 @@ cleanup report — not a replay of past alerts.
 | **alert** | Part of the kind vocabulary, reserved for daemon alerts; today the feeds report an alert as the **warn** severity of their own row rather than a separate alert row. The one exception is an expired operator hold: one warn alert row, "Hold expired: <title> is ready to review" (see [Put an Automaton on hold](automaton-hold.md#when-the-look-again-time-passes)) | **warn** for an expired hold |
 | **error** | The raw errors the daemon recorded — from its error records and from the failure reasons on failed tasks — classified into what happened, why it matters and what to do next. A reviewed outcome ("content" failure) is a judgment, not an error, and does not appear here | **error**, or quiet **info** when harmless |
 
+### Session event kinds (for subscriptions)
+
+These four are lifecycle event kinds you can
+[subscribe to](automaton-lifecycle-subscriptions.md#session-events). They are
+not rows of this stream. Nothing raises them yet.
+
+| Kind | Meaning |
+|------|---------|
+| `session.started` | A session started |
+| `session.state_changed` | A session moved to a different state |
+| `session.finish_signalled` | A session's worker signalled that it finished; the session has not ended yet |
+| `session.ended` | A session ended |
+
+Only a subscription that names the level `session` or one of these kinds
+receives them. A subscription with an empty or other filter never does.
+
 ## Reading the stream
 
 - Each row shows the time, the event kind, the project, and the owner: an

@@ -76,7 +76,7 @@ Every subscription is **filter → sink → optional action**:
 
 | Part | What it is |
 |---|---|
-| **Filter** | `kinds` (event kinds; repeatable) and/or `level` (`prd` or `task`), plus optional scope to one Automaton (`prd_id`), one task (`task_id`) or one federation peer (`peer`, see [Events from a federation peer](#events-from-a-federation-peer)). At least one of `kinds` / `level` is required. |
+| **Filter** | `kinds` (event kinds; repeatable) and/or `level` (`prd`, `task`, `automation` or `session`), plus optional scope to one Automaton (`prd_id`), one task (`task_id`), one session (`session_id`, see [Session events](#session-events)) or one federation peer (`peer`, see [Events from a federation peer](#events-from-a-federation-peer)). At least one of `kinds` / `level` is required. |
 | **Sink** | One of: `comm` (router fan-out), `session` (a datawatch session), `topic` (SSE / mobile-push topic bus), `alert` (in-app alert store), `mcp_queue` (a named pending-events queue that a client polls). Each has a `target`; for `mcp_queue` it is the queue name. |
 | **Action** *(optional)* | `send_input` with text (max 4096 chars), only with a `session` sink — the text is typed into the target session on every match. |
 | **Flags** | `one_shot` (delete after first *successful* delivery; to a session it is [typed and kept until it is](#one-time-messages-to-a-session)), `expires_at` (TTL), `coalesce` (batch human-facing deliveries in quiet windows). |
@@ -91,7 +91,7 @@ kind (`task.pending`, `task.queued`, `task.in_progress`, `task.completed`,
 `scope_warning` and `guardrail_warn`, and the opt-in supervisor kinds
 described under *Events for an event-driven supervisor* below. Each
 registry entry has a one-line description and a group (automaton, task,
-review, capacity, budget); the full table is in the
+review, capacity, budget, session); the full table is in the
 [lifecycle reference](../api/autonomous.md#lifecycle-event-kinds). The
 daemon rejects unknown kinds at creation (`"filter kind %q is not a known
 event kind"`), so a typo fails fast instead of silently never firing. A
@@ -454,6 +454,30 @@ Example create body:
   "expires_at": "2026-10-21T23:59:59Z"
 }
 ```
+
+## Session events
+
+The level `session` has four kinds: `session.started`,
+`session.state_changed`, `session.finish_signalled` and `session.ended`.
+Session states change often, so only a filter that names the level `session`
+or one of these kinds receives them. Add `session_id` to watch one session;
+`session_id` alone is refused, like `prd_id` alone.
+
+```bash
+curl -s -X POST "$DATAWATCH/api/autonomous/subscriptions" \
+  -H "Authorization: Bearer $DATAWATCH_TOKEN" -H "Content-Type: application/json" \
+  -d '{"filter": {"level": "session", "session_id": "myhost-5a9e"},
+       "sink": {"type": "alert", "target": "operator"}}'
+```
+
+Limits:
+
+- `session_id` can be set through REST only. The CLI, comm, MCP tools, MCP
+  resource and web form have no field for it, and updating such a subscription
+  from the CLI, the MCP tool or the web form removes it, so it then matches
+  every session. The web form also has no `session` level.
+- The preview count does not include session events: they are not kept in the
+  recent event history.
 
 ## Delivery to a session: bridge preferred, SendInput fallback
 

@@ -9025,12 +9025,13 @@ paths:
                 owner: {type: string, description: "Optional owner tag; also usable as the list filter."}
                 filter:
                   type: object
-                  description: "At least one of kinds or level; level is prd|task|automation."
+                  description: "At least one of kinds or level; level is prd|task|automation|session. Session-level events are delivered only to a filter that names that level or one of its kinds."
                   properties:
                     kinds: {type: array, items: {type: string}, description: "Known lifecycle event kinds."}
                     level: {type: string}
                     prd_id: {type: string}
                     task_id: {type: string}
+                    session_id: {type: string, description: "Only events of this session. Needs kinds or level as well."}
                     peer: {type: string, description: "Registered name of a federation peer (1-64 letters, digits, . _ -). Matches only events that peer forwarded to this daemon; a locally originated event never matches. 400 when malformed."}
                 sink:
                   type: object
