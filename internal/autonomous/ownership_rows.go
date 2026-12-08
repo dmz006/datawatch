@@ -1,4 +1,3 @@
-// Ownership ledger rows for the work trees and branches of Automata and tasks.
 // Record only: nothing here removes anything, and a ledger error is logged and dropped.
 package autonomous
 
@@ -22,7 +21,6 @@ func rowPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// automatonRefs is the Automaton and, when it was spawned by another, that one.
 func automatonRefs(prd *PRD) []ownership.Ref {
 	refs := []ownership.Ref{{Level: ownership.LevelAutomaton, ID: prd.ID}}
 	if prd.ParentPRDID != "" {
@@ -133,6 +131,13 @@ func markRowRemoved(l *ownership.Ledger, r ownership.Row, tip, reason string) {
 	}
 }
 
+// unkeepRow returns a row to ended once a pass finds nothing in the thing left to keep.
+func unkeepRow(l *ownership.Ledger, r ownership.Row) {
+	if r.State == ownership.StateKeep {
+		markRowEnded(l, r)
+	}
+}
+
 // markRowKept records the first guard that kept the thing; later passes do not rewrite it.
 func markRowKept(l *ownership.Ledger, r ownership.Row, reason string) {
 	if r.State == ownership.StateKeep || r.State == ownership.StateRemoved {
@@ -144,7 +149,6 @@ func markRowKept(l *ownership.Ledger, r ownership.Row, reason string) {
 	}
 }
 
-// endAutomatonRows marks that a finished Automaton no longer owns live work.
 func endAutomatonRows(prdID string) {
 	l := ownership.Default()
 	if l == nil {
@@ -157,7 +161,6 @@ func endAutomatonRows(prdID string) {
 	}
 }
 
-// ownedBranchTips reads the tips before a removal, keyed by branch.
 func ownedBranchTips(ctx context.Context, repo, prdID string) map[string]string {
 	tips := map[string]string{}
 	l := ownership.Default()
@@ -206,7 +209,6 @@ func settleOwnedRows(ctx context.Context, repo, prdID string, tips map[string]st
 // others (a live user, retention, the pass limit) pass by themselves.
 var keptAsWork = []string{cleanupSkipDirty, cleanupSkipCommits, cleanupSkipHeld, cleanupSkipNoBase}
 
-// recordCleanupRows records the outcome of one pass over Automaton branches.
 func (m *Manager) recordCleanupRows(ctx context.Context, repo string, res WorktreeCleanupResult, tips map[string]string) {
 	l := ownership.Default()
 	if l == nil {
@@ -222,6 +224,15 @@ func (m *Manager) recordCleanupRows(ctx context.Context, repo string, res Worktr
 		}
 		for _, r := range l.Named(ownership.KindWorktree, key, rowPath(e.Worktree)) {
 			markRowRemoved(l, r, tips[e.Branch], "")
+		}
+	}
+	for _, e := range res.WouldRemove {
+		rows := l.Named(ownership.KindBranch, key, e.Branch)
+		if e.Worktree != "" {
+			rows = append(rows, l.Named(ownership.KindWorktree, key, rowPath(e.Worktree))...)
+		}
+		for _, r := range rows {
+			unkeepRow(l, r)
 		}
 	}
 	owner := func(branch string) string {
@@ -261,10 +272,8 @@ func (m *Manager) recordCleanupRows(ctx context.Context, repo string, res Worktr
 	}
 }
 
-// taskKeptAsWork is keptAsWork for the task clean-up's reasons.
 var taskKeptAsWork = []string{taskKeepUncommitted, taskKeepUnmerged, taskKeepDetached, taskKeepUnverified, taskKeepNoDefaultBranch}
 
-// recordTaskCleanupRows records the outcome of one pass over an Automaton's tasks.
 func recordTaskCleanupRows(ctx context.Context, repo, prdID string, kept []TaskWorktreeKept, tips map[string]string) {
 	l := ownership.Default()
 	if l == nil || repo == "" {
@@ -272,11 +281,17 @@ func recordTaskCleanupRows(ctx context.Context, repo, prdID string, kept []TaskW
 	}
 	settleOwnedRows(ctx, repo, prdID, tips)
 	for _, k := range kept {
-		if !slices.Contains(taskKeptAsWork, k.Reason) {
+		removable := k.Reason == taskKeepReportMode || k.Reason == taskKeepOverLimit
+		if !removable && !slices.Contains(taskKeptAsWork, k.Reason) {
 			continue
 		}
 		for _, r := range ownRows(l, prdID) {
-			if r.Owner == (ownership.Ref{Level: ownership.LevelTask, ID: k.TaskID}) {
+			if r.Owner != (ownership.Ref{Level: ownership.LevelTask, ID: k.TaskID}) {
+				continue
+			}
+			if removable {
+				unkeepRow(l, r)
+			} else {
 				markRowKept(l, r, k.Reason+": "+k.Detail)
 			}
 		}

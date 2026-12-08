@@ -1103,8 +1103,10 @@ func (m *Manager) ReleaseAutomatonWorktree(prd *PRD) {
 	}
 	if base == "" {
 		log.Printf("[autonomous] worktree-cleanup: cannot release %s: no base branch could be resolved (per-Automaton base unset and no recorded remote default)", prd.Git.Branch)
-		m.worktreeOutcomeLog("release_skipped", WorktreeCleanupResult{Mode: mode,
-			Skipped: []WorktreeCleanupSkipped{{Branch: prd.Git.Branch, Reason: cleanupSkipNoBase, Detail: "no base branch could be resolved"}}})
+		res := WorktreeCleanupResult{Mode: mode,
+			Skipped: []WorktreeCleanupSkipped{{Branch: prd.Git.Branch, Reason: cleanupSkipNoBase, Detail: "no base branch could be resolved"}}}
+		m.worktreeOutcomeLog("release_skipped", res)
+		m.recordCleanupRows(ctx, repo, res, nil)
 		return
 	}
 	report, err := SafeToDeleteReport(ctx, git, repo, base, SafeDeleteOptions{})

@@ -171,7 +171,6 @@ func TestFailedCreationIsMarkedNeverMade(t *testing.T) {
 	}
 }
 
-// ownedAutomaton is one Automaton, with one finished task, made through the real creators.
 func ownedAutomaton(t *testing.T, m *Manager, repo, wtDir, id string, status PRDStatus) (*PRD, *Task) {
 	t.Helper()
 	prd := &PRD{ID: id, Title: id, Status: PRDRunning, Git: GitWorkflow{BaseBranch: "trunk"}}
@@ -265,6 +264,56 @@ func TestCleanupMarksRowsRemovedWithTheTip(t *testing.T) {
 		m.ReleaseAutomatonWorktree(prd)
 		removedWithTip(t, l, ownership.LevelAutomaton, prd.ID, tip)
 		removedWithTip(t, l, ownership.LevelTask, taskID, tip)
+	})
+
+	t.Run("report mode returns kept rows to ended when the work is gone", func(t *testing.T) {
+		repo, _ := fixtureRepo(t)
+		l, _ := testOwnershipLedger(t, nil)
+		m, wtDir := ownedManager(t, repo, config.CleanupModeReport)
+		prd, task := ownedAutomaton(t, m, repo, wtDir, "report", PRDCompleted)
+		taskID := task.ID
+		files := []string{filepath.Join(prd.ProjectDir, "work.txt"), filepath.Join(task.WorktreePath, "work.txt")}
+		for _, f := range files {
+			if err := os.WriteFile(f, []byte("unsaved"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.ReleaseAutomatonWorktree(prd)
+		owners := map[ownership.Level]string{ownership.LevelAutomaton: prd.ID, ownership.LevelTask: taskID}
+		for level, id := range owners {
+			if r := ownedRow(t, l, level, id, ownership.KindWorktree); r.State != ownership.StateKeep {
+				t.Fatalf("%s worktree row = %+v, want work to keep", level, r)
+			}
+		}
+		for _, f := range files {
+			if err := os.Remove(f); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.ReleaseAutomatonWorktree(prd)
+		for level, id := range owners {
+			for _, kind := range []ownership.Kind{ownership.KindWorktree, ownership.KindBranch} {
+				if r := ownedRow(t, l, level, id, kind); r.State != ownership.StateEnded || r.Evidence.Reason != "" {
+					t.Errorf("%s %s row = %+v, want ended", level, kind, r)
+				}
+			}
+		}
+	})
+
+	t.Run("no base branch keeps the work", func(t *testing.T) {
+		repo, _ := fixtureRepo(t)
+		l, _ := testOwnershipLedger(t, nil)
+		m, wtDir := ownedManager(t, repo, config.CleanupModeOn)
+		prd, _ := ownedAutomaton(t, m, repo, wtDir, "nobase", PRDCompleted)
+		gitCmd(t, prd.ProjectDir, "commit", "--allow-empty", "-m", "not landed")
+		prd.Git.BaseBranch = ""
+		gitCmd(t, repo, "remote", "remove", "origin")
+		m.ReleaseAutomatonWorktree(prd)
+		for _, kind := range []ownership.Kind{ownership.KindWorktree, ownership.KindBranch} {
+			if r := ownedRow(t, l, ownership.LevelAutomaton, prd.ID, kind); r.State != ownership.StateKeep || !strings.HasPrefix(r.Evidence.Reason, cleanupSkipNoBase) {
+				t.Errorf("%s row = %+v, want work to keep: no base branch", kind, r)
+			}
+		}
 	})
 
 	t.Run("work tree already removed elsewhere", func(t *testing.T) {
