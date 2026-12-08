@@ -17,6 +17,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/whois"
 )
 
 // LifecycleLevel distinguishes Automaton-level from task-level events.
@@ -30,6 +32,9 @@ const (
 	// "automation.cancelled"). The coordinator uses it to route a nested
 	// child's outcome back to the parent graph; AutomationID names the child.
 	LevelAutomation LifecycleLevel = "automation"
+	// LevelSession is the level of one session changing state. Only a filter
+	// that names it or one of its kinds receives it (LifecycleFilter.Matches).
+	LevelSession LifecycleLevel = "session"
 )
 
 // Event kinds. Status-change kinds are "<level>.<new_status>" and are
@@ -148,6 +153,9 @@ type LifecycleEvent struct {
 	OldStatus  string `json:"old_status,omitempty"`
 	NewStatus  string `json:"new_status,omitempty"`
 	SessionID  string `json:"session_id,omitempty"`
+	// Fields of their own so a listener never has to take Details apart.
+	Attribution *whois.Attribution `json:"attribution,omitempty"`
+	FactSource  string             `json:"fact_source,omitempty"`
 	// Details is a short, single-line description of what the event
 	// says (loop warning text for task.looping; empty for other kinds).
 	Details  string            `json:"details,omitempty"`
@@ -202,13 +210,14 @@ func PRDUpdatePayload(ev LifecycleEvent) map[string]any {
 }
 
 // LifecycleFilter selects events for a subscriber. An empty field is a
-// wildcard. Shape matches the design doc's future persisted
-// Subscription.Filter{Kinds, Level, PRDID, TaskID}.
+// wildcard, except that session-level events must be asked for (Matches).
 type LifecycleFilter struct {
 	Kinds  []string       `json:"kinds,omitempty"`
 	Level  LifecycleLevel `json:"level,omitempty"`
 	PRDID  string         `json:"prd_id,omitempty"`
 	TaskID string         `json:"task_id,omitempty"`
+	// SessionID limits the subscription to the events of one session.
+	SessionID string `json:"session_id,omitempty"`
 	// AutomationID optionally scopes the subscription to the Automata
 	// owned by one Automation (BL431). LifecycleEvent carries no
 	// Automation membership, so Matches treats a non-empty value as a
@@ -236,6 +245,9 @@ func (f LifecycleFilter) Matches(ev LifecycleEvent) bool {
 	if f.Peer != "" && f.Peer != ev.Peer {
 		return false
 	}
+	if f.SessionID != "" && f.SessionID != ev.SessionID {
+		return false
+	}
 	if len(f.Kinds) > 0 {
 		for _, k := range f.Kinds {
 			if k == ev.Kind {
@@ -244,7 +256,8 @@ func (f LifecycleFilter) Matches(ev LifecycleEvent) bool {
 		}
 		return false
 	}
-	return true
+	// Session states change many times a minute: an unfiltered subscriber must not get them.
+	return ev.Level != LevelSession || f.Level == LevelSession
 }
 
 const (
