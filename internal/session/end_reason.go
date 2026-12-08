@@ -89,6 +89,8 @@ func (m *Manager) endSessionAs(fullID string, why EndReason, final State) error 
 		}
 	}
 
+	defer m.markEnding(fullID)()
+
 	if final == StateComplete && !sess.State.IsTerminal() && !m.proveComplete(sess, nil, true) {
 		final = StateFailed
 	}
@@ -200,6 +202,30 @@ func (m *Manager) endSessionAs(fullID string, why EndReason, final State) error 
 	}
 
 	return nil
+}
+
+// markEnding keeps the reconciler off a session until done runs: its end is saved before its
+// pane closes, which otherwise reads as an ended session still alive. Ends can overlap.
+func (m *Manager) markEnding(fullID string) (done func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ending == nil {
+		m.ending = make(map[string]int)
+	}
+	m.ending[fullID]++
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.ending[fullID]--; m.ending[fullID] <= 0 {
+			delete(m.ending, fullID)
+		}
+	}
+}
+
+func (m *Manager) beingEnded(fullID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.ending[fullID] > 0
 }
 
 // stampEnd records the end time and the exit note on a session record that has
