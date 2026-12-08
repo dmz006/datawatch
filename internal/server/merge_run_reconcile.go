@@ -33,8 +33,13 @@ func reconcileMergePushes(ctx context.Context, mgr *autonomous.Manager, dataDir 
 	}
 	ctx, cancel := context.WithTimeout(ctx, mergeReconcileTimeout)
 	defer cancel()
-	runner := newMergeRunner(mgr, cfg, repo, filepath.Base(repo), dataDir, mergepipeline.ExecShipRunner{})
+	area, err := mergeArea(ctx, mgr, filepath.Base(repo))
+	if err != nil {
+		log.Printf("[merge-pipeline] reconcile journalled pushes: %v", err)
+		return
+	}
+	runner := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{})
 	if _, err := runner.ReconcilePushes(ctx); err != nil {
-		log.Printf("[merge-pipeline] reconcile journalled pushes in %s: %v", repo, err)
+		log.Printf("[merge-pipeline] reconcile journalled pushes in %s: %v", area.Place.Path, err)
 	}
 }

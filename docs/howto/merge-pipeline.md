@@ -129,6 +129,35 @@ Once it is set, the reads above — `datawatch autonomous merge-pipeline show`,
 resolve the pipeline in the base repository without a project name, and the
 card's empty state becomes the pipeline itself.
 
+## Which folder a run happens in
+
+A merge run for a named project (`project` of
+`POST /api/autonomous/merge/run`) happens in that project's registered folder:
+the branches are merged there and the pipeline file is read there.
+
+- A project with no registered folder runs in the merge base repository. So
+  does a run with no project name.
+- The project named like the merge base repository's folder always runs in the
+  merge base repository, also when another folder is registered for it.
+- The merge base repository must be set, even for a project with its own
+  folder. A pause on it, or on the folder of the run, answers HTTP 409. A pause
+  set on a project's own folder while its run is under way does not stop that
+  run's push.
+
+The supervisor watch shows a project that is still run in the merge base
+repository instead of a folder of its own as a
+[`work_area_fallback` finding](automation-supervisor-watch.md#what-the-watch-reports).
+
+Some things do not follow the project's folder yet:
+
+- Which Automata are ready to merge, and the record that one has landed, are
+  read from the merge base repository.
+- The supervisor loop merges and deploys in the merge base repository only.
+- A push that a restart interrupted in another folder is recorded at the next
+  run in that folder, not at daemon start.
+- The `autonomous.deploy` settings are one set for the daemon: a deploy step
+  of a run in another folder runs in that folder with those settings.
+
 ## Which one wins, and how to see it
 
 The sources are tried in the order set by `autonomous.merge_pipeline.source_order`.

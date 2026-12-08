@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -133,6 +134,12 @@ func (s *Server) mergeTurnOnReport(ctx context.Context, threshold int) *mergeTur
 	defer cancel()
 	repo := src.MergeBaseRepo()
 	project := filepath.Base(repo)
+	area, err := mergeArea(ctx, src, project)
+	if err != nil {
+		log.Printf("[merge-shadow] turn-on report: %v", err)
+		return nil
+	}
+	repo = area.Place.Path
 	cfg := s.mergePipelineConfig()
 	dataDir := s.statePath()
 	rep := &mergeTurnOn{
@@ -146,7 +153,7 @@ func (s *Server) mergeTurnOnReport(ctx context.Context, threshold int) *mergeTur
 	if err != nil {
 		problem("the stored shadows cannot be read: %v", err)
 	}
-	runner := newMergeRunner(src, cfg, repo, project, dataDir, nil)
+	runner := newMergeRunner(src, cfg, area, dataDir, nil)
 	settings, serr := json.Marshal(cfg)
 	hash := ""
 	if serr == nil {

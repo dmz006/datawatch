@@ -63,7 +63,11 @@ func supervisorLoopDeploy(ctx context.Context, mgr *autonomous.Manager, dataDir 
 		return "", autonomous.ErrSupervisorStepNotConfigured
 	}
 	project := filepath.Base(repo)
-	runner := newMergeRunner(mgr, cfg, repo, project, dataDir, mergepipeline.ExecShipRunner{})
+	area, err := mergeArea(ctx, mgr, project)
+	if err != nil {
+		return "", err
+	}
+	runner := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{})
 	res, err := runner.Resolver.Resolve(project)
 	if err != nil {
 		return "", fmt.Errorf("resolve merge pipeline: %w", err)
@@ -75,7 +79,7 @@ func supervisorLoopDeploy(ctx context.Context, mgr *autonomous.Manager, dataDir 
 		if mergepipeline.CallsUnscopedTmuxKill(st.Command) {
 			return "", errors.New("the deploy command calls an unscoped tmux kill and was not run")
 		}
-		out, err := runner.Ship.Hook(ctx, repo, st)
+		out, err := runner.Ship.Hook(ctx, area.Place.Path, st)
 		if err != nil {
 			return "", err
 		}
@@ -99,8 +103,12 @@ func supervisorLoopDeployHealth(ctx context.Context, mgr *autonomous.Manager, da
 	if repo == "" {
 		return autonomous.DeployHealthUnchecked, ""
 	}
-	runner := newMergeRunner(mgr, cfg, repo, filepath.Base(repo), dataDir, mergepipeline.ExecShipRunner{})
-	out, err := runner.Ship.Hook(ctx, repo, mergepipeline.Step{Command: command})
+	area, err := mergeArea(ctx, mgr, filepath.Base(repo))
+	if err != nil {
+		return autonomous.DeployHealthFailed, firstLineOf(err.Error())
+	}
+	runner := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{})
+	out, err := runner.Ship.Hook(ctx, area.Place.Path, mergepipeline.Step{Command: command})
 	if err != nil {
 		return autonomous.DeployHealthFailed, firstLineOf(err.Error())
 	}
@@ -153,9 +161,13 @@ func supervisorLoopMergeSelected(ctx context.Context, mgr *autonomous.Manager, d
 	}
 	defer mergeRunMu.Unlock()
 
+	area, err := mergeArea(ctx, mgr, filepath.Base(repo))
+	if err != nil {
+		return out, err
+	}
 	for _, e := range sel.Eligible {
 		runCtx, cancel := context.WithTimeout(ctx, mergeRunTimeout)
-		res, err := newMergeRunner(mgr, cfg, repo, filepath.Base(repo), dataDir, mergepipeline.ExecShipRunner{}, opts...).Run(runCtx, mergepipeline.RunRequest{
+		res, err := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{}, opts...).Run(runCtx, mergepipeline.RunRequest{
 			Title: supervisorMergeTitle(mgr, e.AutomatonID), Branches: []string{e.Branch}, AutomatonID: e.AutomatonID,
 		})
 		cancel()

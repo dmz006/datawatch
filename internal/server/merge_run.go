@@ -1,7 +1,7 @@
 // Merge run route: POST /api/autonomous/merge/run.
 //
 // It is the daemon's entry point to the merge pipeline. The route builds a
-// mergepipeline.Runner for the configured worktree base repo, with the Manager
+// mergepipeline.Runner for the project's work area, with the Manager
 // as the recorder, so every step lands in "pipeline_runs" of
 // GET /api/autonomous/merge. With no pipeline file and no daemon record the
 // built-in default pipeline runs, which reproduces the merge helper script.
@@ -28,6 +28,7 @@ import (
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/git"
 	"github.com/dmz006/datawatch/internal/mergepipeline"
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // mergeRunTimeout bounds one whole merge run. Each step has its own limit;
@@ -72,7 +73,22 @@ var (
 	_ mergepipeline.Selection = (*autonomous.API)(nil)
 	_ mergepipeline.Landing   = (*autonomous.Manager)(nil)
 	_ mergepipeline.Landing   = (*autonomous.API)(nil)
+	_ mergeAreaSource         = (*autonomous.Manager)(nil)
+	_ mergeAreaSource         = (*autonomous.API)(nil)
 )
+
+type mergeAreaSource interface{ Areas() workarea.Areas }
+
+func mergeArea(ctx context.Context, src interface{ MergeBaseRepo() string }, project string) (workarea.Area, error) {
+	if a, ok := src.(mergeAreaSource); ok {
+		return a.Areas().ForProject(ctx, project)
+	}
+	return mergeAreaAt(src.MergeBaseRepo(), project), nil
+}
+
+func mergeAreaAt(folder, project string) workarea.Area {
+	return workarea.Area{Project: project, Place: workarea.Place{Machine: workarea.MachineLocal, Path: folder}}
+}
 
 // mergeRunner is the Manager surface the run route needs.
 type mergeRunner interface {
@@ -111,11 +127,12 @@ var mergeRunMu sync.Mutex
 
 // newMergeRunner builds the Runner for one project from the operator's
 // settings. Nothing here names a repository or path: the project directory is
-// the configured worktree base repo, and the version files, conflict policy
+// the work area's folder, and the version files, conflict policy
 // and pipeline sources are autonomous.merge_pipeline settings. dataDir is the
 // daemon data directory the record store lives under, resolved by the caller
 // (Server.statePath on the request path).
-func newMergeRunner(mr mergeRunner, cfg config.MergePipelineConfig, repo, project, dataDir string, ship mergepipeline.ShipRunner, opts ...mergeRunnerOption) *mergepipeline.Runner {
+func newMergeRunner(mr mergeRunner, cfg config.MergePipelineConfig, area workarea.Area, dataDir string, ship mergepipeline.ShipRunner, opts ...mergeRunnerOption) *mergepipeline.Runner {
+	repo, project := area.Place.Path, area.Project
 	var records *mergepipeline.RecordStore
 	if rs, err := mergepipeline.NewRecordStore(dataDir); err == nil {
 		records = rs
@@ -283,6 +300,17 @@ func (s *Server) handleAutonomousMergeRun(w http.ResponseWriter, r *http.Request
 	if project == "" {
 		project = filepath.Base(repo)
 	}
+	area, err := mergeArea(r.Context(), mr, project)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	if area.Place.Path != repo {
+		if b, paused := s.operatorPauseBlock(area.Place.Path); paused {
+			http.Error(w, b.Message(), http.StatusConflict)
+			return
+		}
+	}
 	if !mergeRunMu.TryLock() {
 		http.Error(w, "a merge is already running", http.StatusConflict)
 		return
@@ -291,7 +319,7 @@ func (s *Server) handleAutonomousMergeRun(w http.ResponseWriter, r *http.Request
 
 	ctx, cancel := context.WithTimeout(r.Context(), mergeRunTimeout)
 	defer cancel()
-	res, err := newMergeRunner(mr, s.mergePipelineConfig(), repo, project, s.statePath(), s.mergeShipRunner(), s.planRecordsOption(), s.gitHostsOption(),
+	res, err := newMergeRunner(mr, s.mergePipelineConfig(), area, s.statePath(), s.mergeShipRunner(), s.planRecordsOption(), s.gitHostsOption(),
 		withMergeSwitch(func() bool { return s.cfg != nil && s.cfg.Autonomous.MergeDeployRunEnabled })).Run(ctx, mergepipeline.RunRequest{
 		Title: body.Title, Branches: body.Branches, AutomatonID: body.Automaton,
 	})

@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - Command line commands can now be produced from operation definitions. No operation uses this yet, so the available commands are unchanged.
+- A merge run for a project with its own registered folder now runs in that folder instead of the merge base repository, a pause on that folder refuses it, and the supervisor watch reports each project still handled in the merge base repository (`work_area_fallback`).
 
 ## v9.188.10 — one rule for who made a call, an operation registry and a settings table core
 

@@ -79,7 +79,7 @@ func TestNewMergeRunnerConflictSettings(t *testing.T) {
 		name, mode, n := "model-x", "on", 2
 		cfg := config.MergePipelineConfig{ConflictModel: &name, ConflictMode: mode, ConflictConfirmFirstN: &n}
 		spy := &conflictProposerSpy{reply: "ok"}
-		runner := newMergeRunner(spy, cfg, t.TempDir(), "proj", t.TempDir(), nil)
+		runner := newMergeRunner(spy, cfg, mergeAreaAt(t.TempDir(), "proj"), t.TempDir(), nil)
 		if runner.Model == nil {
 			t.Fatal("runner.Model is nil for a named model")
 		}
@@ -97,14 +97,14 @@ func TestNewMergeRunnerConflictSettings(t *testing.T) {
 	t.Run("empty model name leaves runner.Model nil", func(t *testing.T) {
 		empty := ""
 		cfg := config.MergePipelineConfig{ConflictModel: &empty}
-		runner := newMergeRunner(&conflictProposerSpy{}, cfg, t.TempDir(), "proj", t.TempDir(), nil)
+		runner := newMergeRunner(&conflictProposerSpy{}, cfg, mergeAreaAt(t.TempDir(), "proj"), t.TempDir(), nil)
 		if runner.Model != nil {
 			t.Errorf("runner.Model = %#v, want nil for an empty model name", runner.Model)
 		}
 	})
 	t.Run("defaults are shadow mode, five confirmations and the default model", func(t *testing.T) {
 		spy := &conflictProposerSpy{reply: "ok"}
-		runner := newMergeRunner(spy, config.MergePipelineConfig{}, t.TempDir(), "proj", t.TempDir(), nil)
+		runner := newMergeRunner(spy, config.MergePipelineConfig{}, mergeAreaAt(t.TempDir(), "proj"), t.TempDir(), nil)
 		if _, err := runner.Model.Propose(context.Background(), "p"); err != nil || spy.gotModel != config.MergePipelineDefaultConflictModel {
 			t.Errorf("default model = %q (err %v), want %q", spy.gotModel, err, config.MergePipelineDefaultConflictModel)
 		}
