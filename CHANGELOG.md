@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- `datawatch automation create` and `update` take `--goal`, and the printed record shows the goal.
 - **One role list.** `launch_role` now accepts any name in the role list: `worker`, `verifier`, `planner`, `judge`, `supervisor` and, new, `doer` and `watcher`. A refused name answers `400` and prints the list. There is no command or screen to add roles of your own yet; the daemon reads `<data dir>/roles.json` if it exists, and a file it cannot read stops the start.
 - A role in the list that is based on a built-in role is treated like it for a scheduled start's queue class, the end of a one-shot supervisor pass, the idle rule and the capacity admission query.
 - A request can be addressed to any role of the list, including `planner` and `judge`. Only a project's supervisor can be given to a session, so a request to another role waits as `no_holder`.
