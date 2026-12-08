@@ -26,7 +26,6 @@ type Lookups struct {
 	SameFolder   func(a, b string) bool
 }
 
-// Fallback is a project answered with the daemon-wide repository instead of a folder of its own.
 // ProjectDir is the registered folder that was passed over, empty when there is none.
 type Fallback struct {
 	Project, ProjectDir, Repo string
@@ -121,7 +120,6 @@ func (l *Local) ForTask(_ context.Context, prdID, taskID string) (Area, error) {
 	return area, nil
 }
 
-// ProjectOf knows only folders of this machine.
 func (l *Local) ProjectOf(_ context.Context, place Place) (string, bool) {
 	if place.Machine != MachineLocal {
 		return "", false
