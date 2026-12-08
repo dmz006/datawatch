@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A resume of paused work is now also refused for an actor named `planner`, `verifier` or `judge`, or like any other role of the list.
 
 ### Fixed
+- A role of your own that is based on `supervisor` gets the supervisor rule text in its rules requests.
 - A session that replaces another one (rate-limit fallback, exit-hook restart) keeps its launch role.
 - For a start through the session start API (web, CLI, MCP, REST), the launch role is on the session record from its first save.
 - A role of your own gets the default worker session profile of the built-in role it is based on.

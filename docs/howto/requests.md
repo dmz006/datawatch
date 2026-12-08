@@ -62,7 +62,7 @@ datawatch tells a running session about its rules with a request of kind
   `delivery.interval_seconds` (300), when the delivery check is on and the
   request storage opened.
 - It looks at sessions that have a launch role and have not ended.
-- Only the `supervisor` role has rule text: the built-in supervisor rules and,
+- Only the `supervisor` role, and a role based on it, has rule text: the built-in supervisor rules and,
   when the session's folder is a registered project's folder, that project's
   `packs/build-supervisor/rules.md` (if it differs from the built-in text) and
   its rules file (`autonomous.rules_context.rules_file`, default `AGENT.md`).
@@ -70,7 +70,7 @@ datawatch tells a running session about its rules with a request of kind
   `<data dir>/delivery-rules/`. A session that was already running then gets a
   request only when its rules change after that.
 - A session **started after that** gets one request at the next look, although
-  nothing changed. For a role other than `supervisor` that request has no text.
+  nothing changed. For any other role that request has no text.
 - After that, a session gets a new request each time its rules change.
 - One look makes at most 50. If more are due, you get one alert, **Rules
   changed for many sessions**, and no further rules request is made until the

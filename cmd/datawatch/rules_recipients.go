@@ -89,6 +89,7 @@ func rulesProjectName(cfg *config.Config, dir string) string {
 
 // rulesBundleOf builds the bundle a session with this role and directory gets.
 func rulesBundleOf(ctx context.Context, src rulesTextSource, cfg *config.Config, role, dir string) (delivery.RulesBundle, error) {
+	role = session.BaseRole(role)
 	inputs := rulesInputsFor(src, rulesProjectName(cfg, dir))
 	return delivery.BuildRulesBundle(ctx, inputs, rulesUncoveredFor(role), role, dir)
 }
@@ -119,9 +120,9 @@ func (r rulesRecipients) Recipients(ctx context.Context) ([]delivery.RulesRecipi
 		}
 		project := rulesProjectName(r.cfg, s.ProjectDir)
 		out = append(out, delivery.RulesRecipient{
-			SessionID: s.FullID, Role: s.LaunchRole, Project: s.ProjectDir, Started: s.CreatedAt,
+			SessionID: s.FullID, Role: session.BaseRole(s.LaunchRole), Project: s.ProjectDir, Started: s.CreatedAt,
 			Given: given, GivenAt: givenAt,
-			Inputs: rulesInputsFor(r.src, project), Uncovered: rulesUncoveredFor(s.LaunchRole),
+			Inputs: rulesInputsFor(r.src, project), Uncovered: rulesUncoveredFor(session.BaseRole(s.LaunchRole)),
 		})
 	}
 	return out, nil
