@@ -60,11 +60,11 @@ func (s *Server) handleBackendsActive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "save: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	// Update the live Manager so new sessions pick the new backend
-	// without requiring a full daemon restart. Name-only setter
-	// preserves the launcher registry wired at startup.
 	if s.manager != nil {
-		s.manager.SetLLMBackendName(req.Name)
+		if err := s.manager.SwitchDefaultBackend(req.Name); err != nil {
+			http.Error(w, "saved, not applied: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
 	writeJSONOK(w, map[string]any{
 		"status": "ok", "active": req.Name,

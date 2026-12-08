@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -196,8 +197,8 @@ var mcpFailedPattern = "MCP server failed"
 
 // effectivePromptPatterns returns patterns from config or hardcoded fallback.
 func (m *Manager) effectivePromptPatterns() []string {
-	if len(m.detection.PromptPatterns) > 0 {
-		return m.detection.PromptPatterns
+	if d := m.detectionRules(); len(d.PromptPatterns) > 0 {
+		return d.PromptPatterns
 	}
 	return promptPatterns
 }
@@ -212,22 +213,22 @@ func (m *Manager) effectivePromptPatterns() []string {
 // built-in entry — a phrase or the backend it belongs to — recomputes the
 // patterns_version digest.
 func (m *Manager) effectiveRateLimitPatterns() []string {
-	if len(m.detection.RateLimitPatterns) > 0 {
-		return m.detection.RateLimitPatterns
+	if d := m.detectionRules(); len(d.RateLimitPatterns) > 0 {
+		return d.RateLimitPatterns
 	}
 	return builtinRateLimitPatternsFlat()
 }
 
 func (m *Manager) effectiveCompletionPatterns() []string {
-	if len(m.detection.CompletionPatterns) > 0 {
-		return m.detection.CompletionPatterns
+	if d := m.detectionRules(); len(d.CompletionPatterns) > 0 {
+		return d.CompletionPatterns
 	}
 	return completionPatterns
 }
 
 func (m *Manager) effectiveInputNeededPatterns() []string {
-	if len(m.detection.InputNeededPatterns) > 0 {
-		return m.detection.InputNeededPatterns
+	if d := m.detectionRules(); len(d.InputNeededPatterns) > 0 {
+		return d.InputNeededPatterns
 	}
 	return inputNeededPatterns
 }
@@ -373,6 +374,7 @@ type Manager struct {
 	llmBackend     string                 // active backend name
 	launchFn       LaunchFunc             // active backend launch function
 	backendObj     llm.Backend            // backend object for optional interface dispatch
+	defaultMu      sync.RWMutex           // a settings write changes the three above and detection while starts run
 	maxSessions    int
 	workspaceRoot  string // F10: container/PVC base for relative project_dirs
 	store          *Store
@@ -1246,26 +1248,56 @@ func (m *Manager) BackfillOutputMode() {
 
 // SetLLMBackend sets the active LLM backend name and launch function.
 func (m *Manager) SetLLMBackend(name string, fn LaunchFunc) {
+	m.defaultMu.Lock()
+	defer m.defaultMu.Unlock()
 	m.llmBackend = name
 	m.launchFn = fn
 }
 
-// SetLLMBackendName updates the default backend name without
-// replacing the launch function. Used by POST /api/backends/active
-// (v4.0.3) when the caller only wants to switch the default and
-// reuse the existing launcher registry.
-func (m *Manager) SetLLMBackendName(name string) {
-	m.llmBackend = name
+// SwitchDefaultBackend makes a registered backend the default for starts that
+// name none. An unregistered name changes nothing.
+func (m *Manager) SwitchDefaultBackend(name string) error {
+	b, err := llm.Get(name)
+	if err != nil {
+		return err
+	}
+	m.defaultMu.Lock()
+	defer m.defaultMu.Unlock()
+	// Only when the two backends' rules differ, so a switch applies no other detection change early.
+	if m.cfg != nil {
+		if next := m.cfg.GetDetection(name); !reflect.DeepEqual(next, m.cfg.GetDetection(m.llmBackend)) {
+			m.detection = next
+		}
+	}
+	m.llmBackend = b.Name()
+	m.launchFn = b.Launch
+	m.backendObj = b
+	return nil
 }
 
 // SetLLMBackendObj stores the backend object for optional interface dispatch (e.g. Resumable).
 func (m *Manager) SetLLMBackendObj(b llm.Backend) {
+	m.defaultMu.Lock()
+	defer m.defaultMu.Unlock()
 	m.backendObj = b
 }
 
 // ActiveBackend returns the name of the currently active LLM backend.
 func (m *Manager) ActiveBackend() string {
-	return m.llmBackend
+	name, _, _ := m.defaultBackend()
+	return name
+}
+
+func (m *Manager) defaultBackend() (string, LaunchFunc, llm.Backend) {
+	m.defaultMu.RLock()
+	defer m.defaultMu.RUnlock()
+	return m.llmBackend, m.launchFn, m.backendObj
+}
+
+func (m *Manager) detectionRules() config.DetectionConfig {
+	m.defaultMu.RLock()
+	defer m.defaultMu.RUnlock()
+	return m.detection
 }
 
 // IsEncrypted returns true if the manager was initialized with an encryption key.
@@ -2917,7 +2949,8 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	// headless one-run adapters and run one-shot by default; interactive
 	// backends stay interactive. Decided once here for newly created
 	// sessions; stored sessions are never rewritten on load.
-	effectiveBackend := m.llmBackend
+	defaultName, defaultLaunch, defaultObj := m.defaultBackend()
+	effectiveBackend := defaultName
 	if opt != nil && opt.Backend != "" {
 		effectiveBackend = opt.Backend
 	}
@@ -2953,8 +2986,8 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 	tmuxSession := fmt.Sprintf("cs-%s-%s", tmuxHostname, id)
 
 	backendName := effectiveBackend
-	launchFn := m.launchFn
-	backendObj := m.backendObj
+	launchFn := defaultLaunch
+	backendObj := defaultObj
 	sessionName := ""
 	resumeID := ""
 	if opt != nil {
@@ -2974,7 +3007,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 					backendObj = b2
 					m.debugf("backend override: %q found in registry", opt.Backend)
 				} else {
-					m.debugf("backend override: %q not found in registry (%v), using manager default %q", opt.Backend, err, m.llmBackend)
+					m.debugf("backend override: %q not found in registry (%v), using manager default %q", opt.Backend, err, defaultName)
 				}
 			}
 		}
@@ -3543,7 +3576,7 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		// Only for claude-code sessions (this is the legacy claude-code
 		// fallback path); claude-code TUIs, not other backends, render the
 		// paste-placeholder marker.
-		if m.llmBackend == "claude-code" || strings.Contains(m.llmBin, "claude") {
+		if defaultName == "claude-code" || strings.Contains(m.llmBin, "claude") {
 			// Assistant activity = the session already reports running, or
 			// the pane has moved past the pending paste (marker expanded /
 			// assistant output rendered). The monitor is not yet started at
@@ -5367,11 +5400,10 @@ func (m *Manager) Restart(ctx context.Context, fullID string) (*Session, error) 
 
 	// Resolve backend
 	backendName := sess.BackendFamily
+	defaultName, launchFn, backendObj := m.defaultBackend()
 	if backendName == "" {
-		backendName = m.llmBackend
+		backendName = defaultName
 	}
-	launchFn := m.launchFn
-	backendObj := m.backendObj
 	if backendName != "" {
 		if b, err := llm.Get(backendName); err == nil {
 			b2 := b
@@ -7678,16 +7710,16 @@ var activeIndicators = []string{
 
 // promptDebounceSeconds returns the configured prompt debounce duration.
 func (m *Manager) promptDebounceSeconds() time.Duration {
-	if m.detection.PromptDebounce > 0 {
-		return time.Duration(m.detection.PromptDebounce) * time.Second
+	if d := m.detectionRules(); d.PromptDebounce > 0 {
+		return time.Duration(d.PromptDebounce) * time.Second
 	}
 	return 3 * time.Second
 }
 
 // notifyCooldownSeconds returns the configured notification cooldown duration.
 func (m *Manager) notifyCooldownSeconds() time.Duration {
-	if m.detection.NotifyCooldown > 0 {
-		return time.Duration(m.detection.NotifyCooldown) * time.Second
+	if d := m.detectionRules(); d.NotifyCooldown > 0 {
+		return time.Duration(d.NotifyCooldown) * time.Second
 	}
 	return 15 * time.Second
 }
@@ -8201,6 +8233,8 @@ func (m *Manager) SetConfig(cfg *config.Config) {
 
 // SetDetection sets the detection patterns from config.
 func (m *Manager) SetDetection(d config.DetectionConfig) {
+	m.defaultMu.Lock()
+	defer m.defaultMu.Unlock()
 	m.detection = d
 }
 
@@ -9447,7 +9481,7 @@ func (m *Manager) processOutputLine(ctx context.Context, sess *Session, projGit 
 	if strings.HasPrefix(lineLower, builtinRateLimitMarkerLower) {
 		isRateLimit = true
 	} else if len(line) < 2048 {
-		if pats := m.detection.RateLimitPatterns; len(pats) > 0 {
+		if pats := m.detectionRules().RateLimitPatterns; len(pats) > 0 {
 			for _, pat := range pats {
 				if pat == builtinRateLimitMarker {
 					continue

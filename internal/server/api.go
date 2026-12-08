@@ -8914,6 +8914,11 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "save failed: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if _, ok := patch["session.llm_backend"]; ok && s.manager != nil {
+		if err := s.manager.SwitchDefaultBackend(s.cfg.Session.LLMBackend); err != nil {
+			log.Printf("[config] session.llm_backend saved, not applied: %v", err)
+		}
+	}
 	// The tags.placement block (autonomous.tags.placement.*) follows the
 	// live config without a restart: new placements already read it on every
 	// derivation (SetPlacementTagSettings), and one tag-sweep pass

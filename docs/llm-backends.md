@@ -20,9 +20,8 @@ The value is a built-in backend name, one of `available_backends` in `GET /api/i
 the name of an LLM entry is not one. `PUT /api/config` (and so the web app,
 `config set`, `config_set` and `configure`) refuses any other name and stores
 nothing from that request, because the daemon does not start with it. A value
-written this way is saved at once, but the running daemon uses it for sessions
-that name no backend only after a restart; `POST /api/backends/active` switches
-that default at once.
+saved this way, or with `POST /api/backends/active`, is used at once for new
+sessions that name no backend. Running sessions keep their backend.
 
 Per-backend settings (binary path, console size, output/input mode) are configurable via:
 - **Web UI**: Settings tab → **LLM** tab → click any backend to expand its config popup
