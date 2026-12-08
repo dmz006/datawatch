@@ -34,10 +34,10 @@ func checkReturnable(a *Automation) error {
 		return nil
 	}
 	if a.CurrentMemberID != "" {
-		return fmt.Errorf("409: automation %s has a cursor on member %s, so it was started; only a blocked automation that never started a member can be returned to draft", a.ID, a.CurrentMemberID)
+		return fmt.Errorf("409: automation %s has a cursor on member %s and is not waiting on a draft member; only a blocked automation that never started a member can be returned to draft", a.ID, a.CurrentMemberID)
 	}
 	if len(a.ActiveCursors) != 0 {
-		return fmt.Errorf("409: automation %s has active cursors %v, so it was started; only a blocked automation that never started a member can be returned to draft", a.ID, a.ActiveCursors)
+		return fmt.Errorf("409: automation %s has active cursors %v and is not waiting on a draft member; only a blocked automation that never started a member can be returned to draft", a.ID, a.ActiveCursors)
 	}
 	return nil
 }

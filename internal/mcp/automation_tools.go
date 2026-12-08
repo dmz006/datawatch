@@ -236,7 +236,7 @@ func (s *Server) handleAutomationActivate(_ context.Context, req mcpsdk.CallTool
 
 func (s *Server) toolAutomationReturnToDraft() mcpsdk.Tool {
 	return mcpsdk.NewTool("automation_return_to_draft",
-		mcpsdk.WithDescription("Return a blocked Automation — one that went blocked before any member started — back to the draft the operator can still edit. Every member is pending again, and activating it afterwards runs it as if it had never started. Refused with a conflict if the Automation is not blocked, is blocked on anything else, or already started a member."),
+		mcpsdk.WithDescription("Return a blocked Automation — one that went blocked before any member started — back to the draft the operator can still edit. Every member is pending again, and activating it afterwards runs it as if it had never started. Refused with a conflict if the Automation is not blocked, already started a member, or has a cursor on a member while it is blocked for any reason other than that member being a draft."),
 		mcpsdk.WithString("id", mcpsdk.Required(), mcpsdk.Description("The Automation ID to return to draft.")),
 		mcpsdk.WithNumber("expected_version", mcpsdk.Description("The Automation version you read (automation_get). The call is refused with a conflict if the record moved since. Omit it to skip the check.")),
 		mcpsdk.WithString("actor", mcpsdk.Description("Who is acting (recorded in the audit trail). Defaults to operator.")),
