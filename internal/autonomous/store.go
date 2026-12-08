@@ -368,6 +368,9 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if s.SavePRDFailHook != nil && s.SavePRDFailHook(p) {
 		return errors.New("SavePRD: forced failure (test hook)")
 	}
+	if err := s.refuseDroppedBlockReason(p); err != nil {
+		return err
+	}
 	if err := settleFinishAndBlock(p, s.savedStatus[p.ID]); err != nil {
 		return err
 	}
@@ -419,6 +422,10 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	if !mutate(p) {
 		return ErrPRDStale
 	}
+	if err := s.refuseDroppedBlockReason(p); err != nil {
+		p.Status, p.BlockedReason, p.FinishedAt = prevStatus, prevReason, prevFinished
+		return err
+	}
 	if err := settleFinishAndBlock(p, s.savedStatus[id]); err != nil {
 		p.Status, p.BlockedReason, p.FinishedAt = prevStatus, prevReason, prevFinished
 		return err
@@ -432,6 +439,13 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
 	return s.persistPRD(id)
+}
+
+func (s *Store) refuseDroppedBlockReason(p *PRD) error {
+	if blockedWithNoReason(p) && s.savedStatus[p.ID] == PRDBlocked && !s.sumIdx[p.ID].blockedNoReason {
+		return fmt.Errorf("prd %q: refusing to save status blocked with no reason", p.ID)
+	}
+	return nil
 }
 
 // settleFinishAndBlock checks a move against prev, the status the record was
@@ -449,6 +463,10 @@ func settleFinishAndBlock(p *PRD, prev PRDStatus) error {
 		p.FinishedAt = nil
 	}
 	return nil
+}
+
+func blockedWithNoReason(p *PRD) bool {
+	return p.Status == PRDBlocked && strings.TrimSpace(p.BlockedReason) == ""
 }
 
 // blockedReasonOr returns reason, or a plain sentence naming writer when the
