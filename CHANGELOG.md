@@ -9,6 +9,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Testing tracker sections written before November 2026 moved unchanged to `docs/testing-tracker-archive-2026-10.md`; the live tracker had come within 966 bytes of the size the plan link tools read.
 - The code that runs a "Done when" command check can now be given the folder for its clean copy by its caller (`Git.WorkFolder`). Nothing in datawatch sets it yet, so behaviour is unchanged.
 
+### Fixed
+- The API description in the docs now lists the `launch_failure`, `startup_decline` and `launch_input_sent` fields of a session, as the daemon already sends them.
+
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 
 
