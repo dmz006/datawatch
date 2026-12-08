@@ -24,7 +24,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A session that replaces another one (rate-limit fallback, exit-hook restart) keeps its launch role.
 - For a start through the session start API (web, CLI, MCP, REST), the launch role is on the session record from its first save.
 - A role of your own gets the default worker session profile of the built-in role it is based on.
-- A session whose role has no rules no longer gets a rules request with nothing in it, and is not listed as waiting for rules. It gets one when a first rule for its role appears.
+- A session that has never had rules, and whose role has none, gets no rules request. It gets one when a first rule for its role appears. A session whose rules are all removed is still told.
 
 ## v9.188.8 — settings writes answer honestly, and the web app sends the stored names
 
