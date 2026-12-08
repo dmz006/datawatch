@@ -653,7 +653,6 @@ func New(hostname string, manager *session.Manager, cfg *config.MCPConfig, dataD
 	mcpSrv.AddTool(s.toolDeliveryDrop(), tracked(s.handleDeliveryDrop))                     // delivery check
 	mcpSrv.AddTool(s.toolDeliveryTestMessage(), tracked(s.handleDeliveryTestMessage))       // delivery check
 	s.addRequestTools(mcpSrv, tracked)                                                      // delivery job 4
-	s.addOpsTools(mcpSrv, tracked, producedOperations...)
 	mcpSrv.AddTool(s.toolUsageBackoffStatus(), tracked(s.handleUsageBackoffStatus))         // BL428 Phase 4
 	mcpSrv.AddTool(s.toolUsageBackoffSet(), tracked(s.handleUsageBackoffSet))               // BL428 Phase 4
 	mcpSrv.AddTool(s.toolUsageBackoffClear(), tracked(s.handleUsageBackoffClear))           // BL428 Phase 4
@@ -1300,6 +1299,7 @@ func New(hostname string, manager *session.Manager, cfg *config.MCPConfig, dataD
 	mcpSrv.AddTool(s.toolGetMyScope(), tracked(s.handleGetMyScope))
 	// BL350 — orphaned sessions listing.
 	mcpSrv.AddTool(s.toolListOrphanedSessions(), tracked(s.handleListOrphanedSessions))
+	s.addOpsTools(mcpSrv, tracked, producedOperations...)
 
 	s.srv = mcpSrv
 

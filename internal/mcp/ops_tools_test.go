@@ -112,7 +112,7 @@ func TestProducedToolPermissionMatchesTheToolTable(t *testing.T) {
 	}
 }
 
-// Source: docs/howto/pause-new-work.md, the table of surfaces (MCP `pause_set`, same fields as the web API).
+// Source: design of the operation definition (piece 58): the input type is the one source of the tool parameters.
 func TestProducedToolTakesItsParametersFromTheInput(t *testing.T) {
 	read := producedPauseSet()
 	read.Names = ops.Names{REST: ops.RESTName{Method: http.MethodGet, Path: "/api/pause"}, MCP: "pause_status"}
