@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -193,12 +194,16 @@ func (f rulesStartFile) Save(m delivery.RulesStartMark) error {
 	return secfile.WriteFileDurable(filepath.Join(f.dir, "rules_enabled"), nil, 0o600, nil)
 }
 
+// rulesAlarmID is listed as alarm:<id>:raised in the delivery list.
+const rulesAlarmID = "requests_rules_over_limit"
+
 // rulesAlarm raises one operator alert when a pass has more new requests than
-// it may make, and stays open until the daemon restarts.
+// it may make, and stays open until the operator acknowledges it.
 type rulesAlarm struct {
-	mu    sync.Mutex
-	open  bool
-	alert func(title, body string)
+	mu       sync.Mutex
+	unlisted bool
+	list     *delivery.Engine
+	alert    func(title, body string)
 }
 
 var _ delivery.RulesAlarm = (*rulesAlarm)(nil)
@@ -206,15 +211,33 @@ var _ delivery.RulesAlarm = (*rulesAlarm)(nil)
 func (a *rulesAlarm) Open() (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.open, nil
+	if a.list == nil {
+		return a.unlisted, nil
+	}
+	rep := a.list.Report()
+	for _, en := range rep.Items {
+		if en.Kind == delivery.KindAlarm && en.ID == rulesAlarmID {
+			a.unlisted = false
+			return true, nil
+		}
+	}
+	// While the list cannot save, it holds the alarm without showing it.
+	a.unlisted = a.unlisted && slices.Contains(rep.Red, delivery.RedCannotRecord)
+	return a.unlisted, nil
 }
 
 func (a *rulesAlarm) Raise(waiting int) error {
+	var err error
+	if a.list != nil {
+		err = a.list.Record(delivery.Candidate{Kind: delivery.KindAlarm, ID: rulesAlarmID, State: "raised",
+			Problem: "acknowledge_alarm", Invariant: delivery.InvOverdue, Since: time.Now(), Sticky: true,
+			WaitsOn: delivery.WaitsOnOperator})
+	}
 	a.mu.Lock()
-	a.open = true
+	a.unlisted = a.list == nil || err != nil
 	a.mu.Unlock()
 	if a.alert != nil {
 		a.alert("Rules changed for many sessions", fmt.Sprintf("%d sessions still wait for a rules request.", waiting))
 	}
-	return nil
+	return err
 }

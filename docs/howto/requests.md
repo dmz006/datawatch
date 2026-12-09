@@ -73,8 +73,13 @@ datawatch tells a running session about its rules with a request of kind
   nothing changed. For any other role that request has no text.
 - After that, a session gets a new request each time its rules change.
 - One look makes at most 50. If more are due, you get one alert, **Rules
-  changed for many sessions**, and no further rules request is made until the
-  daemon restarts.
+  changed for many sessions**. It is also an alarm in the delivery list, with the
+  key `alarm:requests_rules_over_limit:raised`. While the alarm is open no
+  further rules request is made, also after a daemon restart. Acknowledge it
+  (`datawatch delivery ack --key alarm:requests_rules_over_limit:raised`, see
+  [Delivery check](delivery-check.md#surfaces)) and the next look continues: it
+  makes up to 50 more, and raises the alert and the alarm again if more are
+  still due.
 - The reply to a take, and the request record, name the rules version of the
   session (`rules_version`, `rules_version_given`) for a request addressed to a
   session with a launch role.

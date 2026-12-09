@@ -110,3 +110,54 @@ func TestRulesVersionOfAScopeIsEmptyWhenUnknown(t *testing.T) {
 		t.Error("a session with a launch role has a version")
 	}
 }
+
+// docs/howto/requests.md, rules requests: the alarm stays open, also over a restart, until it is acknowledged.
+func TestRulesAlarmClosesWhenAcknowledged(t *testing.T) {
+	dir := t.TempDir()
+	engine := func() *delivery.Engine {
+		t.Helper()
+		e, err := delivery.New(delivery.Options{Dir: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	e := engine()
+	alerts := 0
+	a := &rulesAlarm{list: e, alert: func(string, string) { alerts++ }}
+	const key = "alarm:requests_rules_over_limit:raised"
+	check := func(a *rulesAlarm, step string, want bool) {
+		t.Helper()
+		open, err := a.Open()
+		if err != nil || open != want {
+			t.Fatalf("%s: Open() = %v, %v; want %v", step, open, err, want)
+		}
+		var listed []string
+		for _, en := range a.list.Report().Items {
+			if en.Kind == delivery.KindAlarm {
+				listed = append(listed, en.Key)
+			}
+		}
+		if want && (len(listed) != 1 || listed[0] != key) || !want && len(listed) != 0 {
+			t.Fatalf("%s: listed alarms = %v, want open=%v of %s", step, listed, want, key)
+		}
+	}
+
+	check(a, "before", false)
+	if err := a.Raise(7); err != nil {
+		t.Fatal(err)
+	}
+	check(a, "raised", true)
+	check(&rulesAlarm{list: engine()}, "after a restart", true)
+	if n, err := e.Ack(delivery.Selector{Keys: []string{key}}, "operator"); err != nil || n != 1 {
+		t.Fatalf("Ack = %d, %v; want 1", n, err)
+	}
+	check(a, "acknowledged", false)
+	if err := a.Raise(3); err != nil {
+		t.Fatal(err)
+	}
+	check(a, "raised again", true)
+	if alerts != 2 {
+		t.Fatalf("alerts = %d, want one for each raise", alerts)
+	}
+}

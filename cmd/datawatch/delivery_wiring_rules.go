@@ -42,7 +42,7 @@ func rulesVersionOf(get func(string) (*session.Session, bool), src rulesTextSour
 
 // startRequestRules runs one rules pass per delivery interval, once the store
 // is open.
-func startRequestRules(ctx context.Context, d deliveryDeps, reqs delivery.RulesRequests) {
+func startRequestRules(ctx context.Context, d deliveryDeps, reqs delivery.RulesRequests, list *delivery.Engine) {
 	if d.sessions == nil || d.cfg == nil {
 		return
 	}
@@ -52,7 +52,7 @@ func startRequestRules(ctx context.Context, d deliveryDeps, reqs delivery.RulesR
 			list: d.sessions.ListSessions, requests: reqs, src: supervisorRulesSource{cfg: d.cfg}, cfg: d.cfg,
 		},
 		Requests: reqs,
-		Alarm:    &rulesAlarm{alert: d.alert},
+		Alarm:    &rulesAlarm{list: list, alert: d.alert},
 		Now:      time.Now,
 	}
 	delay := d.firstPassDelay

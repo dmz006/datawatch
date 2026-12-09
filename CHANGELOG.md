@@ -10,7 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **One role list.** `launch_role` now accepts any name in the role list: `worker`, `verifier`, `planner`, `judge`, `supervisor` and, new, `doer` and `watcher`. A refused name answers `400` and prints the list. There is no command or screen to add roles of your own yet; the daemon reads `<data dir>/roles.json` if it exists, and a file it cannot read stops the start.
 - A role in the list that is based on a built-in role is treated like it for a scheduled start's queue class, the end of a one-shot supervisor pass, the idle rule and the capacity admission query.
 - A request can be addressed to any role of the list, including `planner` and `judge`. Only a project's supervisor can be given to a session, so a request to another role waits as `no_holder`.
-- **Rules requests.** With the delivery check on, a running session that has a launch role gets a `rules` request when its rules change; only the `supervisor` role has rule text. A session started after the first check gets one at the next check even with no change (with no text for other roles). More than 50 due at once raises the alert "Rules changed for many sessions" and stops new ones until a restart.
+- **Rules requests.** With the delivery check on, a running session that has a launch role gets a `rules` request when its rules change; only the `supervisor` role has rule text. A session started after the first check gets one at the next check even with no change (with no text for other roles). More than 50 due at once raises the alert "Rules changed for many sessions" and stops new ones until you acknowledge its alarm.
 - A take reply and a request record name the rules version of a session that has a launch role.
 - A task that carries a `requirement` has it added to the end of its worker's prompt under `--- Goals above this work ---`. An Automation can store a `goal` that is added the same way to the planner's and workers' prompts. `POST /api/automations` and `PUT /api/automations/{id}` take `goal`; the web app does not set it yet.
 - The `automation_create` and `automation_update` MCP tools take `goal`.
@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - A role of your own that is based on `supervisor` gets the supervisor rule text in its rules requests.
+- The "Rules changed for many sessions" stop can now be cleared without a restart. It is also an alarm in the delivery list; acknowledging it lets the next check make more rules requests, and until then the stop now holds over a daemon restart.
 - A session that replaces another one (rate-limit fallback, exit-hook restart) keeps its launch role.
 - For a start through the session start API (web, CLI, MCP, REST), the launch role is on the session record from its first save.
 - A role of your own gets the default worker session profile of the built-in role it is based on.

@@ -323,13 +323,14 @@ func moveQueue(d deliveryDeps, reqs *delivery.Requests) {
 func (w *deliveryWiring) startRequests(ctx context.Context, d deliveryDeps, reqs *delivery.Requests) {
 	w.mu.Lock()
 	w.requests, w.ctx = reqs, ctx
+	engine := w.engine
 	w.mu.Unlock()
 	if d.http != nil {
 		d.http.SetRequests(reqs)
 	}
 	moveQueue(d, reqs)
 	startRequestSources(ctx, d, reqs)
-	startRequestRules(ctx, d, reqs)
+	startRequestRules(ctx, d, reqs, engine)
 	delay := d.firstPassDelay
 	if delay == 0 {
 		delay = deliveryFirstPassDelay
