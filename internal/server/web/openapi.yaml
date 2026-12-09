@@ -1008,7 +1008,9 @@ paths:
         A key that is not a setting normally makes the reply HTTP 400 and is named
         in `unknown_keys`. The other keys of the request are still stored, except
         any listed under `skipped` (`server.token` and `mcp.token`, which this route
-        never stores, and task routing keys that fail validation). Two groups differ:
+        never stores, task routing keys that fail validation, and an
+        `observer.pull.default_interval_s` below 5 or a negative
+        `observer.pull.default_timeout_s`). Two groups differ:
         an unknown `delivery.*` or `tracing.backends.*` key can be ignored and still
         listed under `applied`, and an unknown `projects_defaults.*`,
         `autonomous.tags.placement.*` or `autonomous.requirements.min_ollama.*` key
