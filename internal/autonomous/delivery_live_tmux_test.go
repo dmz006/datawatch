@@ -231,6 +231,7 @@ func TestLiveOneTimeMessageNeverAnswersAPromptAndArrivesOnce(t *testing.T) {
 
 	r.fire()
 	r.waitState(t, sub.ID, "not_typed")
+	r.waitArmed(t) // both first attempts are over
 	settle()
 	r.retries(3) // retries while the prompt is still up
 	if s := p.screen(); strings.Contains(s, oneShotText) || !strings.Contains(s, "Do you want to proceed?") {
