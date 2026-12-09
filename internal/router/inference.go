@@ -274,6 +274,9 @@ func (r *Router) handleLLMCmd(cmd Command) {
 					}
 					kept = append(kept, m)
 				}
+				if len(kept) < len(models) {
+					dropSingleModel(body, model, kept)
+				}
 				models = kept
 			}
 			body["models"] = models
@@ -467,4 +470,19 @@ func parseLLMBudgetKV(s string) (budget any, set bool, err error) {
 		return nil, false, verr
 	}
 	return &bw, true, nil
+}
+
+// dropSingleModel clears the legacy `model` when it names the model just removed and no kept pair uses it,
+// because the daemon rebuilds the list from `model` whenever the list is empty.
+func dropSingleModel(body map[string]any, removed string, kept []any) {
+	single, _ := body["model"].(string)
+	if single != removed {
+		return
+	}
+	for _, m := range kept {
+		if pair, _ := m.(map[string]any); pair["model"] == single {
+			return
+		}
+	}
+	body["model"] = ""
 }

@@ -112,6 +112,7 @@ a flat `model` string instead of `models[]`. The daemon expands it on
 load: if `model` is non-empty and `models` is absent, it creates one
 `{node, model}` pair per Compute Node (or one pair with no node for
 SaaS kinds). REST `POST`/`PUT` handlers apply the same expansion.
+Removing a model from the chat command, the command line or an agent tool also clears `model` when it names the removed model and no remaining `models` entry uses it, so the removal is not undone by this expansion.
 
 ## What migrated from v6
 

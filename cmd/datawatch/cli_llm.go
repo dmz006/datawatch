@@ -390,6 +390,9 @@ func newLLMModelsCmd() *cobra.Command {
 				kept = append(kept, m)
 			}
 			body["models"] = kept
+			if len(kept) < len(models) {
+				dropSingleModel(body, model, kept)
+			}
 			return daemonJSON(http.MethodPut, "/api/llms/"+args[0], body)
 		},
 	}
@@ -398,6 +401,21 @@ func newLLMModelsCmd() *cobra.Command {
 	_ = rmCmd.MarkFlagRequired("model")
 	cmd.AddCommand(rmCmd)
 	return cmd
+}
+
+// dropSingleModel clears the legacy `model` when it names the model just removed and no kept pair uses it,
+// because the daemon rebuilds the list from `model` whenever the list is empty.
+func dropSingleModel(body map[string]any, removed string, kept []any) {
+	single, _ := body["model"].(string)
+	if single != removed {
+		return
+	}
+	for _, m := range kept {
+		if pair, _ := m.(map[string]any); pair["model"] == single {
+			return
+		}
+	}
+	body["model"] = ""
 }
 
 // newLLMInUseCmd — llm in-use <name> [--filter <text>] [--page N] [--size N]
