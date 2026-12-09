@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.8 (2026-12-08).** A settings write that names an unknown setting now says so, and the web app sends the stored setting names. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.9 (2026-12-08).** Session launch roles come from one list, running supervisor sessions are told when their rules change, and an Automation can carry a goal. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 

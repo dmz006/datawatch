@@ -5,26 +5,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.9 — one role list for launch roles, rules requests, and an Automation goal
+
 ### Added
-- `datawatch automation create` and `update` take `--goal`, and the printed record shows the goal.
 - **One role list.** `launch_role` now accepts any name in the role list: `worker`, `verifier`, `planner`, `judge`, `supervisor` and, new, `doer` and `watcher`. A refused name answers `400` and prints the list. There is no command or screen to add roles of your own yet; the daemon reads `<data dir>/roles.json` if it exists, and a file it cannot read stops the start.
-- A role in the list that is based on a built-in role is treated like it for a scheduled start's queue class, the end of a one-shot supervisor pass, the idle rule and the capacity admission query.
+- A role in the list that is based on a built-in role is treated like it for a scheduled start's queue class, the end of a one-shot supervisor pass, the idle rule, the capacity admission query, the default worker session profile and the rule text of its rules requests.
 - A request can be addressed to any role of the list, including `planner` and `judge`. Only a project's supervisor can be given to a session, so a request to another role waits as `no_holder`.
-- **Rules requests.** With the delivery check on, a running session that has a launch role gets a `rules` request when its rules change; only the `supervisor` role has rule text. A session started after the first check gets one at the next check even with no change (with no text for other roles). More than 50 due at once raises the alert "Rules changed for many sessions" and stops new ones until you acknowledge its alarm.
+- **Rules requests.** With the delivery check on, a running session that has a launch role gets a `rules` request when its rules change; only the `supervisor` role, and a role based on it, has rule text. The first check after the upgrade makes none. A supervisor session started later gets one at the next check even with no change. A session that has never had rules, and whose role has none, gets no rules request. It gets one when a first rule for its role appears. A session whose rules are all removed is still told. A pause stops datawatch typing about a rules request, not making it. More than 50 due at once raises the alert "Rules changed for many sessions" and an alarm in the delivery list; no more are made, also after a restart, until you acknowledge the alarm.
 - A take reply and a request record name the rules version of a session that has a launch role.
-- A task that carries a `requirement` has it added to the end of its worker's prompt under `--- Goals above this work ---`. An Automation can store a `goal` that is added the same way to the planner's and workers' prompts. `POST /api/automations` and `PUT /api/automations/{id}` take `goal`; the web app does not set it yet.
-- The `automation_create` and `automation_update` MCP tools take `goal`.
+- **Automation goal.** An Automation can store a `goal` that is added to the planner's and workers' prompts under `--- Goals above this work ---`; a task that carries a `requirement` has it added to the end of its worker's prompt the same way. `POST /api/automations`, `PUT /api/automations/{id}`, the `automation_create` and `automation_update` MCP tools and `datawatch automation create` and `update` (`--goal`) set the goal; the web app does not yet. An update still replaces the description, budget and defaults it is not given.
 
 ### Changed
 - A resume of paused work is now also refused for an actor named `planner`, `verifier` or `judge`, or like any other role of the list.
 
 ### Fixed
-- A role of your own that is based on `supervisor` gets the supervisor rule text in its rules requests.
-- The "Rules changed for many sessions" stop can now be cleared without a restart. It is also an alarm in the delivery list; acknowledging it lets the next check make more rules requests, and until then the stop now holds over a daemon restart.
 - A session that replaces another one (rate-limit fallback, exit-hook restart) keeps its launch role.
 - For a start through the session start API (web, CLI, MCP, REST), the launch role is on the session record from its first save.
-- A role of your own gets the default worker session profile of the built-in role it is based on.
-- A session that has never had rules, and whose role has none, gets no rules request. It gets one when a first rule for its role appears. A session whose rules are all removed is still told.
 
 ## v9.188.8 — settings writes answer honestly, and the web app sends the stored names
 
