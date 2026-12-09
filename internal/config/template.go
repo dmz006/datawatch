@@ -378,7 +378,6 @@ type TemplateLine struct {
 
 var proxyTemplate = func(*Config) []TemplateLine { return nil }
 
-// SetProxyTemplate supplies the lines of the proxy section.
 func SetProxyTemplate(lines func(*Config) []TemplateLine) { proxyTemplate = lines }
 
 func section(b *strings.Builder, title, desc string) {

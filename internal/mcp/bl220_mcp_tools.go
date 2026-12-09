@@ -271,7 +271,6 @@ func ProxySettings() []settings.Setting {
 	return out
 }
 
-// ProxySettingHelp is the help text of a number's command flag and tool parameter.
 func ProxySettingHelp(s settings.Setting) string {
 	text := s.Description
 	if s.Key == "proxy.offline_queue_size" {
