@@ -43,6 +43,9 @@ func (a *ManagerAdapter) StartSessionAdmitted(task, projectDir, backend string, 
 	if backend == "" {
 		backend = a.backend
 	}
+	if backend == "" {
+		backend = a.mgr.ActiveBackend()
+	}
 	// BL309 — if the backend name is a named LLM from the inference registry
 	// (not a raw adapter kind), resolve it to its kind so the session manager
 	// can find the correct launch function via llm.Get.

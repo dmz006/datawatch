@@ -21,7 +21,8 @@ the name of an LLM entry is not one. `PUT /api/config` (and so the web app,
 `config set`, `config_set` and `configure`) refuses any other name and stores
 nothing from that request, because the daemon does not start with it. A value
 saved this way, or with `POST /api/backends/active`, is used at once for new
-sessions that name no backend. Running sessions keep their backend.
+sessions that name no backend. Running sessions keep their backend. The default
+backend's own detection rules (`ollama.detection`) switch with it.
 
 Per-backend settings (binary path, console size, output/input mode) are configurable via:
 - **Web UI**: Settings tab → **LLM** tab → click any backend to expand its config popup

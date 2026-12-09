@@ -49,8 +49,8 @@ func TestSwitchedDefaultBackendLaunchesThatBackend(t *testing.T) {
 	}
 }
 
-// cmd/datawatch sets the detection rules from the default backend at start; a
-// live switch must leave the rules a restart would.
+// docs/llm-backends.md, "Selecting a backend": the default backend's detection
+// rules switch with it.
 func TestSwitchedDefaultBackendCarriesItsDetectionRules(t *testing.T) {
 	mgr, fake := newTestManagerWithFake(t)
 	var launched []string
