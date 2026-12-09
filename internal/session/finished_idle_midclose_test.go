@@ -19,8 +19,8 @@ func (h *killHookTmux) KillSession(name string) error {
 	return h.FakeTmux.KillSession(name)
 }
 
-// Source: the finished-and-idle close (finished_idle.go header). A session check that runs
-// after the end is saved and before the pane is gone leaves the end as it was recorded.
+// Source: docs/howto/sessions-deep-dive.md "Ending finished idle sessions", What to check:
+// the session ends as complete and end_note names the setting.
 func TestFinishedIdleCloseKeepsItsEndWhenACheckRunsMidClose(t *testing.T) {
 	r, h, _ := idleCloseRig(t, finishedPane)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -37,7 +37,7 @@ func TestFinishedIdleCloseKeepsItsEndWhenACheckRunsMidClose(t *testing.T) {
 	got := logState(t, r, "after the next pass")
 	s, _ := r.mgr.GetSession(r.sess.FullID)
 	note := r.mgr.store.Snapshot(s).EndNote
-	if during != StateComplete || got != StateComplete || !strings.Contains(note, "finished and idle") {
+	if during != StateComplete || got != StateComplete || !strings.Contains(note, "session.finished_idle_close_minutes") {
 		t.Fatalf("during the close %s, afterwards %s, end note %q; want complete, complete and the close's own note", during, got, note)
 	}
 }
