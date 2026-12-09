@@ -137,7 +137,7 @@ Selected core tools:
 | `autonomous_prd_hold` / `autonomous_prd_release_hold` | Put one Automaton on an operator hold (`id`, required `reason`, optional `condition` and `until` — RFC 3339 time, date or duration; a second call extends the hold) or release it (it returns to its previous status, nothing starts) |
 | `autonomous_held` | Read the Held group: every Automaton on hold with its reason, condition and look-again line, expired first; read-only |
 | `autonomous_held_migrate` | List blocked or failed Automata that look like they are waiting on purpose and put the chosen `ids` on hold; dry run (or no ids) lists only, a real run needs ids and your `reason` |
-| `question_raise` | raise an operator question to this daemon's operator (the operator-question channel) |
+| `question_raise` | raise an operator question to this daemon's operator (the operator-question channel); `default` (an option id or `hold`) is required by the daemon, `recommend` and `rationale` are optional |
 | `question_list` | list the daemon's stored operator questions, optionally filtered (the poll read) |
 | `project_list` | list the registered project aliases with their record fields |
 | `project_upsert` | register or update a project alias and its record (default backend, description, owner, repository, default branch, plans, target, lane defaults, weekly share, branch retention, major trigger). A field left out — `description` and `default_backend` included — keeps its stored value; an explicit empty value clears it. `policy` is written as sent; absent there, it clears the stored policy |

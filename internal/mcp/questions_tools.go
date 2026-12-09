@@ -44,7 +44,7 @@ const questionContextsDesc = "one of none, prd, task, proposal or registry_row"
 // toolQuestionRaise raises an operator question on the daemon.
 func (s *Server) toolQuestionRaise() mcpsdk.Tool {
 	return mcpsdk.NewTool("question_raise",
-		mcpsdk.WithDescription("Raise a question to the operator on this daemon (the Automaton operator-question channel), so an automation blocked on a decision gets an answer back through its return path (event plus the polled GET, and into the asking session when return_path is set). Requires non-empty text and at least one option (a choice the operator can pick). asker: who is asking (default: the caller of record). context: "+questionContextsDesc+" (the daemon's store validates it and names the field in the 400). Returns 201 with the stored question (including its id, for question_get / question_answer). The daemon also checks how readable the question is (read the policy with question_quality). In warn mode the question is raised and the findings come back in the response under \"warnings\"; in refuse mode the question is not raised and the daemon answers 422 with the findings, so fix them and send it again. tradeoffs: what each option costs, as an object mapping an option id to its trade-off text. Proxies POST /api/questions; while the autonomous.questions.enabled switch is off the daemon 503s and names the switch. The CLI/PWA equivalents are the daemon's own question surfaces."),
+		mcpsdk.WithDescription("Raise a question to the operator on this daemon (the Automaton operator-question channel), so an automation blocked on a decision gets an answer back through its return path (event plus the polled GET, and into the asking session when return_path is set). Requires non-empty text, at least one option (a choice the operator can pick) and default (an option id or the word hold; the daemon answers 400 without it). recommend: the option id the asker advises, with its reason in rationale. asker: who is asking (default: the caller of record). context: "+questionContextsDesc+" (the daemon's store validates it and names the field in the 400). Returns 201 with the stored question (including its id, for question_get / question_answer). The daemon also checks how readable the question is (read the policy with question_quality). In warn mode the question is raised and the findings come back in the response under \"warnings\"; in refuse mode the question is not raised and the daemon answers 422 with the findings, so fix them and send it again. tradeoffs: what each option costs, as an object mapping an option id to its trade-off text. Proxies POST /api/questions; while the autonomous.questions.enabled switch is off the daemon 503s and names the switch. The CLI/PWA equivalents are the daemon's own question surfaces."),
 		mcpsdk.WithString("text",
 			mcpsdk.Required(),
 			mcpsdk.Description("The question itself, one line of what decision is needed."),
@@ -52,6 +52,15 @@ func (s *Server) toolQuestionRaise() mcpsdk.Tool {
 		mcpsdk.WithString("options",
 			mcpsdk.Required(),
 			mcpsdk.Description("At least one option: a string (used as both id and label, e.g. \"yes\"), a comma-separated string (\"yes,no,hold\"), or a JSON array of strings / {\"id\",\"label\",\"tradeoffs\"} objects. The ids are what question_answer passes back as chosen_option_id."),
+		),
+		mcpsdk.WithString("default",
+			mcpsdk.Description("The option taken if nobody answers: one of the option ids, or the word hold. Required by the daemon, which refuses the question without it."),
+		),
+		mcpsdk.WithString("recommend",
+			mcpsdk.Description("The option you advise: one of the option ids. The daemon refuses an id that is not among the options."),
+		),
+		mcpsdk.WithString("rationale",
+			mcpsdk.Description("Why the recommended option is advised, at most 1000 bytes (the daemon's cap). Sent only with recommend."),
 		),
 		mcpsdk.WithString("asker",
 			mcpsdk.Description("Who is asking (default: the caller of record); e.g. the automation's session or \"operator\"."),
@@ -229,6 +238,16 @@ func (s *Server) handleQuestionRaise(ctx context.Context, req mcpsdk.CallToolReq
 		return toolErrorf("question_raise", "options is required: pass at least one option (a string, a comma-separated list, or an array of {\"id\",\"label\"} objects)"), nil
 	}
 	body := map[string]any{"text": text, "options": opts}
+	if def := strings.TrimSpace(req.GetString("default", "")); def != "" {
+		body["default"] = def
+	}
+	if recommend := strings.TrimSpace(req.GetString("recommend", "")); recommend != "" {
+		rec := map[string]any{"option_id": recommend}
+		if rationale := strings.TrimSpace(req.GetString("rationale", "")); rationale != "" {
+			rec["rationale"] = rationale
+		}
+		body["recommendation"] = rec
+	}
 	if asker := strings.TrimSpace(req.GetString("asker", "")); asker != "" {
 		body["asked_by"] = asker
 	}
