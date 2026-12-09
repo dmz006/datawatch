@@ -3989,7 +3989,7 @@ Changes are applied via the REST API (`PUT /api/config`) and saved to `config.ya
 
 If the router for one of these backends panics on its own thread of work, the daemon catches it, logs `[<Backend>] router panic (recovered): ...` with a stack trace, then `<Backend> router error: ...`, and keeps running. That router has ended: restart the daemon to read messages from that backend again.
 
-For Telegram and Slack this covers handling an incoming message. Discord handles each message outside the router's thread, so a panic while handling a Discord message is not caught here. The Matrix library catches a panic raised while it processes a message by itself.
+For Telegram and Slack this covers handling an incoming message. Discord handles each message outside the router's thread. A panic there is caught on its own: the daemon logs `[discord] message handler panic (recovered): ...` with a stack trace and goes on reading later messages. The Matrix library catches a panic raised while it processes a message by itself.
 
 ### Test Message Endpoint
 
