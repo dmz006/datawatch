@@ -270,7 +270,7 @@ type Merger struct {
 	CheckEnv func() []string
 	// checkLogDir holds the output of those commands while they run.
 	checkLogDir string
-	// Commands runs what is not contained; nil is runner.Local.
+	// Commands runs every command of the pipeline, checks included; nil is runner.Local.
 	Commands runner.Runner
 	// Project names the project in the conflict counter and the pending
 	// confirmations. Empty means the base name of Dir.
@@ -361,28 +361,18 @@ func (m *Merger) runEnv(ctx context.Context, env []string, contained bool, dir s
 	if !within(m.Dir, dir) {
 		return cmdResult{}, fmt.Errorf("refusing to run %s outside the project directory", name)
 	}
-	var output string
-	var err error
-	if contained {
-		cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- fixed binaries, arguments built here
-		cmd.Dir, cmd.Env = dir, env
-		var out bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &out, &out
-		err = runContained(ctx, cmd, &out, m.checkLogDir)
-		output = out.String()
-	} else {
-		c := runner.Command{
-			In:   workarea.Place{Machine: workarea.MachineLocal, Path: dir},
-			Argv: append([]string{name}, args...),
-			Env:  env, LimitRequired: true,
-		}
-		if name == "git" {
-			c.Kind, c.GitContextLimit = runner.KindGit, true
-		}
-		var ran runner.Result
-		ran, err = m.commands().Run(ctx, c)
-		output = ran.Output
+	c := runner.Command{
+		In:   workarea.Place{Machine: workarea.MachineLocal, Path: dir},
+		Argv: append([]string{name}, args...),
+		Env:  env, LimitRequired: true,
 	}
+	if contained {
+		c.Kind, c.Contained, c.LogDir = runner.KindCheck, true, m.checkLogDir
+	} else if name == "git" {
+		c.Kind, c.GitContextLimit = runner.KindGit, true
+	}
+	ran, err := m.commands().Run(ctx, c)
+	output := ran.Output
 	res := cmdResult{Out: output}
 	var over *proclimit.LimitError
 	if errors.As(err, &over) && ctx.Err() == nil {
