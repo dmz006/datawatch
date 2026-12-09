@@ -188,7 +188,7 @@ func newAutomationGetCmd() *cobra.Command {
 }
 
 func newAutomationCreateCmd() *cobra.Command {
-	var name, description, entry, members string
+	var name, description, entry, members, goal string
 	var stageGate bool
 	var maxParallel int
 	cmd := &cobra.Command{
@@ -211,6 +211,9 @@ See docs/howto/automation-chains.md for the limit, the stage gate and decision w
 			body := map[string]any{"name": name}
 			if description != "" {
 				body["description"] = description
+			}
+			if cmd.Flags().Changed("goal") {
+				body["goal"] = goal
 			}
 			if entry != "" {
 				body["entry_member_id"] = entry
@@ -245,6 +248,7 @@ See docs/howto/automation-chains.md for the limit, the stage gate and decision w
 	}
 	cmd.Flags().StringVar(&name, "name", "", "Automation name (required)")
 	cmd.Flags().StringVar(&description, "description", "", "Optional description")
+	cmd.Flags().StringVar(&goal, "goal", "", "Goal of the Automation")
 	cmd.Flags().StringVar(&entry, "entry-member", "", "Member ID where the chain starts")
 	cmd.Flags().StringVar(&members, "members", "", "Members as a JSON array: inline, or the path of a file")
 	cmd.Flags().BoolVar(&stageGate, "stage-gate", false, "Hold a staged member until every earlier stage has finished (default off: a stage is only a label)")
@@ -255,7 +259,7 @@ See docs/howto/automation-chains.md for the limit, the stage gate and decision w
 
 func newAutomationUpdateCmd() *cobra.Command {
 	var f automationControlFlags
-	var name, description, entry, members string
+	var name, description, entry, members, goal string
 	var stageGate bool
 	var maxParallel int
 	var autoTags, autoTagsAutomationTemplate, autoTagsStageTemplate, autoTagsKindTemplate string
@@ -282,6 +286,9 @@ the limit on a running Automation use set-stage-gate or set-max-parallel.`,
 			}
 			if cmd.Flags().Changed("description") {
 				body["description"] = description
+			}
+			if cmd.Flags().Changed("goal") {
+				body["goal"] = goal
 			}
 			if cmd.Flags().Changed("entry-member") {
 				body["entry_member_id"] = entry
@@ -323,6 +330,7 @@ the limit on a running Automation use set-stage-gate or set-max-parallel.`,
 	f.register(cmd)
 	cmd.Flags().StringVar(&name, "name", "", "New name")
 	cmd.Flags().StringVar(&description, "description", "", "New description")
+	cmd.Flags().StringVar(&goal, "goal", "", "New goal (--goal \"\" clears it); omitted keeps the stored value")
 	cmd.Flags().StringVar(&entry, "entry-member", "", "New entry member ID")
 	cmd.Flags().StringVar(&members, "members", "", "New members as a JSON array: inline, or the path of a file")
 	cmd.Flags().BoolVar(&stageGate, "stage-gate", false, "Stage gate on or off (--stage-gate=false turns it off); omitted keeps the stored value")
@@ -1288,6 +1296,7 @@ func automationAPI(method, path string, body any) ([]byte, error) {
 type automationView struct {
 	ID            string                 `json:"id"`
 	Name          string                 `json:"name"`
+	Goal          string                 `json:"goal"`
 	Status        string                 `json:"status"`
 	EntryMemberID string                 `json:"entry_member_id"`
 	ActiveCursors []string               `json:"active_cursors"`
@@ -1363,6 +1372,9 @@ func printAutomationList(w io.Writer, list []automationView) error {
 func printAutomation(w io.Writer, a automationView) error {
 	_, _ = fmt.Fprintf(w, "ID:       %s\n", a.ID)
 	_, _ = fmt.Fprintf(w, "Name:     %s\n", a.Name)
+	if a.Goal != "" {
+		_, _ = fmt.Fprintf(w, "Goal:     %s\n", a.Goal)
+	}
 	_, _ = fmt.Fprintf(w, "Status:   %s\n", a.Status)
 	_, _ = fmt.Fprintf(w, "Version:  %d\n", a.Version)
 	_, _ = fmt.Fprintf(w, "Entry:    %s\n", dashIfEmpty(a.EntryMemberID))

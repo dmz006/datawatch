@@ -6202,7 +6202,7 @@ paths:
         - {name: llm, in: query, required: false, description: Alias for backend, schema: {type: string}}
         - {name: node, in: query, required: false, description: Compute node the start would use, schema: {type: string}}
         - {name: model, in: query, required: false, description: Model wanted, schema: {type: string}}
-        - {name: role, in: query, required: false, description: Dispatch role, schema: {type: string, enum: [worker, verifier, planner, interactive, operator, supervisor]}}
+        - {name: role, in: query, required: false, description: "Dispatch role: worker, verifier, planner, interactive, operator or supervisor, or a role of the role list that is based on worker, verifier, planner or supervisor", schema: {type: string}}
         - {name: priority, in: query, required: false, description: Integer queue priority; higher runs first, schema: {type: integer}}
         - {name: prd_id, in: query, required: false, description: Automaton the start would belong to, schema: {type: string}}
       responses:
@@ -16756,10 +16756,12 @@ components:
           example: ["5e6f7a8b"]
         launch_role:
           type: string
-          enum: [worker, verifier, planner, judge, supervisor]
           description: |
-            Role the session plays. Stamps the `role:` placement tag. An unknown role is
-            refused with 400 before the session starts. Omit for a plain session.
+            Role the session plays: a name from the role list. Built in: `worker`,
+            `verifier`, `planner`, `judge`, `supervisor`, `doer`, `watcher`. Stored on the
+            session record from its first save and stamps the `role:` placement tag. A name
+            not in the list is refused with 400 before the session starts. Omit for a plain
+            session.
           example: "supervisor"
         launch_kind:
           type: string
@@ -17600,6 +17602,7 @@ components:
       properties:
         name: {type: string}
         description: {type: string}
+        goal: {type: string, description: "What the Automation is for; given to the planner and to the workers of its members. On update, left out keeps it and an empty string clears it"}
         entry_member_id: {type: string, description: "Entry member ID; when omitted, the first members entry is the entry"}
         members:
           type: array

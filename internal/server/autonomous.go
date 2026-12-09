@@ -4388,6 +4388,7 @@ func (s *Server) handleAutonomousRetryProfiles(w http.ResponseWriter, r *http.Re
 type automationReq struct {
 	Name                string                        `json:"name"`
 	Description         string                        `json:"description"`
+	Goal                *string                       `json:"goal,omitempty"`
 	EntryMemberID       string                        `json:"entry_member_id"`
 	Members             []autonomous.AutomationMember `json:"members"`
 	BudgetPolicy        *autonomous.BudgetPolicy      `json:"budget_policy"`
@@ -4422,6 +4423,7 @@ func automationInput(req automationReq) autonomous.AutomationInput {
 	return autonomous.AutomationInput{
 		Name:                req.Name,
 		Description:         req.Description,
+		Goal:                req.Goal,
 		EntryMemberID:       req.EntryMemberID,
 		Members:             req.Members,
 		BudgetPolicy:        req.BudgetPolicy,

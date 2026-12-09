@@ -492,6 +492,9 @@ type RequestSettings struct {
 // gets before it is only listed.
 const MaxFetchedReminders = 2
 
+// RoleLister is what the role list gives a request: whether a name is a role.
+type RoleLister interface{ Has(name string) bool }
+
 // RequestOptions configure the store.
 type RequestOptions struct {
 	Dir string // <data dir>/queue.d
@@ -512,6 +515,9 @@ type RequestOptions struct {
 	Record func(Candidate) error
 	// RulesVersion names the rules version of a scope now (job 6). May be nil.
 	RulesVersion func(Scope) string
+	// RoleKnown says whether a name is a role of the role list. May be nil:
+	// only the fixed names are accepted.
+	RoleKnown func(Role) bool
 	// Backlog says whether the delivery list holds this backlog entry, and its
 	// episode, so that an entry becomes a request once. May be nil: any entry
 	// key is taken, as episode 1.

@@ -1071,7 +1071,7 @@ The lane fill settings are also set through `autonomous_config_set`, under the `
   - `request_mine` — what this session holds and its roles (a session credential only).
   - `request_take` (`id`) — fetch a held request's content. Holder only. The same take again gives the same content; with `repeat` true, do not do the work twice.
   - `request_accept` (`id`, `code`) — the holder will do it. `request_report` (`id`, `text`, `result_id`, `rules_version`) — the holder says it is finished; this never makes it done. `request_decline` (`id`, `reason_code`, `text`).
-  - `request_create` (`scope_id`; `scope_kind` default `project`, `role` default `supervisor`, `kind` default `ask`; `ask`, `detail`, `params`, `items`, `project_dir`, `key`, `after`, `take_by`, `due`, `source_type`, `source_id`, `host`) — `take_by` and `due` are durations such as `30m`. With no `key` each call is a new request; the same key returns the one already made. The kinds that close on receipt (`hello`, `answer`, `rules`) are created only by datawatch: creating or reissuing one is refused with that reason. `items` are done-when items (`receipt`, `state:file`, `confirm`, `review`); no commands are run.
+  - `request_create` (`scope_id`; `scope_kind` default `project`, `role` default `supervisor`, `kind` default `ask`; `ask`, `detail`, `params`, `items`, `project_dir`, `key`, `after`, `take_by`, `due`, `source_type`, `source_id`, `host`) — `take_by` and `due` are durations such as `30m`. `role` is `session` (with `scope_kind` `session`) or a name from the [role list](datawatch-definitions.md#role-list); a request to a role nobody holds waits as `no_holder`. With no `key` each call is a new request; the same key returns the one already made. The kinds that close on receipt (`hello`, `answer`, `rules`) are created only by datawatch: creating or reissuing one is refused with that reason. `items` are done-when items (`receipt`, `state:file`, `confirm`, `review`); no commands are run.
   - `request_list` (`state`, `kind`, `role`, `scope_kind`, `scope_id`, `holder`; or `id` for one; or `roles` true).
   - `request_role` (`action` `give` or `release`, `scope_id`, `session_id`, `force`, `reason_code`) — one holder per role and scope.
   - `request_manage` (`action` `reissue`, `drop`, `force`, `accept-unproven` or `from-backlog`; `id`, `reason_code`, `words`, `repeat_ok`, `to_session`, `entry_key`) — `accept-unproven` needs `words`; a doer's is only a claim.
@@ -1134,6 +1134,8 @@ The lane fill settings are also set through `autonomous_config_set`, under the `
   | `reason` | update | Reason for this update; recorded alongside the change and the operator audit log. |
 
   The per-Automation auto-tags override is **not** a parameter of these tools: it lives in the `auto_tags` object of the REST body (`POST /api/automations`, `PUT /api/automations/{id}`), in CLI `datawatch automation update <id> --auto-tags on|off` (plus the `--auto-tags-{automation,stage,kind}-template` flags), and in the *Auto tags* section of the Automation's settings in the web app. See the [Auto tags how-to](howto/automata-auto-tags.md).
+
+  Both `automation_create` and `automation_update` take `goal`, a text the planner and the workers of the members are given; the update tool cannot clear it. `automation_update` replaces `description`, `budget_policy`, `project_dir` and the backend, model and effort defaults with what it is given, so a call that sends only `goal` clears them.
 
   Example — create a two-member chain (member 2 follows only when member 1 completes):
   ```
@@ -1416,6 +1418,7 @@ Start a new AI coding session.
 | `effort` | string | No | Session effort: `quick`, `normal` or `thorough`. Omit for the default. |
 | `permission_mode` | string | No | Permission mode for this session: `default`, `plan`, `acceptEdits`, `auto`, `bypassPermissions`, `dontAsk`. Empty uses daemon config default. |
 | `caller_session_id` | string | No | Full ID (`hostname-hex`) of the session spawning this one. Records parent-child lineage. Agents should pass `$CLAUDE_SESSION_ID`. |
+| `launch_role` | string | No | Role the session plays: a name from the [role list](datawatch-definitions.md#role-list) (built in: `worker`, `verifier`, `planner`, `judge`, `supervisor`, `doer`, `watcher`). An unknown name is refused and the refusal prints the list. Omit for a plain session. |
 | `kill_children` | boolean | No | When `true`, killing this session also kills all child sessions it spawns. Default: `false` (children survive independently). |
 | `image_paths` | string[] | No | Local file paths to images (jpeg/png/webp/gif). Each image is described by the vision service and prepended to the task as `[image: ...]`. Requires `vision.enabled: true`. |
 

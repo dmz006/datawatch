@@ -68,6 +68,8 @@ datawatch automation create --name nightly \
 datawatch automation activate <id>
 ```
 
+Add `--goal "<text>"` to say what the Automation is for; the planner and the workers of its members are given it. `datawatch automation update <id> --goal ""` clears it, but like every `update` it also replaces the description, budget and defaults it is not given, so use it only on an Automation that has none of them.
+
 MCP: `automation_create` (`name`, `entry_member_id`, `members`), then
 `automation_activate`. REST: `POST /api/automations`, then
 `POST /api/automations/{id}/activate`. The Automation stays a draft, and does

@@ -8,6 +8,7 @@ import (
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/inference"
+	"github.com/dmz006/datawatch/internal/session"
 )
 
 // admissionRequest resolves the query parameters of GET
@@ -42,7 +43,7 @@ func (s *Server) admissionRequest(q map[string][]string) (capacity.Request, stri
 		}
 		req.Priority = n
 	}
-	switch role := get("role"); role {
+	switch role := session.BaseRole(get("role")); role {
 	case "", "worker":
 	case "verifier":
 		req.Role = capacity.RoleVerifier

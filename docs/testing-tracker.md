@@ -9,6 +9,22 @@ Do not mark **Validated=Yes** based solely on unit tests.
 
 ---
 
+## Role list, launch role and rules requests — v9.188.9
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `launch_role` checked against the role list (`400` names the list) | `session_launch_role_list_test.go`, `session_launch_tags_test.go` | `go test ./internal/server` | Unknown role refused, listed roles accepted | unit | Yes | Pass | No | No live daemon run |
+| Role stored at start and kept by a replacement session | `launch_role_start_test.go`, `launch_role_replacement_test.go` | `go test ./internal/session ./cmd/datawatch` | Record carries the role; fallback and exit-hook restart keep it | unit | Yes | Pass | No | No real terminal restart |
+| A role based on a built-in role is treated like it | `role_base_test.go`, `capacity_admission_role_test.go`, `role_names_test.go` | `go test ./internal/session ./internal/server ./internal/pause` | Admission, pass ending, idle rule, pause actor | unit | Yes | Pass | No | No surface creates such a role yet |
+| Request addressed to a role of the list | `request_role_list_test.go` | `go test ./internal/delivery` | Listed role accepted, unknown refused | unit | Yes | Pass | No | No holder can be given except a project supervisor |
+| Rules requests | `rules_recipients_test.go`, `rules_bundle_pass_test.go` | `go test ./cmd/datawatch ./internal/delivery` | First look records only; a change makes one request | unit | Yes | Pass | No | Fakes; no live daemon |
+| No request for a session that never had rules | `TestRulesPassAsksNothingOfASessionWithNoRules` | `go test ./internal/delivery -run AsksNothing` | No rules, no request; a first rule gives one; removing it asks again | unit | Yes | Pass | No | Fakes |
+| Acknowledging the many-sessions alarm lets requests continue | `TestRulesAlarmClosesWhenAcknowledged`, `TestRulesAlarmAcknowledgedLetsTheNextLookContinue` | `go test ./cmd/datawatch ./internal/delivery -run RulesAlarm` | 50 per look; continues after an acknowledge; holds over a restart | unit | Yes | Pass | No | `datawatch delivery ack` not run against a daemon |
+| A custom role gets its base role's profile default and rule text | `TestCustomRoleGetsTheProfileDefaultOfItsBase`, `TestCustomRoleGetsTheRulesTextOfItsBase` | `go test ./internal/server ./cmd/datawatch -run CustomRoleGets` | Base `supervisor` or `planner` is honoured | unit | Yes | Pass | No | Stand-in role resolver |
+| Automation `goal` on REST, MCP and CLI | `TestAutomationGoalOverREST`, `TestAutomationGoalMCP`, `TestAutomationCLIGoal` | `go test ./internal/server ./internal/mcp ./cmd/datawatch -run Goal` | Create and update store or send the goal | unit | Yes | Pass | No | MCP and CLI against a stand-in server |
+
+---
+
 ## Settings write refusal and web app setting names — v9.188.8
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

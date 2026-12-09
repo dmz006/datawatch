@@ -147,3 +147,72 @@ func TestRulesOneEditAsksEachLiveSessionOnce(t *testing.T) {
 		t.Fatalf("dw-1 changes = %v, want change 1 = B and change 2 = A", byChange)
 	}
 }
+
+// Source: Delivery 6, rules requests tell a session of changed rules; with none there is nothing to tell.
+func TestRulesPassAsksNothingOfASessionWithNoRules(t *testing.T) {
+	ctx := context.Background()
+	f := newReqFx(t, testKey(1))
+	items := []RuleItem{{ID: "rule-sup", Roles: []string{"supervisor"}, Text: "supervisors only"}}
+	read := RuleInput{ID: "rules", Read: func(context.Context) ([]RuleItem, error) { return items, nil }}
+	recips := &fixedRecipients{}
+	start := &memRulesStart{}
+	pass := func() RulesPassResult {
+		t.Helper()
+		res, err := RunRulesPass(ctx, RulesPass{Start: start, Recipients: recips, Requests: f.s, Alarm: &passAlarm{},
+			Now: func() time.Time { return f.now }})
+		if err != nil {
+			t.Fatalf("pass: %v", err)
+		}
+		return res
+	}
+	listed := func(res RulesPassResult, sid string) bool {
+		for _, c := range res.Candidates {
+			if c.ID == sid {
+				return true
+			}
+		}
+		return false
+	}
+	pass() // the start mark
+
+	for _, sid := range []string{"new-worker", "new-sup"} {
+		f.sessions.add(sid, "claude-code")
+	}
+	later := f.now.Add(time.Minute)
+	recips.list = []RulesRecipient{
+		{SessionID: "new-worker", Role: "worker", Started: later, Inputs: []RuleInput{read}, Uncovered: []string{"worker"}},
+		{SessionID: "new-sup", Role: "supervisor", Started: later, Inputs: []RuleInput{read}},
+	}
+	for i := 0; i < 2; i++ {
+		res := pass()
+		if want := 1 - i; res.Created != want {
+			t.Fatalf("pass %d created %d requests, want %d (the supervisor's, once)", i, res.Created, want)
+		}
+		if listed(res, "new-worker") {
+			t.Fatalf("pass %d lists a session that has no rules to get: %+v", i, res.Candidates)
+		}
+	}
+
+	items = append(items, RuleItem{ID: "rule-all", AllRoles: true, Text: "now everyone has one"})
+	if res := pass(); res.Created != 2 {
+		t.Fatalf("a first rule for the role created %d requests, want 2", res.Created)
+	}
+	all, err := f.s.List(ctx, rulesPassCaller, RequestFilter{})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	asked := 0
+	for _, v := range all {
+		if v.Kind == ReqRules && v.Scope.ID == "new-worker" {
+			asked++
+		}
+	}
+	if asked != 1 {
+		t.Fatalf("new-worker was asked %d times, want 1", asked)
+	}
+
+	items = items[:1]
+	if res := pass(); res.Created != 2 {
+		t.Fatalf("removing the worker's only rule created %d requests, want 2", res.Created)
+	}
+}

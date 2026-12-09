@@ -32,6 +32,7 @@ import (
 
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/roles"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/workerprofile"
 )
@@ -64,16 +65,31 @@ var launchKinds = map[string]bool{
 // vocabulary. Empty values are always accepted (the field is optional); an
 // unknown non-empty value is an operator mistake in the request and must be
 // refused with 400 before any session is started.
-func validateSessionLaunch(role, kind string) error {
+func validateSessionLaunch(list *roles.List, role, kind string) error {
 	role = strings.TrimSpace(role)
-	if role != "" && !launchRoles[role] {
-		return fmt.Errorf("launch_role %q is not a known role (worker|verifier|planner|judge|supervisor)", role)
+	if role != "" {
+		if list != nil {
+			if _, ok := list.Get(role); !ok {
+				return fmt.Errorf("launch_role %q is not in the role list (%s)", role, roleListNames(list))
+			}
+		} else if !launchRoles[role] {
+			return fmt.Errorf("launch_role %q is not a known role (worker|verifier|planner|judge|supervisor)", role)
+		}
 	}
 	kind = strings.TrimSpace(kind)
 	if kind != "" && !launchKinds[kind] {
 		return fmt.Errorf("launch_kind %q is not a known kind (task|decompose|review|rejudge|auto-fix)", kind)
 	}
 	return nil
+}
+
+func roleListNames(list *roles.List) string {
+	all := list.All()
+	names := make([]string, 0, len(all))
+	for _, r := range all {
+		names = append(names, r.Name)
+	}
+	return strings.Join(names, ", ")
 }
 
 // launchFacts carries the four optional launch fields of a start-request
@@ -181,7 +197,7 @@ func launchLaneForBackend(backend string) string {
 // sessionKindForLaunch maps the start request's launch facts to the session
 // kind whose workerprofile default applies. Empty = no session-kind default.
 func sessionKindForLaunch(role, launchKind string, oneShot bool) string {
-	switch strings.TrimSpace(role) {
+	switch session.BaseRole(strings.TrimSpace(role)) {
 	case "supervisor":
 		return workerprofile.KindSupervisor
 	case "planner":

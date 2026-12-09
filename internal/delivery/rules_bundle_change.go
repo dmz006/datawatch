@@ -81,6 +81,12 @@ func rulesChangeNewestCreated(sessionID string, highest int, all []RequestView) 
 	return latest
 }
 
+// A role with no rules still has a version (of nothing), so the version alone
+// cannot tell a session that never had rules from one whose rules were removed.
+func rulesNothingToTell(text, requested, baseline string) bool {
+	return text == "" && requested == "" && baseline == ""
+}
+
 func NextRulesRequest(sessionID, baseline string, baselineAt time.Time, current, text string, all []RequestView) (in CreateInput, needed bool, err error) {
 	if err := CheckScopeID(sessionID); err != nil {
 		return CreateInput{}, false, err
@@ -98,7 +104,7 @@ func NextRulesRequest(sessionID, baseline string, baselineAt time.Time, current,
 	if newestChange == 0 || baselineAt.After(rulesChangeNewestCreated(sessionID, newestChange, all)) {
 		last = baseline
 	}
-	if current == last {
+	if current == last || rulesNothingToTell(text, newestVersion, baseline) {
 		return CreateInput{}, false, nil
 	}
 	change := newestChange + 1

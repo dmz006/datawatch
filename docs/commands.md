@@ -1018,7 +1018,7 @@ request mine                      what a session holds (refused from chat)
 request roles                     who holds which role
 request role give session=<id> scope=<project> [force=true reason=<code>]
 request role release scope=<project>
-request create scope=<project> [kind=ask] [key=<k>] [take_by=30m] [due=24h] ask=<words to the end>
+request create scope=<project> [role=<r>] [kind=ask] [key=<k>] [take_by=30m] [due=24h] ask=<words to the end>
 request take|accept|report|decline <id>          the holder's calls
 request reissue <id> reason=<code> [repeat_ok=true] [words=<words to the end>]
 request drop <id> reason=<code> [words=<words to the end>]
@@ -1028,6 +1028,8 @@ request from-backlog <entry key> scope=<project> [ask=<words to the end>]
 ```
 
 In chat, only `request` followed by one of these words (or `request` alone) is a command.
+
+A request's role (default `supervisor`) is `session`, with the session scope, or a name from the [role list](datawatch-definitions.md#role-list). Only a project's supervisor can be given to a session, so a request to another role waits as `no_holder`.
 
 The command line:
 
@@ -1263,6 +1265,7 @@ Start a new AI coding session.
 | `--dir` / `-d` | Project directory (default: current working directory) |
 | `--name` / `-n` | Optional human-readable name for the session |
 | `--backend` | LLM backend to use for this session (e.g. `claude-code`, `aider`) |
+| `--launch-role` | Role the session plays: a name from the [role list](datawatch-definitions.md#role-list) (built in: `worker`, `verifier`, `planner`, `judge`, `supervisor`, `doer`, `watcher`). An unknown name is refused. Use `supervisor` for your supervisor session |
 
 **Example:**
 ```bash
@@ -1727,8 +1730,8 @@ version is refused with HTTP 409.
 |---|---|
 | `import-graph <graph-id>` | Turn an orchestrator graph into a draft Automation (`--dry-run` previews it, nothing stored). The comm verb is `automation import-graph <graph-id> [dry-run]` |
 | `list`, `get <id>` | List Automations; show one (members, edges, active cursors, budget) |
-| `create`, `activate <id>` | Create a draft from JSON; start a draft |
-| `update <id>` | Update an Automation (name, description, entry member, members, and the auto-tags override — `--auto-tags on\|off` plus `--auto-tags-automation-template` / `--auto-tags-stage-template` / `--auto-tags-kind-template`) |
+| `create`, `activate <id>` | Create a draft from JSON (`--goal "<text>"` says what the Automation is for; the planner and the workers of its members are given it); start a draft |
+| `update <id>` | Update an Automation (name, description, goal (`--goal "<text>"`, `--goal ""` clears it), entry member, members, and the auto-tags override — `--auto-tags on\|off` plus `--auto-tags-automation-template` / `--auto-tags-stage-template` / `--auto-tags-kind-template`). An update replaces the description, budget policy, project folder and model defaults with what it is given, also when it is given none |
 | `pause`, `resume`, `cancel <id>` | Operator control (`cancel` requires `--cancel-in-flight true\|false`) |
 | `skip`, `insert`, `remove`, `edges`, `approve` | Edit a running chain |
 | `rename-stage <id> <from-stage> <to-stage>` | Rename every member occupying `from-stage` to `to-stage` in place (draft, active, paused or blocked). When auto tagging is on, the stage's auto-tag record follows the rename and operator tags are never touched; a missing or empty stage name is refused before any request. Comm: `automation rename-stage <id> <from-stage> <to-stage>`; REST `POST /api/automations/{id}/stages/rename` |

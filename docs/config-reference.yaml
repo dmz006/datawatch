@@ -5690,6 +5690,8 @@ delivery:
   # is sent, and the check is red because it cannot tell you.
   notify: true
   # Seconds between checks. Default 300, 60 to 86400. Read at daemon start.
+  # Also how often running sessions are checked for changed rules
+  # (docs/howto/requests.md, "Rules changes").
   interval_seconds: 300
   # Requests (docs/howto/requests.md). All six are read live; 0 or absent is
   # the default except for the two reminder limits. A hello has its own due time

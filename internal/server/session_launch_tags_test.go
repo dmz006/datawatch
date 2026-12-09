@@ -5,8 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/roles"
+	"github.com/dmz006/datawatch/internal/session"
 )
 
 // TestSessionLaunchTags covers the launch fields of POST /api/sessions/start
@@ -156,4 +159,55 @@ func launchTagPresent(xs []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// Decision 2026-12-03: the role is set at session start. The start holds the
+// role in the list while it is recorded and lets go when the start returns.
+func TestStartAPIStoresRoleAndHoldsItWhileStarting(t *testing.T) {
+	s, _, _ := fedCapFixture(t)
+	list, err := roles.New(filepath.Join(t.TempDir(), "roles.json"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := list.Add("scratch", "deleted during the start", "worker"); err != nil {
+		t.Fatal(err)
+	}
+	s.SetRoleList(list)
+
+	var roleAtLaunch string
+	deleted := make(chan struct{})
+	var deletedBeforeStartReturned bool
+	s.manager.SetLaunchCheck(func(sess *session.Session) error {
+		roleAtLaunch = sess.LaunchRole
+		go func() {
+			_ = list.Delete("scratch")
+			close(deleted)
+		}()
+		select {
+		case <-deleted:
+			deletedBeforeStartReturned = true
+		case <-time.After(200 * time.Millisecond):
+		}
+		return nil
+	})
+
+	fullID := startTagsSession(t, s, `{"task":"plain","project_dir":"`+t.TempDir()+`","launch_role":"verifier"}`)
+	if roleAtLaunch != "verifier" {
+		t.Errorf("LaunchRole = %q when the start ran, before the launch tags, want verifier", roleAtLaunch)
+	}
+	if deletedBeforeStartReturned {
+		t.Error("a delete finished while the start was running: the role was not held")
+	}
+	select {
+	case <-deleted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the start never let go of its hold")
+	}
+	sess, ok := s.manager.GetSession(fullID)
+	if !ok {
+		t.Fatalf("session %s not found", fullID)
+	}
+	if sess.LaunchRole != "verifier" {
+		t.Errorf("LaunchRole = %q, want verifier", sess.LaunchRole)
+	}
 }

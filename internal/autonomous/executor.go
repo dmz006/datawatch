@@ -2176,7 +2176,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				StoryID:              t.StoryID,
 				PRDID:                t.PRDID,
 				Title:                t.Title,
-				Spec:                 m.withRulesContextBlock(TaskScopeBlock(prd, t)+"\n"+t.Spec, taskDir, backend),
+				Spec:                 m.withRulesContextBlockFor(TaskScopeBlock(prd, t)+"\n"+t.Spec, taskDir, backend, auto, t),
 				ProjectDir:           taskDir,
 				Backend:              backend,
 				Effort:               effort,

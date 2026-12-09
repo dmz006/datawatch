@@ -80,10 +80,12 @@ func TestRulesBundleExactValuesAndCallerSlices(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := RulesBundle{
-		Version:   "rv1.f57e5e6df25605fc77258c9cbe162df4e244ec7e2ac26fbb85e8654929828c0d",
-		Text:      "[id-a]\n  alpha \n\n\n[id-b]\nbé\t\n",
-		ItemIDs:   []string{"id-a", "id-b"},
-		Uncovered: []string{"u-a", "u-b"},
+		Version:       "rv1.f57e5e6df25605fc77258c9cbe162df4e244ec7e2ac26fbb85e8654929828c0d",
+		Text:          "[id-a]\n  alpha \n\n\n[id-b]\nbé\t\n",
+		ItemIDs:       []string{"id-a", "id-b"},
+		Uncovered:     []string{"u-a", "u-b"},
+		Chars:         29,
+		CharsBySource: map[string]int{"in-1": 29},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("bundle = %#v, want %#v", got, want)

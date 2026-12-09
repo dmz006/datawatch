@@ -1291,6 +1291,7 @@ type Task struct {
 	// It overrides the global layer (config worker_profiles and the role and
 	// task-kind defaults). Empty means no task-level override.
 	WorkerProfile string `json:"worker_profile,omitempty"`
+	Requirement   string `json:"requirement,omitempty"`
 	// WorkerProfileDecision records the launch's worker-profile fallback when
 	// the profile name the launch requested was not found:
 	// "requested=<name> layer=<layer> applied=<name or none> reason=<reason>".

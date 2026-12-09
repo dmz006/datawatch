@@ -1255,6 +1255,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// Session store writes are coalesced by a background writer; flush and
 	// stop it on every exit path.
 	defer func() { _ = mgr.Close() }()
+	if _, err := wireRoles(expandHome(cfg.DataDir), encKey); err != nil {
+		return fmt.Errorf("open role list: %w", err)
+	}
+	wireRoleResolvers()
 	// Remove shell task files left behind by an earlier daemon in the project
 	// directories of the sessions known at startup. The session store is
 	// loaded by NewManager, so the list is complete here and before any shell
@@ -3743,6 +3747,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		}
 		httpServer.Hub().SetVersion(Version)
 		httpServer.Hub().SetChannelStats(chanTracker.Get("web"))
+		httpServer.SetRoleList(roleList)
 		httpServer.SetScheduleStore(schedStore)
 		httpServer.SetExitHookStore(exitHookStore)
 		httpServer.SetQueueStore(queueStore)                 // BL357
@@ -10343,6 +10348,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	if reqs := deliveryWire.requestStore(); reqs != nil {
 		mcpSrv.SetRequests(reqs)
 	}
+	wireRoleReaders(mgr, deliveryWire.requestStore())
 	mcpSrv.SetChannelStats(chanTracker.Get("mcp"))
 	mcpSrv.SetWebPort(cfg.Server.Port)
 	mcpSrv.SetToken(cfg.Server.Token)
@@ -13519,7 +13525,7 @@ func newSessionCmd() *cobra.Command {
 	newCmd.Flags().String("worker-profile-name", "", "worker profile name (built-in or user-defined) applied at launch for any session kind; unknown = full harness, reason recorded (sent as worker_profile_name)")
 	newCmd.Flags().String("model", "", "Model for this claude-code session (alias like sonnet or full name). Omit to use the LLM row's model or the daemon default")
 	newCmd.Flags().String("effort", "", "Session effort: quick|normal|thorough. Omit for the default")
-	newCmd.Flags().String("launch-role", "", "placement role: worker|verifier|planner|judge|supervisor (use supervisor for the operator's supervisor session; sent as launch_role)")
+	newCmd.Flags().String("launch-role", "", "placement role: a role from the role list (use supervisor for the operator's supervisor session; sent as launch_role)")
 	sessionCmd.AddCommand(newCmd)
 
 	// session status <id>
@@ -14225,7 +14231,7 @@ func sessionPriorityFlag(cmd *cobra.Command) (*int, error) {
 }
 
 // sessionNewStartBodyRole is sessionNewStartBodyPriority plus the optional
-// launch_role placement fact (worker|verifier|planner|judge|supervisor),
+// launch_role placement fact (a role from the role list),
 // sent only when one was given; the server validates it.
 func sessionNewStartBodyRole(task, dir, name, backend, llm, compute string, chrome bool, parent string, killChildren, killChildrenRecursive bool, validate []string, git bool, priority *int, launchRole string, profileName ...string) ([]byte, error) {
 	body, err := sessionNewStartBodyPriority(task, dir, name, backend, llm, compute, chrome, parent, killChildren, killChildrenRecursive, validate, git, priority)
@@ -20191,6 +20197,17 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 	_ = mgr.EndSession(sess.FullID, session.EndReason{Caller: endCallerExitHook, Reason: exitHookRestartEndReason(hook.ID)})
 	time.Sleep(500 * time.Millisecond)
 	ctx := context.Background()
+	newSess, err := mgr.Start(ctx, sess.Task, sess.GroupID, sess.ProjectDir, exitHookRestartOptions(sess))
+	if err != nil {
+		fmt.Printf("[exit-hook] restart failed for session %q: %v\n", sess.Name, err)
+		return
+	}
+	fmt.Printf("[exit-hook] restarted session %q as %s\n", sess.Name, newSess.ID)
+}
+
+// exitHookRestartOptions is how the exit hook relaunches sess; it is apart from
+// runExitHookRestart so a test can read it without starting a tmux session.
+func exitHookRestartOptions(sess *session.Session) *session.StartOptions {
 	opts := &session.StartOptions{
 		Name:    sess.Name,
 		Backend: sess.BackendFamily,
@@ -20200,16 +20217,12 @@ func runExitHookRestart(mgr *session.Manager, sess *session.Session, hook *sessi
 		StoryID:     sess.StoryID,
 		AutomatonID: sess.AutomatonID,
 		SpendRole:   sess.SpendRole,
+		LaunchRole:  sess.LaunchRole,
 		ModelUse:    sess.ModelUse,
 	}
 	// A worker keeps the worker class and re-enters the queue at the head.
 	opts.AdmitClass, opts.AdmitRestart = session.RestartAdmission(sess)
-	newSess, err := mgr.Start(ctx, sess.Task, sess.GroupID, sess.ProjectDir, opts)
-	if err != nil {
-		fmt.Printf("[exit-hook] restart failed for session %q: %v\n", sess.Name, err)
-		return
-	}
-	fmt.Printf("[exit-hook] restarted session %q as %s\n", sess.Name, newSess.ID)
+	return opts
 }
 
 // runExitHookNotify sends a message to the notify target session.

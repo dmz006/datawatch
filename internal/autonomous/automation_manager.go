@@ -14,6 +14,7 @@ import (
 type AutomationInput struct {
 	Name                string             `json:"name"`
 	Description         string             `json:"description"`
+	Goal                *string            `json:"goal,omitempty"`
 	EntryMemberID       string             `json:"entry_member_id"`
 	Members             []AutomationMember `json:"members"`
 	BudgetPolicy        *BudgetPolicy      `json:"budget_policy"`
@@ -74,6 +75,9 @@ func (m *Manager) CreateAutomation(in AutomationInput, actor string) (*Automatio
 		VerificationEffort:  in.VerificationEffort,
 		DecisionAssistant:   in.DecisionAssistant,
 		AutoTags:            in.AutoTags,
+	}
+	if in.Goal != nil {
+		a.Goal = *in.Goal
 	}
 	if in.Milestone != nil {
 		a.Milestone = *in.Milestone
@@ -214,6 +218,9 @@ func (m *Manager) UpdateAutomation(id string, expectedVersion int64, in Automati
 		}
 		if in.AutoTags != nil {
 			a.AutoTags = in.AutoTags
+		}
+		if in.Goal != nil {
+			a.Goal = *in.Goal
 		}
 		if in.Milestone != nil {
 			a.Milestone = *in.Milestone

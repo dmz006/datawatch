@@ -108,6 +108,9 @@ POST   /api/automations              create (returns draft, version 1); body: {n
 GET    /api/automations/{id}         get one
 PUT    /api/automations/{id}         update; body: create fields + expected_version (required)
 DELETE /api/automations/{id}         delete (draft/completed/cancelled only); body: {actor?, reason?}
+#   An Automation record may carry `goal`, and a task `requirement`. Create and update take `goal`; an update that leaves it out keeps the stored goal, and `"goal": ""` clears it.
+#   An update replaces description, budget_policy, project_dir and the backend, model and effort defaults with what the body holds, so a body with only `goal` clears them.
+#   When present they are added to prompts under "--- Goals above this work ---": the goal to planner and worker, the requirement to that task's worker.
 POST   /api/automations/{id}/set_llm               set the execution and planning defaults; body: {backend?, model?, effort?, planning_backend?, planning_model?, expected_version?, actor?, reason?}
 POST   /api/automations/{id}/set_verification_llm  set the verification default; body: {backend?, model?, effort?, expected_version?, actor?, reason?}
 POST   /api/automations/{id}/set_budget   set, replace or clear the spending limit of an Automation or one member (see "Spending limit" below); body: {member_id?, ceiling_type, ceiling_value, window, pacing?, on_breach?, backend?, allocation_estimate?, peer_window?, reset_time?, reset_weekday?, reset_day?, reset_zone?, estimated_cost_usd?, clear?, expected_version, actor?, reason?}
@@ -3106,7 +3109,7 @@ and changes no state. It resolves the same `host`, `llm:<name>` and
 |---|---|
 | `backend` (or `llm`) | backend or named LLM to start; required |
 | `node`, `model` | compute node and model wanted |
-| `role` | `worker` (default), `verifier`, `planner` or `interactive` |
+| `role` | `worker` (default), `verifier`, `planner`, `interactive`, `operator` or `supervisor`; a role of the [role list](../datawatch-definitions.md#role-list) based on `worker`, `verifier`, `planner` or `supervisor` is answered like its base |
 | `priority` | integer queue priority, higher first (default 0) |
 | `prd_id` | Automaton the start would belong to (fairness group) |
 

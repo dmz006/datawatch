@@ -92,6 +92,9 @@ func RunRulesPass(ctx context.Context, p RulesPass) (RulesPassResult, error) {
 		if err != nil {
 			return res, err
 		}
+		if rulesNothingToTell(texts[r.SessionID], requested, baselines[r.SessionID]) {
+			continue
+		}
 		facts = append(facts, RulesFact{SessionID: r.SessionID, Since: r.Started, Given: r.Given, Current: currents[r.SessionID], Requested: requested})
 	}
 	res.Candidates = RulesVersionCandidates(facts)

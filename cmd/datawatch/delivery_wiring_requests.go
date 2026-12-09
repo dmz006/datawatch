@@ -225,6 +225,9 @@ func (w *deliveryWiring) openRequests(d deliveryDeps, engine *delivery.Engine, l
 		Starter:      requestHolderStarter(d),
 		RulesVersion: requestRulesVersion(d),
 	}
+	if roleList != nil {
+		opts.RoleKnown = func(r delivery.Role) bool { _, ok := roleList.Get(string(r)); return ok }
+	}
 	if engine != nil {
 		opts.Record = engine.Record
 		opts.Backlog = func(key string) (int, bool) {
@@ -320,13 +323,14 @@ func moveQueue(d deliveryDeps, reqs *delivery.Requests) {
 func (w *deliveryWiring) startRequests(ctx context.Context, d deliveryDeps, reqs *delivery.Requests) {
 	w.mu.Lock()
 	w.requests, w.ctx = reqs, ctx
+	engine := w.engine
 	w.mu.Unlock()
 	if d.http != nil {
 		d.http.SetRequests(reqs)
 	}
 	moveQueue(d, reqs)
 	startRequestSources(ctx, d, reqs)
-	startRequestRules(ctx, d, reqs)
+	startRequestRules(ctx, d, reqs, engine)
 	delay := d.firstPassDelay
 	if delay == 0 {
 		delay = deliveryFirstPassDelay

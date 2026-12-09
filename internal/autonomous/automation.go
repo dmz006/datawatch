@@ -68,6 +68,7 @@ type Automation struct {
 	ID          string           `json:"id"` // 8-hex, like PRD.ID
 	Name        string           `json:"name"`
 	Description string           `json:"description,omitempty"`
+	Goal        string           `json:"goal,omitempty"` // so each level's work can be checked against the plan above it
 	Status      AutomationStatus `json:"status"`
 	// Shipped state — set when this Automation's work lands in a release,
 	// same four fields and rules as PRD's shipped block: the release name,
