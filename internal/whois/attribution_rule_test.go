@@ -113,7 +113,6 @@ func parseSource(t *testing.T, name string) (*token.FileSet, *ast.File) {
 	return fset, file
 }
 
-// attributionMatcher accepts Attribution and *Attribution under the name this file knows the package by.
 func attributionMatcher(file *ast.File, inWhois bool) func(ast.Expr) bool {
 	local := ""
 	for _, imp := range file.Imports {
