@@ -1135,7 +1135,7 @@ The lane fill settings are also set through `autonomous_config_set`, under the `
 
   The per-Automation auto-tags override is **not** a parameter of these tools: it lives in the `auto_tags` object of the REST body (`POST /api/automations`, `PUT /api/automations/{id}`), in CLI `datawatch automation update <id> --auto-tags on|off` (plus the `--auto-tags-{automation,stage,kind}-template` flags), and in the *Auto tags* section of the Automation's settings in the web app. See the [Auto tags how-to](howto/automata-auto-tags.md).
 
-  Both `automation_create` and `automation_update` take `goal`, a text the planner and the workers of the members are given; the update tool cannot clear it.
+  Both `automation_create` and `automation_update` take `goal`, a text the planner and the workers of the members are given; the update tool cannot clear it. `automation_update` replaces `description`, `budget_policy`, `project_dir` and the backend, model and effort defaults with what it is given, so a call that sends only `goal` clears them.
 
   Example — create a two-member chain (member 2 follows only when member 1 completes):
   ```

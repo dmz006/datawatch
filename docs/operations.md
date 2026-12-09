@@ -5370,7 +5370,11 @@ file yet.
 `<data dir>/delivery-rules/` (`rules_enabled`, `rules_start_mark.json`:
 session IDs and rule version hashes, not rule text; not encrypted). If only
 one of the two files is there, or the mark cannot be read, no rules request is
-made and the log says `[delivery] rules: ...`. See
+made and the log says `[delivery] rules: ...`. The first look after the
+upgrade records the rules and makes no request, so nothing is typed into
+sessions that are already running. Later, an edit of a registered project's
+rules file makes a request for each running supervisor session in that
+folder. A pause stops the typing, not the request. See
 [Rules changes](howto/requests.md#rules-changes).
 
 **Placement tags on every session start (operator check).** A session

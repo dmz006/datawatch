@@ -69,9 +69,15 @@ datawatch tells a running session about its rules with a request of kind
 - The first look ever makes no request. It records the rules as they are, in
   `<data dir>/delivery-rules/`. A session that was already running then gets a
   request only when its rules change after that.
-- A session **started after that** gets one request at the next look, although
-  nothing changed. For any other role that request has no text.
-- After that, a session gets a new request each time its rules change.
+- A session **started after that** whose role has rules gets one request at the
+  next look, although nothing changed.
+- A session that has never had rules, and whose role has none, gets no request.
+- After that, a session gets a new request each time its rules change. A session
+  whose rules are all removed is still told, with a request that has no text.
+- A pause does not stop these requests being made. It stops datawatch typing
+  the reminder or the text (see [Reminders](#reminders)). A session that asks
+  for its requests itself, as interactive pi does every few seconds, still gets
+  them while paused.
 - One look makes at most 50. If more are due, you get one alert, **Rules
   changed for many sessions**. It is also an alarm in the delivery list, with the
   key `alarm:requests_rules_over_limit:raised`. While the alarm is open no

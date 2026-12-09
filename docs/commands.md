@@ -1730,8 +1730,8 @@ version is refused with HTTP 409.
 |---|---|
 | `import-graph <graph-id>` | Turn an orchestrator graph into a draft Automation (`--dry-run` previews it, nothing stored). The comm verb is `automation import-graph <graph-id> [dry-run]` |
 | `list`, `get <id>` | List Automations; show one (members, edges, active cursors, budget) |
-| `create`, `activate <id>` | Create a draft from JSON; start a draft |
-| `update <id>` | Update an Automation (name, description, entry member, members, and the auto-tags override — `--auto-tags on\|off` plus `--auto-tags-automation-template` / `--auto-tags-stage-template` / `--auto-tags-kind-template`) |
+| `create`, `activate <id>` | Create a draft from JSON (`--goal "<text>"` says what the Automation is for; the planner and the workers of its members are given it); start a draft |
+| `update <id>` | Update an Automation (name, description, goal (`--goal "<text>"`, `--goal ""` clears it), entry member, members, and the auto-tags override — `--auto-tags on\|off` plus `--auto-tags-automation-template` / `--auto-tags-stage-template` / `--auto-tags-kind-template`). An update replaces the description, budget policy, project folder and model defaults with what it is given, also when it is given none |
 | `pause`, `resume`, `cancel <id>` | Operator control (`cancel` requires `--cancel-in-flight true\|false`) |
 | `skip`, `insert`, `remove`, `edges`, `approve` | Edit a running chain |
 | `rename-stage <id> <from-stage> <to-stage>` | Rename every member occupying `from-stage` to `to-stage` in place (draft, active, paused or blocked). When auto tagging is on, the stage's auto-tag record follows the rename and operator tags are never touched; a missing or empty stage name is refused before any request. Comm: `automation rename-stage <id> <from-stage> <to-stage>`; REST `POST /api/automations/{id}/stages/rename` |
