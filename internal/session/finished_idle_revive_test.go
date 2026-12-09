@@ -1,5 +1,5 @@
-// Source: the finished-and-idle close (finished_idle.go header): a proven finished
-// session is ended and stays complete.
+// Source: docs/howto/sessions-deep-dive.md "Ending finished idle sessions", What to check:
+// the session ends as complete.
 
 package session
 
