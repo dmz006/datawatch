@@ -13,7 +13,7 @@ func daemonWorkAreas(cfg *config.Config, amgr *autonomouspkg.Manager) *workarea.
 	return workarea.NewLocal(workarea.Lookups{
 		Project: func(name string) (workarea.ProjectRecord, bool) {
 			e, ok := cfg.Projects[name]
-			return workarea.ProjectRecord{Dir: e.Dir, Repository: e.Repository, DefaultBranch: e.DefaultBranch}, ok
+			return workarea.ProjectRecord{Dir: expandHome(e.Dir), Repository: e.Repository, DefaultBranch: e.DefaultBranch}, ok
 		},
 		BaseRepo:     amgr.MergeBaseRepo,
 		Task:         amgr.TaskPlace,

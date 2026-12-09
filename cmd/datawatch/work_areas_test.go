@@ -65,3 +65,41 @@ func TestDaemonWorkAreasReadTheRegisteredProject(t *testing.T) {
 		t.Fatalf("another folder under the repository's name = %+v, want %s", area("base"), base)
 	}
 }
+
+// Source: docs/howto/project-automation-policy.md, "How it is stored": dir: ~/projects/core-api.
+func TestRVProbeHowToTildeFolder(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	base := filepath.Join(home, "projects", "base")
+	api := filepath.Join(home, "projects", "core-api")
+	for _, d := range []string{base, api} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	yml := "projects:\n  core-api:\n    dir: ~/projects/core-api\n  base:\n    dir: ~/projects/base\n"
+	if err := os.WriteFile(path, []byte(yml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	acfg := autonomouspkg.DefaultConfig()
+	acfg.WorktreeBaseRepo = base
+	amgr, err := autonomouspkg.NewManager(t.TempDir(), acfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	areas := daemonWorkAreas(cfg, amgr)
+	got, err := areas.ForProject(context.Background(), "core-api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Place.Path != api {
+		t.Errorf("core-api folder = %q, want %q", got.Place.Path, api)
+	}
+	if fb, ok := areas.FallsBack("base"); ok {
+		t.Errorf("same folder written with ~ reported as a second folder: %+v", fb)
+	}
+}
