@@ -111,3 +111,46 @@ func TestMergeRunRowsShareOneOwner(t *testing.T) {
 		t.Errorf("the killed run after the next run's sweep: alive=%v removed=%v", alive, removed)
 	}
 }
+
+// docs/operations.md "Ownership ledger": a merge run leaves no thing without a row, the tag marker included.
+func TestMergeRunTagMarkerHasARow(t *testing.T) {
+	l, err := ownership.Open(t.TempDir(), nil, ownership.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldLedger := ownership.Default()
+	ownership.SetDefault(l)
+	t.Cleanup(func() { ownership.SetDefault(oldLedger) })
+	t.Setenv("GIT_COMMITTER_NAME", "Test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.invalid")
+	s := newSandbox(t)
+
+	const marker = "refs/datawatch-merge-tags/v1.0.0"
+	killed := &runState{base: context.Background(), r: s.runner(t, noTagSteps()), m: &Merger{},
+		run: autonomous.MergePipelineRun{ID: "run-dead01"}}
+	if err := killed.openIsolation(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	killed.m = &Merger{Dir: killed.iso.tree}
+	killed.r.Dir = killed.iso.tree
+	if err := killed.markTag(context.Background(), "v1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	alive, _ := rowsOfRun(t, l, "run-dead01")
+	if !slices.Contains(alive, "ref "+marker) {
+		t.Fatalf("a marked tag has no row: %v", alive)
+	}
+
+	// The next run sweeps the killed run's marker and settles its row.
+	res, err := mergeFeature(t, s.runner(t, noTagSteps()))
+	if err != nil {
+		t.Fatalf("run: %v %+v", err, res.Run.Steps)
+	}
+	alive, removed := rowsOfRun(t, l, "run-dead01")
+	if slices.Contains(alive, "ref "+marker) || !slices.Contains(removed, "ref "+marker) {
+		t.Errorf("after the sweep: alive=%v removed=%v, want the marker's row removed", alive, removed)
+	}
+	if left := runGit(t, s.dir, "for-each-ref", "--format=%(refname)", "refs/datawatch-merge-tags"); left != "" {
+		t.Errorf("marker left: %s", left)
+	}
+}

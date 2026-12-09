@@ -452,6 +452,9 @@ func (i *isolation) gone(ctx context.Context, row ownership.Row) bool {
 	case ownership.KindBranch:
 		res, err := i.git.git(ctx, row.Repository, "show-ref", "--verify", "--quiet", "refs/heads/"+row.Name)
 		return err == nil && res.Code == 1
+	case ownership.KindRef:
+		res, err := i.git.git(ctx, row.Repository, "show-ref", "--verify", "--quiet", row.Name)
+		return err == nil && res.Code == 1
 	case ownership.KindProcess:
 		pid, was, _ := strings.Cut(row.Name, " ")
 		n, err := strconv.Atoi(pid)

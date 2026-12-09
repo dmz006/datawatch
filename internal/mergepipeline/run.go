@@ -21,6 +21,7 @@ import (
 	"github.com/dmz006/datawatch/internal/deploy"
 	"github.com/dmz006/datawatch/internal/genartifacts"
 	"github.com/dmz006/datawatch/internal/git"
+	"github.com/dmz006/datawatch/internal/ownership"
 )
 
 // Defaults for the Runner's project layout. They match the layout the merge
@@ -1413,7 +1414,10 @@ func (s *runState) markTag(ctx context.Context, tag string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.m.gitOK(ctx, s.r.Dir, "update-ref", scratchTagMarks+tag, head)
+	row := addRunRow(s.run.ID, ownership.KindRef, s.iso.git.Dir, scratchTagMarks+tag)
+	if _, err = s.m.gitOK(ctx, s.r.Dir, "update-ref", scratchTagMarks+tag, head); err != nil {
+		_, _ = ownership.Default().NeverMade(row)
+	}
 	return err
 }
 
