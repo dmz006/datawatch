@@ -78,7 +78,7 @@ Every subscription is **filter → sink → optional action**:
 |---|---|
 | **Filter** | `kinds` (event kinds; repeatable) and/or `level` (`prd`, `task`, `automation` or `session`), plus optional scope to one Automaton (`prd_id`), one task (`task_id`), one session (`session_id`, see [Session events](#session-events)) or one federation peer (`peer`, see [Events from a federation peer](#events-from-a-federation-peer)). At least one of `kinds` / `level` is required. |
 | **Sink** | One of: `comm` (router fan-out), `session` (a datawatch session), `topic` (SSE / mobile-push topic bus), `alert` (in-app alert store), `mcp_queue` (a named pending-events queue that a client polls). Each has a `target`; for `mcp_queue` it is the queue name. |
-| **Action** *(optional)* | `send_input` with text (max 4096 chars), only with a `session` sink — the text is typed into the target session on every match. |
+| **Action** *(optional)* | `send_input` with text (max 4096 chars), only with a `session` sink — the text is typed into the target session on every match (into the event's own session when the event names one; see [Session events](#session-events)). |
 | **Flags** | `one_shot` (delete after first *successful* delivery; to a session it is [typed and kept until it is](#one-time-messages-to-a-session)), `expires_at` (TTL), `coalesce` (batch human-facing deliveries in quiet windows). |
 
 Event kinds are a closed set held in one in-daemon **event kind
@@ -478,6 +478,11 @@ Limits:
   every session. The web form also has no `session` level.
 - The preview count does not include session events: they are not kept in the
   recent event history.
+- With a `send_input` action, the text is typed into the session the event is
+  about, not into the sink's target. A rule on the level `session` with no
+  `session_id` therefore types into every session that changes state.
+- A `peer` sink on session events is accepted but delivers nothing: the
+  receiving daemon refuses these kinds.
 
 ## Delivery to a session: bridge preferred, SendInput fallback
 

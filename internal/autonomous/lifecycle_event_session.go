@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// Session event kinds.
 const (
 	KindSessionStarted         = "session.started"
 	KindSessionStateChanged    = "session.state_changed"
