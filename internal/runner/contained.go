@@ -11,7 +11,6 @@ import (
 	"github.com/dmz006/datawatch/internal/proclimit"
 )
 
-// checkOutputBytes is how much of the end of a contained command's output is kept.
 const checkOutputBytes = 1 << 20
 
 // Output goes to a file, not a pipe, so the run never waits on a process the command left behind.

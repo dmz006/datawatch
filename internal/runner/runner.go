@@ -33,9 +33,8 @@ type Command struct {
 	Writes    bool // for a git command the runner decides
 	// Contained stops whatever the command starts. Its output passes through a file in LogDir,
 	// and it always requires the context's limit, being meant for a project's own commands.
-	Contained bool
-	LogDir    string
-	// LimitRequired refuses to run where the context's limit cannot be had.
+	Contained       bool
+	LogDir          string
 	LimitRequired   bool
 	GitContextLimit bool // also hold git to the process limit the context carries
 	SplitStderr     bool
@@ -44,7 +43,7 @@ type Command struct {
 type Result struct {
 	ExitCode int // -1: ended by a signal, or never started
 	Output   string
-	Stderr   string // only when split
+	Stderr   string
 	Duration time.Duration
 	Killed   bool
 	// LimitReason is set when the limit failed the command, whose ExitCode may still be 0.
@@ -57,7 +56,6 @@ type Runner interface {
 	Run(ctx context.Context, c Command) (Result, error)
 }
 
-// Local runs commands on this machine.
 type Local struct{}
 
 func (Local) Run(ctx context.Context, c Command) (Result, error) {
