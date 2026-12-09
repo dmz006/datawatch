@@ -97,7 +97,6 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 	e = mustMove(t, q, e.ID, MergeQueueMove{State: MergeQueueToOpen, PullRequest: MergeQueuePullRequest{
 		Host: "stand-in", PushedBranch: "automaton/a1", RefreshedTip: "tip1"}})
 
-	// The push and the open wait for the operator's words.
 	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{PRID: "1"}})
 	tip := prBranch(t, target.Dir, "automaton/a1")
 	pushed, err := host.PushBranch(ctx, target, "automaton/a1", tip)
@@ -113,7 +112,6 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 		PRID: pr.ID, PRURL: pr.URL, PushedTip: pushed.RemoteTip, Checks: string(git.ChecksPending), HostState: string(git.PullRequestOpen),
 		OpenedAt: opened, LastReadAt: opened, ApprovedWords: "open the pull request for a1"}})
 
-	// Reads change the fields and the state, one after another.
 	host.SetChecks(pr.ID, git.ChecksAnswer{State: git.ChecksSuccess, Count: 2})
 	checks, _ := host.ReadChecks(ctx, target, pr.ID)
 	e = mustMove(t, q, e.ID, MergeQueueMove{State: MergeQueueReviewPending, PullRequest: MergeQueuePullRequest{
@@ -123,7 +121,6 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 		t.Fatalf("after reads = %+v", e)
 	}
 
-	// The host moved main under the pull request: back to refresh, then the same pull request again.
 	mustMove(t, q, e.ID, MergeQueueMove{State: MergeQueueRefreshing, Reason: "the host says it conflicts"})
 	mustMove(t, q, e.ID, MergeQueueMove{State: MergeQueueChecking})
 	e = mustMove(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{
@@ -144,7 +141,6 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 		t.Fatalf("landed entry = %+v", e)
 	}
 
-	// A second pull request is closed on the host and sent back.
 	second, _, err := q.Add(prEntry("a2", "tip9"))
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +154,6 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 	mustRefuse(t, q, second.ID, MergeQueueMove{State: MergeQueueMerged, MergeCommit: "c"})
 	second = mustMove(t, q, second.ID, MergeQueueMove{State: MergeQueueSentBack, Reason: "closed on the host"})
 
-	// The states belong to the pull-request kind only.
 	direct, _, err := q.Add(queueEntry("a3", "tip3"))
 	if err != nil {
 		t.Fatal(err)

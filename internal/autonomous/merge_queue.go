@@ -61,7 +61,6 @@ type MergeQueuePullRequest struct {
 	ApprovedWords string    `json:"approved_words,omitempty"`
 }
 
-// merge replaces each field the update sets and keeps the rest.
 func (p *MergeQueuePullRequest) merge(u MergeQueuePullRequest) {
 	for dst, src := range map[*string]string{
 		&p.Host: u.Host, &p.PRID: u.PRID, &p.PRURL: u.PRURL, &p.PushedBranch: u.PushedBranch,
