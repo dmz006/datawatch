@@ -25,8 +25,6 @@ var errSessionNotFound = errors.New("session not found")
 type daemonSessions struct {
 	mgr *session.Manager
 	cfg *config.Config
-	// engine is set after construction: the engine's manager is made later than the session manager.
-	engine *autonomouspkg.Manager
 }
 
 var _ sessionfacts.Sessions = (*daemonSessions)(nil)
