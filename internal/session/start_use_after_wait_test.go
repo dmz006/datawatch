@@ -8,7 +8,7 @@ import (
 	"github.com/dmz006/datawatch/internal/llm"
 )
 
-// internal/session/use_check.go: a checked start never launches what the check refuses,
+// docs/howto/llm-registry.md "Allowed uses": a refused start starts nothing,
 // also when the default backend is switched while the start waits for capacity.
 func TestStartChecksUseAgainAfterTheCapacityWait(t *testing.T) {
 	mgr, fake := newTestManagerWithFake(t)
