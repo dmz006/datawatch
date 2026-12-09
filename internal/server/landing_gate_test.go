@@ -296,3 +296,54 @@ func TestOwnDeployStepWaitsForOtherLandings(t *testing.T) {
 		t.Error("the gate still reads busy")
 	}
 }
+
+// gateProjectSpy answers the project each Automaton is linked to, as the daemon's Manager does.
+type gateProjectSpy struct {
+	*gateSpy
+	projects map[string]string
+}
+
+func (g *gateProjectSpy) EffectiveProject(id string) (string, string) {
+	return g.projects[id], "link"
+}
+
+// Source: docs/howto/merge-pipeline.md, "runs the merge of each Automaton in the folder of the project the Automaton names".
+func TestRunWithoutAProjectLandsEachAutomatonInItsOwnProject(t *testing.T) {
+	ship := newGateShip()
+	s, spy, own, second, _, _ := twoProjectServer(t, ship)
+	s.autonomousMgr = &gateProjectSpy{gateSpy: spy, projects: map[string]string{"a-own": own, "a-second": second}}
+	release := make(chan struct{})
+	ship.holdAll = release
+	var once sync.Once
+	letGo := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(letGo)
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	codes := map[string]*httptest.ResponseRecorder{}
+	for _, id := range []string{"a-own", "a-second"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			rec := postMergeRun(s, http.MethodPost, `{"title":"Ship the feature","automaton":"`+id+`","branches":["feature"]}`)
+			mu.Lock()
+			codes[id] = rec
+			mu.Unlock()
+		}()
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for ship.peak.Load() < 2 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	overlapped := ship.peak.Load()
+	letGo()
+	wg.Wait()
+	if overlapped < 2 {
+		t.Fatalf("only %d landing was at its push at once; two Automata of two projects must land at the same time", overlapped)
+	}
+	for id, rec := range codes {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"result":"ok"`) {
+			t.Errorf("Automaton %s: %d %s", id, rec.Code, rec.Body)
+		}
+	}
+}

@@ -17,7 +17,6 @@ type landingGate struct {
 	deploys  atomic.Int32
 }
 
-// daemonLandingGate is the one gate of this daemon.
 var daemonLandingGate landingGate
 
 var errDeployRunning = errors.New("a deploy is already running")
@@ -28,7 +27,6 @@ type landingHold struct {
 	once sync.Once
 }
 
-// Release gives the shared hold back.
 func (h *landingHold) Release() {
 	h.once.Do(func() {
 		h.g.landings.Add(-1)
@@ -46,7 +44,6 @@ func (g *landingGate) TryShared() (*landingHold, bool) {
 	return &landingHold{g: g}, true
 }
 
-// Shared waits for a shared hold until ctx ends.
 func (g *landingGate) Shared(ctx context.Context) (*landingHold, error) {
 	if h, ok := g.TryShared(); ok {
 		return h, nil
@@ -100,7 +97,6 @@ func (g *landingGate) Alone(ctx context.Context, refuseIfDeploying bool) (func()
 	}, nil
 }
 
-// Busy reports a landing running or a deploy running or waiting.
 func (g *landingGate) Busy() bool {
 	return g.landings.Load() > 0 || g.deploys.Load() > 0
 }

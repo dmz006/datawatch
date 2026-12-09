@@ -86,20 +86,13 @@ func mergeArea(ctx context.Context, src interface{ MergeBaseRepo() string }, pro
 	return mergeAreaAt(src.MergeBaseRepo(), project), nil
 }
 
-// mergeProjectOf is the project an Automaton belongs to; with none named, or
-// none set on it, the project is the daemon's own repository.
 func mergeProjectOf(src any, automaton, repo string) string {
-	var p *autonomous.PRD
-	switch st := src.(type) {
-	case interface{ Store() *autonomous.Store }:
-		p, _ = st.Store().GetPRD(automaton)
-	case interface{ GetPRD(string) (any, bool) }:
-		if raw, ok := st.GetPRD(automaton); ok && !isNilPRD(raw) {
-			p, _ = toPRD(raw)
+	if pl, ok := src.(interface {
+		EffectiveProject(id string) (project, source string)
+	}); ok && automaton != "" {
+		if project, _ := pl.EffectiveProject(automaton); strings.TrimSpace(project) != "" {
+			return strings.TrimSpace(project)
 		}
-	}
-	if automaton != "" && p != nil && strings.TrimSpace(p.ProjectProfile) != "" {
-		return strings.TrimSpace(p.ProjectProfile)
 	}
 	return filepath.Base(repo)
 }
