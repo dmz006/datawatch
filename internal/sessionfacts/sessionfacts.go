@@ -3,6 +3,7 @@ package sessionfacts
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/whois"
@@ -36,8 +37,8 @@ type Resource struct {
 	Backend, Model, Effort, ClaudeEffort, ThinkingLevel string
 	Node                                                string
 	NodeAdvisory                                        bool
-	// WorkerProfile is a pointer because an applied empty profile is still posted.
-	WorkerProfile                               *string
+	// WorkerProfile is the profile's JSON object; nil posts none, and an applied empty profile is `{}`.
+	WorkerProfile                               json.RawMessage
 	PermissionMode, LSPLanguage, ProjectProfile string
 }
 
@@ -115,6 +116,7 @@ type WorkChangedFact struct {
 type StateFact struct {
 	Word            string
 	Since           time.Time
+	Source          Source
 	AgentStarted    StartedMark
 	FinishSignalled Mark
 	CompletionLine  Mark
