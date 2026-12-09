@@ -8,14 +8,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/runner"
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // mergeVerifyTimeout bounds the verification script run on a merged tree.
 const mergeVerifyTimeout = 10 * time.Minute
+
+// A variable so a test can see what the check asks to have run.
+var mergeCheckRunner runner.Runner = runner.Local{}
 
 // installDefaultMergeResolver wires the planning-model resolver and the
 // script verification when the Manager has a planning model. An explicit
@@ -70,10 +75,13 @@ func scriptMergeVerify(ctx context.Context, prd *PRD, t *Task, dir string) error
 	}
 	ctx, cancel := context.WithTimeout(ctx, mergeVerifyTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "sh", filepath.Join(dir, script)) // #nosec G204 -- operator-defined script inside the PRD worktree
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	res, err := mergeCheckRunner.Run(ctx, runner.Command{
+		In:   workarea.Place{Machine: workarea.MachineLocal, Path: dir},
+		Argv: []string{"sh", filepath.Join(dir, script)},
+		Kind: runner.KindCheck,
+	})
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(res.Output))
 	}
 	return nil
 }
