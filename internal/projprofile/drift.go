@@ -36,8 +36,7 @@ func FileHash(root *os.Root, file string) (string, error) {
 	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
-// CheckDrift compares the files an approved profile was read from with the project folder dir.
-// A difference raises a finding and marks the profile changed; the approved values stay.
+// A changed file never applies by itself: only the state moves, and the approved values stay.
 func (s *Store) CheckDrift(project, dir, actor string) (Record, error) {
 	cur, err := s.Get(project)
 	if err != nil || cur.State != StateApproved || cur.Approved == nil {

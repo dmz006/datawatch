@@ -12,7 +12,6 @@ import (
 	"github.com/dmz006/datawatch/internal/projprofile"
 )
 
-// driftProject writes a project folder and approves a profile read from three of its files.
 func driftProject(t *testing.T) (string, *planrecords.Store, *projprofile.Store) {
 	t.Helper()
 	dir := t.TempDir()
