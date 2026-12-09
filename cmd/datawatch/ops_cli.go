@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 
@@ -19,7 +20,6 @@ type opsFlag struct {
 	value func() any
 }
 
-// addOpsCommands adds a command for each definition offered on the command line.
 func addOpsCommands(root *cobra.Command, reg *ops.Registry) error {
 	for _, def := range reg.All() {
 		if !def.Surfaces.CLI.Offered {
@@ -75,24 +75,49 @@ func opsFill(cmd *cobra.Command, def ops.Definition) error {
 			}
 		}
 		var body any = given
-		if method == http.MethodGet && len(given) == 0 {
+		callPath := path
+		if method == http.MethodGet {
 			body = nil
+			if query := opsQuery(given); query != "" {
+				callPath += "?" + query
+			}
 		}
 		if reply.Form == ops.ReplyJSON {
-			return daemonJSON(method, path, body)
+			return daemonJSON(method, callPath, body)
 		}
-		resp, err := daemonJSONBody(method, path, body)
+		resp, err := daemonJSONBody(method, callPath, body)
 		if err != nil {
 			return err
 		}
 		fmt.Println(reply.Title)
+		if len(resp) == 0 {
+			fmt.Println("ok")
+			return nil
+		}
 		prettyPrint(resp)
 		return nil
 	}
 	return nil
 }
 
-// opsFlags makes one flag per input field, named by its cli tag or its JSON name; cli:"-" leaves a field out.
+func opsQuery(given map[string]any) string {
+	values := url.Values{}
+	for key, v := range given {
+		switch v := v.(type) {
+		case string:
+			values.Add(key, v)
+		case []string:
+			for _, item := range v {
+				values.Add(key, item)
+			}
+		default:
+			text, _ := json.Marshal(v)
+			values.Add(key, string(text))
+		}
+	}
+	return values.Encode()
+}
+
 func opsFlags(cmd *cobra.Command, input reflect.Type) ([]opsFlag, error) {
 	var flags []opsFlag
 	for _, field := range reflect.VisibleFields(input) {
@@ -107,7 +132,7 @@ func opsFlags(cmd *cobra.Command, input reflect.Type) ([]opsFlag, error) {
 		if name == "" {
 			name = strings.ReplaceAll(strings.ToLower(key), "_", "-")
 		}
-		if cmd.Flags().Lookup(name) != nil {
+		if cmd.Flags().Lookup(name) != nil || cmd.InheritedFlags().Lookup(name) != nil {
 			return nil, fmt.Errorf("two inputs use the flag --%s", name)
 		}
 		set, usage := cmd.Flags(), field.Tag.Get("desc")
@@ -141,7 +166,6 @@ func opsFlags(cmd *cobra.Command, input reflect.Type) ([]opsFlag, error) {
 	return flags, nil
 }
 
-// opsExamples writes each example input as the command line that sends it.
 func opsExamples(words []string, flags []opsFlag, examples []ops.Example) (string, error) {
 	var lines []string
 	for _, ex := range examples {
