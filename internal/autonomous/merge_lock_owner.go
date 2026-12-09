@@ -50,6 +50,14 @@ var processInstance = func() string {
 // stand in its own.
 var processTable = "/proc"
 
+// SetProcessTable points the process reader at a directory the caller owns,
+// so a test in another package can feed it; restore puts it back.
+func SetProcessTable(table string) (restore func()) {
+	old := processTable
+	processTable = table
+	return func() { processTable = old }
+}
+
 func bootID() string {
 	b, err := os.ReadFile(filepath.Join(processTable, "sys", "kernel", "random", "boot_id"))
 	if err != nil {
@@ -58,8 +66,8 @@ func bootID() string {
 	return strings.TrimSpace(string(b))
 }
 
-// processStat returns the state letter and start time of pid.
-func processStat(pid int) (state, started string, ok bool) {
+// ProcessStat returns the state letter and start time of pid.
+func ProcessStat(pid int) (state, started string, ok bool) {
 	b, err := os.ReadFile(filepath.Join(processTable, strconv.Itoa(pid), "stat")) // #nosec G304 -- a number under the process table
 	if err != nil {
 		return "", "", false
@@ -79,7 +87,7 @@ func processStat(pid int) (state, started string, ok bool) {
 
 func currentMergeLockOwner() *MergeLockOwner {
 	o := &MergeLockOwner{PID: os.Getpid(), Boot: bootID(), Instance: processInstance}
-	_, o.Started, _ = processStat(o.PID)
+	_, o.Started, _ = ProcessStat(o.PID)
 	return o
 }
 
@@ -98,7 +106,7 @@ func ownerGone(o *MergeLockOwner) (gone, rebooted bool) {
 	if !processExists(o.PID) {
 		return true, false
 	}
-	state, started, ok := processStat(o.PID)
+	state, started, ok := ProcessStat(o.PID)
 	if !ok {
 		return false, false
 	}

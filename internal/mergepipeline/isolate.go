@@ -7,7 +7,6 @@
 package mergepipeline
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -470,16 +469,8 @@ func (i *isolation) gone(ctx context.Context, row ownership.Row) bool {
 
 // The start time tells a process from a later one with the same pid.
 func readProcessStart(pid int) (string, bool) {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat") // #nosec G304 -- a number under the process table
-	if err != nil {
-		return "", false
-	}
-	// The command name may hold spaces; the start time is the 20th field after it.
-	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
-	if len(f) < 20 {
-		return "", false
-	}
-	return f[19], true
+	_, started, ok := autonomous.ProcessStat(pid)
+	return started, ok
 }
 
 // resetCandidate starts the candidate over on the remote's new main.
