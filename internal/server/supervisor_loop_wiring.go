@@ -155,17 +155,18 @@ func supervisorLoopMergeSelected(ctx context.Context, mgr *autonomous.Manager, d
 		}
 		return out, nil
 	}
-	if !mergeRunMu.TryLock() {
-		out.Note = "a merge is already running"
+	hold, ok := daemonLandingGate.TryShared()
+	if !ok {
+		out.Note = "a deploy is running, so no merge was started"
 		return out, nil
 	}
-	defer mergeRunMu.Unlock()
+	defer hold.Release()
 
-	area, err := mergeArea(ctx, mgr, filepath.Base(repo))
-	if err != nil {
-		return out, err
-	}
 	for _, e := range sel.Eligible {
+		area, err := mergeArea(ctx, mgr, mergeProjectOf(mgr, e.AutomatonID, repo))
+		if err != nil {
+			return out, err
+		}
 		runCtx, cancel := context.WithTimeout(ctx, mergeRunTimeout)
 		res, err := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{}, opts...).Run(runCtx, mergepipeline.RunRequest{
 			Title: supervisorMergeTitle(mgr, e.AutomatonID), Branches: []string{e.Branch}, AutomatonID: e.AutomatonID,

@@ -161,7 +161,9 @@ Some things do not follow the project's folder yet:
 
 - Which Automata are ready to merge, and the record that one has landed, are
   read from the merge base repository.
-- The supervisor loop merges and deploys in the merge base repository only.
+- The supervisor loop runs the merge of each Automaton in the folder of the
+  project the Automaton names, and in the merge base repository when it names
+  none or that project has no folder.
 - A push that a restart interrupted in another folder is recorded at the next
   run in that folder, not at daemon start.
 - The `autonomous.deploy` settings are one set for the daemon: a deploy step
@@ -588,7 +590,8 @@ whatever the result. The glossary entry is [Merge lock](../datawatch-definitions
 
 - **A second run is refused.** Its run record is marked failed, and its reason
   names the run that holds the lock, for example `another merge holds this
-  repository: run <id> (Automaton <id>)`. Nothing is merged, and the holder is
+  repository: run <id> (Automaton <id>)`. `POST /api/autonomous/merge/run`
+  answers HTTP 409 with that reason. Nothing is merged, and the holder is
   not touched. Wait for the holding run to finish, then start again.
 - **The held lock is visible.** While a merge runs, the merge status shows the
   lock: `Merge lock held: run <id> for Automaton <id> (branches …) since <time>`.
@@ -629,6 +632,24 @@ The lock is one of three things, and the surfaces show which:
 
 The surfaces that show the lock and the last validator result are listed in
 [Where to read the lock and the last result](#where-to-read-the-lock-and-the-last-result).
+
+## Projects land independently, and a deploy waits
+
+The merge lock is per project folder, so runs for different projects land at
+the same time; only two runs for the same project exclude each other.
+
+A deploy that restarts the daemon waits until no project is landing:
+
+- `POST /api/autonomous/deploy/run` waits for every landing in progress to end,
+  then runs. A second deploy while one runs or waits answers HTTP 409.
+- While a deploy waits or runs, a new merge run waits for it to finish, and the
+  supervisor loop skips its merge pass with the note `a deploy is running, so
+  no merge was started`.
+- The deploy step at the end of datawatch's own pipeline does the same: once
+  the landing is recorded, the run waits for every other landing to end, and
+  then deploys.
+- `GET /api/autonomous/deploy` reads `running: true` while any project is
+  landing and while a deploy waits or runs.
 
 ## A run works in a scratch tree
 

@@ -203,6 +203,9 @@ type Runner struct {
 	// StillAllowed is asked just before an isolated run pushes; an error
 	// stops the push.
 	StillAllowed func(ctx context.Context) error
+	// BeforeDeploy runs just before the deploy step and returns once nothing
+	// else may run; its done is called when the step ends. Nil means no wait.
+	BeforeDeploy func(ctx context.Context) (done func(), err error)
 }
 
 // ReleaseFacts is the release one Automaton's merge makes.
@@ -1507,6 +1510,13 @@ func (s *runState) tagRelease(ctx context.Context, tag string) (string, error) {
 // deploy runs the deploy step. Skipped and deferred are not failures: they
 // are recorded as skipped steps with their note, and the run goes on.
 func (s *runState) deploy(ctx context.Context) (string, error) {
+	if s.r.BeforeDeploy != nil {
+		done, err := s.r.BeforeDeploy(ctx)
+		if err != nil {
+			return "", err
+		}
+		defer done()
+	}
 	res, err := s.r.Ship.Deploy(ctx, s.r.Dir)
 	if err != nil {
 		return res.Note, err

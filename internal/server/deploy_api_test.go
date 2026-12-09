@@ -44,8 +44,11 @@ func TestDeployAPIAutonomousDisabled(t *testing.T) {
 
 func TestDeployAPIBusyIs409(t *testing.T) {
 	s := &Server{cfg: &config.Config{Autonomous: config.AutonomousConfig{MergeDeployRunEnabled: true}}, autonomousMgr: &mergeRunSpy{repo: t.TempDir()}}
-	mergeRunMu.Lock()
-	defer mergeRunMu.Unlock()
+	release, err := daemonLandingGate.Alone(t.Context(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
 	if rec := deployReq(s, s.handleAutonomousDeployRun, http.MethodPost); rec.Code != http.StatusConflict {
 		t.Fatalf("busy POST = %d, want 409", rec.Code)
 	}

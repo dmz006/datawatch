@@ -21,8 +21,12 @@ func ReconcileMergePushesAtStart(ctx context.Context, mgr *autonomous.Manager, c
 	if mgr == nil || cfg == nil {
 		return
 	}
-	mergeRunMu.Lock()
-	defer mergeRunMu.Unlock()
+	hold, err := daemonLandingGate.Shared(ctx)
+	if err != nil {
+		log.Printf("[merge-pipeline] reconcile journalled pushes: %v", err)
+		return
+	}
+	defer hold.Release()
 	reconcileMergePushes(ctx, mgr, dataDirPath(cfg.DataDir), cfg.Autonomous.MergePipeline.Clone())
 }
 
