@@ -1,6 +1,9 @@
 package autonomous
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 // operator 2026-12-06, Q-A2 in the deep-review answers: follow any member that is run again,
 // whatever blocked the Automation.
@@ -108,5 +111,65 @@ func TestBlockedAutomationKeepsItsOtherBlockWhenAMemberCompletes(t *testing.T) {
 	got := h.get(a)
 	if got.Status != AutomationBlocked || got.Version != before.Version {
 		t.Fatalf("status=%s version %d -> %d, want the block and the record untouched", got.Status, before.Version, got.Version)
+	}
+}
+
+// Q-A2 above, on a fork: the join waits again for the branch that is run again.
+func TestBlockedJoinWaitsAgainForABranchThatIsRunAgain(t *testing.T) {
+	for _, ended := range []string{string(PRDFailed), string(PRDBlocked), string(PRDCancelled), "start-error"} {
+		t.Run("branch ended "+ended, func(t *testing.T) {
+			h := newCoordHarness(t, 4)
+			h.c.SetReady()
+			st := newBranchStarter()
+			if ended == "start-error" {
+				st.failRun[h.prdID(1)] = errors.New("no worker")
+			}
+			a := h.activateEntry(h.build(h.forkMembers(BranchAllMustSucceed, "p1"), st))
+			h.startFork(a)
+			if ended != "start-error" {
+				h.setStatus(1, PRDStatus(ended))
+				h.event(1, PRDStatus(ended))
+			}
+			h.setStatus(2, PRDCompleted)
+			h.event(2, PRDCompleted)
+			if got := h.get(a); got.Status != AutomationBlocked {
+				t.Fatalf("setup: status=%s, want blocked on the join", got.Status)
+			}
+
+			h.setStatus(1, PRDRunning)
+			h.event(1, PRDRunning)
+			h.setStatus(1, PRDCompleted)
+			h.event(1, PRDCompleted)
+
+			got, join, next := h.get(a), h.member(a, "j1"), h.member(a, "p1")
+			if got.Status != AutomationActive || join.Status != MemberCompleted || next.Status != MemberRunning {
+				t.Fatalf("status=%s join=%s p1=%s, want active, the join fired and p1 running", got.Status, join.Status, next.Status)
+			}
+		})
+	}
+}
+
+// Q-A2 above: this join already fired, so the old branch is not what blocked the Automation.
+func TestBlockedAutomationKeepsItsBlockWhenAnOldBranchIsRunAgain(t *testing.T) {
+	h := newCoordHarness(t, 4)
+	h.c.SetReady()
+	a := h.activateEntry(h.build(h.forkMembers(BranchContinueAnyway, "p1"), newBranchStarter()))
+	h.startFork(a)
+	for i, ended := range []PRDStatus{PRDFailed, PRDCompleted, PRDFailed} {
+		h.setStatus(i+1, ended)
+		h.event(i+1, ended)
+	}
+	before := h.get(a)
+	if before.Status != AutomationBlocked {
+		t.Fatalf("setup: status=%s, want blocked on p1", before.Status)
+	}
+
+	for _, now := range []PRDStatus{PRDRunning, PRDCompleted} {
+		h.setStatus(1, now)
+		h.event(1, now)
+		got := h.get(a)
+		if got.Status != AutomationBlocked || got.Version != before.Version {
+			t.Fatalf("after b1 %s: status=%s version %d -> %d, want p1's block untouched", now, got.Status, before.Version, got.Version)
+		}
 	}
 }

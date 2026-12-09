@@ -28,14 +28,39 @@ func reopenable(a *Automation, mem *AutomationMember) bool {
 	}
 	switch mem.Outcome {
 	case string(PRDCancelled), string(PRDArchived), string(PRDRejected),
-		string(PRDBlocked), string(PRDApproved), string(PRDFailed):
+		string(PRDBlocked), string(PRDApproved), string(PRDFailed), "start-error":
 	default:
 		return false
 	}
 	if automationIsLinear(a) {
 		return a.CurrentMemberID == mem.ID
 	}
-	return true
+	if j := joinOf(a, mem.ID); j != nil {
+		return j.Status == MemberBlocked && j.Outcome == "not-satisfied"
+	}
+	return mem.EdgeTaken == "" || edgeTarget(mem, mem.EdgeTaken) == ""
+}
+
+// rewaitJoin puts a branch's unsatisfied join back to waiting; without this the
+// end of the member run again is never evaluated.
+func rewaitJoin(a *Automation, memID string) {
+	j := joinOf(a, memID)
+	if j == nil || j.Status != MemberBlocked || j.Outcome != "not-satisfied" {
+		return
+	}
+	j.Status = MemberRunning
+	j.Outcome = ""
+	j.FinishedAt = nil
+	_, _, chain := branchChainOf(a, memID)
+	after := false
+	for _, id := range chain {
+		if m := automationMember(a, id); after && m != nil && m.Status == MemberSkipped && m.Outcome == "branch-failed" {
+			m.Status = MemberPending
+			m.Outcome = ""
+			m.FinishedAt = nil
+		}
+		after = after || id == memID
+	}
 }
 
 // onMemberReopened handles a member PRD moving back to running. When the
@@ -72,6 +97,7 @@ func (c *Coordinator) onMemberReopened(autoID, prdID string) {
 			mem.FinishedAt = nil
 			mem.Outcome = ""
 			mem.EdgeTaken = ""
+			rewaitJoin(cur, mem.ID)
 			if !isLiveCursor(cur, mem.ID) {
 				addCursor(cur, mem.ID)
 			}

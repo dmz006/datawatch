@@ -131,7 +131,8 @@ func TestMergedMemberReopen_CompletedAutomationStaysCompleted(t *testing.T) {
 	}
 }
 
-func TestMergedMemberReopen_BlockedByFailureIsNotReopened(t *testing.T) {
+// operator 2026-12-06, Q-A2 in the deep-review answers: follow any member that is run again.
+func TestMergedMemberReopen_BlockedByFailureIsReopened(t *testing.T) {
 	h := newCoordHarness(t, 2)
 	h.c.SetReady()
 	a := h.force(h.makeAuto([][3]string{{"m1", "", ""}}, 2))
@@ -142,7 +143,7 @@ func TestMergedMemberReopen_BlockedByFailureIsNotReopened(t *testing.T) {
 	}
 	h.setStatus(0, PRDRunning)
 	h.event(0, PRDRunning)
-	if got := h.get(a); got.Status != AutomationBlocked || got.Members[0].Status != MemberFailed {
-		t.Fatalf("status=%s member=%s, want a failed member left blocked", got.Status, got.Members[0].Status)
+	if got := h.get(a); got.Status != AutomationActive || got.Members[0].Status != MemberRunning {
+		t.Fatalf("status=%s member=%s, want active with the member running", got.Status, got.Members[0].Status)
 	}
 }
