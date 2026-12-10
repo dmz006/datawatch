@@ -1254,8 +1254,6 @@ func (m *Manager) SetLLMBackend(name string, fn LaunchFunc) {
 	m.launchFn = fn
 }
 
-// SwitchDefaultBackend makes a registered backend the default for starts that
-// name none. An unregistered name changes nothing.
 func (m *Manager) SwitchDefaultBackend(name string) error {
 	b, err := llm.Get(name)
 	if err != nil {

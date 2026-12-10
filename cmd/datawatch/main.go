@@ -3328,8 +3328,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// Pipeline executor (F15)
 		// One for the daemon, so every pipeline is saved and resumed.
 		if pipeAdapter == nil {
-			pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, "")
-			pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, "")
+			pipeManagerAdapter, pipeExec = newPipelineWiring(mgr)
 			pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
 			// BL28 — wire quality-gate config into executor.
 			pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
@@ -3719,8 +3718,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// Pipeline executor (F15) — ensure it's always initialized even when
 	// no comm backends are configured (pipeline is independent of channels).
 	if pipeAdapter == nil {
-		pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, "")
-		pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, "")
+		pipeManagerAdapter, pipeExec = newPipelineWiring(mgr)
 		pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
 		pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
 			Enabled:           cfg.Pipeline.QualityGates.Enabled,
@@ -9327,10 +9325,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			testRouter.SetKnowledgeGraph(kgAdapter)
 		}
 		{
-			testPipeExec := pipelinePkg.NewExecutor(
-				pipelinePkg.NewManagerAdapter(mgr, ""),
-				"",
-			)
+			_, testPipeExec := newPipelineWiring(mgr)
 			testPipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
 			testRouter.SetPipelineExecutor(pipelinePkg.NewRouterAdapter(testPipeExec))
 		}
