@@ -5627,6 +5627,23 @@ except Exception: print("")' 2>/dev/null || echo "")
     fi
   fi
 
+  # docs/howto/operator-questions-answering.md "Forced default": the MCP raise carries it
+  OQ_MCP_TEXT="smoke probe $OQ_TAG: MCP raise?"
+  curl "${curl_args[@]}" -o /dev/null -X POST -H "Content-Type: application/json" \
+    -d "{\"tool\":\"question_raise\",\"args\":{\"context\":\"none\",\"text\":\"$OQ_MCP_TEXT\",\"options\":\"yes,no\",\"default\":\"yes\",\"recommend\":\"no\",\"rationale\":\"smoke\",\"asker\":\"smoke\"}}" \
+    "$BASE/api/mcp/call" 2>/dev/null || true
+  OQ_MCP_ID=$(curl "${curl_args[@]}" "$BASE/api/questions?state=open" 2>/dev/null | python3 -c 'import json,sys
+try:
+  for q in json.load(sys.stdin).get("questions",[]):
+    if q.get("text")==sys.argv[1] and q.get("default")=="yes" and (q.get("recommendation") or {}).get("option_id")=="no": print(q.get("id",""))
+except Exception: pass' "$OQ_MCP_TEXT" 2>/dev/null || echo "")
+  if [[ -n "$OQ_MCP_ID" ]]; then
+    ok "questions: MCP question_raise stored default and recommendation"
+    oq_code -X POST -H "Content-Type: application/json" -d '{"chosen_option_id":"yes","quote":"smoke","surface":"cli"}' "$BASE/api/questions/$OQ_MCP_ID/answer" >/dev/null
+  else
+    ko "questions: MCP question_raise stored no question with the default and recommendation"
+  fi
+
   # 83.8 restore the original switch value; the section leaves no state behind
   OQ_REST=$(oq_put "$OQ_ORIG")
   if [[ "$OQ_REST" == "200" ]]; then

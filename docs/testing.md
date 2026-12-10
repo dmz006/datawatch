@@ -3141,7 +3141,7 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Stand-in** | `TestRequeuedMergedTaskWorkReachesAutomatonBranch` commits the re-run's work in the task worktree and sets the task completed by hand (`internal/autonomous/task_merge_rerun_test.go`, after the reset). It skips the executor respawn and worktree reuse, the verifier and datawatch's own commit. The later real run is a forced requeue of a merged task on a sandbox daemon, then the new commit seen on the Automaton branch; no card covers that run yet. |
 | **Result** | PASS |
 
-## MCP `question_raise`: `default` and recommendation (2026-12-05)
+## MCP `question_raise`: `default` and recommendation (2026-12-09)
 
 ### BUG: MCP `question_raise` refused with `default is required` — the tool had no parameter for it
 
