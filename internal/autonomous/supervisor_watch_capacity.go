@@ -23,7 +23,7 @@ var supervisorWatchLedgerPools = []struct{ pool, family string }{
 }
 
 const (
-	supervisorWatchClaudePool   = "llm:claude-code"
+	supervisorWatchClaudePool   = "account:claude"
 	supervisorWatchClaudeFamily = "claude-code"
 )
 

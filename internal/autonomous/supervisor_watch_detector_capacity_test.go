@@ -64,9 +64,12 @@ func capWatchWorkers(family string, n int) []capWatchWorker {
 	return out
 }
 
-// Design piece 14: three cases per check; spec: results/K-D1.
+// Design piece 14: three cases per check; spec: results/K-D1 and the kind table in
+// docs/howto/automation-supervisor-watch.md.
 func TestSupervisorWatchDetectorCapacityChecks(t *testing.T) {
-	const pi, claude = "llm:pi-prompt", "llm:claude-code"
+	const pi, claude = "llm:pi-prompt", "account:claude"
+	twoEntries := []capWatchPool{{"llm:claude-code", 1, 1}, {"llm:claude-lean", 1, 1}, {claude, 2, 2}}
+	leanOnly := []capWatchPool{{"llm:claude-code", 1, 0}, {"llm:claude-lean", 1, 1}, {claude, 2, 1}}
 	cases := []struct {
 		name    string
 		kind    string
@@ -94,6 +97,11 @@ func TestSupervisorWatchDetectorCapacityChecks(t *testing.T) {
 		{"ledger_mismatch quiet exactly equal", "ledger_mismatch", []capWatchPool{{pi, 5, 2}}, capWatchWorkers("pi-prompt", 2), nil},
 		{"ledger_mismatch absent pool counts as 0 held", "ledger_mismatch", nil, capWatchWorkers("claude-code", 1), []string{claude}},
 		{"ledger_mismatch does not count dead sessions", "ledger_mismatch", []capWatchPool{{claude, 5, 0}}, []capWatchWorker{{family: "claude-code"}}, nil},
+
+		{"claude_over quiet with claude-code and claude-lean workers", "claude_over", twoEntries, capWatchWorkers("claude-code", 2), nil},
+		{"ledger_mismatch quiet with claude-code and claude-lean workers", "ledger_mismatch", twoEntries, capWatchWorkers("claude-code", 2), nil},
+		{"claude_over quiet with a claude-lean worker only", "claude_over", leanOnly, capWatchWorkers("claude-code", 1), nil},
+		{"ledger_mismatch quiet with a claude-lean worker only", "ledger_mismatch", leanOnly, capWatchWorkers("claude-code", 1), nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
