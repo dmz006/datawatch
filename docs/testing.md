@@ -3140,3 +3140,17 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Actual** | Fixed: all named tests pass. With `isRequeue &&` removed, `TestRetriedFailedTaskKeepsMergeState` fails. With the decision note removed, `TestRequeuedMergedTaskWorkReachesAutomatonBranch` fails. |
 | **Stand-in** | `TestRequeuedMergedTaskWorkReachesAutomatonBranch` commits the re-run's work in the task worktree and sets the task completed by hand (`internal/autonomous/task_merge_rerun_test.go`, after the reset). It skips the executor respawn and worktree reuse, the verifier and datawatch's own commit. The later real run is a forced requeue of a merged task on a sandbox daemon, then the new commit seen on the Automaton branch; no card covers that run yet. |
 | **Result** | PASS |
+
+## MCP `question_raise`: `default` and recommendation (2026-12-05)
+
+### BUG: MCP `question_raise` refused with `default is required` — the tool had no parameter for it
+
+| Field | Details |
+|-------|---------|
+| **Description** | An MCP `question_raise` call was refused with `default is required` because the tool had no parameter for it. The tool now sends `default` (an option id or `hold`), `recommend` (an option id) and `rationale`. The test is `TestQuestionRaiseDefaultAndRecommendation_MCP`. |
+| **Steps** | `env -u TMUX -u TMUX_TMPDIR go test ./internal/mcp/ -count=1 -run '^TestQuestionRaiseDefault'`. In-process handler run (not a daemon): the bodies the handler sends were posted to the real `handleQuestionRaise` with a real question store. |
+| **Expected** | `default` and `recommend` reach the daemon; `hold` passes through; an absent `default` is left to the daemon; a rationale without `recommend` is dropped. |
+| **Actual** | Unit test PASS (both subtests). In-process handler run: no default → 400 `default is required; name an option or the word hold`; default+recommend → 201 stored (default=wait, recommendation="ship/tests are green"); hold → 201 stored; rationale only → 201 stored (recommendation dropped); bad recommend → 400 (option "nope" not among the options); long rationale → 400 (cap 1000); return_path → 400 (requires session_id). |
+| **Result** | PASS |
+
+**Stand-in:** the unit test uses a recording server standing in for the daemon. **Later real run:** one MCP `question_raise` call against a running daemon with `autonomous.questions.enabled` on. The stand-in skips that switch, the daemon's authorization check and the store.

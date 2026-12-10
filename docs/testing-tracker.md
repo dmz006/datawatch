@@ -62,6 +62,14 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## MCP `question_raise` `default` and recommendation — next patch above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `question_raise` sends `default`, `recommend` and `rationale` | `TestQuestionRaiseDefaultAndRecommendation_MCP` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/mcp/ -count=1 -run '^TestQuestionRaiseDefault'` | The tool sends a required `default` (option id or `hold`) and an optional `recommend` + `rationale`; an absent `default` is left to the daemon | Unit | **Yes** (`internal/mcp/question_raise_default_test.go`) | Pass | **No** | In-process handler run (not a daemon): 7 shapes confirmed. Stand-in: recording server for the daemon. Later real run: one MCP `question_raise` against a running daemon with `autonomous.questions.enabled` on; the stand-in skips that switch, the daemon's authorization check and the store |
+
+---
+
 ## Role list, launch role and rules requests — v9.188.9
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
