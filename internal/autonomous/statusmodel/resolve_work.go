@@ -182,7 +182,7 @@ func resolve(level Level, status string, causes []Cause, f Facts) Detail {
 	}
 	row, _ := rowFor(level, status, Cause{})
 	if row.Code == codeCannotTell {
-		return unknown(level, f, "the stored wait has no cause")
+		return unknown(level, f, "no stored cause says what is going on")
 	}
 	return block(row, f)
 }
