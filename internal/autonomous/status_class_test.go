@@ -67,7 +67,7 @@ func automatonRow(s PRDStatus) (statusmodel.Entry, bool) {
 	return statusmodel.Entry{}, false
 }
 
-// Source: B4-04 design 2 (every stored status has a class); "ended" is the status table's ended kind.
+// Source: operator decision 2026-11-28, the status of every stage tells what state it is in.
 func TestEveryPRDStatusHasAClass(t *testing.T) {
 	declared := declaredPRDStatuses(t)
 	for _, s := range declared {
@@ -103,7 +103,7 @@ func TestEveryPRDStatusHasAClass(t *testing.T) {
 	}
 }
 
-// Source: B4-04 design 2 ("Built, awaiting proof" is a stored value of the Automaton).
+// Source: operator decision 2026-11-28, "Built, awaiting proof" is a status.
 func TestBuiltAwaitingProofHasItsOwnCode(t *testing.T) {
 	row, ok := automatonRow(PRDBuiltAwaitingProof)
 	if !ok {
