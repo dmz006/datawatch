@@ -256,6 +256,8 @@ func automatonRows() []Entry {
 	const textHeld = "Held: {reason}; way out: release the hold"
 	b.value("held", "held", KindStopped, textHeld)
 	b.add("held", laneFill("operator_hold"), "held", KindStopped, textHeld)
+	b.add(NoEngineValue, fact(FactUnplanned), "held_unplanned", KindStopped,
+		"Held: not under an approved plan; way out: put it under an approved plan")
 
 	// Closed records. Lane fill's work_closed refuses a start of closed work
 	// and changes nothing about what the record is.
