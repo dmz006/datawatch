@@ -16,6 +16,9 @@ const (
 	// MergeBlockKindDirtyWorktree: the Automaton worktree has uncommitted
 	// tracked changes, so MergeTaskBranch refuses to merge.
 	MergeBlockKindDirtyWorktree = "dirty_worktree"
+	// MergeBlockKindMergeFailed: MergeTaskBranch returned an error that no
+	// other kind explains; Reason carries the error text.
+	MergeBlockKindMergeFailed = "merge_failed"
 )
 
 // setMergeBlock records b on the task and saves it. When the task already
@@ -49,9 +52,15 @@ func (m *Manager) setMergeBlock(t *Task, b MergeBlock) error {
 // clearMergeBlock removes the task's merge block record, saving only when
 // there was one.
 func (m *Manager) clearMergeBlock(t *Task) error {
+	return m.clearMergeBlockOfKind(t, "")
+}
+
+// clearMergeBlockOfKind removes the task's merge block when it is of the given
+// kind (any kind when kind is empty), saving only when one was removed.
+func (m *Manager) clearMergeBlockOfKind(t *Task, kind string) error {
 	had := false
 	m.store.WithLock(func() {
-		if t.MergeBlock != nil {
+		if t.MergeBlock != nil && (kind == "" || t.MergeBlock.Kind == kind) {
 			had = true
 			t.MergeBlock = nil
 		}
@@ -64,6 +73,34 @@ func (m *Manager) clearMergeBlock(t *Task) error {
 	}
 	m.refreshMergeBlockTriageFor(t)
 	return nil
+}
+
+// recordMergeFailure saves a MergeTaskBranch error as a merge block; the alert
+// fires once per reason, and a block saved since started is left alone.
+func (m *Manager) recordMergeFailure(t *Task, merr error, started time.Time) {
+	reason := strings.TrimPrefix(merr.Error(), "task merge: ")
+	var first, saved bool
+	m.store.WithLock(func() {
+		prev := t.MergeBlock
+		saved = prev != nil && !prev.LastRetryAt.Before(started)
+		first = prev == nil || prev.Kind != MergeBlockKindMergeFailed || prev.Reason != reason
+	})
+	if saved {
+		return
+	}
+	blk := MergeBlock{
+		Kind:        MergeBlockKindMergeFailed,
+		Reason:      reason,
+		Action:      "Fix the cause named above; the merge is retried automatically",
+		LastRetryAt: time.Now(),
+	}
+	if err := m.setMergeBlock(t, blk); err != nil {
+		log.Printf("[autonomous] %s/%s merge failure block: %v", t.PRDID, t.ID, err)
+		return
+	}
+	if first {
+		m.alertMergeBlocked(t, &blk)
+	}
 }
 
 // refreshMergeBlockTriageFor refreshes the triage record of the task's

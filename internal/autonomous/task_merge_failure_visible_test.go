@@ -31,3 +31,37 @@ func TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit(t *testing.
 		t.Fatalf("the uncommitted edit in the task worktree was touched: %q %v", work, err)
 	}
 }
+
+// docs/datawatch-definitions.md "Merge blocked": the block stays through a failing
+// retry, raises one alert, and goes away when the merge lands.
+func TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge(t *testing.T) {
+	f := dsmFixture(t, dsmBaseRules)
+	f.commit(DefaultRulesFile, dsmBaseRules+dsmDaemon)
+	dsmWrite(t, f.path, DefaultRulesFile, dsmBaseRules+"a real edit not yet committed\n")
+	var alerts []string
+	f.m.SetAlertSink(func(level, title, body string) string {
+		alerts = append(alerts, title)
+		return ""
+	})
+	ctx := context.Background()
+
+	f.m.foldFinishedTask(ctx, f.prd, f.task)
+	f.m.foldFinishedTask(ctx, f.prd, f.task)
+	if _, err := f.m.MergeTaskBranch(ctx, f.prd, f.task); err == nil {
+		t.Fatal("the retry merged a branch that still has an uncommitted rules-file edit")
+	}
+	blk := f.task.MergeBlock
+	if blk == nil || blk.Kind != MergeBlockKindMergeFailed || blk.Attempts != 2 {
+		t.Fatalf("the failing retry did not keep the block: %+v", blk)
+	}
+	if len(alerts) != 1 || alerts[0] != "Automaton merge blocked" {
+		t.Fatalf("alerts after the same failure twice = %v, want one", alerts)
+	}
+
+	gitRun(t, f.path, "add", DefaultRulesFile)
+	gitRun(t, f.path, "commit", "-q", "-m", "work: the edit")
+	out, err := f.m.MergeTaskBranch(ctx, f.prd, f.task)
+	if err != nil || out != MergeOutcomeMerged || f.task.MergeBlock != nil {
+		t.Fatalf("after the edit was committed: %s %v block %+v", out, err, f.task.MergeBlock)
+	}
+}

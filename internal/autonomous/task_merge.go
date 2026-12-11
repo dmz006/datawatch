@@ -136,8 +136,10 @@ func mergeBlocker(prd *PRD, t *Task) string {
 // the operator has paused the project; the merge hold pass and the timed retry
 // take those tasks after the resume.
 func (m *Manager) foldFinishedTask(ctx context.Context, prd *PRD, t *Task) {
+	started := time.Now()
 	if _, merr := m.MergeTaskBranch(ctx, prd, t); merr != nil {
 		log.Printf("[autonomous] %s/%s task merge: %v", prd.ID, t.ID, merr)
+		m.recordMergeFailure(t, merr, started)
 		// Leave the task visibly waiting, not without a merge state.
 		if t.WorktreeBranch != "" && t.MergeState == "" {
 			m.setMergeState(t, MergeStatePending, "")
@@ -249,7 +251,9 @@ func (m *Manager) MergeTaskBranch(ctx context.Context, prd *PRD, t *Task) (Merge
 		}
 		return MergeOutcomeDeferred, nil
 	}
-	if err := m.clearMergeBlock(t); err != nil {
+	// The dirty check passed, so only its own block is stale; a merge-failed
+	// block stays until a merge lands, so a failing retry cannot erase it.
+	if err := m.clearMergeBlockOfKind(t, MergeBlockKindDirtyWorktree); err != nil {
 		return MergeOutcomeDeferred, err
 	}
 
@@ -534,6 +538,9 @@ func (m *Manager) setMergeState(t *Task, state, commit string) {
 		}
 	})
 	_ = m.store.SaveTask(t)
+	if state == MergeStateMerged {
+		_ = m.clearMergeBlock(t)
+	}
 }
 
 // mergeFailure is the structured reason a merge conflict leaves on a task.
