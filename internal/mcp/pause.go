@@ -35,37 +35,6 @@ func (s *Server) handlePauseStatus(_ context.Context, req mcpsdk.CallToolRequest
 	return textOK(string(out)), nil
 }
 
-func (s *Server) toolPauseSet() mcpsdk.Tool {
-	return mcpsdk.NewTool("pause_set",
-		mcpsdk.WithDescription("Pause new work (operator action). Scope global pauses everything; scope project pauses one project (a registered project name or a directory). Running tasks finish; nothing new is admitted or restarted until the operator resumes. A reason is required. Needs the pause:write capability, which is not in a session's default grant."),
-		mcpsdk.WithString("scope", mcpsdk.Required(), mcpsdk.Description("global or project")),
-		mcpsdk.WithString("reason", mcpsdk.Required(), mcpsdk.Description("Why work is paused (recorded in the audit log)")),
-		mcpsdk.WithString("project", mcpsdk.Description("Project name or directory (required for scope project)")),
-		mcpsdk.WithBoolean("all_peers", mcpsdk.Description("Also send the pause to every federation peer")),
-		mcpsdk.WithArray("peers", mcpsdk.WithStringItems(), mcpsdk.Description("Also send the pause to these federation peers")),
-	)
-}
-func (s *Server) handlePauseSet(_ context.Context, req mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
-	scope := strings.TrimSpace(req.GetString("scope", ""))
-	if scope == "" {
-		return toolErrorf("pause_set", "scope is required (global or project)"), nil
-	}
-	reason := strings.TrimSpace(req.GetString("reason", ""))
-	if reason == "" {
-		return toolErrorf("pause_set", "reason is required; say why work is being paused"), nil
-	}
-	body := map[string]any{"scope": scope, "reason": reason}
-	if p := strings.TrimSpace(req.GetString("project", "")); p != "" {
-		body["project"] = p
-	}
-	pausePeersArgs(req, body)
-	out, err := s.proxyJSON(http.MethodPost, "/api/pause", body)
-	if err != nil {
-		return toolError("pause_set", err), nil
-	}
-	return textOK(string(out)), nil
-}
-
 func (s *Server) toolPauseResume() mcpsdk.Tool {
 	return mcpsdk.NewTool("pause_resume",
 		mcpsdk.WithDescription("Resume paused work (operator action). Give scope (and project for a project pause), or all=true to clear the global pause and every project pause in one action. The daemon refuses this from a session-scoped credential or any actor that names a worker, watcher, supervisor or model: only the operator can resume."),

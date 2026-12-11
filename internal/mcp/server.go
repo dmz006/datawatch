@@ -58,7 +58,7 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/federation"
-	"github.com/dmz006/datawatch/internal/ops"
+	"github.com/dmz006/datawatch/internal/pause"
 	dwserver "github.com/dmz006/datawatch/internal/server"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/shutdowncause"
@@ -66,8 +66,8 @@ import (
 	"github.com/dmz006/datawatch/internal/tlsutil"
 )
 
-// producedOperations is empty until the first action moves off its hand-written tool.
-var producedOperations []ops.Definition
+// producedOperations are the tools built from a definition instead of a hand-written AddTool line.
+var producedOperations = pause.Operations()
 
 // Server wraps the MCP server with session manager access.
 type Server struct {
@@ -644,7 +644,6 @@ func New(hostname string, manager *session.Manager, cfg *config.MCPConfig, dataD
 	mcpSrv.AddTool(s.toolCooldownSet(), tracked(s.handleCooldownSet))                       // BL30
 	mcpSrv.AddTool(s.toolCooldownClear(), tracked(s.handleCooldownClear))                   // BL30
 	mcpSrv.AddTool(s.toolPauseStatus(), tracked(s.handlePauseStatus))                       // operator pause
-	mcpSrv.AddTool(s.toolPauseSet(), tracked(s.handlePauseSet))                             // operator pause
 	mcpSrv.AddTool(s.toolPauseResume(), tracked(s.handlePauseResume))                       // operator pause
 	mcpSrv.AddTool(s.toolDeliveryStatus(), tracked(s.handleDeliveryStatus))                 // delivery check
 	mcpSrv.AddTool(s.toolDeliveryCheck(), tracked(s.handleDeliveryCheck))                   // delivery check

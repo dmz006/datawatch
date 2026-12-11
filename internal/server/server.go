@@ -67,6 +67,8 @@ type HTTPServer struct {
 	srv     *http.Server
 	manager *session.Manager
 	api     *Server
+	// operations holds the operation definitions the daemon serves once it has what their handlers need.
+	operations *ops.Registry
 	// webSub (BL394 §6 iframe-embed follow-up) is the embedded PWA
 	// filesystem, kept here so the proxy sandbox mux can serve /locales/
 	// statically -- translations aren't peer-specific, so there's no
@@ -1004,6 +1006,8 @@ func New(cfg *config.ServerConfig, fullCfg *config.Config, cfgPath string, dataD
 		api:     api,
 		webSub:  webSub,
 		readyCh: make(chan struct{}),
+
+		operations: operations,
 	}
 }
 

@@ -98,7 +98,8 @@ followed by a model; the daemon enforces it.
 Reading the state needs `pause:read` (in a session's default grant). Setting
 or clearing needs `pause:write`, which is not in a session's default grant.
 A federation peer needs `pause:write` through a capability group before it
-can send a pause to this daemon.
+can send a pause to this daemon, by `POST /api/pause` or by the `pause_set`
+tool; the tool answers `lacks capability: pause:write` to a peer without it.
 
 ## An alert when a script resumes
 

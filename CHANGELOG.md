@@ -8,6 +8,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - `datawatch automation` commands send the API token, so they work against a daemon that has one; before, they were refused with HTTP 401. `datawatch automation activate` still sends no token.
 
+### Changed
+- **The `pause_set` tool now refuses a federation peer that lacks `pause:write`.** Before, the tool went through whatever the peer held; the web API route already refused it. A pause sent with a missing scope or reason is still refused with 400, now naming the missing field.
+
 ## v9.188.15 — session state refusal, merge blocks, doer notes, release plans and the unlinked Automaton warning
 
 

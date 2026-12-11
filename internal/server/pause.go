@@ -47,6 +47,9 @@ func (s *HTTPServer) SetPause(p *pause.Store) {
 	if s.api != nil {
 		s.api.SetPause(p)
 	}
+	if p != nil && s.operations != nil {
+		s.bindPauseOperations()
+	}
 }
 
 // auditPauseEvent writes one pause, resume or refused resume to the audit log.
@@ -147,14 +150,7 @@ func (s *Server) resolvePauseProject(p string) string {
 }
 
 func pauseWriteErr(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, pause.ErrNotOperator):
-		http.Error(w, err.Error(), http.StatusForbidden)
-	case errors.Is(err, pause.ErrReasonRequired), errors.Is(err, pause.ErrProjectRequired), errors.Is(err, pause.ErrBadScope):
-		http.Error(w, err.Error(), http.StatusBadRequest)
-	default:
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	http.Error(w, err.Error(), pauseOpStatus(err))
 }
 
 // handlePause serves GET and POST /api/pause.
@@ -186,15 +182,11 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-		actor := s.pauseActor(r.Context(), req.Actor)
-		if _, err := s.pauseStore.Pause(pause.Scope(req.Scope), s.resolvePauseProject(req.Project), req.Reason, actor); err != nil {
+		out, err := s.pauseSet(r.Context(), req)
+		if err != nil {
 			pauseWriteErr(w, err)
 			return
 		}
-		out := s.pauseState()
-		out.Peers = s.pauseSendToPeers(r.Context(), req, "/api/pause", pauseRequest{
-			Scope: req.Scope, Project: s.resolvePauseProject(req.Project), Reason: req.Reason,
-		})
 		writeJSONOK(w, out)
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
