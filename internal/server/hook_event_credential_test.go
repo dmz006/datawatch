@@ -142,6 +142,26 @@ func TestHookCredentialIsRefusedEverywhereElse(t *testing.T) {
 	}
 }
 
+// Source: B3-72 review (RV-B3-72): hook reports stay out of the session's trace.
+func TestHookReportsStayOutOfTheSessionTrace(t *testing.T) {
+	s, st := hookTestServer(t, "hka4", "hkb4")
+	rec := &fakeTraceRecorder{}
+	s.SetTraceRecorder(rec)
+	tok := hookTestMint(t, st, "hook:testhost-hka4", "sessions:hook_event")
+	if code := postResult(t, s, "/api/sessions/testhost-hka4/hook-event", tok, hookTestStop); code != http.StatusOK {
+		t.Fatalf("code %d, want 200", code)
+	}
+	writer := hookTestMint(t, st, "testhost-hkb4", "config:write")
+	if code := postResult(t, s, "/api/sessions/testhost-hkb4/hook-event", writer, hookTestStop); code != http.StatusOK {
+		t.Fatalf("code %d, want 200", code)
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if _, traced := rec.got["hook:testhost-hka4"]; traced || len(rec.got) != 1 {
+		t.Errorf("traced sessions: %v, want only the one that used its own credential", rec.got)
+	}
+}
+
 func TestHookEventKeepsTodaysCallers(t *testing.T) {
 	s, st := hookTestServer(t, "hka3", "hkb3")
 	const path = "/api/sessions/testhost-hka3/hook-event"

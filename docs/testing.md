@@ -2920,3 +2920,15 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | The session ends as `complete` and `end_note` names the setting. |
 | **Actual** | Fixed: pass. Without the `defer m.markEnding(fullID)()` line in `end_reason.go`, `TestFinishedIdleCloseKeepsItsEndWhenACheckRunsMidClose` FAILs (`running` during the close). |
 | **Result** | PASS |
+
+## A daemon with an API token accepts its own session's hook reports (2026-12-11)
+
+### BUG: a daemon with an API token answered 401 to every Claude hook report
+
+| Field | Details |
+|-------|---------|
+| **Description** | A daemon with its API token on answered `401` to every hook report Claude Code posted, although finish detection depends on those events. Each claude-code session now carries a credential of its own (owner `hook:<session id>`, capability only `sessions:hook_event`), minted at start and restart, and the hook script sends it after the `.dw-env` file is read; the hook-event route accepts it for the session's own reports only and refuses it everywhere else with `403`. A session started before the update holds no credential until it is restarted. The credential is kept in the existing store and the session's environment, never written into the project folder. |
+| **Steps** | Token-on test server: `go test ./internal/server -run '^(TestStopEventAcceptedWithTheSessionsOwnCredential\|TestHookCredentialIsRefusedEverywhereElse\|TestHookEventKeepsTodaysCallers\|TestHookReportsStayOutOfTheSessionTrace)$' -count=1 -timeout 30m` and `go test ./internal/session -run '^TestClaudeSessionGetsAHookCredentialBesideItsChannelOne$' -count=1 -timeout 30m`, each with `TMUX` and `TMUX_TMPDIR` removed and its own scratch `HOME`. A no-credential session reports nothing; a report carrying another session's credential is refused with `403`. |
+| **Expected** | A report for its own session is accepted with the session's credential (full or short id) and refused with another session's; today's callers — the admin token and a token-off daemon — behave as before; accepted reports stay out of the session trace; the rest of the profile environment is kept and the profile is not edited in place. |
+| **Actual** | All four server tests and the session test pass (`ok github.com/dmz006/datawatch/internal/server`, `ok github.com/dmz006/datawatch/internal/session`). No real Claude Code session was run: the installed script was executed by real `bash` and `curl` against the test server inside one test; that the pane shell exports the credential to a live Claude Code session is still owed. |
+| **Result** | PASS |

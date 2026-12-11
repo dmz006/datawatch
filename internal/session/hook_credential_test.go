@@ -5,6 +5,7 @@ package session
 import (
 	"context"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/auth"
@@ -89,5 +90,19 @@ func TestClaudeSessionGetsAHookCredentialBesideItsChannelOne(t *testing.T) {
 	}
 	if check("restart") == first {
 		t.Error("a restart typed the old credential into the new pane")
+	}
+
+	// A subprocess has no pane, so its profile environment takes another road.
+	profile := map[string]string{name: "from-the-profile", "KEPT": "yes"}
+	sub := &Session{FullID: "host-sub1"}
+	mgr.prepareSubprocessEnv(sub, profile)
+	got := strings.Join(mgr.takeSubprocessEnv(sub.FullID), "\n")
+	if !strings.Contains(got, "KEPT=yes") || strings.Contains(got, name+"=") {
+		t.Error("a subprocess got the hook credential name from its profile, or lost the rest")
+	}
+	// The map handed in can be the configured profile's own.
+	mgr.setProfileEnv(sess, profile)
+	if profile[name] != "from-the-profile" {
+		t.Error("the configured profile was edited in place")
 	}
 }
