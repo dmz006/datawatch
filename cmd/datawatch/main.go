@@ -904,6 +904,12 @@ func runWorkerBootstrapTask(mgr *session.Manager, env agentspkg.BootstrapEnv, bo
 	}
 }
 
+// A facts error reads as not signalled, as an unknown session does.
+func workerSignalledFinish(ctx context.Context, sessions sessionfacts.Sessions, sessionID string) bool {
+	f, err := sessions.Facts(ctx, sessionfacts.Handle{ID: sessionID})
+	return err == nil && f.State.FinishSignalled.Set
+}
+
 func runStart(cmd *cobra.Command, _ []string) error {
 	// fedPeerRegistry and fedPeerGroups back the lifecycle peer forwarder's
 	// lookup (lifecycleLookupPeer). Each stays nil when its store fails to open.
@@ -5749,8 +5755,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 						// manager ends it within its grace and the checks then judge
 						// the work. Until then it is not stuck, so no detector and no
 						// attempt limit below may end it.
-						// A facts error reads as not signalled, as an unknown session does.
-						if finishFacts, ferr := engineSessions.Facts(ctx, sessionfacts.Handle{ID: task.SessionID}); ferr == nil && finishFacts.State.FinishSignalled.Set {
+						if workerSignalledFinish(ctx, engineSessions, task.SessionID) {
 							continue
 						}
 						// Design §6.ii — await-external: the worker emitted a

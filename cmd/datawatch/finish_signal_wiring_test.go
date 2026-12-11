@@ -20,7 +20,7 @@ func TestWaitLoopLeavesASignalledWorkerAlone(t *testing.T) {
 		t.Fatal("the worker wait loop was not found")
 	}
 	body := s[loop:]
-	guard := strings.Index(body, "if finishFacts, ferr := engineSessions.Facts(ctx, sessionfacts.Handle{ID: task.SessionID}); ferr == nil && finishFacts.State.FinishSignalled.Set {")
+	guard := strings.Index(body, "if workerSignalledFinish(ctx, engineSessions, task.SessionID) {\n\t\t\t\t\t\t\tcontinue")
 	if guard < 0 {
 		t.Fatal("the wait loop does not check for a finish signal")
 	}

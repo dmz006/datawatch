@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/session"
@@ -54,16 +53,28 @@ func TestFinishSignalReachesTheStateFact(t *testing.T) {
 	}
 }
 
-// The task wait reads the finish signal from the state fact, not from the session manager.
+// Design piece 66: the task wait reads the finish signal from the state fact, and only the written signal file marks a worker finished.
 func TestTaskWaitAsksTheFactForTheFinishSignal(t *testing.T) {
-	src, err := os.ReadFile("main.go")
-	if err != nil {
+	mgr, _ := adapterManager(t)
+	a := &daemonSessions{mgr: mgr}
+	ctx := context.Background()
+
+	rec := adapterRecord(t, mgr, "fs03", "working\n", session.Session{
+		State: session.StateWaitingInput, BackendFamily: "claude-code", TmuxSession: "cs-fs03", OneShot: true})
+	if workerSignalledFinish(ctx, a, rec.FullID) {
+		t.Error("a session without the signal file reads as signalled")
+	}
+	path := mgr.FinishSignalPath(rec)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(src), "mgr.FinishSignalled(") {
-		t.Error("main.go still calls FinishSignalled on the session manager")
+	if err := os.WriteFile(path, []byte("done"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(string(src), "engineSessions.Facts(") {
-		t.Error("main.go does not ask the state fact for the finish signal")
+	if !workerSignalledFinish(ctx, a, rec.FullID) {
+		t.Error("a session with the signal file does not read as signalled")
+	}
+	if workerSignalledFinish(ctx, a, "unknown-fs98") {
+		t.Error("an unknown session reads as signalled")
 	}
 }
