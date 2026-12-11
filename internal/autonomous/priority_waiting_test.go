@@ -23,7 +23,7 @@ func heldSlot(t *testing.T) (*Manager, *capacity.Ledger) {
 func pinnedPRD(t *testing.T, m *Manager, priority int) (*PRD, *Task) {
 	t.Helper()
 	prd := newPRDWithTasks(t, m, 1)
-	if err := m.SetPRDPriority(prd.ID, priority); err != nil {
+	if err := m.SetPRDPriority(prd.ID, priority, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	return prd, &prd.Story[0].Tasks[0]
@@ -89,7 +89,7 @@ func TestPriorityChangeMovesWaitingWork(t *testing.T) {
 			if tc.changeB {
 				id = b.ID
 			}
-			if err := m.SetPRDPriority(id, tc.newValue); err != nil {
+			if err := m.SetPRDPriority(id, tc.newValue, "operator"); err != nil {
 				t.Fatal(err)
 			}
 			wantGrantedFirst(t, led, bt, at)
@@ -124,7 +124,7 @@ func TestPriorityChangeBeforeQueueingWorker(t *testing.T) {
 	var once sync.Once
 	m.attemptClock = func() time.Time {
 		once.Do(func() {
-			if err := m.SetPRDPriority(prd.ID, 99); err != nil {
+			if err := m.SetPRDPriority(prd.ID, 99, "operator"); err != nil {
 				t.Error(err)
 			}
 		})
@@ -147,7 +147,7 @@ func TestPriorityChangeBeforeQueueingPlanner(t *testing.T) {
 	var once sync.Once
 	m.SetCapacityAlternates(func(string, string) []CapacityAlternate {
 		once.Do(func() {
-			if err := m.SetPRDPriority(prd.ID, 99); err != nil {
+			if err := m.SetPRDPriority(prd.ID, 99, "operator"); err != nil {
 				t.Error(err)
 			}
 		})
@@ -182,7 +182,7 @@ func TestPriorityChangeBeforeQueueingResume(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("resumeRequest: ok=%v err=%v", ok, err)
 	}
-	if err := m.SetPRDPriority(prd.ID, 99); err != nil {
+	if err := m.SetPRDPriority(prd.ID, 99, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -211,7 +211,7 @@ func TestPriorityChangeKeepsVerifierOwnPriority(t *testing.T) {
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	queuedPriority(t, led, holder)
-	if err := m.SetPRDPriority(prd.ID, 99); err != nil {
+	if err := m.SetPRDPriority(prd.ID, 99, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	if got := queuedPriority(t, led, holder); got != 3 {

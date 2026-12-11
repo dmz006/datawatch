@@ -137,7 +137,7 @@ func TestPlannerWaitReadsRecordUnderLock(t *testing.T) {
 	t.Run("priority", func(t *testing.T) {
 		m, prd := raceFixture(t, PRDPlanning)
 		raceAgainst(200, func(i int) {
-			if err := m.SetPRDPriority(prd.ID, 1+i%2); err != nil {
+			if err := m.SetPRDPriority(prd.ID, 1+i%2, "operator"); err != nil {
 				t.Errorf("SetPRDPriority: %v", err)
 			}
 		}, func(int) { m.capacityPriorityOf(prd) })

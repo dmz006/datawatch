@@ -1115,7 +1115,7 @@ type AutonomousAPI interface {
 	// BL370 — per-PRD max_concurrent_tasks override.
 	SetPRDConcurrency(prdID string, n int) (any, error)
 	SetPRDDirs(prdID string, readDirs, writeDirs []string) (any, error)
-	SetPRDPriority(prdID string, n int) (any, error)
+	SetPRDPriority(prdID string, n int, actor string) (any, error)
 	SetPRDKind(prdID, kind string) (any, error)
 	SetPRDReleaseSize(prdID, size string) (any, error)
 	SetPRDBreakingChange(prdID string, breaking bool) (any, error)

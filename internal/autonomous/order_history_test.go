@@ -18,11 +18,30 @@ func TestPriorityNeverPutsWorkAheadOfItsDependency(t *testing.T) {
 	if err := h.m.store.SavePRD(next); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.m.SetPRDPriority(next.ID, 99); err != nil {
+	lg, err := statuslog.Open(filepath.Join(t.TempDir(), "status-history.log"), nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.m.SetPRDPriority(base.ID, 0); err != nil {
+	t.Cleanup(func() { _ = lg.Close() })
+	h.m.Store().SetStatusLog(lg)
+	if err := h.m.SetPRDPriority(next.ID, 99, "session:dep-test"); err != nil {
 		t.Fatal(err)
+	}
+	if err := h.m.SetPRDPriority(base.ID, 0, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	es, err := lg.History(statuslog.LevelAutomaton, next.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var orders []statuslog.Entry
+	for _, e := range es {
+		if e.Type == statuslog.TypeOrder {
+			orders = append(orders, e)
+		}
+	}
+	if len(orders) != 1 || orders[0].Actor != "session:dep-test" {
+		t.Fatalf("order entries of the later work = %+v, want one by session:dep-test", orders)
 	}
 
 	in, _ := h.c.laneFillSnapshot(context.Background(), h.m.Config().LaneFill, h.now)
@@ -91,7 +110,7 @@ func TestPriorityChangeLogged(t *testing.T) {
 	}
 
 	for _, n := range []int{50, 0} {
-		if err := m.SetPRDPriority(p.ID, n); err != nil {
+		if err := m.SetPRDPriority(p.ID, n, "session:log-test"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -104,18 +123,18 @@ func TestPriorityChangeLogged(t *testing.T) {
 		if old != want[0] || now != want[1] || list != "priority" {
 			t.Errorf("entry %d: list %q old %d new %d, want priority %d -> %d", i, list, old, now, want[0], want[1])
 		}
-		if got[i].Actor != "operator" || got[i].ObjectID != p.ID {
-			t.Errorf("entry %d: actor %q object %q, want operator and %s", i, got[i].Actor, got[i].ObjectID, p.ID)
+		if got[i].Actor != "session:log-test" || got[i].ObjectID != p.ID {
+			t.Errorf("entry %d: actor %q object %q, want session:log-test and %s", i, got[i].Actor, got[i].ObjectID, p.ID)
 		}
 	}
 
-	if err := m.SetPRDPriority(p.ID, 0); err != nil {
+	if err := m.SetPRDPriority(p.ID, 0, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(orders()); n != 2 {
 		t.Errorf("setting the same number again made %d entries, want still 2", n)
 	}
-	if err := m.SetPRDPriority("no-such-automaton", 5); err == nil {
+	if err := m.SetPRDPriority("no-such-automaton", 5, "operator"); err == nil {
 		t.Error("unknown Automaton accepted")
 	}
 	if n := len(orders()); n != 2 {

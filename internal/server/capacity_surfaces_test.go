@@ -19,7 +19,7 @@ type prioritySpy struct {
 	got int
 }
 
-func (p *prioritySpy) SetPRDPriority(id string, n int) (any, error) {
+func (p *prioritySpy) SetPRDPriority(id string, n int, actor string) (any, error) {
 	p.id, p.got = id, n
 	return map[string]any{"id": id, "priority": n}, nil
 }

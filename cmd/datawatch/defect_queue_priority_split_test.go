@@ -70,7 +70,7 @@ func (q *kindQueue) split(id string) string {
 
 func (q *kindQueue) pin(n int) {
 	q.t.Helper()
-	if err := q.amgr.SetPRDPriority(q.batch, n); err != nil {
+	if err := q.amgr.SetPRDPriority(q.batch, n, "operator"); err != nil {
 		q.t.Fatal(err)
 	}
 }

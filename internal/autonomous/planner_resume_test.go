@@ -44,7 +44,7 @@ func newPlannerRestartRig(t *testing.T, sessionAlive bool) *plannerRestartRig {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m1.SetPRDPriority(prd.ID, prio); err != nil {
+		if err := m1.SetPRDPriority(prd.ID, prio, "operator"); err != nil {
 			t.Fatal(err)
 		}
 		p, _ := m1.Store().GetPRD(prd.ID)

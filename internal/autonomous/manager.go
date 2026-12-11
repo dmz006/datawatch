@@ -8798,7 +8798,7 @@ func (m *Manager) SetPRDGitPush(prdID, policy string) (*PRD, error) {
 // recorded as explicitly set (PrioritySource "explicit"), so it outranks
 // the priority_by_kind table even when n is 0. The Automaton's requests
 // already waiting for a slot move to it.
-func (m *Manager) SetPRDPriority(prdID string, n int) error {
+func (m *Manager) SetPRDPriority(prdID string, n int, actor string) error {
 	prd, ok := m.store.GetPRD(prdID)
 	if !ok {
 		return fmt.Errorf("prd %q not found", prdID)
@@ -8815,7 +8815,7 @@ func (m *Manager) SetPRDPriority(prdID string, n int) error {
 	if err := m.store.SavePRD(prd); err != nil {
 		return err
 	}
-	m.store.recordPriorityChange(prdID, title, "operator", was, n)
+	m.store.recordPriorityChange(prdID, title, actor, was, n)
 	m.setWaitingPriority(prdID, n)
 	return nil
 }
