@@ -29,6 +29,17 @@ func rollupRig(t *testing.T) (*planRecordsRig, *http.ServeMux, map[string]string
 	return r, mux, ids
 }
 
+// holdRolledUpPlan adds a plan on hold whose linked work is finished: the roll-up reports it and writes nothing.
+func holdRolledUpPlan(t *testing.T, r *planRecordsRig, ids map[string]string) {
+	t.Helper()
+	p := mustPlan(t, r.store, "Plan held", 4, "")
+	ids["held"] = p.ID
+	attach(t, r.store, p.ID, "a-held", planrecords.LinkInfo{Title: "Item held", State: "completed"})
+	if _, err := r.store.HoldPlan(p.ID, "wait for the review", "tester"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func planStateOf(t *testing.T, r *planRecordsRig, id string) string {
 	t.Helper()
 	rec, err := r.store.Get(id)
@@ -52,6 +63,7 @@ func changeFor(t *testing.T, out map[string]any, plan string) map[string]any {
 
 func TestPlansRollupGetPreviewsAndWritesNothing(t *testing.T) {
 	r, mux, ids := rollupRig(t)
+	holdRolledUpPlan(t, r, ids)
 	before := map[string]string{}
 	for k, id := range ids {
 		before[k] = planStateOf(t, r, id)
@@ -63,8 +75,8 @@ func TestPlansRollupGetPreviewsAndWritesNothing(t *testing.T) {
 	if out["dry_run"] != true || out["applied"] != false || out["project"] != "datawatch" {
 		t.Fatalf("preview flags = %v", out)
 	}
-	if out["changed"].(float64) != 2 || out["kept"].(float64) != 1 {
-		t.Fatalf("counts = changed %v kept %v, want 2 and 1", out["changed"], out["kept"])
+	if out["changed"].(float64) != 3 || out["kept"].(float64) != 1 {
+		t.Fatalf("counts = changed %v kept %v, want 3 and 1", out["changed"], out["kept"])
 	}
 	done := changeFor(t, out, ids["done"])
 	if done["to"] != "done" || done["title"] != "Plan done" || done["reason"] == "" {
@@ -74,8 +86,12 @@ func TestPlansRollupGetPreviewsAndWritesNothing(t *testing.T) {
 		t.Fatalf("blocked change = %v", got)
 	}
 	hand := changeFor(t, out, ids["hand"])
-	if hand["set_by_hand_kept"] != true || hand["to"] != "done" || hand["from"] != "cancelled" {
+	if hand["set_by_hand_kept"] == true || hand["to"] != "done" || hand["from"] != "cancelled" || hand["hand_state"] != "cancelled" {
 		t.Fatalf("hand change = %v", hand)
+	}
+	held := changeFor(t, out, ids["held"])
+	if held["set_by_hand_kept"] != true || held["to"] != "done" || held["from"] != "deferred" {
+		t.Fatalf("held change = %v", held)
 	}
 	for k, id := range ids {
 		if got := planStateOf(t, r, id); got != before[k] {
@@ -106,11 +122,12 @@ func TestPlansRollupGetRefusesToApply(t *testing.T) {
 
 func TestPlansRollupPostAppliesAndKeepsHandSetStatus(t *testing.T) {
 	r, mux, ids := rollupRig(t)
+	holdRolledUpPlan(t, r, ids)
 	code, out := plansSend(t, mux, http.MethodPost, "/api/plans/rollup", map[string]any{"project": "datawatch"})
 	if code != 200 {
 		t.Fatalf("rollup apply: %d %v", code, out)
 	}
-	if out["applied"] != true || out["dry_run"] != false || out["changed"].(float64) != 2 || out["kept"].(float64) != 1 {
+	if out["applied"] != true || out["dry_run"] != false || out["changed"].(float64) != 3 || out["kept"].(float64) != 1 {
 		t.Fatalf("apply answer = %v", out)
 	}
 	if got := planStateOf(t, r, ids["done"]); got != "done" {
@@ -119,10 +136,16 @@ func TestPlansRollupPostAppliesAndKeepsHandSetStatus(t *testing.T) {
 	if got := planStateOf(t, r, ids["blocked"]); got != "blocked" {
 		t.Errorf("blocked plan = %s", got)
 	}
-	if got := planStateOf(t, r, ids["hand"]); got != "cancelled" {
-		t.Errorf("hand-set plan changed to %s", got)
+	if got := planStateOf(t, r, ids["hand"]); got != "done" {
+		t.Errorf("hand-set plan with linked work = %s, want done", got)
 	}
-	// A second run finds only the hand-set plan.
+	if rec, _ := r.store.Get(ids["hand"]); rec.SetByHand || rec.HandState != planrecords.StateCancelled {
+		t.Errorf("hand-set plan: set_by_hand %v note %q, want false and cancelled", rec.SetByHand, rec.HandState)
+	}
+	if got := planStateOf(t, r, ids["held"]); got != "deferred" {
+		t.Errorf("held plan changed to %s", got)
+	}
+	// A second run finds only the held plan.
 	_, out = plansSend(t, mux, http.MethodPost, "/api/plans/rollup", nil)
 	if out["changed"].(float64) != 0 || out["kept"].(float64) != 1 {
 		t.Fatalf("second apply = %v", out)
