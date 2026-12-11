@@ -108,14 +108,12 @@ func autonomousTaskSessionName(title string) string {
 	return autonomousTaskSessionPrefix + title
 }
 
-// buildAutonomousSessionBody builds the /api/sessions/start request body
-// for autonomousSpawn's local-session path, as the session adapter posts it.
+// Kept so that its tests check the body Start posts.
 func buildAutonomousSessionBody(req autonomouspkg.SpawnRequest, spec, defaultBackend string) map[string]any {
 	return startBody(startRequestFor(req, spec, defaultBackend), defaultBackend)
 }
 
-// startRequestFor turns an engine request into a start request. spec is the
-// fully decorated task text; defaultBackend is cfg.Session.LLMBackend.
+// spec is the fully decorated task text; defaultBackend is cfg.Session.LLMBackend.
 func startRequestFor(req autonomouspkg.SpawnRequest, spec, defaultBackend string) sessionfacts.StartRequest {
 	attr := workerAttr(req)
 	start := sessionfacts.StartRequest{
@@ -161,15 +159,17 @@ func startRequestFor(req autonomouspkg.SpawnRequest, spec, defaultBackend string
 	return start
 }
 
-// startLocalWorker starts a task's worker on this machine. The caller adds its
-// snapshot of the work folder to the result.
-func startLocalWorker(ctx context.Context, sessions sessionfacts.Sessions, req autonomouspkg.SpawnRequest, spec, defaultBackend string) (autonomouspkg.SpawnResult, error) {
+// The caller took the work-folder snapshot before the start, so it passes it in to carry on the result.
+func startLocalWorker(ctx context.Context, sessions sessionfacts.Sessions, req autonomouspkg.SpawnRequest, spec, defaultBackend string, snapshot autonomouspkg.SpawnResult) (autonomouspkg.SpawnResult, error) {
 	h, err := sessions.Start(ctx, startRequestFor(req, spec, defaultBackend))
 	if err != nil {
 		return autonomouspkg.SpawnResult{}, err
 	}
 	// A task records its worker by the short id.
-	return autonomouspkg.SpawnResult{SessionID: h.ShortID, ComputeNode: h.Node, ProfileFallbackReason: h.ProfileFallbackReason}, nil
+	snapshot.SessionID = h.ShortID
+	snapshot.ComputeNode = h.Node
+	snapshot.ProfileFallbackReason = h.ProfileFallbackReason
+	return snapshot, nil
 }
 
 // isLightweightHarnessKind (2026-10-15, live-validated) reports whether a

@@ -5512,11 +5512,12 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				}
 				return autonomouspkg.SpawnResult{SessionID: "agent:" + out.ID}, nil
 			}
-			res, err := startLocalWorker(ctx, engineSessions, req, spec, cfg.Session.LLMBackend)
+			res, err := startLocalWorker(ctx, engineSessions, req, spec, cfg.Session.LLMBackend, autonomouspkg.SpawnResult{
+				PreTaskSHA: preTaskSHA, PreTaskUntrackedFiles: preTaskUntrackedFiles, PreTaskDirtyFiles: preTaskDirtyFiles,
+			})
 			if err != nil {
 				return autonomouspkg.SpawnResult{}, err
 			}
-			res.PreTaskSHA, res.PreTaskUntrackedFiles, res.PreTaskDirtyFiles = preTaskSHA, preTaskUntrackedFiles, preTaskDirtyFiles
 			return res, nil
 		}
 		// v4.0.1 — VerifyFn: uses /api/ask to attest the task spec

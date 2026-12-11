@@ -82,7 +82,7 @@ func TestWorkerStartPostsTheSameBytes(t *testing.T) {
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			cfg.Session.LLMBackend = c.defaultBackend
-			if _, err := startLocalWorker(context.Background(), sessions, c.req, c.spec, c.defaultBackend); err != nil {
+			if _, err := startLocalWorker(context.Background(), sessions, c.req, c.spec, c.defaultBackend, autonomouspkg.SpawnResult{}); err != nil {
 				t.Fatal(err)
 			}
 			if sent := string((*got)[i].body); sent != golden[c.name] {
@@ -104,19 +104,26 @@ func TestWorkerStartKeepsWhatTheAnswerSays(t *testing.T) {
 	cfg, _ := startRoute(t, http.StatusOK, string(answer))
 	sessions := &daemonSessions{cfg: cfg}
 	req := autonomouspkg.SpawnRequest{TaskID: "t1"}
+	// The snapshot the caller took before the start must come back on the result.
+	snapshot := autonomouspkg.SpawnResult{
+		PreTaskSHA: "abc123", PreTaskUntrackedFiles: []string{"new.txt"}, PreTaskDirtyFiles: []string{"old.txt"},
+	}
 
-	res, err := startLocalWorker(context.Background(), sessions, req, "spec", "")
+	res, err := startLocalWorker(context.Background(), sessions, req, "spec", "", snapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A task records its worker by the short id.
-	want := autonomouspkg.SpawnResult{SessionID: "ab12", ComputeNode: "node2", ProfileFallbackReason: "no such profile"}
+	want := autonomouspkg.SpawnResult{
+		SessionID: "ab12", ComputeNode: "node2", ProfileFallbackReason: "no such profile",
+		PreTaskSHA: "abc123", PreTaskUntrackedFiles: []string{"new.txt"}, PreTaskDirtyFiles: []string{"old.txt"},
+	}
 	if !reflect.DeepEqual(res, want) {
 		t.Errorf("result = %+v, want %+v", res, want)
 	}
 
 	sessions.cfg, _ = startRoute(t, http.StatusTooManyRequests, "no free slot")
-	res, err = startLocalWorker(context.Background(), sessions, req, "spec", "")
+	res, err = startLocalWorker(context.Background(), sessions, req, "spec", "", snapshot)
 	if err == nil || err.Error() != "session start: 429 Too Many Requests — no free slot" {
 		t.Errorf("refused start: %v", err)
 	}
