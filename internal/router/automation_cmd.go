@@ -599,15 +599,16 @@ func (r *Router) automationControl(verb, id, op, did string, body map[string]any
 		return
 	}
 	var a struct {
-		ID      string `json:"id"`
-		Status  string `json:"status"`
-		Version int64  `json:"version"`
+		ID           string       `json:"id"`
+		Status       string       `json:"status"`
+		Version      int64        `json:"version"`
+		StatusDetail statusDetail `json:"status_detail"`
 	}
 	if json.Unmarshal([]byte(resp), &a) != nil || a.ID == "" {
 		r.send(resp)
 		return
 	}
-	line := fmt.Sprintf("automation %s: %s (status %s, version %d)", a.ID, did, a.Status, a.Version)
+	line := fmt.Sprintf("automation %s: %s (%s, version %d)", a.ID, did, a.StatusDetail.words(a.Status), a.Version)
 	if extra := planningRequeueReplyLine(resp); extra != "" {
 		line += "; " + extra
 	}
@@ -691,16 +692,30 @@ func (r *Router) automationShipped(args []string) {
 		return
 	}
 	var a struct {
-		ID          string `json:"id"`
-		Status      string `json:"status"`
-		Version     int64  `json:"version"`
-		MergeCommit string `json:"merge_commit"`
+		ID           string       `json:"id"`
+		Status       string       `json:"status"`
+		Version      int64        `json:"version"`
+		MergeCommit  string       `json:"merge_commit"`
+		StatusDetail statusDetail `json:"status_detail"`
 	}
 	if json.Unmarshal([]byte(resp), &a) != nil || a.ID == "" {
 		r.send(resp)
 		return
 	}
-	r.send(fmt.Sprintf("automation %s shipped record saved: merge_commit %s (status %s, version %d)", a.ID, a.MergeCommit, a.Status, a.Version))
+	r.send(fmt.Sprintf("automation %s shipped record saved: merge_commit %s (%s, version %d)", a.ID, a.MergeCommit, a.StatusDetail.words(a.Status), a.Version))
+}
+
+// statusDetail is the part of the status_detail block that chat prints.
+type statusDetail struct {
+	Text string `json:"text"`
+}
+
+// words is the block's text, or the old "status <word>" for a reply from an older computer that has no block.
+func (d statusDetail) words(status string) string {
+	if d.Text != "" {
+		return d.Text
+	}
+	return "status " + status
 }
 
 // automationBudgetReply is the part of an Automation REST record that the
@@ -711,7 +726,9 @@ type automationBudgetReply struct {
 	Status  string                  `json:"status"`
 	Version int64                   `json:"version"`
 	Members []automationReplyMember `json:"members"`
-	Budget  *autonomous.BudgetView  `json:"budget"`
+	// StatusDetail is the block that words the status the same on every surface.
+	StatusDetail statusDetail           `json:"status_detail"`
+	Budget       *autonomous.BudgetView `json:"budget"`
 	// MaxParallel is the Automation's limit on members running at once (0 or
 	// absent: none) and StageGate whether a member's stage holds it back.
 	MaxParallel int  `json:"max_parallel"`
@@ -784,7 +801,7 @@ func automationSummary(a automationBudgetReply) string {
 	if a.Name != "" {
 		fmt.Fprintf(&b, " (%s)", a.Name)
 	}
-	fmt.Fprintf(&b, ": status %s, version %d, %d members\n", a.Status, a.Version, len(a.Members))
+	fmt.Fprintf(&b, ": %s, version %d, %d members\n", a.StatusDetail.words(a.Status), a.Version, len(a.Members))
 	if line := automationRunShapeLine(a); line != "" {
 		b.WriteString(line + "\n")
 	}

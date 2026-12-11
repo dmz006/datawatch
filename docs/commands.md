@@ -767,10 +767,16 @@ automation set-budget <id> clear=true [member=<id>] [expected_version=<n>]
 ```
 automation set-budget ab12cd34 ceiling_type=dollar ceiling_value=40 window=week on_breach=pause
 ```
-→ `automation ab12cd34 (nightly build): status active, version 8, 3 members`
+→ `automation ab12cd34 (nightly build): Running, version 8, 3 members`
 followed by the budget block: scope, `spent: $0.00 of $40.00 ceiling (week window)`, the
 window, the reset time, `on breach: pauses and resumes by itself at the reset`, and one
 line per counted peer.
+
+The words after the name are the `status_detail` text of the reply ("Running",
+or "Paused: <reason>; way out: resume it"); a reply from an older computer has
+no block and the line says `status active` as before. The reply of an action
+such as `pause <id>` or `resume <id>` says the same words in its closing
+bracket, for example `(Running, version 9)`.
 
 `automation status <id>` prints the same budget block. A mistake in the
 arguments is answered with the usage line and nothing is sent to the daemon.
@@ -1598,7 +1604,7 @@ PRD lifecycle — full CRUD parity with the REST + MCP surfaces.
 
 | Subcommand | Description |
 |---|---|
-| `status` | One-shot status (running PRDs, child PRD count, max recursion depth, blocked PRDs, verdict counts). An Automaton whose completion review blocked it carries `rules_review_outcome`; `get <id>` (CLI `prd-get`) prints the same action line and finding bullets, and a parked Automaton accepts add-task and a re-run |
+| `status` | One-shot status (running PRDs, child PRD count, max recursion depth, blocked PRDs, verdict counts). An Automaton whose completion review blocked it carries `rules_review_outcome`; `get <id>` (CLI `prd-get`) prints the same action line and finding bullets, and `prd-get` prints a `status: <words>` line and `prd-list` one `<title> (<id>): <words>` line per row that carries the `status_detail` block, on standard error beside the unchanged JSON (a row without the block prints no line), and a parked Automaton accepts add-task and a re-run |
 | `config get/set` | Get / set autonomous engine config (max_recursion_depth, auto_approve_children, per_task_guardrails, per_story_guardrails) |
 | `learnings` | List engine learnings (BL202) |
 | `unlanded-work [--json]`, `unlanded-work keep <branch> [--note <text>]`, `unlanded-work archive-branch <branch>`, `unlanded-work delete-worktree <branch> --confirm` | List the archived Automaton branches whose commits are not on the default branch, each with a recommendation (landed, superseded or needs a decision), preceded by counts per landing state and age band and the oldest pending branch, and act on one: keep it, move it under the archive refs, or write a bundle backup and then delete its worktree and branch. Same as `GET /api/autonomous/unlanded-work` and the three `POST` actions; the list is also the `autonomous_unlanded_work` MCP tool (read-only) and the chat verb `autonomous unlanded-work [keep\|archive-branch\|delete-worktree <branch> [confirm]]`. See [howto/automaton-worktree-cleanup.md](howto/automaton-worktree-cleanup.md) |
