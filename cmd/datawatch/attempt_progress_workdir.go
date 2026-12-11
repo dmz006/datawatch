@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
@@ -11,6 +12,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/dmz006/datawatch/internal/runner"
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // decomposeOutputNamePrefix is the stem of the harness's scratch decompose
@@ -50,20 +54,23 @@ func isWorkDirScratchPath(relPath string) bool {
 	return false
 }
 
-// runGit runs a git subcommand with its binary path already resolved by the
-// caller (via exec.LookPath) and returns the combined stdout. stderr is
-// appended to the error so callers can classify it (e.g. "not a git
-// repository"). Never panics.
-func runGit(workDir, gitPath string, args ...string) (string, error) {
-	cmd := exec.Command(gitPath, args...) // #nosec G204 -- gitPath came from exec.LookPath; fixed subcommands
-	cmd.Dir = workDir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return "", &gitRunError{args: args, err: err, stderr: strings.TrimSpace(stderr.String())}
+// workRunner runs the git reads behind the work-changed fact; a test replaces
+// it to record the commands.
+var workRunner runner.Runner = runner.Local{}
+
+// runGit runs git in workDir through workRunner. stderr is kept apart and put
+// in the error, so isGitDirUnusable can read git's own words.
+func runGit(workDir string, args ...string) (string, error) {
+	res, err := workRunner.Run(context.Background(), runner.Command{
+		In:          workarea.Place{Machine: workarea.MachineLocal, Path: workDir},
+		Argv:        append([]string{"git"}, args...),
+		Kind:        runner.KindGit,
+		SplitStderr: true,
+	})
+	if err != nil {
+		return "", &gitRunError{args: args, err: err, stderr: strings.TrimSpace(res.Stderr)}
 	}
-	return stdout.String(), nil
+	return res.Output, nil
 }
 
 // gitRunError wraps a failed git invocation with the subcommand, the exit
@@ -174,11 +181,10 @@ func workDirFingerprint(workDir string) (fingerprint, head string) {
 	if workDir == "" {
 		return "", ""
 	}
-	gitPath, err := exec.LookPath("git")
-	if err != nil {
+	if _, err := exec.LookPath("git"); err != nil {
 		return walkFingerprint(workDir), ""
 	}
-	statusOut, err := runGit(workDir, gitPath, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	statusOut, err := runGit(workDir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
 	if err != nil {
 		if isGitDirUnusable(err) {
 			return walkFingerprint(workDir), ""
@@ -188,7 +194,7 @@ func workDirFingerprint(workDir string) (fingerprint, head string) {
 		return "", ""
 	}
 	head = ""
-	if headOut, herr := runGit(workDir, gitPath, "rev-parse", "HEAD"); herr == nil {
+	if headOut, herr := runGit(workDir, "rev-parse", "HEAD"); herr == nil {
 		head = strings.TrimSpace(headOut)
 	}
 	return sumEntries(gitStatusEntries(workDir, []byte(statusOut))), head
