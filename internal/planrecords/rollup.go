@@ -12,10 +12,8 @@ const RollupActor = "rollup"
 // AuditRolledUp is the audit action of a roll-up write.
 const AuditRolledUp = "plan_record_rolled_up"
 
-// RollupChange is one plan the roll-up looked at and found different from
-// its derived status. SetByHandKept is true when the plan is on hold: To is
-// then what the roll-up would have written, and nothing was. HandState is the
-// status set by hand that linked work replaced, kept as a note.
+// RollupChange is one plan whose status differs from the derived one. On a plan
+// on hold SetByHandKept is true and nothing was written; HandState is the replaced hand status.
 type RollupChange struct {
 	Title         string `json:"title"`
 	Plan          string `json:"plan"`

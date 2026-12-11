@@ -174,12 +174,9 @@ type Record struct {
 	// They change only through the store's Attach, Detach and Reorder methods.
 	Goal  string `json:"goal,omitempty"`
 	Order int    `json:"order,omitempty"`
-	// SetByHand is true when the plan's status was written through the update
-	// path with an explicit state. With linked work the roll-up replaces such
-	// a status; with none it stays. A roll-up write never sets it.
-	SetByHand bool `json:"set_by_hand,omitempty"`
-	// HandState is the status that was set by hand when linked work took the
-	// plan over. It is a note and is never read back as the status.
+	// SetByHand is true when an update wrote the status; the roll-up replaces it
+	// once work is linked and keeps the old value in HandState, a note only.
+	SetByHand bool  `json:"set_by_hand,omitempty"`
 	HandState State `json:"hand_state,omitempty"`
 	// TitleSetByHand is true when the plan was renamed through RenamePlan or
 	// an update that changed its title. The plans migration never changes the

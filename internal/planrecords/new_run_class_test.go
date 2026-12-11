@@ -2,8 +2,7 @@ package planrecords
 
 import "testing"
 
-// Source: docs/howto/plan-records.md (the roll-up rule) and
-// docs/datawatch-definitions.md (Built, awaiting proof): built work is
+// Source: docs/howto/plan-records.md (the roll-up rule): built work is
 // neither next nor done.
 func TestPlanRecordsNewStatus(t *testing.T) {
 	for _, st := range []string{"built_awaiting_proof", "completed_awaiting_merge"} {
