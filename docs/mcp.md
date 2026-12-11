@@ -285,6 +285,7 @@ must stay strict JSON-RPC (release-smoke §7r asserts all of this).
 | Plugin service lifecycle + rotation (MCP-only) | `plugin_service_start`, `plugin_service_stop`, `plugin_service_restart`, `plugin_token_rotate` |
 | Profiles + projects | `profile_list/get/create/update/delete/smoke`, `project_list/summary/upsert`, `project_alias_delete`, `project_set_arcs` (deprecated; plans replace it), `project_rollup`, `project_history`, `project_timeline`, `project_policy_effective` |
 | Plans + plan records | `plan_record_create/list/get/update/search/import`, `plan_migrate`, `plan_rollup`, `plan_create`, `plan_rename`, `plan_edit`, `plan_reorder`, `plan_reorder_automata`, `plan_attach`, `plan_detach`, and the release plan tools `plan_theme_list`, `plan_theme_set`, `plan_archive`, `plan_restore`, `plan_unattributed_list`, `plan_attach_bulk`, `plan_row_plan_list`, `plan_row_plan_convert` (see [Plan record tools](#plan-record-tools)) |
+| Products | `product_create`, `product_get`, `product_list`, `product_update`, `product_archive` (see [Product tools](#product-tools)) |
 | Templates / scheduling / cooldown | `template_list/upsert/delete`, `schedule_list/add/cancel`, `cooldown_status/set/clear` |
 | Devices + routing | `device_alias_list/upsert/delete`, `routing_rules_list/test` |
 | Compute nodes | `compute_node_add`, `compute_node_update`, `compute_node_detail`, `compute_node_list`, `compute_node_get`, `compute_node_health`, `compute_node_delete`, `compute_node_attach_observer`, `compute_node_detach_observer`, `compute_node_pull_model`, `compute_node_remove_model`, `compute_node_headroom_measure`, `compute_node_headroom_get` |
@@ -1996,6 +1997,20 @@ list also takes `automaton`, `q` and
 call. Import takes `project` (default `datawatch`), `source` (`registry`,
 `findings` or `all`), `conflict_policy` (`suffix`, `rename` or `skip`) and
 `dry_run` (default `true`).
+
+### Product tools
+
+A **product** groups registered projects. Five tools are produced from one definition each, which also gives the web API route, so they cannot differ from it: `product_create`, `product_get`, `product_list`, `product_update` and `product_archive`. A federated peer or session credential needs `autonomous:read` for `product_get` and `product_list` and `autonomous:write` for the other three. A product has no stored status, so no tool answers one. The command line and the chat verbs do not offer products yet; see [commands.md](commands.md#products).
+
+| Tool | What it does | Rest call |
+|---|---|---|
+| `product_create` | Create a product (`title`; optional `goal`, `projects`, `relations`, `roadmap_plan`) | `POST /api/products` |
+| `product_get` | Show one product (`ref`: id, uid or title) | `GET /api/products/get` |
+| `product_list` | List products by title; `include_archived` or `archived_only` adds archived ones | `GET /api/products` |
+| `product_update` | Change a product (`ref`, then any of `title`, `goal`, `projects`, `relations`, `roadmap_plan`); a list is replaced whole | `POST /api/products/update` |
+| `product_archive` | Archive a product (`ref`, optional `reason`) | `POST /api/products/archive` |
+
+Walkthrough: [plan-records.md](howto/plan-records.md#products).
 
 ### Placement tags: sweep and tags in use
 

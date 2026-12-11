@@ -464,6 +464,10 @@ pipeline cancel pipe-42851
 
 ---
 
+## Products
+
+Products have no command and no chat verb yet. The five product operations (create, get, list, update, archive) are defined once and offered on the web API and as tools (see [mcp.md](mcp.md#product-tools)); the command line and chat adapters built from definitions carry none today, so each definition says they are not offered, for the reason that today's scope, actor and chat reading rules are not yet carried by the produced adapters. No command name is reserved.
+
 ## Delivery check
 
 One list of the work that was not delivered or is not finished. It reports and blocks nothing. See [howto/delivery-check.md](howto/delivery-check.md).

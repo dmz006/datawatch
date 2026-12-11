@@ -541,6 +541,11 @@ plugins_list
 plugins_reload
 post_result
 priority_stalls
+product_archive
+product_create
+product_get
+product_list
+product_update
 profile_create
 profile_delete
 profile_get

@@ -4060,6 +4060,10 @@ The **Records** page sub-tab (third in the Projects page, after Overview and Pla
 
 The **Registry and findings** section, under the Records page sub-tab, filters its Registry rows and Findings views with the same kind of multi-select state chip set: one chip per state of the shown kind, no chip picked means all states, several picked match *any* of them (sent to the daemon as `state=one,two`), and **All** clears the set. Its picks are remembered in this browser only, separately from the Records sub-tab and the Plans browser. See [howto/plan-records](howto/plan-records.md).
 
+### Product
+
+A **product** is a record that groups registered projects, for example the daemon, the phone app, the community repository and the Home Assistant integration. It has a title, a goal, the list of its projects (a project belongs to at most one product), data-only relations between two of its projects (`parity`, `integration` or `depends_on`, nothing acts on them yet) and optionally a release plan as its roadmap. It has no status field: a product's status is derived from its plans and is not stored or answered yet. A product is read and changed over the web API (`/api/products`) and the `product_*` tools; there is no command, chat verb or web app screen yet. See [howto/plan-records.md](howto/plan-records.md#products).
+
 ### Plan record
 
 A **plan record** of kind `plan` is the registry record of what you are working on. It has a title, a goal, a state and an `order`, and it links down to Automations and Automata and holds the findings attached to it. A plan with no Automaton yet is in the *backlog*. See [howto/plan-records.md](howto/plan-records.md#plans-links-and-order).

@@ -530,6 +530,27 @@ Automation is never hidden from a title search because its plan is archived.
 | Restore | **Restore** on an archived plan | `POST /api/plans/{ref}/restore` | `plan_restore` | `datawatch plan restore <plan>` | `autonomous plan restore <plan>` |
 | List live, with or only archived plans | the archived filter: live plans, with archived plans, archived only | `GET /api/projects/{name}/plans?archived=exclude\|include\|only` | not in MCP | not in the CLI (name an archived plan by id or title to restore it) | not in chat |
 
+## Products
+
+A **product** groups registered projects, so that work across them can be read as one thing. It is its own record in the plan record store: a title (unique among products), a goal, the projects that belong to it, relations between two of those projects and, optionally, a release plan as its roadmap.
+
+- **A project is in one product at most.** Adding a project another product holds is refused with 409 and names that product; remove the project there first.
+- **Projects must be registered.** A name that is not a registered project is refused with 400. A project that was unregistered later stays in its product until the product's project list is edited.
+- **Relations are data only.** Each names two different projects of the product and a kind: `parity`, `integration` or `depends_on`, with an optional note. Nothing acts on them. Removing a project that a relation names is refused unless the same call removes the relation.
+- **The roadmap is a release plan.** Give its id, uid or title; a plan that is not a release plan is refused.
+- **A product has no status.** Its status is derived from its plans, never stored, and no status answer is built yet, so none is shown.
+- **Archiving** takes a product out of the default list and keeps its projects; an archived product can still be edited. Each change writes an audit event under the real caller (`admin-token`, `session:<id>` or `peer:<name>`); a name the body gives for itself is not used, and the surface the call came in on is not kept with the product.
+
+| To | Web app | REST | MCP | CLI | Chat |
+|---|---|---|---|---|---|
+| Create | no screen yet | `POST /api/products` `{title, goal?, projects?, relations?, roadmap_plan?}` | `product_create` | none yet | none yet |
+| Show one | no screen yet | `GET /api/products/get?ref=<id, uid or title>` | `product_get` | none yet | none yet |
+| List | no screen yet | `GET /api/products?include_archived=1\|archived_only=1` | `product_list` | none yet | none yet |
+| Change | no screen yet | `POST /api/products/update` `{ref, title?, goal?, projects?, relations?, roadmap_plan?}` | `product_update` | none yet | none yet |
+| Archive | no screen yet | `POST /api/products/archive` `{ref, reason?}` | `product_archive` | none yet | none yet |
+
+Reads need `autonomous:read` and changes `autonomous:write`. In an update, a field left out keeps its value and a list is replaced whole; an empty list clears it. A refused call changes nothing.
+
 ## The unattributed list
 
 An **unattributed Automaton** is an Automaton that no release plan holds. The

@@ -12262,6 +12262,103 @@ paths:
       responses:
         "200": {description: OK. cleared counts the pauses removed}
         "403": {description: Refused because the caller is not the operator, with the reason}
+  /api/products:
+    get:
+      summary: List products by title, archived ones left out unless asked. A product groups registered projects; it has no stored status. Needs autonomous:read
+      operationId: productList
+      tags: [Singletons]
+      parameters:
+        - {name: include_archived, in: query, required: false, schema: {type: string, enum: ["1", "true"]}, description: Also list archived products}
+        - {name: archived_only, in: query, required: false, schema: {type: string, enum: ["1", "true"]}, description: List archived products only}
+      responses:
+        "200": {description: "OK. { products: [product] }"}
+        "503": {description: Plan records are not available}
+    post:
+      summary: Create a product, a named group of registered projects with an optional goal, relations between its projects and a release plan as its roadmap. A project belongs to at most one product. Needs autonomous:write
+      operationId: productCreate
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, description: The product's name; unique among products}
+                goal: {type: string}
+                projects:
+                  type: array
+                  items: {type: string}
+                  description: Registered project names
+                relations:
+                  type: array
+                  items: {$ref: "#/components/schemas/ProductRelation"}
+                roadmap_plan: {type: string, description: A release plan (id, uid or title)}
+      responses:
+        "200": {description: OK. The product}
+        "400": {description: Missing title, an unregistered project, a relation that names a project outside the product, or a roadmap plan that is not a release plan}
+        "403": {description: The caller lacks autonomous:write}
+        "409": {description: The title is taken, or a project already belongs to another product}
+  /api/products/get:
+    get:
+      summary: Show one product by id, uid or title. Needs autonomous:read
+      operationId: productGet
+      tags: [Singletons]
+      parameters:
+        - {name: ref, in: query, required: true, schema: {type: string}, description: The product's id, uid or title}
+      responses:
+        "200": {description: OK. The product}
+        "400": {description: ref is missing}
+        "404": {description: No product matches}
+  /api/products/update:
+    post:
+      summary: Change a product's title, goal, projects, relations or roadmap plan. A field left out keeps its value and a list is replaced whole; a refused call changes nothing. Needs autonomous:write
+      operationId: productUpdate
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref]
+              properties:
+                ref: {type: string, description: The product's id, uid or title}
+                title: {type: string}
+                goal: {type: string}
+                projects:
+                  type: array
+                  items: {type: string}
+                relations:
+                  type: array
+                  items: {$ref: "#/components/schemas/ProductRelation"}
+                roadmap_plan: {type: string}
+      responses:
+        "200": {description: OK. The product}
+        "400": {description: ref is missing, an unregistered project, or a relation that names a project outside the product}
+        "403": {description: The caller lacks autonomous:write}
+        "404": {description: No product matches}
+        "409": {description: The title is taken, or a project already belongs to another product}
+  /api/products/archive:
+    post:
+      summary: Archive a product. It leaves the default list, keeps its projects and can still be edited. Needs autonomous:write
+      operationId: productArchive
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref]
+              properties:
+                ref: {type: string, description: The product's id, uid or title}
+                reason: {type: string}
+      responses:
+        "200": {description: OK. The product}
+        "403": {description: The caller lacks autonomous:write}
+        "404": {description: No product matches}
   /api/usage-backoff:
     get:
       summary: Active per-backend usage back-off flags, effective config, pattern staleness (patterns_version, patterns_stale) and claude_cli_version
@@ -14437,6 +14534,14 @@ components:
             example: "unauthorized"
 
   schemas:
+    ProductRelation:
+      type: object
+      required: [from_project, to_project, kind]
+      properties:
+        from_project: {type: string}
+        to_project: {type: string, description: A different project of the same product}
+        kind: {type: string, enum: [parity, integration, depends_on]}
+        note: {type: string}
     DeliverySendResult:
       type: object
       properties:

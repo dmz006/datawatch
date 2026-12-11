@@ -318,6 +318,7 @@ func New(cfg *config.ServerConfig, fullCfg *config.Config, cfgPath string, dataD
 	operations := &ops.Registry{}
 	apiMux.HandleFunc("/api/pause", api.opsRoute(operations, "/api/pause", api.handlePause))
 	apiMux.HandleFunc("/api/pause/resume", api.opsRoute(operations, "/api/pause/resume", api.handlePauseResume))
+	api.mountProductOperations(apiMux, operations)
 	apiMux.HandleFunc("/api/delivery", api.handleDelivery)
 	apiMux.HandleFunc("/api/delivery/check", api.handleDeliveryCheck)
 	apiMux.HandleFunc("/api/delivery/ack", api.handleDeliveryAck)
