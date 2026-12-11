@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - **The `pause_set` tool now refuses a federation peer that lacks `pause:write`.** Before, the tool went through whatever the peer held; the web API route already refused it. A pause sent with a missing scope or reason is still refused with 400, now naming the missing field.
+- **`pause_status` and `pause_resume` come from the same definitions as `pause_set`.** Their web API routes answer as before, and a `pause_resume` call with neither scope nor `all` is now refused by the daemon with 400 instead of by the tool.
 
 ## v9.188.15 — session state refusal, merge blocks, doer notes, release plans and the unlinked Automaton warning
 

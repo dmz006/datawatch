@@ -164,10 +164,8 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "pause is not available", http.StatusServiceUnavailable)
 			return
 		}
-		out := s.pauseState()
-		if v := r.URL.Query().Get("peers"); v == "1" || v == "true" {
-			out.Peers = s.pausePeerCall(r.Context(), s.federationTargets(), http.MethodGet, "/api/pause", nil)
-		}
+		v := r.URL.Query().Get("peers")
+		out, _ := s.pauseStatus(r.Context(), v == "1" || v == "true")
 		writeJSONOK(w, out)
 	case http.MethodPost:
 		if !s.fedCap(w, r, federation.CapPauseWrite) {
@@ -211,35 +209,11 @@ func (s *Server) handlePauseResume(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	actor := s.pauseActor(r.Context(), req.Actor)
-	var cleared int
-	if req.All {
-		n, err := s.pauseStore.ResumeAll(actor, req.Note)
-		if err != nil {
-			pauseWriteErr(w, err)
-			return
-		}
-		cleared = n
-	} else {
-		ok, err := s.pauseStore.Resume(pause.Scope(req.Scope), s.resolvePauseProject(req.Project), actor, req.Note)
-		if err != nil {
-			pauseWriteErr(w, err)
-			return
-		}
-		if ok {
-			cleared = 1
-		}
+	out, err := s.pauseResume(r.Context(), r, req)
+	if err != nil {
+		pauseWriteErr(w, err)
+		return
 	}
-	if cleared > 0 {
-		s.noteSafeguardAction(r, safeguardEvent{
-			Action: safeguardPauseResume, Target: pauseResumeTarget(req), Actor: actor, Claimed: req.Actor, Reason: req.Note,
-		})
-	}
-	out := s.pauseState()
-	out.Cleared = cleared
-	out.Peers = s.pauseSendToPeers(r.Context(), req, "/api/pause/resume", pauseRequest{
-		Scope: req.Scope, Project: s.resolvePauseProject(req.Project), Note: req.Note, All: req.All,
-	})
 	writeJSONOK(w, out)
 }
 

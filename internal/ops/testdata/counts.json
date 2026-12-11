@@ -1,8 +1,8 @@
 {
-  "registrations": 2314,
+  "registrations": 2313,
   "kinds": {
     "web_api": 540,
-    "agent_tools": 743,
+    "agent_tools": 741,
     "command_line": 921,
     "chat_commands": 110,
     "api_description_files": 2

@@ -643,8 +643,6 @@ func New(hostname string, manager *session.Manager, cfg *config.MCPConfig, dataD
 	mcpSrv.AddTool(s.toolCooldownStatus(), tracked(s.handleCooldownStatus))                 // BL30
 	mcpSrv.AddTool(s.toolCooldownSet(), tracked(s.handleCooldownSet))                       // BL30
 	mcpSrv.AddTool(s.toolCooldownClear(), tracked(s.handleCooldownClear))                   // BL30
-	mcpSrv.AddTool(s.toolPauseStatus(), tracked(s.handlePauseStatus))                       // operator pause
-	mcpSrv.AddTool(s.toolPauseResume(), tracked(s.handlePauseResume))                       // operator pause
 	mcpSrv.AddTool(s.toolDeliveryStatus(), tracked(s.handleDeliveryStatus))                 // delivery check
 	mcpSrv.AddTool(s.toolDeliveryCheck(), tracked(s.handleDeliveryCheck))                   // delivery check
 	mcpSrv.AddTool(s.toolDeliveryAck(), tracked(s.handleDeliveryAck))                       // delivery check

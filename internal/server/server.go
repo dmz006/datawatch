@@ -317,7 +317,7 @@ func New(cfg *config.ServerConfig, fullCfg *config.Config, cfgPath string, dataD
 	apiMux.HandleFunc("/api/acceptance/catalog", api.handleAcceptanceCatalog)
 	operations := &ops.Registry{}
 	apiMux.HandleFunc("/api/pause", api.opsRoute(operations, "/api/pause", api.handlePause))
-	apiMux.HandleFunc("/api/pause/resume", api.handlePauseResume)
+	apiMux.HandleFunc("/api/pause/resume", api.opsRoute(operations, "/api/pause/resume", api.handlePauseResume))
 	apiMux.HandleFunc("/api/delivery", api.handleDelivery)
 	apiMux.HandleFunc("/api/delivery/check", api.handleDeliveryCheck)
 	apiMux.HandleFunc("/api/delivery/ack", api.handleDeliveryAck)
