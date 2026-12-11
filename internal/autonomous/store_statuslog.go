@@ -1,6 +1,7 @@
 package autonomous
 
 import (
+	"encoding/json"
 	"log"
 	"slices"
 	"strings"
@@ -142,4 +143,27 @@ func (s *Store) appendHistoryLocked(e statuslog.Entry) bool {
 		return false
 	}
 	return true
+}
+
+// priorityDetail is the detail of an order entry for a priority change; the
+// numbers are written even at 0, where an omitted field would read as no move.
+type priorityDetail struct {
+	List string `json:"list"`
+	Old  int    `json:"old"`
+	New  int    `json:"new"`
+}
+
+// A failed write is logged and never undoes the change that was already saved.
+func (s *Store) recordPriorityChange(prdID, title, actor string, oldN, newN int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.statusLog == nil || oldN == newN {
+		return
+	}
+	d, err := json.Marshal(priorityDetail{List: "priority", Old: oldN, New: newN})
+	if err != nil {
+		return
+	}
+	s.appendHistoryLocked(statuslog.Entry{Type: statuslog.TypeOrder, Level: statuslog.LevelAutomaton,
+		ObjectID: prdID, Title: strings.ToValidUTF8(title, "�"), Actor: actor, Detail: d})
 }

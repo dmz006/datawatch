@@ -8803,7 +8803,10 @@ func (m *Manager) SetPRDPriority(prdID string, n int) error {
 	if !ok {
 		return fmt.Errorf("prd %q not found", prdID)
 	}
+	var was int
+	var title string
 	m.store.WithLock(func() {
+		was, title = prd.Priority, prd.Title
 		prd.Priority = n
 		prd.PrioritySource = PrioritySourceExplicit
 		prd.PriorityFromIntake = false
@@ -8812,6 +8815,7 @@ func (m *Manager) SetPRDPriority(prdID string, n int) error {
 	if err := m.store.SavePRD(prd); err != nil {
 		return err
 	}
+	m.store.recordPriorityChange(prdID, title, "operator", was, n)
 	m.setWaitingPriority(prdID, n)
 	return nil
 }
