@@ -11,16 +11,18 @@ import (
 
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/server/multiserver"
 )
 
 type prioritySpy struct {
 	fakeOrchAutonomous
-	id  string
-	got int
+	id    string
+	got   int
+	actor string
 }
 
 func (p *prioritySpy) SetPRDPriority(id string, n int, actor string) (any, error) {
-	p.id, p.got = id, n
+	p.id, p.got, p.actor = id, n, actor
 	return map[string]any{"id": id, "priority": n}, nil
 }
 
@@ -52,13 +54,21 @@ func TestHandleCapacity_EmptyAndPopulated(t *testing.T) {
 	}
 }
 
+// internal/server/hllm003_audit_actor.go (auditActor): the actor of a set_priority change is the caller the request presents, not a fixed name.
 func TestHandleAutonomousPRDs_SetPriority(t *testing.T) {
 	spy := &prioritySpy{}
 	s := &Server{autonomousMgr: spy}
 	rec := httptest.NewRecorder()
 	s.handleAutonomousPRDs(rec, httptest.NewRequest(http.MethodPost, "/api/autonomous/prds/abc/set_priority", strings.NewReader(`{"priority":7}`)))
-	if rec.Code != 200 || spy.id != "abc" || spy.got != 7 {
-		t.Fatalf("set_priority not applied: code=%d id=%q got=%d body=%s", rec.Code, spy.id, spy.got, rec.Body.String())
+	if rec.Code != 200 || spy.id != "abc" || spy.got != 7 || spy.actor != "operator" {
+		t.Fatalf("set_priority not applied: code=%d id=%q got=%d actor=%q body=%s", rec.Code, spy.id, spy.got, spy.actor, rec.Body.String())
+	}
+	peer := &multiserver.Entry{Name: "peer1", Federated: true, Capabilities: []string{"autonomous:write"}}
+	ctx := context.WithValue(context.Background(), fedPeerKey, peer)
+	rec = httptest.NewRecorder()
+	s.handleAutonomousPRDs(rec, httptest.NewRequest(http.MethodPost, "/api/autonomous/prds/abc/set_priority", strings.NewReader(`{"priority":9}`)).WithContext(ctx))
+	if rec.Code != 200 || spy.got != 9 || spy.actor != "peer:peer1" {
+		t.Fatalf("peer caller not recorded: code=%d got=%d actor=%q, want 9 by peer:peer1", rec.Code, spy.got, spy.actor)
 	}
 	rec = httptest.NewRecorder()
 	s.handleAutonomousPRDs(rec, httptest.NewRequest(http.MethodGet, "/api/autonomous/prds/abc/set_priority", nil))

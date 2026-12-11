@@ -141,3 +141,38 @@ func TestPriorityChangeLogged(t *testing.T) {
 		t.Errorf("a refused change made %d entries, want still 2", n)
 	}
 }
+
+// internal/autonomous/api.go (SetPRDPriority): the API wrapper hands the caller to the order entry, it is not where the name is invented.
+func TestPriorityChangeActorComesThroughTheAPI(t *testing.T) {
+	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lg, err := statuslog.Open(filepath.Join(t.TempDir(), "status-history.log"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lg.Close() })
+	m.Store().SetStatusLog(lg)
+	p, err := m.CreatePRD("spec", t.TempDir(), "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &API{M: m}
+	if _, err := a.SetPRDPriority(p.ID, 5, "session:api-test"); err != nil {
+		t.Fatal(err)
+	}
+	es, err := lg.History(statuslog.LevelAutomaton, p.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var orders []statuslog.Entry
+	for _, e := range es {
+		if e.Type == statuslog.TypeOrder {
+			orders = append(orders, e)
+		}
+	}
+	if len(orders) != 1 || orders[0].Actor != "session:api-test" {
+		t.Fatalf("order entries = %+v, want one by session:api-test", orders)
+	}
+}
