@@ -44,7 +44,8 @@ func (c *noEvidenceCheck) Observe(time.Time, string) (SessionStartObservation, b
 
 func (c *noEvidenceCheck) FailureTail() []string { return nil }
 
-// Design piece 66: a tick with no evidence either way never ends an adopted session.
+// docs/howto/autonomous-recovery.md, "Only silence longer than the bound ends a session":
+// a tick that saw nothing is not silence.
 func TestAdoptedStartTickWithoutEvidenceEndsNothing(t *testing.T) {
 	check := &noEvidenceCheck{}
 	ctx, cancel := context.WithCancel(context.Background())
