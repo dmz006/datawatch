@@ -73,6 +73,13 @@ func WaitAdopted(ctx context.Context, w AdoptedWait, p AdoptedWaitPorts) error {
 			finish()
 			return nil
 		case sessionfacts.EndedBadly:
+			// Alive is read before the state word: an end in between has no lost reason until the next read.
+			if facts.Alive.Alive {
+				if err := pause(ctx); err != nil {
+					return err
+				}
+				continue
+			}
 			if facts.State.Lost.Reason != nil {
 				return facts.State.Lost.Reason
 			}

@@ -79,4 +79,30 @@ func TestAdoptedWaitDecidesFromFacts(t *testing.T) {
 			}
 		})
 	}
+
+	// The daemon reads "alive" before the state word, so one read can hold an ended word without its lost reason.
+	t.Run("ended while the facts were read", func(t *testing.T) {
+		f := newAdoptedFixture()
+		reads := 0
+		ports := f.ports()
+		ports.Facts = func(id string) (sessionfacts.Handle, sessionfacts.Facts, bool) {
+			reads++
+			var facts sessionfacts.Facts
+			facts.State.Word = string(session.StateFailed)
+			if reads == 1 {
+				facts.Alive.Alive = true
+			} else {
+				facts.State.Lost.Set, facts.State.Lost.Reason = true, cutOff
+			}
+			return sessionfacts.Handle{ID: id, BackendFamily: WorkerNudgeFamily}, facts, true
+		}
+
+		err := WaitAdopted(context.Background(), AdoptedWait{PRDID: "prd", TaskID: "task", SessionID: "sess"}, ports)
+		if !errors.Is(err, cutOff) {
+			t.Fatalf("WaitAdopted = %v, want the lost reason from the next read", err)
+		}
+		if len(f.worker.sent) != 0 {
+			t.Errorf("an ended worker was nudged: %q", f.worker.sent)
+		}
+	})
 }
