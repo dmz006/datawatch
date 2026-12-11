@@ -112,6 +112,7 @@ import (
 	"github.com/dmz006/datawatch/internal/server"
 	"github.com/dmz006/datawatch/internal/server/multiserver"
 	"github.com/dmz006/datawatch/internal/session"
+	"github.com/dmz006/datawatch/internal/sessionfacts"
 	shutdowncause "github.com/dmz006/datawatch/internal/shutdowncause"
 	signalpkg "github.com/dmz006/datawatch/internal/signal"
 	"github.com/dmz006/datawatch/internal/skills"
@@ -5748,7 +5749,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 						// manager ends it within its grace and the checks then judge
 						// the work. Until then it is not stuck, so no detector and no
 						// attempt limit below may end it.
-						if mgr.FinishSignalled(task.SessionID) {
+						// A facts error reads as not signalled, as an unknown session does.
+						if finishFacts, ferr := engineSessions.Facts(ctx, sessionfacts.Handle{ID: task.SessionID}); ferr == nil && finishFacts.State.FinishSignalled.Set {
 							continue
 						}
 						// Design §6.ii — await-external: the worker emitted a
