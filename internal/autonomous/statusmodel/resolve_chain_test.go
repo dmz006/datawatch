@@ -45,6 +45,17 @@ func TestAutomationNotCompletedBeforeMembers(t *testing.T) {
 	if len(d.ParentLine) != 1 || d.ParentLine[0].Part != LineAction || d.ParentLine[0].Count != 1 {
 		t.Errorf("parent line of a running Automation = %+v, want one action part counting the running member", d.ParentLine)
 	}
+
+	unreadable := ResolveAutomation(Facts{Status: "completed", Causes: []Cause{fact(FactUnreadable)}, Parts: []Detail{running}})
+	if unreadable.Code != codeCannotTell || !strings.Contains(unreadable.Text, "the stored facts could not be read") {
+		t.Errorf("an unreadable Automation = %q (%q), want cannot_tell with the unreadable reason", unreadable.Code, unreadable.Text)
+	}
+	if d := ResolveAutomation(Facts{Status: "completed", Parts: []Detail{finished, running}}); !strings.Contains(d.Text, "have not all finished") {
+		t.Errorf("a stored completed with a running member reads %q, want the members reason", d.Text)
+	}
+	if d := ResolveAutomation(Facts{Status: "active", Causes: []Cause{budget("held")}, Words: Words{Reason: "daily cap"}}); d.Code != "running_budget_held" {
+		t.Errorf("an active Automation held by its budget = %q, want running_budget_held", d.Code)
+	}
 }
 
 // plan-v7.md row F-T6 and card B4-72: a session ending says nothing about its work.
@@ -80,6 +91,7 @@ func TestPlanFollowsLinkedWork(t *testing.T) {
 	automaton := func(status string) Detail { return ResolveAutomaton(AutomatonFacts{Facts: Facts{Status: status}}) }
 	done, running := automaton("completed"), automaton("running")
 	blocked, held := automaton("blocked"), automaton("held")
+	failed, cancelled, approved := automaton("failed"), automaton("cancelled"), automaton("approved")
 
 	for _, c := range []struct {
 		name   string
@@ -93,6 +105,9 @@ func TestPlanFollowsLinkedWork(t *testing.T) {
 		{"hand value done, one linked item blocked", "done", []Detail{done, blocked}, "blocked"},
 		{"blocked beats running", "open", []Detail{running, blocked}, "blocked"},
 		{"linked work held reads open", "done", []Detail{done, held}, "open"},
+		{"linked failed work reads blocked", "done", []Detail{done, failed}, "blocked"},
+		{"completed and cancelled links do not read done", "done", []Detail{done, cancelled}, "open"},
+		{"linked waiting work does not read in progress", "done", []Detail{done, approved}, "open"},
 		{"nothing linked keeps the stored value", "planned", nil, "planned"},
 		{"deferred stays deferred over running work", "deferred", []Detail{running}, "deferred"},
 		{"cancelled stays cancelled over finished work", "cancelled", []Detail{done}, "cancelled"},
@@ -114,12 +129,12 @@ func TestPlanFollowsLinkedWork(t *testing.T) {
 		t.Errorf("an unreadable plan = %q, want cannot_tell", d.Code)
 	}
 	unreadable := ResolveAutomaton(AutomatonFacts{Facts: Facts{Status: "completed", Causes: []Cause{fact(FactUnreadable)}}})
-	if d := ResolvePlan(Facts{Status: "done", Parts: []Detail{done, unreadable}}); d.Code != codeCannotTell {
-		t.Errorf("a plan with linked work that cannot be told = %q, want cannot_tell, never done", d.Code)
+	if d := ResolvePlan(Facts{Status: "done", Parts: []Detail{done, unreadable}}); d.Code != codeCannotTell || !strings.Contains(d.Text, "linked work cannot be told") {
+		t.Errorf("a plan with linked work that cannot be told = %q (%q), want cannot_tell with its reason, never done", d.Code, d.Text)
 	}
 }
 
-// Card B4-72 Done-when: the resolvers are pure, so they leave the facts they were given as they were.
+// plan-v7.md section 3.1: the resolvers are pure, so they leave the facts they were given as they were.
 func TestChainResolversLeaveFactsAlone(t *testing.T) {
 	members := []Detail{memberBlock("completed"), memberBlock("running", Cause{Set: CauseMemberAutomaton, Value: "running"})}
 	f := Facts{Status: "completed", Causes: []Cause{fact(FactDeliveryRecorded), fact(FactCheckPassed)}, Parts: members, Links: []string{"a"}, AllowedActions: []string{"cancel"}}

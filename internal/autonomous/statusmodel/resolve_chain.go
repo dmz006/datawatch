@@ -5,8 +5,7 @@ import (
 	"strings"
 )
 
-// ResolveAutomation takes the member blocks as f.Parts. A stored completed that
-// the members do not bear out reads cannot tell, never completed.
+// A stored completed that the members do not bear out reads cannot tell, never completed.
 func ResolveAutomation(f Facts) Detail {
 	var d Detail
 	if f.Status == "completed" && !slices.Contains(f.Causes, fact(FactUnreadable)) && !allEnded(f.Parts) {
@@ -20,8 +19,7 @@ func ResolveAutomation(f Facts) Detail {
 
 func ResolveMember(f Facts) Detail { return resolve(LevelMember, f.Status, f.Causes, f) }
 
-// ResolvePlan takes the blocks of the linked work as f.Parts and lets them decide
-// the status. A hold or a drop is the operator's own word, so it stays.
+// A hold or a drop is the operator's own word, so it stays.
 func ResolvePlan(f Facts) Detail {
 	status := f.Status
 	if len(f.Parts) > 0 && status != "deferred" && status != "cancelled" {
@@ -35,8 +33,7 @@ func ResolvePlan(f Facts) Detail {
 	return d
 }
 
-// ResolveSession drops every cause but unreadable: a session ending says
-// nothing about whether its work is done.
+// A session ending says nothing about whether its work is done.
 func ResolveSession(f Facts) Detail {
 	var causes []Cause
 	if slices.Contains(f.Causes, fact(FactUnreadable)) {
@@ -49,8 +46,8 @@ func allEnded(parts []Detail) bool {
 	return len(parts) > 0 && !slices.ContainsFunc(parts, func(p Detail) bool { return p.Kind != KindEnded })
 }
 
-// planStatusFromLinked follows planrecords.DerivePlanStatus: held or waiting
-// work leaves the plan open, and blocked work wins over running work.
+// Unlike planrecords.DerivePlanStatus, running work reads in_progress (plan table) and a stored shipped is kept.
+// Held or waiting work leaves the plan open; blocked work wins over running work.
 func planStatusFromLinked(linked []Detail, stored string) string {
 	var blocked, doing, completed int
 	for _, p := range linked {
