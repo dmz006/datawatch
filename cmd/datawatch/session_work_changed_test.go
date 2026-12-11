@@ -11,7 +11,7 @@ import (
 	"github.com/dmz006/datawatch/internal/workarea"
 )
 
-// TestWorkChangedIsUnchanged pins the work-changed fact (fingerprint and head) so that routing git through the runner cannot change it.
+// Source: docs/operations.md "Task attempt limits": a changed tracked or untracked file and a new commit count as progress.
 func TestWorkChangedIsUnchanged(t *testing.T) {
 	requireGit(t)
 
@@ -26,6 +26,10 @@ func TestWorkChangedIsUnchanged(t *testing.T) {
 	fp2, head2 := workDirFingerprint(dir)
 	if fp1 == "" || fp1 != fp2 {
 		t.Fatalf("repository fingerprint = %q then %q, want a stable non-empty value", fp1, fp2)
+	}
+	want := sumEntries(gitStatusEntries(dir, []byte(runTestGit(t, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all"))))
+	if fp1 != want {
+		t.Fatalf("fingerprint = %q, want %q from a direct git status", fp1, want)
 	}
 	if want := trimNL(runTestGit(t, dir, "rev-parse", "HEAD")); head1 != want || head2 != want {
 		t.Fatalf("head = %q then %q, want %q", head1, head2, want)
@@ -51,7 +55,6 @@ func TestWorkChangedIsUnchanged(t *testing.T) {
 	}
 }
 
-// recordingRunner keeps every command it is asked to run and then runs it for real.
 type recordingRunner struct {
 	calls []runner.Command
 }
@@ -61,8 +64,7 @@ func (r *recordingRunner) Run(ctx context.Context, c runner.Command) (runner.Res
 	return runner.Local{}.Run(ctx, c)
 }
 
-// TestWorkChangedReadsGitThroughTheRunner checks the two git reads behind the work-changed fact go through the runner, in the work folder.
-// Source: design B3-09 section 2 (work changed), second read DESIGN-READ-3 changes 17 and 18.
+// Source: docs/operations.md "Task attempt limits": a changed tracked or untracked file and a new commit count as progress.
 func TestWorkChangedReadsGitThroughTheRunner(t *testing.T) {
 	requireGit(t)
 

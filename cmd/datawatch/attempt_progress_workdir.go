@@ -54,12 +54,10 @@ func isWorkDirScratchPath(relPath string) bool {
 	return false
 }
 
-// workRunner runs the git reads behind the work-changed fact; a test replaces
-// it to record the commands.
+// A variable only so that a test can record the commands.
 var workRunner runner.Runner = runner.Local{}
 
-// runGit runs git in workDir through workRunner. stderr is kept apart and put
-// in the error, so isGitDirUnusable can read git's own words.
+// stderr is kept apart and put in the error so isGitDirUnusable can read git's own words.
 func runGit(workDir string, args ...string) (string, error) {
 	res, err := workRunner.Run(context.Background(), runner.Command{
 		In:          workarea.Place{Machine: workarea.MachineLocal, Path: workDir},
