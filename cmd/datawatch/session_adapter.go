@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"time"
 
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/capacity"
@@ -25,6 +26,8 @@ var errSessionNotFound = errors.New("session not found")
 type daemonSessions struct {
 	mgr *session.Manager
 	cfg *config.Config
+	// engine is set after construction: the engine's manager is made later than the session manager.
+	engine *autonomouspkg.Manager
 }
 
 var _ sessionfacts.Sessions = (*daemonSessions)(nil)
@@ -118,10 +121,10 @@ func (d *daemonSessions) Facts(_ context.Context, h sessionfacts.Handle, wants .
 	if !ok {
 		return f, fmt.Errorf("%w: %s", errSessionNotFound, h.ID)
 	}
-	alive := !s.State.IsTerminal()
+	alive := d.alive(s.FullID)
 	f.Alive = sessionfacts.AliveFact{Alive: alive, Source: sessionfacts.SourceRecord}
-	f.LastActivity = sessionfacts.ActivityFact{At: autonomouspkg.SessionLastLifeAt(s), Source: sessionfacts.SourceRecord}
-	out, read := recordedOutput(d.mgr, s.FullID)
+	f.LastActivity = sessionfacts.ActivityFact{At: d.lastLife(s.FullID), Source: sessionfacts.SourceRecord}
+	out, read := d.output(s.FullID)
 	f.Output = sessionfacts.OutputFact{Read: read, Text: out, Source: sessionfacts.SourceRecord}
 	f.State.Word, f.State.Since, f.State.Source = string(s.State), s.UpdatedAt, sessionfacts.SourceRecord
 	f.State.FinishSignalled = sessionfacts.Mark{Set: d.mgr.FinishSignalled(s.FullID), Source: sessionfacts.SourceFinishSignal}
@@ -133,7 +136,7 @@ func (d *daemonSessions) Facts(_ context.Context, h sessionfacts.Handle, wants .
 	if !alive {
 		lost := workerLaunchFailure(s)
 		if lost == nil {
-			_, lost = lostWorker(d.mgr, s)
+			_, lost = d.lost(s.FullID)
 		}
 		f.State.Lost = sessionfacts.LostMark{
 			Mark:   sessionfacts.Mark{Set: lost != nil, Source: sessionfacts.SourceRecord},
@@ -143,7 +146,7 @@ func (d *daemonSessions) Facts(_ context.Context, h sessionfacts.Handle, wants .
 	if slices.Contains(wants, sessionfacts.WantStarted) {
 		// AgentStarted may answer from the terminal's text or process, so it counts as a screen read.
 		f.State.AgentStarted = sessionfacts.StartedMark{
-			Mark: sessionfacts.Mark{Set: d.mgr.AgentStarted(s.FullID), Source: sessionfacts.SourceScreenBackup},
+			Mark: sessionfacts.Mark{Set: d.agentStarted(s.FullID), Source: sessionfacts.SourceScreenBackup},
 			Read: true,
 		}
 	}
@@ -165,13 +168,9 @@ func (d *daemonSessions) Facts(_ context.Context, h sessionfacts.Handle, wants .
 
 func (d *daemonSessions) End(_ context.Context, h sessionfacts.Handle, note sessionfacts.EndNote) error {
 	if !note.RemoveRecord {
-		return sessionEndFromAutonomous(d.mgr)(h.ID, note.Caller, note.Reason)
+		return d.kill(h.ID, note.Caller, note.Reason)
 	}
-	s, ok := d.mgr.GetSession(h.ID)
-	if !ok {
-		return nil
-	}
-	return d.mgr.Delete(s.FullID, false)
+	return d.removeRecord(h.ID)
 }
 
 func (d *daemonSessions) Send(_ context.Context, h sessionfacts.Handle, in sessionfacts.Input) error {
@@ -179,11 +178,7 @@ func (d *daemonSessions) Send(_ context.Context, h sessionfacts.Handle, in sessi
 	if !session.IsAutomatedInputSource(in.Source) {
 		return fmt.Errorf("session send: source %q is not an automated input source", in.Source)
 	}
-	send := func() error { return d.mgr.SendInput(h.ID, in.Text, in.Source) }
-	if in.HoldWhileBusy {
-		return d.mgr.HoldIfBusy(h.ID, in.Text, in.Source, send)
-	}
-	return send()
+	return d.typeInto(h.ID, in.Text, in.Source, in.HoldWhileBusy)
 }
 
 func (d *daemonSessions) List(_ context.Context, f sessionfacts.Filter) ([]sessionfacts.Handle, error) {
@@ -191,12 +186,100 @@ func (d *daemonSessions) List(_ context.Context, f sessionfacts.Filter) ([]sessi
 	for _, s := range d.mgr.ListSessions() {
 		if f.AutomatonID != "" && s.PRDID != f.AutomatonID ||
 			f.Name != "" && s.Name != f.Name ||
-			f.LiveOnly && s.State.IsTerminal() {
+			f.LiveOnly && !d.alive(s.FullID) {
 			continue
 		}
 		out = append(out, sessionHandle(s))
 	}
 	return out, nil
+}
+
+func (d *daemonSessions) kill(sessionID, caller, reason string) error {
+	return sessionEndFromAutonomous(d.mgr)(sessionID, caller, reason)
+}
+
+func (d *daemonSessions) removeRecord(sessionID string) error {
+	sess, ok := d.mgr.GetSession(sessionID)
+	if !ok {
+		return nil
+	}
+	return d.mgr.Delete(sess.FullID, false)
+}
+
+func (d *daemonSessions) deleteSession(sessionID string) {
+	_ = d.removeRecord(sessionID)
+}
+
+func (d *daemonSessions) decomposeSessions(prdID string) []string {
+	var ids []string
+	for _, s := range d.mgr.ListSessions() {
+		if s.PRDID == prdID && s.Name == "autonomous:decompose" &&
+			s.State != session.StateComplete && s.State != session.StateFailed && s.State != session.StateKilled {
+			ids = append(ids, s.FullID)
+		}
+	}
+	return ids
+}
+
+func (d *daemonSessions) alive(sessionID string) bool {
+	s, ok := d.mgr.GetSession(sessionID)
+	if !ok {
+		return false
+	}
+	return s.State != session.StateComplete &&
+		s.State != session.StateFailed &&
+		s.State != session.StateKilled
+}
+
+func (d *daemonSessions) lost(sessionID string) (bool, error) {
+	s, _ := d.mgr.GetSession(sessionID)
+	return lostWorker(d.mgr, s)
+}
+
+func (d *daemonSessions) lastOutput(sessionID string) (time.Time, bool) {
+	s, ok := d.mgr.GetSession(sessionID)
+	if !ok || s.UpdatedAt.IsZero() {
+		return time.Time{}, false
+	}
+	return s.UpdatedAt, true
+}
+
+func (d *daemonSessions) output(sessionID string) (string, bool) {
+	return recordedOutput(d.mgr, sessionID)
+}
+
+func (d *daemonSessions) agentStarted(sessionID string) bool {
+	return d.mgr.AgentStarted(sessionID)
+}
+
+// adoptedState is not the state fact: it is empty for backends the start limit does not hold.
+func (d *daemonSessions) adoptedState(sessionID string) string {
+	return adoptedStartState(d.mgr)(sessionID)
+}
+
+func (d *daemonSessions) lastLife(sessionID string) time.Time {
+	s, ok := d.mgr.GetSession(sessionID)
+	if !ok {
+		return time.Time{}
+	}
+	return autonomouspkg.SessionLastLifeAt(s)
+}
+
+func (d *daemonSessions) typeInto(sessionID, text, source string, holdWhileBusy bool) error {
+	send := func() error { return d.mgr.SendInput(sessionID, text, source) }
+	if holdWhileBusy {
+		return d.mgr.HoldIfBusy(sessionID, text, source, send)
+	}
+	return send()
+}
+
+func (d *daemonSessions) continueAfterWait(sessionID string) error {
+	line := "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the " + autonomouspkg.AwaitExternalMarker + " marker again and stop."
+	return d.typeInto(sessionID, line, "automaton", true)
+}
+
+func (d *daemonSessions) continueLine(sessionID, line string) error {
+	return d.typeInto(sessionID, line, "automaton", false)
 }
 
 func sessionHandle(s *session.Session) sessionfacts.Handle {

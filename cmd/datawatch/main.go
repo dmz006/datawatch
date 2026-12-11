@@ -1262,6 +1262,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// Session store writes are coalesced by a background writer; flush and
 	// stop it on every exit path.
 	defer func() { _ = mgr.Close() }()
+	engineSessions := &daemonSessions{mgr: mgr, cfg: cfg}
 	if _, err := wireRoles(expandHome(cfg.DataDir), encKey); err != nil {
 		return fmt.Errorf("open role list: %w", err)
 	}
@@ -7300,6 +7301,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			fmt.Fprintf(os.Stderr, "[warn] autonomous manager: %v\n", err)
 		} else {
 			autonomousMgrRef = amgr // BL244 — expose for plugin context wiring below
+			engineSessions.engine = amgr
+			amgr.SetSessions(engineSessions)
 			// The protected-paths check clears only what the daemon itself
 			// writes into a rules file; the session manager knows the parts
 			// that depend on a session or the configuration. Wired before
@@ -8217,18 +8220,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			}()
 			amgr.SetAreas(daemonWorkAreas(cfg, amgr))
 			// Wire session killer so Cancel also terminates running task sessions.
-			amgr.SetSessionKillerFn(sessionEndFromAutonomous(mgr))
+			amgr.SetSessionKillerFn(engineSessions.kill)
 			wirePlanningReattach(amgr, cfg)
-			amgr.SetDecomposeSessionsFn(func(prdID string) []string {
-				var ids []string
-				for _, s := range mgr.ListSessions() {
-					if s.PRDID == prdID && s.Name == "autonomous:decompose" &&
-						s.State != session.StateComplete && s.State != session.StateFailed && s.State != session.StateKilled {
-						ids = append(ids, s.FullID)
-					}
-				}
-				return ids
-			})
+			amgr.SetDecomposeSessionsFn(engineSessions.decomposeSessions)
 			// Make the task->session link durable before the task text is delivered.
 			mgr.SetOnSessionCreated(taskSessionCreatedHook(amgr))
 			// Retry resume reads the previous session's context size. TokensIn is the
@@ -8242,19 +8236,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return s.TokensIn
 			})
 			// Wire liveness check for boot-time stuck-task reconciliation (B90).
-			amgr.SetSessionAliveFn(func(sessionID string) bool {
-				s, ok := mgr.GetSession(sessionID)
-				if !ok {
-					return false
-				}
-				return s.State != session.StateComplete &&
-					s.State != session.StateFailed &&
-					s.State != session.StateKilled
-			})
-			amgr.SetSessionLostFn(func(sessionID string) (bool, error) {
-				s, _ := mgr.GetSession(sessionID)
-				return lostWorker(mgr, s)
-			})
+			amgr.SetSessionAliveFn(engineSessions.alive)
+			amgr.SetSessionLostFn(engineSessions.lost)
 			// Boot reconcile adoption: find a live session for a task with no session link.
 			amgr.SetSessionListerFn(func() []autonomouspkg.SessionInfo {
 				var out []autonomouspkg.SessionInfo
@@ -8268,48 +8251,31 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return out
 			})
 			// Boot-resume age gate: a live worker's last activity counts as PRD activity.
-			amgr.SetSessionLastOutputFn(func(sessionID string) (time.Time, bool) {
-				s, ok := mgr.GetSession(sessionID)
-				if !ok || s.UpdatedAt.IsZero() {
-					return time.Time{}, false
-				}
-				return s.UpdatedAt, true
-			})
+			amgr.SetSessionLastOutputFn(engineSessions.lastOutput)
 			// Design §6.ii — await-external: resume a worker session parked on an
 			// external condition after its lease was re-admitted. The worker keeps
 			// its own context; it re-checks the condition and finishes the task.
-			amgr.SetSessionContinueFn(func(sessionID string) error {
-				line := "[automaton await-external] Your await-external cycle is complete — your capacity slot is live again and you have the project tree. Re-check the external condition you were waiting on (CI run, deploy, upstream review, …) and, if it has resolved, continue the task from where you left off toward its DATAWATCH_COMPLETE marker. If it has NOT resolved yet, emit the " + autonomouspkg.AwaitExternalMarker + " marker again and stop."
-				return mgr.HoldIfBusy(sessionID, line, "automaton", func() error { return mgr.SendInput(sessionID, line, "automaton") })
-			})
+			amgr.SetSessionContinueFn(engineSessions.continueAfterWait)
 			// Resume of a task parked on a blocking worker question: the
 			// coordinator tick prompts the session with one line that carries the
 			// operator's decision (or that the question was withdrawn).
-			amgr.SetSessionContinueLineFn(func(sessionID, line string) error {
-				return mgr.SendInput(sessionID, line, "automaton")
-			})
+			amgr.SetSessionContinueLineFn(engineSessions.continueLine)
 			// Boot-resume: recorded output of a session that ended while the daemon
 			// was down, so a finished worker is verified instead of redone.
-			amgr.SetSessionOutputFn(func(sessionID string) (string, bool) { return recordedOutput(mgr, sessionID) })
+			amgr.SetSessionOutputFn(engineSessions.output)
 			// Boot-resume: adopt a live session only once its agent has started. A
 			// live bare shell from a boot-time launch failure is ended and requeued.
-			amgr.SetSessionAgentStartedFn(mgr.AgentStarted)
+			amgr.SetSessionAgentStartedFn(engineSessions.agentStarted)
 			// Start-confirm bound for an adopted worker: the same limit the worker
 			// wait loop applies. Only claude-code sessions are held to it, since the
 			// assistant-turn marker is claude-code's; other families report no state
 			// and are never failed by it.
 			amgr.SetSessionPaneFn(mgr.CapturePaneVisible)
-			amgr.SetSessionStateFn(adoptedStartState(mgr))
+			amgr.SetSessionStateFn(engineSessions.adoptedState)
 			amgr.SetSessionStartLimit(time.Duration(config.NormalizeSessionStartConfirmSeconds(cfg.Autonomous.SessionStartConfirmSeconds)) * time.Second)
 			// The window is measured from the adopted worker's last evidence of life
 			// (update, channel event, log write), as the worker wait loop does.
-			amgr.SetSessionLastLifeFn(func(sessionID string) time.Time {
-				s, ok := mgr.GetSession(sessionID)
-				if !ok {
-					return time.Time{}
-				}
-				return autonomouspkg.SessionLastLifeAt(s)
-			})
+			amgr.SetSessionLastLifeFn(engineSessions.lastLife)
 			// Wait for an adopted session by its state / completion marker, so it
 			// works for any backend (claude-code, opencode, pi-prompt). A claude-code
 			// worker also gets the same idle-nudge decision as a fresh one, seeded
@@ -8346,13 +8312,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			})
 			// Wire session cleanup so executor sessions are removed from the list
 			// once their task reaches a terminal state (completed/failed).
-			amgr.SetSessionDeleteFn(func(sessionID string) {
-				sess, ok := mgr.GetSession(sessionID)
-				if !ok {
-					return
-				}
-				_ = mgr.Delete(sess.FullID, false)
-			})
+			amgr.SetSessionDeleteFn(engineSessions.deleteSession)
 			// BL387 — wire memory callbacks so verifier findings, decompose
 			// context enrichment, and cross-PRD seeding flow into episodic memory.
 			if memRetriever != nil {
