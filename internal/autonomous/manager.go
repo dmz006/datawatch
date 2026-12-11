@@ -3357,8 +3357,8 @@ func (m *Manager) resetKilledTasksForResume(prd *PRD) bool {
 		return false
 	}
 
-	// Reset all failed tasks to pending.
-	now := time.Now()
+	// Retained sessions are ended first, so one locked step can then write everything or nothing.
+	var failed []pendingTaskEvent
 	for si := range prd.Story {
 		for ti := range prd.Story[si].Tasks {
 			t := &prd.Story[si].Tasks[ti]
@@ -3371,30 +3371,31 @@ func (m *Manager) resetKilledTasksForResume(prd *PRD) bool {
 					log.Printf("[autonomous] boot-resume: kill orphaned session %s: %v", t.SessionID, err)
 				}
 			}
-			oldStatus, oldSession := t.Status, t.SessionID
-			m.store.WithLock(func() {
-				t.Status = TaskPending
-				t.Error = ""
-				t.SessionID = ""
-				t.RetryCount = 0
-				t.UpdatedAt = now
-			})
-			if m.store.SaveTask(t) == nil {
-				m.emitTaskStatus(prd, t, oldStatus, nil, nil)
-				m.emitTaskSession(prd, t, oldSession)
-			}
-			log.Printf("[autonomous] boot-resume: reset killed task %s to pending for prd=%s", t.ID, prd.ID)
+			failed = append(failed, pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID})
+		}
+	}
+
+	now := time.Now()
+	var old PRDStatus
+	held := false
+	m.store.WithLock(func() {
+		// A hold set while the sessions were ending stands.
+		if held = prd.Status == PRDHeld; held {
+			return
+		}
+		for _, f := range failed {
+			f.t.Status = TaskPending
+			f.t.Error = ""
+			f.t.SessionID = ""
+			f.t.RetryCount = 0
+			f.t.UpdatedAt = now
 		}
 		// Reset stories that are not completed back to pending.
-		s := &prd.Story[si]
-		m.store.WithLock(func() {
-			if s.Status != StoryCompleted {
+		for si := range prd.Story {
+			if s := &prd.Story[si]; s.Status != StoryCompleted {
 				s.Status = StoryPending
 			}
-		})
-	}
-	var old PRDStatus
-	m.store.WithLock(func() {
+		}
 		old = prd.Status
 		prd.Status = PRDRunning
 		prd.UpdatedAt = now
@@ -3405,6 +3406,16 @@ func (m *Manager) resetKilledTasksForResume(prd *PRD) bool {
 			Note:  "PRDFailed auto-recovered: all tasks reset to pending after daemon restart",
 		})
 	})
+	if held {
+		return false
+	}
+	for _, f := range failed {
+		if m.store.SaveTask(f.t) == nil {
+			m.emitTaskStatus(prd, f.t, f.oldStatus, nil, nil)
+			m.emitTaskSession(prd, f.t, f.oldSession)
+		}
+		log.Printf("[autonomous] boot-resume: reset killed task %s to pending for prd=%s", f.t.ID, prd.ID)
+	}
 	if err := m.store.SavePRD(prd); err != nil {
 		log.Printf("[autonomous] boot-resume: save prd=%s: %v", prd.ID, err)
 		return false
@@ -5196,6 +5207,14 @@ func (m *Manager) ResetTask(prdID, taskID, actor string, force bool) (*PRD, erro
 // true makes the next attempt skip the restore of preserved attempt work
 // (Task.CleanRestart); false keeps the restore on, as ResetTask always did.
 func (m *Manager) ResetTaskWithOptions(prdID, taskID, actor string, force, cleanRestart bool) (*PRD, error) {
+	// A pause allows no restart until the operator resumes; only the operator's own reset goes through.
+	if prd, ok := m.store.GetPRD(prdID); ok && !isOperatorActor(actor) {
+		var dir string
+		m.store.WithLock(func() { dir = prd.ProjectDir })
+		if b, paused := m.pauseBlock(dir); paused {
+			return nil, fmt.Errorf("automaton %q: %s", prd.ID, b.Message())
+		}
+	}
 	return m.resetTask(prdID, taskID, actor, force, cleanRestart, nil)
 }
 
