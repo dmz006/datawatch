@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/dmz006/datawatch/internal/session"
+	"github.com/dmz006/datawatch/internal/sessionfacts"
 )
 
 // adoptedWaitPollInterval is how often WaitAdopted re-reads the session when
@@ -13,19 +13,14 @@ import (
 const adoptedWaitPollInterval = 3 * time.Second
 
 // AdoptedWaitPorts are the reads and actions WaitAdopted uses. The daemon
-// supplies them from its session manager; tests supply fakes and a fake clock.
+// supplies them from its session adapter; tests supply fakes and a fake clock.
 type AdoptedWaitPorts struct {
 	NudgeAfter time.Duration // idle window before the one completion nudge
 	StallAfter time.Duration // silence window after the nudge before a stall
 
-	// Status reports the session's state and backend family. ok=false means the
-	// session no longer exists.
-	Status func(sessionID string) (state session.State, family string, ok bool)
-	// Completed reports whether the session's output carries the completion marker.
-	Completed func(sessionID string) bool
-	// LaunchFailure returns the launch failure error of a session recorded as
-	// a failed launch, or nil. nil port: never one.
-	LaunchFailure func(sessionID string) error
+	// Facts reads the session's handle and facts. ok=false means the session no
+	// longer exists.
+	Facts func(sessionID string) (h sessionfacts.Handle, f sessionfacts.Facts, ok bool)
 	// Nudge returns the idle-nudge hooks for the session.
 	Nudge func(sessionID string) WorkerNudgeHooks
 
@@ -70,25 +65,19 @@ func WaitAdopted(ctx context.Context, w AdoptedWait, p AdoptedWaitPorts) error {
 		}
 	}
 	for {
-		state, family, ok := p.Status(w.SessionID)
+		h, facts, ok := p.Facts(w.SessionID)
 		if !ok {
 			return fmt.Errorf("adopted session %s no longer exists", w.SessionID)
 		}
-		switch state {
-		case session.StateComplete:
+		switch verdict, _ := sessionfacts.Done(facts, now()); verdict {
+		case sessionfacts.EndedWell:
 			finish()
 			return nil
-		case session.StateFailed, session.StateKilled:
-			if p.LaunchFailure != nil {
-				if err := p.LaunchFailure(w.SessionID); err != nil {
-					return err
-				}
+		case sessionfacts.EndedBadly:
+			if facts.State.Lost.Reason != nil {
+				return facts.State.Lost.Reason
 			}
-			return fmt.Errorf("adopted session %s ended %s", w.SessionID, state)
-		}
-		if p.Completed(w.SessionID) {
-			finish()
-			return nil
+			return fmt.Errorf("adopted session %s ended %s", w.SessionID, facts.State.Word)
 		}
 		if w.decision.hold() {
 			// The worker waits for the operator: no nudge and no stall, and the
@@ -97,7 +86,7 @@ func WaitAdopted(ctx context.Context, w AdoptedWait, p AdoptedWaitPorts) error {
 				closeNudgeForQuestion(tr, p.Nudge(w.SessionID), w.SessionID, label)
 			}
 			tr = NewWorkerNudgeTracker(p.NudgeAfter, p.StallAfter)
-		} else if err := StepWorkerNudge(tr, now(), family, w.SessionID, label, p.Nudge(w.SessionID)); err != nil {
+		} else if err := StepWorkerNudge(tr, now(), h.BackendFamily, w.SessionID, label, p.Nudge(w.SessionID)); err != nil {
 			return err
 		}
 		if err := pause(ctx); err != nil {

@@ -52,11 +52,10 @@ func (f *adoptedFixture) ports() AdoptedWaitPorts {
 			}
 			return nil
 		},
-		Status: func(string) (session.State, string, bool) {
+		Facts: factsFromFakes(func(string) (session.State, string, bool) {
 			return f.state, f.family, true
-		},
-		Completed: func(string) bool { return f.marker },
-		Nudge:     func(string) WorkerNudgeHooks { return f.worker.hooks() },
+		}, func(string) bool { return f.marker }, nil),
+		Nudge: func(string) WorkerNudgeHooks { return f.worker.hooks() },
 	}
 }
 

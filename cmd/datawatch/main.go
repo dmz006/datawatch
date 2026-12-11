@@ -8240,24 +8240,14 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return autonomouspkg.WaitAdopted(ctx, w, autonomouspkg.AdoptedWaitPorts{
 					NudgeAfter: nudgeAfter,
 					StallAfter: stallAfter,
-					Status: func(sessionID string) (session.State, string, bool) {
+					Facts: func(sessionID string) (sessionfacts.Handle, sessionfacts.Facts, bool) {
 						s, ok := mgr.GetSession(sessionID)
 						if !ok {
-							return "", "", false
+							return sessionfacts.Handle{}, sessionfacts.Facts{}, false
 						}
-						return s.State, s.BackendFamily, true
-					},
-					LaunchFailure: func(sessionID string) error {
-						s, _ := mgr.GetSession(sessionID)
-						if err := workerLaunchFailure(s); err != nil {
-							return err
-						}
-						_, err := lostWorker(mgr, s)
-						return err
-					},
-					Completed: func(sessionID string) bool {
-						out, err := mgr.TailOutput(sessionID, 200)
-						return err == nil && session.ExtractCompletionSummary(out) != ""
+						h := sessionHandle(s)
+						f, err := engineSessions.Facts(ctx, h)
+						return h, f, err == nil
 					},
 					Nudge: func(sessionID string) autonomouspkg.WorkerNudgeHooks {
 						return workerNudgeHooks(mgr, amgr, sessionID, w.PRDID, w.TaskID, idleLimit, stallAfter)
