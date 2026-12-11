@@ -744,9 +744,6 @@ rename and edit merge are also in
 - **A rename does not rewrite text.** Notes, Automaton specs and chat history
   that quote the old title stay as written; they still resolve only through the
   older title. Decide whether a rename should offer to update them.
-- **Handing a status back to the roll-up.** Nothing clears `set_by_hand`, so a
-  plan marked by hand would stay out of the roll-up for good. Decide how an
-  operator hands it back, for example a clear option next to the status edit.
 - **The roll-up sees recorded state, not live state.** See *Rolling plan status
   up from the work*. Decide whether the daily run should first refresh each
   link's state from the live Automata, and whether it should also run at daemon
@@ -915,7 +912,7 @@ blocked and held Automata), its tasks (read only when the plan is opened, with
 row numbers. The up and down buttons reorder plans and a plan's Automata;
 **Create plan** adds one, and the attach controls link an Automaton, an
 Automation or a finding by id. A plan's status shows beside its title with a
-**set by hand** badge when the status was written by hand, and an open plan has
+**set by hand** badge when the status was written by hand and nothing is linked, and an open plan has
 **Rename** and **Edit goal** (see *Renaming a plan and editing its goal*). The search box covers plan, Automaton, registry
 row and finding titles and the state filter narrows by plan state — the state filter
 is a multi-select chip set: no chip picked means all states, several picked mean a plan
@@ -1016,8 +1013,8 @@ Both go through one route, `PATCH /api/plans/{ref}`, whose body holds `title`,
   `autonomous:write`.
 
 In the web app, open a plan on the Plans sub-tab. Its detail shows the status
-and, when the status was written by hand, a **set by hand** badge (the same badge
-is on the plan's row in the list). **Rename** and **Edit goal** open one inline
+and, when the status was written by hand and nothing is linked, a **set by hand**
+badge (the same badge is on the plan's row in the list). **Rename** and **Edit goal** open one inline
 editor each. The editor shows a character counter (100 for a title, 2000 for a
 goal), refuses an empty, multi-line or over-long title as you type, and shows the
 daemon's own message in place when it refuses, for example the plan that already
@@ -1035,25 +1032,27 @@ last reported for each linked Automaton and Automation and derives the status:
 
 | Linked work | Plan status |
 |---|---|
-| none linked | left alone |
+| none linked | left alone (a status set by hand stays) |
 | any item failed or blocked | `blocked` (it wins over running) |
 | any item running | `open` |
 | every item shipped | `shipped` |
 | every item finished | `done` |
-| anything else (some waiting or held) | `open` |
+| anything else (some waiting, held, or built and not yet landed) | `open` |
 
-A status that someone set by hand is never changed. A plan list marks it:
+Linked work decides. A status that someone set by hand is replaced by the roll-up
+as soon as the plan has linked work, and the hand value is kept as a note
+(`hand_state`), not as the status. Work that is built but not yet landed
+(`built_awaiting_proof`, shown as **Built, awaiting proof**) is not next and does
+not count as done, so a plan whose Automata are all built reads `open`. A plan on
+hold stays on hold. A plan with nothing linked keeps the status written by hand.
+A plan list marks it:
 `datawatch plans list` and chat `plan list` print `(by hand)` after the status,
 and REST and MCP carry `set_by_hand: true` next to `state` on the plan list, on
 the plan header of the Automata and tasks reads, and on `plan_record_get` and
-`plan_record_list`. A plan whose status was written by hand keeps it: the
-roll-up reports what it would have written (`set_by_hand_kept`) and changes
-nothing. Plans the daemon makes (a create, a migration) are not by hand, so
-they roll up. The web app marks it too: the plan's row and its detail show a **set by
-hand** badge beside the status. Today no REST, MCP, CLI, chat or web screen
-writes a plan's status or clears the marker, so `set_by_hand` is only ever true
-on a plan that was marked in the store directly; see *Still for the operator to
-review*.
+`plan_record_list`. A plan on hold is listed with what the roll-up would have
+written (`set_by_hand_kept`) and changed nothing. Plans the daemon makes (a create,
+a migration) are not by hand, so they roll up. The web app shows a **set by hand**
+badge beside the status only on a plan with nothing linked.
 
 | To | REST | CLI | MCP | Chat |
 |---|---|---|---|---|
@@ -1065,7 +1064,7 @@ A preview never writes: the GET route refuses `dry_run=false` with 400, and a
 project every project is rolled up; a project must be a registered alias. Each
 change in the answer names the plan (title first, then id), the status it has,
 the status it gets and the reason; `changed` counts the plans written (or that
-would be) and `kept` the hand-set plans left alone. A plan that becomes closed
+would be) and `kept` the plans on hold left alone. A plan that becomes closed
 gets its closed time, and one that becomes open again loses it. Each write goes
 to the audit log as `plan_record_rolled_up` with the actor `rollup`, carrying the
 old status, the new one and the reason.
