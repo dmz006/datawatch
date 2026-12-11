@@ -19,7 +19,7 @@ var keystrokeCallSites = map[string]struct {
 	why string
 }{
 	"cmd/datawatch/loop_rescue.go":                         {1, "automated: loop-rescue"},
-	"cmd/datawatch/main.go":                                {10, "automated: startup auto-accept, filter, questions-answer, automaton x2, channel-task, exit-hook; person: CLI send fallback x2 (tmux) and its pane literal"},
+	"cmd/datawatch/main.go":                                {8, "automated: startup auto-accept, filter, questions-answer, channel-task, exit-hook; person: CLI send fallback x2 (tmux) and its pane literal"},
 	"cmd/datawatch/post_turn_nudge.go":                     {1, "automated: idle-nudge, task-redelivery"},
 	"cmd/datawatch/session_adapter.go":                     {1, "automated: session interface Send, with the caller's source"},
 	"cmd/datawatch/supervisor_loop_wire.go":                {1, "automated: supervisor-wake"},
