@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
+	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/ops"
@@ -117,5 +120,101 @@ func TestPauseResumeRouteKeepsTheStoreRules(t *testing.T) {
 	var out pause.SetOutput
 	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusOK || out.Paused || out.Cleared != 1 {
 		t.Fatalf("operator resume = %d %q", rr.Code, rr.Body)
+	}
+}
+
+// Source: docs/howto/pause-new-work.md, "Only the operator can resume", and the interim safeguard alert: a script or CLI resume that clears a pause through the route raises one alert and one audit record naming the caller.
+func TestPauseResumeRouteClearsAndRaisesTheSafeguardAlert(t *testing.T) {
+	h, ps := startedPauseServer(t)
+	al, err := audit.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = al.Close() })
+	as, err := alerts.NewStore(filepath.Join(t.TempDir(), "alerts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.api.auditLog = al
+	h.api.alertStore = as
+	if _, err := ps.Pause(pause.ScopeGlobal, "", "release freeze", "operator"); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := pauseRoute(h, http.MethodPost, "/api/pause/resume", `{"scope":"global","actor":"cli","note":"freeze is over"}`, nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("resume = %d %s", rr.Code, rr.Body.String())
+	}
+	var out pause.SetOutput
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || out.Cleared != 1 {
+		t.Fatalf("resume = %d %q, want one pause cleared", rr.Code, rr.Body.String())
+	}
+	if _, blocked := ps.Blocked("/x"); blocked {
+		t.Fatal("the resume must take effect")
+	}
+	got := as.List()
+	if len(got) != 1 {
+		t.Fatalf("a script resume raised %d alerts, want 1: %+v", len(got), got)
+	}
+	text := got[0].Title + "\n" + got[0].Body
+	for _, want := range []string{"cli", "resume", "global", "freeze is over"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("alert text lacks %q:\n%s", want, text)
+		}
+	}
+	entries := safeguardEntries(t, al)
+	if len(entries) != 1 {
+		t.Fatalf("a script resume wrote %d safeguard entries, want 1", len(entries))
+	}
+	d := entries[0].Details
+	if d["action"] != "pause_resume" || d["claimed_actor"] != "cli" || d["alert_raised"] != true {
+		t.Errorf("audit details = %+v", d)
+	}
+}
+
+// Source: docs/howto/pause-new-work.md, "Multiple daemons": a resume goes to the named peers or, with all_peers, to every enabled peer, and the answer carries each peer's own state.
+func TestPauseResumeRouteForwardsToThePeersItNames(t *testing.T) {
+	h, ps := startedPauseServer(t)
+	if _, err := ps.Pause(pause.ScopeGlobal, "", "release freeze", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	fp := &fakePeer{state: pauseResponse{}}
+	ts := httptest.NewServer(fp.handler())
+	defer ts.Close()
+	h.api.cfg.Servers = []config.RemoteServerConfig{{Name: "laptop", URL: ts.URL, Token: "peer-token", Enabled: true}}
+
+	rr := pauseRoute(h, http.MethodPost, "/api/pause/resume", `{"scope":"global","actor":"cli","peers":["laptop"]}`, nil)
+	var out pause.SetOutput
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusOK || out.Cleared != 1 {
+		t.Fatalf("resume to the named peer = %d %q", rr.Code, rr.Body.String())
+	}
+	if p := out.Peers["laptop"]; !p.OK || p.Error != "" {
+		t.Fatalf("the named peer must be resumed: %+v", out.Peers)
+	}
+
+	// all_peers reaches the same enabled peer when no list is named.
+	rr = pauseRoute(h, http.MethodPost, "/api/pause/resume", `{"all":true,"actor":"cli","all_peers":true}`, nil)
+	out = pause.SetOutput{}
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusOK {
+		t.Fatalf("resume all to every peer = %d %q", rr.Code, rr.Body.String())
+	}
+	if p := out.Peers["laptop"]; !p.OK || p.Error != "" {
+		t.Fatalf("all_peers must reach the enabled peer: %+v", out.Peers)
+	}
+	fp.mu.Lock()
+	defer fp.mu.Unlock()
+	if len(fp.calls) != 2 {
+		t.Fatalf("peer calls = %v, want one resume for the named peer and one for all_peers", fp.calls)
+	}
+	for i, c := range fp.calls {
+		if !strings.HasPrefix(c, "POST /api/pause/resume ") {
+			t.Errorf("peer call %d = %q", i, c)
+		}
+	}
+	if !strings.Contains(fp.calls[0], `"scope":"global"`) {
+		t.Errorf("the named-peer resume must carry the local scope: %q", fp.calls[0])
+	}
+	if !strings.Contains(fp.calls[1], `"all":true`) {
+		t.Errorf("the all_peers resume must carry all: %q", fp.calls[1])
 	}
 }
