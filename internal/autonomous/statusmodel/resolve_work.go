@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 )
 
-// Detail is the status_detail block: the same shape on every surface.
 type Detail struct {
 	Code       string `json:"code"`
 	Kind       Kind   `json:"kind"`
@@ -23,7 +22,6 @@ type Detail struct {
 	AllowedActions []string          `json:"allowed_actions,omitempty"`
 }
 
-// The parts of a parent line, in the order they are shown.
 const (
 	LineOwn     = "own"
 	LineAction  = "action"
@@ -55,8 +53,7 @@ type Facts struct {
 	Path, Step, Fork string
 	Links            []string
 	AllowedActions   []string
-	// Parts are the blocks of the records under this one.
-	Parts []Detail
+	Parts            []Detail
 }
 
 type AutomatonFacts struct {
@@ -69,7 +66,6 @@ type AutomatonFacts struct {
 }
 
 type OldRecord struct {
-	// Researched is the Automaton code research established, or empty.
 	Researched  string
 	ProofPassed bool
 }
@@ -120,7 +116,6 @@ func ResolveStory(f StoryFacts) Detail { return resolveWork(LevelStory, f.Facts,
 
 func ResolveTask(f TaskFacts) Detail { return resolveWork(LevelTask, f.Facts, f.Automaton) }
 
-// notStarted are the Automaton values a hold on unplanned work can still stop.
 var notStarted = []string{"draft", "needs_review", "approved", "revisions_asked"}
 
 const codeCannotTell = "cannot_tell"
@@ -280,8 +275,7 @@ func fill(text string, w Words) (string, map[string]string) {
 	return strings.NewReplacer(pairs...).Replace(text), values
 }
 
-// parentLine summarises the records under one: action, problems, why. A stop of
-// the parent's own comes first; an ended parent has nothing left to explain.
+// A stop of the parent's own comes first; an ended parent has nothing left to explain.
 func parentLine(own Detail, parts []Detail) []LinePart {
 	if own.Kind == KindEnded {
 		return nil

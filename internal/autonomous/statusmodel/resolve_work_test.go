@@ -63,14 +63,21 @@ func TestStoryAndTaskNotCompletedBeforeAutomaton(t *testing.T) {
 				t.Errorf("%s under %s: %s %q, want completed", level, name, d.Code, d.Text)
 			}
 		}
-		// A redone result outranks the Automaton's end.
 		for level, d := range work(parent, check, factCause(sm.FactUsedRedoneResult)) {
 			if d.Code != "awaiting_recheck" || claimsCompleted(d) {
 				t.Errorf("%s redone under %s: %s %q", level, name, d.Code, d.Text)
 			}
 		}
+		if d := sm.ResolveTask(sm.TaskFacts{Facts: sm.Facts{Status: "completed",
+			Causes: []sm.Cause{factCause(sm.FactBuiltAwaitingProof)}},
+			Automaton: parent}); d.Code != "completed" || d.Kind != sm.KindEnded {
+			t.Errorf("%s claimed as unlanded: %s %q", name, d.Code, d.Text)
+		}
 	}
-	// With no check the value alone says neither verified nor completed.
+	if d := sm.ResolveAutomaton(sm.AutomatonFacts{Facts: sm.Facts{Status: "built_awaiting_proof",
+		Causes: []sm.Cause{factCause(sm.FactUsedRedoneResult)}}}); d.Code != "awaiting_recheck" {
+		t.Errorf("recheck over an unlanded build: %s %q", d.Code, d.Text)
+	}
 	for level, d := range work(automaton("running")) {
 		if d.Code != "finished_awaiting_next" || d.Text != "Built, awaiting landing" {
 			t.Errorf("%s unchecked: %s %q", level, d.Code, d.Text)
@@ -82,6 +89,11 @@ func TestStoryAndTaskNotCompletedBeforeAutomaton(t *testing.T) {
 				t.Errorf("%s unchecked under %s: %s %q", level, parent.Code, d.Code, d.Text)
 			}
 		}
+	}
+	if d := sm.ResolveTask(sm.TaskFacts{Facts: sm.Facts{Status: "completed",
+		Causes: []sm.Cause{factCause(sm.FactBuiltAwaitingProof)}, Words: sm.Words{Next: "landing", Last: "Built"}},
+		Automaton: automaton("running")}); d.Code != "finished_awaiting_next" || d.Text != "Built, awaiting landing" {
+		t.Errorf("a caller's claim over an unlanded parent: %s %q", d.Code, d.Text)
 	}
 }
 
@@ -118,6 +130,10 @@ func TestUnreadableFactReadsCannotTell(t *testing.T) {
 			}
 		}
 	}
+	if got := sm.ResolveTask(sm.TaskFacts{Facts: sm.Facts{Status: "completed",
+		Causes: []sm.Cause{factCause(sm.FactUnreadable)}, Words: sm.Words{What: "my words"}}, Automaton: proven}); got.Text != "Cannot tell: my words" {
+		t.Errorf("a stored what: %q", got.Text)
+	}
 	// The decision gate's own sentence is not an unknown wait.
 	d := sm.ResolveTask(sm.TaskFacts{Facts: sm.Facts{Status: "waiting_decision", Causes: []sm.Cause{waitCause("")}}})
 	if d.Code != "awaiting_decision" {
@@ -140,15 +156,17 @@ func TestUnplannedAutomatonReadsHeld(t *testing.T) {
 			t.Errorf("%s planned: %q", status, got.Text)
 		}
 	}
-	// Work already under way or ended is not reported as held.
 	for _, status := range []string{"planning", "running", "completed", "cancelled", "failed", "blocked", "paused"} {
 		if d := resolve(status, true); d.Code != resolve(status, false).Code {
 			t.Errorf("%s unplanned: %s %q", status, d.Code, d.Text)
 		}
 	}
-	// A hold already recorded keeps its own words.
 	if d := resolve("held", true); d.Code != "held" {
 		t.Errorf("held and unplanned: %s", d.Code)
+	}
+	if d := sm.ResolveAutomaton(sm.AutomatonFacts{Facts: sm.Facts{Status: "draft",
+		Causes: []sm.Cause{factCause(sm.FactUnreadable)}}, Unplanned: true}); d.Code != "cannot_tell" {
+		t.Errorf("an unreadable draft: %s %q", d.Code, d.Text)
 	}
 }
 
@@ -181,9 +199,13 @@ func TestOldRecordLabelOrder(t *testing.T) {
 	if task.Code != "closed_before_proof" {
 		t.Errorf("task of an old record: %s %q", task.Code, task.Text)
 	}
+	if d := sm.ResolveAutomaton(sm.AutomatonFacts{Facts: sm.Facts{Status: "archived",
+		Causes: []sm.Cause{factCause(sm.FactUnreadable)}}, Old: &sm.OldRecord{Researched: "cancelled"}}); d.Code != "cannot_tell" || d.Kind != sm.KindStopped {
+		t.Errorf("an unreadable old record: %s %q", d.Code, d.Text)
+	}
 }
 
-// Source: types.go Entry (the table's own definition): which cause is asked first.
+// Source: plan v7 section 1 (when two are true: ended; the object's own stop; pause (only when nothing is still doing); doing; waiting) and types.go Entry (the table's own definition): which cause is asked first.
 func TestCauseOrderDoesNotDependOnTheReader(t *testing.T) {
 	task := func(status string, causes ...sm.Cause) sm.Detail {
 		return sm.ResolveTask(sm.TaskFacts{Facts: sm.Facts{Status: status, Causes: causes}})
@@ -211,7 +233,7 @@ func TestCauseOrderDoesNotDependOnTheReader(t *testing.T) {
 		t.Errorf("actions %v", d.AllowedActions)
 	}
 	if got := task("pending"); got.Text != "Awaiting pickup" {
-		t.Errorf("nothing done yet: %q", got.Text)
+		t.Errorf("Nothing done yet: %q", got.Text)
 	}
 }
 
@@ -250,5 +272,11 @@ func TestParentLineOrderAndCounts(t *testing.T) {
 	}
 	if got := line("cancelled", parts); got != nil {
 		t.Errorf("an ended parent's line = %v", got)
+	}
+	if got := task("in_progress", sm.Words{}); got.Text != sm.SoftwarePathActivity {
+		t.Errorf("in_progress without a word: %q", got.Text)
+	}
+	if got := task("blocked", sm.Words{}); len(got.Values) > 0 {
+		t.Errorf("values stored with none given: %v", got.Values)
 	}
 }
