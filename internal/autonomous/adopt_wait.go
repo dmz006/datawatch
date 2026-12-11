@@ -18,8 +18,7 @@ type AdoptedWaitPorts struct {
 	NudgeAfter time.Duration // idle window before the one completion nudge
 	StallAfter time.Duration // silence window after the nudge before a stall
 
-	// Facts reads the session's handle and facts. ok=false means the session no
-	// longer exists.
+	// Facts reads the session's handle and facts. ok=false: the session is gone.
 	Facts func(sessionID string) (h sessionfacts.Handle, f sessionfacts.Facts, ok bool)
 	// Nudge returns the idle-nudge hooks for the session.
 	Nudge func(sessionID string) WorkerNudgeHooks
