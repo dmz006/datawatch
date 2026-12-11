@@ -16,8 +16,7 @@ const (
 	// MergeBlockKindDirtyWorktree: the Automaton worktree has uncommitted
 	// tracked changes, so MergeTaskBranch refuses to merge.
 	MergeBlockKindDirtyWorktree = "dirty_worktree"
-	// MergeBlockKindMergeFailed: MergeTaskBranch returned an error that no
-	// other kind explains; Reason carries the error text.
+	// Reason carries the error text.
 	MergeBlockKindMergeFailed = "merge_failed"
 )
 
@@ -55,8 +54,6 @@ func (m *Manager) clearMergeBlock(t *Task) error {
 	return m.clearMergeBlockOfKind(t, "")
 }
 
-// clearMergeBlockOfKind removes the task's merge block when it is of the given
-// kind (any kind when kind is empty), saving only when one was removed.
 func (m *Manager) clearMergeBlockOfKind(t *Task, kind string) error {
 	had := false
 	m.store.WithLock(func() {

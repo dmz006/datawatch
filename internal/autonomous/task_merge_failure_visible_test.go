@@ -32,8 +32,8 @@ func TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit(t *testing.
 	}
 }
 
-// docs/datawatch-definitions.md "Merge blocked": the block stays through a failing
-// retry, raises one alert, and goes away when the merge lands.
+// One alert the first time (recorded decision, docs/plans/README.md:654); it clears when the
+// merge lands (docs/howto/automation-tab.md:326); the block is the "Merge blocked" record (docs/datawatch-definitions.md).
 func TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge(t *testing.T) {
 	f := dsmFixture(t, dsmBaseRules)
 	f.commit(DefaultRulesFile, dsmBaseRules+dsmDaemon)

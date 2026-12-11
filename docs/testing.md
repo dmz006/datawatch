@@ -3282,3 +3282,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | `GET /api/autonomous/prds?status=held` answers 200 and lists only the held Automata; a draft Automaton is not listed. |
 | **Actual** | Fixed: the named test passes in both packages. Before the fix the server test failed with 400. Not run: a live daemon request (`GET /api/autonomous/prds?status=held` with one held and one draft Automaton) and the smoke check; neither is wired into `scripts/release-smoke.sh` on this branch. |
 | **Result** | PASS (unit tests) |
+
+## A merge that fails for any reason is recorded as a block (2026-12-11)
+
+### BUG: a task merge that failed for any reason was only logged
+
+| Field | Details |
+|-------|---------|
+| **Description** | `foldFinishedTask` (internal/autonomous/task_merge.go) only logged an error returned by `MergeTaskBranch` and left the finished task pending with no merge block, for any cause but a dirty Automaton worktree (the only cause that recorded a block and raised an alert). |
+| **Steps** | Offline clone after `make docs-index`. `go test ./internal/autonomous -run '^(TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit\|TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge)$' -count=1 -timeout 30m`. The loss test drives `foldFinishedTask` with an uncommitted rules-file edit in the task worktree; the behaviour test folds twice (one alert), runs a failing `MergeTaskBranch` retry (the block stays, Attempts 2), then commits the edit and merges (the block clears). |
+| **Expected** | The failed merge records `merge_block` kind `merge_failed`, the error text as the reason and a next action (docs/datawatch-definitions.md "Merge blocked"; docs/howto/automation-tab.md:326); one alert "Automaton merge blocked" the first time (recorded decision, docs/plans/README.md:654); the block survives a failing retry and clears when the merge lands. |
+| **Actual** | Fixed: both tests PASS. Red under mutation (base restored after each): the `recordMergeFailure` call in `foldFinishedTask` removed -> both FAIL (`task_merge_failure_visible_test.go:24` "nothing was recorded (block <nil>)", `:55` "the failing retry did not keep the block: <nil>"); the alert forced on every failure -> `TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge` FAILs (`:58` "alerts after the same failure twice = [Automaton merge blocked Automaton merge blocked], want one"); the unconditional any-kind clear after the dirty check restored -> both FAIL (`:24`, `:55`); the clear-on-Merged removed -> `:65` "after the edit was committed: merged <nil> block &{Kind:merge_failed ...}". |
+| **Result** | PASS |

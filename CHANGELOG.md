@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A start that waited for capacity checks the model use again, so switching the default LLM backend during the wait cannot launch a backend that is not allowed for that work.
 - The Automata list status filter now accepts `held` in addition to the existing status values, so an Automaton in the held state can be found through `GET /api/autonomous/prds?status=held` and the same filter in the CLI, MCP, chat, comm, web view and Android/iPhone interfaces.
 - `PATCH /api/autonomous/prds/{id}` takes an optional `expected_rev`; a save made from an out-of-date read answers 409 and saves nothing.
+- A finished task whose merge fails for any reason now shows why: the merge block carries the error text and the next action, one alert is raised the first time, and the block goes when the merge lands. Before, only an uncommitted edit in the Automaton worktree was recorded.
 
 ### Added
 - Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.
