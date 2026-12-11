@@ -54,7 +54,7 @@ func TestHandleCapacity_EmptyAndPopulated(t *testing.T) {
 	}
 }
 
-// internal/server/hllm003_audit_actor.go (auditActor): the actor of a set_priority change is the caller the request presents, not a fixed name.
+// docs/datawatch-definitions.md, Priority: the order entry names who set it, the operator or the peer or session that made the request.
 func TestHandleAutonomousPRDs_SetPriority(t *testing.T) {
 	spy := &prioritySpy{}
 	s := &Server{autonomousMgr: spy}

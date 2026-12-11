@@ -142,7 +142,7 @@ func TestPriorityChangeLogged(t *testing.T) {
 	}
 }
 
-// internal/autonomous/api.go (SetPRDPriority): the API wrapper hands the caller to the order entry, it is not where the name is invented.
+// docs/datawatch-definitions.md, Priority: the order entry names who set the priority, the session or peer that made the request.
 func TestPriorityChangeActorComesThroughTheAPI(t *testing.T) {
 	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
 	if err != nil {
