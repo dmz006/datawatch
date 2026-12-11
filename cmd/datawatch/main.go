@@ -8240,15 +8240,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return autonomouspkg.WaitAdopted(ctx, w, autonomouspkg.AdoptedWaitPorts{
 					NudgeAfter: nudgeAfter,
 					StallAfter: stallAfter,
-					Facts: func(sessionID string) (sessionfacts.Handle, sessionfacts.Facts, bool) {
-						s, ok := mgr.GetSession(sessionID)
-						if !ok {
-							return sessionfacts.Handle{}, sessionfacts.Facts{}, false
-						}
-						h := sessionHandle(s)
-						f, err := engineSessions.Facts(ctx, h)
-						return h, f, err == nil
-					},
+					Facts:      engineSessions.adoptedFacts(ctx),
 					Nudge: func(sessionID string) autonomouspkg.WorkerNudgeHooks {
 						return workerNudgeHooks(mgr, amgr, sessionID, w.PRDID, w.TaskID, idleLimit, stallAfter)
 					},

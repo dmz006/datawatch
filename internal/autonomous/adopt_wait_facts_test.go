@@ -9,7 +9,6 @@ import (
 	"github.com/dmz006/datawatch/internal/sessionfacts"
 )
 
-// factsFromFakes joins a test's state, completion and launch failure fakes into the one facts port.
 func factsFromFakes(
 	status func(string) (session.State, string, bool),
 	completed func(string) bool,

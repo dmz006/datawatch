@@ -166,6 +166,18 @@ func (d *daemonSessions) Facts(_ context.Context, h sessionfacts.Handle, wants .
 	return f, nil
 }
 
+func (d *daemonSessions) adoptedFacts(ctx context.Context) func(sessionID string) (sessionfacts.Handle, sessionfacts.Facts, bool) {
+	return func(sessionID string) (sessionfacts.Handle, sessionfacts.Facts, bool) {
+		s, ok := d.mgr.GetSession(sessionID)
+		if !ok {
+			return sessionfacts.Handle{}, sessionfacts.Facts{}, false
+		}
+		h := sessionHandle(s)
+		f, err := d.Facts(ctx, h)
+		return h, f, err == nil
+	}
+}
+
 func (d *daemonSessions) End(_ context.Context, h sessionfacts.Handle, note sessionfacts.EndNote) error {
 	if !note.RemoveRecord {
 		return d.kill(h.ID, note.Caller, note.Reason)
