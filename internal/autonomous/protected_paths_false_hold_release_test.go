@@ -257,7 +257,7 @@ func TestReleaseFalseProtectedPathHoldsLeavesBlockActionHoldAlone(t *testing.T) 
 }
 
 // docs/datawatch-definitions.md "Paused by operator": a pause allows no restart, so the boot sweep leaves
-// the hold and its question alone and releases the task only after the resume.
+// the hold and its question alone; a later sweep (the next start) releases it.
 func TestReleaseFalseProtectedPathHoldsWaitsOutAPause(t *testing.T) {
 	cases := map[string]struct {
 		pause  func(*Manager, *PRD)
@@ -298,7 +298,7 @@ func TestReleaseFalseProtectedPathHoldsWaitsOutAPause(t *testing.T) {
 
 			c.resume(m, prd)
 			if got := m.ReleaseFalseProtectedPathHolds(context.Background()); !sameSet(got, []string{task.ID}) {
-				t.Errorf("after the resume released = %v, want %v", got, task.ID)
+				t.Errorf("the later sweep (next start) released = %v, want %v", got, task.ID)
 			}
 		})
 	}

@@ -73,7 +73,7 @@ func (m *Manager) ReleaseFalseProtectedPathHolds(ctx context.Context) []string {
 			continue // a held, paused or closed Automaton's tasks are never released
 		}
 		if _, paused := m.pauseBlock(prd.ProjectDir); paused {
-			continue // the hold and its question stay until the pause ends
+			continue // the hold and its question stay until you answer the question or the next start checks it again
 		}
 		for si := range prd.Story {
 			for ti := range prd.Story[si].Tasks {
