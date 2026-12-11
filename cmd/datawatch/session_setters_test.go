@@ -311,6 +311,7 @@ type wiringRecorder struct {
 	state        func(sessionID string) string
 	lastLife     func(sessionID string) time.Time
 	deleteFn     func(sessionID string)
+	startCheck   autonomouspkg.NewStartCheckFn
 }
 
 func (r *wiringRecorder) SetSessions(s sessionfacts.Sessions)                      { r.sessions = s }
@@ -326,12 +327,13 @@ func (r *wiringRecorder) SetSessionAgentStartedFn(fn func(string) bool)         
 func (r *wiringRecorder) SetSessionStateFn(fn func(string) string)                 { r.state = fn }
 func (r *wiringRecorder) SetSessionLastLifeFn(fn func(string) time.Time)           { r.lastLife = fn }
 func (r *wiringRecorder) SetSessionDeleteFn(fn func(string))                       { r.deleteFn = fn }
+func (r *wiringRecorder) SetSessionStartCheckFn(fn autonomouspkg.NewStartCheckFn)  { r.startCheck = fn }
 
 // Design piece 66, second read change 11: the engine is handed the adapter, and each function it gets answers as the adapter's method does.
 func TestEngineIsWiredToTheAdapterMethods(t *testing.T) {
 	a, records, _ := setterSessions(t)
 	rec := &wiringRecorder{}
-	wireEngineSessions(rec, a)
+	wireSessionSetters(rec, a)
 	if rec.sessions != sessionfacts.Sessions(a) {
 		t.Error("the engine is not handed the adapter")
 	}
@@ -342,6 +344,7 @@ func TestEngineIsWiredToTheAdapterMethods(t *testing.T) {
 		"SetSessionContinueLineFn": rec.contLine != nil, "SetSessionOutputFn": rec.output != nil,
 		"SetSessionAgentStartedFn": rec.agentStarted != nil, "SetSessionStateFn": rec.state != nil,
 		"SetSessionLastLifeFn": rec.lastLife != nil, "SetSessionDeleteFn": rec.deleteFn != nil,
+		"SetSessionStartCheckFn": rec.startCheck != nil,
 	} {
 		if !set {
 			t.Errorf("%s is not wired", name)
@@ -390,6 +393,17 @@ func TestEngineIsWiredToTheAdapterMethods(t *testing.T) {
 	}
 	if err, want := rec.contLine(none, "made-up decision"), a.continueLine(none, "made-up decision"); fmt.Sprint(err) != fmt.Sprint(want) || err == nil {
 		t.Errorf("continue line of an unknown session = %v, want %v", err, want)
+	}
+	mgr, fake := adapterManager(t)
+	adapterRecord(t, mgr, "gg01", "", session.Session{State: session.StateWaitingInput, BackendFamily: "claude-code", TmuxSession: "cs-gg01"})
+	fake.Pane["cs-gg01"] = "made-up screen"
+	screen := &wiringRecorder{}
+	wireSessionSetters(screen, &daemonSessions{mgr: mgr, cfg: config.DefaultConfig()})
+	now := time.Now()
+	for id, want := range map[string]bool{"testhost-gg01": true, none: false} {
+		if _, judged := screen.startCheck(id, time.Minute, now, now).Observe(now, string(session.StateWaitingInput)); judged != want {
+			t.Errorf("start check of %s judged = %v, want %v from the adapter's screen", id, judged, want)
+		}
 	}
 	rec.deleteFn(none)
 }
