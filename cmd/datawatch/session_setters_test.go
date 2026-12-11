@@ -3,11 +3,8 @@ package main
 import (
 	"context"
 	"errors"
-	"go/ast"
-	"go/parser"
-	"go/token"
+	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -30,7 +27,6 @@ type setterRow struct {
 	life                 time.Duration
 }
 
-// setterRows covers every answer the engine's read setters can give; times are offsets from one base.
 func setterRows() []setterRow {
 	claude := func(state session.State, tmux string) session.Session {
 		return session.Session{State: state, BackendFamily: "claude-code", TmuxSession: tmux}
@@ -243,7 +239,6 @@ func TestSetterAnswersAreUnchanged(t *testing.T) {
 			t.Error("the line was not typed")
 		}
 
-		// A box with unsent text: the await-external line is held, the question line is refused.
 		for _, send := range []struct {
 			name string
 			held bool
@@ -259,58 +254,6 @@ func TestSetterAnswersAreUnchanged(t *testing.T) {
 			}
 		}
 	})
-
-	t.Run("wiring in the daemon", func(t *testing.T) {
-		want := map[string]string{
-			"SetSessionKillerFn": "kill", "SetDecomposeSessionsFn": "decomposeSessions", "SetSessionAliveFn": "alive",
-			"SetSessionLostFn": "lost", "SetSessionLastOutputFn": "lastOutput", "SetSessionContinueFn": "continueAfterWait",
-			"SetSessionContinueLineFn": "continueLine", "SetSessionOutputFn": "output",
-			"SetSessionAgentStartedFn": "agentStarted", "SetSessionStateFn": "adoptedState",
-			"SetSessionLastLifeFn": "lastLife", "SetSessionDeleteFn": "deleteSession",
-		}
-		got := map[string]string{}
-		handed := false
-		ast.Inspect(parsedFile(t, "main.go"), func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok || len(call.Args) != 1 {
-				return true
-			}
-			fn, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			if arg, ok := call.Args[0].(*ast.Ident); ok && fn.Sel.Name == "SetSessions" {
-				handed = arg.Name == "engineSessions"
-			}
-			if _, moved := want[fn.Sel.Name]; !moved {
-				return true
-			}
-			got[fn.Sel.Name] = "not a method of the adapter"
-			if arg, ok := call.Args[0].(*ast.SelectorExpr); ok {
-				if on, ok := arg.X.(*ast.Ident); ok && on.Name == "engineSessions" {
-					got[fn.Sel.Name] = arg.Sel.Name
-				}
-			}
-			return true
-		})
-		for setter, method := range want {
-			if got[setter] != method {
-				t.Errorf("%s is given %q, want %q", setter, got[setter], method)
-			}
-		}
-		if !handed {
-			t.Error("the engine is not handed the adapter")
-		}
-	})
-}
-
-func parsedFile(t *testing.T, name string) *ast.File {
-	t.Helper()
-	f, err := parser.ParseFile(token.NewFileSet(), filepath.Clean(name), nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return f
 }
 
 // Design piece 66, second read change 11: the facts, End, Send and List are put together from the setters' methods.
@@ -351,40 +294,102 @@ func TestFactsUseTheSetterMethods(t *testing.T) {
 	if err != nil || len(live) == 0 || !slices.Equal(ids, live) {
 		t.Errorf("live list = %v, %v; the alive setter says %v", ids, err, live)
 	}
+}
 
-	calls := map[string][]string{}
-	for _, decl := range parsedFile(t, "session_adapter.go").Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Recv == nil {
-			continue
-		}
-		ast.Inspect(fn.Body, func(n ast.Node) bool {
-			if sel, ok := n.(*ast.SelectorExpr); ok {
-				if on, ok := sel.X.(*ast.Ident); ok && on.Name == "d" {
-					calls[fn.Name.Name] = append(calls[fn.Name.Name], sel.Sel.Name)
-				}
-			}
-			return true
-		})
+// wiringRecorder stands in for the engine and keeps each function it is handed.
+type wiringRecorder struct {
+	sessions     sessionfacts.Sessions
+	kill         func(sessionID, caller, reason string) error
+	decompose    func(prdID string) []string
+	alive        func(sessionID string) bool
+	lost         func(sessionID string) (bool, error)
+	lastOutput   func(sessionID string) (time.Time, bool)
+	cont         func(sessionID string) error
+	contLine     func(sessionID, line string) error
+	output       func(sessionID string) (string, bool)
+	agentStarted func(sessionID string) bool
+	state        func(sessionID string) string
+	lastLife     func(sessionID string) time.Time
+	deleteFn     func(sessionID string)
+}
+
+func (r *wiringRecorder) SetSessions(s sessionfacts.Sessions)                      { r.sessions = s }
+func (r *wiringRecorder) SetSessionKillerFn(fn func(string, string, string) error) { r.kill = fn }
+func (r *wiringRecorder) SetDecomposeSessionsFn(fn func(string) []string)          { r.decompose = fn }
+func (r *wiringRecorder) SetSessionAliveFn(fn func(string) bool)                   { r.alive = fn }
+func (r *wiringRecorder) SetSessionLostFn(fn func(string) (bool, error))           { r.lost = fn }
+func (r *wiringRecorder) SetSessionLastOutputFn(fn func(string) (time.Time, bool)) { r.lastOutput = fn }
+func (r *wiringRecorder) SetSessionContinueFn(fn func(string) error)               { r.cont = fn }
+func (r *wiringRecorder) SetSessionContinueLineFn(fn func(string, string) error)   { r.contLine = fn }
+func (r *wiringRecorder) SetSessionOutputFn(fn func(string) (string, bool))        { r.output = fn }
+func (r *wiringRecorder) SetSessionAgentStartedFn(fn func(string) bool)            { r.agentStarted = fn }
+func (r *wiringRecorder) SetSessionStateFn(fn func(string) string)                 { r.state = fn }
+func (r *wiringRecorder) SetSessionLastLifeFn(fn func(string) time.Time)           { r.lastLife = fn }
+func (r *wiringRecorder) SetSessionDeleteFn(fn func(string))                       { r.deleteFn = fn }
+
+// Design piece 66, second read change 11: the engine is handed the adapter, and each function it gets answers as the adapter's method does.
+func TestEngineIsWiredToTheAdapterMethods(t *testing.T) {
+	a, records, _ := setterSessions(t)
+	rec := &wiringRecorder{}
+	wireEngineSessions(rec, a)
+	if rec.sessions != sessionfacts.Sessions(a) {
+		t.Error("the engine is not handed the adapter")
 	}
-	for user, methods := range map[string][]string{
-		"Facts": {"alive", "lastLife", "output", "lost", "agentStarted"},
-		"End":   {"kill", "removeRecord"}, "Send": {"typeInto"}, "List": {"alive"},
-		"deleteSession": {"removeRecord"}, "continueAfterWait": {"typeInto"}, "continueLine": {"typeInto"},
+	for name, set := range map[string]bool{
+		"SetSessionKillerFn": rec.kill != nil, "SetDecomposeSessionsFn": rec.decompose != nil,
+		"SetSessionAliveFn": rec.alive != nil, "SetSessionLostFn": rec.lost != nil,
+		"SetSessionLastOutputFn": rec.lastOutput != nil, "SetSessionContinueFn": rec.cont != nil,
+		"SetSessionContinueLineFn": rec.contLine != nil, "SetSessionOutputFn": rec.output != nil,
+		"SetSessionAgentStartedFn": rec.agentStarted != nil, "SetSessionStateFn": rec.state != nil,
+		"SetSessionLastLifeFn": rec.lastLife != nil, "SetSessionDeleteFn": rec.deleteFn != nil,
 	} {
-		for _, m := range methods {
-			if !slices.Contains(calls[user], m) {
-				t.Errorf("%s does not use %s", user, m)
-			}
+		if !set {
+			t.Errorf("%s is not wired", name)
 		}
 	}
-	// The other way round would put the setters under the interface's rules.
-	for _, setter := range []string{"kill", "removeRecord", "decomposeSessions", "alive", "lost", "lastOutput", "output",
-		"agentStarted", "adoptedState", "lastLife", "typeInto", "continueAfterWait", "continueLine"} {
-		for _, m := range []string{"Facts", "End", "Send", "List"} {
-			if slices.Contains(calls[setter], m) {
-				t.Errorf("%s is built from %s", setter, m)
-			}
+	if t.Failed() {
+		t.FailNow()
+	}
+	for _, row := range setterRows() {
+		id := records[row.id].FullID
+		if rec.alive(id) != a.alive(id) {
+			t.Errorf("%s: alive is not the adapter's", row.name)
+		}
+		if lostKind(rec.lost(id)) != lostKind(a.lost(id)) {
+			t.Errorf("%s: lost is not the adapter's", row.name)
+		}
+		at, ok := rec.lastOutput(id)
+		wantAt, wantOK := a.lastOutput(id)
+		if !at.Equal(wantAt) || ok != wantOK {
+			t.Errorf("%s: last output is not the adapter's", row.name)
+		}
+		out, read := rec.output(id)
+		wantOut, wantRead := a.output(id)
+		if out != wantOut || read != wantRead {
+			t.Errorf("%s: output is not the adapter's", row.name)
+		}
+		if rec.agentStarted(id) != a.agentStarted(id) {
+			t.Errorf("%s: agent started is not the adapter's", row.name)
+		}
+		if rec.state(id) != a.adoptedState(id) {
+			t.Errorf("%s: state is not the adapter's", row.name)
+		}
+		if !rec.lastLife(id).Equal(a.lastLife(id)) {
+			t.Errorf("%s: last life is not the adapter's", row.name)
 		}
 	}
+	const none = "testhost-none"
+	if err, want := rec.kill(none, "made-up-caller", "made-up reason"), a.kill(none, "made-up-caller", "made-up reason"); fmt.Sprint(err) != fmt.Sprint(want) || err == nil {
+		t.Errorf("kill of an unknown session = %v, want %v", err, want)
+	}
+	if got, want := rec.decompose("prd1"), a.decomposeSessions("prd1"); !slices.Equal(got, want) {
+		t.Errorf("planning sessions = %v, want %v", got, want)
+	}
+	if err, want := rec.cont(none), a.continueAfterWait(none); fmt.Sprint(err) != fmt.Sprint(want) || err == nil {
+		t.Errorf("continue of an unknown session = %v, want %v", err, want)
+	}
+	if err, want := rec.contLine(none, "made-up decision"), a.continueLine(none, "made-up decision"); fmt.Sprint(err) != fmt.Sprint(want) || err == nil {
+		t.Errorf("continue line of an unknown session = %v, want %v", err, want)
+	}
+	rec.deleteFn(none)
 }

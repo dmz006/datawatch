@@ -290,3 +290,44 @@ func sessionHandle(s *session.Session) sessionfacts.Handle {
 		Node: s.ComputeNodeRef, ProfileFallbackReason: s.ProfileFallbackReason,
 	}
 }
+
+// engineSetters is the part of the engine's manager that takes the session adapter.
+type engineSetters interface {
+	SetSessions(sessionfacts.Sessions)
+	SetSessionKillerFn(func(sessionID, caller, reason string) error)
+	SetDecomposeSessionsFn(func(prdID string) []string)
+	SetSessionAliveFn(func(sessionID string) bool)
+	SetSessionLostFn(func(sessionID string) (done bool, err error))
+	SetSessionLastOutputFn(func(sessionID string) (time.Time, bool))
+	SetSessionContinueFn(func(sessionID string) error)
+	SetSessionContinueLineFn(func(sessionID, line string) error)
+	SetSessionOutputFn(func(sessionID string) (output string, ok bool))
+	SetSessionAgentStartedFn(func(sessionID string) bool)
+	SetSessionStateFn(func(sessionID string) string)
+	SetSessionLastLifeFn(func(sessionID string) time.Time)
+	SetSessionDeleteFn(func(sessionID string))
+}
+
+// wireEngineSessions hands the engine the adapter and the adapter's answer to each engine read.
+func wireEngineSessions(e engineSetters, d *daemonSessions) {
+	e.SetSessions(d)
+	e.SetSessionKillerFn(d.kill)
+	e.SetDecomposeSessionsFn(d.decomposeSessions)
+	// Liveness for boot-time stuck-task reconciliation.
+	e.SetSessionAliveFn(d.alive)
+	e.SetSessionLostFn(d.lost)
+	// Age gate for boot-resume: a live worker's last activity counts as PRD activity.
+	e.SetSessionLastOutputFn(d.lastOutput)
+	// Await-external: resume a parked worker; it keeps its own context.
+	e.SetSessionContinueFn(d.continueAfterWait)
+	// The coordinator tick prompts a session blocked on a question with the operator's decision.
+	e.SetSessionContinueLineFn(d.continueLine)
+	// Boot-resume: recorded output of a session that ended while the daemon was down.
+	e.SetSessionOutputFn(d.output)
+	// Boot-resume adopts a live session only once its agent has started.
+	e.SetSessionAgentStartedFn(d.agentStarted)
+	e.SetSessionStateFn(d.adoptedState)
+	e.SetSessionLastLifeFn(d.lastLife)
+	// Executor sessions are removed once their task is terminal.
+	e.SetSessionDeleteFn(d.deleteSession)
+}
