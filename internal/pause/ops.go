@@ -8,7 +8,7 @@ import (
 	"github.com/dmz006/datawatch/internal/ops"
 )
 
-// SetInput is what pause.set takes. A body may carry an actor label too; it is read but not offered as an input.
+// a body may carry an actor label too; it is read but not offered as an input
 type SetInput struct {
 	Scope    string   `json:"scope" required:"true" desc:"global or project"`
 	Reason   string   `json:"reason" required:"true" desc:"Why work is paused (recorded in the audit log)"`
@@ -36,7 +36,7 @@ func (in *SetInput) UnmarshalJSON(body []byte) error {
 	return nil
 }
 
-// SetOutput is the state this daemon reports after a pause, and the state a peer reports back.
+// a peer reports this same state back
 type SetOutput struct {
 	Paused   bool                  `json:"paused"`
 	Global   *Entry                `json:"global,omitempty"`
@@ -44,7 +44,6 @@ type SetOutput struct {
 	Peers    map[string]PeerResult `json:"peers,omitempty"`
 }
 
-// PeerResult is what one federation peer answered.
 type PeerResult struct {
 	OK    bool       `json:"ok"`
 	Error string     `json:"error,omitempty"`
@@ -53,7 +52,6 @@ type PeerResult struct {
 
 const notProduced = "today's scope, actor and chat reading rules are not yet carried by the produced adapters"
 
-// SetDefinition is the pause-set operation. Its handler is bound by the daemon, which owns the store.
 func SetDefinition() ops.Definition {
 	offered := ops.Offer{Offered: true}
 	return ops.Definition{
@@ -83,5 +81,4 @@ func SetDefinition() ops.Definition {
 	}
 }
 
-// Operations lists every operation this package declares, for the daemon and the tool server to read.
 func Operations() []ops.Definition { return []ops.Definition{SetDefinition()} }

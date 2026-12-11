@@ -33,7 +33,6 @@ func pauseOpStatus(err error) int {
 	return http.StatusInternalServerError
 }
 
-// bindPauseOperations puts the pause definitions in the registry with their handlers, once the daemon has a store.
 func (s *HTTPServer) bindPauseOperations() {
 	for _, def := range pause.Operations() {
 		if _, done := s.operations.Get(def.ID); done {
@@ -61,7 +60,7 @@ func (s *Server) pauseSetHandler(ctx context.Context, _ ops.Call, in any) (any, 
 	return out, nil
 }
 
-// pauseSet pauses work here and sends the pause to the peers the request names; the hand route and the definition share it.
+// the hand route and the definition share it.
 func (s *Server) pauseSet(ctx context.Context, req pauseRequest) (pauseResponse, error) {
 	if s.pauseStore == nil {
 		return pauseResponse{}, errPauseUnavailable
