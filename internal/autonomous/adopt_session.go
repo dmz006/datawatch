@@ -139,8 +139,7 @@ type adoptedStartWatch struct {
 	now func() time.Time
 	// interval is the probe period; <= 0 uses adoptedSessionPollInterval.
 	interval time.Duration
-	// Nil until the wait begins.
-	check StartCheck
+	check    StartCheck
 }
 
 // failureTail returns the lines recorded when the bound fired, for the task's
