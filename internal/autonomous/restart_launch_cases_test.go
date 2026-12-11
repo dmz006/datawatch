@@ -91,7 +91,7 @@ func TestRestartLaunchCases(t *testing.T) {
 		// The agent process runs in the pane, so the boot gate adopts the session.
 		m.SetSessionAgentStartedFn(func(id string) bool { return id == "sess-warm" })
 		// The start-confirm watch reads a parked pane with no assistant turn.
-		m.SetSessionPaneFn(func(string) (string, error) { return adoptedTestPaneSilent, nil })
+		m.SetSessionStartCheckFn(paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }))
 		m.SetSessionStateFn(func(string) string { return sessionStateWaitingInput })
 		m.SetSessionStartLimit(adoptedTestLimit)
 

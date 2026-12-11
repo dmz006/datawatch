@@ -1925,13 +1925,11 @@ type Manager struct {
 	// sessionWaitFn — when set, executeOne waits on an adopted session through
 	// it; nil falls back to polling sessionAliveFn.
 	sessionWaitFn func(ctx context.Context, w AdoptedWait) error
-	// sessionPaneFn — when set, the wait on an adopted session is held to the
-	// start-confirm bound (sessionStartLimit): a session that never shows a
-	// first assistant turn is ended and fails the attempt as a start failure.
-	// Nil keeps the plain adopted wait.
-	sessionPaneFn func(sessionID string) (string, error)
+	// sessionStartCheckFn — when set, the wait on an adopted session is held to the
+	// start-confirm bound (sessionStartLimit); nil keeps the plain adopted wait.
+	sessionStartCheckFn NewStartCheckFn
 	// sessionStateFn — the session state the start-confirm bound reads; "" means
-	// the bound does not apply to that session. Used only with sessionPaneFn.
+	// the bound does not apply to that session. Used only with sessionStartCheckFn.
 	sessionStateFn func(sessionID string) string
 	// sessionStartLimit — the start-confirm bound, the same value the worker
 	// wait loop uses. <= 0 disables the bound.
@@ -2753,13 +2751,12 @@ func (m *Manager) SetSessionWaitFn(fn func(ctx context.Context, w AdoptedWait) e
 	m.sessionWaitFn = fn
 }
 
-// SetSessionPaneFn wires the pane reader that holds a session adopted at
+// SetSessionStartCheckFn wires the start check that holds a session adopted at
 // boot-resume to the start-confirm bound. Nil keeps the plain adopted wait.
-// The daemon wires the session manager's CapturePaneVisible.
-func (m *Manager) SetSessionPaneFn(fn func(sessionID string) (string, error)) {
+func (m *Manager) SetSessionStartCheckFn(fn NewStartCheckFn) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.sessionPaneFn = fn
+	m.sessionStartCheckFn = fn
 }
 
 // SetSessionStateFn wires the state reader for the adopted start-confirm bound.
@@ -2787,16 +2784,16 @@ func (m *Manager) SetSessionLastLifeFn(fn func(sessionID string) time.Time) {
 }
 
 // adoptedStartWatchFor builds the start-confirm watch for a task's adopted
-// session. It returns nil when no pane hook is wired, which keeps the plain
+// session. It returns nil when no start check is wired, which keeps the plain
 // adopted wait.
 func (m *Manager) adoptedStartWatchFor(t *Task) *adoptedStartWatch {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.sessionPaneFn == nil {
+	if m.sessionStartCheckFn == nil {
 		return nil
 	}
 	return &adoptedStartWatch{
-		paneFn:     m.sessionPaneFn,
+		newCheck:   m.sessionStartCheckFn,
 		stateFn:    m.sessionStateFn,
 		killFn:     m.sessionKillerFn,
 		limit:      m.sessionStartLimit,

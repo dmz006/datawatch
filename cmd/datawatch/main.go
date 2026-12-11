@@ -8074,7 +8074,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// wait loop applies. Only claude-code sessions are held to it, since the
 			// assistant-turn marker is claude-code's; other families report no state
 			// and are never failed by it.
-			amgr.SetSessionPaneFn(mgr.CapturePaneVisible)
+			amgr.SetSessionStartCheckFn(engineSessions.startCheck)
 			amgr.SetSessionStartLimit(time.Duration(config.NormalizeSessionStartConfirmSeconds(cfg.Autonomous.SessionStartConfirmSeconds)) * time.Second)
 			// Wait for an adopted session by its state / completion marker, so it
 			// works for any backend (claude-code, opencode, pi-prompt). A claude-code

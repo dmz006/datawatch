@@ -59,7 +59,7 @@ func TestAdoptedSessionWaitHealthyRunsToCompletion(t *testing.T) {
 			probes := 0
 			var killed []string
 			sc := &adoptedStartWatch{
-				paneFn: func(string) (string, error) { return tc.pane, nil },
+				newCheck: paneCheck(func(string) (string, error) { return tc.pane, nil }),
 				stateFn: func(string) string {
 					probes++
 					if probes == 4 {
@@ -120,7 +120,7 @@ func TestAdoptedStartFailureFromAdoption(t *testing.T) {
 	clock := &adoptStepClock{at: time.Date(2026, 10, 25, 8, 0, 0, 0, time.UTC), step: adoptedTestStep}
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn:   func(string) (string, error) { return adoptedTestPaneSilent, nil },
+		newCheck: paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }),
 		stateFn:  func(string) string { return "waiting_input" },
 		killFn:   func(id, _, _ string) error { killed = append(killed, id); return nil },
 		limit:    adoptedTestLimit,
@@ -160,7 +160,7 @@ func TestAdoptedStartFailureMeasuresFromLaunchTime(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			clock := &adoptStepClock{at: base, step: adoptedTestStep}
 			sc := &adoptedStartWatch{
-				paneFn:    func(string) (string, error) { return adoptedTestPaneSilent, nil },
+				newCheck:  paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }),
 				stateFn:   func(string) string { return "waiting_input" },
 				limit:     adoptedTestLimit,
 				now:       clock.now,
@@ -188,13 +188,13 @@ func TestAdoptedStartFailureNotFailedAfterFirstTurn(t *testing.T) {
 	probes, paneCalls := 0, 0
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn: func(string) (string, error) {
+		newCheck: paneCheck(func(string) (string, error) {
 			paneCalls++
 			if paneCalls == 1 {
 				return adoptedTestPaneFirstTurn, nil
 			}
 			return adoptedTestPaneSilent, nil
-		},
+		}),
 		stateFn: func(string) string {
 			probes++
 			if probes == 20 {
@@ -229,7 +229,7 @@ func TestAdoptedStartFailureLeavingWaitingInputNotFailed(t *testing.T) {
 	probes := 0
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn: func(string) (string, error) { return adoptedTestPaneSilent, nil },
+		newCheck: paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }),
 		stateFn: func(string) string {
 			probes++
 			switch {

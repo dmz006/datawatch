@@ -422,7 +422,7 @@ func TestAdoptedStartBoundDoesNotEndAWorkerThatAskedAQuestion(t *testing.T) {
 	clock := &adoptStepClock{at: time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC), step: adoptedTestStep}
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn:   func(string) (string, error) { return adoptedTestPaneSilent, nil },
+		newCheck: paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }),
 		stateFn:  func(string) string { return "waiting_input" },
 		killFn:   func(id, _, _ string) error { killed = append(killed, id); return nil },
 		limit:    adoptedTestLimit,

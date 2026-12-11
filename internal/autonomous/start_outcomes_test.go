@@ -41,14 +41,14 @@ func TestAdoptedWorkerFirstTurnInsideLimitRunsToCompletion(t *testing.T) {
 	finished := make(chan struct{})
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn: func(string) (string, error) {
+		newCheck: paneCheck(func(string) (string, error) {
 			paneCalls++
 			// Probe 2 is 20s after adoption, inside the 60s limit.
 			if paneCalls == 2 {
 				return adoptedTestPaneFirstTurn, nil
 			}
 			return adoptedTestPaneSilent, nil
-		},
+		}),
 		stateFn: func(string) string {
 			probes++
 			if probes == probesToFinish {
@@ -94,7 +94,7 @@ func TestAdoptedWorkerNeverStartedIsEndedPastLimitWithPaneTail(t *testing.T) {
 	pane := startOutcomesSilentPane(25)
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn:   func(string) (string, error) { return pane, nil },
+		newCheck: paneCheck(func(string) (string, error) { return pane, nil }),
 		stateFn:  func(string) string { return "waiting_input" },
 		killFn:   func(id, _, _ string) error { killed = append(killed, id); return nil },
 		limit:    adoptedTestLimit,
@@ -139,7 +139,7 @@ func TestAdoptedWorkerBusyUpToRestartIsNotChargedForDowntime(t *testing.T) {
 	startedAt := startOutcomesBase.Add(-time.Hour)
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn:     func(string) (string, error) { return adoptedTestPaneSilent, nil },
+		newCheck:   paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }),
 		stateFn:    func(string) string { return "waiting_input" },
 		killFn:     func(id, _, _ string) error { killed = append(killed, id); return nil },
 		limit:      adoptedTestLimit,
@@ -171,7 +171,7 @@ func TestAdoptedWorkerWithoutEvidenceFailsAtOnceOnOldLaunchTime(t *testing.T) {
 	startedAt := startOutcomesBase.Add(-time.Hour)
 	var killed []string
 	sc := &adoptedStartWatch{
-		paneFn:     func(string) (string, error) { return adoptedTestPaneSilent, nil },
+		newCheck:   paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }),
 		stateFn:    func(string) string { return "waiting_input" },
 		killFn:     func(id, _, _ string) error { killed = append(killed, id); return nil },
 		limit:      adoptedTestLimit,
@@ -266,7 +266,7 @@ func startOutcomesAdoptedBooking(t *testing.T) startOutcomesBooking {
 	fs := newFakeSessions("sess-adopted")
 	fs.wire(m)
 	m.SetSessionWaitFn(blockUntilCancelled)
-	m.SetSessionPaneFn(func(string) (string, error) { return adoptedTestPaneSilent, nil })
+	m.SetSessionStartCheckFn(paneCheck(func(string) (string, error) { return adoptedTestPaneSilent, nil }))
 	m.SetSessionStateFn(func(string) string { return "waiting_input" })
 	m.SetSessionStartLimit(time.Second)
 

@@ -29,7 +29,7 @@ func TestAdoptedStartEmptyCaptureIsNotJudged(t *testing.T) {
 			probes := 0
 			var killed []string
 			sc := &adoptedStartWatch{
-				paneFn: tc.pane,
+				newCheck: paneCheck(tc.pane),
 				stateFn: func(string) string {
 					// Thirty probes at a 10s step span 290s, far past the 60s limit.
 					// The run ends by cancelling the wait, never by the bound.

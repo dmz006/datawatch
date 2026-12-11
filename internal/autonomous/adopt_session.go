@@ -98,16 +98,25 @@ type AdoptedWait struct {
 	decision *adoptedDecision
 }
 
+// StartCheck judges whether one adopted session's agent ever started. What it
+// looks at stays behind it, so the engine receives no screen text.
+type StartCheck interface {
+	// judged is false when there was no evidence either way, so the wait must not act on the tick.
+	Observe(now time.Time, state string) (obs SessionStartObservation, judged bool)
+	FailureTail() []string
+}
+
+// One check per wait, because it carries the silence window from tick to tick.
+type NewStartCheckFn func(sessionID string, limit time.Duration, launchedAt, lastLife time.Time) StartCheck
+
 // adoptedStartWatch is how the start-confirm wait reads an adopted session on
 // each tick, and the bound it applies: the same bound the worker wait loop
 // applies to a freshly spawned claude-code session, where a session parked in
 // waiting_input with no assistant turn past the limit never started and is
-// ended. The bookkeeping lives in the StartTracker the wait builds from the
+// ended. The bookkeeping lives in the StartCheck the wait makes from the
 // limit, the launch time and the last evidence of life when it starts.
 type adoptedStartWatch struct {
-	// paneFn captures the session's visible pane (the session manager's
-	// CapturePaneVisible in the daemon).
-	paneFn func(sessionID string) (string, error)
+	newCheck NewStartCheckFn
 	// stateFn returns the session state string, or "" when the bound does not
 	// apply to the session (the daemon returns "" for non claude-code
 	// families, whose start can't be confirmed from the assistant marker).
@@ -130,18 +139,17 @@ type adoptedStartWatch struct {
 	now func() time.Time
 	// interval is the probe period; <= 0 uses adoptedSessionPollInterval.
 	interval time.Duration
-	// tracker judges the start. The wait builds it when it begins and it is nil
-	// before then.
-	tracker *StartTracker
+	// Nil until the wait begins.
+	check StartCheck
 }
 
-// failureTail returns the last pane lines captured when the bound fired, for
-// the task's StartFailureTail. It is nil when the bound has not fired.
+// failureTail returns the lines recorded when the bound fired, for the task's
+// StartFailureTail. It is nil when the bound has not fired.
 func (sc *adoptedStartWatch) failureTail() []string {
-	if sc == nil || sc.tracker == nil {
+	if sc == nil || sc.check == nil {
 		return nil
 	}
-	return sc.tracker.FailureTail()
+	return sc.check.FailureTail()
 }
 
 // waitForAdoptedSession blocks until an adopted session finishes. It uses the
@@ -149,14 +157,14 @@ func (sc *adoptedStartWatch) failureTail() []string {
 // marker, so it is backend-agnostic) and otherwise polls aliveFn until the
 // session is no longer alive. A cancelled context returns ctx.Err().
 //
-// When sc carries a pane hook the same wait runs under the start-confirm
+// When sc carries a start check the same wait runs under the start-confirm
 // bound: a session that sits in waiting_input with no assistant turn for
 // longer than sc.limit (measured from sc.startedAt, or from adoption when it
 // is unset) is ended and the wait returns ErrSessionNeverStarted wrapped with
 // ErrWorkerStalled. A session that shows a first assistant turn, or leaves
 // waiting_input, is never failed by the bound. A nil sc keeps the plain wait.
 func waitForAdoptedSession(ctx context.Context, waitFn func(context.Context, AdoptedWait) error, aliveFn func(string) bool, w AdoptedWait, sc *adoptedStartWatch) error {
-	if sc == nil || sc.paneFn == nil {
+	if sc == nil || sc.newCheck == nil {
 		return waitAdoptedSessionToEnd(ctx, waitFn, aliveFn, w)
 	}
 	return waitAdoptedSessionStartConfirmed(ctx, waitFn, aliveFn, w, sc)
@@ -206,8 +214,8 @@ func waitAdoptedSessionStartConfirmed(ctx context.Context, waitFn func(context.C
 	if sc.lastLifeFn != nil {
 		lastLife = sc.lastLifeFn(sessionID)
 	}
-	tracker := NewAdoptedStartTracker(sc.limit, launchedAt, lastLife)
-	sc.tracker = tracker
+	check := sc.newCheck(sessionID, sc.limit, launchedAt, lastLife)
+	sc.check = check
 
 	interval := sc.interval
 	if interval <= 0 {
@@ -233,16 +241,10 @@ func waitAdoptedSessionStartConfirmed(ctx context.Context, waitFn func(context.C
 		if sc.stateFn != nil {
 			state = sc.stateFn(sessionID)
 		}
-		if state != sessionStateWaitingInput {
-			tracker.Observe(StartInput{Now: now, State: state})
+		obs, judged := check.Observe(now, state)
+		if !judged {
 			continue
 		}
-		pane, err := sc.paneFn(sessionID)
-		if err != nil || pane == "" {
-			// No evidence either way this tick; the window keeps running.
-			continue
-		}
-		obs := tracker.Observe(StartInput{Now: now, State: state, Pane: pane})
 		if stalled, _ := obs.Stalled(); !stalled {
 			continue
 		}
@@ -253,7 +255,7 @@ func waitAdoptedSessionStartConfirmed(ctx context.Context, waitFn func(context.C
 			}
 		}
 		return fmt.Errorf("%s: no assistant output after %s (last %d pane line(s) recorded on the task) — %w; %w",
-			SessionStartFailureReason, obs.WaitingFor.Round(time.Second), len(tracker.FailureTail()),
+			SessionStartFailureReason, obs.WaitingFor.Round(time.Second), len(check.FailureTail()),
 			ErrSessionNeverStarted, ErrWorkerStalled)
 	}
 }

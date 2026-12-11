@@ -328,7 +328,7 @@ func TestCompletedMigrationNoSessionCalls(t *testing.T) {
 	m.SetSessionOutputFn(func(string) (string, bool) { count(); return "", false })
 	m.SetSessionAgentStartedFn(func(string) bool { count(); return false })
 	m.SetSessionWaitFn(func(context.Context, AdoptedWait) error { count(); return nil })
-	m.SetSessionPaneFn(func(string) (string, error) { count(); return "", nil })
+	m.SetSessionStartCheckFn(paneCheck(func(string) (string, error) { count(); return "", nil }))
 	m.SetSessionStateFn(func(string) string { count(); return "" })
 	if _, err := m.MigrateCompleted(context.Background(), cmOpts(newCMGit("automaton/"+p.ID))); err != nil {
 		t.Fatal(err)
