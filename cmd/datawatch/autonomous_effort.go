@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"strings"
 
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/sessionfacts"
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // Two distinct "effort" concepts meet in autonomousSpawn:
@@ -105,86 +109,67 @@ func autonomousTaskSessionName(title string) string {
 }
 
 // buildAutonomousSessionBody builds the /api/sessions/start request body
-// for autonomousSpawn's local-session path. spec is the fully decorated
-// task text; defaultBackend is cfg.Session.LLMBackend.
+// for autonomousSpawn's local-session path, as the session adapter posts it.
 func buildAutonomousSessionBody(req autonomouspkg.SpawnRequest, spec, defaultBackend string) map[string]any {
-	sessionBody := map[string]any{
-		"task":            spec,
-		"project_dir":     req.ProjectDir,
-		"project_profile": req.ProjectProfile,
-		"backend":         req.Backend,
-		"name":            autonomousTaskSessionName(req.Title),
-		"effort":          mapAutonomousEffortToSession(req.Effort),
-		"permission_mode": req.PermissionMode,
-		"model":           req.Model,
-		"thinking_level":  req.ThinkingLevel, // empty = session manager's pi.thinking_level config applies
-		"lsp_language":    req.LSPLanguage,
-		"one_shot":        true,
-		"prd_id":          req.PRDID,
-		"task_id":         req.TaskID,
-		"story_id":        req.StoryID, // BL385 Phase 4 — memory scope routing
-		// PRD-owned worker: keep its tmux commands off the production server.
-		"scrub_tmux_env": true,
+	return startBody(startRequestFor(req, spec, defaultBackend), defaultBackend)
+}
+
+// startRequestFor turns an engine request into a start request. spec is the
+// fully decorated task text; defaultBackend is cfg.Session.LLMBackend.
+func startRequestFor(req autonomouspkg.SpawnRequest, spec, defaultBackend string) sessionfacts.StartRequest {
+	attr := workerAttr(req)
+	start := sessionfacts.StartRequest{
+		Area:      workarea.Area{Place: workarea.Place{Machine: workarea.MachineLocal, Path: req.ProjectDir}},
+		Task:      spec,
+		Role:      attr.Role,
+		Work:      sessionfacts.Work{AutomatonID: attr.AutomatonID, StoryID: req.StoryID, TaskID: attr.TaskID},
+		OneShot:   true,
+		Name:      autonomousTaskSessionName(req.Title),
+		TaskTitle: req.Title,
+		Resource: sessionfacts.Resource{
+			Backend:       req.Backend,
+			Model:         req.Model,
+			Effort:        mapAutonomousEffortToSession(req.Effort),
+			ThinkingLevel: req.ThinkingLevel,
+			Node:          req.ComputeNode,
+			// The scheduler's node may be replaced if it has left the entry's compute_nodes.
+			NodeAdvisory:   req.ComputeNode != "",
+			PermissionMode: req.PermissionMode,
+			LSPLanguage:    req.LSPLanguage,
+			ProjectProfile: req.ProjectProfile,
+		},
+		// An Automaton's worker keeps its tmux commands off the production server.
+		Env: sessionfacts.Env{ScrubTmux: true},
+		// An Automaton with git settings is development work, so its sessions do git activity.
+		Git: req.Git,
+		// Automatic commits then stage only the task's directories, not the whole repository.
+		WriteScope: req.WriteScope,
+		// An Automaton-owned worktree that is missing must be refused, never created.
+		RequireExistingWorktree: req.SkipDirtyCapture,
 	}
-	// Owner stamped at start: Automaton, task and the worker role.
-	workerAttr(req).apply(sessionBody)
-	// Write scope (auto-commit leak fix): the task's effective write
-	// directories. The session manager uses them to stage only in-scope
-	// files for the automatic pre-session snapshot and completion commit
-	// instead of `git add -A` across the whole repo.
-	if len(req.WriteScope) > 0 {
-		sessionBody["write_scope"] = req.WriteScope
-	}
-	// Held compute node: the capacity lease granted this task a node, so the
-	// session starts there, with the backend it was admitted on. Absent when
-	// no node was held, and the session resolves its node as before.
-	if req.ComputeNode != "" {
-		sessionBody["compute_node"] = req.ComputeNode
-		// The scheduler's node is advisory: the spawn handler re-places it
-		// when the node has left the entry's compute_nodes list.
-		sessionBody["compute_node_advisory"] = true
-	}
-	// Bare task title, so the completion commit can use it without
-	// parsing the "autonomous:"-prefixed name.
-	if req.Title != "" {
-		sessionBody["task_title"] = req.Title
-	}
-	// Real claude --effort pass-through (additive to "effort" above).
-	// session.Manager.Start applies ClaudeEffort via an interface check
-	// (SetEffort(string)) that only the claude-code backend implements,
-	// so it would be a harmless no-op elsewhere — gating keeps request
-	// bodies for other backends unchanged.
-	//
-	// KNOWN LIMITATION (pre-existing for the REST claude_effort field,
-	// not fixed here): llm.Get returns a shared singleton claude-code
-	// Backend, so SetEffort is sticky across sessions — a later session
-	// sent without claude_effort inherits the previous level.
+	// Only the claude-code launch takes an effort level or a worker profile.
+	// The claude backend keeps the last level set, so a start with none inherits it.
 	if autonomousClaudeEffortApplies(req.Backend, defaultBackend) {
-		if ce := mapAutonomousEffortToClaude(req.Effort); ce != "" {
-			sessionBody["claude_effort"] = ce
+		start.Resource.ClaudeEffort = mapAutonomousEffortToClaude(req.Effort)
+		if req.WorkerProfileApplied {
+			if profile, err := json.Marshal(req.WorkerProfile); err == nil {
+				text := string(profile)
+				start.Resource.WorkerProfile = &text
+			}
 		}
 	}
-	// Applied worker profile: only the claude-code launch applies one, and it
-	// is passed per launch (never set on the shared backend).
-	if req.WorkerProfileApplied && autonomousClaudeEffortApplies(req.Backend, defaultBackend) {
-		sessionBody["worker_profile"] = req.WorkerProfile
+	return start
+}
+
+// startLocalWorker starts a task's worker on this machine. The caller adds its
+// snapshot of the work folder to the result.
+func startLocalWorker(ctx context.Context, sessions sessionfacts.Sessions, req autonomouspkg.SpawnRequest, spec, defaultBackend string) (autonomouspkg.SpawnResult, error) {
+	h, err := sessions.Start(ctx, startRequestFor(req, spec, defaultBackend))
+	if err != nil {
+		return autonomouspkg.SpawnResult{}, err
 	}
-	// Git (PRD-owned git sessions): when the PRD has git settings (prd.Git
-	// populated or a project profile), forward StartOptions.Git=true so the
-	// session manager runs git activity — pre-session snapshot, checkpoint
-	// tag and the completion commit — because PRDs are development work.
-	// Absent for PRDs without git settings, so existing flows are unchanged.
-	if req.Git {
-		sessionBody["git"] = true
-	}
-	// Worktree mode (SkipDirtyCapture means ProjectDir is an Automaton-owned
-	// linked worktree): Start must refuse a missing or non-worktree
-	// directory instead of creating and initialising it. The refusal
-	// reaches the executor as the spawn error.
-	if req.SkipDirtyCapture {
-		sessionBody["require_existing_worktree"] = true
-	}
-	return sessionBody
+	// A task records its worker by the short id.
+	return autonomouspkg.SpawnResult{SessionID: h.ShortID, ComputeNode: h.Node, ProfileFallbackReason: h.ProfileFallbackReason}, nil
 }
 
 // isLightweightHarnessKind (2026-10-15, live-validated) reports whether a

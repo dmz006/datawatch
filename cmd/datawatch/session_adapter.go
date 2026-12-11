@@ -39,7 +39,7 @@ func (d *daemonSessions) Start(ctx context.Context, req sessionfacts.StartReques
 	if req.Role != spendledger.RoleWorker {
 		return none, fmt.Errorf("session start: no start is built for role %q", req.Role)
 	}
-	body, err := json.Marshal(d.startBody(req))
+	body, err := json.Marshal(startBody(req, d.cfg.Session.LLMBackend))
 	if err != nil {
 		return none, fmt.Errorf("session start: %w", err)
 	}
@@ -68,7 +68,7 @@ func (d *daemonSessions) Start(ctx context.Context, req sessionfacts.StartReques
 	return sessionHandle(&rec), nil
 }
 
-func (d *daemonSessions) startBody(req sessionfacts.StartRequest) map[string]any {
+func startBody(req sessionfacts.StartRequest, defaultBackend string) map[string]any {
 	res := req.Resource
 	body := map[string]any{
 		"task":            req.Task,
@@ -98,7 +98,7 @@ func (d *daemonSessions) startBody(req sessionfacts.StartRequest) map[string]any
 	if req.TaskTitle != "" {
 		body["task_title"] = req.TaskTitle
 	}
-	claude := autonomousClaudeEffortApplies(res.Backend, d.cfg.Session.LLMBackend)
+	claude := autonomousClaudeEffortApplies(res.Backend, defaultBackend)
 	if claude && res.ClaudeEffort != "" {
 		body["claude_effort"] = res.ClaudeEffort
 	}
