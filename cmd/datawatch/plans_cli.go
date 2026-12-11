@@ -183,10 +183,13 @@ themes).
 
 rollup derives each plan's status from the Automata and Automations linked to
 it: any failed or blocked item makes it blocked, any running item keeps it open,
-all shipped makes it shipped, all finished makes it done. A plan whose status was
-set by hand (marked "(by hand)" in plans list) is never changed; rollup lists it
-with the status it would have had. --dry-run shows what would change and writes
-nothing. Without --project every project is rolled up.
+all shipped makes it shipped, all finished makes it done; work built but not yet
+landed is neither next nor done. Linked work decides: a status set by hand on a
+plan that has linked work is replaced and kept as a note. A plan with nothing
+linked keeps its hand status (marked "(by hand)" in plans list), and a plan on
+hold stays on hold; rollup lists it with the status it would have had. --dry-run
+shows what would change and writes nothing. Without --project every project is
+rolled up.
 
 When the daemon reports 404, plan records are turned off: set
 autonomous.plan_records.enabled to true in the daemon config.`,
