@@ -13,7 +13,8 @@ type paneStartCheck struct {
 	tracker   *StartTracker
 }
 
-// paneCheck stands in for the daemon's check, so these tests can give the wait a screen.
+// paneCheck stands in for the daemon's check, so these tests can give the wait a screen;
+// the real glue it copies is covered by TestStartCheckJudgesTheScreen in cmd/datawatch/session_start_check_test.go.
 func paneCheck(pane func(sessionID string) (string, error)) NewStartCheckFn {
 	return func(sessionID string, limit time.Duration, launchedAt, lastLife time.Time) StartCheck {
 		return &paneStartCheck{sessionID: sessionID, pane: pane, tracker: NewAdoptedStartTracker(limit, launchedAt, lastLife)}
