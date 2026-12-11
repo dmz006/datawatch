@@ -1970,11 +1970,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				}
 				traceObserver.SessionEnded(sess.TmuxSession, code)
 			}
-			// Design A3 — revoke this session's scoped credential
-			// immediately; its bridge process can no longer authenticate
-			// to the daemon at all once this returns.
+			// Design A3 — revoke this session's credentials immediately; its
+			// bridge and hook script can no longer authenticate once this returns.
 			if sessionTokenStore != nil {
-				if err := sessionTokenStore.Revoke(sess.FullID); err != nil {
+				if err := sessionTokenStore.RevokeSession(sess.FullID); err != nil {
 					debugf("Design A3 revoke session token for %s: %v", sess.FullID, err)
 				}
 			}

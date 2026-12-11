@@ -13,10 +13,14 @@ package session
 
 import (
 	"fmt"
+	"maps"
 	"os/exec"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/dmz006/datawatch/internal/auth"
+	"github.com/dmz006/datawatch/internal/federation"
 )
 
 // paneEnvName matches the names a POSIX shell can export. A name is typed into
@@ -28,6 +32,8 @@ var paneEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // process reaper does not take the id of a marked environment as proof that the
 // session may end the process.
 const PaneSessionMarkerEnv = "DATAWATCH_PANE_SESSION"
+
+const hookTokenEnv = "DATAWATCH_HOOK_TOKEN"
 
 // PaneSessionMarker is the marker value for the session fullID. It never equals
 // the id itself, which the reaper would match.
@@ -140,6 +146,11 @@ func (m *Manager) loadPaneEnv(sess *Session) {
 
 // setProfileEnv records the session's profile environment for its pane.
 func (m *Manager) setProfileEnv(sess *Session, env map[string]string) {
+	// Only the daemon names the hook credential. The map may be the configured profile's own.
+	if _, named := env[hookTokenEnv]; named {
+		env = maps.Clone(env)
+		delete(env, hookTokenEnv)
+	}
 	if len(env) == 0 {
 		return
 	}
@@ -157,7 +168,7 @@ func (m *Manager) prepareSubprocessEnv(sess *Session, profile map[string]string)
 	var env []string
 	for k, v := range profile {
 		switch k {
-		case "DATAWATCH_SESSION_ID", "DATAWATCH_BASE_URL", "DATAWATCH_RESULT_TOKEN":
+		case "DATAWATCH_SESSION_ID", "DATAWATCH_BASE_URL", "DATAWATCH_RESULT_TOKEN", hookTokenEnv:
 			continue
 		}
 		if paneEnvName.MatchString(k) {
@@ -207,11 +218,28 @@ func (m *Manager) setSessionIdentityEnv(sess *Session) {
 	if m.cfg != nil && m.cfg.Server.Port > 0 {
 		port = m.cfg.Server.Port
 	}
-	if err := m.SetPaneEnv(sess.TmuxSession, map[string]string{
+	env := map[string]string{
 		"DATAWATCH_SESSION_ID": sess.FullID,
 		"DATAWATCH_BASE_URL":   fmt.Sprintf("http://127.0.0.1:%d", port),
 		PaneSessionMarkerEnv:   PaneSessionMarker(sess.FullID),
-	}); err != nil {
+	}
+	if tok := m.mintHookCredential(sess); tok != "" {
+		env[hookTokenEnv] = tok
+	}
+	if err := m.SetPaneEnv(sess.TmuxSession, env); err != nil {
 		fmt.Printf("[warn] set DATAWATCH_SESSION_ID for %s: %v\n", sess.ID, err)
 	}
+}
+
+// Only claude-code runs the hook script, so no other session is given a credential.
+func (m *Manager) mintHookCredential(sess *Session) string {
+	if m.resultTokenMinter == nil || sess.BackendFamily != "claude-code" {
+		return ""
+	}
+	tok, err := m.resultTokenMinter.Mint(auth.HookTokenOwnerPrefix+sess.FullID, []string{federation.CapSessionsHookEvent})
+	if err != nil {
+		fmt.Printf("[warn] mint hook credential for %s: %v\n", sess.ID, err)
+		return ""
+	}
+	return tok
 }

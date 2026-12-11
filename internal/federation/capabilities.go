@@ -29,6 +29,9 @@ const (
 	// by internal/auth.SessionTokenStore.Mint), the same least-privilege
 	// default this file uses for every other write-class capability.
 	CapSessionsResultWrite = "sessions:result_write"
+	// CapSessionsHookEvent is in no built-in group: a credential holding only this
+	// is refused at sign-in everywhere but its own session's hook-event route.
+	CapSessionsHookEvent = "sessions:hook_event"
 
 	// agents
 	CapAgentsList      = "agents:list"

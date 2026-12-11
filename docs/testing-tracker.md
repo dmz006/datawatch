@@ -6508,3 +6508,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | A terminal server that cannot be asked ends nothing | **Yes** (`internal/session/session_stability_test.go`, `tmux_start_error_test.go`) | **Sandbox** | The sandbox daemon's open-file limit lowered for 75 s so tmux could not be run |
 | Claude Code's exit line read after its full screen | **Yes** (`internal/session/claude_failed_stays_test.go`, captured bytes) | **Sandbox** | Real Claude Code `/exit` with the daemon held. A non-zero exit was not forced |
 | A merge run follows its project's folder; a pause on that folder refuses it; one `work_area_fallback` finding per project still in the merge base repository | **Yes** (`internal/server/merge_run_area_test.go`, `internal/autonomous/supervisor_watch_work_area_test.go`) | **No** | Not run on a daemon: no real merge in a second project's folder |
+
+## Claude hook events on a daemon with an API token
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| REST `POST /api/sessions/{id}/hook-event` with the session's own credential, the installed hook script, credential at start and restart, sweep and revoke | **Yes** (`internal/server/hook_event_credential_test.go`, `internal/auth/session_token_hook_test.go`, `internal/session/hook_credential_test.go`, `internal/hookinstaller/hook_credential_test.go`) | **No** | Test server with a token and fake terminal; the script ran against that server with real `curl`. No daemon with a real Claude Code session was run |

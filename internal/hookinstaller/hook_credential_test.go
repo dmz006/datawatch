@@ -1,0 +1,56 @@
+package hookinstaller
+
+// Source: docs/howto/claude-hooks.md, the hook script sends the session's own credential.
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestHookScriptSendsTheSessionsOwnCredential(t *testing.T) {
+	dir, bin := t.TempDir(), t.TempDir()
+	if err := Install(dir, "host-abcd", "http://127.0.0.1:1", ""); err != nil {
+		t.Fatal(err)
+	}
+	args := filepath.Join(bin, "args")
+	curl := "#!/bin/sh\nprintf '%s\\n' \"$@\" > '" + args + "'\n"
+	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sprint := filepath.Join(dir, ".claude", "sprint")
+	send := func(env ...string) string {
+		t.Helper()
+		cmd := exec.Command("bash", filepath.Join(sprint, "post-event.sh"), "Stop")
+		cmd.Env = append([]string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + dir}, env...)
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("hook script: %v", err)
+		}
+		got, err := os.ReadFile(args)
+		if err != nil {
+			t.Fatal("the script did not call curl")
+		}
+		return string(got)
+	}
+
+	if !strings.Contains(send("DATAWATCH_HOOK_TOKEN=own-value"), "Authorization: Bearer own-value\n") {
+		t.Error("the session's credential is not sent")
+	}
+	if strings.Contains(send(), "Authorization") {
+		t.Error("a session with no credential sent a header")
+	}
+	if strings.Contains(send("TOKEN=unrelated-value"), "Authorization") {
+		t.Error("another program's TOKEN variable was sent to the daemon")
+	}
+	f, err := os.OpenFile(filepath.Join(sprint, ".dw-env"), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.WriteString("TOKEN=from-the-file\n")
+	_ = f.Close()
+	if !strings.Contains(send("DATAWATCH_HOOK_TOKEN=own-value"), "Authorization: Bearer own-value\n") {
+		t.Error("the folder's .dw-env wins over the session's credential")
+	}
+}

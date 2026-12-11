@@ -34,6 +34,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/auth"
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/session"
 )
@@ -400,13 +401,37 @@ func (s *hookEventStore) board(sessionID string) *SessionStatusBoard {
 	return &c
 }
 
+// Exactly this one capability: a wider grant that includes it is judged like any other.
+func hookReportOnly(caps []string) bool {
+	return len(caps) == 1 && caps[0] == federation.CapSessionsHookEvent
+}
+
+// The result route takes a session by full or short id, so this does too.
+func (s *Server) ownHookEventRequest(r *http.Request, owner string) bool {
+	rest, ok := strings.CutPrefix(r.URL.Path, "/api/sessions/")
+	sid, tail, _ := strings.Cut(rest, "/")
+	if !ok || r.Method != http.MethodPost || sid == "" || tail != "hook-event" {
+		return false
+	}
+	own := strings.TrimPrefix(owner, auth.HookTokenOwnerPrefix)
+	if sid == own {
+		return true
+	}
+	if s.manager == nil {
+		return false
+	}
+	sess, found := s.manager.GetSession(sid)
+	return found && sess.FullID == own
+}
+
 // handleSessionHookEvent — POST /api/sessions/<id>/hook-event
 func (s *Server) handleSessionHookEvent(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !s.fedCap(w, r, federation.CapConfigWrite) {
+	// The hook-report credential was matched to this session at sign-in; others need config:write.
+	if !hookReportOnly(sessionCapsFromContext(r.Context())) && !s.fedCap(w, r, federation.CapConfigWrite) {
 		return
 	}
 	sid := strings.TrimPrefix(r.URL.Path, "/api/sessions/")

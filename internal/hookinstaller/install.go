@@ -174,6 +174,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # environment names itself, and wins: two sessions can share a folder.
 OWN_SESSION_ID="${DATAWATCH_SESSION_ID:-}"
 [[ -f "$SCRIPT_DIR/.dw-env" ]] && source "$SCRIPT_DIR/.dw-env"
+# Only the session's own environment holds its credential, never this folder.
+TOKEN="${DATAWATCH_HOOK_TOKEN:-}"
 SESSION_ID="${OWN_SESSION_ID:-${SESSION_ID:-}}"
 DAEMON_URL="${DAEMON_URL:-${DATAWATCH_BASE_URL:-}}"
 EVENT="${1:-}"

@@ -220,6 +220,18 @@ func (s *Server) fedAuthMiddleware(next http.Handler) http.Handler {
 				ctx = context.WithValue(ctx, callerTokenKey, tok)
 				ctx = federation.ContextWithPrincipal(ctx, "session-scoped")
 				r2 := r.WithContext(ctx)
+				// A hook-report credential is good for one route of one session, so it is
+				// judged before any handler; its reports stay out of the session's trace.
+				if hookReportOnly(caps) {
+					if !s.ownHookEventRequest(r, s.sessionTokens.SessionIDForToken(tok)) {
+						s.logAccess(r2, http.StatusForbidden, "session-scoped")
+						http.Error(w, "this credential only reports its own session's hook events", http.StatusForbidden)
+						return
+					}
+					s.logAccess(r2, http.StatusOK, "session-scoped")
+					next.ServeHTTP(w, r2)
+					return
+				}
 				s.logAccess(r2, http.StatusOK, "session-scoped")
 				s.traceRESTCall(r, s.sessionTokens.SessionIDForToken(tok))
 				next.ServeHTTP(w, r2)
