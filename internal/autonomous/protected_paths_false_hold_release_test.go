@@ -3,6 +3,7 @@ package autonomous
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -252,5 +253,53 @@ func TestReleaseFalseProtectedPathHoldsLeavesBlockActionHoldAlone(t *testing.T) 
 	}
 	if n := len(store.List(QuestionFilter{})); n != 0 {
 		t.Errorf("questions = %d; a block raises none and the sweep withdraws none", n)
+	}
+}
+
+// docs/datawatch-definitions.md "Paused by operator": a pause allows no restart, so the boot sweep leaves
+// the hold and its question alone and releases the task only after the resume.
+func TestReleaseFalseProtectedPathHoldsWaitsOutAPause(t *testing.T) {
+	cases := map[string]struct {
+		pause  func(*Manager, *PRD)
+		resume func(*Manager, *PRD)
+	}{
+		"the project is paused": {
+			pause:  func(m *Manager, _ *PRD) { m.SetPauseGate(mePause{}) },
+			resume: func(m *Manager, _ *PRD) { m.SetPauseGate(nil) },
+		},
+		"the Automaton is paused": {
+			pause: func(m *Manager, p *PRD) {
+				m.Store().MutatePRD(p.ID, func(p *PRD) bool { p.Status = PRDPaused; return true })
+			},
+			resume: func(m *Manager, p *PRD) {
+				m.Store().MutatePRD(p.ID, func(p *PRD) bool { p.Status = PRDRunning; return true })
+			},
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			m, prd, task, store, repo := fpfRig(t)
+			questionID, _ := fpfHold(t, m, prd, task, repo, dscDaemonOnlyRules())
+			c.pause(m, prd)
+
+			if got := m.ReleaseFalseProtectedPathHolds(context.Background()); len(got) != 0 {
+				t.Fatalf("released = %v while paused", got)
+			}
+			tk, _ := m.Store().GetTask(task.ID)
+			if tk.Status != TaskBlocked || tk.ProtectedPathHold == nil {
+				t.Errorf("task = status %q hold %+v, want it still held", tk.Status, tk.ProtectedPathHold)
+			}
+			if open := store.List(QuestionFilter{State: QuestionOpen}); len(open) != 1 || open[0].ID != questionID {
+				t.Errorf("open questions = %+v, want the hold question %s", open, questionID)
+			}
+			if kinds := fpfDecisionKinds(t, m, prd); slices.Contains(kinds, protectedPathsFalsePositiveDecisionKind) {
+				t.Errorf("decisions = %v, want no release", kinds)
+			}
+
+			c.resume(m, prd)
+			if got := m.ReleaseFalseProtectedPathHolds(context.Background()); !sameSet(got, []string{task.ID}) {
+				t.Errorf("after the resume released = %v, want %v", got, task.ID)
+			}
+		})
 	}
 }

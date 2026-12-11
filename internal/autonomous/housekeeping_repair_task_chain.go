@@ -174,15 +174,15 @@ func (r *dependentResetRepair) Apply(ctx context.Context, f RepairFinding) (stri
 	if !found {
 		return "", errors.New("the task is gone or no longer failed; nothing was reset")
 	}
+	if err := r.ops.ResetTask(ctx, aid, tid); err != nil {
+		return "", err
+	}
 	r.mu.Lock()
 	if r.done == nil {
 		r.done = map[string]bool{}
 	}
 	r.done[f.Subject] = true
 	r.mu.Unlock()
-	if err := r.ops.ResetTask(ctx, aid, tid); err != nil {
-		return "", err
-	}
 	return "reset the task so it runs again now its dependency is done", nil
 }
 
