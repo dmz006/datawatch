@@ -5512,8 +5512,6 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				}
 				return autonomouspkg.SpawnResult{SessionID: "agent:" + out.ID}, nil
 			}
-			// local session path: startRequestFor (autonomous_effort.go) builds
-			// the request and the session adapter posts it to the start route.
 			res, err := startLocalWorker(ctx, engineSessions, req, spec, cfg.Session.LLMBackend)
 			if err != nil {
 				return autonomouspkg.SpawnResult{}, err
