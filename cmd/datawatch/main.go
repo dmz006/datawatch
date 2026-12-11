@@ -8218,7 +8218,6 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				stopPinKeepers()
 			}()
 			amgr.SetAreas(daemonWorkAreas(cfg, amgr))
-			// Wire the session adapter: the engine reads sessions only through its setters.
 			wireEngineSessions(amgr, engineSessions)
 			wirePlanningReattach(amgr, cfg)
 			// Make the task->session link durable before the task text is delivered.

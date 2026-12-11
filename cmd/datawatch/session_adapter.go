@@ -308,7 +308,6 @@ type engineSetters interface {
 	SetSessionDeleteFn(func(sessionID string))
 }
 
-// wireEngineSessions hands the engine the adapter and the adapter's answer to each engine read.
 func wireEngineSessions(e engineSetters, d *daemonSessions) {
 	e.SetSessions(d)
 	e.SetSessionKillerFn(d.kill)
