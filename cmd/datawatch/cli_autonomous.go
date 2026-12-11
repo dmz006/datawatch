@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/autonomous/statusmodel"
 )
 
 func newAutonomousCmd() *cobra.Command {
@@ -1323,12 +1324,9 @@ func newAutonomousPRDGetCmd() *cobra.Command {
 	return cmd
 }
 
-// statusDetailText is the text of the status_detail block, empty when the reply has none (an older computer).
 func statusDetailText(raw []byte) string {
 	var v struct {
-		StatusDetail struct {
-			Text string `json:"text"`
-		} `json:"status_detail"`
+		StatusDetail statusmodel.Detail `json:"status_detail"`
 	}
 	if json.Unmarshal(raw, &v) != nil {
 		return ""
@@ -1336,7 +1334,6 @@ func statusDetailText(raw []byte) string {
 	return v.StatusDetail.Text
 }
 
-// statusDetailGetLine is the "status: <words>" line of prd-get.
 func statusDetailGetLine(body []byte) string {
 	if text := statusDetailText(body); text != "" {
 		return "status: " + text
@@ -1344,7 +1341,6 @@ func statusDetailGetLine(body []byte) string {
 	return ""
 }
 
-// statusDetailListLines is one "<title> (<id>): <words>" line per list row that carries the block.
 func statusDetailListLines(body []byte) []string {
 	var v struct {
 		PRDs []json.RawMessage `json:"prds"`

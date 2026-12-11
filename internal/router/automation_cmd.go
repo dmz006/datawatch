@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/autonomous/statusmodel"
 )
 
 const (
@@ -599,16 +600,16 @@ func (r *Router) automationControl(verb, id, op, did string, body map[string]any
 		return
 	}
 	var a struct {
-		ID           string       `json:"id"`
-		Status       string       `json:"status"`
-		Version      int64        `json:"version"`
-		StatusDetail statusDetail `json:"status_detail"`
+		ID           string             `json:"id"`
+		Status       string             `json:"status"`
+		Version      int64              `json:"version"`
+		StatusDetail statusmodel.Detail `json:"status_detail"`
 	}
 	if json.Unmarshal([]byte(resp), &a) != nil || a.ID == "" {
 		r.send(resp)
 		return
 	}
-	line := fmt.Sprintf("automation %s: %s (%s, version %d)", a.ID, did, a.StatusDetail.words(a.Status), a.Version)
+	line := fmt.Sprintf("automation %s: %s (%s, version %d)", a.ID, did, statusDetailWords(a.StatusDetail, a.Status), a.Version)
 	if extra := planningRequeueReplyLine(resp); extra != "" {
 		line += "; " + extra
 	}
@@ -692,28 +693,23 @@ func (r *Router) automationShipped(args []string) {
 		return
 	}
 	var a struct {
-		ID           string       `json:"id"`
-		Status       string       `json:"status"`
-		Version      int64        `json:"version"`
-		MergeCommit  string       `json:"merge_commit"`
-		StatusDetail statusDetail `json:"status_detail"`
+		ID           string             `json:"id"`
+		Status       string             `json:"status"`
+		Version      int64              `json:"version"`
+		MergeCommit  string             `json:"merge_commit"`
+		StatusDetail statusmodel.Detail `json:"status_detail"`
 	}
 	if json.Unmarshal([]byte(resp), &a) != nil || a.ID == "" {
 		r.send(resp)
 		return
 	}
-	r.send(fmt.Sprintf("automation %s shipped record saved: merge_commit %s (%s, version %d)", a.ID, a.MergeCommit, a.StatusDetail.words(a.Status), a.Version))
+	r.send(fmt.Sprintf("automation %s shipped record saved: merge_commit %s (%s, version %d)", a.ID, a.MergeCommit, statusDetailWords(a.StatusDetail, a.Status), a.Version))
 }
 
-// statusDetail is the part of the status_detail block that chat prints.
-type statusDetail struct {
-	Text string `json:"text"`
-}
-
-// words is the block's text, or the old "status <word>" for a reply from an older computer that has no block.
-func (d statusDetail) words(status string) string {
-	if d.Text != "" {
-		return d.Text
+// A reply from an older computer has no block, so the words fall back to "status <word>".
+func statusDetailWords(detail statusmodel.Detail, status string) string {
+	if detail.Text != "" {
+		return detail.Text
 	}
 	return "status " + status
 }
@@ -721,16 +717,14 @@ func (d statusDetail) words(status string) string {
 // automationBudgetReply is the part of an Automation REST record that the
 // status and set-budget replies print.
 type automationBudgetReply struct {
-	ID      string                  `json:"id"`
-	Name    string                  `json:"name"`
-	Status  string                  `json:"status"`
-	Version int64                   `json:"version"`
-	Members []automationReplyMember `json:"members"`
-	// StatusDetail is the block that words the status the same on every surface.
-	StatusDetail statusDetail           `json:"status_detail"`
-	Budget       *autonomous.BudgetView `json:"budget"`
-	// MaxParallel is the Automation's limit on members running at once (0 or
-	// absent: none) and StageGate whether a member's stage holds it back.
+	ID           string                  `json:"id"`
+	Name         string                  `json:"name"`
+	Status       string                  `json:"status"`
+	Version      int64                   `json:"version"`
+	Members      []automationReplyMember `json:"members"`
+	StatusDetail statusmodel.Detail      `json:"status_detail"`
+	Budget       *autonomous.BudgetView  `json:"budget"`
+	// MaxParallel is the Automation's limit on members running at once (0 or	// absent: none) and StageGate whether a member's stage holds it back.
 	MaxParallel int  `json:"max_parallel"`
 	StageGate   bool `json:"stage_gate"`
 }
@@ -801,7 +795,7 @@ func automationSummary(a automationBudgetReply) string {
 	if a.Name != "" {
 		fmt.Fprintf(&b, " (%s)", a.Name)
 	}
-	fmt.Fprintf(&b, ": %s, version %d, %d members\n", a.StatusDetail.words(a.Status), a.Version, len(a.Members))
+	fmt.Fprintf(&b, ": %s, version %d, %d members\n", statusDetailWords(a.StatusDetail, a.Status), a.Version, len(a.Members))
 	if line := automationRunShapeLine(a); line != "" {
 		b.WriteString(line + "\n")
 	}
