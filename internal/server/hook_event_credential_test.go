@@ -142,7 +142,7 @@ func TestHookCredentialIsRefusedEverywhereElse(t *testing.T) {
 	}
 }
 
-// Source: B3-72 review (RV-B3-72): hook reports stay out of the session's trace.
+// Source: docs/howto/claude-hooks.md, reports sent with the hook credential are not added to the trace.
 func TestHookReportsStayOutOfTheSessionTrace(t *testing.T) {
 	s, st := hookTestServer(t, "hka4", "hkb4")
 	rec := &fakeTraceRecorder{}
