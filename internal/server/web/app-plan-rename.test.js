@@ -105,7 +105,7 @@ async function expanded(opts) {
   return h;
 }
 
-test('a plan shows its rolled-up status, and a status set by hand carries a badge in the list and in the detail', async () => {
+test('a plan shows its rolled-up status, and "set by hand" shows only on a plan with nothing linked', async () => {
   const { sb } = load();
   await openPlans(sb);
   await sb.plansBrowserToggle('polish');
@@ -116,11 +116,16 @@ test('a plan shows its rolled-up status, and a status set by hand carries a badg
   assert.match(a, /In progress/);
   assert.doesNotMatch(a, /plans-browser-by-hand/, 'a derived status has no badge');
   assert.match(b, /Done/);
-  assert.equal((b.match(/plans-browser-by-hand/g) || []).length, 2, 'badge in the list row and in the detail');
-  assert.match(b, /set by hand/);
-  assert.match(b, /title="This status was set by hand/);
+  assert.doesNotMatch(b, /plans-browser-by-hand/, 'linked work decides, so a hand value has no badge');
   assert.match(b, /plans-browser-detail-state/);
   assert.match(b, /Status:/);
+  const alone = Object.assign({}, PLAN_B, { automaton_ids: [], automation_ids: [] });
+  const chip = sb._plansStateChipHTML(alone, 'plans-browser-state');
+  assert.match(chip, /plans-browser-by-hand/, 'a hand status with nothing linked carries the badge');
+  assert.match(chip, /set by hand/);
+  assert.match(chip, /title="This status was set by hand/);
+  const viaAutomation = Object.assign({}, alone, { automation_ids: ['chain-1'] });
+  assert.doesNotMatch(sb._plansStateChipHTML(viaAutomation, 'plans-browser-state'), /plans-browser-by-hand/, 'a linked Automation counts as linked work');
 });
 
 test('the detail of a plan has Rename and Edit goal controls; a collapsed plan has none', async () => {

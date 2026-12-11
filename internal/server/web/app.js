@@ -6592,9 +6592,14 @@ function _plansStateLabel(state) {
   return v === key ? String(state || '') : v;
 }
 // _plansStateChipHTML is the plan's status, as the roll-up last wrote it, and a
-// "set by hand" badge when the status was set by hand (the roll-up keeps it).
+// "set by hand" badge only when the status was set by hand and nothing is
+// linked: linked work decides the status, so the roll-up keeps only that one.
+function _plansHasLinkedWork(plan) {
+  return (Array.isArray(plan.automaton_ids) && plan.automaton_ids.length > 0) ||
+    (Array.isArray(plan.automation_ids) && plan.automation_ids.length > 0);
+}
 function _plansStateChipHTML(plan, cls) {
-  const badge = plan.set_by_hand
+  const badge = plan.set_by_hand && !_plansHasLinkedWork(plan)
     ? ` <span class="plans-browser-by-hand" title="${escHtml(t('plans_browser_by_hand_hint'))}" style="font-size:11px;border:1px solid var(--border);border-radius:8px;padding:0 6px;color:var(--text2);white-space:nowrap;">${escHtml(t('plans_browser_by_hand'))}</span>`
     : '';
   return `<span class="${cls}" style="font-size:12px;">${escHtml(_plansStateLabel(plan.state))}</span>${badge}`;
@@ -6632,7 +6637,7 @@ function _plansRowActionsHTML(st, plan, kind, id) {
 
 function _plansAutomatonRowHTML(st, plan, a, idx, count) {
   const runKey = { completed: 'plans_browser_run_completed', running: 'plans_browser_run_running', next: 'plans_browser_run_next', blocked: 'plans_browser_run_blocked', held: 'plans_browser_run_held' }[a.run];
-  const runLabel = runKey ? t(runKey) : String(a.run || '');
+  const runLabel = a.run === 'built' ? t('status.automaton.built_awaiting_proof') : runKey ? t(runKey) : String(a.run || '');
   const when = a.completed_at ? ` <span style="color:var(--text2);font-size:12px;">${escHtml(t('plans_browser_completed_at', [a.completed_at.replace('T', ' ').replace(/:\d\d(\.\d+)?Z$/, ' UTC')]))}</span>` : '';
   const nextMark = a.is_next ? ` <span class="plans-browser-next-marker" style="font-size:12px;font-weight:600;">${escHtml(t('plans_browser_next_marker'))}</span>` : '';
   const moves = _plansMoveButtons(_plansCall('plansBrowserMoveAutomaton', plan.id, a.id, -1), _plansCall('plansBrowserMoveAutomaton', plan.id, a.id, 1), idx > 0, idx < count - 1);
