@@ -16,8 +16,9 @@ type capWatchPool struct {
 }
 
 type capWatchWorker struct {
-	family string
-	alive  bool
+	family   string
+	alive    bool
+	operator bool
 }
 
 // capWatchFindings runs the real pass over a ledger and a session list and returns the subjects found per kind.
@@ -37,7 +38,11 @@ func capWatchFindings(t *testing.T, pools []capWatchPool, workers []capWatchWork
 	family := map[string]string{}
 	for i, w := range workers {
 		id := fmt.Sprintf("worker-%d", i)
-		infos = append(infos, SessionInfo{ID: id, Name: "autonomous:task " + id, PRDID: "prd", TaskID: "t" + id, Alive: w.alive})
+		info := SessionInfo{ID: id, Name: "autonomous:task " + id, PRDID: "prd", TaskID: "t" + id, Alive: w.alive}
+		if w.operator {
+			info = SessionInfo{ID: id, Name: "my session", Alive: w.alive}
+		}
+		infos = append(infos, info)
 		family[id] = w.family
 	}
 	m.SetSessionListerFn(func() []SessionInfo { return infos })
@@ -102,6 +107,8 @@ func TestSupervisorWatchDetectorCapacityChecks(t *testing.T) {
 		{"ledger_mismatch quiet with claude-code and claude-lean workers", "ledger_mismatch", twoEntries, capWatchWorkers("claude-code", 2), nil},
 		{"claude_over quiet with a claude-lean worker only", "claude_over", leanOnly, capWatchWorkers("claude-code", 1), nil},
 		{"ledger_mismatch quiet with a claude-lean worker only", "ledger_mismatch", leanOnly, capWatchWorkers("claude-code", 1), nil},
+		{"claude_over quiet with operator claude sessions", "claude_over", []capWatchPool{{claude, 1, 0}}, []capWatchWorker{{family: "claude-code", alive: true, operator: true}, {family: "claude-code", alive: true, operator: true}}, nil},
+		{"ledger_mismatch quiet with an operator claude session", "ledger_mismatch", nil, []capWatchWorker{{family: "claude-code", alive: true, operator: true}}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
