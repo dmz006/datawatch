@@ -308,6 +308,8 @@ func cefSignature(action string) (int, string, int) {
 		return 97, "PlanRecordRestored", 3
 	case ActionMergeDeployRunRefused:
 		return 102, "MergeDeployRunRefused", 4
+	case ActionMergeQueueMove:
+		return 104, "MergeQueueMove", 3
 	default:
 		return 0, "AuditEvent", 3
 	}

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/audit"
 )
 
 type MergeQueueState string
@@ -32,7 +34,7 @@ const (
 	LandingKindNone            = "none"
 )
 
-const auditMergeQueueMove = "merge_queue_move"
+const auditMergeQueueMove = audit.ActionMergeQueueMove
 
 type MergeQueueEntry struct {
 	ID           string          `json:"id"`
