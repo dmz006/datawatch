@@ -5231,15 +5231,15 @@ fi
 H "78b. Status history file - written by the Automaton create in section 78"
 # Every status change is appended to status-history.log in the data folder,
 # so the file must hold text after section 78 creates an Automaton.
-if [[ -n "$AU_ID" && -d "$TEST_DATA_DIR" ]]; then
+if [[ "$EXTERNAL_DAEMON" -eq 0 && -n "$AU_ID" ]]; then
   SH_FILE="$TEST_DATA_DIR/status-history.log"
-  if [[ -s "$SH_FILE" ]]; then
-    ok "status-history.log holds entries after the Automaton create ($(wc -c < "$SH_FILE") bytes)"
+  if grep -q "\"object_id\":\"$AU_PRD_A\"" "$SH_FILE" && grep -q "\"object_id\":\"$AU_ID\"" "$SH_FILE"; then
+    ok "status-history.log holds entries for the Automaton and the Automation created in section 78 ($(wc -c < "$SH_FILE") bytes)"
   else
-    ko "status-history.log missing or empty in the daemon data folder after the Automaton create: $SH_FILE"
+    ko "status-history.log has no entry for the Automaton or for the Automation created in section 78: $SH_FILE"
   fi
 else
-  skip "no Automaton from section 78, or no local data folder — status history check skipped"
+  skip "external daemon, or no Automation from section 78 — status history check skipped"
 fi
 
 # ---------------------------------------------------------------------------
