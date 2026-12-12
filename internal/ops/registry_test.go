@@ -242,7 +242,6 @@ func TestRegisterRefusesANameTakenByAnotherOperation(t *testing.T) {
 	}
 }
 
-// differentNames is a definition that shares no id and no name with sample().
 func differentNames(id string) ops.Definition {
 	def := sample()
 	def.ID = id
