@@ -152,6 +152,19 @@ func TestAdapterFactsComeFromTodaysReads(t *testing.T) {
 		t.Errorf("work changed = %+v, want %q %q", f.WorkChanged, fingerprint, head)
 	}
 
+	// A claude-code session whose agent has not started, with no folder to read.
+	cc := adapterRecord(t, mgr, "bb02", "", session.Session{State: session.StateRunning, BackendFamily: "claude-code", TmuxSession: "cs-bb02"})
+	f, err = a.Facts(ctx, sessionfacts.Handle{ID: cc.FullID}, sessionfacts.WantStarted, sessionfacts.WantWorkChanged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.State.AgentStarted.Read || f.State.AgentStarted.Set || f.State.AgentStarted.Source != sessionfacts.SourceScreenBackup {
+		t.Errorf("agent of a not-started claude-code session = %+v", f.State.AgentStarted)
+	}
+	if f.WorkChanged.Read {
+		t.Errorf("work changed with no folder = %+v", f.WorkChanged)
+	}
+
 	// A failed capture ends the probe before it looks for a process, so no terminal command runs here.
 	fake.FailNextOp = map[string]int{"capture-live-tail": 1}
 	before := fake.Count("capture-live-tail")
@@ -195,7 +208,6 @@ func startRoute(t *testing.T, status int, answer string) (*config.Config, *[]rec
 	return cfg, got
 }
 
-// startPair is one worker start as the engine words it today and as the interface words it.
 func startPair(t *testing.T, full bool) (autonomouspkg.SpawnRequest, sessionfacts.StartRequest) {
 	t.Helper()
 	old := autonomouspkg.SpawnRequest{PRDID: "prd1", StoryID: "s1", TaskID: "t1", Backend: "claude-code",
