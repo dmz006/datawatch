@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,5 +162,133 @@ func TestRulesAlarmClosesWhenAcknowledged(t *testing.T) {
 	check(a, "raised again", true)
 	if alerts != 2 {
 		t.Fatalf("alerts = %d, want one for each raise", alerts)
+	}
+}
+
+// Design piece 9: rules by role reach every session in full. Real session
+// manager, real request store and the real wiring; only the clock is short.
+func TestRulesChangeMakesARulesRequestThroughTheWiring(t *testing.T) {
+	cfg := deliveryTestConfig(t)
+	proj := t.TempDir()
+	agent := filepath.Join(proj, "AGENT.md")
+	if err := os.WriteFile(agent, []byte("rule one\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Projects = map[string]config.ProjectConfigEntry{"p": {Dir: proj}}
+	m := wireTestManager(t, cfg)
+	fullID := cfg.Hostname + "-aa01"
+	err := m.SaveSession(&session.Session{
+		ID: "aa01", FullID: fullID, Hostname: cfg.Hostname, LaunchRole: "supervisor",
+		ProjectDir: proj, State: session.StateRunning, CreatedAt: time.Now().Add(-time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := deliveryTestWiring()
+	if err := w.openKey(cfg, []byte("pw")); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	// The passes started above write under the temp folders; give them a moment to see the cancel before the folders go.
+	t.Cleanup(func() { cancel(); time.Sleep(500 * time.Millisecond) })
+	d := deliveryDeps{cfg: cfg, sessions: m, firstPassDelay: 20 * time.Millisecond}
+	if _, err := w.start(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	reqs := w.requestStore()
+	if reqs == nil {
+		t.Fatal("the wiring opened no request store")
+	}
+	caller := delivery.Caller{Kind: delivery.CallerDatawatch, Surface: delivery.SurfaceDaemon}
+	rulesRequests := func() []delivery.RequestView {
+		all, err := reqs.List(ctx, caller, delivery.RequestFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []delivery.RequestView
+		for _, v := range all {
+			if v.Kind == delivery.ReqRules {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		for i := 0; i < 250; i++ {
+			if ok() {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %s", what)
+	}
+	enabled := filepath.Join(expandHome(cfg.DataDir), rulesDir, "rules_enabled")
+	waitFor("the first pass to finish its start mark", func() bool { _, err := os.Stat(enabled); return err == nil })
+	if got := rulesRequests(); len(got) != 0 {
+		t.Fatalf("first pass made %d rules requests, want only the start mark", len(got))
+	}
+	if err := os.WriteFile(agent, []byte("rule one, changed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A later start than the first pass, so the first pass cannot still be reading the old rules.
+	later := d
+	later.firstPassDelay = 300 * time.Millisecond
+	startRequestRules(ctx, later, reqs)
+	waitFor("a rules request after the change", func() bool { return len(rulesRequests()) > 0 })
+	got := rulesRequests()
+	if len(got) != 1 || got[0].Scope.ID != fullID {
+		t.Fatalf("rules requests = %+v, want one for %s", got, fullID)
+	}
+	versionOf := requestRulesVersion(d)
+	if versionOf == nil {
+		t.Fatal("the wiring gives no rules version for a scope")
+	}
+	version := versionOf(got[0].Scope)
+	if version == "" || !strings.HasPrefix(got[0].Source.ID, version) {
+		t.Errorf("request source %q does not carry the session's rules version %q", got[0].Source.ID, version)
+	}
+	// A further pass over unchanged rules asks for nothing more.
+	startRequestRules(ctx, d, reqs)
+	time.Sleep(400 * time.Millisecond)
+	if again := rulesRequests(); len(again) != 1 {
+		t.Fatalf("a pass over unchanged rules left %d rules requests, want still one", len(again))
+	}
+	content, err := reqs.Content(got[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(content.Detail, "rule one, changed") {
+		t.Errorf("request detail lacks the changed project rule: %.200q", content.Detail)
+	}
+	// Changing back is a new change for a session that was given the changed rules.
+	if err := os.WriteFile(agent, []byte("rule one\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startRequestRules(ctx, d, reqs)
+	waitFor("a second rules request after the rules changed back", func() bool { return len(rulesRequests()) > 1 })
+}
+
+// Design piece 9: rules by role reach every session in full.
+func TestRulesRecipientCarriesTheVersionAlreadyRequested(t *testing.T) {
+	reqs := &fakeRulesRequests{}
+	_, _, err := reqs.Create(context.Background(), delivery.Caller{}, delivery.CreateInput{
+		Kind: delivery.ReqRules, Role: delivery.RoleSession,
+		Scope:  delivery.Scope{Kind: delivery.ScopeSession, ID: "h-aa01"},
+		Source: delivery.SourceRef{Type: "rules_version", ID: "rv1.abc123:1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rulesRecipients{list: rulesTestSessions, requests: reqs, src: &fakeRulesSource{text: "rule one"}, cfg: &config.Config{}}
+	got, err := r.Recipients(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].SessionID != "h-aa01" || got[0].Given != "rv1.abc123" || got[0].GivenAt.IsZero() {
+		t.Errorf("supervisor recipient = %+v, want the version already requested and when", got[0])
+	}
+	if got[1].Given != "" {
+		t.Errorf("builder recipient was given %q, want nothing", got[1].Given)
 	}
 }
