@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// oldBlockedStore returns a store reopened from disk that holds p1 as an old
-// stored record: blocked with no reason.
 func oldBlockedStore(t *testing.T) *Store {
 	t.Helper()
 	st := newFinishTimeStore(t)
@@ -38,6 +36,8 @@ func wantStillBlockedWithNoReason(t *testing.T, st *Store, title string) {
 	}
 }
 
+// audit/true-done/plan-v7.md section 3, "Stored records": the upgrade rewrites no stored record,
+// so an old blocked record with no reason must still save.
 func TestOldBlockedRecordWithNoReasonCanBeSaved(t *testing.T) {
 	t.Run("SavePRD", func(t *testing.T) {
 		st := oldBlockedStore(t)
