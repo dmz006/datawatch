@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -112,4 +113,39 @@ func TestDoerSourceIsWiredIntoTheSupervisorWatch(t *testing.T) {
 	if n := len(on.reqs.Requests(delivery.RequestFilter{})); n != 0 {
 		t.Errorf("shadow put %d request(s) into the store", n)
 	}
+}
+
+// Design piece 17: a doer record that fails is made again, and an Automaton with
+// no project asks for this computer's scope.
+func TestDoerRecordRetriesAFailedCreateAndFallsBackToHostScope(t *testing.T) {
+	f := wireSourcesFixture(t, true)
+	loose, err := f.amgr.CreatePRD(doerTestSpec, t.TempDir(), "opencode", "", autonomouspkg.EffortNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doers := &shadowDoers{to: &shadowRequests{book: &flakyBook{fail: true}, seen: map[string]bool{}},
+		scope: doerScope(f.amgr, "host1"), holds: map[string]bool{}, episode: map[string]int{}}
+	fd := supervisorloop.DoerFinding{Kind: "stalled", Key: "a", Subject: loose.ID, Detail: "no progress"}
+
+	if d, err := supervisorloop.RequestDoer(context.Background(), doers, nil, fd); err == nil || d.WouldStart {
+		t.Fatalf("a record whose store read failed still counted as recorded: %+v %v", d, err)
+	}
+	if d, err := supervisorloop.RequestDoer(context.Background(), doers, nil, fd); err != nil || !d.WouldStart {
+		t.Errorf("a record that failed was not made again: %+v %v", d, err)
+	}
+
+	if got := doers.scope(loose.ID); got != (delivery.Scope{Kind: delivery.ScopeHost, ID: "host1"}) {
+		t.Errorf("an Automaton with no project asked for scope %s:%q, want host:host1", got.Kind, got.ID)
+	}
+}
+
+// flakyBook fails its first store read so one record through it can fail exactly once.
+type flakyBook struct{ fail bool }
+
+func (b *flakyBook) Has(context.Context, string) (bool, error) {
+	if b.fail {
+		b.fail = false
+		return false, errors.New("store unreadable")
+	}
+	return false, nil
 }
