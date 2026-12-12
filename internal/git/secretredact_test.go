@@ -28,9 +28,10 @@ func TestRedactSecretsDetectors(t *testing.T) {
 func TestRedactSecretsPrefixedNames(t *testing.T) {
 	value := "aB3dE5gH7j" + "K9mN1pQ4rS"
 	for name, line := range map[string]string{
-		"one prefix":   "DEPLOY_" + "TOKEN=" + value,
-		"two prefixes": "MY_APP_" + "SECRET: " + value,
-		"hyphen name":  "aaaaaaaaaaaaaa_auth-" + "token=" + "abcdefghij" + "abcdefghij",
+		"one prefix":       "DEPLOY_" + "TOKEN=" + value,
+		"two prefixes":     "MY_APP_" + "SECRET: " + value,
+		"hyphen name":      "aaaaaaaaaaaaaa_auth-" + "token=" + "abcdefghij" + "abcdefghij",
+		"bare hyphen name": "client-" + "secret=" + "aabbccddeeffgghh",
 	} {
 		if !ContainsSecret(line) {
 			t.Errorf("%s: not redacted", name)
