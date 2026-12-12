@@ -139,7 +139,8 @@ never matches a `peer` filter. The same field is the `peer` parameter of the MCP
 lifecycle events resource. No CLI flag, comm verb, `autonomous_subscribe` field
 or PWA control sets it yet.
 
-`filter.level` narrows to `prd` or `task` events, and the `sink` is
+`filter.level` narrows to `prd`, `task`, `automation` or `session` events,
+and the `sink` is
 where matching events are delivered (`comm` = the notify pipeline, `session`
 = a datawatch-managed session, `topic` = the push-topic bus, `alert` = the
 in-app alerts store). With `sink.type = session`, `action` may type
@@ -169,6 +170,7 @@ all derive from it, so a kind exists in one place or not at all. The groups:
 | `review` | `prd.needs_review`, `task.awaiting_approval`, `task.review_needed`, `judge.verdict_block`, `judge.verdict_warn`, `judge.verdict_pass`, `task.final_gate_failed`, `question.answered`, `question.withdrawn` |
 | `capacity` | `task.waiting_capacity`, `task.capacity_wait_too_long` |
 | `budget` | `burn_guard.rung_changed` |
+| `session` | `session.started`, `session.state_changed`, `session.finish_signalled`, `session.ended` (level `session`, see below) |
 
 `task.looping` is listed and emitted but is not accepted by a subscription
 filter (it was never part of the stored filter set). `prd.updated` is a
@@ -187,6 +189,17 @@ changes a status, a verdict or a gate outcome.
 | `burn_guard.rung_changed` | prd (no `prd_id`) | The burn guard's rung in force changed on a tick. Equal rungs emit nothing. With no Automaton to resolve, the **global** notify tier alone decides whether it is delivered, so list it in `autonomous.notify.default_events` | `old_status` / `new_status`: the old and new rung (empty = none applied); `details` |
 | `judge.verdict_block` / `judge.verdict_warn` / `judge.verdict_pass` | prd, or task when the verdict was on a task | A guardrail judge verdict with that outcome was recorded and saved. For a story-scoped verdict `story_id` is set with level `prd` | `guardrail`, `verdict` (outcome, summary, issues), `decision` — the same shape as `guardrail_warn` |
 | `task.final_gate_failed` | task | A final gate task finished without passing | `details`: `final gate failed: <reason>` |
+
+The session kinds have level `session` and are not notify events. Only a
+filter that names the level `session` or one of these kinds receives them;
+`filter.session_id` selects one session. Nothing raises them yet.
+
+| Kind | When it fires |
+|---|---|
+| `session.started` | A session started |
+| `session.state_changed` | A session moved to a different state |
+| `session.finish_signalled` | A session's worker signalled that it finished; the session has not ended yet |
+| `session.ended` | A session ended |
 
 A plugin or another Go user of the package may **extend** the registry at
 start-up with `autonomous.RegisterEventKind` (kind name of lowercase
