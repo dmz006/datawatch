@@ -2908,3 +2908,15 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | The record stays `complete` with its end note. |
 | **Actual** | Fixed: pass, both commands. With the `SessionExists` guard of manager.go removed, the bug test fails: `state = failed, want complete`. No real tmux or daemon run, since no smoke run can force the overlap. |
 | **Result** | PASS |
+
+## Session check during a close (2026-12-11)
+
+### BUG: a session check that ran while a session was being closed set it back to running, and the record lost why and by whom it was closed
+
+| Field | Details |
+|-------|---------|
+| **Description** | `endSessionAs` saves the end and then closes the pane. A session check between the two saw an ended record with a live terminal and set it to running. Not seen on a live system; the tests force the order. |
+| **Steps** | `go test ./internal/session -run '^TestFinishedIdle(Close\|EndMark)' -count=1`. Stand-in: `FakeTmux`, with a hook that runs a check inside the close. Not covered: a real tmux server, a real Claude Code process at its prompt, the daemon's own timers. Later real run: when `session.finished_idle_close_minutes` is switched on, a closed session still reads `complete` and `end_note` names the setting. |
+| **Expected** | The session ends as `complete` and `end_note` names the setting. |
+| **Actual** | Fixed: pass. Without the `defer m.markEnding(fullID)()` line in `end_reason.go`, `TestFinishedIdleCloseKeepsItsEndWhenACheckRunsMidClose` FAILs (`running` during the close). |
+| **Result** | PASS |

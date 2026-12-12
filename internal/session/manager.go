@@ -469,7 +469,7 @@ type Manager struct {
 	hookStopAt map[string]time.Time
 	// completing holds the sessions one finisher is ending (claimCompletion).
 	completing sync.Map
-	// ending counts the endSessionAs calls running for a session (markEnding; mu).
+	// ending is a count, not a flag, because two ends of one session can overlap (mu).
 	ending map[string]int
 	// notDelivered holds the refused messages already named, and
 	// notDeliveredHook who is told of one (finish_signal_send.go; mu).
