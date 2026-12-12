@@ -5083,7 +5083,7 @@ fi
 if [[ -n "$AU_PRD_A" && -n "$AU_PRD_B" ]]; then
   # Members: branches ba and bb, a fork (entry) over them, a join paired to it.
   AU_BODY=$(cat <<JSON
-{"name":"smoke-automation-$AU_TAG","description":"release smoke fork and join","entry_member_id":"aaaa0001",
+{"name":"smoke-automation-$AU_TAG","description":"release smoke fork and join","goal":"release smoke goal","entry_member_id":"aaaa0001",
  "actor":"operator","reason":"release smoke",
  "members":[
   {"id":"aaaa0001","kind":"fork","fork_members":["aaaa0002","aaaa0003"]},
@@ -5110,6 +5110,7 @@ d = json.load(sys.stdin)
 ms = {m["id"]: m for m in d["members"]}
 f = ms["aaaa0001"]; j = ms["aaaa0004"]
 assert d["entry_member_id"] == "aaaa0001"
+assert d.get("goal") == "release smoke goal"
 assert f.get("kind") == "fork" and j.get("kind") == "join"
 assert sorted(f["fork_members"]) == sorted(j["join_members"]) == ["aaaa0002", "aaaa0003"]
 ' 2>/dev/null; then
