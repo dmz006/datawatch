@@ -69,7 +69,9 @@ type secretDetector struct {
 	minEntropy float64
 }
 
-const genericTokenAssignment = `(?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|secret|token|password|passwd)\b\s*[:=]\s*["']?[A-Za-z0-9+/=_-]{16,}`
+const genericTokenTail = `\b\s*[:=]\s*["']?[A-Za-z0-9+/=_-]{16,}`
+
+const genericTokenAssignment = `(?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|secret|token|password|passwd)` + genericTokenTail
 
 var unprefixedTokenRe = regexp.MustCompile(`(?i)\b` + genericTokenAssignment)
 
@@ -88,7 +90,7 @@ var builtInDetectors = []secretDetector{
 	},
 	{
 		name: DetectorGenericToken,
-		re:   regexp.MustCompile(`(?i)\b(?:[a-z0-9]+_)*` + genericTokenAssignment),
+		re:   regexp.MustCompile(`(?i)\b(?:(?:[a-z0-9]+_)*(?:api[_-]?key|apikey|access_?token|auth_?token|client_?secret|secret|token|password|passwd)|access-token|auth-token|client-secret)` + genericTokenTail),
 		// High entropy required: the material after the assignment must be
 		// hard to guess, not a fixed placeholder.
 		minEntropy: 3.5,

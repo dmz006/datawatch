@@ -391,4 +391,8 @@ func TestPrefixedNameDoesNotReportASecondFinding(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
+	old := ScanOptions{Fingerprints: []string{fp("token=" + value)}}
+	if got := matchLine("MY_"+"auth-"+"token="+value, builtInDetectors, old); len(got) != 0 {
+		t.Errorf("allow-listed before the prefix was recognised: got %v", got)
+	}
 }

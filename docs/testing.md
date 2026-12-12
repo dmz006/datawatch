@@ -3294,3 +3294,13 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The failed merge records `merge_block` kind `merge_failed`, the error text as the reason and a next action (docs/datawatch-definitions.md "Merge blocked"; docs/howto/automation-tab.md:326); one alert "Automaton merge blocked" the first time (recorded decision, docs/plans/README.md:654); the block survives a failing retry and clears when the merge lands. |
 | **Actual** | Fixed: both tests PASS. Red under mutation (base restored after each): the `recordMergeFailure` call in `foldFinishedTask` removed -> both FAIL (`task_merge_failure_visible_test.go:24` "nothing was recorded (block <nil>)", `:55` "the failing retry did not keep the block: <nil>"); the alert forced on every failure -> `TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge` FAILs (`:58` "alerts after the same failure twice = [Automaton merge blocked Automaton merge blocked], want one"); the unconditional any-kind clear after the dirty check restored -> both FAIL (`:24`, `:55`); the clear-on-Merged removed -> `:65` "after the edit was committed: merged <nil> block &{Kind:merge_failed ...}". |
 | **Result** | PASS |
+
+### BUG: a secret whose variable name has a prefix was not redacted or seen by the push check
+
+| Field | Details |
+|-------|---------|
+| **Description** | The generic_token pattern wanted a word boundary right before the key word, so a name with a prefix joined by `_` never matched. |
+| **Steps** | `go test ./internal/git -count=1 -timeout 30m` |
+| **Expected** | A prefixed assignment is redacted and reported; earlier findings keep their fingerprints. |
+| **Actual** | Unfixed: `TestRedactSecretsPrefixedNames` and `TestPrefixedNameDoesNotReportASecondFinding` FAIL. Fixed: the package passes (run 2026-12-11 in the fix clone, `go test ./internal/git -count=1 -timeout 30m`: `ok github.com/dmz006/datawatch/internal/git`). |
+| **Result** | PASS |
