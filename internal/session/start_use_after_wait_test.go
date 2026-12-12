@@ -8,8 +8,8 @@ import (
 	"github.com/dmz006/datawatch/internal/llm"
 )
 
-// docs/howto/llm-registry.md "Allowed uses": a refused start starts nothing,
-// also when the default backend is switched while the start waits for capacity.
+// docs/howto/llm-registry.md "Allowed uses": a refused start starts nothing. Fake tmux, backends,
+// admitter and use check stand in; no real run covers a default switch during a capacity wait yet.
 func TestStartChecksUseAgainAfterTheCapacityWait(t *testing.T) {
 	mgr, fake := newTestManagerWithFake(t)
 	var launched []string
