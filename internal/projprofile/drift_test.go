@@ -3,6 +3,7 @@ package projprofile_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -155,5 +156,65 @@ func TestUnchangedFilesRaiseNothing(t *testing.T) {
 	}
 	if got := findings(records); len(got) != 0 {
 		t.Errorf("want no finding, got %+v", got)
+	}
+}
+
+// Source: supervisor ruling 2026-12-11 on the drift check: while a newer proposal waits, the profile is not checked.
+func TestDriftWaitsWhileANewerProposalIsPending(t *testing.T) {
+	dir, records, profiles := driftProject(t)
+	p := fullProfile()
+	p.DefaultBranch = "trunk-zq2"
+	if _, err := profiles.Propose("widget", p, "tester"); err != nil {
+		t.Fatal(err)
+	}
+	writeProjectFile(t, dir, "Makefile", "test:\n\tfalse\n")
+	if rec := check(t, profiles, dir); rec.State != projprofile.StateProposed {
+		t.Errorf("state = %q, want proposed", rec.State)
+	}
+	if got := findings(records); len(got) != 0 {
+		t.Errorf("want no finding while the proposal waits, got %+v", got)
+	}
+}
+
+// Source: supervisor ruling 2026-12-11 on the drift check: a finding already raised for the same change is not an error.
+func TestDriftAcceptsAFindingWithTheSameTitleAlreadyRaised(t *testing.T) {
+	dir, records, profiles := driftProject(t)
+	cur, err := profiles.Get("widget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := fmt.Sprintf("Project files changed since profile version %d was approved at %s", cur.Approved.Version, cur.Approved.At)
+	if _, err := records.Create(planrecords.Record{Kind: planrecords.KindFinding, Project: "widget", Actor: "tester", Title: title, Body: "raised earlier"}); err != nil {
+		t.Fatal(err)
+	}
+	writeProjectFile(t, dir, "Makefile", "test:\n\tfalse\n")
+	if rec := check(t, profiles, dir); rec.State != projprofile.StateChanged {
+		t.Errorf("state = %q, want changed", rec.State)
+	}
+}
+
+// Source: supervisor ruling 2026-12-11 on the drift check: an evidence file is read only inside the project, and a folder is not a file.
+func TestEvidenceFileIsARegularFileInsideTheProject(t *testing.T) {
+	dir, _, profiles := driftProject(t)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if _, err := projprofile.FileHash(root, "ci"); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("a folder hashed as a file: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "VERSION")
+	if err := os.WriteFile(outside, []byte("1.0.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "VERSION")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "VERSION")); err != nil {
+		t.Fatal(err)
+	}
+	if rec := check(t, profiles, dir); rec.State != projprofile.StateChanged {
+		t.Errorf("state = %q, want changed", rec.State)
 	}
 }
