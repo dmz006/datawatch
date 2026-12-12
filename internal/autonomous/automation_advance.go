@@ -479,6 +479,11 @@ func (st *stepper) enterAdmitted(next *AutomationMember) {
 		st.skipDelivered(next, info.shipped)
 		return
 	}
+	if info := st.snap[next.ID]; next.kind() == MemberKindPRD && info.prdStatus == PRDBuiltAwaitingProof {
+		addCursor(st.a, next.ID)
+		st.decision("waiting", landingWaitNote(next.ID, info.name))
+		return
+	}
 	if next.kind() != MemberKindJoin {
 		if v := st.snap[next.ID].verdict; v.Gate {
 			st.budgetGate(next, v)
@@ -500,11 +505,6 @@ func (st *stepper) enterAdmitted(next *AutomationMember) {
 			// pass starts it then.
 			addCursor(st.a, next.ID)
 			st.decision("held", fmt.Sprintf("next member %s is held by the operator; waiting for its release", info.name))
-			return
-		}
-		if info.prdStatus == PRDBuiltAwaitingProof {
-			addCursor(st.a, next.ID)
-			st.decision("waiting", landingWaitNote(next.ID, info.name))
 			return
 		}
 		mode := gateMode(info.prdStatus)

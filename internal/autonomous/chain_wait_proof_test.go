@@ -295,3 +295,108 @@ func TestParentTaskWaitsForChildToLand(t *testing.T) {
 		check(t, m, a, p.ID)
 	})
 }
+
+// docs/datawatch-definitions.md, Automation: built work holds no budget gate; the chain waits for its landing.
+func TestBuiltMemberIsNotStoppedByBudget(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		p    *BudgetPolicy
+	}{
+		{"lifetime ceiling", claudeLifetime(10)},
+		{"day ceiling", claudeDay(10)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := newGateHarness(t, 2, nil)
+			g.setStatus(1, PRDBuiltAwaitingProof)
+			a := g.activateRunning(g.create(tc.p, 2))
+			g.overCeiling(25)
+			g.finishFirst()
+			eventually(t, "m0 ends", func() bool { return g.member(a, "m0").Status == MemberCompleted })
+			got := g.get(a)
+			if got.Status != AutomationActive || got.CurrentMemberID != "m1" || landingWaits(got, "bravo") != 1 {
+				t.Fatalf("status=%s cursor=%q waits=%d, want active and waiting once on m1",
+					got.Status, got.CurrentMemberID, landingWaits(got, "bravo"))
+			}
+			g.setStatus(1, PRDCompleted)
+			g.event(1, PRDCompleted)
+			g.c.reconcile()
+			if got = g.get(a); got.Status != AutomationCompleted {
+				t.Fatalf("after landing: status=%s, want completed", got.Status)
+			}
+		})
+	}
+}
+
+// docs/datawatch-definitions.md, Automation: a built member keeps its work tree and branch until it lands.
+func TestBuiltMemberKeepsItsWorktreeWhenItsBranchIsMerged(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status PRDStatus
+		keeps  bool
+	}{
+		{"completed member is released", PRDCompleted, false},
+		{"built member is kept", PRDBuiltAwaitingProof, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			th, git := newMergePendingHarness(t, config.MergePendingModeOn, 10)
+			git.setMerged("branch-1", "base-2")
+			wtDir := t.TempDir()
+			th.h.m.mu.Lock()
+			th.h.m.cfg.WorktreeDir = wtDir
+			th.h.m.mu.Unlock()
+			prdID := th.h.prds[0].ID
+			scripts := filepath.Join(wtDir, prdID, ".datawatch", "verify")
+			if err := os.MkdirAll(scripts, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(scripts, "x.sh"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			th.h.setStatus(0, tc.status)
+			th.h.c.triagePass()
+			_, err := os.Stat(savedVerifyScriptsDir(wtDir, prdID))
+			released := err == nil
+			if released != !tc.keeps {
+				t.Fatalf("status=%s: release ran=%v, want %v", tc.status, released, !tc.keeps)
+			}
+		})
+	}
+}
+
+// docs/datawatch-definitions.md, Automation: a built member is waited for after a restart, with no event.
+func TestBuiltMemberAfterRestartGetsOneWaitNote(t *testing.T) {
+	h := newCoordHarness(t, 2)
+	a := h.force(h.makeAuto([][3]string{{"m1", "", ""}}, 2))
+	h.c.Start()
+	t.Cleanup(h.c.Stop)
+	eventually(t, "m0 is running", func() bool { return h.member(a, "m0").Status == MemberRunning })
+	h.setStatus(0, PRDBuiltAwaitingProof)
+	h.c.reconcile()
+	h.c.reconcile()
+	got := h.get(a)
+	if got.Status != AutomationActive || got.CurrentMemberID != "m0" || landingWaits(got, "alpha") != 1 {
+		t.Fatalf("status=%s cursor=%q waits=%d, want active and waiting once on m0",
+			got.Status, got.CurrentMemberID, landingWaits(got, "alpha"))
+	}
+}
+
+// docs/datawatch-definitions.md, Automation: a member the chain reached but did not start waits for its landing.
+func TestNotStartedMemberReadingBuiltGetsOneWaitNote(t *testing.T) {
+	h := newCoordHarness(t, 2)
+	a := h.makeAuto([][3]string{{"m1", "", ""}}, 2)
+	h.forceState(a, func(a *Automation) {
+		a.Status = AutomationActive
+		a.CurrentMemberID = a.EntryMemberID
+	})
+	h.setStatus(0, PRDBuiltAwaitingProof)
+	h.c.reconcile()
+	h.c.reconcile()
+	got := h.get(a)
+	if got.Status != AutomationActive || got.CurrentMemberID != "m0" || landingWaits(got, "alpha") != 1 {
+		t.Fatalf("status=%s cursor=%q waits=%d, want active and waiting once on m0",
+			got.Status, got.CurrentMemberID, landingWaits(got, "alpha"))
+	}
+	if n := runsOf(h, 0); n != 0 {
+		t.Fatalf("member started %d times while built", n)
+	}
+}
