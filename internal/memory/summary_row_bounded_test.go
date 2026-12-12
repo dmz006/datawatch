@@ -40,7 +40,7 @@ func TestSessionSummaryRowDoesNotHoldTheWholeTaskAndAnEmptyHookSaveWritesNothing
 
 	dir := t.TempDir()
 	transcript := filepath.Join(dir, "t.jsonl")
-	if err := os.WriteFile(transcript, []byte(`{"message":{"role":"assistant","content":"hi"}}`+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(transcript, []byte(`{"message":{"role":"assistant","content":"hi"}}`+"\n"+`{"message":{"role":"user","content":""}}`+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(dir, "bin")

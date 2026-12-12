@@ -8471,7 +8471,7 @@ YAML
                    "by-hand|$REPO_DIR/hooks/datawatch_precompact_hook.sh|docs"; do
       IFS='|' read -r PC_NAME PC_SCRIPT PC_WORD <<<"$PC_CASE"
       PC_BEFORE=$(pc_rows)
-      pc_hook "$PC_SCRIPT" '{"message":{"role":"assistant","content":"hi"}}'
+      pc_hook "$PC_SCRIPT" '{"message":{"role":"user","content":""}}'
       PC_EMPTY=$(pc_rows)
       if [[ -f "$PC_SCRIPT" && "$PC_BEFORE" != "unread" && "$PC_EMPTY" == "$PC_BEFORE" ]]; then
         ok "pre-compact hook ($PC_NAME): no user message saved nothing"
