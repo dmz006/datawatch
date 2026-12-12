@@ -3031,3 +3031,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The branch is held with the reason "origin has commits", and origin keeps the pushed commit. |
 | **Actual** | PASS with the fix: `TestRemoteReapKeepsABranchOriginHasMoreCommitsOn` and all `TestRemoteReap*` tests pass (`ok github.com/dmz006/datawatch/internal/autonomous`). FAIL without the fix: with the pre-fix `remote_reap.go` the test fails in all four subtests and the branch is listed as reaped. |
 | **Result** | PASS |
+
+## Remote reap deleted a branch that moved during the pass (2026-12-10)
+
+### BUG: a push that landed between the read and the delete was lost
+
+| Field | Details |
+|-------|---------|
+| **Description** | The remote reap read origin's tip and then ran `git push --delete`, which removes whatever the branch holds by then. A commit pushed to origin in that gap was deleted with the branch. |
+| **Steps** | Offline sandbox. `go test ./internal/autonomous -run '^TestRemoteReap' -count=1`; a local bare origin that is pushed to just before the delete (`movesOriginBeforeDelete`). Mutation: the delete push restored to `push --delete origin <branch>` in `internal/autonomous/remote_reap.go`. |
+| **Expected** | The branch is held and origin keeps the new commit. |
+| **Actual** | After the fix: `TestRemoteReap` package passes. With the plain delete restored: `--- FAIL: TestRemoteReapDeleteIsRefusedWhenOriginMoved`, `TestRemoteReapMergedAgedBranchDeleted`, `TestRemoteReapBackupWrittenBeforeDelete`. Real Git and a local bare origin only; no real remote host was run. |
+| **Result** | PASS |

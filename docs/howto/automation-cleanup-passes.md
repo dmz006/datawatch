@@ -99,8 +99,9 @@ fully merged. The local passes never touch the remote.
   project's default branch and its tip is older than
   `autonomous.remote_reap_retention_days` whole days (unset or 0 reads 30).
   Held branches are named with their reason (not merged, too new, no remote
-  ref, commits on origin that the local branch does not hold, or backup could
-  not be verified).
+  ref, commits on origin that the local branch does not hold, backup could not
+  be verified, or origin refused the delete, for example because the branch
+  moved during the pass).
 - **Run action.** `datawatch autonomous remote-reap-run`, MCP
   `autonomous_remote_reap_run`, `POST /api/autonomous/remote-reap/run`. It runs
   once when you ask; no timer deletes remote branches. With the setting on,
