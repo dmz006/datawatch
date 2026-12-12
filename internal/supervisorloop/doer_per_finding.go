@@ -15,11 +15,9 @@ type DoerFinding struct {
 
 type DoerRequests interface {
 	OpenFor(ctx context.Context, key string) (bool, error)
-	// Create asks the doer once while the finding reports; it returns "" when
-	// an earlier request still holds the finding's condition.
+	// Create returns "" when an earlier request still holds the condition.
 	Create(ctx context.Context, role string, f DoerFinding) (string, error)
-	// Release clears the condition once the finding no longer reports, so the
-	// next sighting asks again.
+	// Release clears the condition once the finding no longer reports.
 	Release(ctx context.Context, key string) error
 }
 

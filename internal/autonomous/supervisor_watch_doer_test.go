@@ -9,9 +9,8 @@ import (
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
 
-// swDoerStore is a stand-in for the request store: a request is open until a
-// test closes it, and a condition holds until the finding is released. The real
-// store is covered by internal/delivery/doer_requests_test.go.
+// swDoerStore stands in for the request store (the real one is tested in
+// internal/delivery/doer_requests_test.go); a test closes its requests by hand.
 type swDoerStore struct {
 	open     map[string]bool
 	held     map[string]bool
