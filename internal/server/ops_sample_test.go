@@ -1,4 +1,5 @@
 // Source: the operation definition design (piece 58) and its done check: one definition appears on the web API route.
+// Stand-in: the test's own opsRoute mount, not the Server.New mux; no later real run yet (B3-45 blocked).
 
 package server
 
