@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Feature 02-F035 line 1 (draft e3a30001); design 4.3 section 5, held work raises one question.
+// docs/howto/automaton-held-state-questions.md, the five held states: a blocked Automaton gets one question.
 func TestHeldQuestionPassRaisesOneQuestionForABlockedAutomatonWithNoTasks(t *testing.T) {
 	for _, tc := range []struct {
 		name, reason, want string

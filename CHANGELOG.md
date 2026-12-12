@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The verification step no longer writes to a stored task or Automaton outside the store lock, which could crash the daemon while the record was being read or saved.
 - A saved **Default LLM backend** (`session.llm_backend`) now applies to new sessions that name no backend without a restart. `POST /api/backends/active` now also launches the new backend; before, such a session was recorded as the new backend and started with the old one.
 - Switching the default LLM backend while sessions are starting no longer races with the model-use check.
+- With held questions on, a blocked Automaton that recorded no reason now gets its question too; the question says no reason was recorded.
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 

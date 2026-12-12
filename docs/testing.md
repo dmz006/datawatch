@@ -3096,3 +3096,10 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 |---|---|---|
 | Concurrent saves of one task and its Automaton through the locked methods | `go test -race ./internal/autonomous -run '^TestConcurrentTaskSavesAreRaceFree$' -count=200` | PASS, 0 race reports |
 | The daemon's own verification step under the race detector | not run | open |
+
+## Held question for a blocked Automaton with no recorded reason
+
+- **Test:** `go test ./internal/autonomous -run '^TestHeldQuestionPassRaisesOneQuestionForABlockedAutomatonWithNoTasks$' -count=1`
+- **Steps:** held-question mode `on`; one blocked Automaton with no recorded reason; run the pass twice.
+- **Expected:** one open question that says no reason was recorded.
+- **Actual:** PASS (without the fix: no question).
