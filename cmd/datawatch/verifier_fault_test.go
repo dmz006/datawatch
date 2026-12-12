@@ -50,8 +50,8 @@ func TestDaemonVerifyWiring(t *testing.T) {
 	if n := strings.Count(fn, "VerifierFault: true") + strings.Count(fn, "VerifierFault = true"); n < 3 {
 		t.Errorf("verifier faults marked at %d sites, want at least 3 (diff, capacity, ask)", n)
 	}
-	if n := strings.Count(fn, "parseVerifierReply("); n != 2 {
-		t.Errorf("parseVerifierReply used %d times, want 2 (session and ask replies)", n)
+	if n := strings.Count(fn, "verdictFromVerifierReply("); n != 2 {
+		t.Errorf("verdictFromVerifierReply used %d times, want 2 (session and ask replies)", n)
 	}
 	if !strings.Contains(fn, "WorkerFault:") {
 		t.Error("a harness crash is not marked as the worker's fault")
