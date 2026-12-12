@@ -66,7 +66,8 @@ func invalidResponseWants(categoryPad string) func(src string) error {
 
 const guardrailCategoryPad = "  "
 
-// Source: CHANGELOG "judged exactly once": output that is no verdict is reported, naming why.
+// Definitions "Verifier fault": a reply that is no verdict. Stand-in for runStart's two calls,
+// which no unit test or smoke section runs; TestDaemonVerifyWiring only counts them.
 func checkUnreadableVerifierReply(t *testing.T, reply string) {
 	t.Helper()
 	res, ok := verdictFromVerifierReply(reply)
