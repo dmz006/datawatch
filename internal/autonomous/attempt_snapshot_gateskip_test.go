@@ -119,9 +119,8 @@ func TestSnapshotAttemptWork_SameRefAsWithSkips(t *testing.T) {
 	}
 }
 
-// TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly: the gate report
-// printed by the snapshot path carries counts per reason only — never a path
-// name. Capture stdout around the call and check both directions.
+// TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly: the gate report carries counts only, never a path name.
+// Source: docs/datawatch-definitions.md, "Generated artefacts" (the gate report is the counts table).
 func TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly(t *testing.T) {
 	dir := guardTestRepo(t)
 	gateSkipState(t, dir)
