@@ -469,7 +469,7 @@ func TestFormatProjectTimelineUnplacedItemsGroupApart(t *testing.T) {
 	}
 }
 
-// Source: design "An ordinary plan has no themes" (planrecords ThemesOf): no unplaced header on such a plan.
+// Source: planrecords ThemesOf, "An ordinary plan has no themes": no unplaced header on such a plan.
 func TestFormatProjectTimelineOrdinaryPlanHasNoUnplacedHeader(t *testing.T) {
 	body := `{"level":"automata","total":1,"rows":[{"kind":"automaton","id":"a1","title":"Alpha","theme":"","first":null,"last":null,"status":"waiting"}],"themes":[]}`
 	out := formatProjectTimeline("acme", body, url.Values{"level": {"automata"}, "parent": {"p1"}})
