@@ -2898,3 +2898,13 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | The planner ends within 30s of cancel, its slot is released, one planner start in all; the stray file is recorded, declared and generated files are not; the task completes in `warn`. |
 | **Actual** | Fixed: unit tests pass, smoke 10 of 10 PASS. Without the tree-lock exclusion the second-task check FAILs, naming `.datawatch/tree.lock`. Unfixed `main`: smoke FAILs six checks of the first nine; the new tests FAIL. pi refused the id with exit status 1. A real planner or worker model was not run. |
 | **Result** | PASS |
+
+### BUG: a finished idle session closed during a reconcile pass was put back and ended as failed
+
+| Field | Details |
+|-------|---------|
+| **Description** | A reconcile pass whose terminal listing was taken just before a finished-idle close revived the session the close had ended as `complete`, then saw the terminal gone and ended it as `failed`. The pass now asks the terminal again just before it revives a complete or failed session. |
+| **Steps** | Offline sandbox, fake terminal and stubbed claude probe. `go test ./internal/session -run '^TestFinishedIdleCloseStaysComplete\|Reconcile\|FinishedIdle\|Revive' -count=1`, and the bug test alone, `go test ./internal/session -run '^TestFinishedIdleCloseStaysCompleteWhenTheListingIsOld$' -count=1 -v`. |
+| **Expected** | The record stays `complete` with its end note. |
+| **Actual** | Fixed: pass, both commands. With the `SessionExists` guard of manager.go removed, the bug test fails: `state = failed, want complete`. No real tmux or daemon run, since no smoke run can force the overlap. |
+| **Result** | PASS |

@@ -12,7 +12,6 @@ import (
 	"time"
 )
 
-// listHookTmux is the fake terminal with a point where another goroutine's work runs.
 type listHookTmux struct {
 	*FakeTmux
 	afterList func()
@@ -27,8 +26,6 @@ func (h *listHookTmux) ListSessions(prefix string) ([]string, error) {
 	return names, err
 }
 
-// idleCloseRig is the finished-idle rig, one sweep short of the close, with a live
-// terminal in the listing and an output log holding what the screen drew.
 func idleCloseRig(t *testing.T, log string) (*idleRig, *listHookTmux, *bytes.Buffer) {
 	t.Helper()
 	r := newIdleRig(t)
@@ -94,7 +91,6 @@ func TestFinishedIdleCloseStaysCompleteWhenTheListingIsOld(t *testing.T) {
 	}
 }
 
-// Control: no overlap, the same two passes leave the record complete.
 func TestFinishedIdleCloseStaysCompleteWithoutOverlap(t *testing.T) {
 	r, _, _ := idleCloseRig(t, finishedPane)
 	ctx, cancel := context.WithCancel(context.Background())
