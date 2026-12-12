@@ -3401,3 +3401,15 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | The summary row names the session and does not copy the task. A transcript with no user message saves nothing; one with a user message saves one memory with its topic. |
 | **Actual** | Fixed: unit tests pass, smoke 4 of 4. With the empty-topics guard removed, the empty-transcript check fails for that hook copy. The daemon this section starts has no server token, because the installed hook sends none. The summary row is checked by unit test only, with a stand-in store and embedder. |
 | **Result** | PASS |
+
+## Task worktree verification scripts from the main checkout (2026-12-11)
+
+### BUG: a task worktree took an old verification script from the project's checkout
+
+| Field | Details |
+|-------|---------|
+| **Description** | A new task worktree copied any file in the project checkout's `.datawatch/verify/` that the Automaton's own folders lacked, so an old script with the same name ran where "does not exist" was due, and the script written in the task spec was not written. Found by reading the code, before release. The checkout now supplies only files no task or story of the Automaton names. |
+| **Steps** | `go test -count=1 -run 'TakesNoNamedVerifyScript\|TakesNothingFromAMainCheckout\|HasTheVerifyFolderAndLibSh' ./internal/autonomous/`; then undo `task_worktree.go:152` (`shared := []string{}` to `var shared []string`) and remove `task_worktree.go:141`, one at a time, and run `TakesNothingFromAMainCheckout` on each. |
+| **Expected** | All pass: `lib.sh` is in the task worktree and each named script is reported missing. Each undone guard makes `TakesNothingFromAMainCheckout` fail. |
+| **Actual** | Fixed: the named and neighbouring worktree tests pass (57 PASS lines, `ok` in 1.2s). Undoing line 152 or removing line 141 each fails `TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript`. |
+| **Result** | PASS |

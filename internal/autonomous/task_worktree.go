@@ -139,10 +139,10 @@ func restoreSharedVerifyFiles(prd *PRD, task *Task, srcDir, path string) (int, e
 		}
 	}
 	name(task.VerificationScript)
-	for _, s := range prd.Story {
-		name(s.VerificationScript)
-		for _, t := range s.Tasks {
-			name(t.VerificationScript)
+	for si := range prd.Story {
+		name(prd.Story[si].VerificationScript)
+		for ti := range prd.Story[si].Tasks {
+			name(prd.Story[si].Tasks[ti].VerificationScript)
 		}
 	}
 	files, err := listVerifyFiles(srcDir)

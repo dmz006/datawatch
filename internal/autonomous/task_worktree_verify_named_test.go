@@ -23,6 +23,7 @@ func TestATaskWorktreeTakesNoNamedVerifyScriptFromTheMainCheckout(t *testing.T) 
 			{ID: "t2", Title: "second", VerificationScript: "./" + dir + "sibling.sh"},
 		}},
 		{ID: "s2", Tasks: []Task{{ID: "t3", Title: "gate", Kind: TaskKindFinalGate, VerificationScript: dir + "gate.sh"}}},
+		{ID: "s3", Tasks: []Task{{ID: "t4", Title: "other", VerificationScript: "scripts/lib.sh"}}},
 	}
 
 	path, _, err := EnsureTaskWorktree(prd, &prd.Story[0].Tasks[0], repo, wtDir)
@@ -37,5 +38,21 @@ func TestATaskWorktreeTakesNoNamedVerifyScriptFromTheMainCheckout(t *testing.T) 
 		if res.Outcome != PrestartProblem || !strings.Contains(res.Reason, "does not exist") {
 			t.Errorf("%s: want the missing report, got %s %q", name, res.Outcome, res.Reason)
 		}
+	}
+}
+
+// 06-F061: a main checkout holding only the script a task names gives its new worktree nothing.
+func TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript(t *testing.T) {
+	repo, wtDir, prd := prdWorktreeFixture(t)
+	writeRestoreTestScript(t, filepath.Join(repo, ".datawatch", "verify"), "task.sh", "#!/bin/sh\nexit 0\n")
+
+	task := &Task{ID: "t1", Title: "first", VerificationScript: ".datawatch/verify/task.sh"}
+	path, _, err := EnsureTaskWorktree(prd, task, repo, wtDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := CheckVerifierPrestart(path, task.VerificationScript)
+	if res.Outcome != PrestartProblem || !strings.Contains(res.Reason, "does not exist") {
+		t.Errorf("want the missing report, got %s %q", res.Outcome, res.Reason)
 	}
 }
