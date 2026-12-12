@@ -8,11 +8,11 @@ import (
 
 // docs/howto/automation-chains.md section 10 and inputs/OPERATOR-ANSWERS.md Q-A3: an Automation blocked on a draft first member starts it once approved, so the approval notice must not say it will not.
 func TestApprovingADraftFirstMemberDoesNotSayTheAutomationWillNotStartIt(t *testing.T) {
-	blockedOnDraft := func(t *testing.T) (*approveRig, *Automation, *PRD) {
+	blockedOn := func(t *testing.T, entry PRDStatus) (*approveRig, *Automation, *PRD) {
 		t.Helper()
 		r := newApproveRig(t)
 		p := plannedPRD(t, r.m, "a")
-		r.m.Store().WithLock(func() { p.Status = PRDDraft })
+		r.m.Store().WithLock(func() { p.Status = entry })
 		if err := r.m.Store().SavePRD(p); err != nil {
 			t.Fatal(err)
 		}
@@ -23,6 +23,7 @@ func TestApprovingADraftFirstMemberDoesNotSayTheAutomationWillNotStartIt(t *test
 		c := NewCoordinator(r.m, r.api)
 		c.Start()
 		t.Cleanup(c.Stop)
+		t.Cleanup(r.m.lifecycleBus().Close)
 		c.SetReady()
 		got, err := r.m.ActivateAutomation(a.ID, "operator", 0)
 		if err != nil {
@@ -39,7 +40,7 @@ func TestApprovingADraftFirstMemberDoesNotSayTheAutomationWillNotStartIt(t *test
 	}
 
 	t.Run("the Automation starts it and the notice does not deny that", func(t *testing.T) {
-		r, a, p := blockedOnDraft(t)
+		r, a, p := blockedOn(t, PRDDraft)
 		if _, err := r.api.Approve(p.ID, "operator", ""); err != nil {
 			t.Fatalf("approve: %v", err)
 		}
@@ -73,14 +74,7 @@ func TestApprovingADraftFirstMemberDoesNotSayTheAutomationWillNotStartIt(t *test
 		}
 	})
 	t.Run("a blocked Automation that is not waiting on the member keeps the old notice", func(t *testing.T) {
-		r, a, p := blockedOnDraft(t)
-		// A refusal that is not a draft member is not followed by an approval.
-		if _, err := r.m.automations.Update(a.ID, 0, func(cur *Automation) error {
-			cur.Decisions = append(cur.Decisions, Decision{At: time.Now(), Kind: "blocked", Actor: "automation", Note: "next member " + p.ID + " is cancelled"})
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
+		r, _, p := blockedOn(t, PRDNeedsReview)
 		if _, err := r.api.Approve(p.ID, "operator", ""); err != nil {
 			t.Fatalf("approve: %v", err)
 		}
