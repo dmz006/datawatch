@@ -7,6 +7,7 @@ import (
 )
 
 // docs/howto/automation-tab.md: "When a task finishes, its work is merged into the Automaton branch before the next task starts"; a requeued task finishes again.
+// The commit and TaskCompleted set by hand stand for the executor's re-run; the real run is a forced requeue on a sandbox daemon.
 func TestRequeuedMergedTaskWorkReachesAutomatonBranch(t *testing.T) {
 	ctx := context.Background()
 	f := newMergeFixture(t, "", nil)
@@ -25,15 +26,7 @@ func TestRequeuedMergedTaskWorkReachesAutomatonBranch(t *testing.T) {
 		t.Fatalf("reset: %v", err)
 	}
 	var task *Task
-	f.m.store.WithLock(func() {
-		for si := range prd.Story {
-			for ti := range prd.Story[si].Tasks {
-				if prd.Story[si].Tasks[ti].ID == "t1" {
-					task = &prd.Story[si].Tasks[ti]
-				}
-			}
-		}
-	})
+	f.m.store.WithLock(func() { task, _ = findTaskInPRD(prd, "t1") })
 	if task == nil {
 		t.Fatal("task t1 missing after reset")
 	}
