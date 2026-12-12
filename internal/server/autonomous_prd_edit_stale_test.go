@@ -8,7 +8,7 @@ import (
 	"github.com/dmz006/datawatch/internal/autonomous"
 )
 
-// Automaton records are saved safely: a spec edit made from an old read is refused (feature 03-F046, the finding of card B4-23); source docs/datawatch-definitions.md (no edit how-to exists).
+// Source: docs/datawatch-definitions.md, Automaton Overview: a save from an out-of-date read is refused.
 func TestPatchAutomatonSpecWithStaleRevisionIs409(t *testing.T) {
 	s, mgr := newTagTestServer(t)
 	prd, err := mgr.CreatePRD("orig", "/p", "claude", "", autonomous.EffortNormal)

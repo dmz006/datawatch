@@ -4933,8 +4933,7 @@ func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
 	return m.EditPRDFieldsIfRev(id, title, spec, actor, 0)
 }
 
-// EditPRDFieldsIfRev is EditPRDFields that refuses with ErrPRDStale when the
-// PRD's revision is no longer expectedRev (0 = no check).
+// expectedRev 0 skips the check, for callers that never read the Automaton.
 func (m *Manager) EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (*PRD, error) {
 	if spec != "" {
 		if err := m.checkInjectionGuard("prd spec edit", spec); err != nil {

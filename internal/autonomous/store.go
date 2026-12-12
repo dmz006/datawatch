@@ -267,8 +267,7 @@ const (
 // updatePRDFields sets the title and spec of a non-running PRD and applies
 // mark to its TitleKind, then saves once. Title, kind and revision reach disk
 // together. A title write that marks the record bumps its revision, as
-// SavePRD did before the kind moved into this write. A non-zero expectedRev
-// that no longer matches the record returns ErrPRDStale and changes nothing.
+// SavePRD did before the kind moved into this write.
 func (s *Store) updatePRDFields(id, title, spec string, mark titleMark, expectedRev int) (*PRD, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

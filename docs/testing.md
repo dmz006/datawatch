@@ -638,6 +638,17 @@ Bug record for `TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted`. Ru
 
 Command: `go test ./internal/autonomous -run TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted -count=1`.
 
+## Automaton spec edit from an out-of-date read (results)
+
+How the stale-save refusal was checked. Every Go command ran with `env -u TMUX -u TMUX_TMPDIR`; no daemon was started.
+
+| Check | Command | Result |
+|---|---|---|
+| Before the fix | `go test ./internal/autonomous -run TestEditPRDFieldsRefusesAStaleRevision -count=1` | FAIL, `edit at an old revision: err = <nil>, want ErrPRDStale` |
+| After the fix | `go test ./internal/autonomous ./internal/server -count=1 -run 'TestEditPRDFieldsRefusesAStaleRevision\|TestPatchAutomatonSpecWithStaleRevisionIs409'` | PASS |
+
+Not done here: a live PATCH against a sandbox daemon and a smoke section.
+
 ## Historical Feature Tests
 
 ### 1. Splash Screen
