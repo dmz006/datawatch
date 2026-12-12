@@ -16518,6 +16518,7 @@ components:
         id: {type: string}
         spec: {type: string}
         status: {type: string}
+        finished_at: {type: string, format: date-time, nullable: true, description: "Set when the Automaton reaches a finished status; cleared when it is reopened. An old finished record may have none."}
         project: {type: string, description: "Read-only: the project this Automaton belongs to (empty when none), resolved from its own link, its Automation, its parent or its directory"}
         project_source: {type: string, enum: [link, automation, parent, directory, none], description: "Read-only: how the project was found"}
         rules_review_outcome: {$ref: '#/components/schemas/RulesReviewOutcome'}

@@ -29,6 +29,9 @@ type Store struct {
 	mu   sync.Mutex
 	dir  string
 	prds map[string]*PRD
+	// savedStatus is the status each record was last saved, loaded or moved
+	// with, so a save checks a move to blocked or finished, not an old record.
+	savedStatus map[string]PRDStatus
 	// sumIdx and rev back the summary index (summary_index.go); both are
 	// guarded by mu.
 	// listCalls counts ListPRDs calls, so a test can prove a read stayed on
@@ -99,6 +102,7 @@ func NewStore(dataDir string) (*Store, error) {
 	s := &Store{
 		dir:           root,
 		prds:          map[string]*PRD{},
+		savedStatus:   map[string]PRDStatus{},
 		stories:       map[string]*Story{},
 		tasks:         map[string]*Task{},
 		profiles:      map[string]*GuardrailProfile{},
@@ -108,6 +112,9 @@ func NewStore(dataDir string) (*Store, error) {
 	}
 	if err := s.load(); err != nil {
 		return nil, err
+	}
+	for id, p := range s.prds {
+		s.savedStatus[id] = p.Status
 	}
 	return s, nil
 }
@@ -170,6 +177,7 @@ func (s *Store) CreatePRDWithParent(spec, projectDir, backend, model string, eff
 		Depth:        depth,
 	}
 	s.prds[prd.ID] = prd
+	s.savedStatus[prd.ID] = prd.Status
 	if err := s.persistPRD(prd.ID); err != nil {
 		return nil, err
 	}
@@ -360,7 +368,7 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if s.SavePRDFailHook != nil && s.SavePRDFailHook(p) {
 		return errors.New("SavePRD: forced failure (test hook)")
 	}
-	if err := settleFinishAndBlock(p); err != nil {
+	if err := settleFinishAndBlock(p, s.savedStatus[p.ID]); err != nil {
 		return err
 	}
 	if d != nil {
@@ -378,6 +386,7 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
 	s.prds[p.ID] = p
+	s.savedStatus[p.ID] = p.Status
 	if err := s.persistPRD(p.ID); err != nil {
 		// A caller may put its old log back, so the entries cut here are the record's again.
 		s.unsettleDecisionsLocked(p.ID, window, held, cut)
@@ -410,10 +419,11 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	if !mutate(p) {
 		return ErrPRDStale
 	}
-	if err := settleFinishAndBlock(p); err != nil {
+	if err := settleFinishAndBlock(p, s.savedStatus[id]); err != nil {
 		p.Status, p.BlockedReason, p.FinishedAt = prevStatus, prevReason, prevFinished
 		return err
 	}
+	s.savedStatus[id] = p.Status
 	p.UpdatedAt = time.Now()
 	if _, err := s.settleDecisionsLocked(p); err != nil {
 		return err
@@ -424,19 +434,18 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	return s.persistPRD(id)
 }
 
-// settleFinishAndBlock is the one place a status is stored: it refuses blocked
-// with no reason and keeps FinishedAt equal to the first finish of the current run.
-func settleFinishAndBlock(p *PRD) error {
-	if p.Status == PRDBlocked && strings.TrimSpace(p.BlockedReason) == "" {
+// settleFinishAndBlock checks a move against prev, the status the record was
+// last saved with; an old record that is already blocked or finished saves as is.
+func settleFinishAndBlock(p *PRD, prev PRDStatus) error {
+	if p.Status == PRDBlocked && prev != PRDBlocked && strings.TrimSpace(p.BlockedReason) == "" {
 		return fmt.Errorf("prd %q: refusing to save status blocked with no reason", p.ID)
 	}
-	switch p.Status {
-	case PRDCompleted, PRDFailed, PRDCancelled, PRDRejected, PRDArchived:
-		if p.FinishedAt == nil {
+	if finishedPRDStatus(p.Status) {
+		if p.FinishedAt == nil && !finishedPRDStatus(prev) {
 			now := time.Now()
 			p.FinishedAt = &now
 		}
-	default:
+	} else {
 		p.FinishedAt = nil
 	}
 	return nil
@@ -1052,6 +1061,7 @@ func (s *Store) MutatePRDErr(id string, f func(p *PRD) bool) (bool, error) {
 	if s.mutateSaveHook != nil {
 		s.mutateSaveHook(p)
 	}
+	s.savedStatus[id] = p.Status
 	return true, s.persistPRD(id)
 }
 

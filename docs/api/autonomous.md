@@ -1124,6 +1124,12 @@ never reads these fields.
 
 ---
 
+### Finish time and the blocked reason (`finished_at`, `blocked_reason`)
+
+The by-id record of an Automaton carries `finished_at` (RFC 3339, or null). It is set when the Automaton reaches a finished status (completed, failed, cancelled, rejected or archived), kept through later saves that stay finished, and cleared when the Automaton is reopened. An old finished record with no finish time keeps saving without one. A save that moves an Automaton into `blocked` needs a non-empty `blocked_reason`; a save that leaves an already blocked record as it is does not. A hold release on an Automaton blocked with no recorded reason names the reason `blocked: no reason was recorded by ReleaseHold`.
+
+No endpoint or setting is added. The summary views (the list and the attention list) do not carry `finished_at` yet.
+
 ## Automations (orchestration records)
 
 An **Automation** is a named group of member Automata (PRDs), linked
