@@ -145,7 +145,7 @@ A merge run for a named project (`project` of
 the branches are merged there and the pipeline file is read there.
 
 - A project with no registered folder runs in the merge base repository. So
-  does a run with no project name.
+  a run that names no project takes the Automaton's project; with no Automaton, or none for it, the merge base repository.
 - The project named like the merge base repository's folder always runs in the
   merge base repository, also when another folder is registered for it.
 - The merge base repository must be set, even for a project with its own
@@ -648,6 +648,8 @@ A deploy that restarts the daemon waits until no project is landing:
 - The deploy step at the end of datawatch's own pipeline does the same: once
   the landing is recorded, the run waits for every other landing to end, and
   then deploys.
+- A deploy step written as a command, and `deploy_after_ship`, wait the same
+  way: each takes the gate alone before it runs.
 - `GET /api/autonomous/deploy` reads `running: true` while any project is
   landing and while a deploy waits or runs.
 

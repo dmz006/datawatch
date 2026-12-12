@@ -3911,7 +3911,7 @@ paths:
       description: |
         Starts the deploy sequence (snapshot, build, wait for final-gate tasks,
         install, restart) for the current build, the same step the merge pipeline
-        runs after a ship. It takes no body and shares the merge run lock. An empty
+        runs after a ship. It takes no body. It waits until no project is landing; while it waits or runs, new merge runs wait for it. An empty
         setting means that step does nothing; with no build, install or restart
         command set the answer is `skipped`. `restarting` means the restart command
         ran; the health check and any rollback finish after the daemon is back. A
@@ -3931,7 +3931,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403": {description: "autonomous.merge_deploy_run_enabled is off, or a federated peer lacks the autonomous write capability"}
         "405": {description: Method not allowed}
-        "409": {description: "A merge or deploy is already running, or the operator paused new work (the body names the pause)"}
+        "409": {description: "A deploy is already running or waiting, or the operator paused new work (the body names the pause)"}
         "503": {description: Automata is disabled, or no worktree base repository is set}
 
   /api/autonomous/merge/run:
@@ -3959,7 +3959,7 @@ paths:
             schema:
               type: object
               properties:
-                project: {type: string, description: "Project for per-project settings; empty uses the base repository's directory name"}
+                project: {type: string, description: "Project for per-project settings; empty uses the Automaton's project, else the base repository's directory name"}
                 title: {type: string}
                 branches: {type: array, items: {type: string}}
                 automaton: {type: string, description: "The Automaton the run belongs to"}
@@ -3975,7 +3975,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403": {description: "autonomous.merge_deploy_run_enabled is off, or a federated peer lacks the autonomous write capability"}
         "405": {description: Method not allowed}
-        "409": {description: "A merge is already running, or new work is paused by the operator in the base repository or in the run's folder"}
+        "409": {description: "Another run holds the project's merge lock (the body names it), or the request ended while it waited for a deploy"}
         "503": {description: Automata is disabled, or no worktree base repository is set}
 
   /api/autonomous/merge-pipeline:
@@ -16239,7 +16239,7 @@ components:
           type: object
           description: "The seven autonomous.deploy keys as text; the two timeouts have their defaults filled in"
           additionalProperties: true
-        running: {type: boolean, description: "A merge or deploy is running now"}
+        running: {type: boolean, description: "A project is landing, or a deploy waits or runs"}
         run_enabled: {type: boolean, description: "autonomous.merge_deploy_run_enabled: whether a merge run or deploy run request may act"}
         phase: {type: string, enum: [deferred, restarting, install_failed, restart_failed, done, rolled_back, rollback_failed], description: "Phase of the last deploy; absent when none is recorded"}
         outcome: {type: string, enum: [ok, rolled_back, rollback_failed], description: "Last recorded outcome; absent when none"}

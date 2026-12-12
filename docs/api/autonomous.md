@@ -78,7 +78,7 @@ GET    /api/autonomous/timeline[?project=&automaton=&stage=&kind=&tag=]  the Aut
 GET    /api/autonomous/lane-fill[?limit=N]  lane fill status: mode, lanes, queued eligible counts, pool evidence, newest decisions and idle alerts; limit 1..1000 (default 50), 400 outside that range
 GET    /api/autonomous/request-watch[?session=&automaton=]  model request progress: the watch settings in effect and one observation per watched worker or verifier session (state, time without progress, summary); read-only, makes no model call
 GET    /api/autonomous/deploy              deploy state: effective settings, whether a merge or deploy is running, last phase and outcome, any deferral, snapshot time and SHA-256
-POST   /api/autonomous/deploy/run          start the deploy sequence for the current build now; answers {status, note, error?}; 409 while a merge or deploy is running
+POST   /api/autonomous/deploy/run          start the deploy sequence for the current build now; answers {status, note, error?}; 409 while a deploy is running or waiting, or work is paused
 POST   /api/autonomous/merge/run           run a merge through the resolved merge pipeline: body {project?, title, branches}; answers {run, error?}; each step is recorded in pipeline_runs of the merge state
 GET    /api/autonomous/merge               merge state of finished Automata work branches: mode, alert_minutes, automata, shadow_decisions, merge_lock (the lock held on the base repository by a running merge, omitted when none); read-only, never runs git
 GET    /api/autonomous/merge/shadow        shadow merge state per project: stored plans, stored comparisons, per-release-size matched/different counts and the agreement streak (`length`, `total`, `threshold`, `met`); read-only, stores only
@@ -2229,7 +2229,7 @@ Read-only; a federated peer needs the autonomous read capability (`403` otherwis
 | Field | Type | Meaning |
 |---|---|---|
 | `settings` | object | The seven keys as text; the two timeouts have their defaults (`10m`, `2m`) filled in |
-| `running` | bool | A merge or deploy is running now |
+| `running` | bool | A project is landing, or a deploy waits or runs |
 | `phase` | string | Last phase: `deferred`, `restarting`, `install_failed`, `restart_failed`, `done`, `rolled_back` or `rollback_failed`; absent when no deploy is recorded |
 | `outcome` | string | Last recorded outcome: `ok`, `rolled_back` or `rollback_failed`; absent when none |
 | `deferred` | object | Present in the `deferred` phase: `reason` and `at` |
@@ -2237,7 +2237,7 @@ Read-only; a federated peer needs the autonomous read capability (`403` otherwis
 
 #### `POST /api/autonomous/deploy/run`
 
-Takes no body. Runs the deploy for the current build in the configured worktree base repo, the same step the merge pipeline's deploy step runs, under the merge run lock. Needs the autonomous write capability (`403` otherwise). Answers `200`:
+Takes no body. Runs the deploy for the current build in the configured worktree base repo, the same step the merge pipeline's deploy step runs. It waits until no project is landing; while it waits or runs, new merge runs wait for it. Needs the autonomous write capability (`403` otherwise). Answers `200`:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -2245,7 +2245,7 @@ Takes no body. Runs the deploy for the current build in the configured worktree 
 | `note` | string | What happened, in plain words |
 | `error` | string | Present only when the step returned an error |
 
-Other answers: `405` (`Allow` names the right method), `503` (Automata disabled, or no worktree base repo), `409` (a merge or deploy is already running). A `restarting` answer means the restart command ran; the health check and any rollback finish after the daemon is back.
+Other answers: `405` (`Allow` names the right method), `503` (Automata disabled, or no worktree base repo), `409` (a deploy is already running or waiting, or the operator paused new work). A `restarting` answer means the restart command ran; the health check and any rollback finish after the daemon is back.
 
 The same reads and writes: MCP `autonomous_deploy_get` and `autonomous_deploy_run` (no arguments), the command line `datawatch autonomous deploy show|run` (`--json`), and the chat verb `autonomous deploy [show|run]`.
 

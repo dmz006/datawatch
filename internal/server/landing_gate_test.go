@@ -52,6 +52,9 @@ func (g *gateShip) Push(ctx context.Context, dir, b, tag string) error {
 	return nil
 }
 
+// Tag keeps two runs off the embedded spy's unlocked call list.
+func (g *gateShip) Tag(context.Context, string, string, string) error { return nil }
+
 func (g *gateShip) Deploy(context.Context, string) (mergepipeline.ShipResult, error) {
 	g.deploys.Add(1)
 	return mergepipeline.ShipResult{}, nil

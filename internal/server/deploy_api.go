@@ -226,6 +226,14 @@ func (s *Server) handleAutonomousDeployRun(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	defer release()
+	// The switch or the pause may have changed while this request waited.
+	if s.refuseMergeDeployRun(w, r, deployRunSubject) {
+		return
+	}
+	if b, paused := s.operatorPauseBlock(repo); paused {
+		http.Error(w, b.Message(), http.StatusConflict)
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), deployRunTimeout)
 	defer cancel()

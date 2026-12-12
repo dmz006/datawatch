@@ -79,6 +79,11 @@ func supervisorLoopDeploy(ctx context.Context, mgr *autonomous.Manager, dataDir 
 		if mergepipeline.CallsUnscopedTmuxKill(st.Command) {
 			return "", errors.New("the deploy command calls an unscoped tmux kill and was not run")
 		}
+		release, err := daemonLandingGate.Alone(ctx, false)
+		if err != nil {
+			return "", err
+		}
+		defer release()
 		out, err := runner.Ship.Hook(ctx, area.Place.Path, st)
 		if err != nil {
 			return "", err
@@ -155,20 +160,20 @@ func supervisorLoopMergeSelected(ctx context.Context, mgr *autonomous.Manager, d
 		}
 		return out, nil
 	}
-	hold, ok := daemonLandingGate.TryShared()
-	if !ok {
-		out.Note = "a deploy is running, so no merge was started"
-		return out, nil
-	}
-	defer hold.Release()
-
 	for _, e := range sel.Eligible {
 		area, err := mergeArea(ctx, mgr, mergeProjectOf(mgr, e.AutomatonID, repo))
 		if err != nil {
 			return out, err
 		}
+		hold, ok := daemonLandingGate.TryShared()
+		if !ok {
+			out.Note = "a deploy is running, so no merge was started"
+			return out, nil
+		}
+		defer hold.Release()
 		runCtx, cancel := context.WithTimeout(ctx, mergeRunTimeout)
-		res, err := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{}, opts...).Run(runCtx, mergepipeline.RunRequest{
+		runOpts := append(opts[:len(opts):len(opts)], withDeployAfterLanding(hold))
+		res, err := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{}, runOpts...).Run(runCtx, mergepipeline.RunRequest{
 			Title: supervisorMergeTitle(mgr, e.AutomatonID), Branches: []string{e.Branch}, AutomatonID: e.AutomatonID,
 		})
 		cancel()
