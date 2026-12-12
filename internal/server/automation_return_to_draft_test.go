@@ -4,10 +4,7 @@
 //
 // The success round-trip (draft <- blocked <- draft, CAS, audit) is covered
 // at the manager level in
-// internal/autonomous/automation_draft_return_test.go, because the
-// returnable state — blocked with no started member and no cursor — is a
-// deliberate operator-recovery shape rather than something the stepper
-// leaves behind during a normal activation.
+// internal/autonomous/automation_draft_return_test.go.
 
 package server
 
@@ -131,8 +128,6 @@ func TestAutomationReturnToDraftRefusals(t *testing.T) {
 		return act.Status
 	}
 
-	// Gate-denied activation of a draft first member: blocked with the cursor
-	// on it, and it returns to draft.
 	if got := activateStatus(id); got != "blocked" {
 		t.Fatalf("activate response = %q, want blocked", got)
 	}
@@ -145,8 +140,6 @@ func TestAutomationReturnToDraftRefusals(t *testing.T) {
 	}
 	doAutomation(t, s, http.MethodPost, "/api/automations/"+id+"/return_to_draft", nil, http.StatusConflict)
 
-	// Gate-denied activation of a member that is not a draft (needs_review):
-	// blocked with the cursor on it, and it is not returnable.
 	reviewPRD := makeMemberPRD(t, mgr)
 	mgr.Store().MutatePRD(reviewPRD, func(p *autonomous.PRD) bool { p.Status = autonomous.PRDNeedsReview; return true })
 	created := doAutomation(t, s, http.MethodPost, "/api/automations", map[string]any{
