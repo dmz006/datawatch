@@ -1945,3 +1945,10 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Project policy block `pull_request_*` (four keys, `POST /api/projects`, YAML) | **Yes** (`internal/autonomous/landing_settings_test.go`, `internal/config`) | **Sandbox** | Smoke section 105 on the same sandbox daemon: `POST /api/projects` with the four values, `GET /api/projects/<name>` reads them back, a `pull_request_max_open` of 0 refused with 400, the project deleted after. YAML is checked by the unit tests only. |
 | Web Settings and Project policy panel rows | **No** | **No** | No row yet; the settings-table screen adds them. |
 | Chat `configure`, CLI `config set`, MCP `config_set` | **No** | **No** | Reach the same write path; not driven by a test of their own. |
+
+## Session summary row and the pre-compact hook
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| Pre-compact hook: nothing saved without a topic, one memory for a user message (installed hook and `hooks/` copy) | **Yes** (`internal/memory/summary_row_bounded_test.go`) | **Sandbox** | Release smoke pre-compact hook section, offline, on its own daemon with no server token (the installed hook sends none); 4 of 4 |
+| Session summary row holds the session pointer, not the task text | **Yes** (`internal/memory/summary_row_bounded_test.go`, stand-in store and embedder) | **No** | Not run against a daemon: saving the row needs an embedding model |

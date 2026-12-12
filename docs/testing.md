@@ -3389,3 +3389,15 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | Every event of the second file is traced. |
 | **Actual** | Before the fix: "the next file holds 6 and 4 of them were traced". After: ok. The later real run has not been done. |
 | **Result** | PASS (unit level) |
+
+## Session summary row and the pre-compact hook (2026-12-12)
+
+### BUG: a session summary held the whole task text, and the pre-compact hook saved a line with no topics
+
+| Field | Details |
+|-------|---------|
+| **Description** | The summary row saved to memory copied the whole task text. The pre-compact hook posted `remember: [pre-compact] Topics: ` for a transcript with no user message. |
+| **Steps** | `go test ./internal/memory`; then the pre-compact hook section of `scripts/release-smoke.sh` (`SMOKE_ONLY=Pre-compact`) in an offline sandbox, with the hook the daemon installs and the copy in `hooks/`. |
+| **Expected** | The summary row names the session and does not copy the task. A transcript with no user message saves nothing; one with a user message saves one memory with its topic. |
+| **Actual** | Fixed: unit tests pass, smoke 4 of 4. With the empty-topics guard removed, the empty-transcript check fails for that hook copy. The daemon this section starts has no server token, because the installed hook sends none. The summary row is checked by unit test only, with a stand-in store and embedder. |
+| **Result** | PASS |

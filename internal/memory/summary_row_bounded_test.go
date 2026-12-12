@@ -19,6 +19,7 @@ func (s *savedRows) Save(projectDir, content, summary, role, sessionID string, e
 }
 
 // Design piece 48, memory holds lessons only: no whole task in the summary row, no empty hook save.
+// The stub curl skips HTTP; the real run is the pre-compact hook section of scripts/release-smoke.sh.
 func TestSessionSummaryRowDoesNotHoldTheWholeTaskAndAnEmptyHookSaveWritesNothing(t *testing.T) {
 	rec := &savedRows{}
 	r := NewRetriever(rec, &fixedEmbedder{}, 5)
@@ -64,7 +65,8 @@ func TestSessionSummaryRowDoesNotHoldTheWholeTaskAndAnEmptyHookSaveWritesNothing
 	}
 }
 
-// Positive control: a transcript with a user message must still post its topic.
+// Design piece 48: a transcript with a user message still posts its topic (positive control).
+// The stub curl skips HTTP; the real run is the pre-compact hook section of scripts/release-smoke.sh.
 func TestPreCompactHookPostsTheTopicWhenThereIsAUserMessage(t *testing.T) {
 	dir := t.TempDir()
 	transcript := filepath.Join(dir, "t.jsonl")
