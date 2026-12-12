@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/ops"
@@ -197,12 +198,18 @@ func TestRegistryCall(t *testing.T) {
 // Source: design of the operation definition (piece 58): leaving a surface out needs a stated reason.
 func TestRegisterNeedsEverySurfaceOfferedOrExplained(t *testing.T) {
 	for name, change := range map[string]func(*ops.Definition){
-		"left out with no reason": func(d *ops.Definition) { d.Surfaces.MCP, d.Names.MCP = ops.Offer{}, "" },
-		"offered with no name":    func(d *ops.Definition) { d.Names.Chat = ops.ChatName{} },
-		"named but left out":      func(d *ops.Definition) { d.Surfaces.CLI = ops.Offer{Reason: "x"} },
-		"no screen and no reason": func(d *ops.Definition) { d.Surfaces.WebApp = ops.WebApp{} },
-		"no permission":           func(d *ops.Definition) { d.Permission = "" },
-		"no level":                func(d *ops.Definition) { d.Level = "" },
+		"left out with no reason":               func(d *ops.Definition) { d.Surfaces.MCP, d.Names.MCP = ops.Offer{}, "" },
+		"offered with no name":                  func(d *ops.Definition) { d.Names.Chat = ops.ChatName{} },
+		"named but left out":                    func(d *ops.Definition) { d.Surfaces.CLI = ops.Offer{Reason: "x"} },
+		"no screen and no reason":               func(d *ops.Definition) { d.Surfaces.WebApp = ops.WebApp{} },
+		"no permission":                         func(d *ops.Definition) { d.Permission = "" },
+		"no level":                              func(d *ops.Definition) { d.Level = "" },
+		"no id":                                 func(d *ops.Definition) { d.ID = "" },
+		"input is not a struct":                 func(d *ops.Definition) { d.Input = reflect.TypeFor[string]() },
+		"no input type":                         func(d *ops.Definition) { d.Input = nil },
+		"no output":                             func(d *ops.Definition) { d.Output = nil },
+		"no mode":                               func(d *ops.Definition) { d.Mode = "" },
+		"chat rest field is not an input field": func(d *ops.Definition) { d.Names.Chat.RestField = "missing" },
 	} {
 		def := sample()
 		change(&def)
@@ -232,5 +239,85 @@ func TestRegisterRefusesANameTakenByAnotherOperation(t *testing.T) {
 	other.ID = "sample.other"
 	if err := reg.Register(other); !errors.Is(err, ops.ErrBadDefinition) {
 		t.Fatalf("err = %v, want ErrBadDefinition", err)
+	}
+}
+
+// differentNames is a definition that shares no id and no name with sample().
+func differentNames(id string) ops.Definition {
+	def := sample()
+	def.ID = id
+	def.Names.REST.Path = "/api/" + id
+	def.Names.MCP = id
+	def.Names.CLI.Words = []string{id}
+	def.Names.Chat.Verb = id
+	return def
+}
+
+// Source: design of the operation definition (piece 58): each name is typed once, in one definition.
+func TestRegisterRefusesEachSurfaceNameTakenAlone(t *testing.T) {
+	for surface, share := range map[string]func(d *ops.Definition){
+		"rest": func(d *ops.Definition) { d.Names.REST = sample().Names.REST },
+		"mcp":  func(d *ops.Definition) { d.Names.MCP = sample().Names.MCP },
+		"cli":  func(d *ops.Definition) { d.Names.CLI.Words = sample().Names.CLI.Words },
+		"chat": func(d *ops.Definition) { d.Names.Chat.Verb = sample().Names.Chat.Verb },
+	} {
+		reg := &ops.Registry{}
+		if err := reg.Register(sample()); err != nil {
+			t.Fatal(err)
+		}
+		other := differentNames("sample.other")
+		share(&other)
+		if err := reg.Register(other); !errors.Is(err, ops.ErrBadDefinition) {
+			t.Errorf("%s: err = %v, want ErrBadDefinition for a name taken on that surface alone", surface, err)
+		}
+	}
+
+	reg := &ops.Registry{}
+	if err := reg.Register(sample()); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Register(differentNames("sample.other")); err != nil {
+		t.Fatalf("a definition sharing no name: %v", err)
+	}
+	if err := reg.Register(differentNames("sample.set")); !errors.Is(err, ops.ErrBadDefinition) {
+		t.Fatalf("same id with all names different: err = %v, want ErrBadDefinition", err)
+	}
+}
+
+// Source: design of the operation definition (piece 58): an operation has one handler, bound by id.
+func TestBindNeedsAKnownIDAndOneHandler(t *testing.T) {
+	handler := func(context.Context, ops.Call, any) (any, error) { return nil, nil }
+	reg := &ops.Registry{}
+	if err := reg.Register(sample()); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Bind("sample.gone", handler); !errors.Is(err, ops.ErrUnknownOperation) {
+		t.Fatalf("unknown id: err = %v, want ErrUnknownOperation", err)
+	}
+	if err := reg.Bind("sample.set", nil); !errors.Is(err, ops.ErrBadDefinition) {
+		t.Fatalf("nil handler: err = %v, want ErrBadDefinition", err)
+	}
+	if err := reg.Bind("sample.set", handler); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Bind("sample.set", handler); !errors.Is(err, ops.ErrBadDefinition) {
+		t.Fatalf("second handler: err = %v, want ErrBadDefinition", err)
+	}
+}
+
+// Source: design of the operation definition (piece 58): listings do not change from run to run.
+func TestAllListsDefinitionsByID(t *testing.T) {
+	reg := &ops.Registry{}
+	for _, id := range []string{"sample.c", "sample.a", "sample.b"} {
+		if err := reg.Register(differentNames(id)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	for _, def := range reg.All() {
+		got = append(got, def.ID)
+	}
+	if want := []string{"sample.a", "sample.b", "sample.c"}; !slices.Equal(got, want) {
+		t.Fatalf("All() = %v, want %v", got, want)
 	}
 }
