@@ -3043,3 +3043,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The branch is held and origin keeps the new commit. |
 | **Actual** | After the fix: `TestRemoteReap` package passes. With the plain delete restored: `--- FAIL: TestRemoteReapDeleteIsRefusedWhenOriginMoved`, `TestRemoteReapMergedAgedBranchDeleted`, `TestRemoteReapBackupWrittenBeforeDelete`. Real Git and a local bare origin only; no real remote host was run. |
 | **Result** | PASS |
+
+## A cleared node pin is followed without a restart (next patch after v9.188.9)
+
+### BUG: a cleared node pin was still loaded until the daemon restarted
+
+| Field | Details |
+|-------|---------|
+| **Description** | The pin keeper held a copy of each node taken at start, so after the pin was removed it kept loading the old model and could push out another one. |
+| **Steps** | `go test ./internal/pinkeeper`; `go test ./cmd/datawatch -run '^TestPinKeeper'` (fake ollama). |
+| **Expected** | No load request after the pin is cleared or the node deleted; a changed pin is the one loaded. |
+| **Actual** | Pass. Without the fix `TestPinKeeperFollowsTheNodeRecord` saw further load requests. Not run against a real ollama node. |
+| **Result** | PASS |

@@ -1701,3 +1701,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 |---|---|---|---|
 | REST `POST /api/sessions/{id}/hook-event` with the session's own credential, the installed hook script, credential at start and restart, sweep and revoke | **Yes** (`internal/server/hook_event_credential_test.go`, `internal/auth/session_token_hook_test.go`, `internal/session/hook_credential_test.go`, `internal/hookinstaller/hook_credential_test.go`) | **No** | Test server with a token and fake terminal; the script ran against that server with real `curl`. No daemon with a real Claude Code session was run |
 | Installed hook script: the session's own credential first, then an exported `TOKEN`, then none | **Yes** (`internal/hookinstaller/hook_credential_test.go`: `TestHookScriptTokenFallback`, `TestHookScriptSendsTheSessionsOwnCredential`) | **No** | Real `bash` with a fake `curl`; the daemon route was not changed; no daemon with a real Claude Code session was run |
+
+## Next patch after v9.188.9: a cleared node pin is followed without a restart
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| A cleared or changed node pin is followed without a restart | **Yes** (`TestPinKeeperFollowsTheNodeRecord`, `TestPinKeeperDoesNothingAfterThePinIsCleared`, `TestPinKeeperLoadsTheNewPinAfterItChanges`) | **No** | Unit; fake ollama (`httptest`); `go test ./internal/pinkeeper`; `go test ./cmd/datawatch -run '^TestPinKeeper'`. Owed: pin a model, clear it with `datawatch compute node update` on a real ollama node, see no load for one check interval |
