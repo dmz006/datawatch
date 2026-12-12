@@ -8371,35 +8371,58 @@ PX=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X PUT "$BASE/api/
 [[ "$PX" == "400" ]] && ok "PUT /api/config refuses proxy.health_interval=0" || ko "proxy.health_interval=0 returned $PX"
 
 # ---------------------------------------------------------------------------
-H "98. Pull-request landing settings: start values, refusal of 0, round trip"
-# B6-50: the daemon autonomous.pull_request.* keys: GET shows them, PUT refuses 0.
-# Nothing acts on them yet, so the project policy block is not checked here.
-PR_JSON=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null)
-PR_START=$(printf '%s' "$PR_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d.get("autonomous",{}).get("pull_request");print("" if p is None else "|".join(str(p.get(k)) for k in ("open_ceiling","max_open","check_poll_seconds","review_poll_seconds")))' 2>/dev/null)
-if [[ -z "$PR_START" ]]; then
-  skip "autonomous.pull_request not in /api/config response shape"
-else
-  ok "GET /api/config exposes autonomous.pull_request ($PR_START)"
-  PR_CODE=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PUT -H "Content-Type: application/json" \
-    -d '{"autonomous.pull_request.max_open": 0}' "$BASE/api/config" 2>/dev/null)
-  if [[ "$PR_CODE" == "400" ]]; then
-    ok "PUT autonomous.pull_request.max_open 0 is refused (HTTP 400)"
+H "98. Pull-request landing settings: start values, refusal of 0, round trips"
+# The four daemon keys and a project's policy block must read back what was written, and 0 is refused.
+# The values are put back at the end so a shared daemon keeps its own.
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  PR_KEYS='("open_ceiling","max_open","check_poll_seconds","review_poll_seconds")'
+  PR_JSON=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null)
+  PR_START=$(printf '%s' "$PR_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d.get("autonomous",{}).get("pull_request");print("" if p is None else "|".join(str(p.get(k)) for k in '"$PR_KEYS"'))' 2>/dev/null)
+  if [[ -z "$PR_START" ]]; then
+    skip "autonomous.pull_request not in /api/config response shape"
   else
-    ko "PUT autonomous.pull_request.max_open 0 was not refused (HTTP $PR_CODE)"
+    ok "GET /api/config exposes autonomous.pull_request ($PR_START)"
+    PR_CODE=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PUT -H "Content-Type: application/json" \
+      -d '{"autonomous.pull_request.max_open": 0}' "$BASE/api/config" 2>/dev/null)
+    if [[ "$PR_CODE" == "400" ]]; then
+      ok "PUT autonomous.pull_request.max_open 0 is refused (HTTP 400)"
+    else
+      ko "PUT autonomous.pull_request.max_open 0 was not refused (HTTP $PR_CODE)"
+    fi
+    curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" \
+      -d '{"autonomous.pull_request.open_ceiling":"record_only","autonomous.pull_request.max_open":2,"autonomous.pull_request.check_poll_seconds":45,"autonomous.pull_request.review_poll_seconds":600}' \
+      "$BASE/api/config" >/dev/null 2>&1
+    PR_AFTER=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d.get("autonomous",{}).get("pull_request",{});print("|".join(str(p.get(k)) for k in '"$PR_KEYS"'))' 2>/dev/null)
+    if [[ "$PR_AFTER" == "record_only|2|45|600" ]]; then
+      ok "PUT of the four autonomous.pull_request keys round-trips through GET"
+    else
+      ko "PUT of the four autonomous.pull_request keys read back as $PR_AFTER"
+    fi
+    PR_BACK=$(printf '%s' "$PR_JSON" | python3 -c 'import json,sys;p=json.load(sys.stdin)["autonomous"]["pull_request"];print(json.dumps({"autonomous.pull_request."+k:p[k] for k in '"$PR_KEYS"'}))' 2>/dev/null)
+    curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" -d "$PR_BACK" "$BASE/api/config" >/dev/null 2>&1
+
+    PR_PROJ="smoke-pr-landing"
+    PR_PCODE=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" \
+      -d "{\"name\":\"$PR_PROJ\",\"dir\":\"$TMPD\",\"policy\":{\"pull_request_open_ceiling\":\"act_and_tell\",\"pull_request_max_open\":3,\"pull_request_check_poll_seconds\":20,\"pull_request_review_poll_seconds\":900}}" \
+      "$BASE/api/projects" 2>/dev/null)
+    PR_POLICY=$(curl "${curl_args[@]}" "$BASE/api/projects/$PR_PROJ" 2>/dev/null | python3 -c 'import json,sys;p=json.load(sys.stdin).get("policy") or {};print("|".join(str(p.get("pull_request_"+k)) for k in '"$PR_KEYS"'))' 2>/dev/null)
+    if [[ "$PR_PCODE" == "200" && "$PR_POLICY" == "act_and_tell|3|20|900" ]]; then
+      ok "a project's policy block round-trips the four pull_request_* values"
+    else
+      ko "project policy POST gave HTTP $PR_PCODE and read back as $PR_POLICY"
+    fi
+    PR_ZERO=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" \
+      -d "{\"name\":\"$PR_PROJ\",\"dir\":\"$TMPD\",\"policy\":{\"pull_request_max_open\":0}}" "$BASE/api/projects" 2>/dev/null)
+    if [[ "$PR_ZERO" == "400" ]]; then
+      ok "a project policy with pull_request_max_open 0 is refused (HTTP 400)"
+    else
+      ko "a project policy with pull_request_max_open 0 was not refused (HTTP $PR_ZERO)"
+    fi
+    curl "${curl_args[@]}" -o /dev/null -X DELETE "$BASE/api/projects/$PR_PROJ" 2>/dev/null
   fi
-  PR_ORIG=$(printf '%s' "$PR_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("autonomous",{}).get("pull_request",{}).get("max_open",1))' 2>/dev/null)
-  curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" \
-    -d '{"autonomous.pull_request.max_open": 2}' "$BASE/api/config" >/dev/null 2>&1
-  PR_AFTER=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("autonomous",{}).get("pull_request",{}).get("max_open"))' 2>/dev/null)
-  if [[ "$PR_AFTER" == "2" ]]; then
-    ok "PUT autonomous.pull_request.max_open 2 round-trips through GET"
-  else
-    ko "PUT autonomous.pull_request.max_open 2 read back as $PR_AFTER"
-  fi
-  curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" \
-    -d "{\"autonomous.pull_request.max_open\": ${PR_ORIG:-1}}" "$BASE/api/config" >/dev/null 2>&1
 fi
 
+# ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"
