@@ -14972,6 +14972,13 @@ components:
             points: {type: number}
             tokens: {type: integer}
             percent_of_plan: {type: number}
+        verifier_slots:
+          type: object
+          description: The verifier capacity the ledger admits verifier sessions on.
+          properties:
+            total: {type: integer}
+            in_use: {type: integer}
+            free: {type: integer}
     LaneFillStatus:
       type: object
       description: The lane fill status, as GET /api/autonomous/lane-fill returns it.

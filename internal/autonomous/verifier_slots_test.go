@@ -26,7 +26,7 @@ func managerWithVerifierSlots(t *testing.T) *Manager {
 	return m
 }
 
-// Lane counts and occupancy are true (design piece 57): verifier slots are shown.
+// Lane counts and occupancy are true (defect b6d70001 of feature 08-F038): verifier slots are shown.
 func TestLaneUtilizationHasVerifierSlots(t *testing.T) {
 	r := managerWithVerifierSlots(t).LaneUtilization(0, 0, laneUtilNow)
 	if want := (VerifierSlots{Total: 3, InUse: 1, Free: 2}); r.VerifierSlots != want {
@@ -41,7 +41,7 @@ func TestLaneUtilizationHasVerifierSlots(t *testing.T) {
 	}
 }
 
-// Lane counts and occupancy are true (design piece 57): verifier slots are shown.
+// Lane counts and occupancy are true (defect b6d70001 of feature 08-F038): verifier slots are shown.
 func TestRequirementsReportTextShowsVerifierSlots(t *testing.T) {
 	rep := managerWithVerifierSlots(t).RequirementsReport(AutomationBackends{})
 	if got := rep.Text(); !strings.Contains(got, "verifier slots: 3 total, 1 in use, 2 free") {

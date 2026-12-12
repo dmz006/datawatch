@@ -1499,6 +1499,15 @@ A read of how busy each lane was over a window ending now: busy and idle share, 
 | Web: dashboard card and Gantt lane rows | `internal/server/web/app-lane-utilization.test.js` (renders one row per lane, draws the graph and window picker, flags only the idle-with-eligible lane, shows fill mode and plan usage, escapes server strings, no dollar sign, every locale key resolves, window change refetches, Gantt gets lane rows) | `node --test internal/server/web/app-lane-utilization.test.js` | Card states (loading, error, empty, data), the flag, escaping, locale keys, loader and Gantt rows | Node unit | Yes | Not run in this change | No | A live browser run is owed |
 | Docs: howto coverage and doc sync | `scripts/check-howto-coverage.sh`, `scripts/check-docs-sync.sh`, `scripts/check-no-internal-refs.sh` | `sh scripts/check-howto-coverage.sh && sh scripts/check-docs-sync.sh && sh scripts/check-no-internal-refs.sh` | The new howto carries exec_steps and is indexed; the embedded docs copy is in sync; no internal references | Script | Yes | Pass | No | |
 
+## Verifier slots in lane utilization and requirements — `GET /api/autonomous/lane-utilization`, `autonomous lane-utilization`, and the capability requirements report — unreleased
+
+The lane utilization view and the requirements report show the verifier slots: total, in use and free. Defect b6d70001 of feature 08-F038. The fields are `verifier_slots` (`total`, `in_use`, `free`) in the lane utilization JSON.
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Verifier slots: lane utilization and requirements carry the slots | `TestLaneUtilizationHasVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestLaneUtilizationHasVerifierSlots'` | The lane utilization view and the requirements report carry the verifier slot counts from the real capacity ledger | Unit | Yes | Pass | No | |
+| Verifier slots: CLI text shows the slots | `TestLaneUtilizationTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./cmd/datawatch -count=1 -run 'TestLaneUtilizationTextShowsVerifierSlots'` | The CLI lane utilization text shows the verifier slots line when there are slots | Unit | Yes | Pass | No | |
+
 ## Housekeeping repairs — `GET /api/autonomous/housekeeping-repairs`, `housekeeping_repairs`, `autonomous housekeeping-repairs`, and the `autonomous.housekeeping_repairs.*` settings — unreleased
 
 The daemon repairs, or cleanly resolves, the basic stuck states the supervisor watch only reported. One mode per group (`task_chain`, `advance_judge`, `lane_fill`, `leftovers`, `planning`, `unarchive`): `off` does nothing, `report` (the default) records what it would do, `on` repairs. The repairs are built at daemon start-up, run on the supervisor loop's idle tick, and the read routes return what the live Repairer recorded. Tested set: Yes. Validated set: see the live smoke row.
