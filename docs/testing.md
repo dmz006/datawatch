@@ -220,6 +220,16 @@ The script runs the tests niced (`nice -n 19`) with workers capped at a
 quarter of the cores, under a hard timeout (`PERF_ROLLUP_TIMEOUT`, default
 600 s) and a cleanup trap, and exits non-zero on any miss.
 
+## The pre-tag gosec step fails on a package it cannot load
+
+`scripts/pre-tag.sh` (`s_gosec`) runs gosec over every Go package and fails
+when a package gosec could not load, because such a package adds no issue and
+the count alone would pass. Only `testdata` fixtures may stay unloadable
+(`validate_change.broken_packages`). Its shell test is
+`scripts/pre-tag-gosec_test.sh`: a load error outside `testdata` must fail the
+step, and a `testdata`-only load error must not. The test stands in for gosec
+with a stub on PATH; a real run of the step is not yet recorded here.
+
 ## Smoke checks: the no-config-copy rule (smoke-check-task)
 
 A smoke check is the live verification of a build or an installation: it

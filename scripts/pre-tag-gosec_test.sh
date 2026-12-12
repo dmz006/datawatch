@@ -27,17 +27,21 @@ run_step() {
     RC=$?
 }
 
-# Case 1: no issues but one package gosec could not load: the step fails and names it.
 stub_gosec '{"Golang errors":{"internal/broken/x.go":[{"line":3,"column":1,"error":"could not import example.invalid/pkg (missing)"}]},"Issues":[],"Stats":{"files":5,"lines":100,"nosec":0,"found":0}}'
 run_step
 check "package load error: exit non-zero" "$([ "$RC" -ne 0 ]; echo $?)"
 check "package load error: output names the error" "$(printf '%s' "$OUT" | grep -q 'could not import example.invalid/pkg'; echo $?)"
 
-# Case 2: same report with no package error: below baseline, so the step passes.
+# Below the baseline count, so only a load error can fail the step.
 stub_gosec '{"Golang errors":{},"Issues":[],"Stats":{"files":5,"lines":100,"nosec":0,"found":0}}'
 run_step
 check "no package error: exit zero" "$([ "$RC" -eq 0 ]; echo $?)"
 check "no package error: baseline diff still printed" "$(printf '%s' "$OUT" | grep -q 'live=0'; echo $?)"
+
+# A fixture under testdata never loads, so it must not fail the step.
+stub_gosec '{"Golang errors":{"scripts/x/testdata/fixture/y.go":[{"line":1,"column":1,"error":"undefined: Z"}]},"Issues":[],"Stats":{"files":5,"lines":100,"nosec":0,"found":0}}'
+run_step
+check "testdata-only load error: exit zero" "$([ "$RC" -eq 0 ]; echo $?)"
 
 echo "failures: $fail_count"
 [ "$fail_count" -eq 0 ]

@@ -8,6 +8,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - The ownership ledger now records the work trees and branches datawatch makes for Automata and tasks: each is written there before it is made, and marked ended, removed (with its last commit) or work to keep (with the reason) as clean-up reaches it. It only records: what clean-up removes has not changed.
 
+### Fixed
+- `make pre-tag` now scans every Go package with gosec and fails when one cannot be loaded.
+
 ## v9.188.20 — ownership ledger, record-only requests on disk, plan bulk attach limit
 
 

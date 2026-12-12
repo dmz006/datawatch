@@ -77,13 +77,16 @@ s_trivyignore_regen() {
 #   goreleaser snapshot: Makefile release-snapshot (release.yaml runs the real release)
 s_govulncheck() { govulncheck ./...; }
 s_gosec() {
-  local out rc
+  local out rc gowork gotool
   out="$(mktemp)" || return 1
+  gowork="$(mktemp -d)" || return 1
+  gotool="$(python3 -I -c 'import sys; sys.path.insert(0, "scripts"); import validate_change as v; print(v.gosec_go_dir(sys.argv[1]))' "$gowork")" || return 1
   local exclude
   exclude="$(grep -v '^#' .gosec-exclude | tr '\n' ',' | sed 's/,$//')"
-  gosec -exclude="$exclude" -exclude-dir=.claude -severity=high -confidence=medium \
+  PATH="$gotool:$PATH" gosec -exclude="$exclude" -exclude-dir=.claude -severity=high -confidence=medium \
     -fmt=json -quiet ./... > "$out"
   rc=$?
+  rm -rf "$gowork"
   if [ ! -s "$out" ] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$out" 2>/dev/null; then
     echo "gosec itself failed to produce valid JSON output (exit code $rc)"
     cat "$out"; rm -f "$out"; return 1
@@ -93,10 +96,11 @@ import json, sys
 from collections import Counter
 live = json.load(open(sys.argv[1]))
 # A package gosec could not load adds no issue, so the count alone would pass.
-for name, errs in (live.get("Golang errors") or {}).items():
-    first = errs[0] if errs else {}
-    msg = first.get("error", first) if isinstance(first, dict) else first
-    print(f"gosec: could not load package, first error: {name}: {msg}")
+sys.path.insert(0, "scripts")
+import validate_change
+broken = validate_change.broken_packages(live)
+if broken:
+    print(f"gosec: could not load package, first error: {broken[0]}")
     sys.exit(1)
 base = json.load(open(".gosec-baseline.json"))
 live_issues = live.get("Issues", [])
