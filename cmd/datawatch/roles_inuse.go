@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"time"
 
@@ -37,7 +38,7 @@ func limitHolders(all []string) []string {
 	return append(out, fmt.Sprintf("and %d more", len(all)-maxHoldersShown))
 }
 
-// sessionRoleReader: any session record, live or finished, started with the role.
+// Finished records count too: a restart reuses the record and its role.
 type sessionRoleReader struct{ src sessionSource }
 
 func (r sessionRoleReader) HoldersOf(role string) []string {
@@ -60,8 +61,7 @@ func (r sessionRoleReader) HoldersOf(role string) []string {
 	return limitHolders(out)
 }
 
-// scheduledStartRoleReader: a scheduled start of that role that has not fired.
-// The store is looked up on each ask because the manager sets it after start.
+// The store is looked up on each ask because the manager gets it after it is built.
 type scheduledStartRoleReader struct{ store func() scheduleSource }
 
 func (r scheduledStartRoleReader) HoldersOf(role string) []string {
@@ -82,7 +82,6 @@ func (r scheduledStartRoleReader) HoldersOf(role string) []string {
 	return limitHolders(out)
 }
 
-// bindingRoleReader: a session that holds the role in some scope.
 type bindingRoleReader struct{ src requestSource }
 
 func (r bindingRoleReader) HoldersOf(role string) []string {
@@ -95,7 +94,6 @@ func (r bindingRoleReader) HoldersOf(role string) []string {
 	return limitHolders(out)
 }
 
-// openRequestRoleReader: a request addressed to the role that is not closed.
 type openRequestRoleReader struct{ src requestSource }
 
 func (r openRequestRoleReader) HoldersOf(role string) []string {
@@ -108,9 +106,14 @@ func (r openRequestRoleReader) HoldersOf(role string) []string {
 	return limitHolders(out)
 }
 
-// wireRoleReaders registers the four holders on the role list. reqs is nil
-// when the request store is off, so no request can name a role.
-func wireRoleReaders(mgr *session.Manager, reqs *delivery.Requests) {
+type unreadRequestsReader struct{}
+
+func (unreadRequestsReader) HoldersOf(string) []string {
+	return []string{"saved requests, which cannot be read while the request store is off"}
+}
+
+// wireRoleReaders: with the request store off, saved requests still refuse the delete.
+func wireRoleReaders(mgr *session.Manager, reqs *delivery.Requests, recordsDir string) {
 	if roleList == nil || mgr == nil {
 		return
 	}
@@ -124,5 +127,7 @@ func wireRoleReaders(mgr *session.Manager, reqs *delivery.Requests) {
 	if reqs != nil {
 		roleList.AddInUseReader(bindingRoleReader{src: reqs})
 		roleList.AddInUseReader(openRequestRoleReader{src: reqs})
+	} else if _, err := os.Stat(recordsDir); err == nil {
+		roleList.AddInUseReader(unreadRequestsReader{})
 	}
 }
