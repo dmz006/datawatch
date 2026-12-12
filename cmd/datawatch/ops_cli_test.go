@@ -142,8 +142,7 @@ func TestProducedCommandJoinsAHandWrittenGroupAndNeverReplacesACommand(t *testin
 	}
 }
 
-// Design part A item 3: a definition never replaces a command that runs, and a
-// definition not offered on the command line adds nothing.
+// Design part A item 3: a definition not offered on the command line adds nothing.
 func TestProducedCommandAddsNothingWhenNotOffered(t *testing.T) {
 	reg := &ops.Registry{}
 	out := ops.Offer{Reason: "stand-in"}
@@ -345,5 +344,82 @@ func TestProducedCommandRefusesAnExampleThatIsNotJSON(t *testing.T) {
 	_, err := opsExamples([]string{"p"}, nil, []ops.Example{{Name: "broken", Input: json.RawMessage(`{"count":`)}})
 	if err == nil || !strings.Contains(err.Error(), "example") {
 		t.Fatalf("a broken example was accepted: %v", err)
+	}
+}
+
+// Design part A item 3: a title_body answer to a call the daemon refused is an error, never ok.
+func TestProducedCommandReportsADaemonRefusalOfATitleBodyCall(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error":"no"}`)
+	}))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+
+	root := &cobra.Command{Use: "datawatch", SilenceErrors: true, SilenceUsage: true}
+	if err := addOpsCommands(root, opsCLIStandIn(t, ops.ReplyTitleBody)); err != nil {
+		t.Fatal(err)
+	}
+	root.SetArgs([]string{"pause", "--reason", "release freeze"})
+	var runErr error
+	printed := captureStdout(t, func() { runErr = root.Execute() })
+	if runErr == nil || !strings.Contains(runErr.Error(), "HTTP 403") || printed != "" {
+		t.Fatalf("err = %v, printed %q", runErr, printed)
+	}
+}
+
+func opsCLIDefinitionWith(t *testing.T, form ops.ReplyForm, examples []ops.Example) *ops.Registry {
+	t.Helper()
+	reg := &ops.Registry{}
+	out := ops.Offer{Reason: "stand-in"}
+	if err := reg.Register(ops.Definition{
+		ID: "p.late", Summary: "P", Description: "P.", Examples: examples,
+		Input: reflect.TypeOf(struct{}{}), Output: reflect.TypeOf(map[string]any{}),
+		Names: ops.Names{
+			REST: ops.RESTName{Method: http.MethodPost, Path: "/api/p"},
+			CLI:  ops.CLIName{Words: []string{"p"}, Reply: ops.Reply{Form: form}},
+		},
+		Permission: "p:write", Level: "all", Mode: ops.Immediate,
+		Surfaces: ops.Surfaces{
+			REST: ops.Offer{Offered: true}, CLI: ops.Offer{Offered: true}, MCP: out, Chat: out, OpenAPI: out,
+			WebApp: ops.WebApp{Reason: "stand-in"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+// Design part A item 3: a command whose example is not valid JSON is not added.
+func TestProducedCommandRefusesABrokenExample(t *testing.T) {
+	err := addOpsCommands(&cobra.Command{Use: "datawatch"}, opsCLIDefinitionWith(t, ops.ReplyJSON, []ops.Example{{Name: "broken", Input: json.RawMessage(`{`)}}))
+	if err == nil || !strings.Contains(err.Error(), "example") {
+		t.Fatalf("a broken example was accepted: %v", err)
+	}
+}
+
+// Design part A item 3: a command needs a reply form the adapter knows.
+func TestProducedCommandRefusesAnUnknownReplyForm(t *testing.T) {
+	err := addOpsCommands(&cobra.Command{Use: "datawatch"}, opsCLIDefinitionWith(t, "table", nil))
+	if err == nil || !strings.Contains(err.Error(), "known reply form") {
+		t.Fatalf("an unknown reply form was accepted: %v", err)
+	}
+}
+
+type opsCLIUntagged struct {
+	Name string
+}
+
+// Design part A item 3: an input field with no json name takes its field name as the key and --name as the flag.
+func TestProducedCommandUsesTheFieldNameWhenThereIsNoJSONName(t *testing.T) {
+	cmd := &cobra.Command{Use: "p"}
+	flags, err := opsFlags(cmd, reflect.TypeOf(opsCLIUntagged{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(flags) != 1 || flags[0].key != "Name" || cmd.Flags().Lookup("name") == nil {
+		t.Fatalf("flags = %+v", flags)
 	}
 }
