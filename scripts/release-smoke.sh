@@ -8493,8 +8493,6 @@ fi
 
 # ---------------------------------------------------------------------------
 H "99. Session start: launch_role checked against the role list"
-# B7-04: doer (built-in) must start and root (not in the list) must get a 400
-# that names the list.
 RL_TMP=$(mktemp)
 RL_CODE=$(curl "${curl_args[@]}" -o "$RL_TMP" -w '%{http_code}' -X POST -H "Content-Type: application/json" \
   -d '{"task":"smoke-role-list-doer","launch_role":"doer"}' "$BASE/api/sessions/start" 2>/dev/null || echo "000")
