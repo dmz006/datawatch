@@ -1,8 +1,6 @@
 package main
 
 import (
-	"path/filepath"
-
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/workarea"
@@ -18,13 +16,6 @@ func daemonWorkAreas(cfg *config.Config, amgr *autonomouspkg.Manager) *workarea.
 		BaseRepo:     amgr.MergeBaseRepo,
 		Task:         amgr.TaskPlace,
 		ProjectOfDir: amgr.ProjectOfDir,
-		SameFolder:   func(a, b string) bool { return resolvedFolder(a) == resolvedFolder(b) },
+		SameFolder:   autonomouspkg.SameResolvedFolder,
 	})
-}
-
-func resolvedFolder(path string) string {
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		return resolved
-	}
-	return filepath.Clean(path)
 }

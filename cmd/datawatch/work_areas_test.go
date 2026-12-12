@@ -55,6 +55,16 @@ func TestDaemonWorkAreasReadTheRegisteredProject(t *testing.T) {
 	if name, ok := areas.ProjectOf(context.Background(), workarea.Place{Machine: workarea.MachineLocal, Path: web}); !ok || name != "web" {
 		t.Fatalf("ProjectOf = %q %v", name, ok)
 	}
+	prd, err := amgr.Store().CreatePRD("spec", web, "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := amgr.Store().SetStories(prd.ID, []autonomouspkg.Story{{ID: "s1", Tasks: []autonomouspkg.Task{{ID: "t1"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := areas.ForTask(context.Background(), prd.ID, "t1"); err != nil || got.Place.Path != web || got.Repo != "example/web" {
+		t.Fatalf("ForTask = %+v %v", got, err)
+	}
 
 	cfg.Projects["base"] = config.ProjectConfigEntry{Dir: link}
 	if fallback, ok := areas.FallsBack("base"); ok {
@@ -67,7 +77,7 @@ func TestDaemonWorkAreasReadTheRegisteredProject(t *testing.T) {
 }
 
 // Source: docs/howto/project-automation-policy.md, "How it is stored": dir: ~/projects/core-api.
-func TestRVProbeHowToTildeFolder(t *testing.T) {
+func TestDaemonWorkAreasExpandATildeProjectFolder(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	base := filepath.Join(home, "projects", "base")
 	api := filepath.Join(home, "projects", "core-api")

@@ -33,6 +33,9 @@ func (m *Manager) TaskPlace(prdID, taskID string) (workarea.TaskPlace, bool) {
 	return workarea.TaskPlace{Dir: ResolveTaskProjectDir(prd, task), Branch: prd.Git.Branch, Project: project}, true
 }
 
+// SameResolvedFolder compares link targets, because a project may be registered through a link.
+func SameResolvedFolder(a, b string) bool { return evalOrClean(a) == evalOrClean(b) }
+
 func (m *Manager) ProjectOfDir(dir string) (string, bool) {
 	name, _ := ResolveAutomatonProject(&PRD{ProjectDir: dir}, nil, nil, m.configuredProjectDirs())
 	return name, name != ""
