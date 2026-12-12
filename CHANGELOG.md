@@ -20,7 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A config file that still holds the old key loads, and the key is dropped the next time the file is saved. Setting it with `PUT /api/config`, `config set` or `configure` now answers "no such setting"; `PUT /api/autonomous/config` ignores it, as it does any unknown field.
 
 ### Fixed
-- A finished or waiting Automaton, and a task waiting out a back-off, no longer counts as holding a lane in lane utilization.
+- An Automaton that is finished (even with its branch not yet landed), failed, needs_review or held no longer counts as holding a lane in lane utilization, and neither does a task waiting out a back-off.
 
 ## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
 
