@@ -8625,6 +8625,43 @@ assert v["in_use"]+v["free"]==v["total"], v
   fi
 fi
 
+H "108. Scan settings: a value written through PUT /api/config is in force at once"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  :
+else
+  sc_read() {
+    curl "${curl_args[@]}" "$BASE/api/autonomous/scan/config" 2>/dev/null | python3 -c 'import json,sys;print(str(json.load(sys.stdin)["sast_enabled"]).lower())' 2>/dev/null || echo ""
+  }
+  sc_write() {
+    curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" \
+      -d "$(printf '{"autonomous.scan.sast_enabled":%s}' "$1")" "$BASE/api/config" >/dev/null 2>&1 || true
+  }
+  SC_CODE=$(curl "${curl_args[@]}" -o /dev/null -w "%{http_code}" "$BASE/api/autonomous/scan/config" 2>/dev/null || echo "000")
+  SC_BEFORE=""
+  [[ "$SC_CODE" == "200" ]] && SC_BEFORE=$(sc_read)
+  if [[ "$SC_CODE" != "200" ]]; then
+    skip "scan settings: GET /api/autonomous/scan/config answered HTTP $SC_CODE"
+  elif [[ "$SC_BEFORE" != "true" && "$SC_BEFORE" != "false" ]]; then
+    ko "scan settings: sast_enabled missing from the scan config"
+  else
+    if [[ "$SC_BEFORE" == "true" ]]; then SC_NEXT="false"; else SC_NEXT="true"; fi
+    sc_write "$SC_NEXT"
+    SC_AFTER=$(sc_read)
+    if [[ "$SC_AFTER" == "$SC_NEXT" ]]; then
+      ok "scan settings: sast_enabled written $SC_NEXT through PUT /api/config is in force"
+    else
+      ko "scan settings: wrote sast_enabled=$SC_NEXT, scan config shows '$SC_AFTER'"
+    fi
+    sc_write "$SC_BEFORE"
+    SC_RESTORED=$(sc_read)
+    if [[ "$SC_RESTORED" == "$SC_BEFORE" ]]; then
+      ok "scan settings: sast_enabled restored to $SC_BEFORE"
+    else
+      ko "scan settings: restore wrote sast_enabled=$SC_BEFORE, scan config shows '$SC_RESTORED'"
+    fi
+  fi
+fi
+
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"

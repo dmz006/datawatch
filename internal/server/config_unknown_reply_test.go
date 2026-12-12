@@ -31,12 +31,14 @@ func TestConfigPut_UnknownKeyReplyNamesSkippedKeys(t *testing.T) {
 	}
 }
 
-// docs/api/openapi.yaml, PUT /api/config: the two key groups that do not follow the unknown_keys rule.
+// docs/api/openapi.yaml and docs/operations.md (a key that is not a setting), PUT /api/config: the two key groups that do not follow the unknown_keys rule.
 func TestConfigPut_UnknownKeyGroupsAsDocumented(t *testing.T) {
 	s := &Server{cfg: config.DefaultConfig(), cfgPath: filepath.Join(t.TempDir(), "config.yaml")}
-	code, resp := putConfigDecoded(t, s, map[string]any{"delivery.no_such_setting": true})
-	if code != http.StatusOK || !slices.Contains(appliedKeys(t, resp), "delivery.no_such_setting") {
-		t.Fatalf("delivery group: status %d, applied %s", code, resp["applied"])
+	for _, key := range []string{"delivery.no_such_setting", "tracing.backends.no_such_setting"} {
+		code, resp := putConfigDecoded(t, s, map[string]any{key: true})
+		if code != http.StatusOK || !slices.Contains(appliedKeys(t, resp), key) {
+			t.Fatalf("%s: status %d, applied %s", key, code, resp["applied"])
+		}
 	}
 	for _, key := range []string{"projects_defaults.no_such_setting", "autonomous.tags.placement.no_such_setting", "autonomous.requirements.min_ollama.no_such_setting"} {
 		b, _ := json.Marshal(map[string]any{key: true})
