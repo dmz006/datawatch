@@ -69,3 +69,15 @@ func TestMergeRunRefusesAPausedProjectFolder(t *testing.T) {
 		t.Fatalf("the daemon's own project = %d %s, want it not held by the other folder's pause", rec.Code, rec.Body)
 	}
 }
+
+func TestMergeRunRouteRunsInTheFolderOfItsProject(t *testing.T) {
+	base, second := newPostShipRepo(t), t.TempDir()
+	s := &Server{
+		cfg:           &config.Config{Autonomous: config.AutonomousConfig{MergeDeployRunEnabled: true}},
+		autonomousMgr: areaTestAPI(t, base, second), dataDir: t.TempDir(),
+	}
+	rec := postMergeRun(s, http.MethodPost, `{"project":"second","title":"t","branches":["b"]}`)
+	if !strings.Contains(rec.Body.String(), "not a git repository") {
+		t.Fatalf("run for a project whose folder is not a repository = %d %s, want it tried in that folder", rec.Code, rec.Body)
+	}
+}
