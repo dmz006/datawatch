@@ -97,6 +97,15 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Automation goal and task requirement in prompts — next version above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Goal and requirement in the worker and planner prompts | `TestLevelsAboveBlockHasGoalAndRequirement`, `TestWorkerPromptCarriesTheGoalOfItsAutomation`, `TestLiveWorkerSpecCarriesTheGoalOfItsAutomation`, `TestPlanningPromptCarriesTheGoalOfItsAutomation`, `TestPromptWithoutGoalIsUnchanged` | `go test ./internal/autonomous -count=1 -run 'TestLevelsAbove\|TestWorkerPromptCarries\|TestLiveWorkerSpecCarries\|TestPlanningPromptCarries\|TestPromptWithoutGoal'` | The block is added after the rules text in the worker spec and in the planner prompt; a record without a goal or requirement gives the old text | unit | **Yes** | Pass | **No** | Fakes; the live worker launch is covered by `TestLiveWorkerSpecCarriesTheGoalOfItsAutomation` only; no live Automaton run |
+| `goal` and `requirement` in the Automation and Task JSON | none | none | Both fields are `omitempty` on the records | unit | **No** | — | **No** | No test marshals the records yet |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
