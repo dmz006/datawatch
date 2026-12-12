@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// Source: work controls design, goal field: `automation create` and `automation update` take --goal.
+// docs/howto/automation-chains.md: create and update take --goal. captureDaemon stands in for the
+// daemon and asks for no token; no release smoke covers it yet.
 func TestAutomationCLIGoal(t *testing.T) {
 	c := &captureDaemon{replyBody: `{"id":"ab12","name":"arc","status":"draft","version":2,"members":[],"goal":"ship it"}`}
 	withCaptureServer(t, c)
@@ -20,6 +21,9 @@ func TestAutomationCLIGoal(t *testing.T) {
 	}
 	if body := send("create", "--name", "arc", "--goal", "ship it"); body["goal"] != "ship it" {
 		t.Errorf("create body = %v", body)
+	}
+	if body := send("update", "ab12", "--goal", "next"); body["goal"] != "next" {
+		t.Errorf("update body = %v", body)
 	}
 	if body := send("update", "ab12", "--goal", ""); body["goal"] != "" {
 		t.Errorf("--goal \"\" must be sent to clear the goal: %v", body)
