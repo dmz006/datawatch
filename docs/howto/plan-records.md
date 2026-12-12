@@ -647,8 +647,7 @@ files are plain JSON. See [encryption](../encryption.md).
 
 ## Turning it off, and rollback
 
-Set `autonomous.plan_records.enabled` to `false` (or leave `write_through` off
-to keep the registry file as the hook's target). Records are kept on disk. The
+Set `autonomous.plan_records.enabled` to `false`. Records are kept on disk. The
 switch hides the routes and the section but does not stop the once-a-day plan
 status roll-up (see *Rolling plan status up from the work*); each status it
 wrote is in the audit log as `plan_record_rolled_up` with the old status.
@@ -667,9 +666,8 @@ rename and edit merge are also in
 
 - **Records marked `needs_review`.** After the first real import, look through
   the records an import flagged and settle each one (rename, merge or accept).
-- **Write-through.** `autonomous.plan_records.write_through` stays off until
-  you turn it on. Decide when the registry hook should write records instead of
-  editing `docs/plans/README.md`.
+- **Write-through.** `autonomous.plan_records.write_through` is retired: the
+  `registry_row` hook writes nothing, so the setting changes nothing.
 - **The old files.** `docs/plans/README.md` and the findings files stay in
   place as the read-only archive. Whether and when to clean them up is a later
   step you decide.
@@ -739,8 +737,9 @@ rename and edit merge are also in
 - **Turning plan records off does not stop the daily roll-up.** The switch
   hides the routes and the section (404), but the daily run still rolls plan
   statuses up in the background. Decide whether the switch should stop it.
-- **Ship-time roll-up needs write-through.** With `write_through` off, only the
-  daily run and your own calls move a plan to `shipped`.
+- **No ship-time roll-up.** The `registry_row` hook is retired, so a ship does
+  not roll a plan up; only the daily run and your own calls move a plan to
+  `shipped`.
 
 ## If something looks wrong
 
@@ -750,8 +749,9 @@ rename and edit merge are also in
 - **Import refuses the project.** Register the alias first (Projects sub-tab or
   `datawatch projects upsert`), and check its directory is under an allowed
   project root.
-- **A shipped row did not appear.** Check `write_through` is on and the hook
-  result in the merge run; with it off the hook edits the README as before.
+- **A shipped row did not appear.** A ship writes no registry row: the
+  `registry_row` hook is retired and its step is recorded as skipped. Create the
+  record with `plan_record_create` if you want one.
 - **A theme call says the plan is not a release plan.** Themes belong to release
   plans. Create one with `plan_create` (`plan_kind` `release`) or run the
   release migration, which makes `Release <label>` plans for you.
@@ -1065,16 +1065,13 @@ started running still counts with its old state until it is attached again or
 ships. Run a preview before you trust a `blocked` or `open` answer, and attach
 the item to the same plan again to refresh the state the plan holds about it.
 
-**When it runs by itself.** Three triggers, and only these:
+**When it runs by itself.** Two triggers, and only these (a ship does not
+trigger it: the `registry_row` hook is retired):
 
 - The daemon rolls every plan up once a day. The 24 hours count from daemon
   start; there is no run at start, so a daemon restarted more than once a day
   never reaches it. The log line `[plans] daily reconcile changed N plan
   status(es)` appears only when something changed.
-- When an Automaton is recorded as shipped, the plan it is linked to rolls up.
-  This runs from the write-through registry hook, so it needs
-  `autonomous.plan_records.write_through` on (see *What happens when an
-  Automaton ships*). An Automaton that is not linked to a plan changes nothing.
 - When you call the roll-up yourself, as in the table above.
 
 A plan with no linked work is left alone on every trigger. The roll-up needs
