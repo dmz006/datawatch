@@ -3466,6 +3466,6 @@ The tests use temporary repositories and a test ledger, not a running daemon.
 |-------|-------|
 | **Description** | Lane utilization counted an Automaton that had finished, or was waiting for its merge, and a task waiting out a backend back-off, as holding a lane. Defect 69cc0001 of feature 08-F038. |
 | **Steps** | Offline sandbox. `go test ./internal/autonomous -run '^(TestAutomatonWaitingForMerge\|TestAutomatonInBackoff)' -count=1 -timeout 30m -v`, on the fixed branch and on the base commit d5eb7af2a. |
-| **Expected** | Each lane shows 7200 s busy for the window in both tests; neither the waiting Automaton nor the back-off task holds a lane. |
-| **Actual** | Fixed branch: both tests pass. Base commit d5eb7af2a with the same two tests: both fail with `busy 10800 s, want 7200`, as the reviewer recorded. |
+| **Expected** | The `claude-1` lane shows 7200 s busy for the window in both tests; neither the waiting Automaton nor the back-off task holds a lane. |
+| **Actual** | Fixed branch: both tests pass. Base commit d5eb7af2a with the same two tests: both fail with `busy 10800 s, want 7200`. |
 | **Result** | PASS |
