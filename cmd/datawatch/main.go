@@ -8340,7 +8340,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// daemon) into the autonomous manager's policy reads. A PRD with
 			// no project policy resolves to pure daemon defaults, so absent
 			// policy is behaviorally unchanged.
-			amgr.SetEffectivePolicy(effectivePolicyFn(cfg))
+			amgr.SetEffectivePolicy(effectivePolicyFn(cfg, amgr.EffectiveProjectOf))
 			// Shared-budget lane caps: a project's lanes are a floor, so the
 			// daemon runs the shared budget at no more than the smallest
 			// count any project's tier sets per lane kind (0 = off);

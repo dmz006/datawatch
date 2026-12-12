@@ -7,11 +7,7 @@
 // historical read, so absent policy is byte-identical to before.
 package autonomous
 
-import (
-	"path/filepath"
-
-	"github.com/dmz006/datawatch/internal/config"
-)
+import "github.com/dmz006/datawatch/internal/config"
 
 // PolicyFn resolves the effective policy of one PRD with the daemon tier,
 // the PRD's project tier, and the PRD's own Automaton overrides
@@ -46,29 +42,6 @@ func (m *Manager) SetEffectivePolicy(fn PolicyFn) {
 		}
 		return 0, false
 	}
-}
-
-// ProjectPolicyFor finds prd's project policy by its project link; only an
-// Automaton with no link is matched by its cleaned directory.
-func ProjectPolicyFor(projects map[string]config.ProjectConfigEntry, prd *PRD) *config.ProjectPolicy {
-	if prd == nil {
-		return nil
-	}
-	if prd.Project != "" {
-		if entry, ok := projects[prd.Project]; ok {
-			return entry.Policy
-		}
-	}
-	if prd.ProjectDir == "" {
-		return nil
-	}
-	dir := filepath.Clean(prd.ProjectDir)
-	for _, entry := range projects {
-		if entry.Dir != "" && filepath.Clean(entry.Dir) == dir {
-			return entry.Policy
-		}
-	}
-	return nil
 }
 
 // effectivePolicyOf returns the resolved policy of prd and whether a

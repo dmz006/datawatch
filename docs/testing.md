@@ -3115,3 +3115,16 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | 409 that does not say the Automation was started; the refusal names the real reason (`has a cursor on member m0 and is not waiting on a draft member`). |
 | **Actual** | PASS with the fix (`TestReturnToDraftRefusalOfAnEntryInReview`); FAIL without it ("so it was started"). Unit run only; no live daemon. |
 | **Result** | PASS |
+
+## A project's policy is found by project membership (2026-12-11)
+
+### BUG: a project's policy was not applied to an Automaton unless its folder was written exactly as the project's configured folder
+
+| Field | Details |
+|-------|---------|
+| **Description** | The daemon looked a project's policy up by comparing the Automaton's folder with each project's folder as plain text. An Automaton linked to a project, a git worktree of the project's repository, a child of a linked Automaton, a member of a linked Automation, and a folder written with a trailing slash all ran on the daemon's values. |
+| **Steps** | Offline sandbox. `go test ./cmd/datawatch ./internal/autonomous -run '^TestProjectPolicyIsFoundByTheAutomatonsProjectLink$' -count=1`: two projects (alpha with `max_concurrent_tasks` 3, beta with 7); a link to beta from a folder that names alpha; a worktree of beta's repository; beta's folder with a trailing slash; a link naming an unknown project from beta's folder; a folder in no project; in `internal/autonomous` the same rule for a subfolder, an Automation's link and a parent's link. |
+| **Expected** | Each case except the last two reads 7 from the project tier; the link wins over the folder; a link naming an unknown project is ignored and the folder decides; an Automaton in no project reads the daemon value. |
+| **Actual** | Fixed: both packages pass. Before the fix the cmd test read `max_concurrent_tasks = {Value:1 Source:daemon}, want 7`. With the Automation lookup emptied the Automation case fails (`other` from `directory`, want `datawatch` from `automation`); with the project name dropped in the policy lookup all four cmd cases fail. A symbolic link to a project folder is not resolved (planned for 11.0). No daemon was run. |
+| **Result** | PASS |
+

@@ -1,34 +1,64 @@
 package autonomous
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
-
-	"github.com/dmz006/datawatch/internal/config"
 )
 
 // Source: docs/howto/project-automation-policy.md, a project's policy applies to its Automata.
 func TestProjectPolicyIsFoundByTheAutomatonsProjectLink(t *testing.T) {
-	three, seven := 3, 7
-	projects := map[string]config.ProjectConfigEntry{
-		"alpha": {Dir: "/work/alpha", Policy: &config.ProjectPolicy{MaxConcurrentTasks: &three}},
-		"beta":  {Dir: "/work/beta/", Policy: &config.ProjectPolicy{MaxConcurrentTasks: &seven}},
+	e := newLinkBackfillEnv(t)
+	sub := filepath.Join(e.repo, "internal", "x")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	t.Run("the link finds the project whose directory is written another way", func(t *testing.T) {
-		got := ProjectPolicyFor(projects, &PRD{Project: "beta", ProjectDir: "/work/beta"})
-		if got == nil || got.MaxConcurrentTasks == nil || *got.MaxConcurrentTasks != seven {
-			t.Fatalf("policy for link beta = %+v, want max_concurrent_tasks 7", got)
+	linked := func(title, dir, link string) *PRD {
+		p := e.prd(t, title, dir)
+		p.Project = link
+		if err := e.m.Store().SavePRD(p); err != nil {
+			t.Fatal(err)
 		}
-	})
+		return p
+	}
+	check := func(t *testing.T, p *PRD, wantProject, wantSource string) {
+		t.Helper()
+		if got, src := e.m.EffectiveProjectOf(p); got != wantProject || src != wantSource {
+			t.Fatalf("project = %q from %q, want %q from %q", got, src, wantProject, wantSource)
+		}
+	}
 	t.Run("the link wins over a directory that names another project", func(t *testing.T) {
-		got := ProjectPolicyFor(projects, &PRD{Project: "beta", ProjectDir: "/work/alpha"})
-		if got == nil || got.MaxConcurrentTasks == nil || *got.MaxConcurrentTasks != seven {
-			t.Fatalf("policy for link beta = %+v, want max_concurrent_tasks 7", got)
-		}
+		check(t, linked("link", e.other, "datawatch"), "datawatch", ProjectSourceLink)
 	})
-	t.Run("with no link the cleaned directory finds the project", func(t *testing.T) {
-		got := ProjectPolicyFor(projects, &PRD{ProjectDir: "/work/beta"})
-		if got == nil || got.MaxConcurrentTasks == nil || *got.MaxConcurrentTasks != seven {
-			t.Fatalf("policy for dir /work/beta = %+v, want max_concurrent_tasks 7", got)
+	t.Run("a link naming no configured project falls to the directory", func(t *testing.T) {
+		check(t, linked("unknown", e.other, "nope"), "other", ProjectSourceDirectory)
+	})
+	t.Run("a git worktree belongs to its repository's project", func(t *testing.T) {
+		check(t, e.prd(t, "worktree", e.worktree), "datawatch", ProjectSourceDirectory)
+	})
+	t.Run("a subdirectory belongs to its repository's project", func(t *testing.T) {
+		check(t, e.prd(t, "subdir", sub), "datawatch", ProjectSourceDirectory)
+	})
+	t.Run("the link of the Automation holding it applies", func(t *testing.T) {
+		member := e.prd(t, "member", e.other)
+		if _, err := e.m.AutomationStore().Create(&Automation{
+			Name: "held", Project: "datawatch",
+			Members: []AutomationMember{{PRDID: member.ID, Kind: "prd"}},
+		}); err != nil {
+			t.Fatal(err)
 		}
+		check(t, member, "datawatch", ProjectSourceAutomation)
+	})
+	t.Run("a child takes the link of its parent", func(t *testing.T) {
+		parent := linked("parent", e.other, "datawatch")
+		child := e.prd(t, "child", e.other)
+		child.ParentPRDID = parent.ID
+		if err := e.m.Store().SavePRD(child); err != nil {
+			t.Fatal(err)
+		}
+		check(t, child, "datawatch", ProjectSourceParent)
+	})
+	t.Run("no link and no matching directory belongs to no project", func(t *testing.T) {
+		check(t, e.prd(t, "stray", t.TempDir()), "", ProjectSourceNone)
 	})
 }
