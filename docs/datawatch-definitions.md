@@ -1073,6 +1073,8 @@ The **completed migration** moves Automata (and Automations) that ended `cancell
 
 **Reminder** — one typed line with the number of waiting requests and no content; limited per session and per computer each hour, together with requests typed in full; none while paused, held for usage or rate limited, and none for a request nobody fetched once its take-by time has passed, except one line, once, to a Claude Code session given the role after the request was made.
 
+**Rules request** — a request datawatch makes, never a session, when the rules text for a running session with a launch role changes. The first pass after the daemon starts only records what the rules say; a later change creates one request per session, carrying the new rules. One pass creates at most 50 requests. When more sessions still wait, the alert **Rules changed for many sessions** is raised once and stays open until the daemon restarts.
+
 ### Request settings
 
 All are read live. A hello has its own due time of 1 hour, which `request_due_seconds_by_kind` replaces.
