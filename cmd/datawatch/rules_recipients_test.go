@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -324,5 +325,37 @@ func TestRulesRecipientCarriesTheVersionAlreadyRequested(t *testing.T) {
 	}
 	if got[1].SessionID != "h-ee05" || got[1].Given != "" {
 		t.Errorf("the session never asked = %+v, want no version given", got[1])
+	}
+}
+
+// Definition: docs/datawatch-definitions.md, Rules request: one pass creates at most 50; the alert is raised once and stays open.
+func TestRulesAlertIsRaisedOnceWhenMoreSessionsWaitThanOnePassServes(t *testing.T) {
+	var sessions []*session.Session
+	var titles []string
+	reqs := &fakeRulesRequests{}
+	now := time.Now()
+	pass := delivery.RulesPass{
+		Start: rulesStartFile{dir: t.TempDir()},
+		Recipients: rulesRecipients{list: func() []*session.Session { return sessions },
+			requests: reqs, src: &fakeRulesSource{text: "rule one"}, cfg: &config.Config{}},
+		Requests: reqs, Alarm: &rulesAlarm{alert: func(title, _ string) { titles = append(titles, title) }},
+		Now: func() time.Time { return now },
+	}
+	ctx := context.Background()
+	if _, err := delivery.RunRulesPass(ctx, pass); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 52; i++ {
+		sessions = append(sessions, &session.Session{FullID: fmt.Sprintf("h-%03d", i), LaunchRole: "supervisor",
+			State: session.StateRunning, CreatedAt: now.Add(time.Second)})
+	}
+	for i, want := range []int{50, 0} {
+		res, err := delivery.RunRulesPass(ctx, pass)
+		if err != nil || res.Created != want || res.Waiting != 2 {
+			t.Fatalf("pass %d = created %d waiting %d, %v; want %d and 2", i+1, res.Created, res.Waiting, err, want)
+		}
+	}
+	if len(titles) != 1 || titles[0] != "Rules changed for many sessions" {
+		t.Fatalf("alerts = %q, want one", titles)
 	}
 }
