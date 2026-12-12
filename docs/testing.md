@@ -3257,3 +3257,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The panic is logged as `[discord] message handler panic (recovered)` and later messages are still read. |
 | **Actual** | Tests pass. With `Subscribe` calling the handler directly, the test process dies with `panic: boom`. Not run against real Discord. |
 | **Result** | PASS (unit) |
+
+## Automata list accepts the held status filter (2026-12-11)
+
+### BUG: the Automata list refused the status filter "held"
+
+| Field | Details |
+|-------|---------|
+| **Description** | `GET /api/autonomous/prds?status=held` (alone or in a comma list) answered 400 `status "held" is not a valid status`, because `held` was missing from the one list the filter is checked against (`prdListStatusWords`, internal/server/prd_list_view.go). |
+| **Steps** | Offline sandbox. `go test ./internal/server ./internal/autonomous -run '^TestAutomataListAcceptsTheHeldStatusFilter$' -count=1 -timeout 30m -v`. Without the fix, the server test fails with `GET status=held = 400, want 200`. |
+| **Expected** | `GET /api/autonomous/prds?status=held` answers 200 and lists only the held Automata; a draft Automaton is not listed. |
+| **Actual** | Fixed: the named test passes in both packages. Before the fix the server test failed with 400. Not run: a live daemon request (`GET /api/autonomous/prds?status=held` with one held and one draft Automaton) and the smoke check; neither is wired into `scripts/release-smoke.sh` on this branch. |
+| **Result** | PASS (unit tests) |
