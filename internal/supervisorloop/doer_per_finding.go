@@ -8,9 +8,10 @@ import (
 const DoerRole = "doer"
 
 type DoerFinding struct {
-	Kind   string
-	Key    string
-	Detail string
+	Kind    string
+	Key     string
+	Subject string
+	Detail  string
 }
 
 type DoerRequests interface {

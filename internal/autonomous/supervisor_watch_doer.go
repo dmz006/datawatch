@@ -36,7 +36,7 @@ func (m *Manager) supervisorWatchRequestDoer(rec *SupervisorWatchFinding) {
 	}
 	d := v.(supervisorWatchDoer)
 	_, _ = supervisorloop.RequestDoer(context.Background(), d.reqs, d.record,
-		supervisorloop.DoerFinding{Kind: string(rec.Kind), Key: rec.Key(), Detail: rec.Text})
+		supervisorloop.DoerFinding{Kind: string(rec.Kind), Key: rec.Key(), Subject: rec.Subject, Detail: rec.Text})
 }
 
 func (m *Manager) supervisorWatchReleaseDoer(key string) {

@@ -84,6 +84,7 @@ func startRequestSources(ctx context.Context, d deliveryDeps, daemon delivery.Re
 	}
 	if d.autonomy != nil {
 		d.autonomy.SetDefectFiledHook(func(f autonomouspkg.Defect) { bugRequestSource(ctx, shadow, d.autonomy, f) })
+		wireDoerRequests(d.autonomy, shadow, d.cfg.Hostname)
 	}
 }
 
