@@ -3103,3 +3103,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 - **Steps:** held-question mode `on`; one blocked Automaton with no recorded reason; run the pass twice.
 - **Expected:** one open question that says no reason was recorded.
 - **Actual:** PASS (without the fix: no question).
+
+## Return to draft refuses with the true reason (2026-12-11)
+
+### BUG: the refusal of an Automation whose entry member is in review claimed it was started
+
+| Field | Details |
+|-------|---------|
+| **Description** | Return to draft refused for an Automation whose entry member is in review and never started. `POST /api/automations/{id}/return_to_draft` and the MCP `automation_return_to_draft` tool refused it with a message saying "so it was started", an entry that is still in review never started. The MCP tool description also named the old blocking rule. |
+| **Steps** | Activate it, so it blocks with its cursor on that member; call return to draft. `go test ./internal/autonomous -count=1 -run '^(TestReturnToDraftRefusalDoesNotClaimAStartThatNeverHappened|TestReturnToDraftRefusalOfAnEntryInReview)$'`; `go test ./internal/mcp -count=1 -run '^TestReturnToDraftToolDescriptionNamesTheDraftMemberCase$'`. |
+| **Expected** | 409 that does not say the Automation was started; the refusal names the real reason (`has a cursor on member m0 and is not waiting on a draft member`). |
+| **Actual** | PASS with the fix (`TestReturnToDraftRefusalOfAnEntryInReview`); FAIL without it ("so it was started"). Unit run only; no live daemon. |
+| **Result** | PASS |
