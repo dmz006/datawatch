@@ -175,6 +175,10 @@ func (d *daemonSessions) End(_ context.Context, h sessionfacts.Handle, note sess
 }
 
 func (d *daemonSessions) Send(_ context.Context, h sessionfacts.Handle, in sessionfacts.Input) error {
+	// No person asked for this input, so it must not reach the session as a person's typing.
+	if !session.IsAutomatedInputSource(in.Source) {
+		return fmt.Errorf("session send: source %q is not an automated input source", in.Source)
+	}
 	send := func() error { return d.mgr.SendInput(h.ID, in.Text, in.Source) }
 	if in.HoldWhileBusy {
 		return d.mgr.HoldIfBusy(h.ID, in.Text, in.Source, send)
