@@ -24,6 +24,14 @@ func (c *chunkedTmux) SendKeys(session, keys string) error {
 	return c.FakeTmux.SendKeys(session, keys)
 }
 
+func (c *chunkedTmux) SendKeysGuarded(session, keys string, settle time.Duration, veto func(pane string) bool) error {
+	if err := (&TmuxManager{}).SendKeysGuarded(session, keys, settle, veto); err != nil {
+		return err
+	}
+	tdrSetPane(c.FakeTmux, session, "❯ [Pasted text #1 +500 lines]")
+	return c.FakeTmux.SendKeys(session, keys)
+}
+
 // rawRecordingTmux puts a tmux on PATH that stores every `send-keys -l` argument
 // byte for byte in dir/chunks (one file each, in order) and every call in dir/calls.
 func rawRecordingTmux(t *testing.T) (dir string) {
@@ -48,7 +56,7 @@ func rawRecordingTmux(t *testing.T) (dir string) {
 	return dir
 }
 
-// 04-F028 line 2 (B122 fix): a large task text is delivered whole; chunking is sendKeysSettled in tmux.go.
+// docs/howto/sessions-deep-dive.md "Type the text, in chunks if it is large": a large task arrives whole.
 func TestAThirtyKilobyteTaskIsSentWholeAndInOrder(t *testing.T) {
 	lines := make([]string, 500)
 	for i := range lines {
