@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
-	"strings"
 
 	mcpsdk "github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -68,12 +67,9 @@ type opsField struct {
 func opsFields(input reflect.Type) []opsField {
 	var out []opsField
 	for _, f := range reflect.VisibleFields(input) {
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		name := ops.FieldName(f)
 		if !f.IsExported() || f.Anonymous || name == "-" {
 			continue
-		}
-		if name == "" {
-			name = f.Name
 		}
 		typ := f.Type
 		if typ.Kind() == reflect.Pointer {

@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -36,13 +37,18 @@ func producedPauseSet() ops.Definition {
 	}
 }
 
-// producedServer registers the definitions on an empty tool server whose loopback calls are written to the returned list.
 func producedServer(t *testing.T, defs ...ops.Definition) (*Server, *[]string) {
+	t.Helper()
+	return producedServerAnswering(t, http.StatusOK, defs...)
+}
+
+func producedServerAnswering(t *testing.T, status int, defs ...ops.Definition) (*Server, *[]string) {
 	t.Helper()
 	calls := &[]string{}
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		*calls = append(*calls, strings.TrimSpace(r.Method+" "+r.URL.RequestURI()+" "+string(body)))
+		w.WriteHeader(status)
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
 	t.Cleanup(web.Close)
@@ -134,5 +140,71 @@ func TestProducedToolTakesItsParametersFromTheInput(t *testing.T) {
 	want := []string{"GET /api/pause?all_peers=true&peers=a&peers=b"}
 	if !slices.Equal(*calls, want) {
 		t.Fatalf("loopback calls = %v, want %v", *calls, want)
+	}
+}
+
+// Source: design of the operation definition (piece 58): the web API route is the one place the call is judged.
+func TestProducedToolAnswersAnErrorWhenTheWebAPIRefuses(t *testing.T) {
+	s, calls := producedServerAnswering(t, http.StatusBadRequest, producedPauseSet())
+	failed, text := callProduced(t, s, context.Background(), "pause_set", map[string]any{"scope": ""})
+	if !failed || !strings.Contains(text, "HTTP 400") {
+		t.Fatalf("a refused web call: failed=%v text=%q", failed, text)
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("loopback calls = %v, want one", *calls)
+	}
+}
+
+// Source: design of the operation definition (piece 58): the description is the description plus the examples.
+func TestProducedToolDescriptionHasTheExamples(t *testing.T) {
+	def := producedPauseSet()
+	def.Examples = []ops.Example{{Name: "global", Input: json.RawMessage(`{"scope":"global"}`)}}
+	tool := opsTool(def)
+	want := "Pause new work.\nExample, global: {\"scope\":\"global\"}"
+	if tool.Description != want {
+		t.Fatalf("description = %q, want %q", tool.Description, want)
+	}
+}
+
+type producedTypesInput struct {
+	Count  int     `json:"count"`
+	Ratio  float64 `json:"ratio"`
+	Limit  *int    `json:"limit,omitempty"`
+	NoTag  string
+	Hidden string   `json:"-"`
+	Tags   []string `json:"tags"`
+}
+
+// Source: design of the operation definition (piece 58): the input type is the one source of the tool parameters.
+func TestProducedToolSchemaHasTheTypesAndNamesOfTheInput(t *testing.T) {
+	def := producedPauseSet()
+	def.Input = reflect.TypeOf(producedTypesInput{})
+	raw, err := json.Marshal(opsTool(def).InputSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := string(raw)
+	for _, part := range []string{`"count":{"type":"integer"}`, `"ratio":{"type":"number"}`, `"limit":{"type":"integer"}`, `"NoTag":{"type":"string"}`} {
+		if !strings.Contains(schema, part) {
+			t.Errorf("schema lacks %s: %s", part, schema)
+		}
+	}
+	if strings.Contains(schema, `"-":`) || strings.Contains(schema, "Hidden") {
+		t.Errorf("a field tagged json:\"-\" is in the schema: %s", schema)
+	}
+}
+
+// Source: design of the operation definition (piece 58): a definition with no web route cannot be called.
+func TestProducedToolWithoutAWebRouteAnswersAnError(t *testing.T) {
+	def := producedPauseSet()
+	def.Names.REST = ops.RESTName{}
+	def.Surfaces.REST = ops.Offer{}
+	s, calls := producedServer(t, def)
+	failed, text := callProduced(t, s, context.Background(), "pause_set", nil)
+	if !failed || !strings.Contains(text, "no web API route") {
+		t.Fatalf("no route: failed=%v text=%q", failed, text)
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("loopback calls = %v, want none", *calls)
 	}
 }

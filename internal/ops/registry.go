@@ -189,7 +189,7 @@ func check(def Definition) error {
 		}
 	}
 	if rest := n.Chat.RestField; rest != "" && !slices.ContainsFunc(reflect.VisibleFields(def.Input),
-		func(f reflect.StructField) bool { return jsonName(f) == rest }) {
+		func(f reflect.StructField) bool { return FieldName(f) == rest }) {
 		return fmt.Errorf("the input has no field %q", rest)
 	}
 	return nil
@@ -225,7 +225,7 @@ func decode(t reflect.Type, body []byte) (any, error) {
 		if f.Tag.Get("required") != "true" {
 			continue
 		}
-		name := jsonName(f)
+		name := FieldName(f)
 		// Presence is read from the body because 0 and false are real values; empty text is not.
 		present := false
 		for key, value := range given {
@@ -238,7 +238,8 @@ func decode(t reflect.Type, body []byte) (any, error) {
 	return in.Elem().Interface(), nil
 }
 
-func jsonName(f reflect.StructField) string {
+// FieldName is the name a field has in the input's JSON, which the required check and the produced tools both use.
+func FieldName(f reflect.StructField) string {
 	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 	if name == "" {
 		return f.Name
