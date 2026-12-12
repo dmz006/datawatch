@@ -74,7 +74,6 @@ func (d *DoerRequestStore) Create(ctx context.Context, role string, f supervisor
 	return v.ID, nil
 }
 
-// Release clears the condition when the finding resolves.
 func (d *DoerRequestStore) Release(ctx context.Context, key string) error {
 	_, _, err := d.reqs.Observe(ctx, Condition{ID: d.condition(key), Holds: false})
 	return err

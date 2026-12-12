@@ -18,7 +18,6 @@ type DoerRequests interface {
 	OpenFor(ctx context.Context, key string) (bool, error)
 	// Create returns "" when an earlier request still holds the condition.
 	Create(ctx context.Context, role string, f DoerFinding) (string, error)
-	// Release clears the condition once the finding no longer reports.
 	Release(ctx context.Context, key string) error
 }
 
@@ -50,7 +49,6 @@ func RequestDoer(ctx context.Context, reqs DoerRequests, record func(DoerDecisio
 	return d, nil
 }
 
-// ReleaseDoer clears the finding's condition when the finding resolves.
 func ReleaseDoer(ctx context.Context, reqs DoerRequests, key string) error {
 	if reqs == nil || key == "" {
 		return nil
