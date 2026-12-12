@@ -16,14 +16,9 @@ import (
 func prGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	args = append([]string{"-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)
-	out, err := git.Run(context.Background(), dir, args...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return strings.TrimSpace(out)
+	return strings.TrimSpace(gitT(t, dir, args...))
 }
 
-// prProject is a remote with main, datawatch's own copy of it, and a stand-in host over the remote.
 func prProject(t *testing.T) (*hosttest.Host, git.Target) {
 	t.Helper()
 	root := t.TempDir()
@@ -31,9 +26,7 @@ func prProject(t *testing.T) (*hosttest.Host, git.Target) {
 	prGit(t, root, "init", "-q", "--bare", "-b", "main", bare)
 	prGit(t, root, "clone", "-q", bare, copyDir)
 	prGit(t, copyDir, "checkout", "-q", "-b", "main")
-	if err := os.WriteFile(filepath.Join(copyDir, "README"), []byte("start\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeFileT(t, copyDir, "README", "start\n")
 	prGit(t, copyDir, "add", "README")
 	prGit(t, copyDir, "commit", "-q", "-m", "start")
 	prGit(t, copyDir, "push", "-q", "origin", "main")
@@ -46,9 +39,7 @@ func prBranch(t *testing.T, dir, branch string) string {
 	t.Helper()
 	prGit(t, dir, "checkout", "-q", "-b", branch, "main")
 	file := strings.ReplaceAll(branch, "/", "-")
-	if err := os.WriteFile(filepath.Join(dir, file), []byte("work\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeFileT(t, dir, file, "work\n")
 	prGit(t, dir, "add", file)
 	prGit(t, dir, "commit", "-q", "-m", "work")
 	tip := prGit(t, dir, "rev-parse", "HEAD")
@@ -107,6 +98,9 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{PRID: pr.ID, PushedTip: pushed.RemoteTip}})
+	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{PushedTip: pushed.RemoteTip, ApprovedWords: "go"}})
+	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{PRID: pr.ID, ApprovedWords: "go"}})
 	opened := time.Now().UTC().Truncate(time.Second)
 	e = mustMove(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{
 		PRID: pr.ID, PRURL: pr.URL, PushedTip: pushed.RemoteTip, Checks: string(git.ChecksPending), HostState: string(git.PullRequestOpen),
@@ -201,4 +195,26 @@ func TestQueueFileWrittenBeforeThePullRequestFieldsStillLoads(t *testing.T) {
 	if err != nil || strings.Contains(string(data), "pr_id") || strings.Contains(string(data), "opened_at") {
 		t.Fatalf("empty pull-request fields must not be written: %s", data)
 	}
+}
+
+// Source: pull-request landing design, section 2: a failed check read is sent back; the landing queue pass withdraws a waiting entry.
+func TestPullRequestEntryIsSentBackOnAFailedCheckOrWithdrawnWhileWaiting(t *testing.T) {
+	q := openQueue(t, openQueueManager(t, t.TempDir(), nil), "alpha")
+	failed, _, err := q.Add(prEntry("a1", "tip1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range []MergeQueueState{MergeQueueRefreshing, MergeQueueChecking} {
+		mustMove(t, q, failed.ID, MergeQueueMove{State: st})
+	}
+	mustMove(t, q, failed.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{
+		PRID: "1", PushedTip: "tip1", ApprovedWords: "go"}})
+	mustMove(t, q, failed.ID, MergeQueueMove{State: MergeQueueSentBack, Reason: "a check failed",
+		PullRequest: MergeQueuePullRequest{Checks: string(git.ChecksFailure)}})
+
+	waiting, _, err := q.Add(prEntry("a2", "tip2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustMove(t, q, waiting.ID, MergeQueueMove{State: MergeQueueWithdrawn, Reason: "its branch moved"})
 }
