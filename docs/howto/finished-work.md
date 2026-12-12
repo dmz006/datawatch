@@ -78,6 +78,8 @@ off is the operator's explicit decision to let finished records archive.
 
 ## 2. The sweep: an owner and one question after a day
 
+A pause holds the sweep: under a global pause it does nothing, and under a project pause it asks no question about that project's Automata.
+
 A bounded sweep runs on the idle tick, at most every ten minutes. It looks at
 Automata that finished (or whose code finished) while their branch holds commits
 not on the default branch, and that nobody has decided about. It compares at
@@ -129,6 +131,8 @@ Run one pass on demand with `datawatch autonomous finished-work run sweep`
 
 ## 3. The daily digest
 
+A global pause holds the digest: none is sent until you resume.
+
 Once a day, while anything waits, the daemon sends one alert: every Automaton
 waiting, with its cause, commit count, owner and question. Read the same list at
 any time, from every surface:
@@ -142,6 +146,8 @@ any time, from every surface:
 | PWA | Automata, Housekeeping sub-tab, the Housekeeping repairs card, the **Finished work waiting to land** section |
 
 ## 4. The weekly audit
+
+A project pause stops the audit from recording new findings for that project; findings already stored stay as they are.
 
 The audit reads every Automaton, cancelled, archived and branchless ones
 included, with no per-pass bound. Besides the three causes above it reports a

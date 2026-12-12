@@ -2,6 +2,7 @@ package autonomous
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,5 +60,59 @@ func TestFinishedWorkSweepDoesNothingWhilePaused(t *testing.T) {
 				t.Errorf("after resume: %d finished-work question(s), want 1", n)
 			}
 		})
+	}
+}
+
+// 02-F026: a project pause stops the weekly audit from recording findings for that project.
+func TestFinishedWorkTickRecordsNothingForAPausedProject(t *testing.T) {
+	r, id := probeRig(t)
+	ps := newPauseStore(t)
+	r.h.m.SetPauseGate(ps)
+	if _, err := ps.Pause(pause.ScopeProject, "/proj", "release freeze", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	r.h.m.FinishedWorkTick(context.Background(), r.at)
+	if n := len(r.h.m.FinishedWorkSweep().SweepFindings()); n != 0 {
+		t.Errorf("paused project: %d finding(s) recorded, want 0", n)
+	}
+	if n := len(r.openQuestions(id)); n != 0 {
+		t.Errorf("paused project: %d finished-work question(s) raised, want 0", n)
+	}
+}
+
+func probeRig(t *testing.T) (*fwRig, string) {
+	git := &composeGit{aumGit: &aumGit{ahead: map[string]string{"work/a": "3\n"}}, tips: map[string]string{"work/a": "tip1"}}
+	r := newComposeRig(t, git, 1)
+	r.h.m.now = func() time.Time { return r.at }
+	id := r.finish(t, 0, PRDCompleted, "work/a", r.at.Add(-48*time.Hour))
+	p := r.get(t, id)
+	p.ProjectDir = "/proj"
+	if err := r.h.m.Store().SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	r.touch(t, id, r.at.Add(-48*time.Hour))
+	return r, id
+}
+
+// 02-F026 digest: a global pause holds the daily digest (docs/howto/pause-new-work.md).
+// Stand-in: composeGit fakes the git repository; a run against a real repository stays unverified.
+func TestProbeDigestHeldWhilePaused(t *testing.T) {
+	r, _ := probeRig(t)
+	sent := 0
+	r.h.m.SetAlertSink(func(_, title, _ string) string {
+		if strings.HasPrefix(title, "Finished work waiting") {
+			sent++
+		}
+		return "a1"
+	})
+	r.h.m.FinishedWorkSweep().Replace([]FinishedWorkFinding{{Automaton: "x", Title: "x", Branch: "work/x"}})
+	ps := newPauseStore(t)
+	r.h.m.SetPauseGate(ps)
+	if _, err := ps.Pause(pause.ScopeGlobal, "", "release freeze", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	r.h.m.RunFinishedWorkSweep(context.Background(), r.at)
+	if sent != 0 {
+		t.Errorf("paused: %d digest(s) sent, want 0", sent)
 	}
 }

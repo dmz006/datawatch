@@ -3415,3 +3415,15 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | All pass: `lib.sh` is in the task worktree and each named script is reported missing. Each undone guard makes `TakesNothingFromAMainCheckout` fail. |
 | **Actual** | Fixed: the named and neighbouring worktree tests pass (57 PASS lines, `ok` in 1.2s). Undoing line 152 or removing line 141 each fails `TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript`. |
 | **Result** | PASS |
+
+## Finished-work sweep under the pause (batch 774a0001, 2026-12-11)
+
+### BUG: the weekly audit recorded findings for a paused project, and the digest hold had no test
+
+| Field | Details |
+|-------|---------|
+| **Description** | A project pause did not stop the weekly audit (`RunFinishedWorkAudit`) from recording a new finding for the paused project's Automaton. The global pause's digest hold (`finished_work.go`, digest) had no test, so removing it stayed green. |
+| **Steps** | Offline sandbox: `go test ./internal/autonomous -run '^(TestFinishedWorkSweepDoesNothingWhilePaused\|TestFinishedWorkTickRecordsNothingForAPausedProject\|TestProbeDigestHeldWhilePaused)$' -count=1`. Mutant 1: remove the digest hold `&& !paused`; `TestProbeDigestHeldWhilePaused` fails with `paused: 1 digest(s) sent, want 0`. Mutant 2: make the audit's project-pause check `blocked && false`; `TestFinishedWorkTickRecordsNothingForAPausedProject` fails with `paused project: 1 finding(s) recorded, want 0`. The rig uses a fake git (`composeGit`); a run on a real repository is not done. |
+| **Expected** | Under a project pause the audit records no new finding for that project and keeps the stored ones; under a global pause no digest is sent. |
+| **Actual** | Fixed: the three tests pass; both mutants fail as described. |
+| **Result** | PASS |

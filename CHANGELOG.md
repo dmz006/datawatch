@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A project's automation policy is found through the Automaton's project link first, and a directory written with a trailing slash still matches.
 - A session summary saved to memory no longer holds the whole task text, and the pre-compact hook no longer saves a line with no topics.
 - The project's checkout never supplies a file that a task or story of the Automaton names as its verification script.
+- **The finished-work sweep and weekly audit obey the operator pause.** A paused project's Automata could still get new findings from the weekly audit, and a global pause did not hold the daily digest under test. A pause now stops new findings for the paused scope, and stored findings are kept.
 
 ## v9.188.18 — proxy settings table, landing settings, rules-file writing removed
 

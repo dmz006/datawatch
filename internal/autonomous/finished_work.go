@@ -1113,6 +1113,16 @@ func (m *Manager) RunFinishedWorkAudit(ctx context.Context, now time.Time) (Fini
 			continue
 		}
 		res.Scanned++
+		// A pause stops new findings, not the ones already stored.
+		if _, blocked := m.pauseBlock(p.ProjectDir); blocked {
+			for _, kept := range sw.SweepFindings() {
+				if kept.Automaton == p.ID {
+					res.ByCause[kept.Cause]++
+					res.Findings = append(res.Findings, kept)
+				}
+			}
+			continue
+		}
 		f, found := m.auditRecord(ctx, git, repo, p, now)
 		if !found {
 			continue
