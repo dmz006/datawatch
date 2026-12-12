@@ -8265,6 +8265,28 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+H "Automata list — status=held"
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  HL=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d '{"spec":"smoke probe — held list filter","project_dir":"/tmp","effort":"low"}' \
+    "$BASE/api/autonomous/prds" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null)
+  if [[ -z "$HL" ]]; then
+    skip "held filter: could not create an Automaton (autonomous off?)"
+  else
+    add_cleanup prd "$HL"
+    curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+      -d '{"reason":"smoke probe","actor":"smoke"}' "$BASE/api/autonomous/prds/$HL/hold" >/dev/null
+    HLR=$(curl "${curl_args[@]}" -w "\n%{http_code}" "$BASE/api/autonomous/prds?status=held")
+    if [[ "${HLR##*$'\n'}" == "200" ]] && echo "${HLR%$'\n'*}" | HL="$HL" python3 -c \
+      'import json,os,sys;assert os.environ["HL"] in [p["id"] for p in json.load(sys.stdin)["prds"]]' 2>/dev/null; then
+      ok "GET /api/autonomous/prds?status=held answers 200 with the held Automaton"
+    else
+      ko "status=held list: HTTP ${HLR##*$'\n'}: $(echo "${HLR%$'\n'*}" | head -c 200)"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"
