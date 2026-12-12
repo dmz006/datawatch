@@ -195,7 +195,7 @@ New work must carry its unit and functional tests and the relevant smoke script 
 
 The `docker-agent-base` step builds the agent-base image and, when Trivy is installed, scans it; Trivy findings fail the step. That scan runs on a throwaway scan cache under your temp space that the script removes on every exit path — a passing scan, a failing scan, or an interrupt — so repeated pre-tag runs do not accumulate scan-cache folders in the temp directory. The step skips itself when nothing container-related changed since the last tag, and the scan skips (the step still passes) when Trivy is not installed.
 
-Operator review: the CI and release workflows no longer run `go test`, so confirm the build host runs `make pre-tag` (script: `scripts/pre-tag.sh`, self-test: `tests/test-pre-tag.sh`) before every tag. If a tag is pushed from a commit with no `result=pass` line in `.datawatch/pre-tag-record`, nothing in CI will catch a failing test.
+Operator review: CI on pushes does not run `go test`; the tag release workflow does (job `go test`, and goreleaser waits for it), but that runs after the tag is pushed. So confirm the build host runs `make pre-tag` (script: `scripts/pre-tag.sh`, self-test: `tests/test-pre-tag.sh`) before every tag. If a tag is pushed from a commit with no `result=pass` line in `.datawatch/pre-tag-record`, a failing test is first found by the release workflow, not before the tag.
 
 ## When the code scanning upload fails
 

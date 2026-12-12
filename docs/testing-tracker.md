@@ -1997,3 +1997,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 |---|---|---|---|
 | `POST /api/sessions/start` `launch_role` (role list, `doer` and `watcher` accepted, unknown role refused naming the list) | **Yes** (`internal/server/session_launch_role_list_test.go`) | **No** | Smoke section 99 starts a `doer` session and refuses `root`; not run on a live daemon in this card. The daemon wiring (`cmd/datawatch/main.go` `SetRoleList`) is confirmed by reading only. |
 | MCP `session_start` and CLI `launch_role` help | **No** | **No** | Forward the same field; the help text was not driven by a test. |
+
+## Release workflow runs go test on a tag
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Release workflow: a tag runs go test and goreleaser waits for it | `scripts/release-workflow-go-test_test.sh` | `bash scripts/release-workflow-go-test_test.sh` | The release workflow has a job `go test` that needs `test`, has a timeout of at least 45 minutes, runs the `s_go_test` command and gates goreleaser; the script fails for each of these missing and for a job or step with `if` or `continue-on-error`. | Shell (reads the workflow YAML) | **Yes** (`scripts/release-workflow-go-test_test.sh`) | Pass | **No** — live check pending (the first tag run) | Not yet run by `make lint` or CI (where it runs is an operator decision). Reads the YAML only; no run on a runner. |

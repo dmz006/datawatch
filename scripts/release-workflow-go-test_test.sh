@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Operator decision of 2026-11-14 (design piece 34): the release workflow runs go test on a tag.
-# Fails unless go-test needs test, has timeout >= 45, runs the s_go_test command and gates goreleaser.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WF="${1:-$ROOT/.github/workflows/release.yaml}"
@@ -24,8 +23,13 @@ else:
     t = job.get("timeout-minutes")
     if not isinstance(t, int) or t < min_t:
         errs.append("go-test timeout-minutes %r is below %d" % (t, min_t))
-    if not any(str(s.get("run", "")).strip() == want for s in job.get("steps", [])):
+    if "if" in job or "continue-on-error" in job:
+        errs.append("go-test job has an if or continue-on-error key")
+    runs = [s for s in job.get("steps", []) if str(s.get("run", "")).strip() == want]
+    if not runs:
         errs.append("go-test has no step running exactly: " + want)
+    elif any("if" in s or "continue-on-error" in s for s in runs):
+        errs.append("go-test run step has an if or continue-on-error key")
     if "go-test" not in needs("goreleaser"):
         errs.append("goreleaser does not need go-test")
 for e in errs:
