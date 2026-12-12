@@ -55,7 +55,7 @@ func TestRequeuedMergedTaskWorkReachesAutomatonBranch(t *testing.T) {
 	}
 }
 
-// A retry of a failed task is not a requeue: it keeps its merge state (review of B6-08).
+// docs/howto/automation-tab.md, task Retry: "runs it again from where it failed"; its earlier merge stands, only a forced requeue clears it.
 func TestRetriedFailedTaskKeepsMergeState(t *testing.T) {
 	ctx := context.Background()
 	f := newMergeFixture(t, "", nil)
