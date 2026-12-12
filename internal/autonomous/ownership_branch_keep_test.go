@@ -31,4 +31,7 @@ func TestUnlandedTaskBranchStaysKept(t *testing.T) {
 	if r := row("after committing them"); r.State != ownership.StateKeep {
 		t.Errorf("task branch holds a commit that is not on the default branch, but its row is %s", r.State)
 	}
+	if w := ownedRow(t, l, ownership.LevelTask, task.ID, ownership.KindWorktree); w.State != ownership.StateEnded {
+		t.Errorf("the worktree holds no unsaved file any more, but its row is %s", w.State)
+	}
 }
