@@ -33,7 +33,6 @@ type pullRequest struct {
 	merge      git.MergeAnswer
 }
 
-// New returns a host for the bare repository, which is the remote of the project under test.
 func New(tb testing.TB, bare string) *Host {
 	tb.Helper()
 	h := &Host{tb: tb, work: tb.TempDir(), prs: map[string]*pullRequest{}}
@@ -41,7 +40,6 @@ func New(tb testing.TB, bare string) *Host {
 	return h
 }
 
-// SetUnreachable makes every host call fail with git.ErrHostUnreachable until set back.
 func (h *Host) SetUnreachable(down bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -60,7 +58,6 @@ func (h *Host) SetReview(id string, a git.ReviewAnswer) {
 	h.scripted(id).review = a
 }
 
-// CommitOnBranch adds a commit to a branch of the remote, as someone else would, and returns its id.
 func (h *Host) CommitOnBranch(branch string) string {
 	h.tb.Helper()
 	h.mu.Lock()
@@ -72,7 +69,6 @@ func (h *Host) CommitOnBranch(branch string) string {
 	return h.must("rev-parse", "HEAD")
 }
 
-// Merge merges pull request id the way a person on the host would, onto the base branch of the remote.
 func (h *Host) Merge(id string, method git.MergeMethod) {
 	h.tb.Helper()
 	h.mu.Lock()
