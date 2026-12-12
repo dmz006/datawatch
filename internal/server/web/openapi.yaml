@@ -16374,7 +16374,7 @@ components:
       properties:
         automaton_id: {type: string}
         name: {type: string, description: The Automaton's title, or its id when it has none}
-        automaton_state: {type: string, enum: [completed, archived, needs_review, blocked, failed], description: "The Automaton's own state; the non-completed states are listed while merge_pending_include_terminal is on"}
+        automaton_state: {type: string, enum: [completed, built_awaiting_proof, archived, needs_review, blocked, failed], description: "The Automaton's own state; the states other than completed and built_awaiting_proof are listed while merge_pending_include_terminal is on"}
         branch: {type: string, description: The Automaton's work branch}
         state:
           type: string
@@ -16403,7 +16403,7 @@ components:
         state: {type: string, enum: [merged, pending, needs_look, empty, unknown]}
         commits_ahead: {type: integer}
         would_alert: {type: boolean}
-        automaton_state: {type: string, enum: [completed, archived, needs_review, blocked, failed], description: "The Automaton's own state when the decision was made"}
+        automaton_state: {type: string, enum: [completed, built_awaiting_proof, archived, needs_review, blocked, failed], description: "The Automaton's own state when the decision was made"}
         found_false: {type: boolean, description: "True when this would_alert decision's episode later ended with the branch empty or needs_look rather than merged"}
         repeat_count: {type: integer, description: How many polls chose the same decision again}
         last_seen_at: {type: string, format: date-time}
