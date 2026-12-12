@@ -22,7 +22,7 @@ type Output struct {
 	Tags []string `json:"tags,omitempty"`
 }
 
-// Definition is written out in full, as a real operation would be; it is offered on all four surfaces.
+// Definition is written out in full, as a real operation would be.
 func Definition() ops.Definition {
 	offered := ops.Offer{Offered: true}
 	return ops.Definition{
@@ -58,7 +58,6 @@ func Handle(_ context.Context, _ ops.Call, in any) (any, error) {
 	return Output{Echo: echo, Tags: given.Tags}, nil
 }
 
-// Registry holds the sample with its handler and a gate that lets every caller through.
 func Registry() (*ops.Registry, error) {
 	reg := &ops.Registry{Gate: func(context.Context, ops.Call, ops.Definition) error { return nil }}
 	if err := reg.Register(Definition()); err != nil {
