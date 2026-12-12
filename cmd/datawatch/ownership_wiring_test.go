@@ -26,7 +26,7 @@ func TestOwnershipWiringAuditsWritesInBothFormats(t *testing.T) {
 	ownership.SetDefault(nil)
 	defer ownership.SetDefault(prev)
 
-	wireOwnershipLedger(&config.Config{DataDir: dir, Hostname: "host-a"}, nil, auditLog)
+	wireOwnershipLedger(&config.Config{DataDir: dir, Hostname: "host-a"}, make([]byte, 32), auditLog)
 
 	name := "/work/a=1\nb\rc"
 	row, err := ownership.Default().Register(ownership.Row{
@@ -38,6 +38,9 @@ func TestOwnershipWiringAuditsWritesInBothFormats(t *testing.T) {
 	if err != nil || row.ID == "" {
 		t.Fatalf("register: id %q, err %v", row.ID, err)
 	}
+	if raw, err := os.ReadFile(filepath.Join(dir, "ownership", row.UID+".json")); err != nil || strings.Contains(string(raw), "/work/a") {
+		t.Fatalf("row file not sealed with the key: %v", err)
+	}
 	if _, err := ownership.Default().End(row.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -47,8 +50,12 @@ func TestOwnershipWiringAuditsWritesInBothFormats(t *testing.T) {
 		t.Fatalf("entries = %d, err %v", len(entries), err)
 	}
 	seen := map[string]bool{}
+	actors := map[string]string{auditpkg.ActionOwnershipRowCreated: "operator", auditpkg.ActionOwnershipRowUpdated: "system"}
 	for _, e := range entries {
 		seen[e.Action] = true
+		if e.Actor != actors[e.Action] {
+			t.Errorf("%s actor = %q", e.Action, e.Actor)
+		}
 		if e.Subject != name || e.Details["machine"] != "host-a" || e.Details["owner_id"] != "t1" {
 			t.Errorf("JSON-lines entry lost fields: %+v", e)
 		}
@@ -73,4 +80,14 @@ func TestOwnershipWiringAuditsWritesInBothFormats(t *testing.T) {
 			t.Errorf("line %d subject not escaped: %q", i, lines[i])
 		}
 	}
+}
+
+// Source: card B5-22, the daemon opens the ownership ledger at start.
+func TestDaemonStart_OpensTheOwnershipLedger(t *testing.T) {
+	d := startStartupDaemon(t, "")
+	d.release()
+	d.waitFor("the ownership ledger folder", func() bool {
+		_, err := os.Stat(filepath.Join(d.data, "ownership"))
+		return err == nil
+	})
 }
