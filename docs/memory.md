@@ -95,7 +95,7 @@ extracted learning becomes searchable context for future work.
 
 | Role | Source | Description |
 |------|--------|-------------|
-| `session` | Auto-save on completion and on captured responses | Start of the task, the session id, and a completion line or the prompt and response |
+| `session` | Auto-save on completion and on captured responses | The session id (a pointer to the session record), and a completion line or the prompt and response |
 | `manual` | `remember:` command | User-created notes and context |
 | `learning` | Auto-extracted on completion | Key decisions, patterns, and gotchas |
 | `output_chunk` | Auto-indexed on completion | Searchable segments of session output |
@@ -103,7 +103,7 @@ extracted learning becomes searchable context for future work.
 ### How It Works
 
 1. **On session completion** (when `auto_save` is enabled):
-   - The first 200 characters of the task (ending in `…` when cut), the session id and a summary are embedded and stored. The whole task is not copied into memory; it stays in the session's own record
+   - The session id and a summary are embedded and stored. The task is not copied into memory; it stays in the session's own record
    - Session output is chunked and each chunk is embedded for granular search
    - If `learnings_enabled`, key decisions are extracted and stored separately
 

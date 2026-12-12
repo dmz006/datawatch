@@ -3028,7 +3028,7 @@ List all active discussion subscriptions.
 
 A structured named-result store for agents to exchange data without out-of-band coordination. Results are keyed by name and support optional TTL-based expiry.
 
-`result_put` and `result_delete` calls served by the daemon are written to the audit log with the actor `unspecified`, without the payload. A standalone `datawatch mcp` server does not write audit entries. Every save keeps a copy of the previous store (the last five), which `datawatch result restore` can bring back. No MCP tool restores a version or deletes by prefix.
+`result_put` and `result_delete` calls are written to the audit log with the actor `unspecified`, without the payload, by the daemon and by a standalone `datawatch mcp` server. Every save keeps a copy of the previous store (the last five), which `datawatch result restore` can bring back. No MCP tool restores a version.
 
 ### `result_put`
 
