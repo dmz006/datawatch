@@ -8,12 +8,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/ops"
 )
@@ -134,20 +133,40 @@ func TestOperationRouteKeepsTheStatusOfAFailure(t *testing.T) {
 	}
 }
 
-// route_caps_a2_test.go reads only the first handler of a mount, so the old handler behind it is checked here.
-func TestOperationRouteFallbacksStayCapabilityGated(t *testing.T) {
-	src, err := os.ReadFile("server.go")
-	if err != nil {
-		t.Fatal(err)
+// docs/howto/pause-new-work.md: the pause state is read at GET /api/pause; the mounted route keeps that.
+func TestMountedPauseRouteStillServesTheReadHandler(t *testing.T) {
+	cfg := &config.Config{}
+	h := New(&cfg.Server, cfg, "", t.TempDir(), nil, "test", nil)
+	rr := deliveryCall(h.Handler(), http.MethodGet, "/api/pause", "", "", nil)
+	if rr.Code == http.StatusMethodNotAllowed || rr.Code == http.StatusNotFound {
+		t.Fatalf("GET /api/pause: %d %q", rr.Code, rr.Body)
 	}
-	mounts := regexp.MustCompile(`api\.opsRoute\([^,]+,\s*"[^"]+",\s*api\.([a-zA-Z0-9_]+)\)`).FindAllStringSubmatch(string(src), -1)
-	if len(mounts) == 0 {
-		t.Fatal("no route is mounted through the operation definitions")
+}
+
+// AGENT.md Federation-Parity Rule: "Read-only GET cases still need" a capability.
+func TestOperationRouteFallbackRefusesAReadWithoutTheCapability(t *testing.T) {
+	s, _, _ := pauseServer(t)
+	route := s.opsRoute(&ops.Registry{}, "/api/pause", s.handlePause)
+	if rr := opsDo(route, http.MethodGet, "", []string{}); rr.Code != http.StatusForbidden {
+		t.Fatalf("GET without pause:read: %d %q", rr.Code, rr.Body)
 	}
-	funcs := parseServerFuncs(t, ".")
-	for _, m := range mounts {
-		if !reachesFedCap(m[1], funcs, map[string]bool{}) {
-			t.Errorf("%s has no capability check", m[1])
-		}
+}
+
+// Design part A: the web adapter passes who called and bounds the body it reads before the gate.
+func TestOperationRoutePassesTheCallerAndBoundsTheBody(t *testing.T) {
+	s, _, _ := pauseServer(t)
+	var got ops.Call
+	ran := 0
+	route := s.opsRoute(opsStandIn(t, func(_ context.Context, c ops.Call, _ any) (any, error) {
+		got, ran = c, ran+1
+		return map[string]string{}, nil
+	}), "/api/pause", s.handlePause)
+	opsDo(route, http.MethodPost, `{}`, []string{federation.CapPauseWrite})
+	if got.Caller.Kind == "" || ran != 1 {
+		t.Fatalf("caller %+v, ran %d", got.Caller, ran)
+	}
+	big := `{"reason":"` + strings.Repeat("x", requestMaxBody) + `"}`
+	if rr := opsDo(route, http.MethodPost, big, nil); rr.Code != http.StatusBadRequest || ran != 1 {
+		t.Fatalf("oversized body: %d, ran %d", rr.Code, ran)
 	}
 }

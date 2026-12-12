@@ -10,7 +10,7 @@ import (
 	"github.com/dmz006/datawatch/internal/ops"
 )
 
-// opsRoute serves one path: a method with a definition runs through the registry, any other goes to old.
+// Chosen by method, not by path: /api/pause serves GET and POST and they move one at a time.
 func (s *Server) opsRoute(reg *ops.Registry, path string, old http.HandlerFunc) http.HandlerFunc {
 	// Installed here so that no registry can be mounted without the capability check.
 	reg.Gate = s.opsGate()
@@ -46,23 +46,13 @@ func opsRouteID(reg *ops.Registry, name ops.RESTName) string {
 
 func (s *Server) opsGate() ops.Gate {
 	return func(ctx context.Context, _ ops.Call, def ops.Definition) error {
-		refusal := &capRefusal{header: http.Header{}}
+		refusal := &bufferedReply{header: http.Header{}}
 		if s.fedCap(refusal, (&http.Request{}).WithContext(ctx), def.Permission) {
 			return nil
 		}
-		return errors.New(strings.TrimSpace(refusal.String()))
+		return errors.New(strings.TrimSpace(refusal.body.String()))
 	}
 }
-
-// capRefusal keeps the text fedCap would send, so that a moved route refuses in the same words.
-type capRefusal struct {
-	strings.Builder
-	header http.Header
-}
-
-func (c *capRefusal) Header() http.Header { return c.header }
-
-func (c *capRefusal) WriteHeader(int) {}
 
 func opsWriteErr(w http.ResponseWriter, err error) {
 	status, text := http.StatusInternalServerError, err.Error()
