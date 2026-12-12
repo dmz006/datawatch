@@ -8,7 +8,6 @@ import (
 // operator 2026-12-06, Q-A2 in the deep-review answers: follow any member that is run again,
 // whatever blocked the Automation.
 
-// blockOn ends member 0 of a two-member chain as ended, so the Automation goes blocked on it.
 func blockOn(t *testing.T, ended PRDStatus) (*coordHarness, *Automation) {
 	t.Helper()
 	h := newCoordHarness(t, 2)
@@ -100,7 +99,7 @@ func TestAutomationThatIsNotBlockedIsNotRestartedByAMemberRunAgain(t *testing.T)
 	}
 }
 
-// An Automation blocked for another reason is not unblocked by a member that completes.
+// docs/howto/automation-merged-member.md section 6: a block for another reason stays.
 func TestBlockedAutomationKeepsItsOtherBlockWhenAMemberCompletes(t *testing.T) {
 	h := newCoordHarness(t, 2)
 	a := h.force(h.makeAuto([][3]string{{"m1", "", ""}}, 2))
@@ -171,5 +170,63 @@ func TestBlockedAutomationKeepsItsBlockWhenAnOldBranchIsRunAgain(t *testing.T) {
 		if got.Status != AutomationBlocked || got.Version != before.Version {
 			t.Fatalf("after b1 %s: status=%s version %d -> %d, want p1's block untouched", now, got.Status, before.Version, got.Version)
 		}
+	}
+}
+
+// Q-A2 above: this member's failed edge was already followed, so it is not what blocks the Automation.
+func TestBlockedAutomationKeepsItsBlockWhenAPassedMemberIsRunAgain(t *testing.T) {
+	h := newCoordHarness(t, 4)
+	h.c.SetReady()
+	members := h.forkMembers(BranchAllMustSucceed, "p1")
+	members[0].OnComplete, members[0].OnFailed = "", "f1"
+	a := h.activateEntry(h.build(members, newBranchStarter()))
+	for i, ended := range []PRDStatus{PRDFailed, PRDFailed, PRDCompleted} {
+		h.setStatus(i, ended)
+		h.event(i, ended)
+	}
+	before := h.get(a)
+	if before.Status != AutomationBlocked {
+		t.Fatalf("setup: status=%s, want blocked on the join", before.Status)
+	}
+
+	h.setStatus(0, PRDRunning)
+	h.event(0, PRDRunning)
+	if got := h.get(a); got.Status != AutomationBlocked || got.Version != before.Version {
+		t.Fatalf("status=%s version %d -> %d, want the join's block untouched", got.Status, before.Version, got.Version)
+	}
+}
+
+// docs/howto/automation-merged-member.md section 6: the members skipped behind the branch member run in turn.
+func TestBlockedJoinRunsTheSkippedChainAfterItsHeadIsRunAgain(t *testing.T) {
+	h := newBranchChainHarness(t)
+	a := h.activateEntry(h.build(h.chainGraph(BranchAllMustSucceed), newBranchStarter()))
+	h.startFork(a)
+	h.endMember("b1", PRDFailed)
+	for _, id := range []string{"a1", "a2", "c1", "c2"} {
+		h.endMember(id, PRDCompleted)
+	}
+
+	h.endMember("b1", PRDRunning)
+	got := h.get(a)
+	if got.Status != AutomationActive {
+		t.Fatalf("status=%s, want active after b1 is run again", got.Status)
+	}
+	if b2, b3 := h.member(a, "b2"), h.member(a, "b3"); b2.Status != MemberPending || b3.Status != MemberPending {
+		t.Fatalf("b2=%s b3=%s, want both waiting for their turn again", b2.Status, b3.Status)
+	}
+	for _, m := range got.Members {
+		if m.kind() == MemberKindJoin && (m.Outcome != "" || m.FinishedAt != nil) {
+			t.Fatalf("waiting join keeps outcome %q and finish time %v", m.Outcome, m.FinishedAt)
+		}
+	}
+
+	for _, id := range []string{"b1", "b2", "b3"} {
+		h.endMember(id, PRDCompleted)
+	}
+	if b3 := h.member(a, "b3"); b3.Status != MemberCompleted {
+		t.Fatalf("b3=%s, want completed", b3.Status)
+	}
+	if got := h.get(a); !containsID(got.ActiveCursors, "p1") {
+		t.Fatalf("status=%s cursors=%v, want the join fired and p1 live", got.Status, got.ActiveCursors)
 	}
 }
