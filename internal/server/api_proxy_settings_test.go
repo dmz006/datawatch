@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/proxy"
 	"github.com/dmz006/datawatch/internal/settings"
 )
 
@@ -141,5 +143,21 @@ func TestRestartFieldAgreesWithReload(t *testing.T) {
 	}
 	if checked < 6 {
 		t.Errorf("checked %d table keys, want at least the six proxy keys", checked)
+	}
+}
+
+// Source: docs/config-reference.yaml, Proxy Resilience: the file's values are read at start; 0 or below means the default.
+func TestDaemonStartReadsTheProxyNumbers(t *testing.T) {
+	pool, queue := proxy.PoolConfigFrom(&config.Config{Proxy: config.ProxyConfig{HealthInterval: 61,
+		RequestTimeout: 11, OfflineQueueSize: 101, CircuitBreakerThreshold: 4, CircuitBreakerReset: 31}})
+	want := proxy.PoolConfig{HealthInterval: 61 * time.Second, RequestTimeout: 11 * time.Second,
+		CircuitBreakerThreshold: 4, CircuitBreakerReset: 31 * time.Second}
+	if pool != want || queue != 101 {
+		t.Fatalf("start values = %+v queue %d, want %+v queue 101", pool, queue, want)
+	}
+	pool, queue = proxy.PoolConfigFrom(&config.Config{Proxy: config.ProxyConfig{HealthInterval: -1,
+		RequestTimeout: -1, OfflineQueueSize: -1, CircuitBreakerThreshold: -1, CircuitBreakerReset: -1}})
+	if pool != proxy.DefaultPoolConfig() || queue != 100 {
+		t.Fatalf("negative values = %+v queue %d, want the defaults", pool, queue)
 	}
 }

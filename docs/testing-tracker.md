@@ -1892,3 +1892,11 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | REST `GET /api/autonomous/prds?status=held` (now 200, was 400) | **Yes** (`internal/server/autonomous_list_held_test.go`) | **No** | Unit test with httptest; a held Automaton is returned, a draft one is not. The release-smoke section "Automata list — status=held" holds one Automaton and lists it by the filter; it has not been run in a full release smoke. |
 | Autonomous summary: a held Automaton shows as `held` in the row | **Yes** (`internal/autonomous/automata_list_held_test.go`) | **No** | `BuildSummaryRow` carries the held status; the filter itself is covered by the server test above. |
 
+
+## Proxy settings moved into the settings table
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| REST `PUT /api/config` `proxy.*`: a 0 or negative number is refused with 400 and named | **Yes** (`internal/server/api_proxy_settings_test.go`) | **No** | Real handler, temporary config file; no daemon |
+| REST `GET /api/config` shows the default for an unset proxy number | **No** | **No** | Read from the code |
+| Daemon start reads the proxy numbers through the table | **Yes** (same file) | **No** | Function level; no daemon started |
