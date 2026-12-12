@@ -6,7 +6,7 @@ import (
 	"github.com/dmz006/datawatch/internal/inference"
 )
 
-// Lane counts and occupancy are true (design piece 57): GPU lanes follow the real engines.
+// Source: defect 526f0001 of feature 08-F038 (the ledger): GPU lanes follow the real engines.
 func TestLaneEngineCountSumsTheNodeSlotsOfTheEntry(t *testing.T) {
 	reg, _ := nodeTestRegistries(t,
 		[]*inference.LLM{{Name: "pi-prompt", Kind: "pi-prompt", ComputeNodes: []string{"alpha", "beta"}}},

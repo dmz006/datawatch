@@ -17,8 +17,7 @@ func (m *Manager) SetLaneEngineCount(fn LaneEngineCountFn) {
 	m.laneEngines.Store(&fn)
 }
 
-// laneFillApplyEngineCount lowers the GPU lane count to the real engines when
-// they are fewer than the pool cap allows. It never raises a count.
+// It never raises a count.
 func (c *Coordinator) laneFillApplyEngineCount(cfg LaneFillConfig, counts LaneFillLaneCounts) (LaneFillConfig, LaneFillLaneCounts) {
 	if c == nil || c.m == nil {
 		return cfg, counts

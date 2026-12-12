@@ -8,6 +8,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - The dormant-features read (REST, MCP, command line, chat) now also lists the supervisor loop event wake, the Automata background loop, merge and deploy runs, the housekeeping cleanup mode and the notification webhook.
 
+### Fixed
+- The GPU lane count is lowered to the real engines of the backend's compute nodes when the pool cap is higher, so a pool cap of 3 on two single-engine nodes no longer runs a third lane that reads idle.
+
 ## v9.188.14 — remote reap holds, default backend without restart, requeued work and pause fixes
 
 

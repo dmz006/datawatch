@@ -12,7 +12,7 @@ func gpuLaneCount(cfg LaneFillConfig) int {
 	return n
 }
 
-// Lane counts and occupancy are true (design piece 57): GPU lanes follow the real engines.
+// Source: defect 526f0001 of feature 08-F038 (the ledger): GPU lanes follow the real engines.
 func TestGPULaneCountIsTheSmallerOfPoolCapAndRealEngines(t *testing.T) {
 	src := &laneFillCapsFake{}
 	src.set(LaneCapEntry{Backend: "pi-prompt", Enabled: true, Cap: 3})
@@ -35,7 +35,7 @@ func TestGPULaneCountIsTheSmallerOfPoolCapAndRealEngines(t *testing.T) {
 	}
 }
 
-// Lane counts and occupancy are true (design piece 57): the engine figure only lowers a count.
+// Source: defect 526f0001 of feature 08-F038 (the ledger): the engine figure only lowers a count.
 func TestGPULaneCountEngineFigureNeverRaisesOrGuesses(t *testing.T) {
 	src := &laneFillCapsFake{}
 	src.set(LaneCapEntry{Backend: "pi-prompt", Enabled: true, Cap: 3})
@@ -46,5 +46,24 @@ func TestGPULaneCountEngineFigureNeverRaisesOrGuesses(t *testing.T) {
 		if counts.GPU.Effective != 3 || cfg.EffectiveGPULanes() != 3 {
 			t.Errorf("%s: gpu count = %+v, want 3 from the cap", name, counts.GPU)
 		}
+	}
+}
+
+// Source: defect 526f0001 of feature 08-F038 (the ledger): the daemon's poll lowers the GPU count to the real engines.
+func TestGPULaneCountEngineFigureReachesThePoll(t *testing.T) {
+	h := newLaneFillHarness(t, "shadow")
+	h.c.SetReady()
+	src := &laneFillCapsFake{}
+	src.set(LaneCapEntry{Backend: "pi-prompt", Enabled: true, Cap: 3})
+	h.c.SetLaneCapSource(src)
+	h.m.SetLaneEngineCount(func(backend string) int {
+		if backend == "pi-prompt" {
+			return 2
+		}
+		return 0
+	})
+	h.poll()
+	if got := h.status().LaneCounts.GPU.Effective; got != 2 {
+		t.Fatalf("poll gpu count = %d, want 2 (the real engines under pool cap 3)", got)
 	}
 }

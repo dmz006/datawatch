@@ -3198,3 +3198,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The row summary carries the refusal code and reason. |
 | **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
 | **Result** | PASS |
+
+## GPU lanes follow the real engines of the backend (2026-12-11)
+
+### BUG: with a pool cap above the engine count, the GPU lane count stayed at the cap, so a lane that could not run read idle
+
+| Field | Details |
+|-------|---------|
+| **Description** | Two single-engine compute nodes behind a pool cap of 3 gave three GPU lanes; the third lane never had work and raised a false idle alarm. The poll took the count from the cap alone. |
+| **Steps** | Offline sandbox. `go test ./internal/autonomous -run '^TestGPULaneCount' -count=1 -v`. Remove the call `cfg, counts = c.laneFillApplyEngineCount(cfg, counts)` in `internal/autonomous/lane_fill_coordinator.go` (poll, after `laneFillDeriveCounts`) and run the same tests again. |
+| **Expected** | The GPU lane count is the smaller of the pool cap and the real engines, in the poll and in the status; the engine figure never raises a count. |
+| **Actual** | Fixed: the three `TestGPULaneCount*` tests pass. With the poll call removed, `TestGPULaneCountEngineFigureReachesThePoll` fails with `poll gpu count = 3, want 2 (the real engines under pool cap 3)`. |
+| **Result** | PASS |
