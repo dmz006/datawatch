@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- Internal: who made a call is now answered by one package (internal/whois); nothing a user sees changes.
+
 ## v9.188.9 — one role list for launch roles, rules requests, and an Automation goal
 
 ### Added

@@ -1,4 +1,4 @@
-// Package whois answers who made a call. It imports no datawatch package so that every one can use it.
+// Package whois imports no datawatch package, so that every package can ask who made a call.
 package whois
 
 import (
@@ -79,18 +79,18 @@ func (c Caller) Attribution() Attribution {
 	return Attribution{Caller: c.Observed(), NameGiven: c.ClaimedName, Surface: c.Surface}
 }
 
-// Credential is what a surface extracted from a call; the surface extracts, From decides.
+// The surface extracts and From decides, so that every surface follows one set of rules.
 type Credential struct {
-	Surface          Surface // the surface asking: SurfaceREST or SurfaceMCP
+	Surface          Surface
 	SessionPresented bool
 	SessionID        string
-	SharedID         bool // SessionID belongs to no one session
+	SharedID         bool
 	PeerPresented    bool // set for a peer even when its name is empty
 	Peer             string
 	Principal        string
 	CallerHeader     string
 	SurfaceHeader    string
-	OwnSession       string // the tool server's own session setting
+	OwnSession       string
 }
 
 var callerHeaderRe = regexp.MustCompile(`^(session|peer):[A-Za-z0-9._-]{1,128}$`)
