@@ -8372,7 +8372,6 @@ PX=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X PUT "$BASE/api/
 
 # ---------------------------------------------------------------------------
 H "98. Pull-request landing settings: start values, refusal of 0, round trips"
-# The four daemon keys and a project's policy block must read back what was written, and 0 is refused.
 # The values are put back at the end so a shared daemon keeps its own.
 if [[ "$SECTION_SKIP" != "1" ]]; then
   PR_KEYS='("open_ceiling","max_open","check_poll_seconds","review_poll_seconds")'

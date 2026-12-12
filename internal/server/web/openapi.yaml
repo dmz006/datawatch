@@ -18798,6 +18798,10 @@ components:
         burn_guard_ask_on_change: {type: boolean, description: "True asks one open question per guard-rung change, false alerts only"}
         parallel_read_only_tasks: {type: boolean, description: "Read-only tasks skip the tree lock"}
         parallel_worktree_per_task: {type: boolean, description: "Each parallel task runs in its own worktree"}
+        pull_request_open_ceiling: {type: string, enum: [record_only, ask_first, act_and_tell, act], description: "Highest level at which datawatch may open a pull request; nothing acts on it yet"}
+        pull_request_max_open: {type: integer, minimum: 1, description: "Landing queue entries that may wait for checks or review at once"}
+        pull_request_check_poll_seconds: {type: integer, minimum: 1, description: "Seconds between reads of the repository host while a check runs"}
+        pull_request_review_poll_seconds: {type: integer, minimum: 1, description: "Seconds between reads of the repository host while a review is awaited"}
     ReviewNeededEntry:
       description: "A task held for operator review, as listed in an Automaton summary. Only the identity, the failure count and the last worker are included, never the spec or the attempt report."
       type: object
