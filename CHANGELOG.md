@@ -24,6 +24,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - With held questions on, a blocked Automaton that recorded no reason now gets its question too; the question says no reason was recorded.
 - Approving a draft first member of a blocked Automation no longer records and alerts that the Automation "will not start it"; the Automation does start it.
 - A project's policy now applies to every Automaton that belongs to the project, by the same rule as project membership: its own project link, the link of its Automation or parent, or its folder (a git worktree or a folder inside the project's repository counts). Before, the policy was found only when the Automaton's folder was written exactly as the project's configured folder, so a linked Automaton, a worktree or a folder with a trailing slash ran on the daemon's values. A folder reached through a symbolic link still does not match.
+- **Work of a requeued task now reaches the Automaton branch.** A forced requeue of a completed, already merged task kept the old "merged" mark, so the new commits stayed on the task branch while the Automaton showed the task done.
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 

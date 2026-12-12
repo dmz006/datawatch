@@ -3128,3 +3128,14 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Actual** | Fixed: both packages pass. Before the fix the cmd test read `max_concurrent_tasks = {Value:1 Source:daemon}, want 7`. With the Automation lookup emptied the Automation case fails (`other` from `directory`, want `datawatch` from `automation`); with the project name dropped in the policy lookup all four cmd cases fail. A symbolic link to a project folder is not resolved (planned for 11.0). No daemon was run. |
 | **Result** | PASS |
 
+## Requeued merged task reaches the Automaton branch (2026-12-11)
+
+### BUG: a forced requeue of a merged task kept its "merged" mark, so the re-run's commits never reached the Automaton branch
+
+| Field | Details |
+|-------|---------|
+| **Description** | A forced requeue of a completed task kept `merge_state` `merged` and its `merge_commit`. The next merge then skipped the re-run's commits, which stayed on the task branch while the Automaton showed the task done. |
+| **Steps** | Offline sandbox, `TMUX` and `TMUX_PANE` removed. `go test ./internal/autonomous -run '^(TestRequeuedMergedTaskWorkReachesAutomatonBranch\|TestRetriedFailedTaskKeepsMergeState)$' -count=1 -timeout 30m -v`. Remove `isRequeue &&` at `internal/autonomous/manager.go` (retry keeps no state) and the decision-note condition, one at a time, and run the same tests. |
+| **Expected** | A forced requeue clears `merge_state` and `merge_commit` and records the cleared state in the decision list; the re-run's work reaches the Automaton branch; a retry of a failed task keeps its merge state. |
+| **Actual** | Fixed: all named tests pass. With `isRequeue &&` removed, `TestRetriedFailedTaskKeepsMergeState` fails. With the decision note removed, `TestRequeuedMergedTaskWorkReachesAutomatonBranch` fails. |
+| **Result** | PASS |

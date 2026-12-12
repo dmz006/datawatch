@@ -3,6 +3,7 @@ package autonomous
 import (
 	"context"
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -24,6 +25,9 @@ func TestRequeuedMergedTaskWorkReachesAutomatonBranch(t *testing.T) {
 	prd, err := f.m.ResetTask(f.prd.ID, "t1", "operator", true)
 	if err != nil {
 		t.Fatalf("reset: %v", err)
+	}
+	if n := len(prd.Decisions); n == 0 || !strings.Contains(prd.Decisions[n-1].Note, `"merged"`) {
+		t.Fatalf("the requeue did not record the cleared merge state; last decision %+v", prd.Decisions)
 	}
 	var task *Task
 	f.m.store.WithLock(func() { task, _ = findTaskInPRD(prd, "t1") })
@@ -48,5 +52,27 @@ func TestRequeuedMergedTaskWorkReachesAutomatonBranch(t *testing.T) {
 	b, readErr := exec.Command("git", "-C", prd.ProjectDir, "show", "HEAD:b.txt").Output()
 	if readErr != nil || string(b) != "second\n" || !onBranch || commit != head {
 		t.Fatalf("work of the re-run task never reached the Automaton branch: merge_state %q, merge_commit %q, b.txt missing", state, commit)
+	}
+}
+
+// A retry of a failed task is not a requeue: it keeps its merge state (review of B6-08).
+func TestRetriedFailedTaskKeepsMergeState(t *testing.T) {
+	ctx := context.Background()
+	f := newMergeFixture(t, "", nil)
+	f.addTask("t1", nil, "a.txt", "first\n")
+	f.prd.Status = PRDRunning
+	f.seal()
+	if out, err := f.m.MergeTaskBranch(ctx, f.prd, f.task("t1")); err != nil || out != MergeOutcomeMerged {
+		t.Fatalf("first merge: outcome %s err %v", out, err)
+	}
+	f.m.store.WithLock(func() { f.task("t1").Status = TaskFailed })
+	if err := f.m.store.SaveTask(f.task("t1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.m.ResetTask(f.prd.ID, "t1", "operator", false); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if st := f.task("t1").MergeState; st != MergeStateMerged {
+		t.Fatalf("a retry cleared merge_state to %q; only a requeue may clear it", st)
 	}
 }
