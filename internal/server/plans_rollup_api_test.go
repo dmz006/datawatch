@@ -12,7 +12,7 @@ import (
 
 // rollupRig seeds three plans in the project "datawatch": one whose linked
 // work is all finished (rolls up to done), one with a failed item (blocked)
-// and one whose status was set by hand (kept). It returns their ids.
+// and one whose status was set by hand (replaced by its linked work). It returns their ids.
 func rollupRig(t *testing.T) (*planRecordsRig, *http.ServeMux, map[string]string) {
 	t.Helper()
 	r, mux := writeRig(t)
@@ -29,7 +29,6 @@ func rollupRig(t *testing.T) (*planRecordsRig, *http.ServeMux, map[string]string
 	return r, mux, ids
 }
 
-// holdRolledUpPlan adds a plan on hold whose linked work is finished: the roll-up reports it and writes nothing.
 func holdRolledUpPlan(t *testing.T, r *planRecordsRig, ids map[string]string) {
 	t.Helper()
 	p := mustPlan(t, r.store, "Plan held", 4, "")
@@ -61,6 +60,7 @@ func changeFor(t *testing.T, out map[string]any, plan string) map[string]any {
 	return nil
 }
 
+// Source: docs/howto/plan-records.md, plan status table (linked work decides the status; a hold is kept).
 func TestPlansRollupGetPreviewsAndWritesNothing(t *testing.T) {
 	r, mux, ids := rollupRig(t)
 	holdRolledUpPlan(t, r, ids)
@@ -120,6 +120,7 @@ func TestPlansRollupGetRefusesToApply(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/plan-records.md, plan status table (linked work decides the status; a hold is kept).
 func TestPlansRollupPostAppliesAndKeepsHandSetStatus(t *testing.T) {
 	r, mux, ids := rollupRig(t)
 	holdRolledUpPlan(t, r, ids)

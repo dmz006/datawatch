@@ -45,6 +45,7 @@ func rollupPlan(t *testing.T, s *Store, title string, states ...string) Record {
 	return p
 }
 
+// Source: docs/howto/plan-records.md, plan status table (linked work decides the status; a hold is kept).
 func TestReconcilePlans(t *testing.T) {
 	var audits []map[string]any
 	s, err := Open(t.TempDir(), nil, Options{Audit: func(a, _ string, d map[string]any) {
@@ -166,6 +167,7 @@ func TestReconcilePlans(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/plan-records.md, plan status table (linked work decides the status; a hold is kept).
 func TestSetByHandClearAndNoteLinkState(t *testing.T) {
 	s, err := Open(t.TempDir(), nil)
 	if err != nil {
