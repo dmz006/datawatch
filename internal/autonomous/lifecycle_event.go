@@ -32,8 +32,8 @@ const (
 	// "automation.cancelled"). The coordinator uses it to route a nested
 	// child's outcome back to the parent graph; AutomationID names the child.
 	LevelAutomation LifecycleLevel = "automation"
-	// LevelSession is the level of one session changing state. Only a filter
-	// that names it or one of its kinds receives it (LifecycleFilter.Matches).
+	// Only a filter that names it or one of its kinds receives it
+	// (LifecycleFilter.Matches).
 	LevelSession LifecycleLevel = "session"
 )
 
