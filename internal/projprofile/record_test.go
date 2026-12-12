@@ -128,7 +128,15 @@ func TestProfileValidatesEveryField(t *testing.T) {
 		"evidence naming the parent folder": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "..", FileHash: "h"}}}
 		}},
-		"branch ending in .lock": {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "x.lock" }},
+		"branch ending in .lock":          {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "x.lock" }},
+		"branch that is a lone @":         {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "@" }},
+		"branch with a reflog suffix":     {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "@{1}" }},
+		"branch with a double slash":      {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a//b" }},
+		"branch starting with a slash":    {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "/x" }},
+		"branch ending with a slash":      {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "x/" }},
+		"branch ending with a dot":        {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "x." }},
+		"branch part starting with a dot": {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = ".x" }},
+		"branch with a control character": {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a\x01b" }},
 		"evidence line below zero": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "a", Line: -1, FileHash: "h"}}}
 		}},
