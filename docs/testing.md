@@ -2932,3 +2932,15 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | A report for its own session is accepted with the session's credential (full or short id) and refused with another session's; today's callers — the admin token and a token-off daemon — behave as before; accepted reports stay out of the session trace; the rest of the profile environment is kept and the profile is not edited in place. |
 | **Actual** | All four server tests and the session test pass (`ok github.com/dmz006/datawatch/internal/server`, `ok github.com/dmz006/datawatch/internal/session`). No real Claude Code session was run: the installed script was executed by real `bash` and `curl` against the test server inside one test; that the pane shell exports the credential to a live Claude Code session is still owed. |
 | **Result** | PASS |
+
+## Automata and Automation lists no longer offer group by node (2026-12-11)
+
+### BUG: grouping the Automata or Automation list by node put everything in one empty group
+
+| Field | Details |
+|-------|---------|
+| **Description** | Neither an Automaton nor an Automation record carries a compute node, so grouping those two lists by node gave one empty group. The option is now removed from both lists; a stored `node` choice reads as No grouping. Sessions keep the option. |
+| **Steps** | Browser-side test, no daemon. `node --test internal/server/web/app-list-group-by-node.test.js` (run in `internal/server/web`). Against the unfixed `app.js`, 4 of 5 tests fail; the fifth is the Sessions control. |
+| **Expected** | The Automata and Automation lists offer no node choice; a stored node choice reads as No grouping; the Sessions list still offers node. |
+| **Actual** | Fixed: `node --test app-list-group-by-node.test.js` passes 5 of 5. Before the fix 4 of 5 fail. Not run: a real browser on a running daemon; the test uses a stand-in browser stub. |
+| **Result** | PASS (unit tests) |
