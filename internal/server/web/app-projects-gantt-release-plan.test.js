@@ -126,3 +126,14 @@ test('a plan with no themes shows no unplaced header', async () => {
   assert.ok(html.includes('Item i2'));
   assert.doesNotMatch(html, /Not in a theme/);
 });
+
+test('an Automation item opens by its own id', async () => {
+  const { sb, calls } = load(planHandler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  await sb.projectsGanttToggle('plan:p1');
+  await flushAsync();
+  await sb.projectsGanttToggle('held:h1');
+  await flushAsync();
+  assert.ok(calls.some(u => u.includes('level=automata&parent=h1')), 'opening an Automation item reads its Automata');
+});

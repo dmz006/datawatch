@@ -17,8 +17,6 @@ import (
 
 const largePlanID = "release-ten-large"
 
-// writeLargePlan writes one release plan record holding ids, spread over the
-// given number of themes with the last tenth in no theme, and opens the store.
 func writeLargePlan(t *testing.T, dir string, ids []string, themes int) *planrecords.Store {
 	t.Helper()
 	rec := planrecords.Record{ID: largePlanID, UID: "11111111-2222-3333-4444-555555555555", Kind: planrecords.KindPlan,

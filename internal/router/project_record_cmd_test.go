@@ -406,8 +406,6 @@ func TestProjectSetBodyOwnFieldKeepsRecord(t *testing.T) {
 	}
 }
 
-// releasePlanItemsBody is GET /api/projects/acme/timeline?level=automata&parent=p1
-// for a release plan: its items grouped by theme.
 const releasePlanItemsBody = `{
   "project": "acme", "level": "automata", "parent": "p1", "total": 2,
   "themes": [{"id": "t1", "name": "Core", "items": 2}],
@@ -425,6 +423,9 @@ func TestFormatProjectTimelineReleasePlanThemes(t *testing.T) {
 	beta := strings.Index(out, "automaton Beta: - to - [waiting]")
 	if theme < 0 || alpha < theme || beta < alpha {
 		t.Errorf("want the theme line, then its items in order, got:\n%s", out)
+	}
+	if n := strings.Count(out, "  theme Core"); n != 1 {
+		t.Errorf("want one theme line over its two items, got %d:\n%s", n, out)
 	}
 }
 
