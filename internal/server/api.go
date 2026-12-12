@@ -1072,6 +1072,7 @@ type AutonomousAPI interface {
 	// descendants) and edit-PRD-fields (Title + Spec, non-running only).
 	DeletePRD(id string) error
 	EditPRDFields(id, title, spec, actor string) (any, error)
+	EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (any, error)
 
 	// v5.26.19 — F10 project + cluster profile attachment for autonomous
 	// PRDs. Either or both can be set (empty = unset). Returns an error

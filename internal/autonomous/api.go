@@ -2074,7 +2074,12 @@ func (a *API) DeletePRD(id string) error {
 // running PRD. Records a Decision audit row. Empty title/spec leaves
 // that field unchanged.
 func (a *API) EditPRDFields(id, title, spec, actor string) (any, error) {
-	out, err := a.M.EditPRDFields(id, title, spec, actor)
+	return a.EditPRDFieldsIfRev(id, title, spec, actor, 0)
+}
+
+// expectedRev 0 skips the check, for callers that never read the Automaton.
+func (a *API) EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (any, error) {
+	out, err := a.M.EditPRDFieldsIfRev(id, title, spec, actor, expectedRev)
 	if err == nil {
 		a.M.EmitPRDUpdate(id)
 	}

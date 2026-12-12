@@ -1179,17 +1179,7 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, msg, http.StatusBadRequest)
 				return
 			}
-			var updated any
-			var err error
-			if api, ok := s.autonomousMgr.(*autonomous.API); ok && api.M != nil {
-				// The autonomousMgr interface has no revision-checked edit yet.
-				updated, err = api.M.EditPRDFieldsIfRev(id, req.Title, req.Spec, req.Actor, req.ExpectedRev)
-				if err == nil {
-					api.M.EmitPRDUpdate(id)
-				}
-			} else {
-				updated, err = s.autonomousMgr.EditPRDFields(id, req.Title, req.Spec, req.Actor)
-			}
+			updated, err := s.autonomousMgr.EditPRDFieldsIfRev(id, req.Title, req.Spec, req.Actor, req.ExpectedRev)
 			if err != nil {
 				code := http.StatusBadRequest
 				if errors.Is(err, autonomous.ErrPRDStale) {

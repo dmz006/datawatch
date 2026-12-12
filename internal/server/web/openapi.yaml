@@ -8798,6 +8798,35 @@ paths:
                 $ref: '#/components/schemas/AutonomousPrdListItem'
         "404": {description: Not found}
         "400": {description: "Bad detail value (expected full, tasks or summary)"}
+    patch:
+      summary: Edit a PRD's title and/or spec
+      description: |
+        Edits the PRD-level `title` and/or `spec` on a PRD that is not running;
+        an omitted field is left unchanged. A changed `title` is kept as typed;
+        resending the same title does not pin it. Accepted while the Automaton is
+        needs_review, revisions_asked or cancelled; a running Automaton is
+        rejected. A `spec` that carries the capped-view truncation marker
+        (`…[truncated: kept N of M bytes]`) — a copy pasted from a capped view,
+        even one edited after the cut — is refused with 400. Read the full text
+        (`?full=1` or `GET …/prds/{id}/outputs`) and edit that.
+      operationId: autonomousPRDEdit
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string, description: "New title; omit to keep the current title. A changed title is kept as typed, so planning and re-planning never replace it. Resending the same title (ignoring surrounding space) does not pin it. A blank title clears the typed mark so planning can name the Automaton again."}
+                spec: {type: string, description: "New spec text; omit to keep the current spec"}
+                actor: {type: string, description: "Defaults to operator"}
+                expected_rev: {type: integer, description: "Optional. The Automaton's `rev` as the caller read it; 0 or omitted skips the check"}
+      responses:
+        "200": {description: Updated PRD}
+        "400": {description: "Neither title nor spec given, a spec carrying the truncation marker (a capped copy), or the Automaton is not editable"}
+        "409": {description: "The Automaton changed since it was read (its `rev` is no longer `expected_rev`); nothing was saved"}
+        "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
     delete:
       summary: Cancel + archive a PRD
       description: |

@@ -8287,6 +8287,51 @@ if [[ "$SECTION_SKIP" != "1" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+H "98. Automaton spec save from an out-of-date read is refused"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section: create nothing
+elif [[ "$A_ENABLED" != "yes" ]]; then
+  skip "autonomous disabled; skipping the stale save check"
+else
+  SR_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"spec\":\"smoke probe - stale save $RUN_ID\",\"project_dir\":\"/tmp\",\"effort\":\"low\"}" \
+    "$BASE/api/autonomous/prds" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
+  if [[ -z "$SR_ID" ]]; then
+    ko "stale save: create failed"
+  else
+    add_cleanup prd "$SR_ID"
+    ok "stale save: create PRD: $SR_ID"
+    SR_REV=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$SR_ID" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("rev",0))' 2>/dev/null || echo 0)
+    # expected_rev 0 means no check, so a missing rev would make the refusal below meaningless.
+    if [[ "$SR_REV" -gt 0 ]]; then
+      ok "stale save: GET carries rev=$SR_REV"
+      SR_FIRST=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PATCH -H "Content-Type: application/json" \
+        -d "{\"spec\":\"first save\",\"actor\":\"smoke\",\"expected_rev\":$SR_REV}" "$BASE/api/autonomous/prds/$SR_ID" 2>/dev/null || echo "000")
+      if [[ "$SR_FIRST" == "200" ]]; then
+        ok "stale save: PATCH at the current rev answers HTTP 200"
+      else
+        ko "stale save: PATCH at the current rev answered HTTP $SR_FIRST, expected 200"
+      fi
+      SR_SECOND=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PATCH -H "Content-Type: application/json" \
+        -d "{\"spec\":\"second save from the old read\",\"actor\":\"smoke\",\"expected_rev\":$SR_REV}" "$BASE/api/autonomous/prds/$SR_ID" 2>/dev/null || echo "000")
+      if [[ "$SR_SECOND" == "409" ]]; then
+        ok "stale save: PATCH at the old rev answers HTTP 409"
+      else
+        ko "stale save: PATCH at the old rev answered HTTP $SR_SECOND, expected 409"
+      fi
+    else
+      ko "stale save: GET carries no rev"
+    fi
+    SR_DEL=$(curl "${curl_args[@]}" -X DELETE "$BASE/api/autonomous/prds/$SR_ID?hard=true")
+    if echo "$SR_DEL" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.get("status")=="deleted"' 2>/dev/null; then
+      ok "stale save: hard-delete PRD"
+    else
+      ko "stale save: hard-delete failed: $SR_DEL"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"
