@@ -58,7 +58,7 @@ func newWhoisCreds(t *testing.T) whoisCreds {
 	return c
 }
 
-// Source: who-is-this design (piece 68), "the first move changes no recorded line and no permission".
+// Source: who-is-this design (piece 68), From: "It follows `requestCaller`'s rules".
 func TestRequestCallerIsUnchanged(t *testing.T) {
 	cr := newWhoisCreds(t)
 	noStore := &Server{}

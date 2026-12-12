@@ -10,7 +10,7 @@ import (
 	"github.com/dmz006/datawatch/internal/server/multiserver"
 )
 
-// Source: who-is-this design (piece 68), "the first move changes no recorded line and no permission".
+// Source: who-is-this design (piece 68), From: "It follows `requestCaller`'s rules".
 func TestToolCallerIsUnchanged(t *testing.T) {
 	bg := context.Background()
 	principal := func(ctx context.Context, p string) context.Context { return federation.ContextWithPrincipal(ctx, p) }
