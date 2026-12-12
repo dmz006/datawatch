@@ -124,15 +124,9 @@ func automataDecisionEvents(decisions []autonomous.LaneFillDecision) []AutomataE
 		if d.Title != "" && d.Action != autonomous.LaneFillActionBlocked && d.Action != autonomous.LaneFillActionIdle {
 			summary += fmt.Sprintf(" %q", d.Title)
 		}
-		// A refusal shows its code in brackets in front of the reason text,
-		// the way the lane fill text view does.
-		switch {
-		case d.EligibilityReason != "" && d.Reason != "":
-			summary += ": [" + d.EligibilityReason + "] " + d.Reason
-		case d.EligibilityReason != "":
-			summary += ": [" + d.EligibilityReason + "]"
-		case d.Reason != "" && d.Action == autonomous.LaneFillActionBlocked:
-			summary += ": " + d.Reason
+		// Only a refusal repeats its reason here; the other actions keep it in Reason.
+		if r := d.ReasonWithCode(); r != "" && d.Action == autonomous.LaneFillActionBlocked {
+			summary += ": " + r
 		}
 		ev := AutomataEvent{
 			ID:        fmt.Sprintf("decision:%s:%s:%s:%d", d.LaneID, d.Action, d.PRDID, at.UnixNano()),
