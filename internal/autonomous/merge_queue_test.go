@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
+	"time"
 )
 
 func openQueueManager(t *testing.T, dir string, audits *[]map[string]any) *Manager {
@@ -181,5 +183,80 @@ func TestSameAutomatonAndTipHasOneOpenEntry(t *testing.T) {
 	none.LandingKind = ""
 	if _, added, err := q.Add(none); err != nil || !added {
 		t.Fatalf("a project with no approved profile has an empty kind: added=%v err=%v", added, err)
+	}
+}
+
+// Source: landing queue design section 1: every move writes the entry with its reason, and a queue that cannot be read is never empty.
+func TestQueueRefusesWhatItCannotRecord(t *testing.T) {
+	dir := t.TempDir()
+	m := openQueueManager(t, dir, nil)
+	q := openQueue(t, m, "alpha")
+	for _, bad := range []MergeQueueEntry{queueEntry("", "tip1"), queueEntry("a1", "")} {
+		if _, _, err := q.Add(bad); err == nil {
+			t.Fatalf("an entry without an Automaton or a tip must be refused: %+v", bad)
+		}
+	}
+	e, _, err := q.Add(queueEntry("a1", "tip1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "autonomous", "merge-queue-alpha.json")
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("queue file: %v err=%v, want mode 0600", info, err)
+	}
+	if _, err := q.Move(e.ID, MergeQueueMove{State: "paused"}); err == nil {
+		t.Fatal("a state the queue does not have must be refused")
+	}
+	time.Sleep(time.Millisecond)
+	first, err := q.Move(e.ID, MergeQueueMove{State: MergeQueueLanding, Reason: "pushing", MergeCommit: "c1"})
+	if err != nil || !first.StateAt.After(e.StateAt) {
+		t.Fatalf("a move must carry its own time: %+v err=%v", first, err)
+	}
+	back, err := q.Move(e.ID, MergeQueueMove{State: MergeQueueWaiting})
+	if err != nil || back.Reason != "" || back.MergeCommit != "c1" {
+		t.Fatalf("the reason is replaced and the merge commit kept: %+v err=%v", back, err)
+	}
+
+	own := filepath.Dir(path)
+	if err := os.Chmod(own, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(own, 0o700) })
+	if _, added, err := q.Add(queueEntry("a2", "tip1")); err == nil || added {
+		t.Fatalf("an entry that was not written must be an error: added=%v err=%v", added, err)
+	}
+	if _, err := q.Move(e.ID, MergeQueueMove{State: MergeQueueChecking}); err == nil {
+		t.Fatal("a move that was not written must be an error")
+	}
+	if err := os.Chmod(own, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Mkdir(filepath.Join(own, "merge-queue-beta.json"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.MergeQueue("beta"); err == nil {
+		t.Fatal("a queue that cannot be read must be an error")
+	}
+}
+
+// Source: landing queue design section 1: one queue per project, and no entry is lost between two handles.
+func TestQueueHandlesDoNotLoseEachOthersEntries(t *testing.T) {
+	m := openQueueManager(t, t.TempDir(), nil)
+	var wg sync.WaitGroup
+	for i := 0; i < 40; i++ {
+		q := openQueue(t, m, "alpha")
+		wg.Add(1)
+		go func(tip string) {
+			defer wg.Done()
+			if _, _, err := q.Add(queueEntry("a-"+tip, tip)); err != nil {
+				t.Error(err)
+			}
+		}(time.Duration(i).String())
+	}
+	wg.Wait()
+	got, err := openQueue(t, m, "alpha").List()
+	if err != nil || len(got) != 40 {
+		t.Fatalf("entries = %d err=%v, want 40", len(got), err)
 	}
 }
