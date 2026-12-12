@@ -3245,3 +3245,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The role is on the record from the first save and the role cannot be deleted while the start runs. |
 | **Actual** | Unit tests pass. Without the write, or without the hold, they fail. Not run against a live daemon. |
 | **Result** | PASS (unit) |
+
+## A fault while handling a Discord message ended the daemon
+
+### BUG: a panic in a Discord message handler was not caught
+
+| Field | Details |
+|-------|---------|
+| **Description** | discordgo runs message handlers on its own goroutine, outside the router guard, so a panic while handling one message ended the daemon. |
+| **Steps** | `go test ./internal/messaging/backends/discord`. Stand-in: a local server plays Discord's gateway (hello, ready, two messages) with a made-up token and bot user. Not covered: real Discord, the real login, the running daemon. Later real run: one message through a real Discord bot, still owed. |
+| **Expected** | The panic is logged as `[discord] message handler panic (recovered)` and later messages are still read. |
+| **Actual** | Tests pass. With `Subscribe` calling the handler directly, the test process dies with `panic: boom`. Not run against real Discord. |
+| **Result** | PASS (unit) |

@@ -15,7 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// Source: the chat router guard: a fault while handling one backend's message must not end the daemon.
+// Source: docs/operations.md, "A fault in the Telegram, Discord, Slack or Matrix router": the daemon keeps running.
 func TestPanicInTheMessageHandlerIsContained(t *testing.T) {
 	var seen messaging.Message
 	defer func() {
@@ -32,7 +32,7 @@ func TestPanicInTheMessageHandlerIsContained(t *testing.T) {
 	}, messaging.Message{ID: "1"})
 }
 
-// Source: docs/operations.md, chat router panics. A local stand-in plays Discord's gateway.
+// Source: docs/operations.md, "A fault in the Telegram, Discord, Slack or Matrix router". A local stand-in plays Discord's gateway.
 func TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess(t *testing.T) {
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
