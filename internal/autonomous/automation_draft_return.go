@@ -1,10 +1,5 @@
-// Return a blocked Automation to its draft state, the operator's way of
-// undoing a block that happened before any member started. An Automation
-// whose members have already run has real progress to preserve and cannot be
-// un-run, so only a blocked Automation with no started member, and no cursor
-// unless it waits on a draft member, is returned; everything that would let
-// the operator tell the two apart is left in place. Written through the same
-// compare-and-set the other control verbs use (automation_control.go).
+// A blocked Automation with no started member can go back to draft, and so can
+// one whose cursor sits on a draft member, since that member never started.
 
 package autonomous
 
@@ -42,7 +37,7 @@ func checkReturnable(a *Automation) error {
 	return nil
 }
 
-func neverStarted(a *Automation) bool {
+func automationNeverStarted(a *Automation) bool {
 	for i := range a.Members {
 		if !memberUnstarted(&a.Members[i]) || a.Members[i].StartedAt != nil {
 			return false
@@ -66,15 +61,8 @@ func blockedOnDraftMember(a *Automation) bool {
 	return false
 }
 
-// ReturnAutomationToDraft returns a blocked Automation to the draft state the
-// operator can still edit: the status goes back to draft, the block's runtime
-// state is cleared (IdleSince, the cursors, StartedAt and the budget episode)
-// and every member is back to pending with no timestamps, so the Automation
-// can be re-activated as if it had never run. It is refused with a 409 when
-// the Automation is not blocked (naming its status) or when any member has
-// started or a cursor sits on a member that is not a draft. expectedVersion is
-// the compare-and-set version; zero skips the check, like the other control
-// verbs.
+// ReturnAutomationToDraft: a cursor on a draft member is allowed, since that
+// wait never started; a started member or any other cursor is refused with 409.
 func (m *Manager) ReturnAutomationToDraft(id, actor string, expectedVersion int64) (*Automation, error) {
 	if actor == "" {
 		actor = "operator"

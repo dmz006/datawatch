@@ -521,7 +521,7 @@ is **refused with HTTP 409 and names the reason** when:
 | Situation | Why |
 |---|---|
 | The Automation is not `blocked` (it is `draft`, `active`, `paused` or terminal) | only a blocked Automation can go back; the 409 names its real status |
-| Any member already started, or a cursor sat on a member that was not a draft when it blocked | the Automation ran before it blocked, so its history must be kept — cancel it instead, with the `--cancel-in-flight true\|false` choice (section 6) |
+| Any member already started, or a cursor sat on a member that was not a draft when it blocked | the Automation ran before it blocked, so its history must be kept — cancel it instead, with the `--cancel-in-flight true\|false` choice (section 6). A cursor on a **draft** member is allowed: that member never started, so the return goes through |
 | `expected_version` does not match the stored version | the same optimistic-lock rule as every other control call (section 6); omit an `expected_version` (or pass none) to skip the check |
 
 The call writes an audit entry under `automation_return_to_draft` naming the
