@@ -8365,6 +8365,15 @@ else
   fi
 fi
 
+H "Plan link limit — bulk attach refuses more than 2000 ids"
+PL_IDS=$(python3 -c 'import json;print(json.dumps({"ids":["a%d"%i for i in range(2001)]}))')
+PL_OUT=$(curl "${curl_args[@]}" -w '\n%{http_code}' -X POST -H "Content-Type: application/json" -d "$PL_IDS" "$BASE/api/plans/smoke-no-such-plan/attach")
+case "$PL_OUT" in
+  *"at most 2000 entries"*400) ok "2001 ids refused" ;;
+  *404|*503) skip "plan records off or absent" ;;
+  *) ko "bulk attach bound: ${PL_OUT:0:300}" ;;
+esac
+
 # ---------------------------------------------------------------------------
 H "104. Proxy settings: a number below 1 is refused"
 PX=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X PUT "$BASE/api/config" -H 'Content-Type: application/json' -d '{"proxy.health_interval":0}' || echo "000")

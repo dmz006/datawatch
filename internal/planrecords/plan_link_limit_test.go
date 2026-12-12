@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Design row "plan size limit 2000" (03-plan.md block 4, ledger 07-F069).
+// Source: 02-design.md order of work, row 4, "the plan limit raised to 2000"; ledger 07-F069.
 func TestPlanTakes2000LinkedItemsAndRefuses2001(t *testing.T) {
 	plan := func(n int) *Record {
 		r := &Record{ID: "big-plan", Kind: KindPlan, Project: "p", State: StatePlanned, Title: "Big plan"}

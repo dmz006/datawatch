@@ -4097,7 +4097,7 @@ An **archived plan** is a plan marked `archived` (with the time and an optional 
 
 ### Unattributed Automaton
 
-An **unattributed Automaton** is an Automaton that no release plan holds. The unattributed list (`GET /api/plans/unattributed`, MCP `plan_unattributed_list`, `datawatch plan unattributed`, chat `autonomous plan unattributed`, the **Unattributed** chip of the Plans sub-tab) shows each one with the release and theme the [theme rules](#theme-rules) would file it under; an Automaton held by an ordinary plan names that plan and must be detached from it first. It only reads. An Automaton is attached to a release plan one at a time (`plan_attach`, `plan attach <plan> --automaton ID`) or in bulk (`plan_attach_bulk`, `plan attach <plan> --automaton a1,a2 [--theme T]`, up to 500 ids, one result per id, a refused id never stops the others). See [howto/plan-records.md](howto/plan-records.md#the-unattributed-list).
+An **unattributed Automaton** is an Automaton that no release plan holds. The unattributed list (`GET /api/plans/unattributed`, MCP `plan_unattributed_list`, `datawatch plan unattributed`, chat `autonomous plan unattributed`, the **Unattributed** chip of the Plans sub-tab) shows each one with the release and theme the [theme rules](#theme-rules) would file it under; an Automaton held by an ordinary plan names that plan and must be detached from it first. It only reads. An Automaton is attached to a release plan one at a time (`plan_attach`, `plan attach <plan> --automaton ID`) or in bulk (`plan_attach_bulk`, `plan attach <plan> --automaton a1,a2 [--theme T]`, up to 2000 ids, one result per id, a refused id never stops the others). See [howto/plan-records.md](howto/plan-records.md#the-unattributed-list).
 
 ### Plan order
 

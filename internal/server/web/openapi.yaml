@@ -2654,7 +2654,7 @@ paths:
         request is 200 whenever it was valid. `theme` (an id or name of a theme of a
         release plan; it must exist) places every attached item in that theme, and a
         theme that does not exist refuses the whole request before anything is
-        attached. At most 500 ids. How-to: docs/howto/plan-records.md, "Release plans
+        attached. At most 2000 ids. How-to: docs/howto/plan-records.md, "Release plans
         and themes".
       operationId: planAttach
       tags: [Autonomous]
@@ -2669,7 +2669,7 @@ paths:
               properties:
                 kind: {type: string, enum: [automaton, automation, finding], description: "What is attached; required with id, and automaton when left out with ids"}
                 id: {type: string, description: "The Automaton or Automation id, or the finding reference; send id or ids, not both"}
-                ids: {type: array, maxItems: 500, items: {type: string}, description: "Automaton ids (or Automation ids with kind automation) to attach in one call"}
+                ids: {type: array, maxItems: 2000, items: {type: string}, description: "Automaton ids (or Automation ids with kind automation) to attach in one call"}
                 theme: {type: string, description: "A theme of the release plan, by id or name, to place each attached Automaton or Automation in"}
       responses:
         "200":
