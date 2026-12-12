@@ -237,3 +237,40 @@ func TestRestoredClosedRecordStoresAFinishTime(t *testing.T) {
 		t.Error("the restored record has no finish time")
 	}
 }
+
+// Source: docs/datawatch-definitions.md, "Finish time" (stored on the move to a finished status).
+func TestRVAskFinishTimeSurvivesAnUnrelatedWriteBeforeTheSave(t *testing.T) {
+	st := newFinishTimeStore(t)
+	p := &PRD{ID: "p1", Status: PRDRunning, WaitReason: "waiting for a slot"}
+	if err := st.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	st.WithLock(func() { p.Status = PRDCancelled })
+	st.MutatePRD("p1", func(q *PRD) bool { q.WaitReason = ""; return true })
+	if err := st.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	if p.FinishedAt == nil {
+		t.Error("cancelled with no finish time")
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (kept through later finished saves, cleared on reopen).
+func TestRVAskReopenThroughCommitThenFailStoresAFinishTime(t *testing.T) {
+	st := newFinishTimeStore(t)
+	if err := st.SavePRD(&PRD{ID: "p1", Status: PRDCompleted}); err != nil {
+		t.Fatal(err)
+	}
+	rev, _ := st.PRDRev("p1")
+	if err := st.CommitPRDIfRev("p1", rev, func(p *PRD) bool { p.Status = PRDRunning; return true }); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := st.GetPRD("p1")
+	p.Status = PRDFailed
+	if err := st.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	if p.FinishedAt == nil {
+		t.Error("failed with no finish time")
+	}
+}

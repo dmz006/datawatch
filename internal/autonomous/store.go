@@ -1054,6 +1054,7 @@ func (s *Store) MutatePRDErr(id string, f func(p *PRD) bool) (bool, error) {
 	if !ok {
 		return false, nil
 	}
+	before := p.Status
 	if !f(p) {
 		return false, nil
 	}
@@ -1061,7 +1062,9 @@ func (s *Store) MutatePRDErr(id string, f func(p *PRD) bool) (bool, error) {
 	if s.mutateSaveHook != nil {
 		s.mutateSaveHook(p)
 	}
-	s.savedStatus[id] = p.Status
+	if p.Status != before {
+		s.savedStatus[id] = p.Status
+	}
 	return true, s.persistPRD(id)
 }
 
