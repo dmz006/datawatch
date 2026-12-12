@@ -3050,6 +3050,7 @@
   "lifecycle_sub_picker_group_review": "Review",
   "lifecycle_sub_picker_group_capacity": "Capacity",
   "lifecycle_sub_picker_group_budget": "Budget",
+  "lifecycle_sub_picker_group_session": "Session",
   "lifecycle_sub_picker_load_failed": "Could not load the event kinds from the daemon; showing the built-in list.",
   "lifecycle_sub_picker_help": "How the event picker and the last-day preview work.",
   "lifecycle_sub_preview_idle": "Pick an event kind to see what it would have matched in the last day.",

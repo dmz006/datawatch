@@ -3050,6 +3050,7 @@
   "lifecycle_sub_picker_group_review": "Revue",
   "lifecycle_sub_picker_group_capacity": "Capacité",
   "lifecycle_sub_picker_group_budget": "Budget",
+  "lifecycle_sub_picker_group_session": "Session",
   "lifecycle_sub_picker_load_failed": "Impossible de charger les types d'événement depuis le démon ; la liste intégrée est affichée.",
   "lifecycle_sub_picker_help": "Fonctionnement du sélecteur d'événements et de l'aperçu du dernier jour.",
   "lifecycle_sub_preview_idle": "Choisissez un type d'événement pour voir ce qui aurait correspondu au dernier jour.",

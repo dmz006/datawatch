@@ -3050,6 +3050,7 @@
   "lifecycle_sub_picker_group_review": "レビュー",
   "lifecycle_sub_picker_group_capacity": "キャパシティ",
   "lifecycle_sub_picker_group_budget": "予算",
+  "lifecycle_sub_picker_group_session": "セッション",
   "lifecycle_sub_picker_load_failed": "デーモンからイベント種別を読み込めませんでした。組み込みの一覧を表示しています。",
   "lifecycle_sub_picker_help": "イベントピッカーと直近1日のプレビューの仕組み。",
   "lifecycle_sub_preview_idle": "イベント種別を選ぶと、直近1日に一致した件数を確認できます。",

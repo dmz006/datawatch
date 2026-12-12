@@ -8662,6 +8662,36 @@ else
   fi
 fi
 
+H "Lifecycle subscriptions: session level and session_id"
+# docs/howto/automaton-lifecycle-subscriptions.md "Session events". Nothing raises these events yet.
+SS_KINDS=$(curl "${curl_args[@]}" "$BASE/api/autonomous/event-kinds" 2>/dev/null | python3 -c '
+import json, sys
+gs = json.load(sys.stdin).get("groups") or []
+print(",".join(sorted(k["kind"] for g in gs if g.get("group") == "session" for k in g.get("kinds") or [])))' 2>/dev/null)
+if [[ "$SS_KINDS" == "session.ended,session.finish_signalled,session.started,session.state_changed" ]]; then
+  ok "event-kinds lists the four session kinds"
+else
+  ko "event-kinds does not list the four session kinds: ${SS_KINDS:0:160}"
+fi
+SS_RESP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json"   -d '{"filter":{"level":"session","session_id":"smoke-none"},"sink":{"type":"alert","target":"smoke"}}'   "$BASE/api/autonomous/subscriptions" 2>/dev/null || true)
+SS_ID=$(echo "$SS_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null)
+if [[ -n "$SS_ID" ]]; then
+  add_cleanup qsub "$SS_ID"
+  if curl "${curl_args[@]}" "$BASE/api/autonomous/subscriptions" 2>/dev/null | SS_ID="$SS_ID" python3 -c '
+import json, os, sys
+d = json.load(sys.stdin)
+xs = d.get("subscriptions") if isinstance(d, dict) else d
+sys.exit(0 if any(x.get("id") == os.environ["SS_ID"] and x["filter"].get("session_id") == "smoke-none" for x in xs or []) else 1)' 2>/dev/null; then
+    ok "a session subscription keeps its session_id"
+  else
+    ko "subscription $SS_ID does not list its session_id"
+  fi
+  curl "${curl_args[@]}" -X DELETE "$BASE/api/autonomous/subscriptions/$SS_ID" >/dev/null 2>&1 || true
+else
+  ko "session subscription refused: ${SS_RESP:0:200}"
+fi
+
+# ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"

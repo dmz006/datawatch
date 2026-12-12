@@ -3050,6 +3050,7 @@
   "lifecycle_sub_picker_group_review": "Prüfung",
   "lifecycle_sub_picker_group_capacity": "Kapazität",
   "lifecycle_sub_picker_group_budget": "Budget",
+  "lifecycle_sub_picker_group_session": "Sitzung",
   "lifecycle_sub_picker_load_failed": "Die Ereignisarten konnten nicht vom Daemon geladen werden; die eingebaute Liste wird angezeigt.",
   "lifecycle_sub_picker_help": "So funktionieren die Ereignisauswahl und die Vorschau für den letzten Tag.",
   "lifecycle_sub_preview_idle": "Wählen Sie eine Ereignisart, um zu sehen, was am letzten Tag passen würde.",

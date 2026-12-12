@@ -3050,6 +3050,7 @@
   "lifecycle_sub_picker_group_review": "Revisión",
   "lifecycle_sub_picker_group_capacity": "Capacidad",
   "lifecycle_sub_picker_group_budget": "Presupuesto",
+  "lifecycle_sub_picker_group_session": "Sesión",
   "lifecycle_sub_picker_load_failed": "No se pudieron cargar los tipos de evento del daemon; se muestra la lista integrada.",
   "lifecycle_sub_picker_help": "Cómo funcionan el selector de eventos y la vista previa del último día.",
   "lifecycle_sub_preview_idle": "Elija un tipo de evento para ver qué habría coincidido en el último día.",

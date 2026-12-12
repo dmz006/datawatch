@@ -698,7 +698,7 @@ sub_a3f2  kinds=task.session_started,prd.blocked  prd=prd_a3f9  sink=comm -> tel
 
 List every lifecycle event kind a subscription can name, so you know what to
 pass to `autonomous subscribe`. The reply is one heading per group
-(`automaton`, `task`, `review`, `capacity`, `budget`) followed by one line per
+(`automaton`, `task`, `review`, `capacity`, `budget`, `session`) followed by one line per
 kind: the kind, a `*` when it is in the default set that wakes the supervisor,
 and its one-line description. A footer line explains the `*` whenever a listed
 kind carries it.
