@@ -127,6 +127,7 @@ func TestBlockedReason_CommitPRDIfRevNonBlockedStatusClearsReason(t *testing.T) 
 	}
 }
 
+// Source: docs/datawatch-definitions.md, "Finish time" (a blocked Automaton always carries a reason).
 func TestBlockedReason_ProjectRulesBlockCarriesAReason(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Scan.ProjectRules = []scan.ProjectRule{
