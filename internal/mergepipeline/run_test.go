@@ -585,7 +585,7 @@ func TestBuiltInPostShipHooksReachTheirWiring(t *testing.T) {
 	}
 	got := stepResults(res.Run)
 	for name, want := range map[string]string{
-		"row": autonomous.MergeStepOK, "taghook": autonomous.MergeStepOK, "say": autonomous.MergeStepOK,
+		"row": autonomous.MergeStepSkipped, "taghook": autonomous.MergeStepOK, "say": autonomous.MergeStepOK,
 		"warp": autonomous.MergeStepFailed, // unknown built-in: on its step, result unchanged
 	} {
 		if got[name] != want {

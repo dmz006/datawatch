@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Decision of 2026-11-17 (q-18e8d6b7): "the same README.md plus HISTORY.md
+// Decision of 2026-11-17 (q-18e8d711): "the same README.md plus HISTORY.md
 // with shipped work by release", so a ship writes no registry row.
 func TestShipNoLongerWritesARegistryRow(t *testing.T) {
 	for _, writeThrough := range []bool{false, true} {
@@ -90,7 +90,10 @@ func TestRetiredRegistryRowLeavesTheOtherBuiltinsRunning(t *testing.T) {
 		t.Fatalf("the ship must succeed: %q err %v", res.Run.Result, err)
 	}
 	got := stepResults(res.Run)
-	for _, name := range []string{"companion-issue", "release-tag", "registry-row", "say", "done"} {
+	if got["registry-row"] != "skipped" {
+		t.Errorf("hook registry-row: result %q, want skipped (%v)", got["registry-row"], got)
+	}
+	for _, name := range []string{"companion-issue", "release-tag", "say", "done"} {
 		if got[name] != "ok" {
 			t.Errorf("hook %s: result %q, want ok (%v)", name, got[name], got)
 		}

@@ -63,7 +63,7 @@ The five built-ins (`registry_row` is retired and writes nothing; see its row):
 
 | Built-in | What it does |
 |---|---|
-| `registry_row` | Retired. It writes no registry row and no plan record: the README table and HISTORY.md are generated exports, and shipped work is recorded by release. A hook list that still names it loads, and the step records that the built-in is retired. |
+| `registry_row` | Retired. It writes no registry row and no plan record: the README table and HISTORY.md are generated exports, and shipped work is recorded by release. A hook list that still names it loads, and the step is recorded as skipped, saying the built-in is retired. |
 | `parity_issue` | Opens a parity issue in the companion repository, titled by the title template, with the notify template as its body. Where it is filed: through the ship runner the merge pipeline wired (today `gh issue create`), or — when the daemon resolves the project's remote to a configured [git host](git-hosts.md) and hands that host to the pipeline (the `github` or `gitlab` kinds) — through the host's own issue creation (`gh` / `glab`). A host-filed issue is one of the operations the daemon audit-logs as `host_git_operation`. |
 | `tag` | Tags the release `vVERSION`; skips rather than fails when the tag already exists. |
 | `notify` | Sends the rendered message through the daemon's notifier (its alert channel); the step fails rather than drops the message when no notifier is wired. |

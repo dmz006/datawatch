@@ -616,10 +616,7 @@ autonomous:
     post_ship:
       enabled: true
       hooks:
-        - {name: registry row, builtin: registry_row, enabled: true}
         - {name: notify, builtin: notify, enabled: true}
-      registry_file: docs/registry.md
-      registry_row_pattern: myproject
       companion_repository: owner/parity-tracker
       issue_title_template: "Parity: {project} {version}"
       notify_template: "Shipped {version} of {project}"

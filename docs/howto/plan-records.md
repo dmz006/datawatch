@@ -168,33 +168,21 @@ After an import, look through the records for the **Needs review** mark (`needs_
 
 ## What happens when an Automaton ships
 
-The merge pipeline's `registry_row` post-ship hook normally edits the registry
-file. With **write-through** on, it records the shipped row as a plan record
-instead and never touches the README:
+The merge pipeline's `registry_row` post-ship hook is retired. A ship writes no
+registry row and no plan record, whether `autonomous.plan_records.write_through`
+is on or off, and it never edits `docs/plans/README.md`. A hook list that still
+names the hook loads, and its step is recorded as skipped.
 
-- It looks for an existing registry row in the Automaton's project: first by
-  the row number its row pattern carries, then by the pattern text and the
-  Automaton title (exact title or an older title).
-- A match is moved to `shipped` and gets `shipped_by` (the Automaton id) and
-  `shipped_version`. No match creates a new registry row titled by the
-  Automaton. The change is made by the actor `merge-pipeline`.
-- A failed write fails the hook with a redacted message. It never falls back
-  to editing the README.
-- With write-through off (the default), or when no record store is wired, the
-  hook behaves exactly as before.
-
-**The supervisor.** With write-through on, a supervisor or any other Automaton
-that needs to add or change a row does it through the `plan_record_*` tools:
+**The supervisor.** A supervisor or any other Automaton that needs to add or change a row does it through the `plan_record_*` tools:
 `plan_record_search` or `plan_record_get` to find the row by title, id or
 `row <n>`, then `plan_record_update` (or `plan_record_create` when there is
 none) to set the state, the notes and `shipped_by`. It does not edit
-`docs/plans/README.md`. With write-through off, the README stays the place to
-edit and the tools are only for reading and for records you keep on purpose.
-Only the operator turns the setting on or off.
+`docs/plans/README.md`. A ship no longer writes these records, so the tools are for reading
+and for records you keep on purpose. Only the operator turns the setting on or off.
 
-Write-through changes only the registry-row hook. It does not write record
-changes back into the plans files, and the files are not updated when a record
-is edited by hand.
+The setting changes nothing now that the `registry_row` hook is retired. It does
+not write record changes back into the plans files, and the files are not updated
+when a record is edited by hand.
 
 ## Plans: links and order
 
@@ -641,7 +629,7 @@ are in **Settings → Automata**.
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Master switch. While `false` every `/api/plan-records` route answers 404 and the PWA section hides. |
-| `write_through` | `false` | Make the `registry_row` post-ship hook record the shipped row as a plan record. |
+| `write_through` | `false` | Retired: read only by the `registry_row` hook, which writes nothing. |
 | `import_conflict_policy` | `suffix` | `suffix`, `rename` or `skip`; used when an import names no policy. |
 
 ## Storage and security

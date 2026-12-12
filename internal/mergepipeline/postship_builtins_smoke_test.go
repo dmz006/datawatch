@@ -311,7 +311,7 @@ func TestSmokeFailingBuiltinHooksAreRecordedWithoutFailingTheShip(t *testing.T) 
 	if got["say"] != "failed" {
 		t.Errorf("the refused delivery must be recorded as a failed step: %v", got)
 	}
-	if got["registry-row"] != "ok" {
+	if got["registry-row"] != "skipped" {
 		t.Errorf("a hook listed after a failing one must still run: %v", got)
 	}
 	if ship.issueCount() != 0 {
@@ -367,7 +367,7 @@ func TestSmokeDisabledBuiltinHooksDoNothing(t *testing.T) {
 	if _, ran := got["say"]; ran {
 		t.Errorf("a disabled hook must record no step: %v", got)
 	}
-	if got["registry-row"] != "ok" {
+	if got["registry-row"] != "skipped" {
 		t.Errorf("the enabled hook must run: %v", got)
 	}
 	for _, c := range ship.calls {

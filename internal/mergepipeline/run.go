@@ -698,6 +698,9 @@ func (s *runState) runPostShipHooks(ctx context.Context) {
 		if hk.Builtin != "" {
 			name := hk.Builtin
 			do = func(c context.Context) (string, string, error) {
+				if name == builtinRegistryRow {
+					return autonomous.MergeStepSkipped, registryRowRetiredNote, nil
+				}
 				detail, err := s.builtinPostShipHook(c, name, version, verr, cfg)
 				return hookOutcome(detail, err)
 			}
@@ -731,8 +734,6 @@ func (s *runState) builtinPostShipHook(ctx context.Context, builtin, version str
 	dir := s.r.Dir
 	project := s.r.Project
 	switch builtin {
-	case builtinRegistryRow:
-		return registryRowRetiredNote, nil
 	case builtinParityIssue:
 		if host, ok := s.r.configuredHost(); ok {
 			return RunParityIssueOnHost(ctx, host, project, version, cfg)

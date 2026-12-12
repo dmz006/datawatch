@@ -2625,11 +2625,8 @@ autonomous:
   # hooks: at most 20, in run order. Each entry is {name, builtin or command
   #   (give one of the two, never both), enabled (default false)}. The
   #   built-in names are registry_row, parity_issue, tag and notify.
-  # registry_file: the registry file the registry_row hook marks shipped,
-  #   relative to the project. May contain {project}.
-  # registry_row_pattern: the text that must match exactly one row of that
-  #   file; the row's status cell is what gets updated.
-  #   May contain {project} and {version}.
+  # registry_file: not used by a ship (the registry_row hook is retired).
+  # registry_row_pattern: not used by a ship (the registry_row hook is retired).
   # companion_repository: the owner/name the parity_issue hook files its
   #   issue in - the companion, never the project that was merged.
   # issue_title_template: the parity_issue title. May contain
