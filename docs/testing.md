@@ -3055,3 +3055,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | No load request after the pin is cleared or the node deleted; a changed pin is the one loaded. |
 | **Actual** | Pass. Without the fix `TestPinKeeperFollowsTheNodeRecord` saw further load requests. Not run against a real ollama node. |
 | **Result** | PASS |
+
+## Held input listed without its reason (2026-12-07)
+
+### BUG: a held message could be listed and saved with no reason and not marked as waiting
+
+| Field | Details |
+|-------|---------|
+| **Description** | A new held entry was saved first and its state, reason and held-since time in a second write. A reader, or a restart between the two, saw an entry with none of them. Present in v9.188.5, fixed in v9.188.6. |
+| **Steps** | `go test ./internal/session -run '^TestHeldMessageIsNeverListedWithoutItsReason$' -count=20` |
+| **Expected** | A held entry has its state, reason and held-since time from the first time it can be listed or read from disk. |
+| **Actual** | Fixed: the test passes 20 of 20. Without the fix both of its cases fail. |
+| **Result** | PASS |
