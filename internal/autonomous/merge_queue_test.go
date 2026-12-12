@@ -260,3 +260,64 @@ func TestQueueHandlesDoNotLoseEachOthersEntries(t *testing.T) {
 		t.Fatalf("entries = %d err=%v, want 40", len(got), err)
 	}
 }
+
+// Source: landing queue design section 1: a move changes the entry it names and no other.
+func TestQueueMoveChangesOnlyTheNamedEntry(t *testing.T) {
+	m := openQueueManager(t, t.TempDir(), nil)
+	q := openQueue(t, m, "alpha")
+	first, _, err := q.Add(queueEntry("a1", "tip1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _, err := q.Add(queueEntry("a2", "tip2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.Move("nosuch", MergeQueueMove{State: MergeQueueChecking}); err == nil {
+		t.Fatal("moving an unknown entry must be an error")
+	}
+	moved, err := q.Move(second.ID, MergeQueueMove{State: MergeQueueChecking})
+	if err != nil || moved.ID != second.ID {
+		t.Fatalf("moved = %+v err=%v, want entry %s", moved, err, second.ID)
+	}
+	all, err := q.List()
+	if err != nil || len(all) != 2 || all[0].ID != first.ID || all[0].State != MergeQueueWaiting ||
+		all[1].State != MergeQueueChecking {
+		t.Fatalf("entries = %+v err=%v, want only the second moved", all, err)
+	}
+}
+
+// Source: landing queue design section 1: no move is lost between two handles.
+func TestQueueHandlesDoNotLoseEachOthersMoves(t *testing.T) {
+	m := openQueueManager(t, t.TempDir(), nil)
+	var ids []string
+	for i := 0; i < 40; i++ {
+		tip := time.Duration(i).String()
+		e, _, err := openQueue(t, m, "alpha").Add(queueEntry("a-"+tip, tip))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, e.ID)
+	}
+	var wg sync.WaitGroup
+	for _, id := range ids {
+		q := openQueue(t, m, "alpha")
+		wg.Add(1)
+		go func(id string) {
+			defer wg.Done()
+			if _, err := q.Move(id, MergeQueueMove{State: MergeQueueChecking}); err != nil {
+				t.Error(err)
+			}
+		}(id)
+	}
+	wg.Wait()
+	got, err := openQueue(t, m, "alpha").List()
+	if err != nil || len(got) != 40 {
+		t.Fatalf("entries = %d err=%v, want 40", len(got), err)
+	}
+	for _, e := range got {
+		if e.State != MergeQueueChecking {
+			t.Fatalf("a move was lost: entry %s is %s", e.ID, e.State)
+		}
+	}
+}
