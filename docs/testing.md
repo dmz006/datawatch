@@ -2773,6 +2773,16 @@ All runs below are from the repository root, on this tree, with `TMUX` and `TMUX
 A run on a running sandbox daemon (a real task moved between pools, and a restart adoption hold ending while the capacity card is open) has not been done and is not claimed above. The tracker row for this feature is `Validated=No` for the same reason.
 ## Failure escalation retry prompt test flake (2026-11-04)
 
+### BUG: the use check read the default LLM backend without its lock while a switch wrote it
+
+| Field | Details |
+|-------|---------|
+| **Description** | Switching the default LLM backend (`POST /api/backends/active`) wrote `m.llmBackend` under the default lock, but the use check read the same field with no lock while a start was checking a model use. The race detector reports it when a switch runs during starts. Fix: the use check reads the default through `ActiveBackend()` (`internal/session/use_check.go`), which takes the lock. Regression test: `internal/session/default_backend_use_race_test.go`. |
+| **Steps** | From the repository root, with `TMUX` and `TMUX_TMPDIR` removed: `go test -race ./internal/session -run '^TestSwitchedDefaultBackendIsReadSafelyByTheUseCheck$' -count=1`. |
+| **Expected** | No race report; the test passes. |
+| **Actual** | Before the fix, the race test fails with `WARNING: DATA RACE` and `--- FAIL: TestSwitchedDefaultBackendIsReadSafelyByTheUseCheck` (writer's run, `results/FZ-DEFAULTUSE/go-test-before.log`). With the fix, the same command prints `ok  	github.com/dmz006/datawatch/internal/session` with no `DATA RACE` (run on 2026-12-11 in the fix clone, `scratch/FX-FZ-DEFAULTUSE/race-after.log`). |
+| **Result** | PASS |
+
 ### BUG: the executor wrote the stored PRD without the store lock while a test polled it
 
 | Field | Details |

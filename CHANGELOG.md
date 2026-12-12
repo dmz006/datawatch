@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A scan setting written as `false` or `0` through `PUT /api/config` now takes effect at once instead of after a restart.
 - The verification step no longer writes to a stored task or Automaton outside the store lock, which could crash the daemon while the record was being read or saved.
 - A saved **Default LLM backend** (`session.llm_backend`) now applies to new sessions that name no backend without a restart. `POST /api/backends/active` now also launches the new backend; before, such a session was recorded as the new backend and started with the old one.
+- Switching the default LLM backend while sessions are starting no longer races with the model-use check.
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 
