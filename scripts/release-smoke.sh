@@ -5228,6 +5228,21 @@ if [[ -n "$AU_ID" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+H "78b. Status history file - written by the Automaton create in section 78"
+# Every status change is appended to status-history.log in the data folder,
+# so the file must hold text after section 78 creates an Automaton.
+if [[ -n "$AU_ID" && -d "$TEST_DATA_DIR" ]]; then
+  SH_FILE="$TEST_DATA_DIR/status-history.log"
+  if [[ -s "$SH_FILE" ]]; then
+    ok "status-history.log holds entries after the Automaton create ($(wc -c < "$SH_FILE") bytes)"
+  else
+    ko "status-history.log missing or empty in the daemon data folder after the Automaton create: $SH_FILE"
+  fi
+else
+  skip "no Automaton from section 78, or no local data folder — status history check skipped"
+fi
+
+# ---------------------------------------------------------------------------
 H "79. Web UI slow-network load scenarios - cold load, empty, failed, stale, offline, reload"
 # Runs the eleven slow-network load scenarios (TS-802..TS-812) via the PWA
 # runner's load group (added by the "Wire the load scenarios into the PWA
