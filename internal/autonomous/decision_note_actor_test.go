@@ -123,7 +123,9 @@ func TestADoerActionNoteIsRefusedWhenItCannotBeRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, _ := m.Store().GetPRD(prd.ID)
+	// An entry with no note id: an empty id must not match it.
+	prd.Decisions = append(prd.Decisions, Decision{Kind: DecisionDoerAction})
+	beforeN := len(prd.Decisions)
 	if _, err := m.AppendDoerActionNote(prd.ID, "no-such-task", "doer", "f", "act", "", ""); err == nil {
 		t.Error("a note on a task the Automaton does not have must be refused")
 	}
@@ -136,7 +138,7 @@ func TestADoerActionNoteIsRefusedWhenItCannotBeRecorded(t *testing.T) {
 	if err := m.SetDoerActionOutcome(prd.ID, "", "x"); err == nil {
 		t.Error("an outcome with no note id must be refused")
 	}
-	if after, _ := m.Store().GetPRD(prd.ID); len(after.Decisions) != len(before.Decisions) {
+	if after, _ := m.Store().GetPRD(prd.ID); len(after.Decisions) != beforeN {
 		t.Errorf("refused notes were recorded: %v", decisionFields(t, after))
 	}
 }
