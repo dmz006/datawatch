@@ -269,3 +269,86 @@ func TestRunnerImports(t *testing.T) {
 		t.Fatal("no source file was read")
 	}
 }
+
+// Design piece 67: the process gets the environment, wait delay and log folder its command names.
+func TestLocalGivesTheProcessWhatTheCommandAsks(t *testing.T) {
+	needSh(t)
+	t.Setenv("DW_CALLER_ONLY", "leaked")
+	c := sh(t.TempDir(), `echo "$DW_ASKED/$DW_CALLER_ONLY"`)
+	c.Env = []string{"DW_ASKED=yes"}
+	res, err := Local{}.Run(context.Background(), c)
+	if err != nil || res.Output != "yes/\n" {
+		t.Fatalf("environment: res=%+v err=%v", res, err)
+	}
+
+	dir := t.TempDir()
+	c = sh(dir, "sleep 20 & echo $! > pid")
+	c.WaitDelay = 100 * time.Millisecond
+	_, err = Local{}.Run(context.Background(), c)
+	if raw, rerr := os.ReadFile(filepath.Join(dir, "pid")); rerr == nil {
+		if pid, perr := strconv.Atoi(strings.TrimSpace(string(raw))); perr == nil && pid > 1 {
+			if p, ferr := os.FindProcess(pid); ferr == nil {
+				_ = p.Kill()
+			}
+		}
+	}
+	if !errors.Is(err, exec.ErrWaitDelay) {
+		t.Fatalf("a child holding the output: err=%v, want the wait delay to end the wait", err)
+	}
+
+	logs := t.TempDir()
+	c = Command{In: here(t.TempDir()), Argv: []string{"sh", "-c", `ls "$0"`, logs}, Contained: true, LogDir: logs}
+	res, err = Local{}.Run(context.Background(), c)
+	if err != nil || !strings.HasPrefix(res.Output, "dw-merge-check-") {
+		t.Fatalf("the log is not in the folder asked for: res=%+v err=%v", res, err)
+	}
+}
+
+// overLimit stands in for a process limit that fails each command and finds processes left behind.
+type overLimit struct {
+	why  string
+	left int
+}
+
+func (overLimit) Available(context.Context) error { return nil }
+
+func (o overLimit) Prepare(*exec.Cmd, time.Duration) (func() proclimit.Result, error) {
+	return func() proclimit.Result { return proclimit.Result{Failed: o.why, Left: o.left} }, nil
+}
+
+func (overLimit) Describe() string { return "a stand-in limit" }
+
+// Design piece 67: a caller can tell that a command was stopped, and why.
+func TestLocalReportsAStoppedCommand(t *testing.T) {
+	needSh(t)
+	res, err := Local{}.Run(context.Background(), sh(t.TempDir(), "kill -KILL $$"))
+	if err == nil || !res.Killed || res.ExitCode != -1 || res.LimitReason != "" {
+		t.Fatalf("ended by a signal: res=%+v err=%v", res, err)
+	}
+
+	for _, contained := range []bool{false, true} {
+		left := &proclimit.Tally{}
+		ctx := proclimit.With(context.Background(), overLimit{why: "over the memory limit", left: 2}, left)
+		c := sh(t.TempDir(), "true")
+		c.Contained, c.LogDir = contained, t.TempDir()
+		res, err := Local{}.Run(ctx, c)
+		var over *proclimit.LimitError
+		if !errors.As(err, &over) || res.LimitReason != "over the memory limit" || !res.Killed || res.ExitCode != 0 {
+			t.Fatalf("contained=%v: a command the limit failed: res=%+v err=%v", contained, res, err)
+		}
+		if contained && left.Count() != 2 {
+			t.Errorf("counted %d processes left behind, want 2", left.Count())
+		}
+	}
+}
+
+// Design piece 67: a git command that asks for it runs under the context's git limit.
+func TestLocalHoldsGitToTheContextsLimit(t *testing.T) {
+	needSh(t)
+	ctx := git.WithProcessLimit(context.Background(), git.ProcessLimit{MemoryBytes: 2 << 30, Time: 500 * time.Millisecond})
+	c := Command{In: here(t.TempDir()), Argv: []string{"git", "-c", "alias.nap=!sleep 20", "nap"}, GitContextLimit: true}
+	res, err := Local{}.Run(ctx, c)
+	if err == nil || res.Duration >= 15*time.Second {
+		t.Fatalf("the limit's time did not stop git: res=%+v err=%v", res, err)
+	}
+}
