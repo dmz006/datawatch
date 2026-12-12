@@ -1,4 +1,3 @@
-// Package runner runs a command (git, a check, a release step) in a work folder, for core code only.
 package runner
 
 import (
