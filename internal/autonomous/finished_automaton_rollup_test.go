@@ -9,7 +9,7 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// Source: docs/howto/autonomous-recovery.md, the stuck-running watchdog: a re-fire that completes is never blocked.
+// Source: docs/howto/autonomous-recovery.md, Stuck-running watchdog: a lost completion rollup leaves a finished Automaton running.
 // A finished Automaton whose artefact writer saves during the roll-up must still end completed.
 func TestFinishedAutomatonWithGeneratedArtefactsCompletesAndIsNeverBlocked(t *testing.T) {
 	e := newStuckWatchdogEnv(t, 60)
