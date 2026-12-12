@@ -425,6 +425,7 @@ test:
 	bash tests/test-plans-registry-archive.sh
 	bash tests/test-plans-tidy-daily.sh
 	bash tests/test-pre-tag.sh
+	bash scripts/pre-tag-gosec_test.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/test-restart-matrix-sandbox-config.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/test-restart-matrix-node-stub.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/integration/tmux_scoped_kill_regression.sh
