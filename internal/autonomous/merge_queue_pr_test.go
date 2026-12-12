@@ -2,9 +2,11 @@ package autonomous
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -99,6 +101,7 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 		t.Fatal(err)
 	}
 	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{PRID: pr.ID, PushedTip: pushed.RemoteTip}})
+	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueReviewPending, PullRequest: MergeQueuePullRequest{PRID: pr.ID, PushedTip: pushed.RemoteTip}})
 	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{PushedTip: pushed.RemoteTip, ApprovedWords: "go"}})
 	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueChecksPending, PullRequest: MergeQueuePullRequest{PRID: pr.ID, ApprovedWords: "go"}})
 	opened := time.Now().UTC().Truncate(time.Second)
@@ -131,7 +134,8 @@ func TestPullRequestEntryMovesThroughEveryStateAndSurvivesARestart(t *testing.T)
 		PullRequest: MergeQueuePullRequest{HostState: string(merge.State), MergeMethod: string(merge.Method)}})
 	mustRefuse(t, q, e.ID, MergeQueueMove{State: MergeQueueSentBack})
 	e = mustMove(t, q, e.ID, MergeQueueMove{State: MergeQueueLanded, Reason: "the host's merge is on main"})
-	if e.MergeCommit != merge.MergeCommit || e.MergeMethod != "squash" || e.HostState != "merged" || e.PushedBranch != "automaton/a1" || e.Host != "stand-in" {
+	if e.MergeCommit != merge.MergeCommit || e.MergeMethod != "squash" || e.HostState != "merged" || e.PushedBranch != "automaton/a1" || e.Host != "stand-in" ||
+		e.PRURL != pr.URL || e.RefreshedTip != "tip2" || e.PushedTip != pushed.RemoteTip || !e.OpenedAt.Equal(opened) {
 		t.Fatalf("landed entry = %+v", e)
 	}
 
@@ -217,4 +221,54 @@ func TestPullRequestEntryIsSentBackOnAFailedCheckOrWithdrawnWhileWaiting(t *test
 		t.Fatal(err)
 	}
 	mustMove(t, q, waiting.ID, MergeQueueMove{State: MergeQueueWithdrawn, Reason: "its branch moved"})
+}
+
+// Source: pull-request landing design, section 2 "The path of one entry"; design read 2 section 2 changes 3 and 4; ruling R1.
+func TestPullRequestEntryTakesOnlyTheMovesOfItsPath(t *testing.T) {
+	walk := []MergeQueueState{MergeQueueRefreshing, MergeQueueChecking, MergeQueueToOpen, MergeQueueChecksPending}
+	reach := map[MergeQueueState][]MergeQueueState{
+		MergeQueueWaiting:            nil,
+		MergeQueueRefreshing:         walk[:1],
+		MergeQueueChecking:           walk[:2],
+		MergeQueueToOpen:             walk[:3],
+		MergeQueueChecksPending:      walk,
+		MergeQueueReviewPending:      append(slices.Clone(walk), MergeQueueReviewPending),
+		MergeQueueMerged:             append(slices.Clone(walk), MergeQueueMerged),
+		MergeQueueClosedWithoutMerge: append(slices.Clone(walk), MergeQueueClosedWithoutMerge),
+	}
+	allowed := map[MergeQueueState]string{
+		MergeQueueWaiting:            "refreshing withdrawn",
+		MergeQueueRefreshing:         "checking waiting sent_back withdrawn",
+		MergeQueueChecking:           "to_open checks_pending review_pending waiting sent_back withdrawn",
+		MergeQueueToOpen:             "to_open checks_pending review_pending waiting sent_back withdrawn",
+		MergeQueueChecksPending:      "checks_pending review_pending merged closed_without_merge refreshing sent_back withdrawn",
+		MergeQueueReviewPending:      "review_pending checks_pending merged closed_without_merge refreshing sent_back withdrawn",
+		MergeQueueMerged:             "landed",
+		MergeQueueClosedWithoutMerge: "sent_back landed withdrawn",
+	}
+	all := []MergeQueueState{MergeQueueWaiting, MergeQueueRefreshing, MergeQueueChecking, MergeQueueLanding,
+		MergeQueueToOpen, MergeQueueChecksPending, MergeQueueReviewPending, MergeQueueMerged,
+		MergeQueueClosedWithoutMerge, MergeQueueLanded, MergeQueueSentBack, MergeQueueWithdrawn}
+	full := MergeQueuePullRequest{PRID: "1", PushedTip: "t", ApprovedWords: "go"}
+	move := func(to MergeQueueState) MergeQueueMove {
+		return MergeQueueMove{State: to, MergeCommit: "c", PullRequest: full}
+	}
+	q := openQueue(t, openQueueManager(t, t.TempDir(), nil), "alpha")
+	n := 0
+	for from, path := range reach {
+		for _, to := range all {
+			n++
+			e, _, err := q.Add(prEntry(fmt.Sprintf("a%d", n), "t"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, st := range path {
+				mustMove(t, q, e.ID, move(st))
+			}
+			_, err = q.Move(e.ID, move(to))
+			if want := slices.Contains(strings.Fields(allowed[from]), string(to)); want != (err == nil) {
+				t.Errorf("%s -> %s: allowed=%v, err=%v", from, to, want, err)
+			}
+		}
+	}
 }
