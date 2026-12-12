@@ -77,7 +77,7 @@ type Summary struct {
 	// PlanKind and Release mark a release plan and say which release (plans only).
 	PlanKind PlanKind `json:"plan_kind,omitempty"`
 	Release  string   `json:"release,omitempty"`
-	// Archived and ArchivedAt mark an archived plan (plans only).
+	// Archived and ArchivedAt mark an archived plan or product (not a registry row or finding).
 	Archived   bool   `json:"archived,omitempty"`
 	ArchivedAt string `json:"archived_at,omitempty"`
 }

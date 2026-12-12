@@ -1,8 +1,12 @@
 package planrecords
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -285,5 +289,47 @@ func TestAnArchivedProductKeepsItsProjects(t *testing.T) {
 	_, err := s.CreateProduct(ProductPatch{Title: text("Second"), Projects: names("datawatch")})
 	if c := linkConflict(err); c == nil || c.Holder != first.ID {
 		t.Fatalf("a project of an archived product must stay held, got %v", err)
+	}
+}
+
+// Source: design "the product record": a product file that is not where its kind and uid say it belongs is left out when the store opens.
+func TestAMisplacedOrBrokenProductFileIsSkippedAtOpen(t *testing.T) {
+	s, dir, _, _ := newTestStore(t, nil)
+	made := mustProduct(t, s, ProductPatch{Title: text("datawatch")})
+	valid, err := os.ReadFile(s.path(KindProduct, made.UID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The wrong-kind record is a valid plan, so only the kind check can leave it out.
+	var plan Record
+	if err := json.Unmarshal(valid, &plan); err != nil {
+		t.Fatal(err)
+	}
+	plan.Kind, plan.UID, plan.Project, plan.State = KindPlan, "wrong-kind", "datawatch", StateOpen
+	wrongKind, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bad := []string{s.path(KindProduct, plan.UID), s.path(KindProduct, "wrong-uid"), s.path(KindProduct, "not-json")}
+	notes := filepath.Join(filepath.Dir(bad[0]), "notes.txt")
+	for p, body := range map[string][]byte{bad[0]: wrongKind, bad[1]: valid, bad[2]: []byte("not json"), notes: []byte("not json")} {
+		if err := os.WriteFile(p, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	again, err := Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list := again.ListProducts(ArchiveScope{}); len(list) != 1 || list[0].UID != made.UID {
+		t.Fatalf("want only the valid product, got %+v", list)
+	}
+	skipped := again.Skipped()
+	sort.Strings(skipped)
+	sort.Strings(bad)
+	if !reflect.DeepEqual(skipped, bad) {
+		t.Fatalf("skipped files:\n got %v\nwant %v", skipped, bad)
 	}
 }
