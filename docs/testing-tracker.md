@@ -1744,6 +1744,15 @@ The lane utilization view and the requirements report show the verifier slots: t
 | Verifier slots: requirements text shows the slots | `TestRequirementsReportTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestRequirementsReportTextShowsVerifierSlots'` | The capability requirements report text shows the verifier slots line | Unit | Yes | Pass | No | |
 | Verifier slots: CLI text shows the slots | `TestLaneUtilizationTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./cmd/datawatch -count=1 -run 'TestLaneUtilizationTextShowsVerifierSlots'` | The CLI lane utilization text shows the verifier slots line when there are slots | Unit | Yes | Pass | No | |
 
+## Lane occupancy: finished or waiting Automatons and back-off — `GET /api/autonomous/lane-utilization` — unreleased
+
+Lane utilization no longer counts a completed Automaton waiting for its merge, or a task waiting out a backend back-off, as holding a lane. Defect 69cc0001 of feature 08-F038. Operator guide: [howto/lane-utilization.md](howto/lane-utilization.md).
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Lane utilization: a waiting Automaton does not occupy a lane | `TestAutomatonWaitingForMergeDoesNotOccupyALane` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestAutomatonWaitingForMergeDoesNotOccupyALane'` | A completed Automaton with a pending landing shows 7200 s busy, not 10800 s, for a 3 h task | Unit | Yes | Pass | No | Fails on base d5eb7af2a |
+| Lane utilization: a task in back-off does not occupy a lane | `TestAutomatonInBackoffDoesNotOccupyALane` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestAutomatonInBackoffDoesNotOccupyALane'` | A task waiting out a backend back-off does not hold a lane in the busy figure | Unit | Yes | Pass | No | Fails on base d5eb7af2a |
+
 ## Housekeeping repairs — `GET /api/autonomous/housekeeping-repairs`, `housekeeping_repairs`, `autonomous housekeeping-repairs`, and the `autonomous.housekeeping_repairs.*` settings — unreleased
 
 The daemon repairs, or cleanly resolves, the basic stuck states the supervisor watch only reported. One mode per group (`task_chain`, `advance_judge`, `lane_fill`, `leftovers`, `planning`, `unarchive`): `off` does nothing, `report` (the default) records what it would do, `on` repairs. The repairs are built at daemon start-up, run on the supervisor loop's idle tick, and the read routes return what the live Repairer recorded. Tested set: Yes. Validated set: see the live smoke row.

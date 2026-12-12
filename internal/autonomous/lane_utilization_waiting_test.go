@@ -35,7 +35,7 @@ func utilTaskIn(t *testing.T, h *laneFillHarness, p *PRD, status TaskStatus, sta
 	})
 }
 
-// Lane counts and occupancy are true (design piece 57): a finished Automaton frees its lane.
+// Lane counts and occupancy are true (defect 69cc0001 of feature 08-F038): a finished Automaton frees its lane.
 func TestAutomatonWaitingForMergeDoesNotOccupyALane(t *testing.T) {
 	h := newLaneFillHarness(t, "shadow")
 	p := h.addPRD("Done, branch not landed", PRDCompleted, "any", "")
@@ -51,7 +51,7 @@ func TestAutomatonWaitingForMergeDoesNotOccupyALane(t *testing.T) {
 	}
 }
 
-// Lane counts and occupancy are true (design piece 57): a finished Automaton frees its lane.
+// Lane counts and occupancy are true (defect 69cc0001 of feature 08-F038): a finished Automaton frees its lane.
 func TestAutomatonInBackoffDoesNotOccupyALane(t *testing.T) {
 	h := newLaneFillHarness(t, "shadow")
 	bo := NewBackoff()
