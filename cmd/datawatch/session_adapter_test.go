@@ -152,7 +152,7 @@ func TestAdapterFactsComeFromTodaysReads(t *testing.T) {
 		t.Errorf("work changed = %+v, want %q %q", f.WorkChanged, fingerprint, head)
 	}
 
-	// A claude-code session whose agent has not started, with no folder to read.
+	// The pi case above answers yes to both facts, so a hard-coded yes would pass without this one.
 	cc := adapterRecord(t, mgr, "bb02", "", session.Session{State: session.StateRunning, BackendFamily: "claude-code", TmuxSession: "cs-bb02"})
 	f, err = a.Facts(ctx, sessionfacts.Handle{ID: cc.FullID}, sessionfacts.WantStarted, sessionfacts.WantWorkChanged)
 	if err != nil {
