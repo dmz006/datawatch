@@ -10,7 +10,6 @@ import (
 	"github.com/dmz006/datawatch/internal/planrecords"
 )
 
-// productOpError gives a refusal from the product store the status a route would answer.
 type productOpError struct {
 	text   string
 	status int
@@ -39,7 +38,6 @@ func productOpFailure(err error, ref string) error {
 	return err
 }
 
-// mountProductOperations serves each product path through the registry; a method with no definition, or a daemon not yet started, is refused.
 func (s *Server) mountProductOperations(mux *http.ServeMux, reg *ops.Registry) {
 	seen := map[string]bool{}
 	for _, def := range planrecords.ProductOperations() {

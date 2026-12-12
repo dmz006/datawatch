@@ -17,12 +17,10 @@ type ProductCreateInput struct {
 	RoadmapPlan string     `json:"roadmap_plan,omitempty" desc:"The release plan that is the product's roadmap (id, uid or title)"`
 }
 
-// ProductGetInput is what product.get takes.
 type ProductGetInput struct {
 	Ref string `json:"ref" required:"true" desc:"The product's id, uid or title"`
 }
 
-// ProductListInput is what product.list takes.
 type ProductListInput struct {
 	IncludeArchived bool `json:"include_archived,omitempty" desc:"Also list archived products"`
 	ArchivedOnly    bool `json:"archived_only,omitempty" desc:"List archived products only"`
@@ -38,7 +36,6 @@ type ProductUpdateInput struct {
 	RoadmapPlan *string     `json:"roadmap_plan,omitempty" desc:"The release plan that is the roadmap; empty clears it"`
 }
 
-// ProductArchiveInput is what product.archive takes.
 type ProductArchiveInput struct {
 	Ref    string `json:"ref" required:"true" desc:"The product's id, uid or title"`
 	Reason string `json:"reason,omitempty" desc:"Why it is archived"`
@@ -60,7 +57,6 @@ type ProductView struct {
 	UpdatedAt     string     `json:"updated_at"`
 }
 
-// ProductListOutput is what product.list answers.
 type ProductListOutput struct {
 	Products []ProductView `json:"products"`
 }
