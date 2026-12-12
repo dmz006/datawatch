@@ -137,6 +137,16 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Project timeline release plans — by level and by theme — next minor above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Release plan timeline read by level, 2000-item plan | `TestPlanHolds2000AndTimelineLoadsByLevel` | `go test ./internal/server -run 'TestPlanHolds2000AndTimelineLoadsByLevel' -count=1` | A release plan holds 2000 items; the timeline loads it level by level | unit (httptest) | **Yes** (`internal/server/plan_large_test.go`) | Pass | **No** | Not driven on a live daemon |
+| Chat and CLI show a release plan by level, with themes and unplaced items | `TestFormatProjectTimelineReleasePlanThemes`, `TestProjectTimelineChatReleasePlanByLevel`, `TestFormatProjectTimelineUnplacedItemsGroupApart`, `TestFormatProjectTimelineOrdinaryPlanHasNoUnplacedHeader` | `go test ./internal/router -run 'ReleasePlan\|UnplacedItems\|OrdinaryPlan\|ProjectTimeline'` | An item in no theme is listed apart; an ordinary plan has no unplaced header | unit | **Yes** (`internal/router/project_record_cmd_test.go`) | Pass | **No** | Fakes; no live chat session |
+| Project Gantt release-plan rows (web app) | `app-projects-gantt-release-plan.test.js` | `node --test internal/server/web/app-projects-gantt-release-plan.test.js` | Plan rows and their themes draw in the Gantt | Node unit (VM browser stub) | **Yes** | Pass | **No** | Not driven on a live daemon |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

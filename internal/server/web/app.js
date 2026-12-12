@@ -4797,17 +4797,7 @@ function _projectHistoryHTML(hist, bare) {
 }
 
 // ── Project Gantt: one expandable timeline from GET /api/projects/{name}/timeline ──
-// The Gantt opens at the whole project over the range "All time": one row per
-// arc (first to last activity; an arc with no activity is planned and has no
-// bar) plus an "Automata with no arc" group. A row expands to its Automata and
-// an Automaton to its tasks; children are fetched on the first expand only
-// (level=automata&parent=<id>, level=tasks&automaton=<id>) and paged with
-// next_cursor. The expanded set is remembered per browser and project. Presets
-// (All, 90, 30, 7 days), wheel zoom and drag pan move the visible range, which
-// is also printed as text. Work still running draws to now. Every loaded row
-// is drawn and each level pages with a Load more row. The time
-// maths are pure helpers so node tests can call them. Bars use the dashboard
-// Timeline's state colours.
+// The time maths are pure helpers so node tests can call them.
 // Each preset: key, days (0 = all time), and the literal i18n key of its label.
 const _PROJECTS_GANTT_PRESETS = [['all', 0, 'projects_gantt_preset_all'], ['90d', 90, 'projects_gantt_preset_90d'], ['30d', 30, 'projects_gantt_preset_30d'], ['7d', 7, 'projects_gantt_preset_7d']];
 const _PROJECTS_GANTT_DEFAULT_WINDOW = 'all';
@@ -5160,7 +5150,7 @@ function _projectsGanttRangeRows(g) {
 }
 
 // The two surfaces that draw the Gantt: the project page and the focus page. The
-// draw code reads its handler names, element ids and row cap from one of these.
+// draw code reads its handler names and element ids from one of these.
 const _PROJECTS_GANTT_UI = { preset: 'projectsGanttPreset', toggle: 'projectsGanttToggle', more: 'projectsGanttMore', wheel: 'projectsGanttWheel', down: 'projectsGanttDown', axisId: 'projectGanttAxis', chartId: 'projectGanttChart', rangeId: 'projectGanttRange', rangeTextKey: 'projects_gantt_range_text', emptyKey: 'projects_gantt_empty', cap: Infinity, focusButtons: true, edgeMode: 'projectsGanttEdgeMode', edge: 'projectsGanttEdgeFocus' };
 const _PROJECTS_FOCUS_UI = { preset: 'projectsFocusPreset', toggle: 'projectsFocusToggle', more: 'projectsFocusToggle', wheel: 'projectsFocusWheel', down: 'projectsFocusDown', axisId: 'projectFocusAxis', chartId: 'projectFocusChart', rangeId: 'projectFocusRange', rangeTextKey: 'projects_gantt_focus_range_text', emptyKey: 'automation_gantt_focus_empty', cap: Infinity, focusButtons: false, edgeMode: 'projectsGanttEdgeMode', edge: 'projectsGanttEdgeFocus' };
 
