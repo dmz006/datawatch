@@ -625,6 +625,19 @@ How the trace store, its reads and its monitoring were checked. Every Go command
 
 Not done here: the live run against a sandbox daemon. The automaton that built this runs under a no-daemon rule, which conflicts with the Phase Completion Checklist item for a live test. The run is owed at the merge step: `bash scripts/release-smoke.sh` and `bash scripts/run-tests.sh --stories=TS-847`. See [the agent tracing plan](plans/2026-11-04-agent-tracing.md) and the "Agent tracing" section of [testing-tracker.md](testing-tracker.md).
 
+## Reopened Automaton keeps no old merge proof (results)
+
+Bug record for `TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted`. Run with `env -u TMUX -u TMUX_TMPDIR`; no daemon was started.
+
+| Step | Expected | Actual |
+|---|---|---|
+| A completed Automaton carries a merge commit, a release and a shipped refusal; reset it to draft | Not Completed; commit and release in the proof history; one `closed_outcome_cleared` decision | Before the fix: FAIL, `old merge proof kept: commit "abc123def456"`. After: PASS |
+| Same Automaton, reset one task instead | Same, status running | Before: FAIL, same message. After: PASS |
+| A task already pending, or a closed outcome still standing, then a task reset | Proof set aside | After: PASS |
+| Retry a task on a running Automaton | Proof kept, history empty | PASS before and after |
+
+Command: `go test ./internal/autonomous -run TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted -count=1`.
+
 ## Historical Feature Tests
 
 ### 1. Splash Screen

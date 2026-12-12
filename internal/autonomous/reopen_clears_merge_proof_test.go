@@ -2,8 +2,6 @@ package autonomous
 
 import "testing"
 
-// docs/datawatch-definitions.md line 1020 (**Completed**): "an open one does not
-// [read Completed] without a shipped record". A reopened Automaton has none.
 func shippedCompletedRig(t *testing.T, status PRDStatus) *mergedFinishRig {
 	t.Helper()
 	r := mergedFinishFixture(t, "abc123def456", &mergedFinishGit{inMain: true})
@@ -12,6 +10,7 @@ func shippedCompletedRig(t *testing.T, status PRDStatus) *mergedFinishRig {
 	m.Store().WithLock(func() {
 		p.Status = status
 		p.MergedInRelease = "v9.1.0"
+		p.ShippedRefusal = &ShippedRefusalRecord{Release: "v9.1.0"}
 	})
 	if err := m.Store().SavePRD(p); err != nil {
 		t.Fatal(err)
@@ -19,6 +18,8 @@ func shippedCompletedRig(t *testing.T, status PRDStatus) *mergedFinishRig {
 	return r
 }
 
+// docs/datawatch-definitions.md line 1020 (**Completed**): "an open one does not
+// [read Completed] without a shipped record". A reopened Automaton has none.
 func TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted(t *testing.T) {
 	check := func(t *testing.T, r *mergedFinishRig, wantStatus PRDStatus) {
 		t.Helper()
@@ -38,6 +39,9 @@ func TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted(t *testing.T) {
 		if PRDEffectiveDisplayStatus(got, true) == CompletedDisplayStatus {
 			t.Errorf("displayed status reads completed")
 		}
+		if got.ShippedRefusal != nil {
+			t.Errorf("shipped refusal kept: %+v", got.ShippedRefusal)
+		}
 		if code, _ := closedWorkRefusal(got); code != "" {
 			t.Errorf("closedWorkRefusal = %q; want none", code)
 		}
@@ -55,6 +59,25 @@ func TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted(t *testing.T) {
 			t.Fatal(err)
 		}
 		check(t, r, PRDRunning)
+	})
+	t.Run("recovery of an already pending task", func(t *testing.T) {
+		r := shippedCompletedRig(t, PRDCompleted)
+		r.m.Store().WithLock(func() { r.prd.Story[0].Tasks[0].Status = TaskPending })
+		if _, err := r.m.ResetTask(r.prd.ID, r.prd.Story[0].Tasks[0].ID, "operator", true); err != nil {
+			t.Fatal(err)
+		}
+		check(t, r, PRDRunning)
+	})
+	t.Run("task reset while a closed outcome still stands", func(t *testing.T) {
+		r := shippedCompletedRig(t, PRDRunning)
+		r.m.Store().WithLock(func() { r.prd.ClosedOutcome = "delivered" })
+		if _, err := r.m.ResetTask(r.prd.ID, r.prd.Story[0].Tasks[0].ID, "operator", true); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := r.m.Store().SnapshotPRD(r.prd.ID)
+		if got.MergeCommit != "" || len(got.ProofHistory) != 1 {
+			t.Fatalf("old merge proof kept: commit %q history %d", got.MergeCommit, len(got.ProofHistory))
+		}
 	})
 	// A retry of one task on an Automaton that was never closed keeps its proof.
 	t.Run("task retry on a running Automaton", func(t *testing.T) {
