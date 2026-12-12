@@ -3067,3 +3067,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | A held entry has its state, reason and held-since time from the first time it can be listed or read from disk. |
 | **Actual** | Fixed: the test passes 20 of 20. Without the fix both of its cases fail. |
 | **Result** | PASS |
+
+## A scan setting written off was applied only after a restart (2026-12-11)
+
+### BUG: `PUT /api/config` stored a scan `false` or `0` but the running daemon kept the old value
+
+| Field | Details |
+|-------|---------|
+| **Description** | `false` and `0` were left out of the JSON handed to the running Automata manager, so the old value stayed until a restart, although the reply listed the key under `applied`. |
+| **Steps** | Offline, own `HOME` and `TMUX_TMPDIR`, `TMUX` removed. `go test ./internal/server -run '^TestConfigWriteTurnsScanSettingsOffAtOnce$' -count=1` (calls the `PUT /api/config` handler; no daemon). |
+| **Expected** | After writing `false` and `0`, the running settings read `false` and `0`. |
+| **Actual** | Fixed: ok. Unfixed `api.go`: FAIL, `live scan after writing false and 0 = {Enabled:true ... MaxFindings:7 ... FixLoopEnabled:true ...}`. Not run against a real daemon. |
+| **Result** | PASS |
