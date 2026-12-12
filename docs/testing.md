@@ -331,6 +331,16 @@ What a passing lean session looks like, and what a fallback reason on the sessio
 
 **Actual:** covered by the node tests for the multi-server version-skew file and the page audit (`docs/plans/reports/version-skew-audit.md`); the browser story `TS-845` is authored and syntax-checked, not yet run against the sandbox daemon.
 
+## Verifier slots in lane utilization and the requirements report
+
+**Defect:** the verifier slots were missing from the lane utilization view and the requirements report: the JSON carried no slot counts, the CLI lane utilization text printed no slots line, and the requirements report text printed none at all, even when a node-verify pool with a limit admitted verifier sessions.
+
+**Steps:** wire the admission ledger on the autonomous manager with a node-verify pool that has a limit and held slots; take a lane utilization and a requirements report; also read both with the ledger absent.
+
+**Expected:** the lane utilization JSON carries a `verifier_slots` field with `total`, `in_use` and `free` matching the pool; the CLI lane utilization text gains a verifier slots line; the requirements report JSON and text also show the slots; with no ledger the slots read zero so the text says `none`.
+
+**Actual:** covered by `TestLaneUtilizationHasVerifierSlots` and `TestRequirementsReportTextShowsVerifierSlots` in `internal/autonomous/verifier_slots_test.go` and `TestLaneUtilizationTextShowsVerifierSlots` in `cmd/datawatch/cli_lane_utilization_verifier_test.go`; all pass. The unit tests use the real capacity ledger; no live pool was measured.
+
 ## Internal-Ref Leak Check
 
 - `scripts/check-no-internal-refs.sh` blocks internal tracking IDs from leaking into

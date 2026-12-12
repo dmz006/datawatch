@@ -7,8 +7,6 @@ import (
 	"github.com/dmz006/datawatch/internal/capacity"
 )
 
-// VerifierSlots is the verifier capacity: the slots the ledger admits verifier
-// sessions on, how many are taken and how many are free.
 type VerifierSlots struct {
 	Total int `json:"total"`
 	InUse int `json:"in_use"`
@@ -32,8 +30,7 @@ func verifierSlotsFromStatus(st capacity.Status) VerifierSlots {
 	return v
 }
 
-// VerifierSlots reports the verifier slots from the admission ledger; zero
-// slots when no ledger is wired.
+// Zero slots when no ledger is wired.
 func (m *Manager) VerifierSlots() VerifierSlots {
 	if m == nil {
 		return VerifierSlots{}
@@ -45,7 +42,6 @@ func (m *Manager) VerifierSlots() VerifierSlots {
 	return verifierSlotsFromStatus(led.Snapshot())
 }
 
-// Text is the one line the text surfaces print for the slots.
 func (v VerifierSlots) Text() string {
 	if v.Total == 0 {
 		return "none"
