@@ -157,7 +157,9 @@ func TestDaemonStartReadsTheProxyNumbers(t *testing.T) {
 	}
 	pool, queue = proxy.PoolConfigFrom(&config.Config{Proxy: config.ProxyConfig{HealthInterval: -1,
 		RequestTimeout: -1, OfflineQueueSize: -1, CircuitBreakerThreshold: -1, CircuitBreakerReset: -1}})
-	if pool != proxy.DefaultPoolConfig() || queue != 100 {
+	defaults := proxy.PoolConfig{HealthInterval: 30 * time.Second, RequestTimeout: 10 * time.Second,
+		CircuitBreakerThreshold: 3, CircuitBreakerReset: 30 * time.Second}
+	if pool != defaults || queue != 100 {
 		t.Fatalf("negative values = %+v queue %d, want the defaults", pool, queue)
 	}
 }

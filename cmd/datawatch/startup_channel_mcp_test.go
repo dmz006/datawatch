@@ -61,6 +61,7 @@ type startupVariant struct {
 	flags       []string
 	webhookPort bool
 	upLine      string
+	extraYAML   string
 }
 
 func startStartupDaemonAs(t *testing.T, v startupVariant, mcpList string, recorded ...string) *startupDaemon {
@@ -153,7 +154,7 @@ server:
   token: ""
 update:
   enabled: false
-`, dirs["data"], startupHostname, httpPort, tlsPort)+d.webhookYAML(v, freePort)), 0o600); err != nil {
+`, dirs["data"], startupHostname, httpPort, tlsPort)+d.webhookYAML(v, freePort)+v.extraYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	logFile, err := os.Create(d.log)

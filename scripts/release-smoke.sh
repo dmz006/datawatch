@@ -8366,6 +8366,11 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+H "101. Proxy settings: a number below 1 is refused"
+PX=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X PUT "$BASE/api/config" -H 'Content-Type: application/json' -d '{"proxy.health_interval":0}' || echo "000")
+[[ "$PX" == "400" ]] && ok "PUT /api/config refuses proxy.health_interval=0" || ko "proxy.health_interval=0 returned $PX"
+
+# ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"
