@@ -43,5 +43,13 @@ stub_gosec '{"Golang errors":{"scripts/x/testdata/fixture/y.go":[{"line":1,"colu
 run_step
 check "testdata-only load error: exit zero" "$([ "$RC" -eq 0 ]; echo $?)"
 
+# An early return must not leave the report file or the work folder in TMPDIR.
+printf '#!/bin/sh\ncase "$*" in *gosec_go_dir*) exit 1;; esac\nexec "%s" "$@"\n' "$(command -v python3)" > "$TMP/bin/python3"; chmod +x "$TMP/bin/python3"
+mkdir -p "$TMP/leak"
+TMPDIR="$TMP/leak" run_step
+check "go dir error: exit non-zero" "$([ "$RC" -ne 0 ]; echo $?)"
+check "go dir error: no temp files left" "$([ -z "$(ls -A "$TMP/leak")" ]; echo $?)"
+rm -f "$TMP/bin/python3"
+
 echo "failures: $fail_count"
 [ "$fail_count" -eq 0 ]

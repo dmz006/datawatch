@@ -228,7 +228,10 @@ the count alone would pass. Only `testdata` fixtures may stay unloadable
 (`validate_change.broken_packages`). Its shell test is
 `scripts/pre-tag-gosec_test.sh`: a load error outside `testdata` must fail the
 step, and a `testdata`-only load error must not. The test stands in for gosec
-with a stub on PATH; a real run of the step is not yet recorded here.
+with a stub on PATH, so it skips gosec's own run and the JSON that run writes
+(the stub prints a file). The later real run is the gosec step of
+`make pre-tag` (also `PRE_TAG_ONLY=gosec bash scripts/pre-tag.sh` on the
+release host).
 
 ## Smoke checks: the no-config-copy rule (smoke-check-task)
 

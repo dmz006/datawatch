@@ -79,8 +79,8 @@ s_govulncheck() { govulncheck ./...; }
 s_gosec() {
   local out rc gowork gotool
   out="$(mktemp)" || return 1
-  gowork="$(mktemp -d)" || return 1
-  gotool="$(python3 -I -c 'import sys; sys.path.insert(0, "scripts"); import validate_change as v; print(v.gosec_go_dir(sys.argv[1]))' "$gowork")" || return 1
+  gowork="$(mktemp -d)" || { rm -f "$out"; return 1; }
+  gotool="$(python3 -I -c 'import sys; sys.path.insert(0, "scripts"); import validate_change as v; print(v.gosec_go_dir(sys.argv[1]))' "$gowork")" || { rm -rf "$gowork"; rm -f "$out"; return 1; }
   local exclude
   exclude="$(grep -v '^#' .gosec-exclude | tr '\n' ',' | sed 's/,$//')"
   PATH="$gotool:$PATH" gosec -exclude="$exclude" -exclude-dir=.claude -severity=high -confidence=medium \
