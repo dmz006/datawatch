@@ -232,7 +232,12 @@ func TestDeclareRefusesWhatTheTableCannotHold(t *testing.T) {
 		"bad default":            func(s *Setting) { s.Default = 4 },
 		"enum without values":    func(s *Setting) { s.Type.Kind = Enum },
 		"enum without a default": func(s *Setting) { s.Type = Type{Kind: Enum, Values: []string{"off", "on"}} },
-		"secret that is no text": func(s *Setting) { s.Type.Kind, s.Secret = Bool, true },
+		"secret that is no text": func(s *Setting) {
+			s.Type.Kind, s.Secret, s.Field = Bool, true, func(c *config.Config) any { return &c.Proxy.Enabled }
+		},
+		"tighter that does not fit": func(s *Setting) {
+			s.Type.Kind, s.Control, s.Tighter, s.Field = Bool, true, TighterAdding, func(c *config.Config) any { return &c.Proxy.Enabled }
+		},
 	} {
 		s := ok
 		s.Key = "test.other"
@@ -302,5 +307,13 @@ func TestApplyConvertsAndBoundsValues(t *testing.T) {
 	}
 	if !put("test.names", []any{"a", "b"}) || strings.Join(cfg.NotifyExclude, ",") != "a,b" {
 		t.Fatalf("list = %v", cfg.NotifyExclude)
+	}
+}
+
+// Source: settings table design, section C: a lower level may never loosen, so a bad value refuses the read.
+func TestBadLowerValueRefusesTheRead(t *testing.T) {
+	declareForTest(t, testControls()...)
+	if _, err := Resolve(&config.Config{}, memoryStore{"project/p1/test.number": "lots"}, testScope, "test.number"); err == nil {
+		t.Fatal("a bad value at a lower level was read without an error")
 	}
 }
