@@ -29,6 +29,14 @@ func TestDormantListsTheSwitchesItMissed(t *testing.T) {
 			t.Errorf("%s bad row %+v", key, f)
 		}
 	}
+	if got := m[DormantKeyCleanupMode].State; got != DormantStateShadow {
+		t.Errorf("cleanup_mode report state = %q, want shadow", got)
+	}
+	off := &config.Config{}
+	off.Autonomous.Automation.CleanupMode = config.CleanupModeOff
+	if f := byKey(ListDormantFeatures(off, nil))[DormantKeyCleanupMode]; f.Current != "off" || f.State != DormantStateOff {
+		t.Errorf("cleanup_mode off row %+v", f)
+	}
 	if !reflect.DeepEqual(cfg, before) {
 		t.Fatal("config changed")
 	}

@@ -142,7 +142,7 @@ func dormantSpecs() []dormantSpec {
 				return s.Wake.Enabled
 			}),
 		boolSpec(DormantKeyAutonomous, "Automata background loop",
-			"When on, the Automata background loop runs and drives planned work; when off no Automaton is advanced by the daemon.",
+			"When on, the daemon runs the Automata background loop (timed merge retries, clean-up passes and the daily pending-branch alert); running an Automaton yourself still works when this is off.",
 			func(c *config.Config) bool { return c.Autonomous.Enabled }),
 		boolSpec(DormantKeyMergeDeployRun, "Merge and deploy runs",
 			"When on, a merge run or deploy run request may act; when off each request is refused and audited, and the supervisor loop merge and deploy jobs are held.",
