@@ -8,7 +8,8 @@ import (
 	"testing"
 )
 
-// Source: work controls design, goal field: automation_create and automation_update take it.
+// docs/mcp.md: automation_create and automation_update take goal; the REST server is a stand-in
+// here, and the release smoke run covers the stored goal.
 func TestAutomationGoalMCP(t *testing.T) {
 	var got map[string]any
 	s := capacityTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -39,5 +40,17 @@ func TestAutomationGoalMCP(t *testing.T) {
 	}
 	if _, ok := got["goal"]; ok {
 		t.Fatalf("omitted goal must not be sent: %v", got)
+	}
+	if _, err := s.handleAutomationUpdate(context.Background(), callReq(map[string]any{"id": "a1", "goal": "new goal"})); err != nil {
+		t.Fatal(err)
+	}
+	if got["goal"] != "new goal" {
+		t.Fatalf("goal not forwarded on update: %v", got)
+	}
+	if _, err := s.handleAutomationUpdate(context.Background(), callReq(map[string]any{"id": "a1", "goal": ""})); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got["goal"]; ok {
+		t.Fatalf("empty goal must not be sent: %v", got)
 	}
 }
