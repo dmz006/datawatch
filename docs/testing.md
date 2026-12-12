@@ -2956,3 +2956,17 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | The member starts on approval with no `approve_not_started` notice, `return_to_draft` answers 200, and a later draft member, a member off the cursor, a paused Automation and a budget stop are not released. |
 | **Actual** | Return to draft and the four stays-blocked cases pass, and the member starts on approval. The approval no longer records "will not start" for a member the Automation follows, on either the API or the manager route (`TestManagerApproveOfAFollowedDraftMemberRaisesNoNotStartedNotice`). Smoke section 101 is added to `scripts/release-smoke.sh` but was not run; no run on a running daemon. |
 | **Result** | PASS |
+
+## Settings saves that stored nothing (v9.188.8)
+
+### BUG: the Proxy and Git hosts cards and Default LLM backend reported a save that stored nothing, and the config editor sent the whole document
+
+| Field | Details |
+|-------|---------|
+| **Description** | The Proxy and Git hosts cards sent `{key, value}`; Default LLM backend wrote a key that is not a setting and listed LLM entry names, which the daemon does not start on; the config editor sent every loaded block, and after a save refused in part it could send nothing and say "Saved". |
+| **Steps** | `node --test internal/server/web/*.test.js`; `go test ./internal/server -run 'DefaultBackendMustBe\|WebConfigKeys'`. Stand-ins: a browser stub and a fake daemon. Not covered: a real browser, a running daemon. |
+| **Expected** | Each control stores its setting; a name that is no built-in backend is refused; a value put back after a refused save is sent. |
+| **Actual** | Unit tests pass; with each fix removed the matching test fails. Not tried in a browser against a running daemon. |
+| **Result** | PASS (unit) |
+
+Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) then ran the four controls in a browser against a sandbox daemon and passed; release smoke section 103 checks the refused backend name.

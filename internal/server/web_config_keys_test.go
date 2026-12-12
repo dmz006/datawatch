@@ -1,5 +1,4 @@
-// The two key lists the web app's node test checks against (web/app-config-write-keys.test.js)
-// are true of the real handler: every "stored" key is accepted, every "unstored" key is refused.
+// Source: docs/operations.md, "Settings the general settings route does not store".
 
 package server
 

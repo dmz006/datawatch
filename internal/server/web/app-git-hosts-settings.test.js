@@ -97,6 +97,7 @@ test('buildHostsPatch drops fields hidden for the kind or source', () => {
   assert.equal(res.value[0].vault_secret, undefined);
 });
 
+// Source: docs/howto/connect-git-host.md, Git hosts card: it keeps a GitHub entry's base_url.
 test('a stored GitHub Enterprise base URL is saved back', () => {
   const groups = G.hostsFromConfig({ git: { hosts: [
     { name: 'ent', kind: 'github', base_url: 'https://github.example.test' },

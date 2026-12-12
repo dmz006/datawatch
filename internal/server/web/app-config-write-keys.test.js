@@ -1,5 +1,5 @@
-// Every key the web app writes is stored by the daemon or named as unstored (../testdata/web_config_keys.json,
-// checked by web_config_keys_test.go). WEB_CONFIG_KEYS_UPDATE=1 rewrites the "stored" list.
+// Source: docs/operations.md, "Settings the general settings route does not store": every key the web app writes is stored or named.
+// WEB_CONFIG_KEYS_UPDATE=1 rewrites the "stored" list.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +17,6 @@ const NOT_A_WRITE = new Set([
   'packs.inputs.key', 'packs.inputs.values',
   // Saves through /api/autonomous/decompose-lint/config.
   'autonomous.decompose_lint',
-  // A button, and translation keys.
   'whisper.test_button',
   'mcp.resources.tab', 'mcp.resources.templates', 'mcp.resources.empty', 'mcp.resources.read',
   'mcp.sampling.tab', 'mcp.sampling.empty', 'mcp.sampling.latency',
@@ -36,8 +35,7 @@ function sections() {
   return new Set([...struct[1].matchAll(/yaml:"([a-z_0-9]+)/g)].map(m => m[1]));
 }
 
-// literalKeys finds every quoted "section.name" in the web scripts. A literal
-// ending in a dot is the front of a built key; computedKeys covers those.
+// A literal ending in a dot is the front of a built key; computedKeys covers those.
 function literalKeys() {
   const known = sections();
   const out = new Set();
@@ -98,8 +96,6 @@ function fieldKeys(sb) {
     .map(f => f.key));
 }
 
-// sentBy runs one of the web app's own save functions and returns the keys of
-// the PUT /api/config bodies it sends.
 function sentBy(sb, script) {
   const keys = [];
   const record = (url, opts) => {
@@ -124,7 +120,6 @@ function sentBy(sb, script) {
 function drivenKeys(sb) {
   const out = new Set();
   const run = script => sentBy(sb, script).forEach(k => out.add(k));
-  // Communication channels, and the LLM kinds that still use the popup.
   const popups = read(sb, 'Object.keys(BACKEND_FIELDS).concat(Object.entries(LLM_CFG_SECTION)'
     + '.filter(([n]) => !_llmSessionBackendKinds.has(n)).map(([, s]) => s))');
   for (const s of popups) {
@@ -137,8 +132,6 @@ function drivenKeys(sb) {
   return out;
 }
 
-// computedKeys: one example of each key built from a name the operator or the
-// daemon supplies.
 function computedKeys(sb) {
   const out = [
     'autonomous.task_templates.mode.example',
