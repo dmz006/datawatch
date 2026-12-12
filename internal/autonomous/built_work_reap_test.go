@@ -65,3 +65,35 @@ func TestRemoteReapKeepsBuiltWork(t *testing.T) {
 		t.Fatalf("completed work: reaped %+v, held %+v", rep.Reaped, rep.Held)
 	}
 }
+
+// Status plan, built awaiting proof: the remote reaper keeps origin's branch of built work that an unbuilt Automaton shares.
+func TestRemoteReapKeepsTheBuiltBranchAnUnbuiltAutomatonShares(t *testing.T) {
+	r := newMERig(t)
+	src, _ := r.automaton(PRDArchived)
+	c1, err := r.m.CarryForwardArchived(src.ID, "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(10 * time.Millisecond)
+	c2, err := r.m.CarryForwardArchivedForced(src.ID, "operator", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1.Status = PRDBuiltAwaitingProof
+	r.save(c1)
+	gitRun(t, r.repo, "commit", "-q", "--allow-empty", "-m", "main moves on")
+	gitRun(t, r.repo, "cherry-pick", c1.Git.Branch)
+	gitRun(t, r.repo, "push", "-q", "origin", "main", c1.Git.Branch)
+	list := r.m.reapPRDs()
+	rep, err := RemoteReapPass(context.Background(), NewMergeGitRunner(), r.repo, list, time.Now().Add(time.Hour), 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	left := gitOut(t, r.origin, "branch", "--list", c1.Git.Branch)
+	if len(rep.Reaped) != 0 || left == "" {
+		t.Errorf("origin's branch of built work: removed=%d, on origin=%q", len(rep.Reaped), left)
+	}
+	if len(rep.Held) == 0 || rep.Held[0].AutomatonID != c1.ID || rep.Held[0].Reason != builtBranchesKeptText {
+		t.Errorf("held %+v, want the built Automaton %s named (not %s)", rep.Held, c1.ID, c2.ID)
+	}
+}

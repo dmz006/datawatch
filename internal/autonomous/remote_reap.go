@@ -264,6 +264,13 @@ func remoteReapPass(ctx context.Context, git MergeGitRunner, repo string, prds [
 		return rep, nil
 	}
 
+	builtBy := map[string]string{}
+	for _, p := range prds {
+		if p != nil && NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
+			builtBy[strings.TrimSpace(p.Git.Branch)] = p.ID
+		}
+	}
+
 	seen := make(map[string]bool, len(prds))
 	for _, p := range prds {
 		if p == nil {
@@ -281,7 +288,8 @@ func remoteReapPass(ctx context.Context, git MergeGitRunner, repo string, prds [
 			rep.Held = append(rep.Held, entry)
 		}
 
-		if NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
+		if id := builtBy[branch]; id != "" {
+			entry.AutomatonID = id
 			held(builtBranchesKeptText)
 			continue
 		}
