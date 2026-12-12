@@ -18,7 +18,7 @@ func (s *savedRows) Save(projectDir, content, summary, role, sessionID string, e
 	return int64(len(s.contents)), nil
 }
 
-// 09-F017: the summary row does not copy the whole task; an empty hook save writes nothing.
+// Design piece 48, memory holds lessons only: no whole task in the summary row, no empty hook save.
 func TestSessionSummaryRowDoesNotHoldTheWholeTaskAndAnEmptyHookSaveWritesNothing(t *testing.T) {
 	rec := &savedRows{}
 	r := NewRetriever(rec, &fixedEmbedder{}, 5)
@@ -61,5 +61,38 @@ func TestSessionSummaryRowDoesNotHoldTheWholeTaskAndAnEmptyHookSaveWritesNothing
 	}
 	if b, err := os.ReadFile(calls); err == nil {
 		t.Errorf("a transcript with no user message still posted a save: %s", b)
+	}
+}
+
+// Positive control: a transcript with a user message must still post its topic.
+func TestPreCompactHookPostsTheTopicWhenThereIsAUserMessage(t *testing.T) {
+	dir := t.TempDir()
+	transcript := filepath.Join(dir, "t.jsonl")
+	if err := os.WriteFile(transcript, []byte(`{"message":{"role":"user","content":"fix the build"}}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "bin")
+	calls := filepath.Join(dir, "curl.calls")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stub := "#!/bin/bash\necho \"$@\" >> " + calls + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	scripts := t.TempDir()
+	EnsureHookScripts(scripts)
+	cmd := exec.Command("bash", filepath.Join(scripts, "datawatch_precompact_hook.sh"))
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	cmd.Stdin = strings.NewReader(`{"transcript_path":"` + transcript + `"}`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("hook failed: %v: %s", err, out)
+	}
+	b, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatalf("want one save with the topic, got none: %v", err)
+	}
+	if !strings.Contains(string(b), "remember: [pre-compact] Topics: fix the build") {
+		t.Errorf("want one save with the topic, got %q", b)
 	}
 }

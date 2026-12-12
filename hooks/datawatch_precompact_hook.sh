@@ -46,7 +46,8 @@ with open(sys.argv[1]) as f:
                     topics.add(' '.join(words))
         except:
             pass
-print('[pre-compact] Topics: ' + '; '.join(list(topics)[:5]))
+topics.discard('')
+if topics: print('[pre-compact] Topics: ' + '; '.join(list(topics)[:5]))
 PYEOF
 2>/dev/null)
 

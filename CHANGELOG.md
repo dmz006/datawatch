@@ -17,6 +17,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Resetting an Automaton to draft, or resetting a task of finished or closed work, now moves the old merge proof into `proof_history`, so redone work no longer reads completed on the old merge.
 - An Automation activated while its first member is a draft now starts it when you approve it, and can be returned to draft.
 - A project's automation policy is found through the Automaton's project link first, and a directory written with a trailing slash still matches.
+- A session summary saved to memory no longer holds the whole task text, and the pre-compact hook no longer saves a line with no topics.
 
 ## v9.188.18 — proxy settings table, landing settings, rules-file writing removed
 

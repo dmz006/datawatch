@@ -142,22 +142,12 @@ func (r *Retriever) RecallInNamespaces(query string, namespaces []string) ([]Mem
 	return nb.SearchInNamespaces(namespaces, vec, r.topK)
 }
 
-// sessionSummaryTaskRunes keeps a summary row small: the session record already holds the whole task.
-const sessionSummaryTaskRunes = 200
-
-func sessionTaskHead(task string) string {
-	if r := []rune(task); len(r) > sessionSummaryTaskRunes {
-		return string(r[:sessionSummaryTaskRunes]) + "…"
-	}
-	return task
-}
-
 // SaveSessionSummary stores a session summary with embedding on completion.
 func (r *Retriever) SaveSessionSummary(projectDir, sessionID, task, summary string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	content := fmt.Sprintf("Task: %s (full task in session %s)\nSummary: %s", sessionTaskHead(task), sessionID, summary)
+	content := fmt.Sprintf("Task: in session %s\nSummary: %s", sessionID, summary)
 	vec, err := r.embedder.Embed(ctx, content)
 	if err != nil {
 		log.Printf("[memory] embedding session summary failed: %v", err)
