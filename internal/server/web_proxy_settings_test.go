@@ -1,8 +1,8 @@
 package server
 
 import (
-	"os"
-	"regexp"
+	"encoding/json"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -10,20 +10,24 @@ import (
 	"github.com/dmz006/datawatch/internal/settings"
 )
 
-// Source: settings table design, "Web screen": the key list of loadProxySettings equals the table's.
+// Source: settings table design, "Web screen": the settings the proxy screen saves equal the table's.
 func TestWebProxyScreenKeysEqualTheTable(t *testing.T) {
-	raw, err := os.ReadFile("web/app.js")
+	const render = `
+const src = require('fs').readFileSync('web/app.js', 'utf8');
+const from = src.indexOf('function loadProxySettings(');
+const fn = src.slice(from, src.indexOf('\n}', from) + 2);
+const el = { innerHTML: '' };
+new Function('document', 'apiFetch', '_fedMsg', 't', fn + '\nloadProxySettings();')(
+  { getElementById: () => el }, () => Promise.resolve({}), () => '', () => '');
+setImmediate(() => console.log(JSON.stringify([...el.innerHTML.matchAll(/ProxySetting\('([^']+)'/g)].map(m => m[1]))));
+`
+	out, err := exec.Command("node", "-e", render).Output()
 	if err != nil {
-		t.Fatal(err)
-	}
-	_, body, found := strings.Cut(string(raw), "function loadProxySettings(")
-	body, _, closed := strings.Cut(body, "\n}")
-	if !found || !closed {
-		t.Fatal("web/app.js has no loadProxySettings function")
+		t.Fatalf("running loadProxySettings: %v", err)
 	}
 	var screen []string
-	for _, m := range regexp.MustCompile(`key:\s*'(proxy\.[^']*)'`).FindAllStringSubmatch(body, -1) {
-		screen = append(screen, m[1])
+	if err := json.Unmarshal(out, &screen); err != nil {
+		t.Fatalf("%v: %s", err, out)
 	}
 	slices.Sort(screen)
 
@@ -34,6 +38,6 @@ func TestWebProxyScreenKeysEqualTheTable(t *testing.T) {
 		}
 	}
 	if len(table) == 0 || !slices.Equal(screen, table) {
-		t.Errorf("the web proxy screen lists %v, the settings table %v", screen, table)
+		t.Errorf("the web proxy screen saves %v, the settings table %v", screen, table)
 	}
 }
