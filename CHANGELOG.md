@@ -17,6 +17,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A reopened Automaton no longer keeps its old merge proof, so it can no longer read Completed with nothing changed. The old commit and release are kept in its proof history.
 - A crash while handling one Discord message no longer stops the daemon.
 - A start that waited for capacity checks the model use again, so switching the default LLM backend during the wait cannot launch a backend that is not allowed for that work.
+- The Automata list status filter now accepts `held` in addition to the existing status values, so an Automaton in the held state can be found through `GET /api/autonomous/prds?status=held` and the same filter in the CLI, MCP, chat, comm, web view and Android/iPhone interfaces.
 
 ### Added
 - Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.

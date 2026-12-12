@@ -3,7 +3,7 @@ package autonomous
 import "testing"
 
 // docs/api/autonomous.md (Automata list, status=<list>): the filter matches the displayed status, so a held Automaton must show as held.
-func TestAutomataListAcceptsTheHeldStatusFilter(t *testing.T) {
+func TestAutomataSummaryShowsHeldAutomatonAsHeld(t *testing.T) {
 	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
 	if err != nil {
 		t.Fatal(err)

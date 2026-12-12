@@ -1774,3 +1774,13 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Interface | Tested | Validated | Test conditions and notes |
 |---|---|---|---|
 | A cleared or changed node pin is followed without a restart | **Yes** (`TestPinKeeperFollowsTheNodeRecord`, `TestPinKeeperDoesNothingAfterThePinIsCleared`, `TestPinKeeperLoadsTheNewPinAfterItChanges`) | **No** | Unit; fake ollama (`httptest`); `go test ./internal/pinkeeper`; `go test ./cmd/datawatch -run '^TestPinKeeper'`. Owed: pin a model, clear it with `datawatch compute node update` on a real ollama node, see no load for one check interval |
+
+---
+
+## Automata list status filter accepts `held` — unreleased
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| REST `GET /api/autonomous/prds?status=held` (now 200, was 400) | **Yes** (`internal/server/autonomous_list_held_test.go`) | **No** | Unit test with httptest; a held Automaton is returned, a draft one is not. Live smoke section not yet on the branch (operator file-list decision). |
+| Autonomous summary: a held Automaton shows as `held` in the row | **Yes** (`internal/autonomous/automata_list_held_test.go`) | **No** | `BuildSummaryRow` carries the held status; the filter itself is covered by the server test above. |
+
