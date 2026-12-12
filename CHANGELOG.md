@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - A plan now holds up to 2000 Automata, 2000 Automations and 2000 findings, and one bulk attach takes up to 2000 ids (both were 500).
 - The web app's Automata and Automation lists no longer offer grouping by node; the Sessions list still does.
+- A session start accepts any role of the role list as `launch_role`, including `doer` and `watcher`, and the refusal of an unknown role names the list.
 
 ### Fixed
 - Resetting an Automaton to draft, or resetting a task of finished or closed work, now moves the old merge proof into `proof_history`, so redone work no longer reads completed on the old merge.

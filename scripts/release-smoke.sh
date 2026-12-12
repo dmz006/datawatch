@@ -8492,6 +8492,32 @@ YAML
 fi
 
 # ---------------------------------------------------------------------------
+H "99. Session start: launch_role checked against the role list"
+# B7-04: doer (built-in) must start and root (not in the list) must get a 400
+# that names the list.
+RL_TMP=$(mktemp)
+RL_CODE=$(curl "${curl_args[@]}" -o "$RL_TMP" -w '%{http_code}' -X POST -H "Content-Type: application/json" \
+  -d '{"task":"smoke-role-list-doer","launch_role":"doer"}' "$BASE/api/sessions/start" 2>/dev/null || echo "000")
+RL_BODY=$(cat "$RL_TMP" 2>/dev/null); rm -f "$RL_TMP"
+if [[ "$RL_CODE" == "400" ]] && grep -q 'role list' <<<"$RL_BODY"; then
+  ko "POST /api/sessions/start refused launch_role doer as not in the role list (HTTP 400)"
+elif [[ "$RL_CODE" =~ ^2 ]]; then
+  ok "POST /api/sessions/start accepts launch_role doer (HTTP $RL_CODE)"
+  RL_SID=$(printf '%s' "$RL_BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null)
+  [[ -n "$RL_SID" ]] && curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"id\":\"$RL_SID\"}" "$BASE/api/sessions/kill" >/dev/null 2>&1
+else
+  skip "launch_role doer: session start did not succeed (HTTP $RL_CODE), so the role check is not shown"
+fi
+RL_TMP=$(mktemp)
+RL_ROOT=$(curl "${curl_args[@]}" -o "$RL_TMP" -w '%{http_code}' -X POST -H "Content-Type: application/json" \
+  -d '{"task":"smoke-role-list-root","launch_role":"root"}' "$BASE/api/sessions/start" 2>/dev/null || echo "000")
+if [[ "$RL_ROOT" == "400" ]] && grep -q 'not in the role list' "$RL_TMP" 2>/dev/null; then
+  ok "POST /api/sessions/start refuses launch_role root and names the role list (HTTP 400)"
+else
+  ko "POST /api/sessions/start should refuse launch_role root with 400 naming the list (got HTTP $RL_ROOT)"
+fi
+rm -f "$RL_TMP"
+
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"

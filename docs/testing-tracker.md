@@ -1952,3 +1952,10 @@ An Automation's limit on members running at once, its stage gate and its decisio
 |---|---|---|---|
 | Pre-compact hook: nothing saved without a topic, one memory for a user message (installed hook and `hooks/` copy) | **Yes** (`internal/memory/summary_row_bounded_test.go`) | **Sandbox** | Release smoke pre-compact hook section, offline, on its own daemon with no server token (the installed hook sends none); 4 of 4 |
 | Session summary row holds the session pointer, not the task text | **Yes** (`internal/memory/summary_row_bounded_test.go`, stand-in store and embedder) | **No** | Not run against a daemon: saving the row needs an embedding model |
+
+## Session start checks launch_role against the role list (B7-04)
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| `POST /api/sessions/start` `launch_role` (role list, `doer` and `watcher` accepted, unknown role refused naming the list) | **Yes** (`internal/server/session_launch_role_list_test.go`) | **No** | Smoke section 99 starts a `doer` session and refuses `root`; not run on a live daemon in this card. The daemon wiring (`cmd/datawatch/main.go` `SetRoleList`) is confirmed by reading only. |
+| MCP `session_start` and CLI `launch_role` help | **No** | **No** | Forward the same field; the help text was not driven by a test. |
