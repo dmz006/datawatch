@@ -80,6 +80,29 @@ func TestFinishedWorkTickRecordsNothingForAPausedProject(t *testing.T) {
 	}
 }
 
+// docs/howto/finished-work.md §4: under a project pause, findings already stored stay as they are.
+// Stand-in: composeGit fakes the git repository; a run against a real repository stays unverified.
+func TestFinishedWorkAuditKeepsStoredFindingsOfAPausedProject(t *testing.T) {
+	r, id := probeRig(t)
+	r.h.m.FinishedWorkSweep().Replace([]FinishedWorkFinding{{Automaton: id, Title: "kept", Branch: "work/a", Cause: "probe_cause"}})
+	ps := newPauseStore(t)
+	r.h.m.SetPauseGate(ps)
+	if _, err := ps.Pause(pause.ScopeProject, "/proj", "release freeze", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.h.m.RunFinishedWorkAudit(context.Background(), r.at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := r.h.m.FinishedWorkSweep().Get(id)
+	if !ok || got.Cause != "probe_cause" || got.Title != "kept" {
+		t.Errorf("stored finding after the audit: ok=%v %+v, want it unchanged", ok, got)
+	}
+	if res.ByCause["probe_cause"] != 1 {
+		t.Errorf("by_cause = %v, want probe_cause 1", res.ByCause)
+	}
+}
+
 func probeRig(t *testing.T) (*fwRig, string) {
 	git := &composeGit{aumGit: &aumGit{ahead: map[string]string{"work/a": "3\n"}}, tips: map[string]string{"work/a": "tip1"}}
 	r := newComposeRig(t, git, 1)
