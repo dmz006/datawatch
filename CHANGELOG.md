@@ -27,6 +27,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Work of a requeued task now reaches the Automaton branch.** A forced requeue of a completed, already merged task kept the old "merged" mark, so the new commits stayed on the task branch while the Automaton showed the task done.
 - A refused row on the Automata Events tab shows the lane fill refusal code and reason in its summary.
 - The MCP `question_raise` tool takes `default`, `recommend` and `rationale`. Before, every MCP call was refused with `default is required`.
+- An operator pause now holds the repo CI watch judge: a failed run in a paused repository stays `judging` and is judged after the resume.
 
 ### Added
 - A task's worker prompt ends with its `requirement` under `--- Goals above this work ---`, and the worker launch uses that prompt. An Automation can store a `goal` that is added the same way to the planner's and workers' prompts. The records carry the two fields as JSON; the REST, MCP and CLI surfaces do not set them on this branch.

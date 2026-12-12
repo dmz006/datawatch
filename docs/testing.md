@@ -3154,3 +3154,13 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Result** | PASS |
 
 **Stand-in:** the unit test uses a recording server standing in for the daemon. **Later real run:** one MCP `question_raise` call against a running daemon with `autonomous.questions.enabled` on. The stand-in skips that switch, the daemon's authorization check and the store.
+
+### BUG: the repo CI watch started its judge while the operator pause held the repository
+
+| Field | Details |
+|-------|---------|
+| **Description** | A failed run in a repository under an operator pause still got its judge session, so the pause did not hold that pass. |
+| **Steps** | Offline fakes. `go test ./internal/autonomous -run '^TestRepoCIJudgeDoesNotRunWhileThePauseHoldsTheRepository$' -count=1`. |
+| **Expected** | No judge call while the repository is paused; one judge call after the resume. |
+| **Actual** | Fixed: the test passes. With the guard removed from `repo_ci_watch_poll.go` it fails: "judge ran 1 times while the repository was paused". |
+| **Result** | PASS |
