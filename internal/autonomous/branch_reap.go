@@ -27,6 +27,8 @@ import (
 // branch: refs/datawatch/reap-backup/<branch>/<unix-ts>.
 const reapBackupRefPrefix = "refs/datawatch/reap-backup/"
 
+const builtBranchesKeptText = "the Automaton is built and waiting to land: its branches are kept"
+
 // Landing states of an Automaton's work, as the reaper sees them.
 const (
 	// LandingStateLanded: the work branch exists and every commit of it is
@@ -186,6 +188,10 @@ func reapPass(ctx context.Context, git MergeGitRunner, repo string, prds []*PRD,
 		}
 		branch := strings.TrimSpace(p.Git.Branch)
 		if branch == "" {
+			continue
+		}
+		if NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
+			rep.Waiting = append(rep.Waiting, ReapEntry{AutomatonID: p.ID, Branch: branch, Reason: builtBranchesKeptText})
 			continue
 		}
 		landing := automatonLandingState(ctx, git, repo, base, branch)

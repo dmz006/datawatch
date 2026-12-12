@@ -281,6 +281,11 @@ func remoteReapPass(ctx context.Context, git MergeGitRunner, repo string, prds [
 			rep.Held = append(rep.Held, entry)
 		}
 
+		if NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
+			held(builtBranchesKeptText)
+			continue
+		}
+
 		// 1. Merged proof: read-only git in the base repo; the default
 		// branch is resolved per project, never assumed.
 		proof := MergedMemberProof(ctx, git, repo, branch)
