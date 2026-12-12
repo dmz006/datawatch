@@ -182,10 +182,13 @@ func (s *Store) patchProductLocked(r *Record, p ProductPatch) ([]string, error) 
 		if ref != "" && ref != r.RoadmapPlan {
 			plan, err := s.planLocked(ref)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("roadmap_plan %q: %w", ref, err)
 			}
 			if plan.PlanKind != PlanKindRelease {
 				return nil, invalid("roadmap_plan must be a release plan; %q is not one", plan.ID)
+			}
+			if plan.Archived {
+				return nil, invalid("roadmap_plan %q is archived", plan.ID)
 			}
 			ref = plan.UID
 		}

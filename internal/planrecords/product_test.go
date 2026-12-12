@@ -3,6 +3,7 @@ package planrecords
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -166,5 +167,123 @@ func TestRelationNamesTwoProjectsOfTheProduct(t *testing.T) {
 	}
 	if _, err := s.UpdateProduct(p.ID, ProductPatch{Projects: names("datawatch", "datawatch-app"), Relations: relations(all[0])}); err != nil {
 		t.Fatalf("removing the project together with its relations: %v", err)
+	}
+}
+
+// Source: design "the product record": the title, goal, projects, relations and note have limits.
+func TestProductFieldLimitsAreRefused(t *testing.T) {
+	s, _, _, _ := newTestStore(t, nil)
+	long := func(n int) string { return strings.Repeat("a", n) }
+	for name, p := range map[string]ProductPatch{
+		"empty title":       {Title: text("  ")},
+		"long title":        {Title: text(long(MaxTitleRunes + 1))},
+		"long goal":         {Title: text("P"), Goal: text(long(MaxGoalRunes + 1))},
+		"malformed project": {Title: text("P"), Projects: names("Bad Name!")},
+		"duplicate project": {Title: text("P"), Projects: names("datawatch", "datawatch")},
+	} {
+		if _, err := s.CreateProduct(p); !isInvalid(err) {
+			t.Errorf("%s: want refusal, got %v", name, err)
+		}
+	}
+
+	projects := names("datawatch", "datawatch-app")
+	tooMany := make([]Relation, MaxLinks+1)
+	for i := range tooMany {
+		tooMany[i] = Relation{FromProject: "datawatch", ToProject: "datawatch-app", Kind: RelationParity}
+	}
+	base := ProductPatch{Title: text("P"), Projects: projects}
+	for name, rels := range map[string][]Relation{
+		"too many relations": tooMany,
+		"long relation note": {{FromProject: "datawatch", ToProject: "datawatch-app", Kind: RelationParity, Note: long(MaxReasonRunes + 1)}},
+	} {
+		p := base
+		p.Relations = &rels
+		if _, err := s.CreateProduct(p); !isInvalid(err) {
+			t.Errorf("%s: want refusal, got %v", name, err)
+		}
+	}
+
+	// A product with a project or a state set is refused by the record check itself.
+	for name, r := range map[string]Record{
+		"project set": {Kind: KindProduct, ID: "p", Title: "P", Project: "datawatch"},
+		"state set":   {Kind: KindProduct, ID: "p", Title: "P", State: "open"},
+	} {
+		if err := r.validateProduct(); !isInvalid(err) {
+			t.Errorf("%s: want refusal, got %v", name, err)
+		}
+	}
+	if list := s.ListProducts(ArchiveScope{}); len(list) != 0 {
+		t.Fatalf("a refused create stored a product: %+v", list)
+	}
+}
+
+// Source: design "the product record": an update of an unknown product or with no change does nothing.
+func TestUpdateProductRefusesAnUnknownRefAndKeepsAnUnchangedOne(t *testing.T) {
+	s, _, _, _ := newTestStore(t, nil)
+	p := mustProduct(t, s, ProductPatch{Title: text("datawatch"), Projects: names("datawatch")})
+	if _, err := s.UpdateProduct("no-such-product", ProductPatch{Goal: text("x")}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown ref: want ErrNotFound, got %v", err)
+	}
+	got, err := s.UpdateProduct(p.ID, ProductPatch{})
+	if err != nil || !reflect.DeepEqual(got, p) {
+		t.Fatalf("no-change update: %v\n got %+v\nwant %+v", err, got, p)
+	}
+}
+
+// Source: design "the product record": archiving is done once; a second archive keeps the first mark.
+func TestArchiveProductTwiceKeepsTheFirstMark(t *testing.T) {
+	s, _, _, _ := newTestStore(t, nil)
+	p := mustProduct(t, s, ProductPatch{Title: text("datawatch")})
+	first, err := s.ArchiveProduct(p.ID, "first", "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.ArchiveProduct(p.ID, "second", "operator")
+	if err != nil || second.ArchiveReason != "first" || second.ArchivedAt != first.ArchivedAt {
+		t.Fatalf("second archive: %v %+v (first %+v)", err, second, first)
+	}
+}
+
+// Source: design "the product record": ListProducts returns every product of the store.
+func TestListProductsReturnsEveryProduct(t *testing.T) {
+	s, _, _, _ := newTestStore(t, nil)
+	a := mustProduct(t, s, ProductPatch{Title: text("alpha"), Projects: names("alpha")})
+	b := mustProduct(t, s, ProductPatch{Title: text("beta"), Projects: names("beta")})
+	list := s.ListProducts(ArchiveScope{})
+	seen := map[string]bool{}
+	for _, r := range list {
+		seen[r.UID] = true
+	}
+	if len(list) != 2 || !seen[a.UID] || !seen[b.UID] {
+		t.Fatalf("want both products, got %+v", list)
+	}
+}
+
+// Source: design "the product's current roadmap and release plan" (B4-05): an archived or unknown plan is not a roadmap.
+func TestRoadmapPlanMustBeCurrentAndKnown(t *testing.T) {
+	s, _, _, _ := newTestStore(t, nil)
+	release := mustCreate(t, s, Record{Kind: KindPlan, Project: "datawatch", Title: "Release 10.0", PlanKind: PlanKindRelease, Release: "10.0"})
+	if _, err := s.Archive(release.ID, "old", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateProduct(ProductPatch{Title: text("datawatch"), RoadmapPlan: text(release.ID)}); !isInvalid(err) {
+		t.Fatalf("an archived release plan as roadmap: want refusal, got %v", err)
+	}
+	_, err := s.CreateProduct(ProductPatch{Title: text("datawatch"), RoadmapPlan: text("no-such-plan")})
+	if !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "no-such-plan") {
+		t.Fatalf("unknown roadmap plan: want ErrNotFound naming it, got %v", err)
+	}
+}
+
+// Source: operator ruling 2026-12-11 (Q-A10: an archived plan keeps its links): an archived product keeps its projects.
+func TestAnArchivedProductKeepsItsProjects(t *testing.T) {
+	s, _, _, _ := newTestStore(t, nil)
+	first := mustProduct(t, s, ProductPatch{Title: text("First"), Projects: names("datawatch")})
+	if _, err := s.ArchiveProduct(first.ID, "replaced", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.CreateProduct(ProductPatch{Title: text("Second"), Projects: names("datawatch")})
+	if c := linkConflict(err); c == nil || c.Holder != first.ID {
+		t.Fatalf("a project of an archived product must stay held, got %v", err)
 	}
 }

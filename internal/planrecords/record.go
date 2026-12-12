@@ -496,11 +496,11 @@ func (r *Record) validatePlanFields() error {
 	return nil
 }
 
-// validateArchive checks the archive mark. It applies to plans only; the
-// time and the reason exist only while the plan is archived.
+// validateArchive checks the archive mark. It applies to plans and products; the
+// time and the reason exist only while the record is archived.
 func (r *Record) validateArchive() error {
 	if !r.Archived && (r.ArchivedAt != "" || r.ArchiveReason != "") {
-		return invalid("archived_at and archive_reason apply to an archived plan only")
+		return invalid("archived_at and archive_reason apply to an archived plan or product only")
 	}
 	if r.Archived && r.Kind != KindPlan && r.Kind != KindProduct {
 		return invalid("only a plan or a product can be archived")
