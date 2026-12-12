@@ -292,7 +292,8 @@ A **task worktree** is removed only if all of these hold:
 - it has no uncommitted or untracked file. The only exceptions are the daemon's
   own generated and tooling files: the harness files listed above, the
   completion, checkpoint and lock files, a verification script that still has an
-  identical copy, and an instruction or ignore file whose only change is the
+  identical copy (in the Automaton worktree, the saved copies or the main
+  checkout), and an instruction or ignore file whose only change is the
   daemon's own block. A staged change always counts as your work, and so does an
   empty new file;
 - a detached HEAD in it holds no commit that is on neither the task branch nor

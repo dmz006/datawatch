@@ -1,6 +1,7 @@
 package autonomous
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,5 +43,22 @@ func TestATaskWorktreeHasTheVerifyFolderAndLibSh(t *testing.T) {
 	}
 	if out := gitOut(t, path, "diff", "--cached", "--name-only"); out != "" {
 		t.Fatalf("the copy must not be staged, got %q", out)
+	}
+}
+
+// docs/howto/automaton-worktree-cleanup.md, "Task worktrees and task branches": a verification script
+// that still has an identical copy does not keep a finished task's worktree.
+func TestATaskWorktreeWithTheCopiedVerifyFolderIsStillCleanedUp(t *testing.T) {
+	repo, wtDir, prd := prdWorktreeFixture(t)
+	writeRestoreTestScript(t, filepath.Join(repo, ".datawatch", "verify"), "lib.sh", "have_lib() { return 0; }\n")
+	m := newTaskWorktreeManager(t, repo, wtDir, true)
+	task := &Task{ID: "t1", Title: "x", Status: TaskCompleted}
+	if err := m.ensureTaskWorktreeFor(prd, task); err != nil {
+		t.Fatal(err)
+	}
+	prd.Story = []Story{{Tasks: []Task{*task}}}
+	prd.Status = PRDCompleted
+	if n := m.CleanupTaskWorktrees(context.Background(), prd); n != 1 {
+		t.Fatalf("removed %d task worktrees, want 1: %+v", n, prd.TaskWorktreeCleanup)
 	}
 }

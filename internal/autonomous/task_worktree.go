@@ -238,6 +238,7 @@ func (m *Manager) cleanupTaskWorktrees(ctx context.Context, prd *PRD, run taskCl
 	p := &taskCleanupPass{m: m, ctx: ctx, prd: prd, repo: repo, run: run, verifyDirs: []string{
 		filepath.Join(wtDir, prd.ID, ".datawatch", "verify"),
 		savedVerifyScriptsDir(wtDir, prd.ID),
+		filepath.Join(repo, ".datawatch", "verify"),
 	}}
 	ended := run.assessOnly || m.cleanupFinishedStatus(prd.Status)
 	for si := range prd.Story {

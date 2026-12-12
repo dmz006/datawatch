@@ -64,6 +64,18 @@ When documenting a test, use this table format:
 > - [Historical Feature Tests](#historical-feature-tests) — numbered v0.14–v1.2 tests
 > - [Node Placement on the Production Entry Shape](testing-tracker-archive-2026-10.md#node-placement-on-the-production-entry-shape--candidates-ledger-spread-adoption--unreleased) — the placement ledger rows and the daemon-side gate in `scripts/check-waiter-nodes.sh`
 
+### Verification script that sources `lib.sh` in a task worktree
+
+| # | Feature | API | Comm | Web | MCP | Result |
+|---|---------|-----|------|-----|-----|--------|
+| 1 | A new task worktree gets every file of `.datawatch/verify/`, so a script that sources `lib.sh` runs there | N/A | N/A | N/A | N/A | PASS |
+| 2 | A finished task worktree whose only extra file is that copied folder is still cleaned up | N/A | N/A | N/A | N/A | PASS |
+
+| Test | Before the fix | After the fix |
+|------|----------------|---------------|
+| `go test ./internal/autonomous -run '^TestATaskWorktreeHasTheVerifyFolderAndLibSh$' -count=1` | FAIL: `lib.sh not in the task worktree` (only the script named by the task was copied) | PASS |
+| `go test ./internal/autonomous -run '^TestATaskWorktreeWithTheCopiedVerifyFolderIsStillCleanedUp$' -count=1` | FAIL: `removed 0 task worktrees, want 1` (kept because `uncommitted_work`, file `!! .datawatch/verify/lib.sh`) when the main checkout's folder is not an accepted source of the copy | PASS |
+
 ---
 
 ## tmux Safety Rules for Tests and Scripts
