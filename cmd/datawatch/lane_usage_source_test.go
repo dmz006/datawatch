@@ -16,7 +16,7 @@ func (f fakeLaneUsageAdvisor) Advice(context.Context, usagecalc.Options) (*usage
 	return &usagecalc.AdviceResult{Advice: usagecalc.Advice{Percent: f.percent, Ceiling: f.ceiling}}, nil
 }
 
-// Lane utilization view: plan usage comes from the usage calculator and the spend ledger.
+// Lane utilization view plan usage; main.go's call is covered by release-smoke.sh "100. Lane utilization reads plan usage".
 func TestDaemonWiresTheLaneUtilizationUsageSource(t *testing.T) {
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 	ledger, err := spendledger.Open(t.TempDir(), func() time.Time { return now })

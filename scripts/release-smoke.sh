@@ -8157,6 +8157,23 @@ else
   fi
 fi
 
+H "100. Lane utilization reads plan usage"
+# The usage calculator gives a weekly plan of at least 100 points even with no readings;
+# less means the daemon never gave the view its usage source.
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  if [[ "$A_ENABLED" != "yes" ]]; then
+    skip "autonomous disabled; skipping lane utilization plan usage"
+  else
+    LU=$(curl "${curl_args[@]}" "$BASE/api/autonomous/lane-utilization" || true)
+    if echo "$LU" | python3 -c 'import json,sys; assert json.load(sys.stdin)["plan_usage"]["plan_points"] >= 100' 2>/dev/null; then
+      ok "lane utilization reads the plan size from the usage calculator"
+    else
+      ko "lane utilization plan usage is not wired: $(echo "$LU" | head -c 300)"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 H "103. Settings save: an unknown default LLM backend is refused and nothing is stored"
 if [[ "$SECTION_SKIP" == "1" ]]; then
   : # SMOKE_ONLY excludes this section: do not send the write
