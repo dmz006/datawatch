@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -239,5 +240,67 @@ func TestDeclareRefusesWhatTheTableCannotHold(t *testing.T) {
 		if err := Declare(s); err == nil {
 			t.Errorf("%s: Declare accepted %+v", name, s)
 		}
+	}
+}
+
+// Source: design read 2, section 3 change 7: a secret is answered masked, never with its value.
+func TestRefusalNeverCarriesASecret(t *testing.T) {
+	declareForTest(t, Setting{Key: "test.secret", Type: Type{Kind: String}, Secret: true,
+		Levels: []Level{LevelAll, LevelProject}, Field: func(c *config.Config) any { return &c.Hostname }})
+	r := Apply(&config.Config{}, memoryStore{}, LevelAll, testScope, map[string]any{"test.secret": 987654})
+	if r[0].Stored || strings.Contains(r[0].Reason, "987654") {
+		t.Fatalf("write answer = %+v, want a refusal without the value", r)
+	}
+	_, err := Resolve(&config.Config{}, memoryStore{"project/p1/test.secret": 987654}, testScope, "test.secret")
+	if err == nil || strings.Contains(err.Error(), "987654") {
+		t.Fatalf("read error = %v, want an error without the value", err)
+	}
+}
+
+type brokenStore struct{ memoryStore }
+
+func (brokenStore) Get(Level, string, string) (any, bool, error) {
+	return nil, false, errors.New("unreadable")
+}
+
+// Source: settings table design, section C: a lower level may never loosen, so an unread level is no floor.
+func TestUnreadableLevelRefusesReadAndWrite(t *testing.T) {
+	declareForTest(t, testControls()...)
+	store := brokenStore{memoryStore{}}
+	if _, err := Resolve(&config.Config{}, store, testScope, "test.number"); err == nil {
+		t.Fatal("a level that cannot be read was skipped")
+	}
+	r := Apply(&config.Config{}, store, LevelTask, testScope, map[string]any{"test.number": 1})
+	if r[0].Stored || len(store.memoryStore) != 0 {
+		t.Fatalf("write over an unreadable level = %+v", r)
+	}
+}
+
+// Source: design read 2, section 3 change 8: a bad value is refused by key, a good one stored.
+func TestApplyConvertsAndBoundsValues(t *testing.T) {
+	ten := 10.0
+	declareForTest(t,
+		Setting{Key: "test.flag", Type: Type{Kind: Bool}, Levels: []Level{LevelAll},
+			Field: func(c *config.Config) any { return &c.Proxy.Enabled }},
+		Setting{Key: "test.capped", Type: Type{Kind: Int, Max: &ten}, Levels: []Level{LevelAll},
+			Field: func(c *config.Config) any { return &c.Proxy.HealthInterval }},
+		Setting{Key: "test.names", Type: Type{Kind: List}, Levels: []Level{LevelAll},
+			Field: func(c *config.Config) any { return &c.NotifyExclude }},
+	)
+	cfg := &config.Config{}
+	put := func(key string, v any) bool {
+		return Apply(cfg, nil, LevelAll, Scope{}, map[string]any{key: v})[0].Stored
+	}
+	for word, want := range map[any]bool{"true": true, "yes": true, "1": true, "false": false, "no": false, "0": false, float64(1): true} {
+		cfg.Proxy.Enabled = !want
+		if !put("test.flag", word) || cfg.Proxy.Enabled != want {
+			t.Fatalf("%v stored as %v, want %v", word, cfg.Proxy.Enabled, want)
+		}
+	}
+	if put("test.flag", "maybe") || put("test.capped", 11) || put("test.names", []any{"a", 2}) || put("test.names", "a") {
+		t.Fatalf("a bad value was stored: %+v %v", cfg.Proxy, cfg.NotifyExclude)
+	}
+	if !put("test.names", []any{"a", "b"}) || strings.Join(cfg.NotifyExclude, ",") != "a,b" {
+		t.Fatalf("list = %v", cfg.NotifyExclude)
 	}
 }

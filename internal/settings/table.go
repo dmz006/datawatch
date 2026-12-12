@@ -406,6 +406,9 @@ func (s Setting) resolve(cfg *config.Config, store LevelStore, scope Scope, befo
 		}
 		v, err := s.Type.value(raw)
 		if err != nil {
+			if s.Secret {
+				return Resolved{}, fmt.Errorf("%s at level %s: not text", s.Key, level)
+			}
 			return Resolved{}, fmt.Errorf("%s at level %s: %w", s.Key, level, err)
 		}
 		if !s.Control {
