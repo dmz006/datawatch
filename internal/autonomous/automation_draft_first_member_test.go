@@ -1,6 +1,9 @@
 package autonomous
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // docs/howto/automation-chains.md section 10: an Automation blocked before any member started (an entry the gate refused) goes back to draft; inputs/OPERATOR-ANSWERS.md Q-A3: it starts the member once approved.
 func TestActivatingAnAutomationWhoseFirstMemberIsADraftDoesNotStickBlocked(t *testing.T) {
@@ -23,17 +26,28 @@ func TestActivatingAnAutomationWhoseFirstMemberIsADraftDoesNotStickBlocked(t *te
 
 	t.Run("starts the member once it is approved", func(t *testing.T) {
 		h, a := blockedOnDraft(t)
-		h.setStatus(0, PRDApproved)
-		h.c.onMemberTerminal(LifecycleEvent{
-			Level: LevelPRD, Kind: PRDStatusKind(PRDApproved), PRDID: h.prdID(0), NewStatus: string(PRDApproved),
-			Decision: &Decision{Kind: "approve"},
-		})
+		t.Cleanup(h.m.lifecycleBus().Close)
+		h.setStatus(0, PRDNeedsReview)
+		if _, err := NewAPI(h.m).Approve(h.prdID(0), "alice", ""); err != nil {
+			t.Fatalf("approve: %v", err)
+		}
+		deadline := time.Now().Add(5 * time.Second)
 		got := h.get(a)
+		for got.Status != AutomationActive && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+			got = h.get(a)
+		}
 		if got.Status != AutomationActive || got.IdleSince != nil {
 			t.Fatalf("status=%s idle=%v, want active after the first member was approved", got.Status, got.IdleSince)
 		}
 		if m := h.member(got, "m0"); m.Status != MemberRunning || m.StartedAt == nil {
 			t.Fatalf("first member = %+v, want running", m)
+		}
+		prd, _ := h.m.store.GetPRD(h.prdID(0))
+		for _, d := range prd.Decisions {
+			if d.Kind == decisionApproveNotStarted {
+				t.Errorf("approval says the member will not start: %q", d.Note)
+			}
 		}
 		if runs, _ := h.fake.counts(); len(runs) != 1 || runs[0] != h.prdID(0) {
 			t.Fatalf("starter runs = %v, want [%s] once", runs, h.prdID(0))
