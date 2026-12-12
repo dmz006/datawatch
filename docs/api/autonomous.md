@@ -1081,7 +1081,7 @@ Fetch one Automaton in full with `GET /api/autonomous/prds/{id}`.
 | `cursor=<opaque>` | The `next_cursor` of the previous page. Pages run newest `updated_at` first, ties by id descending. An invalid cursor returns 400. `next_cursor` is absent on the last page. |
 | `status=<list>` | Comma list of statuses to keep, e.g. `running,blocked` or `held` (Automata on an operator hold). Matches the displayed status, so `completed` includes a cancelled record whose work landed. `shipped` is still accepted as a legacy alias that selects records carrying shipped state. |
 | `shipped=<true|false>` | The shipped selection: `true` keeps only records that carry shipped state (a non-empty `merge_commit`), `false` only records that do not. Absent, the server's `autonomous.shipped.filter_default` view applies. Orthogonal to `status` — set either, both, or neither. |
-| `active=1` | Keep only running, queued, waiting, approved, blocked and paused work. |
+| `active=1` | Keep only running, queued, waiting, approved, blocked, paused and built, awaiting proof (`built_awaiting_proof`) work. |
 | `q=<text>` | Case-insensitive match against title and id. |
 | `tag=<id>` | Keep Automata carrying that tag. `tag_id` is the same parameter. |
 | `full=1` | The original shape: every Automaton in full under `prds`, with stories and tasks. Ignores the paging and filter parameters. Can be tens of megabytes on a daemon with a long history. |

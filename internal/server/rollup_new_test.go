@@ -105,6 +105,24 @@ func TestProjectRollupNewStatus(t *testing.T) {
 		t.Errorf("shipped card = %v", prds)
 	}
 
+	live := historyPRD("live1", autonomous.PRDRunning, historyNow.Add(-time.Hour))
+	s = &Server{autonomousMgr: &builtArcFake{prds: []*autonomous.PRD{built, live}, autos: []any{
+		&autonomous.Automation{ID: "au2", Members: []autonomous.AutomationMember{
+			{PRDID: built.ID, Stage: "maintenance", Status: autonomous.MemberPending},
+			{PRDID: built.ID, Stage: "features", Status: autonomous.MemberSkipped},
+			{PRDID: live.ID, Stage: "bugs", Status: autonomous.MemberCompleted},
+		}},
+	}}}
+	view = arcBuilder{Arcs: serverArcSource{s}}.buildArc("au2")
+	if got := asJSONMap(t, view.MaintenanceQueue); got["built_awaiting_proof"] != float64(1) {
+		t.Errorf("maintenance lane = %v, want the pending built member counted apart", got)
+	}
+	for _, st := range view.Stages {
+		if st.Total == 1 && (st.Done != 1 || st.BuiltAwaitingProof != 0) {
+			t.Errorf("stage = %+v, want a skipped member and unbuilt work to keep their own status", st)
+		}
+	}
+
 	// Reopened after it shipped: the old merge commit does not prove the rebuilt work.
 	again := historyPRD("again1", autonomous.PRDBuiltAwaitingProof, historyNow.Add(-time.Hour))
 	again.MergeCommit = "abc1234"
