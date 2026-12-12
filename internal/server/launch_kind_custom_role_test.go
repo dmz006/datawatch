@@ -8,6 +8,7 @@ import (
 )
 
 // Source: role list design: a role of your own behaves like its base role, profile default included.
+// Stand-in role resolver; the stored list's wiring is covered by cmd/datawatch/roles_wiring_test.go.
 func TestCustomRoleGetsTheProfileDefaultOfItsBase(t *testing.T) {
 	session.SetRoleBaseResolver(func(name string) string {
 		switch name {
