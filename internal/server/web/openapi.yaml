@@ -4318,7 +4318,8 @@ paths:
         enabled pass already backed it up, and `reason` the outcome sentence.
         `held` lists the branches a pass keeps and the plain reason: not
         provably merged, still inside the retention window, no remote ref on
-        origin, or a backup that could not be verified. `report_only` is true
+        origin, commits on origin that the local branch does not hold, or a
+        backup that could not be verified. `report_only` is true
         while autonomous.remote_reap_enabled is false or unset (the default):
         the preview is the same either way. `backups` lists every ref under
         refs/datawatch/remote-reap-backup/ with `branch` filled when the ref
@@ -4356,7 +4357,8 @@ paths:
         branch deleted from origin (git push --delete); a branch whose
         backup could not be verified is held instead of deleted. A branch
         that is not merged, is too new for the retention window, has no
-        remote ref on origin, or whose backup could not be verified lands in
+        remote ref on origin, has commits on origin that the local branch
+        does not hold, or whose backup could not be verified lands in
         `held` with its reason. While autonomous.remote_reap_enabled is false
         or unset (the default) the same evaluation runs but nothing is
         deleted and `report_only` is true. Takes no body (a non-empty body is
@@ -16249,7 +16251,7 @@ components:
           items: {$ref: "#/components/schemas/RemoteReapEntry"}
         held:
           type: array
-          description: "The branches kept, with the reason: not merged, too new, no remote ref, or an unverifiable backup"
+          description: "The branches kept, with the reason: not merged, too new, no remote ref, commits on origin the local branch lacks, or an unverifiable backup"
           items: {$ref: "#/components/schemas/RemoteReapEntry"}
         report_only: {type: boolean, description: True while autonomous.remote_reap_enabled is false or unset (the default)}
     RemoteReapSurfaceReport:

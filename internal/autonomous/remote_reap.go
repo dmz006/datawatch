@@ -338,11 +338,9 @@ func remoteReapPass(ctx context.Context, git MergeGitRunner, repo string, prds [
 			continue
 		}
 		// The backup keeps the local tip only, so anything else on origin would be lost.
-		if originTip != tip {
-			if _, err := git.Run(ctx, repo, "merge-base", "--is-ancestor", originTip, tip); err != nil {
-				held("origin has commits on " + branch + " that the local branch does not hold; the branch is kept")
-				continue
-			}
+		if originTip != tip && !isAncestor(ctx, git, repo, originTip, tip) {
+			held("origin has commits on " + branch + " that the local branch does not hold; the branch is kept")
+			continue
 		}
 
 		// Eligible.

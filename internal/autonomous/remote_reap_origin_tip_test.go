@@ -35,7 +35,6 @@ func originTipCommit(t *testing.T, dir, name string) string {
 	return originTipGit(t, dir, "rev-parse", "HEAD")
 }
 
-// A bare origin, the base repository with a landed work branch pushed to it, and a second clone.
 func originTipRepos(t *testing.T) (origin, base, other string) {
 	t.Helper()
 	root := t.TempDir()

@@ -3019,3 +3019,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The alert says the cap was already 1 and nothing was changed. |
 | **Actual** | Fails before the fix with "lowered ... from 1 to 1", passes after. |
 | **Result** | PASS |
+
+## Remote reap holds a branch whose origin has commits the local branch lacks (2026-12-11)
+
+### BUG: remote reap deleted a landed branch that someone else had pushed commits to on origin
+
+| Field | Details |
+|-------|---------|
+| **Description** | The remote reap pass checked only that the branch exists on origin, not which commit it is at, so an enabled pass deleted a branch whose origin tip held commits the local branch did not hold, and the report listed it as reaped. Fix (commit 0dbf30d20, `internal/autonomous/remote_reap.go`): the pass now holds the branch with the reason "origin has commits on … that the local branch does not hold" unless origin's tip is the local tip or an ancestor of it. |
+| **Steps** | Throwaway repositories only (a bare origin, the base repository and a second clone), no live remote: push a commit to the work branch from the second clone, then run the remote reap pass — `go test ./internal/autonomous -run '^TestRemoteReap' -count=1`, which covers not-fetched and fetched origin, in report mode and in an enabled pass. |
+| **Expected** | The branch is held with the reason "origin has commits", and origin keeps the pushed commit. |
+| **Actual** | PASS with the fix: `TestRemoteReapKeepsABranchOriginHasMoreCommitsOn` and all `TestRemoteReap*` tests pass (`ok github.com/dmz006/datawatch/internal/autonomous`). FAIL without the fix: with the pre-fix `remote_reap.go` the test fails in all four subtests and the branch is listed as reaped. |
+| **Result** | PASS |
