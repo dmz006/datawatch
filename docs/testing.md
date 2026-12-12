@@ -3368,3 +3368,14 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Actual** | Fixed: with the forced late writes the old test fails and the new one passes. |
 | **Result** | PASS |
 
+## A session's timeline took another session's tool calls (2026-12-11)
+
+### BUG: a claude-code session's trace was read from the newest transcript in its work folder
+
+| Field | Details |
+|-------|---------|
+| **Description** | With two claude-code sessions in one work folder, the trace of one was read from whichever transcript was newest, so its timeline could hold the other's tool calls. |
+| **Steps** | `go test ./internal/session -run '^TestTranscriptLocator\|^TestDefaultTranscriptLocator' -count=1`. Hand-written files stand for Claude Code's transcripts; no daemon and no Claude Code ran. Later real run: one real claude-code session, run a tool, type `/clear`, run another tool, read the timeline. |
+| **Expected** | Each session gets only its own transcript; a session without one gets none. |
+| **Actual** | Fixed: the tests pass; with the fix taken out `TestTranscriptLocatorTakesTheSessionsOwnTranscript` fails. The later real run has not been done. |
+| **Result** | PASS (unit level) |
