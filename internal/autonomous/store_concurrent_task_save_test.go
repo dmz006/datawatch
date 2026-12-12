@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// 05-F038: task saves are safe under concurrent readers (Store.WithLock: plain field writes to a stored PRD or Task go through it).
+// 05-F038: task saves are safe under concurrent readers (Store.WithLock). Stand-in for the autonomousVerify closure in package main:
+// its own call sites are covered only by a later -race daemon run of a task through verification.
 func TestConcurrentTaskSavesAreRaceFree(t *testing.T) {
 	m, prd, task := newStoreRaceFixture(t)
 	id := prd.ID
@@ -56,5 +57,25 @@ func TestConcurrentTaskSavesAreRaceFree(t *testing.T) {
 	}
 	if pushed == 0 {
 		t.Error("no git_worker_pushed decision survived")
+	}
+
+	m.SetTaskRunnerEvidence(task, &RunnerEvidence{Node: "node-c"})
+	m.UpdateTaskRunnerEvidence(task, func(ev *RunnerEvidence) { ev.Processes = append(ev.Processes, "kept") })
+	after, _ := m.Store().TaskSnapshot(task.ID)
+	if after.RunnerEvidence == nil || after.RunnerEvidence.Node != "node-c" || len(after.RunnerEvidence.Processes) != 1 {
+		t.Errorf("RunnerEvidence = %+v, want node-c with one process", after.RunnerEvidence)
+	}
+
+	m.RecordClusterWorkerBranch(prd, "datawatch/second", "https://example.invalid/other.git", "gitlab", "dev")
+	kept, _ := m.Store().SnapshotPRD(id)
+	if kept.Git.Branch != "datawatch/x" || kept.Git.Provider != "github" {
+		t.Errorf("a second worker replaced the Automaton's branch: %+v", kept.Git)
+	}
+	m.Store().WithLock(func() { prd.Git.Branch = "" })
+	m.RecordClusterWorkerBranch(prd, "", "https://example.invalid/other.git", "gitlab", "dev")
+	m.RecordClusterWorkerBranch(prd, "datawatch/y", "", "", "")
+	last, _ := m.Store().SnapshotPRD(id)
+	if last.Git.Branch != "datawatch/y" || last.Git.Provider != "github" || last.Git.URL != kept.Git.URL {
+		t.Errorf("a worker with no project URL changed the repo: %+v", last.Git)
 	}
 }

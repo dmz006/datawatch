@@ -3079,3 +3079,10 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | After writing `false` and `0`, the running settings read `false` and `0`. |
 | **Actual** | Fixed: ok. Unfixed `api.go`: FAIL, `live scan after writing false and 0 = {Enabled:true ... MaxFindings:7 ... FixLoopEnabled:true ...}`. Not run against a real daemon. |
 | **Result** | PASS |
+
+## Unlocked writes in the verification step
+
+| What | Command | Result |
+|---|---|---|
+| Concurrent saves of one task and its Automaton through the locked methods | `go test -race ./internal/autonomous -run '^TestConcurrentTaskSavesAreRaceFree$' -count=200` | PASS, 0 race reports |
+| The daemon's own verification step under the race detector | not run | open |

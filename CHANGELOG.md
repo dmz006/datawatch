@@ -17,6 +17,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Remote reap no longer deletes a branch that moved on origin while the pass was running. The delete names the commit the pass read, so origin refuses it; the branch is listed as held and its backup ref is kept.
 - Clearing or changing a compute node's pinned model, or deleting the node, now takes effect at the next pin check. Before, the running daemon kept loading the old pinned model until it was restarted, and could push out another model you had loaded.
 - A scan setting written as `false` or `0` through `PUT /api/config` now takes effect at once instead of after a restart.
+- The verification step no longer writes to a stored task or Automaton outside the store lock, which could crash the daemon while the record was being read or saved.
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 

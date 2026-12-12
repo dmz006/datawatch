@@ -6299,9 +6299,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					if s.AgentID != "" {
 						if agent := agentMgr.Get(s.AgentID); agent != nil && agent.Result != nil {
 							if agent.Result.Branch != "" {
-								// Same resolution handleAgentBootstrap used to
-								// build this worker's own BootstrapGit: cluster
-								// mode has no local clone to read an origin from.
+								// Resolved as handleAgentBootstrap built this worker's BootstrapGit:
+								// a cluster worker leaves no local clone to read an origin from.
 								var repoURL, provider, base string
 								if proj := agentMgr.GetProjectFor(s.AgentID); proj != nil {
 									repoURL, provider, base = proj.Git.URL, proj.Git.Provider, proj.Git.Branch
