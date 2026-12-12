@@ -435,7 +435,6 @@ const (
 	// — mirrors GET /api/projects/{name}/policy/effective.
 	CmdProject CommandType = "project"
 
-	// CmdOperation is any command produced from an operation definition.
 	CmdOperation CommandType = "operation"
 
 	CmdUnknown CommandType = "unknown"

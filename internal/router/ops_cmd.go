@@ -57,7 +57,6 @@ func parseOperation(text string) (Command, bool) {
 	return Command{}, false
 }
 
-// operationArgs is false when words are left over and the definition has no field to take them.
 func operationArgs(def ops.Definition, words []string) (map[string]any, bool) {
 	fields := map[string]reflect.Type{}
 	for _, f := range reflect.VisibleFields(def.Input) {
@@ -71,30 +70,27 @@ func operationArgs(def ops.Definition, words []string) (map[string]any, bool) {
 		}
 		fields[cmp.Or(name, f.Name)] = typ
 	}
+	keys := make([]string, 0, len(fields))
+	byKey := map[string]string{}
+	for name := range fields {
+		if name != def.Names.Chat.RestField {
+			keys = append(keys, strings.ToLower(name))
+			byKey[strings.ToLower(name)] = name
+		}
+	}
+	rest, kv := planKV(words, keys...)
 	args := map[string]any{}
-	var rest []string
-	for _, word := range words {
-		key, value, pair := strings.Cut(word, "=")
-		name := ""
-		for field := range fields {
-			if pair && field != def.Names.Chat.RestField && strings.EqualFold(field, key) {
-				name = field
-			}
-		}
-		if name == "" {
-			rest = append(rest, word)
-			continue
-		}
-		switch kind := fields[name].Kind(); {
-		case kind == reflect.Slice:
-			list, _ := args[name].([]string)
+	for key, value := range kv {
+		name := byKey[key]
+		if kind := fields[name].Kind(); kind == reflect.Slice {
+			var list []string
 			for _, item := range strings.Split(value, ",") {
 				if item = strings.TrimSpace(item); item != "" {
 					list = append(list, item)
 				}
 			}
 			args[name] = list
-		default:
+		} else {
 			args[name] = operationValue(kind, value)
 		}
 	}
