@@ -68,8 +68,6 @@ func (s *Store) Get(project string) (Record, error) {
 	return Record{Project: project, State: rec.State, Version: b.Version, Content: b.Content, Approved: b.Approved}, nil
 }
 
-// Propose makes content the current version, to be approved. Content equal to
-// the current version changes nothing.
 func (s *Store) Propose(project string, content Profile, actor string) (Record, error) {
 	if err := content.Validate(); err != nil {
 		return Record{}, err
@@ -111,8 +109,6 @@ func (s *Store) Approve(project string, version int, by string) (Record, error) 
 	return s.save(cur, by)
 }
 
-// MarkChanged marks an approved profile whose source files moved on. The
-// values stay as approved; a profile in any other state is left alone.
 func (s *Store) MarkChanged(project, actor string) (Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

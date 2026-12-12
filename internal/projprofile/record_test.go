@@ -114,6 +114,20 @@ func TestProfileValidatesEveryField(t *testing.T) {
 		"evidence with no file hash": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "a"}}}
 		}},
+		"password on a non-web address": {"repository", func(p *projprofile.Profile) { p.Repository = "ssh://u:fake-pw@host.example/x.git" }},
+		"branch with two dots":          {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a..b" }},
+		"target branch like an option":  {"target_branches", func(p *projprofile.Profile) { p.TargetBranches = []string{"-x"} }},
+		"check with no kind":            {"checks", func(p *projprofile.Profile) { p.Checks[0].Kind = "" }},
+		"provenance with no mark":       {"provenance", func(p *projprofile.Profile) { p.Provenance["pack"] = projprofile.Provenance{} }},
+		"evidence at an absolute path": {"provenance", func(p *projprofile.Profile) {
+			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "/x", FileHash: "h"}}}
+		}},
+		"evidence path that climbs out": {"provenance", func(p *projprofile.Profile) {
+			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "a/../../x", FileHash: "h"}}}
+		}},
+		"evidence naming the parent folder": {"provenance", func(p *projprofile.Profile) {
+			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "..", FileHash: "h"}}}
+		}},
 		"evidence line below zero": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "a", Line: -1, FileHash: "h"}}}
 		}},
@@ -159,6 +173,12 @@ func TestApprovalCoversExactContent(t *testing.T) {
 	a := ok.Approved
 	if a == nil || a.By != "op" || a.At == "" || a.Version != 1 || a.Hash == "" || a.Hash != fullProfile().Hash() {
 		t.Fatalf("approval must store who, when and the content hash: %+v", a)
+	}
+	if again, err := ps.Approve("widget", 1, "someone else"); err != nil || again.Approved == nil || again.Approved.By != "op" {
+		t.Fatalf("approving the approved version again keeps the first approval: %+v %v", again.Approved, err)
+	}
+	if _, err := ps.MarkChanged("other", "drift"); !errors.Is(err, projprofile.ErrNoProfile) {
+		t.Fatalf("marking a project with no profile: %v", err)
 	}
 	same, err := ps.Propose("widget", fullProfile(), "proposer")
 	if err != nil || same.State != projprofile.StateApproved || same.Version != 1 {

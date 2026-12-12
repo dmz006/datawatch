@@ -1,5 +1,4 @@
-// Package projprofile is the record of how a registered project is built,
-// checked, landed and released. It is not internal/profile's clone profile.
+// Package projprofile is not internal/profile's clone-and-compose profile, which keeps that name.
 package projprofile
 
 import (
@@ -124,7 +123,6 @@ type Profile struct {
 var fieldNames = []string{"repository", "default_branch", "pack", "pack_profile", "overlay", "landing_kind",
 	"merge_method", "target_branches", "checks", "release_recipe", "real_use", "limits", "shares"}
 
-// Hash identifies the exact content, evidence included.
 func (p Profile) Hash() string {
 	raw, _ := json.Marshal(p) // strings, ints, slices and string-keyed maps: cannot fail
 	sum := sha256.Sum256(raw)
