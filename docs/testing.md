@@ -3233,3 +3233,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | The GPU lane count is the smaller of the pool cap and the real engines, in the poll and in the status; the engine figure never raises a count. |
 | **Actual** | Fixed: the three `TestGPULaneCount*` tests pass. With the poll call removed, `TestGPULaneCountEngineFigureReachesThePoll` fails with `poll gpu count = 3, want 2 (the real engines under pool cap 3)`. |
 | **Result** | PASS |
+
+## Launch role stored at session start (v9.188.9)
+
+### BUG: the launch role was written to the session record after the start, best effort
+
+| Field | Details |
+|-------|---------|
+| **Description** | `POST /api/sessions/start` wrote `launch_role` only after `Manager.Start` had returned; a failed write was only logged. |
+| **Steps** | `go test ./internal/session ./internal/server -run 'TestRoleIsOnTheSessionRecord\|TestPlainStartHasNoRole\|TestStartAPIStoresRoleAndHoldsItWhileStarting'`. Stand-ins: an in-memory tmux fake (server test), a subprocess session (session test) and `/bin/echo` for the backend binary; the server test also wires the role list itself. Not covered by these: a real terminal, a real backend launch, the daemon's own wiring of the role list. Later real run: the lean-session section of `scripts/release-smoke.sh` (a real supervisor start with `launch_role`); it does not read `launch_role` back. |
+| **Expected** | The role is on the record from the first save and the role cannot be deleted while the start runs. |
+| **Actual** | Unit tests pass. Without the write, or without the hold, they fail. Not run against a live daemon. |
+| **Result** | PASS (unit) |
