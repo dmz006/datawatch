@@ -8158,6 +8158,34 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+H "101. Automation: a draft first member blocks activation and can return to draft"
+# The draft is never planned or approved, so nothing is started.
+DF_PRD=""; DF_ID=""; DF_ST=""
+if [[ "$AU_PROBE" != "200" ]]; then
+  skip "Return to draft: GET /api/automations unavailable (HTTP $AU_PROBE)"
+else
+  DF_PRD=$(au_new_prd draft-first); [[ -n "$DF_PRD" ]] && add_cleanup prd "$DF_PRD"
+  if [[ -n "$DF_PRD" ]]; then
+    DF_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+      -d "{\"name\":\"smoke-draft-first-$AU_TAG\",\"entry_member_id\":\"aaaa0001\",\"actor\":\"operator\",\"members\":[{\"id\":\"aaaa0001\",\"prd_id\":\"$DF_PRD\"}]}" \
+      "$BASE/api/automations" 2>/dev/null | au_json 'd.get("id","")')
+  fi
+  if [[ -z "$DF_ID" ]]; then
+    ko "Return to draft: could not create the Automation (member='$DF_PRD')"
+  else
+    add_cleanup automation "$DF_ID"
+    DF_ST=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d '{"actor":"operator"}' \
+      "$BASE/api/automations/$DF_ID/activate" 2>/dev/null | au_json 'd.get("status","")')
+    if [[ "$DF_ST" != "blocked" ]]; then
+      ko "activation with a draft first member reads '$DF_ST', want blocked"
+    else
+      DF_RC=$(au_code POST "/api/automations/$DF_ID/return_to_draft" '{"actor":"operator","reason":"release smoke"}')
+      [[ "$DF_RC" == "200" ]] && ok "blocked on a draft first member returns to draft" || ko "return_to_draft returned $DF_RC, want 200"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"

@@ -1407,6 +1407,7 @@ func (a *API) ResetToDraft(id, actor string) (any, error) {
 // a live Automation member, does not happen the approval stands and the reply
 // carries the reason.
 func (a *API) Approve(id, actor, note string) (any, error) {
+	followed := a.M.followedByAutomation(id)
 	out, err := a.M.approve(id, actor, note)
 	if err != nil {
 		return out, err
@@ -1416,7 +1417,7 @@ func (a *API) Approve(id, actor, note string) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("prd %q not found", id)
 	}
-	if reason := a.startAfterApprove(id); reason != "" {
+	if reason := a.startAfterApprove(id); reason != "" && !followed {
 		a.M.noteApproveNotStarted(id, reason)
 		a.M.EmitPRDUpdate(id)
 		if after, ok := a.M.Store().SnapshotPRD(id); ok {

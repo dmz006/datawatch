@@ -136,3 +136,19 @@ func TestApprovalDoesNotReleaseAPausedOrBudgetStoppedAutomation(t *testing.T) {
 		})
 	}
 }
+
+// docs/howto/automation-chains.md section 10 and Q-A3: an approval that the Automation follows raises no "will not start" notice on either route.
+func TestManagerApproveOfAFollowedDraftMemberRaisesNoNotStartedNotice(t *testing.T) {
+	h, _ := blockedOnDraftFirstMember(t)
+	t.Cleanup(h.m.lifecycleBus().Close)
+	h.setStatus(0, PRDNeedsReview)
+	if _, err := h.m.Approve(h.prdID(0), "alice", ""); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	prd, _ := h.m.store.GetPRD(h.prdID(0))
+	for _, d := range prd.Decisions {
+		if d.Kind == decisionApproveNotStarted {
+			t.Errorf("approval says the member will not start: %q", d.Note)
+		}
+	}
+}
