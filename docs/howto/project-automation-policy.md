@@ -139,6 +139,14 @@ projects:
 
 The **Project policy** panel and the effective-policy read do not list these four yet.
 
+| Method | How |
+|--------|-----|
+| **YAML** | `autonomous.pull_request.<name>`; per project `projects.<name>.policy.pull_request_<name>` |
+| **CLI** | `datawatch config set autonomous.pull_request.max_open 2` |
+| **Web UI** | N/A: no row yet |
+| **REST API** | `PUT /api/config` with `{"autonomous.pull_request.max_open": 2}`; per project `POST /api/projects` with `policy` |
+| **Comm channel** | `configure autonomous.pull_request.max_open=2` |
+
 ## How it is stored
 
 One object per project, in `~/.datawatch/config.yaml`, under `projects.<name>.policy`:

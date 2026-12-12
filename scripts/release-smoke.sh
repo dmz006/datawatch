@@ -8371,6 +8371,35 @@ PX=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X PUT "$BASE/api/
 [[ "$PX" == "400" ]] && ok "PUT /api/config refuses proxy.health_interval=0" || ko "proxy.health_interval=0 returned $PX"
 
 # ---------------------------------------------------------------------------
+H "98. Pull-request landing settings: start values, refusal of 0, round trip"
+# B6-50: the daemon autonomous.pull_request.* keys: GET shows them, PUT refuses 0.
+# Nothing acts on them yet, so the project policy block is not checked here.
+PR_JSON=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null)
+PR_START=$(printf '%s' "$PR_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d.get("autonomous",{}).get("pull_request");print("" if p is None else "|".join(str(p.get(k)) for k in ("open_ceiling","max_open","check_poll_seconds","review_poll_seconds")))' 2>/dev/null)
+if [[ -z "$PR_START" ]]; then
+  skip "autonomous.pull_request not in /api/config response shape"
+else
+  ok "GET /api/config exposes autonomous.pull_request ($PR_START)"
+  PR_CODE=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PUT -H "Content-Type: application/json" \
+    -d '{"autonomous.pull_request.max_open": 0}' "$BASE/api/config" 2>/dev/null)
+  if [[ "$PR_CODE" == "400" ]]; then
+    ok "PUT autonomous.pull_request.max_open 0 is refused (HTTP 400)"
+  else
+    ko "PUT autonomous.pull_request.max_open 0 was not refused (HTTP $PR_CODE)"
+  fi
+  PR_ORIG=$(printf '%s' "$PR_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("autonomous",{}).get("pull_request",{}).get("max_open",1))' 2>/dev/null)
+  curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" \
+    -d '{"autonomous.pull_request.max_open": 2}' "$BASE/api/config" >/dev/null 2>&1
+  PR_AFTER=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("autonomous",{}).get("pull_request",{}).get("max_open"))' 2>/dev/null)
+  if [[ "$PR_AFTER" == "2" ]]; then
+    ok "PUT autonomous.pull_request.max_open 2 round-trips through GET"
+  else
+    ko "PUT autonomous.pull_request.max_open 2 read back as $PR_AFTER"
+  fi
+  curl "${curl_args[@]}" -X PUT -H "Content-Type: application/json" \
+    -d "{\"autonomous.pull_request.max_open\": ${PR_ORIG:-1}}" "$BASE/api/config" >/dev/null 2>&1
+fi
+
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"

@@ -1145,6 +1145,12 @@ paths:
         docs/howto/merge-shadow.md). A bad merge shadow value rejects the whole PUT
         with 400 and nothing is written; GET /api/config returns the values in
         effect.
+        `autonomous.pull_request.open_ceiling` (`record_only`, `ask_first`, `act_and_tell` or `act`,
+        default `ask_first`), `autonomous.pull_request.max_open` (whole number of 1 or more, default 1),
+        `autonomous.pull_request.check_poll_seconds` (whole seconds of 1 or more, default 30) and
+        `autonomous.pull_request.review_poll_seconds` (whole seconds of 1 or more, default 1800). A
+        value of 0 is refused. A `projects.<name>.policy.pull_request_*` value overrides the daemon
+        value for that project.
         `autonomous.failure_escalation.enabled` (true|false, default true),
         `autonomous.failure_escalation.max_failures` (whole number of 1 or more, default 3),
         `autonomous.failure_escalation.steps` (a JSON array of step objects, or the text

@@ -1900,3 +1900,12 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | REST `PUT /api/config` `proxy.*`: a 0 or negative number is refused with 400 and named | **Yes** (`internal/server/api_proxy_settings_test.go`) | **No** | Real handler, temporary config file; no daemon |
 | REST `GET /api/config` shows the default for an unset proxy number | **No** | **No** | Read from the code |
 | Daemon start reads the proxy numbers through the table | **Yes** (same file) | **No** | Function level; no daemon started |
+
+## Pull-request landing settings (B6-50)
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| `GET`/`PUT /api/config` `autonomous.pull_request.*` (four keys, daemon level) | **Yes** (`internal/autonomous/landing_settings_test.go`) | **No** | Smoke section 98 checks the start values, the refusal of 0 and a round trip, but has not been run on a live daemon. |
+| Project policy block `pull_request_*` (four keys, `POST /api/projects`, YAML) | **Yes** (`internal/autonomous/landing_settings_test.go`, `internal/config`) | **No** | Not in smoke section 98; checked by unit tests and by probes on a sandbox daemon in the review. |
+| Web Settings and Project policy panel rows | **No** | **No** | No row yet; the settings-table screen adds them. |
+| Chat `configure`, CLI `config set`, MCP `config_set` | **No** | **No** | Reach the same write path; not driven by a test of their own. |

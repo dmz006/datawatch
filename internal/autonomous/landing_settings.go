@@ -74,7 +74,6 @@ func (p projectPolicyLevel) Set(_ settings.Level, id, key string, _ any) error {
 	return fmt.Errorf("%s: set it in the policy block of project %q", key, id)
 }
 
-// PullRequestSettings are the pull-request landing values in force for one project.
 type PullRequestSettings struct {
 	OpenCeiling string
 	MaxOpen     int
@@ -82,7 +81,7 @@ type PullRequestSettings struct {
 	ReviewPoll  time.Duration
 }
 
-// PullRequestSettingsFor reads them for a registered project; any other name gets the daemon values.
+// A name that is not a registered project gets the daemon values.
 func PullRequestSettingsFor(cfg *config.Config, project string) (PullRequestSettings, error) {
 	var first error
 	read := func(key string) any {

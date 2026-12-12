@@ -83,10 +83,15 @@ web:
 		}
 	}
 
-	// A value written into the file by hand is reported, never read as another one.
+	// A bad value written into the file by hand is reported; a 0 number reads as unset.
 	cfg.Autonomous.PullRequest.OpenCeiling = word
 	if _, err := PullRequestSettingsFor(cfg, ""); err == nil || !strings.Contains(err.Error(), "autonomous.pull_request.open_ceiling") {
 		t.Errorf("hand-written ceiling: error = %v", err)
+	}
+	cfg.Autonomous.PullRequest.OpenCeiling = "record_only"
+	cfg.Autonomous.PullRequest.MaxOpen = -1
+	if _, err := PullRequestSettingsFor(cfg, ""); err == nil || !strings.Contains(err.Error(), "autonomous.pull_request.max_open") {
+		t.Errorf("hand-written number: error = %v", err)
 	}
 
 	for _, key := range []string{"open_ceiling", "max_open", "check_poll_seconds", "review_poll_seconds"} {
