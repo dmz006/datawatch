@@ -4,7 +4,7 @@ type StatusClass string
 
 const (
 	StatusClassOpen  StatusClass = "open"
-	StatusClassBuilt StatusClass = "built" // built and waiting to land
+	StatusClassBuilt StatusClass = "built"
 	StatusClassEnded StatusClass = "ended"
 )
 
