@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Feature 08-F041 (draft edfd0001): the first rung does nothing when the cap is already 1.
+// docs/howto/burn-guard.md: with one lane the lower_inflight rung changes nothing.
 func TestFirstRungAtCapOneSaysNothingChanged(t *testing.T) {
 	l, _ := newTestLadder(&memStore{})
 	d, err := l.Tick(TickInput{Projection: proj(20), Settings: settings(), Now: time.Now(), InflightCap: 1})

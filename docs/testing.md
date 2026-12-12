@@ -2995,3 +2995,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | `plan_usage.plan_points` is at least 100, the plan size the usage calculator gives with no readings. |
 | **Actual** | Fixed: smoke section 100 passed on a test daemon built from the merged tree. With the wiring call removed the section failed in review. Not run on a live daemon. |
 | **Result** | PASS |
+
+## Burn guard alert at an in-flight cap of 1
+
+### BUG: the burn guard announced lowering the in-flight cap from 1 to 1
+
+| Field | Details |
+|-------|---------|
+| **Description** | The first step of the burn guard was announced as lowering the cap from 1 to 1, though nothing was changed. |
+| **Steps** | `go test ./internal/burnguard -run TestFirstRungAtCapOneSaysNothingChanged -count=1` |
+| **Expected** | The alert says the cap was already 1 and nothing was changed. |
+| **Actual** | Fails before the fix with "lowered ... from 1 to 1", passes after. |
+| **Result** | PASS |

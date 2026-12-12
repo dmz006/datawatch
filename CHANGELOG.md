@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - The API description in the docs now lists the `launch_failure`, `startup_decline` and `launch_input_sent` fields of a session, as the daemon already sends them.
+- When the burn guard's first step finds the in-flight cap already at 1, its alert now says nothing was changed instead of "lowered ... from 1 to 1".
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 
