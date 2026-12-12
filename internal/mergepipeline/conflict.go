@@ -270,7 +270,7 @@ type Merger struct {
 	CheckEnv func() []string
 	// checkLogDir holds the output of those commands while they run.
 	checkLogDir string
-	// Commands runs every command of the pipeline, checks included; nil is runner.Local.
+	// Commands runs runEnv's commands, checks included; nil is runner.Local. Ship steps and streamed git bypass it.
 	Commands runner.Runner
 	// Project names the project in the conflict counter and the pending
 	// confirmations. Empty means the base name of Dir.
