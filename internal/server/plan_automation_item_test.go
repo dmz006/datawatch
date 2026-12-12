@@ -99,7 +99,7 @@ func TestProjectTimeline_AutomationItemOfAReleasePlanOpens(t *testing.T) {
 
 }
 
-// Source: project_timeline.go membership rule: PRD.AutomationID, else the Automation whose members include it.
+// Source: docs/datawatch-definitions.md, Project membership: the link of the Automation holding it.
 func TestProjectTimeline_ReleasePlanAutomationListsMembersByItsMemberList(t *testing.T) {
 	out := tlBuild(t, timelineInput{
 		Level: "automata", Parent: "r10",
