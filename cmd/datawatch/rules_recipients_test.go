@@ -52,14 +52,44 @@ func TestRulesRecipientsListRunningSessionsWithARole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0].SessionID != "h-aa01" || got[1].SessionID != "h-bb02" {
-		t.Fatalf("recipients = %+v, want the supervisor and builder sessions only", got)
+	if len(got) != 1 || got[0].SessionID != "h-aa01" {
+		t.Fatalf("recipients = %+v, want the supervisor session only: a builder has no rules", got)
 	}
 	if got[0].Role != "supervisor" || got[0].Given != "" || len(got[0].Uncovered) != 0 {
 		t.Errorf("supervisor recipient = %+v", got[0])
 	}
-	if len(got[1].Uncovered) != 1 || got[1].Uncovered[0] != "builder" {
-		t.Errorf("builder has no rule item, so it is uncovered: %+v", got[1].Uncovered)
+}
+
+// Operator decision A (05-F028): the text of every applicable rule reaches the
+// session. A role with no rule has nothing applicable, so it gets no request.
+func TestRulesPassAsksNothingForARoleWithoutRules(t *testing.T) {
+	var sessions []*session.Session
+	reqs := &fakeRulesRequests{}
+	now := time.Now()
+	pass := delivery.RulesPass{
+		Start: rulesStartFile{dir: t.TempDir()},
+		Recipients: rulesRecipients{list: func() []*session.Session { return sessions },
+			requests: reqs, src: &fakeRulesSource{text: "rule one"}, cfg: &config.Config{}},
+		Requests: reqs, Alarm: &rulesAlarm{}, Now: func() time.Time { return now },
+	}
+	ctx := context.Background()
+	if _, err := delivery.RunRulesPass(ctx, pass); err != nil {
+		t.Fatal(err)
+	}
+	// Started after the start mark, so a session that has rules is asked at once.
+	start := func(id, role string) {
+		sessions = append(sessions, &session.Session{FullID: id, LaunchRole: role,
+			State: session.StateRunning, CreatedAt: now.Add(time.Second)})
+	}
+	for _, role := range []string{"worker", "verifier", "planner", "judge"} {
+		start("h-"+role, role)
+	}
+	if res, err := delivery.RunRulesPass(ctx, pass); err != nil || res.Created != 0 || len(reqs.views) != 0 {
+		t.Fatalf("pass with roles without rules = %+v, %v, requests %+v; want none", res, err, reqs.views)
+	}
+	start("h-sup", "supervisor")
+	if res, err := delivery.RunRulesPass(ctx, pass); err != nil || res.Created != 1 || reqs.views[0].Scope.ID != "h-sup" {
+		t.Fatalf("pass with a new supervisor = %+v, %v; want its one request", res, err)
 	}
 }
 
@@ -192,7 +222,8 @@ func TestRulesChangeMakesARulesRequestThroughTheWiring(t *testing.T) {
 	// The passes started above write under the temp folders; give them a moment to see the cancel before the folders go.
 	t.Cleanup(func() { cancel(); time.Sleep(500 * time.Millisecond) })
 	d := deliveryDeps{cfg: cfg, sessions: m, firstPassDelay: 20 * time.Millisecond}
-	if _, err := w.start(ctx, d); err != nil {
+	engine, err := w.start(ctx, d)
+	if err != nil {
 		t.Fatal(err)
 	}
 	reqs := w.requestStore()
@@ -234,7 +265,7 @@ func TestRulesChangeMakesARulesRequestThroughTheWiring(t *testing.T) {
 	// A later start than the first pass, so the first pass cannot still be reading the old rules.
 	later := d
 	later.firstPassDelay = 300 * time.Millisecond
-	startRequestRules(ctx, later, reqs)
+	startRequestRules(ctx, later, reqs, engine)
 	waitFor("a rules request after the change", func() bool { return len(rulesRequests()) > 0 })
 	got := rulesRequests()
 	if len(got) != 1 || got[0].Scope.ID != fullID {
@@ -249,7 +280,7 @@ func TestRulesChangeMakesARulesRequestThroughTheWiring(t *testing.T) {
 		t.Errorf("request source %q does not carry the session's rules version %q", got[0].Source.ID, version)
 	}
 	// A further pass over unchanged rules asks for nothing more.
-	startRequestRules(ctx, d, reqs)
+	startRequestRules(ctx, d, reqs, engine)
 	time.Sleep(400 * time.Millisecond)
 	if again := rulesRequests(); len(again) != 1 {
 		t.Fatalf("a pass over unchanged rules left %d rules requests, want still one", len(again))
@@ -265,7 +296,7 @@ func TestRulesChangeMakesARulesRequestThroughTheWiring(t *testing.T) {
 	if err := os.WriteFile(agent, []byte("rule one\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	startRequestRules(ctx, d, reqs)
+	startRequestRules(ctx, d, reqs, engine)
 	waitFor("a second rules request after the rules changed back", func() bool { return len(rulesRequests()) > 1 })
 }
 
@@ -280,7 +311,10 @@ func TestRulesRecipientCarriesTheVersionAlreadyRequested(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := rulesRecipients{list: rulesTestSessions, requests: reqs, src: &fakeRulesSource{text: "rule one"}, cfg: &config.Config{}}
+	list := func() []*session.Session {
+		return append(rulesTestSessions(), &session.Session{FullID: "h-ee05", LaunchRole: "supervisor", State: session.StateRunning})
+	}
+	r := rulesRecipients{list: list, requests: reqs, src: &fakeRulesSource{text: "rule one"}, cfg: &config.Config{}}
 	got, err := r.Recipients(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -288,7 +322,7 @@ func TestRulesRecipientCarriesTheVersionAlreadyRequested(t *testing.T) {
 	if got[0].SessionID != "h-aa01" || got[0].Given != "rv1.abc123" || got[0].GivenAt.IsZero() {
 		t.Errorf("supervisor recipient = %+v, want the version already requested and when", got[0])
 	}
-	if got[1].Given != "" {
-		t.Errorf("builder recipient was given %q, want nothing", got[1].Given)
+	if got[1].SessionID != "h-ee05" || got[1].Given != "" {
+		t.Errorf("the session never asked = %+v, want no version given", got[1])
 	}
 }

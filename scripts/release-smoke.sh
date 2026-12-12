@@ -309,6 +309,9 @@ autonomous:
   enabled: true
 orchestrator:
   enabled: true
+# The rules-request check near the end waits on the delivery check, which by default runs only every five minutes.
+delivery:
+  interval_seconds: 60
 # File service root (section 53): without this it is the directory the daemon
 # was started in, the source tree. Summarizer (section 54): wired so that
 # current-status answers; its LLM name matches nothing, so no model is called.
@@ -8541,6 +8544,53 @@ fi
 rm -f "$RL_TMP"
 
 # ---------------------------------------------------------------------------
+H "106. Rules change: a running supervisor session gets a rules request"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  :
+elif [[ "$EXTERNAL_DAEMON" -ne 0 ]]; then
+  skip "rules request: external daemon (DW_BASE set); registering a project would write its config"
+else
+  RR_NAME="smoke-rules-$RUN_ID"
+  RR_DIR="$TEST_DATA_DIR/prd-worktrees/$RR_NAME"
+  mkdir -p "$RR_DIR"
+  echo "Smoke rule one." > "$RR_DIR/AGENT.md"
+  RR_PROJ=$(curl "${curl_args[@]}" -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" \
+    -d "{\"name\":\"$RR_NAME\",\"dir\":\"$RR_DIR\"}" "$BASE/api/projects" 2>/dev/null || echo "000")
+  # A session that is already running at the first pass is only recorded, so
+  # start this one after that pass.
+  for _ in $(seq 1 60); do [[ -e "$TEST_DATA_DIR/delivery-rules/rules_enabled" ]] && break; sleep 1; done
+  RR_START=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"task\":\"smoke rules request fixture\",\"backend\":\"shell\",\"project_dir\":\"$RR_DIR\",\"launch_role\":\"supervisor\",\"name\":\"$RR_NAME\"}" \
+    "$BASE/api/sessions/start" 2>/dev/null || echo "")
+  RR_SID=$(echo "$RR_START" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null || echo "")
+  [[ -n "$RR_SID" ]] && add_cleanup sess "$RR_SID"
+  # Highest change number among the session's rules requests, 0 for none.
+  rr_change() {
+    curl "${curl_args[@]}" "$BASE/api/requests?kind=rules&scope_kind=session&scope_id=$RR_SID" 2>/dev/null | python3 -c '
+import json,sys
+rs=json.load(sys.stdin).get("requests") or []
+print(max([int(r["source"]["id"].rsplit(":",1)[1]) for r in rs] or [0]))' 2>/dev/null || echo 0
+  }
+  rr_wait() {
+    for _ in $(seq 1 30); do [[ "$(rr_change)" -ge "$1" ]] && return 0; sleep 5; done
+    return 1
+  }
+  if [[ "$RR_PROJ" != 2* || -z "$RR_SID" ]]; then
+    ko "rules request: setup failed (project HTTP $RR_PROJ, session: $(echo "$RR_START" | head -c 300))"
+  elif ! rr_wait 1; then
+    ko "rules request: none for the new supervisor session $RR_SID within 150s"
+  else
+    echo "Smoke rule two." >> "$RR_DIR/AGENT.md"
+    if rr_wait 2; then
+      ok "rules request: a rules file change made one for the running supervisor session"
+    else
+      ko "rules request: no request for the changed rules file within 150s"
+    fi
+  fi
+  [[ -n "$RR_SID" ]] && curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"id\":\"$RR_SID\"}" "$BASE/api/sessions/kill" >/dev/null 2>&1
+  curl "${curl_args[@]}" -X DELETE "$BASE/api/projects/$RR_NAME" >/dev/null 2>&1 || true
+fi
+
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"

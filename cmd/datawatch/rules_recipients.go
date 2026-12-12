@@ -2,11 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -15,7 +11,7 @@ import (
 
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
-	"github.com/dmz006/datawatch/internal/secfile"
+	"github.com/dmz006/datawatch/internal/reqsource"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -23,14 +19,12 @@ import (
 // rulesDir sits beside the request store so the store's repair never sees it.
 const rulesDir = "delivery-rules"
 
-// rulesTextSource is what the rule inputs read; supervisorRulesSource serves it.
 type rulesTextSource interface {
 	DefaultPack() (string, error)
 	ProjectPack(project string) (string, bool, error)
 	ProjectRulesFile(project string) (string, bool, error)
 }
 
-// rulesInputRoles are the roles rulesInputsFor serves text for.
 var rulesInputRoles = []string{supervisorloop.LaunchRoleSupervisor}
 
 // rulesInputsFor is one input per rule source that exists today. project is a
@@ -60,7 +54,6 @@ func rulesInputsFor(src rulesTextSource, project string) []delivery.RuleInput {
 		one("rules-file", func() (string, bool, error) { return src.ProjectRulesFile(project) }))
 }
 
-// rulesUncoveredFor names the role when no rule input serves it.
 func rulesUncoveredFor(role string) []string {
 	for _, r := range rulesInputRoles {
 		if r == role {
@@ -70,7 +63,6 @@ func rulesUncoveredFor(role string) []string {
 	return []string{role}
 }
 
-// rulesProjectName is the registered project whose directory is dir, or "".
 func rulesProjectName(cfg *config.Config, dir string) string {
 	if cfg == nil || dir == "" {
 		return ""
@@ -88,14 +80,12 @@ func rulesProjectName(cfg *config.Config, dir string) string {
 	return ""
 }
 
-// rulesBundleOf builds the bundle a session with this role and directory gets.
 func rulesBundleOf(ctx context.Context, src rulesTextSource, cfg *config.Config, role, dir string) (delivery.RulesBundle, error) {
 	role = session.BaseRole(role)
 	inputs := rulesInputsFor(src, rulesProjectName(cfg, dir))
 	return delivery.BuildRulesBundle(ctx, inputs, rulesUncoveredFor(role), role, dir)
 }
 
-// rulesRecipients lists the live sessions that have a launch role.
 type rulesRecipients struct {
 	list     func() []*session.Session
 	requests delivery.RulesRequests
@@ -112,7 +102,8 @@ func (r rulesRecipients) Recipients(ctx context.Context) ([]delivery.RulesRecipi
 	}
 	var out []delivery.RulesRecipient
 	for _, s := range r.list() {
-		if s.LaunchRole == "" || !sessionLive(s.State) {
+		// A role with no rule has nothing to deliver; an empty request would only use the per-pass limit.
+		if s.LaunchRole == "" || !sessionLive(s.State) || rulesUncoveredFor(session.BaseRole(s.LaunchRole)) != nil {
 			continue
 		}
 		given, givenAt, err := rulesGiven(s.FullID, all)
@@ -123,14 +114,12 @@ func (r rulesRecipients) Recipients(ctx context.Context) ([]delivery.RulesRecipi
 		out = append(out, delivery.RulesRecipient{
 			SessionID: s.FullID, Role: session.BaseRole(s.LaunchRole), Project: s.ProjectDir, Started: s.CreatedAt,
 			Given: given, GivenAt: givenAt,
-			Inputs: rulesInputsFor(r.src, project), Uncovered: rulesUncoveredFor(session.BaseRole(s.LaunchRole)),
+			Inputs: rulesInputsFor(r.src, project),
 		})
 	}
 	return out, nil
 }
 
-// rulesGiven is the newest rules version requested for a session and when
-// that request was made; both are empty when none was.
 func rulesGiven(sessionID string, all []delivery.RequestView) (string, time.Time, error) {
 	version, change, err := delivery.NewestRulesVersion(sessionID, all)
 	if err != nil || change == 0 {
@@ -148,30 +137,20 @@ func rulesGiven(sessionID string, all []delivery.RequestView) (string, time.Time
 	return version, at, nil
 }
 
-// rulesStartFile writes the mark before the enabled file, so a stop between
-// the two reads as a first pass, never as a lost mark.
 type rulesStartFile struct{ dir string }
 
 var _ delivery.RulesStartStore = rulesStartFile{}
 
-func (f rulesStartFile) EnabledBefore() (bool, error) {
-	_, err := os.Stat(filepath.Join(f.dir, "rules_enabled"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
+func (f rulesStartFile) files() reqsource.StartMarkFiles {
+	return reqsource.StartMarkFiles{Dir: f.dir, Mark: "rules_start_mark.json", Enabled: "rules_enabled"}
 }
+
+func (f rulesStartFile) EnabledBefore() (bool, error) { return f.files().EnabledBefore() }
 
 func (f rulesStartFile) Load() (delivery.RulesStartMark, bool, error) {
 	var m delivery.RulesStartMark
-	data, err := os.ReadFile(filepath.Join(f.dir, "rules_start_mark.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return m, false, nil
-	}
-	if err != nil {
-		return m, false, err
-	}
-	if err := json.Unmarshal(data, &m); err != nil {
+	found, err := f.files().Load(&m)
+	if err != nil || !found {
 		return delivery.RulesStartMark{}, false, err
 	}
 	if m.Versions == nil {
@@ -180,19 +159,7 @@ func (f rulesStartFile) Load() (delivery.RulesStartMark, bool, error) {
 	return m, true, nil
 }
 
-func (f rulesStartFile) Save(m delivery.RulesStartMark) error {
-	if err := os.MkdirAll(f.dir, 0o700); err != nil {
-		return err
-	}
-	data, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	if err := secfile.WriteFileDurable(filepath.Join(f.dir, "rules_start_mark.json"), data, 0o600, nil); err != nil {
-		return err
-	}
-	return secfile.WriteFileDurable(filepath.Join(f.dir, "rules_enabled"), nil, 0o600, nil)
-}
+func (f rulesStartFile) Save(m delivery.RulesStartMark) error { return f.files().Save(m) }
 
 // docs/howto/requests.md prints the key made from this id; renaming it breaks that command.
 const rulesAlarmID = "requests_rules_over_limit"
