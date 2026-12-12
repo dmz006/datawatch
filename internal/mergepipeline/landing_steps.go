@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 )
 
-// ForQueueLanding is a copy of r that lands one queue entry: refresh, checks, merge, push, record.
 // The base repository keeps its whole pipeline until a release recipe can make its releases.
 func (r *Runner) ForQueueLanding(baseRepo string) *Runner {
 	out := *r

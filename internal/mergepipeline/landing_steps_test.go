@@ -67,6 +67,7 @@ func TestQueueRunSkipsReleaseAndDeploySteps(t *testing.T) {
 		}
 	})
 
+	// The release gate is not wired here; the daemon wires it, so this does not show such a project lands there.
 	t.Run("a repository with no version file and no README release line lands", func(t *testing.T) {
 		dir := t.TempDir()
 		runGit(t, dir, "init", "-q", "-b", "main")
@@ -88,6 +89,18 @@ func TestQueueRunSkipsReleaseAndDeploySteps(t *testing.T) {
 
 		if files := runGit(t, bare, "ls-tree", "--name-only", "refs/heads/main"); !strings.Contains(files, "feature.txt") {
 			t.Errorf("the work is not on the remote: %s", files)
+		}
+	})
+
+	t.Run("a queue landing keeps the Automaton's own release approval", func(t *testing.T) {
+		s := newSandbox(t)
+		r := s.runner(t, noTagSteps())
+		r.ReleaseApproval = "auto"
+		r.ReleaseFor = func(string) (ReleaseFacts, bool) { return ReleaseFacts{Size: "major", Approval: "manual"}, true }
+		r.Landing = &queueLandings{}
+		res, err := r.ForQueueLanding(t.TempDir()).Run(t.Context(), RunRequest{Title: "Add the feature", Branches: []string{"feature"}, AutomatonID: "a1"})
+		if err != nil || res.Pushed {
+			t.Errorf("pushed=%v err=%v: the manual approval was not kept", res.Pushed, err)
 		}
 	})
 

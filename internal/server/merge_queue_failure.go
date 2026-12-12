@@ -26,7 +26,7 @@ func classifyMergeRunFailure(res mergepipeline.RunResult, err error) mergeFailur
 	if res.Pushed {
 		return mergeFailureProject
 	}
-	if err != nil && (errors.Is(err, mergepipeline.ErrNoQuestionChannel) || mergeConflictUnsettled(err.Error())) {
+	if err != nil && mergeConflictUnsettled(err.Error()) {
 		return mergeFailureWork
 	}
 	// The failed steps are read too: a held push after a failed check returns no error.
@@ -43,6 +43,10 @@ func classifyMergeRunFailure(res mergepipeline.RunResult, err error) mergeFailur
 		if st.Result != autonomous.MergeStepFailed {
 			continue
 		}
+		// Before the merge only a conflict needs the operator; afterwards it is the release gate asking.
+		if !merged && errors.Is(err, mergepipeline.ErrNoQuestionChannel) {
+			return mergeFailureWork
+		}
 		if mergeVersionRefused(st.Detail) || mergePushRefused(st.Detail) || (merged && mergeCheckRefused(kind, st.Detail)) {
 			return mergeFailureWork
 		}
@@ -51,8 +55,7 @@ func classifyMergeRunFailure(res mergepipeline.RunResult, err error) mergeFailur
 }
 
 func mergeConflictUnsettled(msg string) bool {
-	return strings.Contains(msg, "hit a conflict that was not settled") ||
-		strings.Contains(msg, "this conflict would be put to the operator")
+	return strings.Contains(msg, "hit a conflict that was not settled")
 }
 
 // The script also exits 1 when main itself is wrong, so only its words about the branch count.
@@ -74,7 +77,6 @@ func mergeCheckRefused(kind mergepipeline.Kind, detail string) bool {
 	return err == nil && code > 0 && code < 126
 }
 
-// mergePushRefused is the secret scan, or the project's outgoing check (authors, content), saying no.
 func mergePushRefused(detail string) bool {
 	if strings.Contains(detail, ": "+string(git.PushFailSecret)+": ") {
 		return true

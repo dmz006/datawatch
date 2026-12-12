@@ -291,6 +291,37 @@ func TestRunFailureKindPerCause(t *testing.T) {
 		{"a check whose command is missing", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
 			return mqfRun(ctx, newMqfRepo(t, nil).runner(t, mqfRefresh, mqfMerge, mqfCheck("no-such-check-tool"), mqfPush))
 		}},
+		{"a conflict with no way to ask the operator", mergeFailureWork, func(t *testing.T) (mergepipeline.RunResult, error) {
+			m := newMqfRepo(t, nil)
+			m.onFeature(t, "shared.txt", "branch side\n")
+			mqfCommit(t, m.dir, "shared.txt", "main side\n")
+			mqfGit(t, m.dir, "push", "-q", "origin", "main")
+			r := m.runner(t)
+			r.Questions = nil
+			return mqfRun(ctx, r)
+		}},
+		{"a release question with no way to ask it", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
+			r := newMqfRepo(t, nil).runner(t)
+			r.ReleaseApproval, r.Questions = "ask", nil
+			return mqfRun(ctx, r)
+		}},
+		{"version files that disagree at the branch tip", mergeFailureWork, func(t *testing.T) (mergepipeline.RunResult, error) {
+			m := mqfVersionRepo(t)
+			m.onFeature(t, "internal/server/api.go", "package x\n\nvar Version = \"9.9.9\"\n")
+			return mqfRun(ctx, m.runner(t, mqfRefresh, mqfVersionCheck, mqfMerge, mqfPush))
+		}},
+		{"a check whose make target needs a missing tool", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
+			m := newMqfRepo(t, map[string]string{"Makefile": "unit:\n\tno-such-check-tool\n"})
+			return mqfRun(ctx, m.runner(t, mqfRefresh, mqfMerge, mqfCheck("make unit"), mqfPush))
+		}},
+		{"an outgoing check whose tool is missing", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
+			m := newMqfRepo(t, map[string]string{"Makefile": "check-outgoing:\n\tno-such-check-tool\n"})
+			return mqfRun(ctx, m.runner(t))
+		}},
+		{"a failed command that is not a check", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
+			publish := mergepipeline.Step{Name: "publish", Kind: mergepipeline.KindShip, Command: "exit 1"}
+			return mqfRun(ctx, newMqfRepo(t, nil).runner(t, mqfRefresh, mqfMerge, publish, mqfPush))
+		}},
 		{"a version check the project does not have", mergeFailureProject, func(t *testing.T) (mergepipeline.RunResult, error) {
 			return mqfRun(ctx, newMqfRepo(t, nil).runner(t, mqfRefresh, mqfVersionCheck, mqfMerge, mqfPush))
 		}},
