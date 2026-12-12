@@ -3054,6 +3054,16 @@ if echo "$SM37A" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.g
   else
     ko "alpha.37 — models[] field missing from GET response: $SM37A_GET"
   fi
+  # Remove the first pair the way `llm models remove` does: PUT the rest with `model` empty.
+  SM37A_PUT=$(curl "${curl_args[@]}" -s -X PUT "$BASE/api/llms/smoke-llm-models" -H 'Content-Type: application/json' \
+    -d '{"models":[{"node":"node2","model":"llama3"},{"node":"node1","model":"qwen3"}],"model":""}' 2>/dev/null || echo "{}")
+  SM37A_GET2=$(curl "${curl_args[@]}" -s "$BASE/api/llms/smoke-llm-models" 2>/dev/null || echo "{}")
+  if echo "$SM37A_PUT" | python3 -c 'import json,sys;assert json.load(sys.stdin).get("ok")==True' 2>/dev/null \
+     && echo "$SM37A_GET2" | python3 -c 'import json,sys;d=json.load(sys.stdin);m=[(x.get("node"),x.get("model")) for x in d["models"]];assert m==[("node2","llama3"),("node1","qwen3")] and not d.get("model")' 2>/dev/null; then
+    ok "model removal — PUT without the first pair keeps the other pairs unchanged and leaves no model"
+  else
+    ko "model removal — other pairs changed or model came back: $SM37A_PUT $SM37A_GET2"
+  fi
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-models" >/dev/null 2>&1
 else
   skip "alpha.37 — LLM create with models[] failed (may be schema mismatch): $SM37A"

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/inference"
 	mcpsdk "github.com/mark3labs/mcp-go/mcp"
 )
 
@@ -476,41 +477,13 @@ func (s *Server) handleLLMRemoveModelMCP(_ context.Context, req mcpsdk.CallToolR
 	if err := json.Unmarshal(raw, &body); err != nil {
 		return nil, err
 	}
-	models, _ := body["models"].([]any)
-	var kept []any
-	for _, m := range models {
-		if mm, ok := m.(map[string]any); ok {
-			if mm["model"] == model && (node == "" || mm["node"] == node) {
-				continue
-			}
-		}
-		kept = append(kept, m)
-	}
-	body["models"] = kept
-	if len(kept) < len(models) {
-		dropSingleModel(body, model, kept)
-	}
+	inference.RemoveModelPair(body, model, node)
 
 	out, err := s.proxyJSON("PUT", "/api/llms/"+llmName, body)
 	if err != nil {
 		return nil, err
 	}
 	return textOK(string(out)), nil
-}
-
-// dropSingleModel clears the legacy `model` when it names the model just removed and no kept pair uses it,
-// because the daemon rebuilds the list from `model` whenever the list is empty.
-func dropSingleModel(body map[string]any, removed string, kept []any) {
-	single, _ := body["model"].(string)
-	if single != removed {
-		return
-	}
-	for _, m := range kept {
-		if pair, _ := m.(map[string]any); pair["model"] == single {
-			return
-		}
-	}
-	body["model"] = ""
 }
 
 // handleLLMListModelsMCP: GET the LLM, return just the models field.

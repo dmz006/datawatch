@@ -836,6 +836,22 @@ Anything that has not been measured reads `not measured`, never zero.
 
 ---
 
+### `llm models list|add|remove <name> [node=<n>] [model=<m>]`
+
+List, add or remove the enabled models of an LLM entry. The command line has the same actions: `datawatch llm models list|add|remove`.
+
+**Syntax:**
+```
+llm models list my-ollama
+llm models add my-ollama node=gpu-1 model=qwen3:32b
+llm models remove my-ollama model=qwen3:32b
+llm models remove my-ollama node=gpu-1 model=qwen3:32b
+```
+
+- `model=<m>` is required for `add` and `remove`.
+- `remove` with no `node` removes the model from every node; with `node=<n>` only from that node. The other models, and their nodes and prices, stay as they were.
+- Removing a model also clears the older single `model` field when it names that model and no remaining entry uses it, so the removal is not undone.
+
 ### `compute node models [name] [model=<m>] [backend=<b>] [refresh]`
 
 Show which models each compute node serves. Read-only; prints the same data as `GET /api/compute/served-models`, `datawatch compute node served-models` and the `compute_served_models` MCP tool.

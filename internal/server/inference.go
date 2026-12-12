@@ -259,6 +259,12 @@ func (s *Server) handleLLMs(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 			return
 		}
+		// A models list in the body replaces the stored one; decoding onto it
+		// would hand the old element's node and price to a new first element.
+		var sent map[string]json.RawMessage
+		if json.Unmarshal(body, &sent) == nil && sent["models"] != nil {
+			l.Models = nil
+		}
 		if err := json.NewDecoder(bytes.NewReader(body)).Decode(&l); err != nil {
 			http.Error(w, "bad json: "+err.Error(), http.StatusBadRequest)
 			return

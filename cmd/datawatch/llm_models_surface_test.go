@@ -10,7 +10,7 @@ import (
 	"github.com/dmz006/datawatch/internal/inference"
 )
 
-// Source: docs/howto/llm-registry.md "Models — list, add, remove": other fields stay unchanged.
+// Source: docs/howto/llm-registry.md tool table, llm_remove_model "Remove an enabled model".
 // The stand-in daemon serves GET and PUT of the entry only; any other route 404s as handleLLMs does.
 func TestCLILLMModelsRemove_Surface(t *testing.T) {
 	stored := map[string]any{
@@ -83,8 +83,13 @@ func llmEntryDaemon(t *testing.T, entry inference.LLM) *inference.Registry {
 			cur, _ := reg.Get(entry.Name)
 			_ = json.NewEncoder(w).Encode(cur)
 		case http.MethodPut:
-			var l inference.LLM
+			cur, _ := reg.Get(entry.Name)
+			l := *cur
 			raw, _ := io.ReadAll(r.Body)
+			var sent map[string]json.RawMessage
+			if json.Unmarshal(raw, &sent) == nil && sent["models"] != nil {
+				l.Models = nil
+			}
 			if err := json.Unmarshal(raw, &l); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
@@ -128,7 +133,7 @@ func TestCLILLMModelsRemoveLastModelStaysRemoved(t *testing.T) {
 	}
 }
 
-// Source: docs/howto/llm-registry.md "Models — list, add, remove": removing one model leaves the rest, and `model` must not name a removed one.
+// Source: docs/howto/llm-registry.md "Back-compat: single Model field": removing a model also clears `model` when no remaining entry uses it.
 func TestCLILLMModelsRemoveOneOfSeveralClearsTheSingleModelOnlyWhenNoPairUsesIt(t *testing.T) {
 	reg := llmEntryDaemon(t, inference.LLM{
 		Name: "my-ollama", Kind: inference.KindOllama, Model: "qwen3:32b",

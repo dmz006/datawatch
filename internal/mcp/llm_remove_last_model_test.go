@@ -32,8 +32,13 @@ func llmEntryDaemon(t *testing.T, entry inference.LLM) (*Server, *inference.Regi
 			cur, _ := reg.Get(entry.Name)
 			_ = json.NewEncoder(w).Encode(cur)
 		case http.MethodPut:
-			var l inference.LLM
+			cur, _ := reg.Get(entry.Name)
+			l := *cur
 			raw, _ := io.ReadAll(r.Body)
+			var sent map[string]json.RawMessage
+			if json.Unmarshal(raw, &sent) == nil && sent["models"] != nil {
+				l.Models = nil
+			}
 			if err := json.Unmarshal(raw, &l); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
@@ -78,7 +83,7 @@ func TestLLMRemoveLastModelStaysRemoved(t *testing.T) {
 	}
 }
 
-// Source: docs/howto/llm-registry.md "Models — list, add, remove": removing one model leaves the rest, and `model` must not name a removed one.
+// Source: docs/howto/llm-registry.md "Back-compat: single Model field": removing a model also clears `model` when no remaining entry uses it.
 func TestLLMRemoveOneOfSeveralClearsTheSingleModelOnlyWhenNoPairUsesIt(t *testing.T) {
 	entry := inference.LLM{
 		Name: "my-ollama", Kind: inference.KindOllama, Model: "qwen3:32b",
