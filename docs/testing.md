@@ -2944,3 +2944,15 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Expected** | The Automata and Automation lists offer no node choice; a stored node choice reads as No grouping; the Sessions list still offers node. |
 | **Actual** | Fixed: `node --test app-list-group-by-node.test.js` passes 5 of 5. Before the fix 4 of 5 fail. Not run: a real browser on a running daemon; the test uses a stand-in browser stub. |
 | **Result** | PASS (unit tests) |
+
+## Automation with a draft first member (2026-12-12)
+
+### BUG: an Automation activated while its first member was a draft stayed blocked with no way forward
+
+| Field | Details |
+|-------|---------|
+| **Description** | Activation blocked on the draft first member, approving it started nothing, and `return_to_draft` answered 409 because a cursor sat on the member. The Automation now starts the member once it is approved, and returns to draft while no member has started. |
+| **Steps** | From the repository root, with `TMUX` and `TMUX_TMPDIR` removed: `go test -count=1 -v -run 'TestActivatingAnAutomationWhoseFirstMemberIsADraft\|TestApprovalReleasesOnly\|TestApprovalDoesNotRelease' ./internal/autonomous/`, then `go test -count=1 -v -run '^TestAutomationReturnToDraft' ./internal/server/`. |
+| **Expected** | The member starts on approval with no `approve_not_started` notice, `return_to_draft` answers 200, and a later draft member, a member off the cursor, a paused Automation and a budget stop are not released. |
+| **Actual** | Return to draft and the four stays-blocked cases pass, and the member starts on approval. Still failing: the approval records "the Automation is blocked and will not start it" before the member starts, so the subtest `starts_the_member_once_it_is_approved` fails. No smoke section and no run on a running daemon. |
+| **Result** | FAIL |
