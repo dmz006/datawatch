@@ -141,7 +141,7 @@ func TestUnreadableFactReadsCannotTell(t *testing.T) {
 	}
 }
 
-// Source: rules-and-recipes.md rules 2 and 32: off-plan work is held and asked about.
+// Source: rules-and-recipes.md rule 2: off-plan work is held and asked about.
 func TestUnplannedAutomatonReadsHeld(t *testing.T) {
 	resolve := func(status string, unplanned bool) sm.Detail {
 		return sm.ResolveAutomaton(sm.AutomatonFacts{Facts: sm.Facts{Status: status}, Unplanned: unplanned})

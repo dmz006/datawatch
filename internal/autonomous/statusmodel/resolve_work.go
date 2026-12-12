@@ -61,8 +61,7 @@ type AutomatonFacts struct {
 	// Set only where a start check holds unplanned work: Held must not be shown
 	// while the work can still start.
 	Unplanned bool
-	// Old is set for a record that ended before proof was recorded.
-	Old *OldRecord
+	Old       *OldRecord
 }
 
 type OldRecord struct {
@@ -248,7 +247,6 @@ func fill(text string, w Words) (string, map[string]string) {
 	if w.Activity == "" {
 		w.Activity = SoftwarePathActivity
 	}
-	// With nothing known to have been done, the line starts at what is awaited.
 	if rest, cut := strings.CutPrefix(text, "{last}, "); cut && w.Last == "" {
 		first, size := utf8.DecodeRuneInString(rest)
 		text = string(unicode.ToUpper(first)) + rest[size:]
