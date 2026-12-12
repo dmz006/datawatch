@@ -60,7 +60,7 @@ func parseOperation(text string) (Command, bool) {
 func operationArgs(def ops.Definition, words []string) (map[string]any, bool) {
 	fields := map[string]reflect.Type{}
 	for _, f := range reflect.VisibleFields(def.Input) {
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		name := ops.FieldName(f)
 		if !f.IsExported() || f.Anonymous || name == "-" {
 			continue
 		}
@@ -68,7 +68,7 @@ func operationArgs(def ops.Definition, words []string) (map[string]any, bool) {
 		if typ.Kind() == reflect.Pointer {
 			typ = typ.Elem()
 		}
-		fields[cmp.Or(name, f.Name)] = typ
+		fields[name] = typ
 	}
 	keys := make([]string, 0, len(fields))
 	byKey := map[string]string{}

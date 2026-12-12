@@ -58,6 +58,7 @@ func TestRegistryVerbIsParsedBeforeTheSwitch(t *testing.T) {
 		"pause status peers=true": {Type: CmdOperation, Text: "pause status", RestMethod: "GET", RestPath: "/api/pause?peers=true"},
 		"pause status of the release": {Type: CmdOperation, Text: "pause", RestMethod: "POST", RestPath: "/api/pause",
 			RestBody: `{"reason":"status of the release"}`},
+		"pause reason=urgent": {Type: CmdOperation, Text: "pause", RestMethod: "POST", RestPath: "/api/pause", RestBody: `{"reason":"reason=urgent"}`},
 	} {
 		if got := Parse(text); !reflect.DeepEqual(got, want) {
 			t.Errorf("Parse(%q) = %+v, want %+v", text, got, want)
@@ -124,13 +125,15 @@ func TestOperationInputsKeepTheirTypes(t *testing.T) {
 	saved := chatOps
 	t.Cleanup(func() { chatOps = saved })
 	chatOps = opsRegistry(chatDefinition("pause.set", "pause", "", http.MethodPost, struct {
-		Hours  float64 `json:"hours,omitempty"`
-		Strict bool    `json:"strict,omitempty"`
-		Limit  *int    `json:"limit,omitempty"`
+		Hours    float64 `json:"hours,omitempty"`
+		Strict   bool    `json:"strict,omitempty"`
+		Limit    *int    `json:"limit,omitempty"`
+		MaxHours float64 `json:"maxHours,omitempty"`
 	}{}))
 	for text, want := range map[string]string{
 		"pause hours=1.5 strict=true limit=3": `{"hours":1.5,"limit":3,"strict":true}`,
 		"pause hours=soon strict=maybe":       `{"hours":"soon","strict":"maybe"}`,
+		"pause maxhours=2":                    `{"maxHours":2}`,
 	} {
 		if got := Parse(text); got.RestBody != want {
 			t.Errorf("Parse(%q).RestBody = %s, want %s", text, got.RestBody, want)
