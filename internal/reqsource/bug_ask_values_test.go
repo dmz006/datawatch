@@ -64,6 +64,18 @@ func TestSrcBugAskSetsExactlyTheseFields(t *testing.T) {
 	}
 }
 
+// Per the 02-F007 piece-17 design: the bug ask's Role is carried as-is; empty means the supervisor.
+func TestSrcBugAskRoleIsCarriedAndEmptyMeansSupervisor(t *testing.T) {
+	in := bugFakeInput()
+	if got, err := BuildBugAsk(in); err != nil || got.Role != delivery.RoleSupervisor {
+		t.Fatalf("empty Role = %q, error = %v, want the supervisor", got.Role, err)
+	}
+	in.Role = delivery.RoleDoer
+	if got, err := BuildBugAsk(in); err != nil || got.Role != delivery.RoleDoer {
+		t.Fatalf("Role = %q, error = %v, want the doer carried", got.Role, err)
+	}
+}
+
 func TestSrcBugAskRefusalsSayWhichAndBuildNothing(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

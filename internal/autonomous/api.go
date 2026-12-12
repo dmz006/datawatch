@@ -2439,6 +2439,9 @@ func (a *API) SetPRDKind(prdID, kind string) (any, error) {
 	}
 	a.M.EmitPRDUpdate(prdID)
 	prd, _ := a.M.Store().GetPRD(prdID)
+	if prd != nil {
+		a.M.tellDefectFiled(prd)
+	}
 	return prd, nil
 }
 

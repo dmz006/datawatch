@@ -187,7 +187,6 @@ type deliveryDeps struct {
 	sessions  *session.Manager
 	schedules *session.ScheduleStore
 	autonomy  *autonomouspkg.Manager
-	// questions is the operator question store; the answer source reads it.
 	questions *autonomouspkg.QuestionStore
 	pipelines *pipelinePkg.Executor
 	http      *server.HTTPServer

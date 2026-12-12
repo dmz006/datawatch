@@ -23,8 +23,7 @@ func requestHolderStarter(deliveryDeps) delivery.HolderStarter { return nil }
 // supervisor until the doer is ready, then this line changes.
 const bugRequestRole = delivery.RoleSupervisor
 
-// requestSourceTrust is the trust level (design section 13) a request source
-// runs at. Only record only is built; the delivery check off turns it off.
+// No new setting: the delivery check off is the one off switch (design section 13).
 type requestSourceTrust int
 
 const (
@@ -39,8 +38,7 @@ func requestSourceTrustOf(cfg *config.Config) requestSourceTrust {
 	return trustRecordOnly
 }
 
-// shadowRequests stands in for the request store at record only: it logs what
-// would be created and creates nothing. One occurrence key is recorded once.
+// Nothing is created at record only, so no holder can be sent anything.
 type shadowRequests struct {
 	book interface {
 		Has(ctx context.Context, key string) (bool, error)
@@ -71,7 +69,6 @@ func (s *shadowRequests) Create(ctx context.Context, _ delivery.Caller, in deliv
 }
 
 // startRequestSources starts what creates requests, once the store is open.
-// The answer source and the bug source run at record only.
 func startRequestSources(ctx context.Context, d deliveryDeps, daemon delivery.RequestDaemon) {
 	if requestSourceTrustOf(d.cfg) == trustOff {
 		return
@@ -85,8 +82,7 @@ func startRequestSources(ctx context.Context, d deliveryDeps, daemon delivery.Re
 	}
 }
 
-// answerRequestSource makes the request that takes an operator's answer back
-// to the session that asked. A question with no session has nobody to answer.
+// A question with no session has nobody to answer.
 func answerRequestSource(ctx context.Context, to reqsource.AnswerAskCreator, c autonomouspkg.QuestionChange) {
 	if c.Kind != autonomouspkg.QuestionChangeAnswered || c.Answer == nil || c.Question.SessionID == "" {
 		return
@@ -102,8 +98,7 @@ func answerRequestSource(ctx context.Context, to reqsource.AnswerAskCreator, c a
 	}
 }
 
-// bugRequestSource makes the request for a filed bug. The occurrence is the
-// first: a filed Automaton is one bug.
+// The occurrence is always 1: a filed Automaton is one bug.
 func bugRequestSource(ctx context.Context, to reqsource.BugAskCreator, m *autonomouspkg.Manager, f autonomouspkg.Defect) {
 	project, _ := m.EffectiveProject(f.ID)
 	_, _, err := reqsource.SaveBugAsk(ctx, to, reqsource.BugAskInput{
