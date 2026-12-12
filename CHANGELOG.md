@@ -24,6 +24,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.
+- Doer action decision notes: an Automaton's decision log can hold a `doer_action` note with its actor, finding, action, reason, question and an outcome filled in later; the session status view shows the new fields on its last 10 decisions.
 
 ## v9.188.14 — remote reap holds, default backend without restart, requeued work and pause fixes
 

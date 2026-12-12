@@ -16521,6 +16521,7 @@ components:
               actor: {type: string}
               note: {type: string}
               verdict_outcome: {type: string}
+              note_id: {type: string, description: "Doer action note: its id, used to fill in its outcome later"}
               task_id: {type: string, description: "Doer action note: the task it touched; empty when it acted on the Automaton"}
               finding_key: {type: string, description: "Doer action note: the finding it answered"}
               action: {type: string, description: "Doer action note: what was done"}

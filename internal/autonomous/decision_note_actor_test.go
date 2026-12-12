@@ -112,3 +112,31 @@ func TestADecisionNoteRecordsActorFindingActionReasonAndOutcome(t *testing.T) {
 	}
 	check("after reload", again)
 }
+
+// 02-F017 / design piece 19: a note that names no known task, no actor or no action is refused, and an outcome needs a note id.
+func TestADoerActionNoteIsRefusedWhenItCannotBeRecorded(t *testing.T) {
+	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prd, err := m.Store().CreatePRD("spec", t.TempDir(), "pi-prompt", "ollama/qwen3.8:27b", EffortNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := m.Store().GetPRD(prd.ID)
+	if _, err := m.AppendDoerActionNote(prd.ID, "no-such-task", "doer", "f", "act", "", ""); err == nil {
+		t.Error("a note on a task the Automaton does not have must be refused")
+	}
+	if _, err := m.AppendDoerActionNote(prd.ID, "", " ", "f", "act", "", ""); err == nil {
+		t.Error("a note with no actor must be refused")
+	}
+	if _, err := m.AppendDoerActionNote(prd.ID, "", "doer", "f", " ", "", ""); err == nil {
+		t.Error("a note with no action must be refused")
+	}
+	if err := m.SetDoerActionOutcome(prd.ID, "", "x"); err == nil {
+		t.Error("an outcome with no note id must be refused")
+	}
+	if after, _ := m.Store().GetPRD(prd.ID); len(after.Decisions) != len(before.Decisions) {
+		t.Errorf("refused notes were recorded: %v", decisionFields(t, after))
+	}
+}

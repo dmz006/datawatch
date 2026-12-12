@@ -101,6 +101,7 @@ type SessionAutomatonDecision struct {
 	Actor          string    `json:"actor,omitempty"`
 	Note           string    `json:"note,omitempty"`
 	VerdictOutcome string    `json:"verdict_outcome,omitempty"`
+	NoteID         string    `json:"note_id,omitempty"`
 	TaskID         string    `json:"task_id,omitempty"`
 	FindingKey     string    `json:"finding_key,omitempty"`
 	Action         string    `json:"action,omitempty"`
@@ -259,8 +260,8 @@ func (s *Server) buildSessionAutomatonDetail(sess *session.Session) *SessionAuto
 	if d.WaitReason != "" {
 		d.WaitReasonReadable = readableWaitSentence(s.autonomousMgr, d.WaitReason)
 	}
-	// Decisions carry no story/task id, so the block shows the most recent
-	// PRD-level entries.
+	// Decisions carry no story id; a doer note carries its task id, so the block
+	// shows the most recent PRD-level entries.
 	if n := len(prd.Decisions); n > 0 {
 		start := n - automatonDecisionLimit
 		if start < 0 {
