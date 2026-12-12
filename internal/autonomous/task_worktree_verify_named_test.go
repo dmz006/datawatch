@@ -77,3 +77,17 @@ func TestSiblingTaskWorktreesAreSetUpRaceFree(t *testing.T) {
 		wg.Wait()
 	}
 }
+
+// 06-F061: a helper the Automaton has of its own wins over the main checkout's file of that name.
+func TestATaskWorktreePrefersTheAutomatonsOwnHelper(t *testing.T) {
+	repo, wtDir, prd := prdWorktreeFixture(t)
+	writeRestoreTestScript(t, filepath.Join(repo, ".datawatch", "verify"), "lib.sh", "# main checkout\n")
+	writeRestoreTestScript(t, savedVerifyScriptsDir(wtDir, prd.ID), "lib.sh", "# own\n")
+	path, _, err := EnsureTaskWorktree(prd, &Task{ID: "t1", Title: "first"}, repo, wtDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(path, ".datawatch", "verify", "lib.sh")); string(got) != "# own\n" {
+		t.Fatalf("lib.sh = %q, want the Automaton's own", got)
+	}
+}
