@@ -86,7 +86,6 @@ func TestProducedCommandCallsTheRouteAndPrintsTheReply(t *testing.T) {
 		if method != http.MethodPost || path != "/api/pause" {
 			t.Fatalf("called %s %s", method, path)
 		}
-		// A flag that was not given is not sent.
 		if want := `{"all_peers":true,"peers":["laptop","desk"],"reason":"release freeze"}`; body != want {
 			t.Fatalf("body = %s, want %s", body, want)
 		}
@@ -136,14 +135,45 @@ func TestProducedCommandJoinsAHandWrittenGroupAndNeverReplacesACommand(t *testin
 	}
 
 	taken := &cobra.Command{Use: "datawatch"}
-	taken.AddCommand(newPauseCmd())
-	if err := addOpsCommands(taken, opsCLIStandIn(t, ops.ReplyJSON)); err == nil {
-		t.Fatal("a definition replaced a hand-written command that still runs")
+	taken.AddCommand(&cobra.Command{Use: "pause", Run: func(*cobra.Command, []string) {}})
+	err := addOpsCommands(taken, opsCLIStandIn(t, ops.ReplyJSON))
+	if err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("a definition replaced a hand-written command that still runs: %v", err)
+	}
+}
+
+// Design part A item 3: a definition never replaces a command that runs, and a
+// definition not offered on the command line adds nothing.
+func TestProducedCommandAddsNothingWhenNotOffered(t *testing.T) {
+	reg := &ops.Registry{}
+	out := ops.Offer{Reason: "stand-in"}
+	if err := reg.Register(ops.Definition{
+		ID: "p.hidden", Summary: "Hidden", Description: "Not on the command line.",
+		Input: reflect.TypeOf(struct{}{}), Output: reflect.TypeOf(map[string]any{}),
+		Names: ops.Names{
+			REST: ops.RESTName{Method: http.MethodPost, Path: "/api/hidden"},
+		},
+		Permission: "p:write", Level: "all", Mode: ops.Immediate,
+		Surfaces: ops.Surfaces{
+			REST: ops.Offer{Offered: true}, CLI: ops.Offer{Reason: "not on the command line"},
+			MCP: out, Chat: out, OpenAPI: out, WebApp: ops.WebApp{Reason: "stand-in"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	root := &cobra.Command{Use: "datawatch"}
+	if err := addOpsCommands(root, reg); err != nil {
+		t.Fatal(err)
+	}
+	if len(root.Commands()) != 0 || root.Runnable() {
+		t.Fatalf("a definition not offered on the command line added %d commands", len(root.Commands()))
 	}
 }
 
 type opsCLIGetInput struct {
-	Peers bool `json:"peers" desc:"Include peers"`
+	Peers   bool     `json:"peers" desc:"Include peers"`
+	Project string   `json:"project" desc:"Only this project"`
+	Tags    []string `json:"tags" desc:"Only these tags"`
 }
 
 type opsCLIServerInput struct {
@@ -194,13 +224,13 @@ func TestProducedGetCommandSendsFlagsInTheQueryAndNoBody(t *testing.T) {
 	if err := addOpsCommands(root, opsCLIStandInFor(t, http.MethodGet, reflect.TypeOf(opsCLIGetInput{}))); err != nil {
 		t.Fatal(err)
 	}
-	root.SetArgs([]string{"p", "--peers"})
+	root.SetArgs([]string{"p", "--peers", "--project", "demo", "--tags", "a", "--tags", "b"})
 	var runErr error
 	captureStdout(t, func() { runErr = root.Execute() })
 	if runErr != nil {
 		t.Fatal(runErr)
 	}
-	if method != http.MethodGet || uri != "/api/p?peers=true" || body != "" {
+	if method != http.MethodGet || uri != "/api/p?peers=true&project=demo&tags=a&tags=b" || body != "" {
 		t.Fatalf("called %s %s with body %q", method, uri, body)
 	}
 }
@@ -212,5 +242,108 @@ func TestProducedCommandRefusesAFlagNamedLikeAGlobalFlag(t *testing.T) {
 	err := addOpsCommands(root, opsCLIStandInFor(t, http.MethodPost, reflect.TypeOf(opsCLIServerInput{})))
 	if err == nil || !strings.Contains(err.Error(), "--server") {
 		t.Fatalf("a field named server was accepted: %v", err)
+	}
+}
+
+// Design part A item 3: a title_body reply whose answer is empty prints the title and "ok".
+func TestProducedCommandPrintsOKForAnEmptyTitleBodyAnswer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+
+	root := &cobra.Command{Use: "datawatch"}
+	if err := addOpsCommands(root, opsCLIStandIn(t, ops.ReplyTitleBody)); err != nil {
+		t.Fatal(err)
+	}
+	root.SetArgs([]string{"pause", "--reason", "release freeze"})
+	var runErr error
+	printed := captureStdout(t, func() { runErr = root.Execute() })
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	if printed != "pause\nok\n" {
+		t.Fatalf("printed %q, want %q", printed, "pause\nok\n")
+	}
+}
+
+type opsCLIKindsInput struct {
+	Count int64   `json:"count" desc:"How many"`
+	Ratio float64 `json:"ratio" desc:"Share"`
+}
+
+// Design part A item 3: integer and fractional inputs are sent as JSON numbers from their flags.
+func TestProducedCommandSendsIntAndFloatFlagsAsNumbers(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+
+	root := &cobra.Command{Use: "datawatch"}
+	if err := addOpsCommands(root, opsCLIStandInFor(t, http.MethodPost, reflect.TypeOf(opsCLIKindsInput{}))); err != nil {
+		t.Fatal(err)
+	}
+	root.SetArgs([]string{"p", "--count", "3", "--ratio", "0.5"})
+	var runErr error
+	captureStdout(t, func() { runErr = root.Execute() })
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	if want := `{"count":3,"ratio":0.5}`; body != want {
+		t.Fatalf("body = %s, want %s", body, want)
+	}
+}
+
+type opsCLIMapInput struct {
+	Labels map[string]string `json:"labels"`
+}
+
+// Design part A item 3: an input type no flag can carry is refused when the definition is added.
+func TestProducedCommandRefusesAFieldWithNoFlagType(t *testing.T) {
+	err := addOpsCommands(&cobra.Command{Use: "datawatch"}, opsCLIStandInFor(t, http.MethodPost, reflect.TypeOf(opsCLIMapInput{})))
+	if err == nil || !strings.Contains(err.Error(), "no flag can carry") {
+		t.Fatalf("a map field was accepted: %v", err)
+	}
+}
+
+type opsCLIExampleInput struct {
+	Count int64    `json:"count"`
+	Peers []string `json:"peers"`
+	Quiet bool     `json:"quiet"`
+}
+
+// Design part A item 3: an example renders a number, each list item, and a false or true bool.
+func TestProducedCommandExamplesRenderEveryValueKind(t *testing.T) {
+	cmd := &cobra.Command{Use: "p"}
+	flags, err := opsFlags(cmd, reflect.TypeOf(opsCLIExampleInput{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	examples := []ops.Example{
+		{Name: "sample", Input: json.RawMessage(`{"count":2,"peers":["a","b"],"quiet":false}`)},
+		{Name: "loud", Input: json.RawMessage(`{"quiet":true}`)},
+	}
+	got, err := opsExamples([]string{"p"}, flags, examples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "  # sample\n  datawatch p --count 2 --peers \"a\" --peers \"b\" --quiet=false\n  # loud\n  datawatch p --quiet"
+	if got != want {
+		t.Fatalf("examples = %q, want %q", got, want)
+	}
+}
+
+// Design part A item 3: an example that is not valid JSON is refused, not printed.
+func TestProducedCommandRefusesAnExampleThatIsNotJSON(t *testing.T) {
+	_, err := opsExamples([]string{"p"}, nil, []ops.Example{{Name: "broken", Input: json.RawMessage(`{"count":`)}})
+	if err == nil || !strings.Contains(err.Error(), "example") {
+		t.Fatalf("a broken example was accepted: %v", err)
 	}
 }

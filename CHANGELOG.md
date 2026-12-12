@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- Command line commands can now be produced from operation definitions. No operation uses this yet, so the available commands are unchanged.
+
 ## v9.188.10 — one rule for who made a call, an operation registry and a settings table core
 
 ### Changed
