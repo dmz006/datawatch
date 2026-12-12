@@ -120,3 +120,15 @@ func TestTableOwnedKeyAppearsInTheWriteReply(t *testing.T) {
 		t.Errorf("read back = %v", block)
 	}
 }
+
+// Source: settings table card B3-49, step 5: the read adds the table's keys to what is there.
+func TestTableKeyKeepsTheFieldsOfAStructBlock(t *testing.T) {
+	out := map[string]interface{}{"block": struct {
+		Kept int `json:"kept"`
+	}{7}}
+	configBlock(out, "block")["added"] = 1
+	got, _ := out["block"].(map[string]interface{})
+	if got["kept"] != 7.0 || got["added"] != 1 {
+		t.Errorf("block = %v", out["block"])
+	}
+}
