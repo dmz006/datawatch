@@ -84,7 +84,10 @@ func TestFinishedWorkTickRecordsNothingForAPausedProject(t *testing.T) {
 // Stand-in: composeGit fakes the git repository; a run against a real repository stays unverified.
 func TestFinishedWorkAuditKeepsStoredFindingsOfAPausedProject(t *testing.T) {
 	r, id := probeRig(t)
-	r.h.m.FinishedWorkSweep().Replace([]FinishedWorkFinding{{Automaton: id, Title: "kept", Branch: "work/a", Cause: "probe_cause"}})
+	r.h.m.FinishedWorkSweep().Replace([]FinishedWorkFinding{
+		{Automaton: id, Title: "kept", Branch: "work/a", Cause: "probe_cause"},
+		{Automaton: "no-such-automaton", Title: "other", Cause: "other_cause"},
+	})
 	ps := newPauseStore(t)
 	r.h.m.SetPauseGate(ps)
 	if _, err := ps.Pause(pause.ScopeProject, "/proj", "release freeze", "operator"); err != nil {
@@ -98,8 +101,8 @@ func TestFinishedWorkAuditKeepsStoredFindingsOfAPausedProject(t *testing.T) {
 	if !ok || got.Cause != "probe_cause" || got.Title != "kept" {
 		t.Errorf("stored finding after the audit: ok=%v %+v, want it unchanged", ok, got)
 	}
-	if res.ByCause["probe_cause"] != 1 {
-		t.Errorf("by_cause = %v, want probe_cause 1", res.ByCause)
+	if res.ByCause["probe_cause"] != 1 || res.ByCause["other_cause"] != 0 {
+		t.Errorf("by_cause = %v, want probe_cause 1 and no other_cause", res.ByCause)
 	}
 }
 
