@@ -8,6 +8,7 @@ import (
 )
 
 // Source: docs/datawatch-definitions.md, "Merge pending": with the check on, one alert is raised per episode.
+// Stand-ins: scripted git, status set by hand; a daemon run covers this once the roll-up writes built_awaiting_proof.
 func TestPeriodicPassKeepsBuiltMergeRecordAndAlertsOnce(t *testing.T) {
 	th, _ := newMergePendingHarness(t, config.MergePendingModeOn, 10)
 	th.setStatus(t, 0, PRDBuiltAwaitingProof)
