@@ -43,6 +43,9 @@ All four live under `autonomous.parallel` and are changeable from the web app
 
 An explicit `false` is kept; only an absent key reads the default.
 
+The project's checkout never supplies a file that a task or story of the
+Automaton names as its verification script.
+
 ## Flag a task read only
 
 1. Add or edit the task with `read_only` set (MCP `autonomous_prd_add_task` or

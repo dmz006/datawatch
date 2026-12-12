@@ -3905,6 +3905,8 @@ When an Automaton completes it records how well its tasks ran in parallel. `tota
 
 **Worktree per task** (`autonomous.parallel.worktree_per_task`, on by default) — each task of an Automaton that runs alongside other tasks gets its own worktree and branch off the Automaton branch, so two tasks never write into the same files at once. When the task is verified, its branch is merged back into the Automaton branch, in dependency order, one merge at a time. A new task worktree gets the files of `.datawatch/verify/` from the Automaton worktree, the saved copies and the main checkout, in that order; a file already there is not replaced.
 
+**Worktree per task** (`autonomous.parallel.worktree_per_task`, on by default) — each task of an Automaton that runs alongside other tasks gets its own worktree and branch off the Automaton branch, so two tasks never write into the same files at once. When the task is verified, its branch is merged back into the Automaton branch, in dependency order, one merge at a time. The project's checkout never supplies a file that a task or story of the Automaton names as its verification script.
+
 **Task merge state** — where the merge of a task branch stands, shown as a badge on the task card, in `datawatch autonomous prd-get`, in the chat `autonomous get` reply and as `merge_state` in the task read. `pending` means the branch is waiting to be merged, `merged` means it is in the Automaton branch (the task then also carries `merge_commit`, the Automaton branch commit that holds its work), `conflict` means the merge hit a conflict and `held` means the conflict policy stopped the task for the operator.
 
 <a id="automaton-merge-state"></a>
