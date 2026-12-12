@@ -3378,4 +3378,14 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Steps** | `go test ./internal/session -run '^TestTranscriptLocator\|^TestDefaultTranscriptLocator' -count=1`. Hand-written files stand for Claude Code's transcripts; no daemon and no Claude Code ran. Later real run: one real claude-code session, run a tool, type `/clear`, run another tool, read the timeline. |
 | **Expected** | Each session gets only its own transcript; a session without one gets none. |
 | **Actual** | Fixed: the tests pass; with the fix taken out `TestTranscriptLocatorTakesTheSessionsOwnTranscript` fails. The later real run has not been done. |
+## Trace ingest reads a new transcript from its start (2026-12-11)
+
+### BUG: the first tool calls of a session's next transcript file were missing from its trace
+
+| Field | Details |
+|-------|---------|
+| **Description** | The read position kept for a session's transcript was applied to whichever file the locator chose next, so the start of that file was skipped. |
+| **Steps** | From the repository root with `TMUX` and `TMUX_TMPDIR` removed: `go test ./internal/session -run '^TestTraceIngestReadsAnotherTranscriptFromItsStart$' -count=1`. Fixture transcripts stand for Claude Code's and a fake sink for the trace store; no daemon and no Claude Code runs. Later real run: a daemon with tracing on and one claude-code session whose own transcript file changes, then `datawatch trace session <id>`. |
+| **Expected** | Every event of the second file is traced. |
+| **Actual** | Before the fix: "the next file holds 6 and 4 of them were traced". After: ok. The later real run has not been done. |
 | **Result** | PASS (unit level) |
