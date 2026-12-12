@@ -1505,7 +1505,8 @@ The lane utilization view and the requirements report show the verifier slots: t
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
-| Verifier slots: lane utilization and requirements carry the slots | `TestLaneUtilizationHasVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestLaneUtilizationHasVerifierSlots'` | The lane utilization view and the requirements report carry the verifier slot counts from the real capacity ledger | Unit | Yes | Pass | No | |
+| Verifier slots: lane utilization carries the slots | `TestLaneUtilizationHasVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestLaneUtilizationHasVerifierSlots'` | The lane utilization view and its JSON carry the verifier slot counts from the real capacity ledger | Unit | Yes | Pass | No | |
+| Verifier slots: requirements text shows the slots | `TestRequirementsReportTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestRequirementsReportTextShowsVerifierSlots'` | The capability requirements report text shows the verifier slots line | Unit | Yes | Pass | No | |
 | Verifier slots: CLI text shows the slots | `TestLaneUtilizationTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./cmd/datawatch -count=1 -run 'TestLaneUtilizationTextShowsVerifierSlots'` | The CLI lane utilization text shows the verifier slots line when there are slots | Unit | Yes | Pass | No | |
 
 ## Housekeeping repairs — `GET /api/autonomous/housekeeping-repairs`, `housekeeping_repairs`, `autonomous housekeeping-repairs`, and the `autonomous.housekeeping_repairs.*` settings — unreleased

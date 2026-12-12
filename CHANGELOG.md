@@ -12,7 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The GPU lane count is lowered to the real engines of the backend's compute nodes when the pool cap is higher, so a pool cap of 3 on two single-engine nodes no longer runs a third lane that reads idle.
 
 ### Added
-- Lane utilization and the capability requirements report show the verifier slots (total, in use, free), in REST, MCP, CLI and chat.
+- Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.
 
 ## v9.188.14 — remote reap holds, default backend without restart, requeued work and pause fixes
 

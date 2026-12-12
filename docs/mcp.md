@@ -452,7 +452,7 @@ Tools added in v5.9 → v5.26 (catch-up since the last doc sweep):
   ```
 
   A `limit` outside 1 to 1000 is refused with the daemon's message. Needs the autonomous read capability when called by a federated peer.
-- **`autonomous_lane_utilization`** — read how the lanes were used over a window ending now: per-lane busy and idle time in buckets, plus the lane fill status with its newest decisions. Read-only; returns the JSON of `GET /api/autonomous/lane-utilization` unchanged.
+- **`autonomous_lane_utilization`** — read how the lanes were used over a window ending now: per-lane busy and idle time in buckets, plus the lane fill status with its newest decisions and `verifier_slots` (total, in use and free verifier slots). Read-only; returns the JSON of `GET /api/autonomous/lane-utilization` unchanged.
 
   | Parameter | Required | Description |
   |---|---|---|
@@ -2332,7 +2332,8 @@ capability minimums (the built-in Ollama floor per known capability, with the op
 `autonomous.requirements.min_ollama.*` overrides), each known node's reported backend
 version against it (`meets`, `fails`, or `unknown` — an unknown version fails closed), the
 configured execution/planning/verification backends, and whether at least one of the
-two optional providers (a Claude backend, the local model pool) is configured. It is a
+two optional providers (a Claude backend, the local model pool) is configured. It also
+shows the verifier slots (total, in use, free; `none` when there are none). It is a
 report, not a gate: nothing is blocked on it. Proxies `GET
 /api/automation/requirements-report`; needs the autonomous read capability when called
 by a federated peer.
