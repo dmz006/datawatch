@@ -128,6 +128,7 @@ func TestProfileValidatesEveryField(t *testing.T) {
 		"evidence naming the parent folder": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "..", FileHash: "h"}}}
 		}},
+		"branch ending in .lock": {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "x.lock" }},
 		"evidence line below zero": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "a", Line: -1, FileHash: "h"}}}
 		}},

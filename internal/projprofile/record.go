@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/dmz006/datawatch/internal/git"
 )
 
 type LandingKind string
@@ -152,8 +154,10 @@ func singleLine(field, v string) error {
 }
 
 func branchName(field, v string) error {
-	if strings.HasPrefix(v, "-") || strings.Contains(v, "..") ||
-		strings.HasPrefix(v, "+") || strings.ContainsAny(v, ":~^?*[\\") ||
+	if v == "" {
+		return nil
+	}
+	if strings.HasPrefix(v, "-") || strings.HasPrefix(v, "+") || git.RefNameProblem(v) != "" ||
 		strings.ContainsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
 		return refuse(field, "%q is not a branch name", v)
 	}
