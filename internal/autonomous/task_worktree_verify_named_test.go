@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -54,5 +55,25 @@ func TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript(t *testi
 	res := CheckVerifierPrestart(path, task.VerificationScript)
 	if res.Outcome != PrestartProblem || !strings.Contains(res.Reason, "does not exist") {
 		t.Errorf("want the missing report, got %s %q", res.Outcome, res.Reason)
+	}
+}
+
+// docs/datawatch-definitions.md, Worktree per task: tasks that run alongside each other each get a worktree. Red under -race.
+func TestSiblingTaskWorktreesAreSetUpRaceFree(t *testing.T) {
+	for i := 0; i < 10; i++ {
+		repo, wtDir, prd := prdWorktreeFixture(t)
+		m := newTaskWorktreeManager(t, repo, wtDir, true)
+		prd.Story = []Story{{ID: "s1", Tasks: []Task{{ID: "t1", Title: "one"}, {ID: "t2", Title: "two"}}}}
+		var wg sync.WaitGroup
+		for j := range prd.Story[0].Tasks {
+			wg.Add(1)
+			go func(tk *Task) {
+				defer wg.Done()
+				if err := m.ensureTaskWorktreeFor(prd, tk); err != nil {
+					t.Error(err)
+				}
+			}(&prd.Story[0].Tasks[j])
+		}
+		wg.Wait()
 	}
 }
