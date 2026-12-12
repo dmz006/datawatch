@@ -9150,7 +9150,10 @@ paths:
         The daemon refuses to start an Automaton whose own record says its
         work already shipped (a release and a merge commit both set) and any
         archived, cancelled, completed or rejected one. The 400 body names the
-        reason (already_shipped or work_closed). Shipped queued work is marked
+        reason (already_shipped or work_closed). An Automaton that is built and
+        awaiting proof (`built_awaiting_proof`) is refused the same way, also
+        when the rule is `shadow` or `off`, and force does not lift it; reset it
+        to draft to run it again. Shipped queued work is marked
         delivered (completed, never cancelled) with the reason on the
         Automaton. A shipped record on another Automaton never blocks this
         one. The rule is `autonomous.shipped_refusal` (on by default, shadow

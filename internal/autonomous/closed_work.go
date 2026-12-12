@@ -136,16 +136,12 @@ func shortCommit(c string) string {
 // Automaton must not start, or two empty strings. Only the Automaton's own
 // record is read. The caller holds the store lock or passes a snapshot.
 //
-//   - work_closed: the status is completed, cancelled, archived, rejected or
-//     built_awaiting_proof;
+//   - work_closed: the status is completed, cancelled, archived or rejected;
 //   - already_shipped: its own shipped record is set, the status is queued,
 //     failed or blocked, and no override covers the record.
 func closedWorkRefusal(p *PRD) (code, text string) {
 	if p == nil {
 		return "", ""
-	}
-	if NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
-		return LaneFillReasonWorkClosed, builtNoStartText
 	}
 	if closedWorkStatus(p.Status) {
 		text = fmt.Sprintf("is %s (closed work): it never runs", NormalizePRDStatus(p.Status))
