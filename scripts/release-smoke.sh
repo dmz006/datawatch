@@ -5182,6 +5182,16 @@ sys.exit(0 if len(xs or []) >= 1 else 1)' 2>/dev/null; then
     done
   fi
 fi
+if [[ -n "$AU_ID" ]]; then
+  curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"tool\":\"automation_update\",\"args\":{\"id\":\"$AU_ID\",\"goal\":\"smoke goal over mcp\"}}" "$BASE/api/mcp/call" >/dev/null 2>&1 || true
+  AU_GOAL=$(curl "${curl_args[@]}" "$BASE/api/automations/$AU_ID" 2>/dev/null | au_json 'd.get("goal","")')
+  if [[ "$AU_GOAL" == "smoke goal over mcp" ]]; then
+    ok "MCP automation_update stores the Automation goal"
+  else
+    ko "MCP automation_update did not store the goal: ${AU_GOAL:0:120}"
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 H "79. Web UI slow-network load scenarios - cold load, empty, failed, stale, offline, reload"
