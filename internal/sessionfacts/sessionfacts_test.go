@@ -1,6 +1,7 @@
 package sessionfacts
 
 import (
+	"encoding/json"
 	"errors"
 	"go/parser"
 	"go/token"
@@ -119,5 +120,32 @@ func TestSessionFactsImports(t *testing.T) {
 	want := map[string]bool{"internal/workarea": true, "internal/whois": true}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("datawatch imports = %v, want %v", got, want)
+	}
+}
+
+// Design piece 66 step 9: six facts, each with the name of its source.
+func TestEveryFactNamesItsSource(t *testing.T) {
+	facts := reflect.TypeOf(Facts{})
+	if facts.NumField() != 6 {
+		t.Fatalf("facts = %d, want 6", facts.NumField())
+	}
+	for i := 0; i < facts.NumField(); i++ {
+		f, ok := facts.Field(i).Type.FieldByName("Source")
+		if !ok || f.Type != reflect.TypeOf(SourceRecord) {
+			t.Errorf("fact %s names no source", facts.Field(i).Name)
+		}
+	}
+}
+
+// Design piece 66: a worker start posts the profile as an object, and an applied empty one as {}.
+func TestWorkerProfileHoldsThePostedObject(t *testing.T) {
+	for _, posted := range []string{`{}`, `{"name":"reviewer"}`} {
+		var r Resource
+		if err := json.Unmarshal([]byte(`{"WorkerProfile":`+posted+`}`), &r); err != nil {
+			t.Fatalf("%s: %v", posted, err)
+		}
+		if got, err := json.Marshal(r.WorkerProfile); err != nil || string(got) != posted {
+			t.Fatalf("profile = %s %v, want %s", got, err, posted)
+		}
 	}
 }
