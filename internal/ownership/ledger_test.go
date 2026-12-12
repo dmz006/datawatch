@@ -219,7 +219,7 @@ func TestOwnerQueryFindsEverythingBelow(t *testing.T) {
 	}
 }
 
-// Source: ownership ledger design, "with none set every later registration does nothing".
+// Source: docs/operations.md "Ownership ledger", without a ledger nothing is recorded and creation goes on.
 func TestNoLedgerSetMeansRegistrationDoesNothing(t *testing.T) {
 	SetDefault(nil)
 	r, err := Default().Register(worktreeRow("/w/x", Ref{LevelTask, "t"}))
@@ -237,5 +237,31 @@ func TestNoLedgerSetMeansRegistrationDoesNothing(t *testing.T) {
 	defer SetDefault(nil)
 	if Default() != l {
 		t.Fatal("SetDefault did not set the ledger")
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger", each row names what it is, what owns it and when it ends.
+func TestRegisterRefusesAnIncompleteRow(t *testing.T) {
+	l := openLedger(t, t.TempDir(), nil, nil)
+	owner := Ref{LevelTask, "t1"}
+	for what, spoil := range map[string]func(*Row){
+		"unknown kind":     func(r *Row) { r.Kind = "tarball" },
+		"no name":          func(r *Row) { r.Name = "" },
+		"no owner level":   func(r *Row) { r.Owner.Level = "" },
+		"no owner id":      func(r *Row) { r.Owner.ID = "" },
+		"no end rule":      func(r *Row) { r.EndsWhen = EndsWhen{} },
+		"days without any": func(r *Row) { r.EndsWhen = EndsWhen{Rule: EndsDaysAfterOwner} },
+	} {
+		in := worktreeRow("/work/a", owner)
+		spoil(&in)
+		if _, err := l.Register(in); err == nil {
+			t.Errorf("%s: registered", what)
+		}
+	}
+	in := worktreeRow("/work/a", owner)
+	in.EndsWhen = EndsWhen{Rule: EndsDaysAfterOwner, Days: 3}
+	register(t, l, in)
+	if got := l.Under(owner.Level, owner.ID); len(got) != 1 {
+		t.Fatalf("rows = %d, want only the complete one", len(got))
 	}
 }
