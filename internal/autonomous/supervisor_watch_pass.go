@@ -272,15 +272,12 @@ func (m *Manager) supervisorWatchPoll(now time.Time, cfg SupervisorWatchConfig) 
 	for _, f := range raw {
 		key := f.Key()
 		observed[key] = true
-		prior, existed := open[key]
-		fresh := !existed || prior.Resolved
+		_, existed := open[key]
 		rec, err := m.SaveSupervisorWatchFinding(&f)
 		if err != nil {
 			continue
 		}
-		if fresh {
-			m.supervisorWatchRequestDoer(rec)
-		}
+		m.supervisorWatchRequestDoer(rec)
 		if !existed && supervisorWatchAutomatonScoped(f.Kind) {
 			m.supervisorWatchTriageNote(prds, rec, now)
 		}
@@ -295,6 +292,7 @@ func (m *Manager) supervisorWatchPoll(now time.Time, cfg SupervisorWatchConfig) 
 		if err := m.ResolveSupervisorWatchFinding(key); err != nil {
 			continue
 		}
+		m.supervisorWatchReleaseDoer(key)
 		m.supervisorWatchForgetAlert(key)
 	}
 

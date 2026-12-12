@@ -33,8 +33,14 @@ func TestDoerRequestStoreOpensOneRequestPerFindingKey(t *testing.T) {
 	if _, err := fx.s.Change(first.RequestID, func(r *Request) error { r.State = StateDone; return nil }); err != nil {
 		t.Fatal(err)
 	}
+	if d, err := supervisorloop.RequestDoer(ctx, store, nil, f); err != nil || d.WouldStart {
+		t.Fatalf("closed but still reported: %+v %v, want no request", d, err)
+	}
+	if err := supervisorloop.ReleaseDoer(ctx, store, f.Key); err != nil {
+		t.Fatal(err)
+	}
 	if d, err := supervisorloop.RequestDoer(ctx, store, nil, f); err != nil || !d.WouldStart || d.RequestID == first.RequestID {
-		t.Fatalf("after close: %+v %v, want a new request", d, err)
+		t.Fatalf("after release: %+v %v, want a new request", d, err)
 	}
 	if n := len(fx.s.Requests(RequestFilter{Role: RoleDoer})); n != 3 {
 		t.Fatalf("doer requests = %d, want 3", n)

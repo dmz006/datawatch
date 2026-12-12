@@ -16,8 +16,6 @@ type supervisorWatchDoer struct {
 	record func(supervisorloop.DoerDecision)
 }
 
-// SetSupervisorWatchDoer installs the request store and the record of start
-// decisions; a nil store removes them.
 func (m *Manager) SetSupervisorWatchDoer(reqs supervisorloop.DoerRequests, record func(supervisorloop.DoerDecision)) {
 	if m == nil {
 		return
@@ -29,8 +27,8 @@ func (m *Manager) SetSupervisorWatchDoer(reqs supervisorloop.DoerRequests, recor
 	supervisorWatchDoers.Store(m, supervisorWatchDoer{reqs: reqs, record: record})
 }
 
-// supervisorWatchRequestDoer asks for a doer request for a finding that just
-// opened; a failure is dropped, the next opening asks again.
+// The pass asks on every sighting; the store's condition keeps it to one
+// request per episode, so a failed create is tried again on the next pass.
 func (m *Manager) supervisorWatchRequestDoer(rec *SupervisorWatchFinding) {
 	v, ok := supervisorWatchDoers.Load(m)
 	if !ok || rec == nil {
@@ -39,4 +37,12 @@ func (m *Manager) supervisorWatchRequestDoer(rec *SupervisorWatchFinding) {
 	d := v.(supervisorWatchDoer)
 	_, _ = supervisorloop.RequestDoer(context.Background(), d.reqs, d.record,
 		supervisorloop.DoerFinding{Kind: string(rec.Kind), Key: rec.Key(), Detail: rec.Text})
+}
+
+func (m *Manager) supervisorWatchReleaseDoer(key string) {
+	v, ok := supervisorWatchDoers.Load(m)
+	if !ok {
+		return
+	}
+	_ = supervisorloop.ReleaseDoer(context.Background(), v.(supervisorWatchDoer).reqs, key)
 }

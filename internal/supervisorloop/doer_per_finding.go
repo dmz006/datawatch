@@ -5,23 +5,24 @@ import (
 	"errors"
 )
 
-// DoerRole is the role core addresses a finding's request to.
 const DoerRole = "doer"
 
-// DoerFinding is the part of a recorded finding the doer path needs.
 type DoerFinding struct {
 	Kind   string
 	Key    string
 	Detail string
 }
 
-// DoerRequests is the request store as the doer path sees it.
 type DoerRequests interface {
 	OpenFor(ctx context.Context, key string) (bool, error)
+	// Create asks the doer once while the finding reports; it returns "" when
+	// an earlier request still holds the finding's condition.
 	Create(ctx context.Context, role string, f DoerFinding) (string, error)
+	// Release clears the condition once the finding no longer reports, so the
+	// next sighting asks again.
+	Release(ctx context.Context, key string) error
 }
 
-// DoerDecision is one decision to start a doer for a finding.
 type DoerDecision struct {
 	FindingKey string
 	RequestID  string
@@ -40,7 +41,7 @@ func RequestDoer(ctx context.Context, reqs DoerRequests, record func(DoerDecisio
 		return d, err
 	}
 	id, err := reqs.Create(ctx, DoerRole, f)
-	if err != nil {
+	if err != nil || id == "" {
 		return d, err
 	}
 	d.RequestID, d.WouldStart = id, true
@@ -48,4 +49,12 @@ func RequestDoer(ctx context.Context, reqs DoerRequests, record func(DoerDecisio
 		record(d)
 	}
 	return d, nil
+}
+
+// ReleaseDoer clears the finding's condition when the finding resolves.
+func ReleaseDoer(ctx context.Context, reqs DoerRequests, key string) error {
+	if reqs == nil || key == "" {
+		return nil
+	}
+	return reqs.Release(ctx, key)
 }
