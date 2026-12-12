@@ -25,6 +25,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Approving a draft first member of a blocked Automation no longer records and alerts that the Automation "will not start it"; the Automation does start it.
 - A project's policy now applies to every Automaton that belongs to the project, by the same rule as project membership: its own project link, the link of its Automation or parent, or its folder (a git worktree or a folder inside the project's repository counts). Before, the policy was found only when the Automaton's folder was written exactly as the project's configured folder, so a linked Automaton, a worktree or a folder with a trailing slash ran on the daemon's values. A folder reached through a symbolic link still does not match.
 - **Work of a requeued task now reaches the Automaton branch.** A forced requeue of a completed, already merged task kept the old "merged" mark, so the new commits stayed on the task branch while the Automaton showed the task done.
+- A refused row on the Automata Events tab shows the lane fill refusal code and reason in its summary.
 
 ### Added
 - A task's worker prompt ends with its `requirement` under `--- Goals above this work ---`, and the worker launch uses that prompt. An Automation can store a `goal` that is added the same way to the planner's and workers' prompts. The records carry the two fields as JSON; the REST, MCP and CLI surfaces do not set them on this branch.

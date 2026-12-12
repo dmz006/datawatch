@@ -131,6 +131,8 @@ func automataDecisionEvents(decisions []autonomous.LaneFillDecision) []AutomataE
 			summary += ": [" + d.EligibilityReason + "] " + d.Reason
 		case d.EligibilityReason != "":
 			summary += ": [" + d.EligibilityReason + "]"
+		case d.Reason != "" && d.Action == autonomous.LaneFillActionBlocked:
+			summary += ": " + d.Reason
 		}
 		ev := AutomataEvent{
 			ID:        fmt.Sprintf("decision:%s:%s:%s:%d", d.LaneID, d.Action, d.PRDID, at.UnixNano()),

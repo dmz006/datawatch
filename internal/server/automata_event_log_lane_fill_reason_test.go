@@ -22,13 +22,17 @@ func TestAutomataEventRowShowsTheLaneFillRefusalReason(t *testing.T) {
 				At: at, LaneID: "gpu-1", LaneType: autonomous.LaneTypeGPU,
 				Action: autonomous.LaneFillActionBlocked, PRDID: "auto-10",
 			},
+			{At: at, Action: autonomous.LaneFillActionBlocked, PRDID: "auto-11", EligibilityReason: "held"},
 		}
 	}, 10)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(got) != 2 {
-		t.Fatalf("got %d events, want 2", len(got))
+	if len(got) != 3 {
+		t.Fatalf("got %d events, want 3", len(got))
+	}
+	if codeOnly := got[2].Summary; !strings.HasSuffix(codeOnly, ": [held]") {
+		t.Errorf("row with a code and no text summary = %q, want the code", codeOnly)
 	}
 
 	refused := got[0].Summary
@@ -40,4 +44,29 @@ func TestAutomataEventRowShowsTheLaneFillRefusalReason(t *testing.T) {
 	if strings.Contains(plain, "[]") || strings.HasSuffix(plain, ":") || strings.HasSuffix(plain, " ") {
 		t.Errorf("row with no reason summary = %q, want no empty reason label", plain)
 	}
+}
+
+// 10-F029: a refusal the planner gives without a code still shows its reason.
+func TestAutomataEventRowShowsTheGPUPreferenceRefusalReason(t *testing.T) {
+	cfg := autonomous.LaneFillConfig{GPULanes: 1}
+	now := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
+	decisions := autonomous.PlanLaneFill(autonomous.LaneFillInput{
+		Config: cfg, Lanes: autonomous.BuildLanes(cfg, nil, autonomous.LaneEvidence{}).Lanes, Now: now,
+		Candidates: []autonomous.LaneFillCandidate{{
+			ID: "auto-12", Status: autonomous.PRDApproved, LanePreference: "gpu", Backend: "claude-code", CreatedAt: now,
+		}},
+	})
+	got, err := AutomataEventsFromLaneFillDecisions(func(int) []autonomous.LaneFillDecision { return decisions }, 10)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, ev := range got {
+		if ev.Automaton == "auto-12" {
+			if !strings.Contains(ev.Summary, "cannot move to the pool") {
+				t.Errorf("refused row summary = %q, want the refusal reason", ev.Summary)
+			}
+			return
+		}
+	}
+	t.Fatalf("no row for the refused Automaton in %+v", got)
 }
