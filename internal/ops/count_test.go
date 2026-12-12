@@ -77,7 +77,7 @@ func walkFiles(t *testing.T, top string, visit func(rel string)) {
 	}
 }
 
-// literals includes the elements of a slice, array or map that leave the type name out.
+// Go lets slice and map elements leave the type name out; skipping those would leave a definition unchecked.
 func literals(f *ast.File, isType func(ast.Expr) bool) []*ast.CompositeLit {
 	wanted := func(e ast.Expr) bool {
 		if star, ok := e.(*ast.StarExpr); ok {
