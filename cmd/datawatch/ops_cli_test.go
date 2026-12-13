@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/dmz006/datawatch/internal/ops"
 )
@@ -421,5 +422,72 @@ func TestProducedCommandUsesTheFieldNameWhenThereIsNoJSONName(t *testing.T) {
 	}
 	if len(flags) != 1 || flags[0].key != "Name" || cmd.Flags().Lookup("name") == nil {
 		t.Fatalf("flags = %+v", flags)
+	}
+}
+
+type OpsCLIEmbedded struct {
+	Inner string `json:"inner"`
+}
+
+type opsCLISkippedInput struct {
+	OpsCLIEmbedded
+	ByCLI    string `json:"by_cli" cli:"-"`
+	ByJSON   string `json:"-"`
+	hidden   string //nolint:unused
+	DeepName string `json:"deep_name"`
+}
+
+// Design part A item 3: only exported, not-excluded fields become flags, written with dashes.
+func TestProducedCommandMakesFlagsOnlyForOfferedFields(t *testing.T) {
+	cmd := &cobra.Command{Use: "p"}
+	if _, err := opsFlags(cmd, reflect.TypeOf(opsCLISkippedInput{})); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	cmd.Flags().VisitAll(func(f *pflag.Flag) { names = append(names, f.Name) })
+	if got := strings.Join(names, ","); got != "deep-name,inner" {
+		t.Fatalf("flags = %q", got)
+	}
+}
+
+type opsCLITwiceInput struct {
+	A string `json:"a" cli:"x"`
+	B string `json:"b" cli:"x"`
+}
+
+// Design part A item 3: two inputs never share a flag; the definition is refused.
+func TestProducedCommandRefusesTwoInputsWithOneFlag(t *testing.T) {
+	_, err := opsFlags(&cobra.Command{Use: "p"}, reflect.TypeOf(opsCLITwiceInput{}))
+	if err == nil || !strings.Contains(err.Error(), "--x") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Design part A item 3: a stray word is refused and nothing is sent.
+func TestProducedCommandTakesNoArguments(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+
+	root := &cobra.Command{Use: "datawatch", SilenceErrors: true, SilenceUsage: true}
+	if err := addOpsCommands(root, opsCLIStandIn(t, ops.ReplyTitleBody)); err != nil {
+		t.Fatal(err)
+	}
+	root.SetArgs([]string{"pause", "now", "--reason", "release freeze"})
+	var runErr error
+	captureStdout(t, func() { runErr = root.Execute() })
+	if runErr == nil || calls != 0 {
+		t.Fatalf("err = %v, calls = %d", runErr, calls)
+	}
+}
+
+// Design part A item 3: an example with no name prints no comment line.
+func TestProducedCommandPrintsAnUnnamedExampleWithoutAComment(t *testing.T) {
+	got, err := opsExamples([]string{"p"}, nil, []ops.Example{{Input: json.RawMessage(`{}`)}})
+	if err != nil || got != "  datawatch p" {
+		t.Fatalf("examples = %q, %v", got, err)
 	}
 }
