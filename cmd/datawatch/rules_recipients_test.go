@@ -359,3 +359,67 @@ func TestRulesAlertIsRaisedOnceWhenMoreSessionsWaitThanOnePassServes(t *testing.
 		t.Fatalf("alerts = %q, want one", titles)
 	}
 }
+
+// Definition: docs/datawatch-definitions.md, Rules request: the alert Rules changed for many sessions is raised by the daemon.
+func TestRulesAlertReachesTheDaemonAlertThroughTheWiring(t *testing.T) {
+	cfg := deliveryTestConfig(t)
+	proj := t.TempDir()
+	agent := filepath.Join(proj, "AGENT.md")
+	if err := os.WriteFile(agent, []byte("rule one\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Projects = map[string]config.ProjectConfigEntry{"p": {Dir: proj}}
+	m := wireTestManager(t, cfg)
+	for i := 0; i < 51; i++ {
+		id := fmt.Sprintf("b%03d", i)
+		if err := m.SaveSession(&session.Session{ID: id, FullID: cfg.Hostname + "-" + id, Hostname: cfg.Hostname, LaunchRole: "supervisor",
+			ProjectDir: proj, State: session.StateRunning, CreatedAt: time.Now().Add(-time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := deliveryTestWiring()
+	if err := w.openKey(cfg, []byte("pw")); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(func() { cancel(); time.Sleep(500 * time.Millisecond) })
+	titles := make(chan string, 100)
+	d := deliveryDeps{cfg: cfg, sessions: m, firstPassDelay: 20 * time.Millisecond,
+		alert: func(title, _ string) {
+			select {
+			case titles <- title:
+			default:
+			}
+		}}
+	engine, err := w.start(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enabled := filepath.Join(expandHome(cfg.DataDir), rulesDir, "rules_enabled")
+	for i := 0; ; i++ {
+		if _, err := os.Stat(enabled); err == nil {
+			break
+		}
+		if i > 250 {
+			t.Fatal("no start mark")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := os.WriteFile(agent, []byte("rule one, changed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	later := d
+	later.firstPassDelay = 300 * time.Millisecond
+	startRequestRules(ctx, later, w.requestStore(), engine)
+	deadline := time.After(20 * time.Second)
+	for {
+		select {
+		case title := <-titles:
+			if strings.Contains(title, "Rules changed for many sessions") {
+				return
+			}
+		case <-deadline:
+			t.Fatal("the daemon alert never got the many-sessions title")
+		}
+	}
+}
