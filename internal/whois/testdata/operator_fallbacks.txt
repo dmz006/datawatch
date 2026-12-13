@@ -53,7 +53,7 @@ internal/server/council.go	Actor:  "operator",	1
 internal/server/delivery.go	return "operator"	1
 internal/server/docs.go	body.GrantedBy = "operator"	1
 internal/server/evals.go	Actor:  "operator",	1
-internal/server/hllm003_audit_actor.go	return "operator"	2
+internal/server/hllm003_audit_actor.go	return "operator"	1
 internal/server/inference.go	Actor:  "operator",	1
 internal/server/merge_accept_api.go	return "operator"	1
 internal/server/pause.go	return "operator"	1
