@@ -179,6 +179,10 @@ UNMAPPED_ARGS = {
         "reason": "Go module (golang.org/x/net) forced into the gh build's module "
                   "graph — advisory-only, no release feed in scope",
         "osv": ("Go", "golang.org/x/net")},
+    "GH_COMPRESS_VERSION": {
+        "reason": "Go module (github.com/klauspost/compress) forced into the gh "
+                  "build's module graph — advisory-only, no release feed in scope",
+        "osv": ("Go", "github.com/klauspost/compress")},
     "GOPLS_VERSION": {
         "reason": "installed via `go install` from the Go module proxy "
                   "(golang.org/x/tools) — advisory-only, no release feed in scope",

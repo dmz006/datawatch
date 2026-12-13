@@ -41,6 +41,10 @@ ARG GH_COMMIT=fc4b137cdef0a6bd28fd461b7cf9c84a5812a8cd
 # minor it was validated with. x/net 0.64.0 fixes GO-2026-7051 and 7052.
 ARG GH_GO_VERSION=1.27.5
 ARG GH_XNET_VERSION=0.64.0
+# GH_COMPRESS_VERSION is the github.com/klauspost/compress forced into gh's
+# module graph: gh 2.102.0 carries v1.20.1, which has CVE-2026-116591 (HIGH,
+# zstd denial of service, fixed in 1.20.2).
+ARG GH_COMPRESS_VERSION=1.20.2
 # Non-root user the image ships as; home under /home/${DW_USER}.
 ARG DW_USER=datawatch
 
@@ -110,6 +114,7 @@ ARG GH_VERSION
 ARG GH_COMMIT
 ARG GH_GO_VERSION
 ARG GH_XNET_VERSION
+ARG GH_COMPRESS_VERSION
 # Same rule as dwbuilder: never let gh's go.mod `toolchain` line pull a
 # different Go from go.dev; the binary must be built by GH_GO_VERSION.
 ENV GOTOOLCHAIN=local
@@ -117,7 +122,7 @@ RUN git clone --depth 1 --branch "v${GH_VERSION}" https://github.com/cli/cli.git
     test "$(git -C /src/gh rev-parse HEAD)" = "${GH_COMMIT}"
 WORKDIR /src/gh
 RUN --mount=type=cache,target=/go/pkg/mod \
-    go get "golang.org/x/net@v${GH_XNET_VERSION}" && \
+    go get "golang.org/x/net@v${GH_XNET_VERSION}" "github.com/klauspost/compress@v${GH_COMPRESS_VERSION}" && \
     go mod tidy
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
@@ -127,11 +132,12 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       -ldflags="-s -w -X github.com/cli/cli/v2/internal/build.Version=${GH_VERSION}" \
       -o /out/gh \
       ./cmd/gh
-# Fail the build if the binary doesn't carry the pinned Go and x/net.
+# Fail the build if the binary doesn't carry the pinned Go, x/net and klauspost/compress.
 RUN go version -m /out/gh > /out/gh.buildinfo && \
     cat /out/gh.buildinfo && \
     grep -qxF "/out/gh: go${GH_GO_VERSION}" /out/gh.buildinfo && \
-    grep -qE "^[[:space:]]+dep[[:space:]]+golang\.org/x/net[[:space:]]+v${GH_XNET_VERSION}[[:space:]]" /out/gh.buildinfo
+    grep -qE "^[[:space:]]+dep[[:space:]]+golang\.org/x/net[[:space:]]+v${GH_XNET_VERSION}[[:space:]]" /out/gh.buildinfo && \
+    grep -qE "^[[:space:]]+dep[[:space:]]+github\.com/klauspost/compress[[:space:]]+v${GH_COMPRESS_VERSION}[[:space:]]" /out/gh.buildinfo
 
 # ── Stage 2: runtime ────────────────────────────────────────────────────
 FROM bitnami/minideb:${MINIDEB_TAG} AS runtime
