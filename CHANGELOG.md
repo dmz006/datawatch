@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.11 — a work-area interface, a merge run in its project folder and the session facts types
+
+
 ### Changed
 - Command line commands can now be produced from operation definitions. No operation uses this yet, so the available commands are unchanged.
 - A merge run for a project with its own registered folder now runs in that folder instead of the merge base repository, a pause on that folder refuses it, and the supervisor watch reports each project still handled in the merge base repository (`work_area_fallback`).

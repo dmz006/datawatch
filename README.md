@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.10 (2026-12-13).** Internal groundwork only: one rule for who made a call, an operation registry and a settings table core; nothing you use changes. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.11 (2026-12-13).** A merge run for a project with its own registered folder now runs in that folder, a pause on that folder refuses it, and the supervisor watch reports each project still merged in the merge base repository. The rest is internal groundwork. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 
