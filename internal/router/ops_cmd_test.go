@@ -30,6 +30,8 @@ func chatDefinition(id, verb, restField, method string, input any) ops.Definitio
 	}
 }
 
+type OpsChatEmbedded struct{}
+
 // Source: design of the operation definition (piece 58), chat commands: the rest of the line fills one field, key=value the others.
 func TestRegistryVerbIsParsedBeforeTheSwitch(t *testing.T) {
 	others := []string{"resume all", "paused", "list", "status abc1", "new: pause the build"}
@@ -45,6 +47,9 @@ func TestRegistryVerbIsParsedBeforeTheSwitch(t *testing.T) {
 			Reason  string   `json:"reason"`
 			Project string   `json:"project,omitempty"`
 			Peers   []string `json:"peers,omitempty"`
+			Skipped string   `json:"-"`
+			hidden  string
+			OpsChatEmbedded
 		}{}),
 		chatDefinition("pause.status", "pause status", "", http.MethodGet, struct {
 			Peers bool `json:"peers,omitempty"`
@@ -59,6 +64,8 @@ func TestRegistryVerbIsParsedBeforeTheSwitch(t *testing.T) {
 		"pause status of the release": {Type: CmdOperation, Text: "pause", RestMethod: "POST", RestPath: "/api/pause",
 			RestBody: `{"reason":"status of the release"}`},
 		"pause reason=urgent": {Type: CmdOperation, Text: "pause", RestMethod: "POST", RestPath: "/api/pause", RestBody: `{"reason":"reason=urgent"}`},
+		"pause -=1 hidden=2 opschatembedded=3": {Type: CmdOperation, Text: "pause", RestMethod: "POST", RestPath: "/api/pause",
+			RestBody: `{"reason":"-=1 hidden=2 opschatembedded=3"}`},
 	} {
 		if got := Parse(text); !reflect.DeepEqual(got, want) {
 			t.Errorf("Parse(%q) = %+v, want %+v", text, got, want)
