@@ -337,10 +337,8 @@ func (s *Store) updatePRDFields(id, title, spec string, mark titleMark, expected
 
 // SavePRD upserts.
 //
-// BL291 (v5.5.0) — trim PRD.Decisions to the most recent maxDecisionsPerPRD
-// rows before persisting. Without the cap a PRD that's been re-decomposed
-// + re-run hundreds of times grows multi-MB Decisions slices that bloat
-// every JSONL row + the in-memory store snapshot the loop reads.
+// The record keeps the newest maxDecisionsPerPRD decisions so it cannot grow to
+// megabytes; the rows over the cap are first written to the history file.
 func (s *Store) SavePRD(p *PRD) error {
 	return s.savePRD(p, true)
 }
@@ -368,7 +366,9 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if touch {
 		p.UpdatedAt = time.Now()
 	}
-	p.Decisions = trimDecisions(p.Decisions)
+	if err := s.settleDecisionsLocked(p); err != nil {
+		return err
+	}
 	clearStaleBlockedReason(p)
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
@@ -400,7 +400,9 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 		return ErrPRDStale
 	}
 	p.UpdatedAt = time.Now()
-	p.Decisions = trimDecisions(p.Decisions)
+	if err := s.settleDecisionsLocked(p); err != nil {
+		return err
+	}
 	clearStaleBlockedReason(p)
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++

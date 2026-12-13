@@ -232,6 +232,18 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Decision history file for the 200-entry cap (Unreleased)
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Decision history file | `TestDecisionHistoryKeepsTheEntriesTheCapDrops` | `go test ./internal/autonomous -run '^TestDecisionHistoryKeepsTheEntriesTheCapDrops$'` | 250 entries leave the newest 200 in the record and the oldest 50 in the history, in order and each once, also for later appends, `MutatePRD` and `CommitPRDIfRev` | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryBelowTheCapWritesNothing` | `go test ./internal/autonomous -run '^TestDecisionHistoryBelowTheCapWritesNothing$'` | No history file below the cap; entries cut in memory by the add-and-trim shape reach it | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryAfterARestartAddsNoRepeat` | `go test ./internal/autonomous -run '^TestDecisionHistoryAfterARestartAddsNoRepeat$'` | A restart and a replayed crash that drops as many entries again add no repeat | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryWriteFailureKeepsTheEntries` | `go test ./internal/autonomous -run '^TestDecisionHistoryWriteFailureKeepsTheEntries$'` | A history that cannot be written fails the save and loses nothing | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryGoesWithTheAutomaton` | `go test ./internal/autonomous -run '^TestDecisionHistoryGoesWithTheAutomaton$'` | Deleting an Automaton and its child removes their history files; a history that cannot be removed keeps the record | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

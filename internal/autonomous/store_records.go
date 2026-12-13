@@ -94,6 +94,9 @@ type prdRecords struct {
 	deleted  map[string]struct{}
 	allDirty bool
 	hashes   map[string][sha256.Size]byte
+	// decWindow is each record's decision log at its last settle, the only way
+	// to see entries a caller cut in memory since.
+	decWindow map[string][]Decision
 
 	// lastFlush is when the last Automaton write went through flushPRDsLocked
 	// (not the archive's own rewrites); the background archive pass waits for
@@ -112,6 +115,8 @@ func newPRDRecords() prdRecords {
 		dirty:   map[string]struct{}{},
 		deleted: map[string]struct{}{},
 		hashes:  map[string][sha256.Size]byte{},
+
+		decWindow: map[string][]Decision{},
 	}
 }
 
@@ -188,6 +193,7 @@ func (s *Store) persistDeleted(ids ...string) error {
 	for _, id := range ids {
 		delete(s.rec.dirty, id)
 		delete(s.rec.hashes, id)
+		delete(s.rec.decWindow, id)
 		s.rec.deleted[id] = struct{}{}
 		s.refreshSummaryLocked(id)
 	}
@@ -264,6 +270,7 @@ func (s *Store) flushPRDsLocked() error {
 
 func (s *Store) removePRDFiles(id string) error {
 	delete(s.rec.hashes, id)
+	delete(s.rec.decWindow, id)
 	return s.removeRecordFiles(recordName(id))
 }
 
@@ -282,6 +289,14 @@ func (s *Store) removeRecordFiles(name string) error {
 	if err != nil {
 		return err
 	}
+	histFile, err := containedElement(dir, name+decisionHistorySuffix)
+	if err != nil {
+		return err
+	}
+	// First, so a failure leaves the record in place and the delete is retried.
+	if err := os.Remove(histFile); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	if err := os.RemoveAll(filesDir); err != nil {
 		return err
 	}
@@ -295,6 +310,10 @@ func (s *Store) removeRecordFiles(name string) error {
 // removal of side files the record no longer references. A PRD whose record
 // bytes equal the last write is skipped.
 func (s *Store) writePRDRecord(p *PRD) error {
+	// Writes that skip SavePRD (task saves, MutatePRD, restore) meet the cap here.
+	if err := s.settleDecisionsLocked(p); err != nil {
+		return err
+	}
 	rec, sides, truncated, err := s.encodePRDRecord(p)
 	if err != nil {
 		return fmt.Errorf("encode prd %s: %w", p.ID, err)
@@ -505,6 +524,7 @@ func (s *Store) adoptPRD(p *PRD) {
 	p.Status = NormalizePRDStatus(p.Status)
 	migrateGuidedMode(p) // BL406 Phase 5 — B111's real fix
 	s.prds[p.ID] = p
+	s.rec.decWindow[p.ID] = append([]Decision(nil), p.Decisions...)
 	for i := range p.Story {
 		st := &p.Story[i]
 		s.stories[st.ID] = st
