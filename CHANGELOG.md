@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.12 — a session adapter, a direct-read count test and a runner package
+
+
 ### Internal
 - A daemon-side session adapter (`daemonSessions`, `cmd/datawatch/session_adapter.go`) answers the session facts from the reads the daemon makes today and takes the session actions. The Automata engine's session functions (end a session, is it alive, was it lost, last output and last life, resume a parked worker, answer a blocked worker, recorded output, agent started, adopted state, remove the record) are now methods of it and give the same answers. Nothing a user sees changes.
 - The task wait asks the state fact whether a worker has signalled that it is finished; it reads the same signal as before.
