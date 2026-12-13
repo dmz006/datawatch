@@ -101,7 +101,7 @@ func (d *daemonSessions) startBody(req sessionfacts.StartRequest) map[string]any
 	}
 	// The route reads an object here, so the text is the profile's own JSON.
 	if claude && res.WorkerProfile != nil {
-		body["worker_profile"] = json.RawMessage(*res.WorkerProfile)
+		body["worker_profile"] = res.WorkerProfile
 	}
 	if req.Git {
 		body["git"] = true
@@ -123,7 +123,7 @@ func (d *daemonSessions) Facts(_ context.Context, h sessionfacts.Handle, wants .
 	f.LastActivity = sessionfacts.ActivityFact{At: autonomouspkg.SessionLastLifeAt(s), Source: sessionfacts.SourceRecord}
 	out, read := recordedOutput(d.mgr, s.FullID)
 	f.Output = sessionfacts.OutputFact{Read: read, Text: out, Source: sessionfacts.SourceRecord}
-	f.State.Word, f.State.Since = string(s.State), s.UpdatedAt
+	f.State.Word, f.State.Since, f.State.Source = string(s.State), s.UpdatedAt, sessionfacts.SourceRecord
 	f.State.FinishSignalled = sessionfacts.Mark{Set: d.mgr.FinishSignalled(s.FullID), Source: sessionfacts.SourceFinishSignal}
 	tail, err := d.mgr.TailOutput(s.FullID, 200)
 	f.State.CompletionLine = sessionfacts.Mark{

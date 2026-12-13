@@ -107,6 +107,9 @@ func TestAdapterFactsComeFromTodaysReads(t *testing.T) {
 			if f.State.Word != string(s.State) || !f.State.Since.Equal(s.UpdatedAt) {
 				t.Errorf("%s: state %q since %v", row.name, f.State.Word, f.State.Since)
 			}
+			if f.State.Source != sessionfacts.SourceRecord {
+				t.Errorf("%s: state source = %q, want %q", row.name, f.State.Source, sessionfacts.SourceRecord)
+			}
 			if f.State.FinishSignalled != (sessionfacts.Mark{Set: row.signal, Source: sessionfacts.SourceFinishSignal}) {
 				t.Errorf("%s: finish signalled = %+v", row.name, f.State.FinishSignalled)
 			}
@@ -236,7 +239,7 @@ func startPair(t *testing.T, full bool) (autonomouspkg.SpawnRequest, sessionfact
 	req.Name, req.TaskTitle = autonomousTaskSessionName("Add it"), "Add it"
 	req.Resource.Model, req.Resource.ThinkingLevel = "opus", "low"
 	req.Resource.PermissionMode, req.Resource.LSPLanguage, req.Resource.ProjectProfile = "plan", "go", "web"
-	req.Resource.Node, req.Resource.NodeAdvisory, req.Resource.WorkerProfile = "node1", true, &text
+	req.Resource.Node, req.Resource.NodeAdvisory, req.Resource.WorkerProfile = "node1", true, json.RawMessage(text)
 	req.WriteScope, req.Git, req.RequireExistingWorktree = []string{"internal/"}, true, true
 	return old, req
 }
