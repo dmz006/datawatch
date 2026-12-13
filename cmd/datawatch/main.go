@@ -5580,7 +5580,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// BL447: diff/evidence/judgment anchor to the task's resolved dir —
 			// the same dir SpawnRequest.ProjectDir captured PreTaskSHA in.
 			// Resolved before the wait loop so its stall check reads the same dir.
-			taskDir := autonomouspkg.ResolveTaskProjectDir(prd, task)
+			taskDir := autonomousMgrRef.TaskFolder(prd, task)
 			if task.SessionID != "" && mgr != nil {
 				tick := time.NewTicker(3 * time.Second)
 				defer tick.Stop()

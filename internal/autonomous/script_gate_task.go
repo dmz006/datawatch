@@ -52,7 +52,7 @@ func (m *Manager) runScriptGateTask(ctx context.Context, prd *PRD, t *Task) (han
 	cfg := m.Config()
 	auto := config.AutonomousConfig{ScriptGateTimeoutSeconds: cfg.ScriptGateTimeoutSeconds}
 	timeout := auto.EffectiveScriptGateTimeout()
-	dir := ResolveTaskProjectDir(prd, t)
+	dir := m.TaskFolder(prd, t)
 
 	runCtx, cancel := ctx, context.CancelFunc(func() {})
 	if timeout > 0 {
@@ -167,7 +167,7 @@ func (m *Manager) finishScriptGateTask(prd *PRD, t *Task, report, note, failReas
 		reportRel = defaultGateReportPath
 	}
 	if report != "" {
-		dir := ResolveTaskProjectDir(prd, t)
+		dir := m.TaskFolder(prd, t)
 		keptAt, werr := keepForeignReport(dir, reportRel)
 		if keptAt != "" {
 			m.auditKeptFiles("autonomous_gate_report_kept_previous", map[string]any{

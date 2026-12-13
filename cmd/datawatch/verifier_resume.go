@@ -44,7 +44,7 @@ func verifyingTaskDir(amgr *autonomouspkg.Manager, prdID, taskID string) (string
 				if t.StartedAt != nil {
 					since = *t.StartedAt
 				}
-				return autonomouspkg.ResolveTaskProjectDir(prd, t), since
+				return amgr.TaskFolder(prd, t), since
 			}
 		}
 	}
