@@ -2,10 +2,12 @@ package autonomous
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // docs/datawatch-definitions.md "Merge blocked": a finished task whose branch cannot merge yet
@@ -63,5 +65,27 @@ func TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge(t *testing.T) {
 	out, err := f.m.MergeTaskBranch(ctx, f.prd, f.task)
 	if err != nil || out != MergeOutcomeMerged || f.task.MergeBlock != nil {
 		t.Fatalf("after the edit was committed: %s %v block %+v", out, err, f.task.MergeBlock)
+	}
+}
+
+// Source: docs/howto/automation-tab.md "A blocked merge on the card"; one alert per cause, a block already recorded is kept.
+func TestMergeFailedBlockAlertsOnAChangedCauseAndKeepsARecordedBlock(t *testing.T) {
+	f := dsmFixture(t, dsmBaseRules)
+	alerts := 0
+	f.m.SetAlertSink(func(level, title, body string) string { alerts++; return "" })
+	f.m.recordMergeFailure(f.task, errors.New("task merge: cause one"), time.Now())
+	if got := f.task.MergeBlock.Reason; got != "cause one" {
+		t.Fatalf("reason = %q, want the error text without the internal prefix", got)
+	}
+	time.Sleep(time.Millisecond)
+	f.m.recordMergeFailure(f.task, errors.New("task merge: cause two"), time.Now())
+	if alerts != 2 {
+		t.Fatalf("a changed cause: alerts = %d, want 2", alerts)
+	}
+	since := time.Now()
+	f.task.MergeBlock = &MergeBlock{Kind: MergeBlockKindDirtyWorktree, LastRetryAt: time.Now()}
+	f.m.recordMergeFailure(f.task, errors.New("task merge: cause three"), since)
+	if f.task.MergeBlock.Kind != MergeBlockKindDirtyWorktree {
+		t.Fatalf("a block saved since the attempt started was replaced by %q", f.task.MergeBlock.Kind)
 	}
 }
