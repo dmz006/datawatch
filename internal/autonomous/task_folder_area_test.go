@@ -27,7 +27,7 @@ func (a *taskFolderAreas) ProjectOf(context.Context, workarea.Place) (string, bo
 	return "", false
 }
 
-// Source: design card B3-09 task 8 (a task's folder is asked of the work area); card B3-54T.
+// Source: design piece 65: a task's folder is asked of the work area.
 func TestTaskFolderIsAskedOfTheWorkArea(t *testing.T) {
 	m, prd, task, _ := scriptGateFixture(t, "", "", 30)
 	areas := &taskFolderAreas{folder: "/answered/by/the/work/area"}
@@ -41,7 +41,7 @@ func TestTaskFolderIsAskedOfTheWorkArea(t *testing.T) {
 	}
 }
 
-// Source: design card B3-09 task 8 (the daemon-run final gate works in the folder the work area answers); card B3-54T.
+// Source: design piece 65: the daemon-run final gate works in the folder the work area answers.
 func TestAFinalGateRunsInTheFolderTheWorkAreaAnswers(t *testing.T) {
 	const script = ".datawatch/verify/gate.sh"
 	m, prd, task, _ := scriptGateFixture(t, script, "", 30)
@@ -63,7 +63,7 @@ func TestAFinalGateRunsInTheFolderTheWorkAreaAnswers(t *testing.T) {
 	readGateReport(t, other)
 }
 
-// Source: card B3-54T (behaviour does not change: each task keeps the folder it gets today, with no fallback).
+// Source: design piece 65: the move onto the work area keeps each task's folder, with no fallback.
 func TestTaskFolderEqualsResolveTaskProjectDirAndRecordsNoFallback(t *testing.T) {
 	root := t.TempDir()
 	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)

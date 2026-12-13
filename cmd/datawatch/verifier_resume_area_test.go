@@ -21,7 +21,7 @@ func (a verifierFolderAreas) ProjectOf(context.Context, workarea.Place) (string,
 	return "", false
 }
 
-// Source: design card B3-09 task 8 (the resumed verifier's folder is asked of the work area); card B3-54T.
+// Source: design piece 65: the resumed verifier's folder is asked of the work area.
 func TestVerifyingTaskDirAsksTheWorkArea(t *testing.T) {
 	amgr, _, projectDir, prdID, taskID := verifierResumeFixture(t)
 	prd, _ := amgr.Store().GetPRD(prdID)
