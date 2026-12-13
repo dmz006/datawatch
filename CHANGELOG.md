@@ -21,7 +21,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - An Automaton that is finished (even with its branch not yet landed), failed, needs_review or held no longer counts as holding a lane in lane utilization, and neither does a task waiting out a back-off.
-- The decision log entries an Automaton's 200-entry cap used to drop are now kept. Before an entry leaves the record it is appended, once and oldest first, to a history file beside the record (autonomous/prds/<id>.decisions.jsonl). The record and every screen show the same 200 entries as before. Nothing reads the file yet (no screen, command, route or tool), no setting is added, and entries dropped before this change cannot be recovered.
+- The decision log entries an Automaton's 200-entry cap used to drop are now kept. Before an entry leaves the record it is appended, once and oldest first, to a history file beside the record (autonomous/prds/<id>.decisions.jsonl). Once also holds after a failed or interrupted save; after a restart or a failed append it is checked against the last 400 lines of the file, within the limits the operations guide states. The record and every screen show the same 200 entries as before. Nothing reads the file yet (no screen, command, route or tool), no setting is added, and entries dropped before this change cannot be recovered.
 
 ## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
 

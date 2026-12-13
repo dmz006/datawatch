@@ -97,6 +97,10 @@ type prdRecords struct {
 	// decWindow is each record's decision log at its last settle, the only way
 	// to see entries a caller cut in memory since.
 	decWindow map[string][]Decision
+	// decAhead is the lines already in a record's history that the record holds
+	// too. decUnsure marks a record whose history may hold more than is known.
+	decAhead  map[string][][]byte
+	decUnsure map[string]bool
 
 	// lastFlush is when the last Automaton write went through flushPRDsLocked
 	// (not the archive's own rewrites); the background archive pass waits for
@@ -117,6 +121,8 @@ func newPRDRecords() prdRecords {
 		hashes:  map[string][sha256.Size]byte{},
 
 		decWindow: map[string][]Decision{},
+		decAhead:  map[string][][]byte{},
+		decUnsure: map[string]bool{},
 	}
 }
 
@@ -194,6 +200,8 @@ func (s *Store) persistDeleted(ids ...string) error {
 		delete(s.rec.dirty, id)
 		delete(s.rec.hashes, id)
 		delete(s.rec.decWindow, id)
+		delete(s.rec.decAhead, id)
+		delete(s.rec.decUnsure, id)
 		s.rec.deleted[id] = struct{}{}
 		s.refreshSummaryLocked(id)
 	}
@@ -271,6 +279,8 @@ func (s *Store) flushPRDsLocked() error {
 func (s *Store) removePRDFiles(id string) error {
 	delete(s.rec.hashes, id)
 	delete(s.rec.decWindow, id)
+	delete(s.rec.decAhead, id)
+	delete(s.rec.decUnsure, id)
 	return s.removeRecordFiles(recordName(id))
 }
 
@@ -309,11 +319,18 @@ func (s *Store) removeRecordFiles(name string) error {
 // writePRDRecord writes one PRD: side files first, then the record, then
 // removal of side files the record no longer references. A PRD whose record
 // bytes equal the last write is skipped.
-func (s *Store) writePRDRecord(p *PRD) error {
+func (s *Store) writePRDRecord(p *PRD) (err error) {
+	window, held := s.rec.decWindow[p.ID]
 	// Writes that skip SavePRD (task saves, MutatePRD, restore) meet the cap here.
-	if err := s.settleDecisionsLocked(p); err != nil {
+	cut, err := s.settleDecisionsLocked(p)
+	if err != nil {
 		return err
 	}
+	defer func() {
+		if err != nil {
+			s.unsettleDecisionsLocked(p.ID, window, held, cut)
+		}
+	}()
 	rec, sides, truncated, err := s.encodePRDRecord(p)
 	if err != nil {
 		return fmt.Errorf("encode prd %s: %w", p.ID, err)
@@ -525,6 +542,8 @@ func (s *Store) adoptPRD(p *PRD) {
 	migrateGuidedMode(p) // BL406 Phase 5 — B111's real fix
 	s.prds[p.ID] = p
 	s.rec.decWindow[p.ID] = append([]Decision(nil), p.Decisions...)
+	// A save interrupted before this load may have appended to the history.
+	s.rec.decUnsure[p.ID] = true
 	for i := range p.Story {
 		st := &p.Story[i]
 		s.stories[st.ID] = st

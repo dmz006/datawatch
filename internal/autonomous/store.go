@@ -366,7 +366,7 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if touch {
 		p.UpdatedAt = time.Now()
 	}
-	if err := s.settleDecisionsLocked(p); err != nil {
+	if _, err := s.settleDecisionsLocked(p); err != nil {
 		return err
 	}
 	clearStaleBlockedReason(p)
@@ -400,7 +400,7 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 		return ErrPRDStale
 	}
 	p.UpdatedAt = time.Now()
-	if err := s.settleDecisionsLocked(p); err != nil {
+	if _, err := s.settleDecisionsLocked(p); err != nil {
 		return err
 	}
 	clearStaleBlockedReason(p)
