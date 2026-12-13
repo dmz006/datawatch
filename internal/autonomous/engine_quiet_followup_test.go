@@ -220,6 +220,7 @@ func TestScanFixPlanning_WaitsWhilePaused(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/pause-new-work.md, a planner the engine started is not started again while paused.
 func TestEnginePlanner_RetryWaitsWhilePaused(t *testing.T) {
 	m, _, prd, _ := planGateFixture(t)
 	ps := pausedManager(t, m)
@@ -239,6 +240,12 @@ func TestEnginePlanner_RetryWaitsWhilePaused(t *testing.T) {
 	go func() { _, err := m.DecomposeAutomatic(prd.ID); done <- err }()
 	pollUntil(t, 10*time.Second, "the first planner call", func() bool { return calls.Load() >= 1 })
 	pollUntil(t, 10*time.Second, "the retry parked in the pause wait", func() bool { return clk.Pending() >= 1 })
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("an engine-started planner was started again while paused: %d calls", n)
+	}
+	// One poll while still paused: a wait that gives up after its first poll starts the planner here.
+	clk.Advance(time.Second)
+	pollUntil(t, 10*time.Second, "the next poll of the pause wait", func() bool { return clk.Pending() >= 1 || calls.Load() > 1 })
 	if n := calls.Load(); n != 1 {
 		t.Fatalf("an engine-started planner was started again while paused: %d calls", n)
 	}
