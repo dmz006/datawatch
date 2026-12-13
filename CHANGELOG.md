@@ -5,15 +5,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-- Internal: who made a call is now answered by one package (internal/whois); nothing a user sees changes.
+## v9.188.10 — one rule for who made a call, an operation registry and a settings table core
 
 ### Changed
+- Internal: who made a call is now answered by one package (internal/whois); nothing a user sees changes.
 - Internal: a package that describes each operation once (internal/ops); nothing a user sees changes yet.
 - Internal: /api/pause is served through the operation registry; no operation is defined yet, so callers see no change.
 - One shared function now decides who made a REST, MCP, config-write or audit-line call; the recorded names and permissions are unchanged.
 
 ### Internal
 - a settings table package (`internal/settings`) in which a lower level can only tighten a control. No setting uses it yet.
+- The config read and write go through that table; it owns no setting yet, so replies are unchanged.
+- Agent tools and chat commands can be produced from operation definitions; none is defined yet, so no tool or command is added.
+- A count test fails when a new fallback to the name `operator` is added; its list was lowered by one for the caller rule above.
 
 ## v9.188.9 — one role list for launch roles, rules requests, and an Automation goal
 
