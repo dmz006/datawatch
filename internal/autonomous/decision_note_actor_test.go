@@ -123,6 +123,9 @@ func TestADoerActionNoteIsRefusedWhenItCannotBeRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := m.Store().SetStories(prd.ID, []Story{{Title: "S", Tasks: []Task{{Title: "T", Spec: "x"}}}}); err != nil {
+		t.Fatal(err)
+	}
 	// An entry with no note id: an empty id must not match it.
 	prd.Decisions = append(prd.Decisions, Decision{Kind: DecisionDoerAction})
 	beforeN := len(prd.Decisions)
