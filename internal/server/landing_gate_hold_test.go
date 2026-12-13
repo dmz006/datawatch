@@ -10,7 +10,6 @@ import (
 	"github.com/dmz006/datawatch/internal/mergepipeline"
 )
 
-// gateProbeShip asks for the gate alone while the run is still pushing.
 type gateProbeShip struct {
 	*postShipSpyShip
 	during error
