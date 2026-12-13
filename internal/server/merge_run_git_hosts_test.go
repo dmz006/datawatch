@@ -24,7 +24,7 @@ func TestMergeRunnerGitHostsOption_WiresHostsAndRemote(t *testing.T) {
 		Name: "lab", Kind: "gitea", BaseURL: "https://git.example.test",
 		CredentialSource: "vault", VaultSecret: "lab-token", SignTags: true, SigningKey: "ABCD1234",
 	}}
-	r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, repo, "demo", t.TempDir(), nil, withGitHosts(hosts))
+	r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, mergeAreaAt(repo, "demo"), t.TempDir(), nil, withGitHosts(hosts))
 	if r.RemoteURL != "git@git.example.test:acme/p.git" {
 		t.Errorf("RemoteURL = %q, want the repository's origin URL", r.RemoteURL)
 	}
@@ -40,7 +40,7 @@ func TestMergeRunnerGitHostsOption_WiresHostsAndRemote(t *testing.T) {
 // With no git.hosts configured the Runner is left exactly as built, so a
 // daemon that never configures a host keeps the gh path.
 func TestMergeRunnerGitHostsOption_NoHostsLeavesRunnerUntouched(t *testing.T) {
-	r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, t.TempDir(), "demo", t.TempDir(), nil, withGitHosts(nil))
+	r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, mergeAreaAt(t.TempDir(), "demo"), t.TempDir(), nil, withGitHosts(nil))
 	if len(r.Hosts) != 0 || r.RemoteURL != "" {
 		t.Errorf("Hosts=%+v RemoteURL=%q, want both empty", r.Hosts, r.RemoteURL)
 	}
@@ -53,7 +53,7 @@ func TestMergeRunnerGitHostsOption_NoOriginKeepsGhPath(t *testing.T) {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
 	hosts := []config.GitHostConfig{{Name: "lab", Kind: "gitea", BaseURL: "https://git.example.test"}}
-	r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, repo, "demo", t.TempDir(), nil, withGitHosts(hosts))
+	r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, mergeAreaAt(repo, "demo"), t.TempDir(), nil, withGitHosts(hosts))
 	if r.RemoteURL != "" {
 		t.Errorf("RemoteURL = %q, want empty for a repository with no origin", r.RemoteURL)
 	}

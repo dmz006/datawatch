@@ -114,7 +114,7 @@ func TestNewMergeRunnerWiresTheMergeLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	withLocks := newMergeRunner(&lockedMergeRunSpy{locks: locks}, config.MergePipelineConfig{}, t.TempDir(), "demo", t.TempDir(), nil)
+	withLocks := newMergeRunner(&lockedMergeRunSpy{locks: locks}, config.MergePipelineConfig{}, mergeAreaAt(t.TempDir(), "demo"), t.TempDir(), nil)
 	if withLocks.Locks == nil {
 		t.Fatal("the runner should take the Manager's lock store")
 	}
@@ -127,7 +127,7 @@ func TestNewMergeRunnerWiresTheMergeLock(t *testing.T) {
 }
 
 func TestNewMergeRunnerRefusesWhenLockStoreIsBroken(t *testing.T) {
-	broken := newMergeRunner(&lockedMergeRunSpy{lockErr: errors.New("corrupt")}, config.MergePipelineConfig{}, t.TempDir(), "demo", t.TempDir(), nil)
+	broken := newMergeRunner(&lockedMergeRunSpy{lockErr: errors.New("corrupt")}, config.MergePipelineConfig{}, mergeAreaAt(t.TempDir(), "demo"), t.TempDir(), nil)
 	if broken.Locks == nil {
 		t.Fatal("a broken lock store must refuse runs, not leave them unlocked")
 	}
@@ -137,7 +137,7 @@ func TestNewMergeRunnerRefusesWhenLockStoreIsBroken(t *testing.T) {
 }
 
 func TestNewMergeRunnerWithoutLockSourceTakesNoLock(t *testing.T) {
-	if r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, t.TempDir(), "demo", t.TempDir(), nil); r.Locks != nil {
+	if r := newMergeRunner(&mergeRunSpy{}, config.MergePipelineConfig{}, mergeAreaAt(t.TempDir(), "demo"), t.TempDir(), nil); r.Locks != nil {
 		t.Fatal("a Manager without a lock store runs with no lock")
 	}
 }

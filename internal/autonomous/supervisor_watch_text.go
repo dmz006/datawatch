@@ -112,6 +112,9 @@ func SupervisorWatchText(kind SupervisorWatchKind, subject string) (string, erro
 		// it.
 		return "BACKLOG: Automata are waiting for the operator's attention or a free lane, highest priority first, then oldest", nil
 
+	case SupervisorWatchWorkAreaFallback:
+		return fmt.Sprintf("project %s is still handled in the daemon-wide repository, not in a folder of its own: register the folder its Automata work in", subject), nil
+
 	default:
 		return "", fmt.Errorf("supervisor watch: no text for unknown kind %q (must be one of %s)",
 			kind, strings.Join(supervisorWatchKindStrings(), ", "))
@@ -143,4 +146,11 @@ func SupervisorWatchArchivedUnmergedText(id, title, branch string, ahead int) st
 	}
 	return fmt.Sprintf("archived Automaton %q (%s) has branch %s with %d commits not on the base: run carry-forward %s to start a new draft on that branch",
 		title, id, branch, ahead, id)
+}
+
+func SupervisorWatchWorkAreaFallbackText(project, projectDir, repo string) string {
+	if projectDir != "" {
+		return fmt.Sprintf("project %s is registered at %s but its Automata are merged in the daemon-wide repository %s: make the two folders the same", project, projectDir, repo)
+	}
+	return fmt.Sprintf("project %s has no folder of its own, so its Automata are merged in the daemon-wide repository %s: register the project's folder", project, repo)
 }

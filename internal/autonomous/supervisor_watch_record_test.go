@@ -20,7 +20,7 @@ func testSupervisorWatchFinding(kind SupervisorWatchKind, subject, text string, 
 }
 
 // TestSupervisorWatchRecordKinds pins the stable finding vocabulary:
-// exactly the eighteen kinds, each with its stable string name.
+// exactly the nineteen kinds, each with its stable string name.
 func TestSupervisorWatchRecordKinds(t *testing.T) {
 	want := map[SupervisorWatchKind]string{
 		SupervisorWatchTmuxRestart:               "tmux_restart",
@@ -41,6 +41,7 @@ func TestSupervisorWatchRecordKinds(t *testing.T) {
 		SupervisorWatchCISTuck:                   "ci_stuck",
 		SupervisorWatchPriorityStall:             "priority_stall",
 		SupervisorWatchBacklog:                   "backlog",
+		SupervisorWatchWorkAreaFallback:          "work_area_fallback",
 	}
 	if len(SupervisorWatchKinds) != len(want) {
 		t.Fatalf("len(SupervisorWatchKinds) = %d, want %d", len(SupervisorWatchKinds), len(want))

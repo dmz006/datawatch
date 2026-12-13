@@ -3917,8 +3917,11 @@ paths:
     post:
       summary: Run a merge through the merge pipeline
       description: |
-        Merges the named branches into the worktree base repository through the
-        merge pipeline in effect, and answers with the recorded run. A run can
+        Merges the named branches through the merge pipeline in effect, and
+        answers with the recorded run. A run happens in the registered folder
+        of project when it has one, else in the worktree base repository; the
+        project named like the base repository's folder always runs in the
+        base repository. A pause on that folder answers 409. A run can
         change the local main branch, bump the version, tag, push and deploy,
         as the pipeline and the release approval mode decide;
         autonomous.push_and_tag does not stop its push. A step that fails
@@ -3951,7 +3954,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403": {description: "autonomous.merge_deploy_run_enabled is off, or a federated peer lacks the autonomous write capability"}
         "405": {description: Method not allowed}
-        "409": {description: A merge is already running, or new work is paused by the operator}
+        "409": {description: "A merge is already running, or new work is paused by the operator in the base repository or in the run's folder"}
         "503": {description: Automata is disabled, or no worktree base repository is set}
 
   /api/autonomous/merge-pipeline:
@@ -16897,7 +16900,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [tmux_restart, daemon_inactive, model_not_resident, task_failed, task_review_needed, automaton_not_merged, idle_lane_eligible_work, worktree_no_gomod, worktree_not_registered, worktree_silent, verify_script_not_executable, main_checkout_dirty, main_checkout_automaton, ci_red, ci_stuck]
+          enum: [tmux_restart, daemon_inactive, model_not_resident, task_failed, task_review_needed, automaton_not_merged, idle_lane_eligible_work, worktree_no_gomod, worktree_not_registered, worktree_silent, verify_script_not_executable, main_checkout_dirty, main_checkout_automaton, ci_red, ci_stuck, work_area_fallback]
           description: What the finding is about, one of the stable finding kinds
         subject: {type: string, description: "The stable id the finding is about: an Automaton id, a node name, a lane name, a CI run id, or the main checkout's path"}
         text: {type: string, description: The operator-facing line for the finding; empty when not set}

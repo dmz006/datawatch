@@ -21,12 +21,12 @@ exec_steps:
 
 The **supervisor watch** is the daemon's standing health check over the Automata
 and the machines that run them. On every coordinator poll, with **no model
-call**, it runs eighteen checks — one per finding kind, the
-eighteen (18) finding kinds this howto lists. Fourteen of them are checks the
-supervisor script (`scripts/supervisor-watch.py`) runs by hand today; four
+call**, it runs nineteen checks — one per finding kind, the
+nineteen (19) finding kinds this howto lists. Fourteen of them are checks the
+supervisor script (`scripts/supervisor-watch.py`) runs by hand today; five
 (`worktree_not_registered`, `verify_script_not_executable`,
-`main_checkout_automaton` and
-`archived_unmerged`) are new in the
+`main_checkout_automaton`, `archived_unmerged` and `work_area_fallback`) are
+new in the
 watch, and the script has several checks of its own the watch does not have yet
 — see "Where the watch and the script differ" below. Each thing it finds is kept
 as one **finding** with a stable kind, shown on every surface, and — once the
@@ -56,7 +56,7 @@ reloads a model. It reads, it records, it tells you.
 
 ## What the watch reports
 
-The finding kinds are a fixed vocabulary of the eighteen (18) kinds in the
+The finding kinds are a fixed vocabulary of the nineteen (19) kinds in the
 table below; the names there are exactly what you see in the `kind` field on
 every surface. The **subject** is the stable id the
 finding is about. A kind plus a subject is one finding, so the same problem on
@@ -82,6 +82,7 @@ the same subject is one record that is refreshed, not a new one every poll.
 | `ci_stuck` | A CI run has been in progress abnormally long (the repo CI watch has marked it hung). The Automata release pipeline is stalled until it is done. | The CI run id |
 | `priority_stall` | A high-priority Automaton has been waiting in the queue for more than the stall threshold without a lane picking it up. The line names the Automaton, its priority, how long it has been waiting, the one blocker (`lane_full`, `plan_coverage_blocked`, `held`, `stale`, `proposal_not_confirmed`, `judge_timed_out`, `merge_pending` or `other_refusal`) and the one action that clears it. Only Automata at or above the `priority_floor` are named, only once the age is past the `stall_threshold_minutes`. The watch also wakes the supervisor for it; see [Priority stall wakes the supervisor](#priority-stall-wakes-the-supervisor). | The Automaton id |
 | `backlog` | The queue of Automata that need attention, in one finding: the Automata still waiting to be picked up and the failed or blocked Automata that still have work left, ordered highest priority first and, within a priority, oldest first; it names up to sixteen Automata and then the `+k more` tail. This is one finding about the queue, not one per Automaton. | The fixed subject `backlog` |
+| `work_area_fallback` | A project is still handled in the daemon-wide repository (`autonomous.worktree_base_repo`) instead of a folder of its own: it was asked for and has no registered folder, or it is named like the daemon-wide repository's folder and is registered somewhere else (the line then names both folders). To clear it, register the project's folder; in the second case register the daemon-wide repository's folder for it. | The project name |
 
 **When a check cannot tell, it says nothing.** A probe that fails, a node that
 cannot be reached, a tool that is missing or a path that cannot be read gives
@@ -205,9 +206,9 @@ The comparison is kind-and-subject against what the script recorded, so these
 differences are expected and are not bugs. Know them before you read the first
 day's result.
 
-- **Four watch-only kinds.** `worktree_not_registered`,
-  `verify_script_not_executable`, `main_checkout_automaton` and
-  `archived_unmerged` are watch-only: the script never prints a line for any
+- **Five watch-only kinds.** `worktree_not_registered`,
+  `verify_script_not_executable`, `main_checkout_automaton`,
+  `archived_unmerged` and `work_area_fallback` are watch-only: the script never prints a line for any
   of them, so the comparison cannot match them. Whenever one is open, the
   comparison lists it under **only the watch**, and that day does not count
   toward the days of full agreement. Treat each as a real finding to look at

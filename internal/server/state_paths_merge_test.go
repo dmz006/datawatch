@@ -73,7 +73,7 @@ func TestStatePathMergeRecordsUnderDataDir(t *testing.T) {
 
 	// The run route's record store (newMergeRunner over s.statePath) must
 	// read the very same file.
-	runner := newMergeRunner(spy, s.mergePipelineConfig(), repo, "demo", s.statePath(), mergepipeline.ExecShipRunner{})
+	runner := newMergeRunner(spy, s.mergePipelineConfig(), mergeAreaAt(repo, "demo"), s.statePath(), mergepipeline.ExecShipRunner{})
 	if runner.Resolver.Records == nil {
 		t.Fatal("run route built no record store")
 	}

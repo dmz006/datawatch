@@ -267,7 +267,7 @@ func runHandShadow(src mergeShadowSource, cfg config.MergePipelineConfig, repo, 
 		},
 		// The runner a real run gets, over the copy.
 		Runner: func(copyDir, scratch string) *mergepipeline.Runner {
-			r := newMergeRunner(src, cfg, copyDir, rec.Project, dataDir, nil)
+			r := newMergeRunner(src, cfg, mergeAreaAt(copyDir, rec.Project), dataDir, nil)
 			r.ScratchRoot = scratch
 			return r
 		},

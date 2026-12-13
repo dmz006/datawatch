@@ -132,6 +132,7 @@ func (m *Manager) supervisorWatchRawFindings(now time.Time, cfg SupervisorWatchC
 	out = append(out, host.CheckVerifyScriptNotExecutable(SupervisorWatchRunningUnits(prds))...)
 	out = append(out, host.CheckMainCheckoutDirty()...)
 	out = append(out, m.supervisorWatchMainCheckoutAutomaton(prds)...)
+	out = append(out, m.supervisorWatchWorkAreaFallbacks()...)
 
 	work := NewSupervisorWatchWork(
 		supervisorWatchPRDLister{prds: prds},

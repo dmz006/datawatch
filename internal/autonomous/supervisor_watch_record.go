@@ -97,6 +97,8 @@ const (
 	// the same priority by oldest created first, capped at sixteen entries
 	// with a "+<k> more" tail when the queue is longer.
 	SupervisorWatchBacklog SupervisorWatchKind = "backlog"
+	// The subject is the project name, so a project is one record however often it is asked for.
+	SupervisorWatchWorkAreaFallback SupervisorWatchKind = "work_area_fallback"
 )
 
 // SupervisorWatchKinds is the complete stable finding vocabulary, in
@@ -120,6 +122,7 @@ var SupervisorWatchKinds = []SupervisorWatchKind{
 	SupervisorWatchCISTuck,
 	SupervisorWatchPriorityStall,
 	SupervisorWatchBacklog,
+	SupervisorWatchWorkAreaFallback,
 }
 
 // ValidSupervisorWatchKind reports whether k is one of the stable

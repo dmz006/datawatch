@@ -9,6 +9,8 @@ package autonomous
 import (
 	"context"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // GateRepairerStatus returns the gate repair engine's read state.
@@ -29,6 +31,8 @@ func (a *API) RecordMergeRun(run MergePipelineRun) { a.M.RecordMergeRun(run) }
 
 // MergeBaseRepo is the repository merges and release tags are read from.
 func (a *API) MergeBaseRepo() string { return a.M.MergeBaseRepo() }
+
+func (a *API) Areas() workarea.Areas { return a.M.Areas() }
 
 // MergeQuestionStore is the operator question store a merge asks through.
 func (a *API) MergeQuestionStore() *QuestionStore { return a.M.MergeQuestionStore() }

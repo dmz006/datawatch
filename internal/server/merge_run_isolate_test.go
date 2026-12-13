@@ -25,7 +25,7 @@ func (l isolateLookup) ResolveKind(n string) (string, bool) { k, ok := l[n]; ret
 func TestDaemonMergeRunnerIsIsolated(t *testing.T) {
 	_, mgr := liveAPIServer(t, newPostShipRepo(t))
 	data := t.TempDir()
-	r := newMergeRunner(autonomous.NewAPI(mgr), config.MergePipelineConfig{VersionFiles: isolateVersionFiles}, mgr.MergeBaseRepo(), "demo", data, nil)
+	r := newMergeRunner(autonomous.NewAPI(mgr), config.MergePipelineConfig{VersionFiles: isolateVersionFiles}, mergeAreaAt(mgr.MergeBaseRepo(), "demo"), data, nil)
 	if !r.Isolate || r.ScratchRoot != filepath.Join(data, "merge-pipeline", "scratch") {
 		t.Errorf("isolate=%v scratch=%q", r.Isolate, r.ScratchRoot)
 	}
@@ -39,7 +39,7 @@ func TestDaemonMergeRunnerChecksTheConflictModelAgainstTheRegistry(t *testing.T)
 		"claude-sonnet-5-5": mergepipeline.PolicyStopAndAsk, // a model name, not an entry
 	} {
 		n := name
-		r := newMergeRunner(autonomous.NewAPI(mgr), config.MergePipelineConfig{ConflictModel: &n}, mgr.MergeBaseRepo(), "demo", t.TempDir(), nil)
+		r := newMergeRunner(autonomous.NewAPI(mgr), config.MergePipelineConfig{ConflictModel: &n}, mergeAreaAt(mgr.MergeBaseRepo(), "demo"), t.TempDir(), nil)
 		if got := r.ConflictSettings().Policy; got != want {
 			t.Errorf("%s: policy %q, want %q", name, got, want)
 		}
@@ -48,7 +48,7 @@ func TestDaemonMergeRunnerChecksTheConflictModelAgainstTheRegistry(t *testing.T)
 
 func TestDaemonMergeRunnerSizesTheReleaseFromTheAutomaton(t *testing.T) {
 	_, mgr := liveAPIServer(t, newPostShipRepo(t))
-	r := newMergeRunner(autonomous.NewAPI(mgr), config.MergePipelineConfig{VersionFiles: isolateVersionFiles}, mgr.MergeBaseRepo(), "demo", t.TempDir(), nil)
+	r := newMergeRunner(autonomous.NewAPI(mgr), config.MergePipelineConfig{VersionFiles: isolateVersionFiles}, mergeAreaAt(mgr.MergeBaseRepo(), "demo"), t.TempDir(), nil)
 	if r.ReleaseFor == nil {
 		t.Fatal("no release facts are wired")
 	}
