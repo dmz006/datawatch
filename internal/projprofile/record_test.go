@@ -137,6 +137,7 @@ func TestProfileValidatesEveryField(t *testing.T) {
 		"branch ending with a dot":        {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "x." }},
 		"branch part starting with a dot": {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = ".x" }},
 		"branch with a control character": {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a\x01b" }},
+		"branch with a unicode space":     {"default_branch", func(p *projprofile.Profile) { p.DefaultBranch = "a\u00a0b" }},
 		"evidence line below zero": {"provenance", func(p *projprofile.Profile) {
 			p.Provenance["pack"] = projprofile.Provenance{Mark: projprofile.MarkFound, Evidence: []projprofile.Evidence{{File: "a", Line: -1, FileHash: "h"}}}
 		}},
