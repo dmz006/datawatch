@@ -28,12 +28,17 @@ func TestRedactSecretsDetectors(t *testing.T) {
 func TestRedactSecretsPrefixedNames(t *testing.T) {
 	value := "aB3dE5gH7j" + "K9mN1pQ4rS"
 	for name, line := range map[string]string{
-		"one prefix":       "DEPLOY_" + "TOKEN=" + value,
-		"two prefixes":     "MY_APP_" + "SECRET: " + value,
-		"hyphen name":      "aaaaaaaaaaaaaa_auth-" + "token=" + "abcdefghij" + "abcdefghij",
-		"bare hyphen name": "client-" + "secret=" + "aabbccddeeffgghh",
-		"bare access name": "access-" + "token=" + "bbbbdddd" + "ffffgggg",
-		"bare auth name":   "auth-" + "token=" + "bbbbddd" + "fffggghhh",
+		"one prefix":         "DEPLOY_" + "TOKEN=" + value,
+		"two prefixes":       "MY_APP_" + "SECRET: " + value,
+		"hyphen name":        "aaaaaaaaaaaaaa_auth-" + "token=" + "abcdefghij" + "abcdefghij",
+		"bare hyphen name":   "client-" + "secret=" + "aabbccddeeffgghh",
+		"bare access name":   "access-" + "token=" + "bbbbdddd" + "ffffgggg",
+		"bare auth name":     "auth-" + "token=" + "bbbbddd" + "fffggghhh",
+		"password name":      "DEPLOY_" + "PASSWORD=" + value,
+		"passwd name":        "DEPLOY_" + "PASSWD=" + value,
+		"joined access name": "access" + "token=" + value,
+		"joined auth name":   "auth" + "token=" + value,
+		"joined client name": "client" + "secret=" + value,
 	} {
 		if !ContainsSecret(line) {
 			t.Errorf("%s: not redacted", name)
