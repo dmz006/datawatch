@@ -9,6 +9,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Command line commands can now be produced from operation definitions. No operation uses this yet, so the available commands are unchanged.
 - A merge run for a project with its own registered folder now runs in that folder instead of the merge base repository, a pause on that folder refuses it, and the supervisor watch reports each project still handled in the merge base repository (`work_area_fallback`).
 
+### Internal
+- A work-area interface (`internal/workarea`) answers which folder a project or task works in. The daemon builds it at start and hands it to the Automata engine; only the merge run reads it so far (see above).
+- Session facts types (`internal/sessionfacts`): the facts about a session, the interface that reads them and the rule that says a session is done. Nothing implements the interface yet, so nothing changes.
+
 ## v9.188.10 — one rule for who made a call, an operation registry and a settings table core
 
 ### Changed
