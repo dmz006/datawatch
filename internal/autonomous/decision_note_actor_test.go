@@ -113,7 +113,7 @@ func TestADecisionNoteRecordsActorFindingActionReasonAndOutcome(t *testing.T) {
 	check("after reload", again)
 }
 
-// 02-F017 / design piece 19: a note that names no known task, no actor or no action is refused, and an outcome needs a note id.
+// 02-F017 / design piece 19: a note that names no known Automaton or task, no actor or no action is refused, and an outcome needs a note id.
 func TestADoerActionNoteIsRefusedWhenItCannotBeRecorded(t *testing.T) {
 	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
 	if err != nil {
@@ -126,6 +126,12 @@ func TestADoerActionNoteIsRefusedWhenItCannotBeRecorded(t *testing.T) {
 	// An entry with no note id: an empty id must not match it.
 	prd.Decisions = append(prd.Decisions, Decision{Kind: DecisionDoerAction})
 	beforeN := len(prd.Decisions)
+	if _, err := m.AppendDoerActionNote("no-such-automaton", "", "doer", "f", "act", "", ""); err == nil {
+		t.Error("a note on an Automaton that does not exist must be refused")
+	}
+	if err := m.SetDoerActionOutcome("no-such-automaton", "n-1", "x"); err == nil {
+		t.Error("an outcome on an Automaton that does not exist must be refused")
+	}
 	if _, err := m.AppendDoerActionNote(prd.ID, "no-such-task", "doer", "f", "act", "", ""); err == nil {
 		t.Error("a note on a task the Automaton does not have must be refused")
 	}
