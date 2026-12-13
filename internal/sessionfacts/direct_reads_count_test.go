@@ -166,7 +166,7 @@ func readTestLines(t *testing.T, name string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck
 	var out []string
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
