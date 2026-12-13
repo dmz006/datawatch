@@ -30,6 +30,7 @@ import (
 	"github.com/dmz006/datawatch/internal/metrics"
 	"github.com/dmz006/datawatch/internal/pipeline"
 	"github.com/dmz006/datawatch/internal/resources"
+	"github.com/dmz006/datawatch/internal/sessionfacts"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 	"github.com/dmz006/datawatch/internal/workarea"
 )
@@ -1940,6 +1941,7 @@ type Manager struct {
 	// sessionLastLifeFn — the session's last evidence of life, which anchors the
 	// adopted start-confirm window. Optional; nil measures from the task's launch.
 	sessionLastLifeFn func(sessionID string) time.Time
+	workSessions      sessionfacts.Sessions
 	// decomposeSessionsFn lists live planning sessions linked to a PRD.
 	decomposeSessionsFn func(prdID string) []string
 	// planningReattachFn starts a reader on a planner session that survived a

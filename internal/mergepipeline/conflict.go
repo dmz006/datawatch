@@ -14,8 +14,9 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
-	"github.com/dmz006/datawatch/internal/git"
 	"github.com/dmz006/datawatch/internal/proclimit"
+	"github.com/dmz006/datawatch/internal/runner"
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // ConflictPolicy says what happens when merging a branch conflicts.
@@ -269,6 +270,8 @@ type Merger struct {
 	CheckEnv func() []string
 	// checkLogDir holds the output of those commands while they run.
 	checkLogDir string
+	// Commands runs runEnv's commands, checks included; nil is runner.Local. Ship steps and streamed git bypass it.
+	Commands runner.Runner
 	// Project names the project in the conflict counter and the pending
 	// confirmations. Empty means the base name of Dir.
 	Project string
@@ -342,6 +345,13 @@ func (m *Merger) run(ctx context.Context, dir string, name string, args ...strin
 	return m.runEnv(ctx, scrubbedEnv(), false, dir, name, args...)
 }
 
+func (m *Merger) commands() runner.Runner {
+	if m.Commands == nil {
+		return runner.Local{}
+	}
+	return m.Commands
+}
+
 // runEnv starts name with env. contained runs it so that nothing it starts
 // outlives it.
 func (m *Merger) runEnv(ctx context.Context, env []string, contained bool, dir string, name string, args ...string) (cmdResult, error) {
@@ -351,26 +361,19 @@ func (m *Merger) runEnv(ctx context.Context, env []string, contained bool, dir s
 	if !within(m.Dir, dir) {
 		return cmdResult{}, fmt.Errorf("refusing to run %s outside the project directory", name)
 	}
-	var cmd *exec.Cmd
-	if name == "git" && !contained {
-		// Held to the limit ctx carries, when it carries one.
-		c, done := git.Command(ctx, args...)
-		defer done()
-		cmd = c
-	} else {
-		cmd = exec.CommandContext(ctx, name, args...) // #nosec G204 -- fixed binaries, arguments built here
+	c := runner.Command{
+		In:   workarea.Place{Machine: workarea.MachineLocal, Path: dir},
+		Argv: append([]string{name}, args...),
+		Env:  env, LimitRequired: true,
 	}
-	cmd.Dir = dir
-	cmd.Env = env
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	var err error
 	if contained {
-		err = runContained(ctx, cmd, &out, m.checkLogDir)
-	} else {
-		err = proclimit.Run(ctx, cmd)
+		c.Kind, c.Contained, c.LogDir = runner.KindCheck, true, m.checkLogDir
+	} else if name == "git" {
+		c.Kind, c.GitContextLimit = runner.KindGit, true
 	}
-	res := cmdResult{Out: out.String()}
+	ran, err := m.commands().Run(ctx, c)
+	output := ran.Output
+	res := cmdResult{Out: output}
 	var over *proclimit.LimitError
 	if errors.As(err, &over) && ctx.Err() == nil {
 		// Failed with that reason, whatever status the command itself left.

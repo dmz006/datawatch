@@ -1,0 +1,52 @@
+cmd/datawatch-channel/main.go	data, err := os.ReadFile("/proc/" + pid + "/comm")	1
+cmd/datawatch-channel/main.go	entries, err := os.ReadDir("/proc")	1
+cmd/datawatch-channel/main.go	f, err := os.Open("/proc/net/tcp")	1
+cmd/datawatch-channel/main.go	fdDir := "/proc/" + e.Name() + "/fd"	1
+cmd/datawatch-stats/main.go	if _, err := os.ReadFile("/proc/self/status"); err != nil {	1
+cmd/datawatch-stats/main.go	if b, err := os.ReadFile("/proc/version"); err == nil {	1
+cmd/datawatch-stats/main.go	otherProc := "/proc/1/cmdline"	1
+cmd/datawatch/attempt_progress_cpu.go	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")	1
+cmd/datawatch/descendant_processes.go	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")	2
+cmd/datawatch/launch_failed.go	out, err := mgr.TailOutput(sessionID, 500)	1
+cmd/datawatch/main.go	cdata, _ := os.ReadFile(fmt.Sprintf("/proc/%d/statm", cpid))	1
+cmd/datawatch/main.go	if raw, err := mgr.TailOutput(flushSess.FullID, 50); err == nil && raw != "" {	1
+cmd/datawatch/main.go	if raw, err := mgr.TailOutput(sess.FullID, 20); err == nil {	1
+cmd/datawatch/main.go	if raw, err := mgr.TailOutput(sess.FullID, 200); err == nil && raw != "" {	1
+cmd/datawatch/main.go	if sb, sbErr := mgr.CapturePaneScrollback(s.FullID, 300); sbErr == nil && sb != "" {	1
+cmd/datawatch/main.go	if tail, terr := mgr.TailOutput(s.FullID, 200); terr == nil {	1
+cmd/datawatch/main.go	if tail, terr2 := mgr.TailOutput(s.FullID, 300); terr2 == nil {	1
+cmd/datawatch/main.go	out, err := mgr.TailOutput(sessionID, 200)	1
+cmd/datawatch/main.go	pane, paneErr := mgr.CapturePaneScrollback(s.FullID, 300)	3
+cmd/datawatch/main.go	sb, sbErr := mgr.CapturePaneScrollback(s.FullID, 300)	1
+cmd/datawatch/main.go	sb, serr := mgr.CapturePaneScrollback(s.FullID, 500)	1
+cmd/datawatch/main.go	startPane, perr := mgr.CapturePaneVisible(s.FullID)	1
+cmd/datawatch/main.go	statData, _ := os.ReadFile(fmt.Sprintf("/proc/%d/statm", st.PanePID))	1
+cmd/datawatch/main.go	} else if raw, err := mgr.TailOutput(flushSess.FullID, ctxLines*5); err == nil {	1
+cmd/datawatch/post_turn_nudge.go	return m.mgr.TailOutput(sessionID, lines)	1
+cmd/datawatch/supervisor_loop_wire.go	pane, err := sessions.CapturePaneScrollback(s.FullID, supervisorWakePaneLines)	1
+cmd/datawatch/worker_nudge_hooks.go	if tail, err := sessions.TailOutput(sessionID, 50); err == nil {	1
+cmd/testisolation-guard/main_linux.go	"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",	1
+internal/autonomous/cache_folder_liveness_linux.go	fds, err := os.ReadDir("/proc/" + pid + "/fd")	1
+internal/autonomous/cache_folder_liveness_linux.go	if cwd, err := os.Readlink("/proc/" + pid + "/cwd"); err == nil && inside(cwd) {	1
+internal/autonomous/cache_folder_liveness_linux.go	procRoot, err := os.ReadDir("/proc")	1
+internal/autonomous/cache_folder_liveness_linux.go	target, err := os.Readlink("/proc/" + pid + "/fd/" + fd.Name())	1
+internal/autonomous/host_load.go	b, err := os.ReadFile("/proc/loadavg")	1
+internal/autonomous/merge_lock_owner.go	var processTable = "/proc"	1
+internal/autonomous/orphan_reaper.go	return "/proc"	1
+internal/autonomous/verification_scope.go	verifyProcExistsFn     = func() bool { return resources.ProcFS{Root: "/proc"}.Exists() }	1
+internal/autonomous/verification_script_resume.go	b, err := os.ReadFile("/proc/stat") // #nosec G304 -- fixed path	1
+internal/autonomous/verification_script_resume.go	var procStatPathFmt = "/proc/%d/stat"	1
+internal/mcp/server.go	out, err := s.manager.TailOutput(sess.FullID, n)	1
+internal/resources/ceiling.go	const procMeminfo = "/proc/meminfo"	1
+internal/resources/watchdog.go	r := ProcFS{Root: "/proc"}	1
+internal/router/router.go	out, err := r.manager.TailOutput(sess.FullID, n)	1
+internal/router/router.go	out, err := r.manager.TailOutput(sess.FullID, r.tailLines)	1
+internal/server/api.go	captured, capErr := s.manager.CapturePaneANSI(d.SessionID)	1
+internal/server/api.go	captured, err := s.manager.CapturePaneANSI(d.SessionID)	1
+internal/server/api.go	output, err := s.manager.TailOutput(cmd.SessionID, 20)	1
+internal/server/api.go	output, err := s.manager.TailOutput(cmd.SessionID, n)	1
+internal/server/api.go	output, err := s.manager.TailOutput(d.SessionID, 50)	1
+internal/server/api.go	output, err := s.manager.TailOutput(id, n)	1
+internal/shutdowncause/capture_linux.go	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/status")	2
+internal/shutdowncause/capture_linux.go	entries, err := os.ReadDir("/proc")	1
+internal/shutdowncause/capture_linux.go	raw, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")	2

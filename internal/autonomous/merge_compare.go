@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/dmz006/datawatch/internal/runner"
+	"github.com/dmz006/datawatch/internal/workarea"
 )
 
 // Merge comparison states reported by CompareBranchToMain.
@@ -22,22 +25,25 @@ const (
 )
 
 // MergeGitRunner runs one git command in dir and returns its output. The
-// production implementation wraps runGitInCtx; decision tests substitute a fake.
+// production implementation uses the runner; decision tests substitute a fake.
 type MergeGitRunner interface {
 	Run(ctx context.Context, dir string, args ...string) (string, error)
 }
 
 // shellMergeGit is the production MergeGitRunner.
-type shellMergeGit struct{}
+type shellMergeGit struct{ r runner.Runner }
 
-// NewMergeGitRunner returns the production runner, which shells out to git
-// through runGitInCtx.
+// NewMergeGitRunner returns the production runner, which runs git on this machine.
 func NewMergeGitRunner() MergeGitRunner { return shellMergeGit{} }
 
 // Run implements MergeGitRunner. The git process is killed when ctx ends, so
 // a hung git cannot outlive the caller's deadline.
-func (shellMergeGit) Run(ctx context.Context, dir string, args ...string) (string, error) {
-	return runGitInCtx(ctx, dir, withUntrackedShown(args)...)
+func (g shellMergeGit) Run(ctx context.Context, dir string, args ...string) (string, error) {
+	on := g.r
+	if on == nil {
+		on = runner.Local{}
+	}
+	return runner.Git(ctx, on, workarea.Place{Machine: workarea.MachineLocal, Path: dir}, withUntrackedShown(args)...)
 }
 
 // withUntrackedShown puts the untracked-files override in front of the two
