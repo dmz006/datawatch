@@ -32,6 +32,8 @@ else:
         errs.append("go-test run step has an if or continue-on-error key")
     if "go-test" not in needs("goreleaser"):
         errs.append("goreleaser does not need go-test")
+    if "if" in jobs.get("goreleaser", {}):
+        errs.append("goreleaser has an if key, so it can run after go-test fails")
 for e in errs:
     print("FAIL: " + e, file=sys.stderr)
 if errs:

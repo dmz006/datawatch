@@ -12,7 +12,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `make pre-tag` now scans every Go package with gosec and fails when one cannot be loaded. The gosec baseline is raised from 63 to 83 after each new finding was checked; see the security review.
 
 ### Added
-- The release workflow now runs `go test ./...` on a tag and goreleaser waits for it.
 
 ## v9.188.20 — ownership ledger, record-only requests on disk, plan bulk attach limit
 

@@ -95,7 +95,7 @@ commit that adds it, same as any other rule change.
 - [ ] Run `make pre-tag` (or `bash scripts/pre-tag.sh`) on the build host
   **before** tagging. It runs the CI gates in CI order and stops at the
   first failure, so a code failure is found locally instead of after the
-  tag push. Steps: fmt, vet, golangci-lint, build, `go mod tidy`, `go test`,
+  tag push. Steps: fmt, vet, golangci-lint, build, `go mod tidy`, the release-workflow `go test` job check, `go test`,
   PWA tests, docs sync, howto coverage, internal-ref and local-leak
   checks, version bump, unscoped-tmux, Dockerfile/toolchain/trivy/certifi
   pins, accepted risks, `.trivyignore` regeneration, govulncheck, gosec

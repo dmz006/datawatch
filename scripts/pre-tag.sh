@@ -18,7 +18,7 @@ cd "$ROOT" || exit 2
 
 RECORD="${PRE_TAG_RECORD_FILE:-.datawatch/pre-tag-record}"
 
-STEP_IDS=(fmt-check govet-check golangci-lint build mod-tidy go-test pwa-tests docs-sync
+STEP_IDS=(fmt-check govet-check golangci-lint build mod-tidy release-workflow-go-test go-test pwa-tests docs-sync
   howto-coverage internal-refs local-leaks version-bump tmux-kill dockerfile-go-version
   toolchain-pin trivy-single certifi accepted-risks trivyignore-regen govulncheck gosec
   gitleaks goreleaser-snapshot slow-opt-in docker-agent-base)
@@ -38,6 +38,7 @@ s_govet_check() { go vet ./...; }
 s_golangci_lint() { golangci-lint run; }
 s_build() { go build ./...; }
 s_mod_tidy() { go mod tidy && git diff --exit-code go.mod go.sum; }
+s_release_workflow_go_test() { bash scripts/release-workflow-go-test_test.sh; }
 s_go_test() { env -u TMUX -u TMUX_TMPDIR go test ./...; }
 s_pwa_tests() { node --test internal/server/web/*.test.js; }
 s_docs_sync() {
@@ -224,7 +225,7 @@ tool_for() {
     golangci-lint) echo golangci-lint ;;
     pwa-tests) echo node ;;
     docs-sync) echo make ;;
-    accepted-risks|trivyignore-regen) echo python3 ;;
+    release-workflow-go-test|accepted-risks|trivyignore-regen) echo python3 ;;
     govulncheck) echo govulncheck ;;
     gosec) echo gosec ;;
     gitleaks) echo gitleaks ;;
