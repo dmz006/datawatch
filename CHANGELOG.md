@@ -19,6 +19,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Agent tools and chat commands can be produced from operation definitions; none is defined yet, so no tool or command is added.
 - A count test fails when a new fallback to the name `operator` is added; its list was lowered by one for the caller rule above.
 
+### Security
+- The Go toolchain moved from 1.26.11 to 1.26.12 and `golang.org/x/net` from v0.63.0 to v0.64.0 (with `golang.org/x/crypto` v0.60.0, which it requires). The release vulnerability scan reported five advisories in the standard library and `x/net`: GO-2026-7037, GO-2026-7039, GO-2026-7049 (`net/http` and `mime/multipart`), and GO-2026-7051 and GO-2026-7052 (`net/http`, also in `x/net`). They are fixed in Go 1.26.12 and `x/net` v0.64.0, and the scan finds none of them now. The `go` line in `go.mod`, the Go pins in the `agent-base`, `lang-go`, `stats-cluster` and `validator` Dockerfiles and the scanner build image, and the pin floor of the toolchain pin check (now 1.26.12, and 1.27.5 for a 1.27 pin) all moved. The GitHub CLI built inside `agent-base` is rebuilt with Go 1.27.5 (the same advisories are fixed there in 1.27.5) and `x/net` v0.64.0.
+
 ## v9.188.9 — one role list for launch roles, rules requests, and an Automation goal
 
 ### Added
