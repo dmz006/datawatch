@@ -32,6 +32,8 @@ func TestRedactSecretsPrefixedNames(t *testing.T) {
 		"two prefixes":     "MY_APP_" + "SECRET: " + value,
 		"hyphen name":      "aaaaaaaaaaaaaa_auth-" + "token=" + "abcdefghij" + "abcdefghij",
 		"bare hyphen name": "client-" + "secret=" + "aabbccddeeffgghh",
+		"bare access name": "access-" + "token=" + "bbbbdddd" + "ffffgggg",
+		"bare auth name":   "auth-" + "token=" + "bbbbddd" + "fffggghhh",
 	} {
 		if !ContainsSecret(line) {
 			t.Errorf("%s: not redacted", name)
