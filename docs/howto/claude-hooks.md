@@ -118,6 +118,8 @@ also when several sessions share a folder.
 **On a daemon with an API token**, each Claude session carries a credential that is
 good only for its own hook reports. datawatch puts it in the session's environment as
 `DATAWATCH_HOOK_TOKEN`, never in the project folder, and the hook script sends it. The
+session's own credential comes first: the script falls back to a `TOKEN` you export
+yourself for the hook process only when the session has no credential of its own. The
 daemon refuses it with `403` for every other request, including another session's hook
 events, and revokes it when the session ends. Reports sent with it are not added to the
 session's trace. A profile cannot set that name. A session started before the update has
@@ -232,8 +234,8 @@ If auto-install is disabled or you need a custom hook script:
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/.dw-env"
-# The session's own credential, from its environment; .dw-env holds none.
-TOKEN="${DATAWATCH_HOOK_TOKEN:-}"
+# The session's own credential first, then a TOKEN you exported.
+TOKEN="${DATAWATCH_HOOK_TOKEN:-${TOKEN:-}}"
 EVENT="$1"; TOOL="${2:-}"
 PAYLOAD='{}'
 if [[ -f "$(dirname "$0")/state.json" ]]; then
@@ -395,10 +397,11 @@ See [`howto/session-telemetry.md`](session-telemetry.md) for end-to-end usage.
   (`$(dirname "$0")/.dw-env`). Don't move `post-event.sh` without
   also moving `.dw-env`.
 - **401 from the daemon.** On a daemon that requires a token, the hook
-  script sends the session's own `DATAWATCH_HOOK_TOKEN`; a `TOKEN` you
-  export yourself is no longer read. A session started before the update,
-  or `claude` run by hand in the folder, has no credential: restart the
-  session from datawatch. `.dw-env` never holds a token.
+  script sends the session's own `DATAWATCH_HOOK_TOKEN`, and only when
+  the session has none, a `TOKEN` you export for the hook process. A
+  session started before the update, or `claude` run by hand in the
+  folder, has no credential: restart the session from datawatch or export
+  `TOKEN`. `.dw-env` never holds a token.
 - **Opt-out globally but want it for one session.** Override per-spawn:
   `datawatch sessions start --hooks` (opposite of `--no-hooks`).
 

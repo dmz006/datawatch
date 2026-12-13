@@ -8,7 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - A session keeps its recorded end when the session check runs while it is being closed.
 - A session that datawatch closed as finished and idle is no longer set back to running, and then listed as failed, by a session check that looked at the terminals just before the close.
-- **A daemon with an API token now accepts Claude hook events.** Each Claude Code session gets a credential good only for its own hook reports; before, every report was answered `401`. Restart a session started before the update. The installed hook script no longer reads a `TOKEN` you export yourself.
+- **A daemon with an API token now accepts Claude hook events.** Each Claude Code session gets a credential good only for its own hook reports; before, every report was answered `401`. Restart a session started before the update. The installed hook script sends the session's own credential first, and still uses a `TOKEN` you export yourself when the session has none.
 
 ## v9.188.12 — a session adapter, a direct-read count test and a runner package
 
