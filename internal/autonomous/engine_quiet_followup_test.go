@@ -223,6 +223,10 @@ func TestScanFixPlanning_WaitsWhilePaused(t *testing.T) {
 func TestEnginePlanner_RetryWaitsWhilePaused(t *testing.T) {
 	m, _, prd, _ := planGateFixture(t)
 	ps := pausedManager(t, m)
+	// The engine's pause wait registers one timer here: the signal that the retry
+	// is parked. No timer fires until the test advances this clock.
+	clk := newStepClock()
+	m.SetWaitClock(clk)
 	var calls atomic.Int32
 	m.decompose = func(DecomposeRequest) (string, error) {
 		if calls.Add(1) == 1 {
@@ -233,11 +237,13 @@ func TestEnginePlanner_RetryWaitsWhilePaused(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { _, err := m.DecomposeAutomatic(prd.ID); done <- err }()
-	time.Sleep(80 * time.Millisecond)
+	pollUntil(t, 10*time.Second, "the first planner call", func() bool { return calls.Load() >= 1 })
+	pollUntil(t, 10*time.Second, "the retry parked in the pause wait", func() bool { return clk.Pending() >= 1 })
 	if n := calls.Load(); n != 1 {
 		t.Fatalf("an engine-started planner was started again while paused: %d calls", n)
 	}
 	resumeAll(t, ps)
+	clk.Advance(time.Second)
 	select {
 	case err := <-done:
 		if err != nil || calls.Load() != 2 {
