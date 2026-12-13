@@ -57,6 +57,8 @@ func testControls() []Setting {
 			Field: func(c *config.Config) any { return &c.NotifyExclude }},
 		{Key: "test.allow", Type: Type{Kind: List}, Levels: controlLevels, Control: true, Tighter: TighterRemoving,
 			Field: func(c *config.Config) any { return &c.Session.GitignoreArtifacts }},
+		{Key: "test.float", Type: Type{Kind: Float}, Levels: controlLevels, Control: true, Tighter: TighterLower,
+			Field: func(c *config.Config) any { return &c.OpenCode.BuildTemperature }},
 	}
 }
 
@@ -68,6 +70,7 @@ func TestLowerLevelCannotLoosen(t *testing.T) {
 		floor, loose, tighter any
 	}{
 		{"test.number", 10, 20, 5},
+		{"test.float", 10.5, 20.5, 5.5},
 		{"test.bool", true, false, true},
 		{"test.enum", "warn", "off", "block"},
 		{"test.deny", []string{"a"}, []string{"b"}, []string{"a", "b"}},
@@ -315,5 +318,12 @@ func TestBadLowerValueRefusesTheRead(t *testing.T) {
 	declareForTest(t, testControls()...)
 	if _, err := Resolve(&config.Config{}, memoryStore{"project/p1/test.number": "lots"}, testScope, "test.number"); err == nil {
 		t.Fatal("a bad value at a lower level was read without an error")
+	}
+}
+
+// Source: settings table design, section B: a key is one the table declares, so any other is refused.
+func TestUnknownKeyRefusesTheRead(t *testing.T) {
+	if _, err := Resolve(&config.Config{}, nil, testScope, "test.none"); err == nil {
+		t.Fatal("a key outside the table was read without an error")
 	}
 }
