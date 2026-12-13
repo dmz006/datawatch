@@ -95,6 +95,7 @@ func waitsForALanding(t *testing.T, marker string, step func() error) {
 	}
 }
 
+// Source: design read 2, section 1 change 4: "a deploy that restarts the daemon takes the gate alone".
 func TestSupervisorLoopDeployWaitsForLandings(t *testing.T) {
 	mgr, marker := loopManager(t)
 	waitsForALanding(t, marker, func() error {
@@ -103,6 +104,7 @@ func TestSupervisorLoopDeployWaitsForLandings(t *testing.T) {
 	})
 }
 
+// Source: design read 2, section 1 change 4: "a deploy that restarts the daemon takes the gate alone".
 func TestSupervisorLoopMergeCommandDeployWaitsForLandings(t *testing.T) {
 	mgr, marker := loopManager(t)
 	repo := mgr.MergeBaseRepo()

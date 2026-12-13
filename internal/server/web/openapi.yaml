@@ -3975,7 +3975,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403": {description: "autonomous.merge_deploy_run_enabled is off, or a federated peer lacks the autonomous write capability"}
         "405": {description: Method not allowed}
-        "409": {description: "Another run holds the project's merge lock (the body names it), or the request ended while it waited for a deploy"}
+        "409": {description: "Another run holds the project's merge lock (the body names it), the operator paused new work (the body names the pause), or the request ended while it waited for a deploy"}
         "503": {description: Automata is disabled, or no worktree base repository is set}
 
   /api/autonomous/merge-pipeline:

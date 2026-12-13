@@ -170,13 +170,13 @@ func supervisorLoopMergeSelected(ctx context.Context, mgr *autonomous.Manager, d
 			out.Note = "a deploy is running, so no merge was started"
 			return out, nil
 		}
-		defer hold.Release()
 		runCtx, cancel := context.WithTimeout(ctx, mergeRunTimeout)
 		runOpts := append(opts[:len(opts):len(opts)], withDeployAfterLanding(hold))
 		res, err := newMergeRunner(mgr, cfg, area, dataDir, mergepipeline.ExecShipRunner{}, runOpts...).Run(runCtx, mergepipeline.RunRequest{
 			Title: supervisorMergeTitle(mgr, e.AutomatonID), Branches: []string{e.Branch}, AutomatonID: e.AutomatonID,
 		})
 		cancel()
+		hold.Release()
 		if err == nil {
 			out.Merged = append(out.Merged, e.Branch)
 			if !res.Pushed {
