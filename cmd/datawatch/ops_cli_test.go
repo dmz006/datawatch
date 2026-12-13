@@ -491,3 +491,137 @@ func TestProducedCommandPrintsAnUnnamedExampleWithoutAComment(t *testing.T) {
 		t.Fatalf("examples = %q, %v", got, err)
 	}
 }
+
+func opsCLIRegister(t *testing.T, reg *ops.Registry, id string, rest ops.RESTName, words []string) {
+	t.Helper()
+	out := ops.Offer{Reason: "stand-in"}
+	def := ops.Definition{
+		ID: id, Summary: "P", Description: "P.",
+		Input: reflect.TypeOf(struct{}{}), Output: reflect.TypeOf(map[string]any{}),
+		Names:      ops.Names{REST: rest},
+		Permission: "p:write", Level: "all", Mode: ops.Immediate,
+		Surfaces: ops.Surfaces{
+			REST: out, CLI: out, MCP: out, Chat: out, OpenAPI: out,
+			WebApp: ops.WebApp{Reason: "stand-in"},
+		},
+	}
+	if rest != (ops.RESTName{}) {
+		def.Surfaces.REST = ops.Offer{Offered: true}
+	}
+	if words != nil {
+		def.Surfaces.CLI = ops.Offer{Offered: true}
+		def.Names.CLI = ops.CLIName{Words: words, Reply: ops.Reply{Form: ops.ReplyJSON}}
+		def.Examples = []ops.Example{{Input: json.RawMessage(`{}`)}}
+	}
+	if err := reg.Register(def); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Design part A item 3: every offered definition gets its own command, nested under each of its words.
+func TestProducedCommandsNestUnderEveryWord(t *testing.T) {
+	reg := &ops.Registry{}
+	opsCLIRegister(t, reg, "a.off", ops.RESTName{Method: http.MethodPost, Path: "/api/a"}, nil)
+	opsCLIRegister(t, reg, "b.set", ops.RESTName{Method: http.MethodPost, Path: "/api/b"}, []string{"p", "set"})
+	opsCLIRegister(t, reg, "c.show", ops.RESTName{Method: http.MethodPost, Path: "/api/c"}, []string{"p", "show"})
+	root := &cobra.Command{Use: "datawatch"}
+	if err := addOpsCommands(root, reg); err != nil {
+		t.Fatal(err)
+	}
+	for _, word := range []string{"set", "show"} {
+		cmd, _, err := root.Find([]string{"p", word})
+		if err != nil || cmd.CommandPath() != "datawatch p "+word {
+			t.Fatalf("p %s: found %q, %v", word, cmd.CommandPath(), err)
+		}
+		if want := "  datawatch p " + word; cmd.Example != want {
+			t.Fatalf("example = %q, want %q", cmd.Example, want)
+		}
+	}
+}
+
+// Design part A item 3: the command calls the definition's REST name, so one without it is refused.
+func TestProducedCommandRefusesADefinitionWithNoRESTName(t *testing.T) {
+	reg := &ops.Registry{}
+	opsCLIRegister(t, reg, "p.norest", ops.RESTName{}, []string{"p"})
+	err := addOpsCommands(&cobra.Command{Use: "datawatch"}, reg)
+	if err == nil || !strings.Contains(err.Error(), "REST name") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+type opsCLIPlainIntInput struct {
+	Limit int `json:"limit,omitempty"`
+}
+
+// Design part A item 3: a plain int is a flag, sent under its json name without the tag options.
+func TestProducedCommandSendsAPlainIntUnderItsJSONName(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+
+	root := &cobra.Command{Use: "datawatch"}
+	if err := addOpsCommands(root, opsCLIStandInFor(t, http.MethodPost, reflect.TypeOf(opsCLIPlainIntInput{}))); err != nil {
+		t.Fatal(err)
+	}
+	root.SetArgs([]string{"p", "--limit", "3"})
+	var runErr error
+	captureStdout(t, func() { runErr = root.Execute() })
+	if runErr != nil || body != `{"limit":3}` {
+		t.Fatalf("err = %v, body = %s", runErr, body)
+	}
+}
+
+type opsCLIIntListInput struct {
+	IDs []int `json:"ids"`
+}
+
+// Design part A item 3: only a list of text has a flag type; other lists are refused.
+func TestProducedCommandRefusesAListThatIsNotText(t *testing.T) {
+	_, err := opsFlags(&cobra.Command{Use: "p"}, reflect.TypeOf(opsCLIIntListInput{}))
+	if err == nil || !strings.Contains(err.Error(), "no flag can carry") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Design part A item 3: an example number prints as written, so the printed line can be run.
+func TestProducedCommandExampleKeepsALargeNumber(t *testing.T) {
+	flags, err := opsFlags(&cobra.Command{Use: "p"}, reflect.TypeOf(opsCLIPlainIntInput{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := opsExamples([]string{"p"}, flags, []ops.Example{{Input: json.RawMessage(`{"limit":1000000}`)}})
+	if err != nil || got != "  datawatch p --limit 1000000" {
+		t.Fatalf("examples = %q, %v", got, err)
+	}
+}
+
+// Design part A item 3: a GET with no flag given calls the bare path.
+func TestProducedGetCommandWithNoFlagsAddsNoQueryMark(t *testing.T) {
+	var uri string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		uri = r.RequestURI
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+
+	root := &cobra.Command{Use: "datawatch"}
+	if err := addOpsCommands(root, opsCLIStandInFor(t, http.MethodGet, reflect.TypeOf(opsCLIGetInput{}))); err != nil {
+		t.Fatal(err)
+	}
+	root.SetArgs([]string{"p"})
+	var runErr error
+	captureStdout(t, func() { runErr = root.Execute() })
+	if runErr != nil || uri != "/api/p" {
+		t.Fatalf("err = %v, uri = %q", runErr, uri)
+	}
+}
