@@ -139,8 +139,9 @@ func TestA2_EveryRegisteredRouteHandlerIsCapabilityGated(t *testing.T) {
 	if len(matches) < 200 {
 		t.Fatalf("expected at least 200 apiMux.HandleFunc registrations, found %d — regex may be stale", len(matches))
 	}
+	fallbacks := regexp.MustCompile(`api\.opsRoute\([^,]+,\s*"[^"]+",\s*api\.([a-zA-Z0-9_]+)\)`)
 	seen := make(map[string]bool)
-	for _, m := range matches {
+	for _, m := range append(matches, fallbacks.FindAllStringSubmatch(string(src), -1)...) {
 		seen[m[1]] = true
 	}
 

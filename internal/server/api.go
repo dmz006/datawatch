@@ -68,6 +68,7 @@ import (
 	"github.com/dmz006/datawatch/internal/secrets"
 	"github.com/dmz006/datawatch/internal/server/multiserver"
 	"github.com/dmz006/datawatch/internal/session"
+	"github.com/dmz006/datawatch/internal/settings"
 	"github.com/dmz006/datawatch/internal/shutdowncause"
 	"github.com/dmz006/datawatch/internal/stats"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
@@ -7418,6 +7419,7 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
 		out["model_node_warnings"] = warnings
 	}
 	out["llms"] = s.llmBillingModes()
+	addTableSettings(out, s.cfg)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out) //nolint:errcheck
 }
@@ -7428,6 +7430,81 @@ func (s *Server) saveConfig() error {
 		return fmt.Errorf("config not available")
 	}
 	return config.Save(s.cfg, s.cfgPath)
+}
+
+func addTableSettings(out map[string]interface{}, cfg *config.Config) {
+	for _, st := range settings.All() {
+		r, err := settings.Resolve(cfg, nil, settings.Scope{}, st.Key)
+		if err != nil {
+			continue
+		}
+		value := r.Value
+		if st.Secret && value != "" {
+			value = "***"
+		}
+		path := strings.Split(st.Key, ".")
+		node := out
+		for _, name := range path[:len(path)-1] {
+			node = configBlock(node, name)
+		}
+		node[path[len(path)-1]] = value
+	}
+}
+
+// Some blocks are structs: one becomes a map, keeping its fields, only when the table adds to it.
+func configBlock(node map[string]interface{}, name string) map[string]interface{} {
+	if block, ok := node[name].(map[string]interface{}); ok {
+		return block
+	}
+	var block map[string]interface{}
+	if raw, err := json.Marshal(node[name]); err == nil {
+		_ = json.Unmarshal(raw, &block)
+	}
+	if block == nil {
+		block = map[string]interface{}{}
+	}
+	node[name] = block
+	return block
+}
+
+func takeTableKeys(patch map[string]interface{}) map[string]any {
+	owned := map[string]any{}
+	for k, v := range patch {
+		if _, ok := settings.Lookup(k); ok {
+			owned[k] = v
+			delete(patch, k)
+		}
+	}
+	return owned
+}
+
+// Stored keys go back into patch so the side effects, audit and reply lists that follow see them;
+// a secret goes back masked, because the audit masks other keys by their name only.
+func writeTableKeys(cfg *config.Config, patch map[string]interface{}, owned map[string]any) (refused, reasons []string) {
+	for _, a := range settings.Apply(cfg, nil, settings.LevelAll, settings.Scope{}, owned) {
+		if !a.Stored {
+			refused, reasons = append(refused, a.Key), append(reasons, a.Reason)
+			continue
+		}
+		patch[a.Key] = owned[a.Key]
+		if st, _ := settings.Lookup(a.Key); st.Secret {
+			patch[a.Key] = "***"
+		}
+	}
+	return refused, reasons
+}
+
+func moveTableRestartKeys(applied, restart []string) ([]string, []string) {
+	var live []string
+	for _, k := range applied {
+		if st, ok := settings.Lookup(k); ok && st.Restart {
+			restart = append(restart, k)
+		} else {
+			live = append(live, k)
+		}
+	}
+	slices.Sort(restart)
+	return live, restart
 }
 
 // handlePutConfig applies a partial config patch using dot-path keys and saves.
@@ -8724,7 +8801,9 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	owned := takeTableKeys(patch)
 	skipped, unknownKeys := applyConfigPatchReport(s.cfg, patch)
+	refused, refusals := writeTableKeys(s.cfg, patch, owned)
 	if routingRefused {
 		skipped = append(skipped, "autonomous.task_routing")
 	}
@@ -8973,6 +9052,13 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 			resp["skipped_problems"] = routingProblems
 		}
 	}
+	if len(refused) > 0 {
+		resp["skipped"] = append(slices.Clone(skipped), refused...)
+		if len(skipped) == 0 {
+			resp["skipped_reason"] = "refused by the setting's own rule"
+		}
+		resp["skipped_problems"] = append(slices.Clone(routingProblems), refusals...)
+	}
 	if _, ok := patch["autonomous.max_parallel_tasks"]; ok {
 		resp["deprecated_fields"] = map[string]string{
 			"autonomous.max_parallel_tasks": maxParallelTasksDeprecatedNote,
@@ -8986,19 +9072,22 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 			saved = append(saved, k)
 		}
 	}
-	applied, restart := config.SplitRestartKeys(saved)
+	applied, restart := moveTableRestartKeys(config.SplitRestartKeys(saved))
 	if len(applied) > 0 {
 		resp["applied"] = applied
 	}
 	if len(restart) > 0 {
 		resp["requires_restart"] = restart
 	}
+	var notStored []string
 	if len(unknownKeys) > 0 {
 		slices.Sort(unknownKeys)
-		resp["status"] = "error"
 		resp["unknown_keys"] = unknownKeys
-		resp["error"] = "not stored, no such setting: " + strings.Join(unknownKeys, ", ") +
-			"; every other key of this request was stored"
+		notStored = append(notStored, "no such setting: "+strings.Join(unknownKeys, ", "))
+	}
+	if notStored = append(notStored, refusals...); len(notStored) > 0 {
+		resp["status"] = "error"
+		resp["error"] = "not stored, " + strings.Join(notStored, "; ") + "; every other key of this request was stored"
 		w.WriteHeader(http.StatusBadRequest)
 	}
 	json.NewEncoder(w).Encode(resp) //nolint:errcheck

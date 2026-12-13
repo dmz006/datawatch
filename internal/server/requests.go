@@ -25,6 +25,7 @@ import (
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/session"
+	"github.com/dmz006/datawatch/internal/whois"
 )
 
 // SetRequests wires the request service. The daemon wires it after the web
@@ -53,45 +54,29 @@ const requestMaxBody = 1 << 20
 // caller header (set by chat commands acting for a session or peer) can only
 // lower it to an unnamed session or a peer: neither holds anything.
 func (s *Server) requestCaller(r *http.Request) delivery.Caller {
-	ctx := r.Context()
-	c := delivery.Caller{Kind: delivery.CallerOperator, Surface: delivery.SurfaceREST}
-	switch delivery.Surface(r.Header.Get(federation.HeaderRequestSurface)) {
-	case delivery.SurfaceCLI:
-		c.Surface = delivery.SurfaceCLI
-	case delivery.SurfaceChat:
-		c.Surface = delivery.SurfaceChat
-	}
+	cred := s.webCredential(r.Context())
+	// A credential that is tied to no one session names no holder.
+	cred.SharedID = strings.HasPrefix(cred.SessionID, auth.InstanceTokenOwnerPrefix)
+	cred.SurfaceHeader = r.Header.Get(federation.HeaderRequestSurface)
+	cred.CallerHeader = r.Header.Get(federation.HeaderDeliveryCaller)
+	return whois.From(cred)
+}
+
+// webCredential leaves out the headers and the shared-id mark: the two audit names never read them.
+func (s *Server) webCredential(ctx context.Context) whois.Credential {
+	cred := whois.Credential{Surface: whois.SurfaceREST}
 	if sessionCapsFromContext(ctx) != nil {
-		id := ""
+		cred.SessionPresented = true
 		if s.sessionTokens != nil {
 			if tok := callerTokenFromContext(ctx); tok != "" {
-				id = s.sessionTokens.SessionIDForToken(tok)
+				cred.SessionID = s.sessionTokens.SessionIDForToken(tok)
 			}
 		}
-		// A credential that is tied to no one session names no holder.
-		if id == "" || strings.HasPrefix(id, auth.InstanceTokenOwnerPrefix) {
-			c.Kind = delivery.CallerSessionUnknown
-		} else {
-			c.Kind, c.SessionID = delivery.CallerSession, id
-		}
-		return c
 	}
 	if peer := peerFromContext(ctx); peer != nil {
-		c.Kind, c.Peer = delivery.CallerPeer, peer.Name
-		return c
+		cred.PeerPresented, cred.Peer = true, peer.Name
 	}
-	if h := r.Header.Get(federation.HeaderDeliveryCaller); delivery.NonOperator(h) {
-		kind, name, _ := strings.Cut(h, ":")
-		if !deliveryCallerRe.MatchString(h) || name == "unknown" {
-			name = ""
-		}
-		if kind == "peer" {
-			c.Kind, c.Peer = delivery.CallerPeer, name
-		} else {
-			c.Kind, c.ClaimedSession = delivery.CallerSessionUnknown, name
-		}
-	}
-	return c
+	return cred
 }
 
 // auditRequestUnknown records a call that named a request datawatch does not

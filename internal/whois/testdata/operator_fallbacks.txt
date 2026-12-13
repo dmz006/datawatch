@@ -1,0 +1,64 @@
+cmd/datawatch/autonomous_plan_review.go	actor = "operator"	1
+cmd/datawatch/autonomous_rejudge.go	actor = "operator"	1
+cmd/datawatch/autonomous_resume.go	actor = "operator"	1
+cmd/datawatch/cli_autonomous.go	actor = "operator"	1
+cmd/datawatch/cli_autonomous.go	req["actor"] = "operator"	2
+cmd/datawatch/cli_autonomous_hold.go	return "operator"	1
+cmd/datawatch/cli_autonomous_reset_task.go	return "operator"	1
+internal/autonomous/api.go	prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: "cancel", Actor: "operator"})	1
+internal/autonomous/automation_budget_set.go	actor = "operator"	1
+internal/autonomous/automation_control.go	actor = "operator"	6
+internal/autonomous/automation_coordinator.go	actor = "operator"	1
+internal/autonomous/automation_draft_return.go	actor = "operator"	1
+internal/autonomous/automation_insert.go	const operatorActor = "operator"	1
+internal/autonomous/automation_manager.go	actor = "operator"	2
+internal/autonomous/automation_set_llm.go	actor = "operator"	1
+internal/autonomous/automation_store.go	m.AddedBy = "operator"	1
+internal/autonomous/branch_refresh_override.go	At: time.Now(), Kind: "branch_refresh", Actor: "operator",	1
+internal/autonomous/branch_refresh_question.go	At: time.Now(), Kind: "branch_refresh", Actor: "operator", Note: note,	1
+internal/autonomous/closed_work.go	actor = "operator"	1
+internal/autonomous/completed_migration.go	At: at, Kind: DecisionCompletedMigration, Actor: "operator",	1
+internal/autonomous/completed_migration.go	actor = "operator"	1
+internal/autonomous/decision_assistant.go	actor = "operator"	1
+internal/autonomous/failure_escalation_review.go	reviewDecisionActor      = "operator"	1
+internal/autonomous/held_question_answer.go	const heldAnswerActor = "operator"	1
+internal/autonomous/hold_migration.go	actor = "operator"	1
+internal/autonomous/lane_preference.go	At: time.Now(), Kind: "set_lane_preference", Actor: "operator",	1
+internal/autonomous/manager.go	Actor: "operator",	2
+internal/autonomous/manager.go	At: time.Now(), Kind: "set_breaking_change", Actor: "operator",	1
+internal/autonomous/manager.go	At: time.Now(), Kind: "set_kind", Actor: "operator",	1
+internal/autonomous/manager.go	At: time.Now(), Kind: "set_release_size", Actor: "operator",	1
+internal/autonomous/manager.go	actor = "operator"	1
+internal/autonomous/pending_item.go	actor = "operator"	1
+internal/autonomous/planning_failure.go	At: time.Now(), Kind: planningFailureAnswerKind, Actor: "operator", Note: note,	1
+internal/autonomous/project_link_set.go	At: time.Now(), Kind: projectLinkSetDecisionKind, Actor: "operator", Note: note,	1
+internal/autonomous/protected_paths_answer.go	r.actor = "operator"	1
+internal/autonomous/uncommitted_work_answer.go	r.actor = "operator"	1
+internal/mcp/autonomous.go	actor := "operator"	1
+internal/mcp/autonomous.go	body["actor"] = "operator"	2
+internal/mcp/autonomous.go	return "operator"	1
+internal/mcp/end_attribution.go	return "operator"	1
+internal/mcp/verifier_policy_tools.go	body["actor"] = "operator"	1
+internal/memory/scopes.go	breadcrumb.PromotedBy = "operator"	1
+internal/pause/store.go	actor = "operator"	1
+internal/server/algorithm.go	Actor:  "operator",	1
+internal/server/archived_unmerged_api.go	archivedUnmergedDefaultActor = "operator"	1
+internal/server/attempt_cap.go	return "operator"	1
+internal/server/autonomous.go	req.Actor = "operator"	42
+internal/server/autonomous_failure_escalation.go	req.Actor = "operator"	2
+internal/server/classifier_surfaces.go	actor = "operator"	1
+internal/server/closed_outcome.go	b.Actor = "operator"	1
+internal/server/compute.go	Actor:  "operator",	3
+internal/server/council.go	Actor:  "operator",	1
+internal/server/delivery.go	return "operator"	1
+internal/server/docs.go	body.GrantedBy = "operator"	1
+internal/server/evals.go	Actor:  "operator",	1
+internal/server/hllm003_audit_actor.go	return "operator"	1
+internal/server/inference.go	Actor:  "operator",	1
+internal/server/merge_accept_api.go	return "operator"	1
+internal/server/pause.go	return "operator"	1
+internal/server/release_mode_route.go	Actor: "operator", Surface: surface,	1
+internal/server/safeguard_alert.go	actor = "operator"	1
+internal/server/secrets.go	Actor:   "operator",	2
+internal/server/supervisor_credential.go	_ = s.auditLog.Write(audit.Entry{Actor: "operator", Action: action, Details: map[string]any{"credential": name}})	1
+internal/server/verifier_policy_endpoints.go	req.Actor = "operator"	1

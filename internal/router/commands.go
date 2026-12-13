@@ -435,8 +435,13 @@ const (
 	// — mirrors GET /api/projects/{name}/policy/effective.
 	CmdProject CommandType = "project"
 
+	CmdOperation CommandType = "operation"
+
 	CmdUnknown CommandType = "unknown"
 )
+
+// chatOps is empty until the first action moves off its hand-written verb.
+var chatOps = opsRegistry()
 
 // AgentVerb values set on a CmdAgent command.
 const (
@@ -770,6 +775,9 @@ func parseScheduleSpawnParams(text string) Command {
 // Returns CmdUnknown if the message doesn't match any known command.
 func Parse(text string) Command {
 	text = strings.TrimSpace(text)
+	if cmd, ok := parseOperation(text); ok {
+		return cmd
+	}
 	lower := strings.ToLower(text)
 
 	switch {

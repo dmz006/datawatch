@@ -1561,6 +1561,8 @@ func (r *Router) processMessage(msg messaging.Message, at ConfigureAttribution) 
 		r.handleRequest(cmd, at.Caller)
 	case CmdAcceptance:
 		r.handleAcceptance(cmd)
+	case CmdOperation:
+		r.handleOperation(cmd)
 	case CmdPause:
 		r.handlePause(cmd)
 	case CmdResume:

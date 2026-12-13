@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/federation"
+	"github.com/dmz006/datawatch/internal/whois"
 )
 
 // auditConfigPut is the single audit point for one REST config-write
@@ -72,18 +73,9 @@ func (s *Server) auditConfigPut(route string, next http.HandlerFunc) http.Handle
 // session could not be resolved (same treatment auditActor gives it:
 // "operator").
 func (s *Server) configWriteCallerFrom(ctx context.Context) (string, bool) {
-	if sessionCapsFromContext(ctx) != nil {
-		if s.sessionTokens != nil {
-			if tok := callerTokenFromContext(ctx); tok != "" {
-				if id := s.sessionTokens.SessionIDForToken(tok); id != "" {
-					return "session:" + id, true
-				}
-			}
-		}
-		return "", false
-	}
-	if peer := peerFromContext(ctx); peer != nil {
-		return "peer:" + peer.Name, true
+	switch c := whois.From(s.webCredential(ctx)); c.Kind {
+	case whois.CallerSession, whois.CallerPeer:
+		return c.Observed(), true
 	}
 	return "", false
 }

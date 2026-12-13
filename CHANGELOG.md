@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+- Internal: who made a call is now answered by one package (internal/whois); nothing a user sees changes.
+
+### Changed
+- Internal: a package that describes each operation once (internal/ops); nothing a user sees changes yet.
+- Internal: /api/pause is served through the operation registry; no operation is defined yet, so callers see no change.
+- One shared function now decides who made a REST, MCP, config-write or audit-line call; the recorded names and permissions are unchanged.
+
+### Internal
+- a settings table package (`internal/settings`) in which a lower level can only tighten a control. No setting uses it yet.
+
 ## v9.188.9 — one role list for launch roles, rules requests, and an Automation goal
 
 ### Added

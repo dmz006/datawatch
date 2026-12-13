@@ -15,75 +15,34 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/whois"
 )
 
 // ---- who calls --------------------------------------------------------------
 
-// CallerKind is what datawatch saw from the credential.
-type CallerKind string
-
-// The caller kinds.
-const (
-	// CallerOperator is the daemon's own token. It is not proof of a person.
-	CallerOperator CallerKind = "operator"
-	// CallerSession is a per-session credential whose session datawatch named.
-	CallerSession CallerKind = "session"
-	// CallerSessionUnknown is a session credential with no known session.
-	CallerSessionUnknown CallerKind = "session_unknown"
-	CallerPeer           CallerKind = "peer"
-	// CallerDatawatch is the daemon itself. No surface may build one.
-	CallerDatawatch CallerKind = "datawatch"
+// The type lives in internal/whois so that packages this one imports can use it too.
+type (
+	CallerKind = whois.CallerKind
+	Surface    = whois.Surface
+	Caller     = whois.Caller
 )
 
-// Surface is the way a call came in.
-type Surface string
-
-// The surfaces.
 const (
-	SurfaceREST   Surface = "rest"
-	SurfaceMCP    Surface = "mcp"
-	SurfaceCLI    Surface = "cli"
-	SurfaceChat   Surface = "chat"
-	SurfaceDaemon Surface = "daemon"
+	CallerOperator       = whois.CallerOperator
+	CallerSession        = whois.CallerSession
+	CallerSessionUnknown = whois.CallerSessionUnknown
+	CallerPeer           = whois.CallerPeer
+	CallerDatawatch      = whois.CallerDatawatch
 )
 
-// Caller is who made a call. Every field but the two Claimed ones comes from
-// the credential. No request body can set them.
-type Caller struct {
-	Kind      CallerKind
-	SessionID string // CallerSession only: the full session ID
-	Peer      string // CallerPeer only
-	Surface   Surface
-	// ClaimedName and ClaimedSession are what the call said about itself.
-	// ClaimedSession may only count against a caller (a claimed doer's answer
-	// is a claim). It never makes a caller a holder.
-	ClaimedName    string
-	ClaimedSession string
-}
-
-// Observed is the caller as it is recorded.
-func (c Caller) Observed() string {
-	switch c.Kind {
-	case CallerSession:
-		return "session:" + c.SessionID
-	case CallerSessionUnknown:
-		return "session:unknown"
-	case CallerPeer:
-		return "peer:" + c.Peer
-	case CallerDatawatch:
-		return "datawatch"
-	case CallerOperator:
-		return "admin-token"
-	}
-	return "unknown"
-}
-
-// Holds reports whether this caller is the session holderID. It is the only
-// test behind take, seen, accept, report and decline: everyone else is
-// refused, and the real caller is recorded.
-func (c Caller) Holds(holderID string) bool {
-	return c.Kind == CallerSession && c.SessionID != "" && c.SessionID == holderID
-}
+const (
+	SurfaceREST   = whois.SurfaceREST
+	SurfaceMCP    = whois.SurfaceMCP
+	SurfaceCLI    = whois.SurfaceCLI
+	SurfaceChat   = whois.SurfaceChat
+	SurfaceDaemon = whois.SurfaceDaemon
+)
 
 // ---- errors -----------------------------------------------------------------
 

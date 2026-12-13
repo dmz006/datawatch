@@ -24,6 +24,7 @@ import (
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/session"
+	"github.com/dmz006/datawatch/internal/whois"
 )
 
 // SetRequests wires the request service. The daemon wires it after the tools
@@ -50,25 +51,18 @@ func (s *Server) requestService() delivery.RequestService {
 
 // requestCaller says who a tool call is, from the credential that made it.
 func (s *Server) requestCaller(ctx context.Context) delivery.Caller {
-	c := delivery.Caller{Kind: delivery.CallerOperator, Surface: delivery.SurfaceMCP}
-	principal := federation.PrincipalFromContext(ctx)
-	peer := mcpPeerFromContext(ctx)
-	switch id := federation.CallerSessionIDFromContext(ctx); {
-	case id != "" && !strings.HasPrefix(id, auth.InstanceTokenOwnerPrefix):
-		c.Kind, c.SessionID = delivery.CallerSession, id
-	case id != "" || principal == "session-scoped":
-		c.Kind = delivery.CallerSessionUnknown
-	case peer != nil:
-		c.Kind, c.Peer = delivery.CallerPeer, peer.Name
-	case strings.HasPrefix(principal, "peer:"):
-		c.Kind, c.Peer = delivery.CallerPeer, strings.TrimPrefix(principal, "peer:")
-	case principal != "" && principal != "admin":
-		c.Kind = delivery.CallerSessionUnknown
-	case s.callerSessionID != "":
-		// The tool server's own setting is not a credential.
-		c.Kind, c.ClaimedSession = delivery.CallerSessionUnknown, s.callerSessionID
+	id := federation.CallerSessionIDFromContext(ctx)
+	cred := whois.Credential{
+		Surface:    whois.SurfaceMCP,
+		SessionID:  id,
+		SharedID:   strings.HasPrefix(id, auth.InstanceTokenOwnerPrefix),
+		Principal:  federation.PrincipalFromContext(ctx),
+		OwnSession: s.callerSessionID,
 	}
-	return c
+	if peer := mcpPeerFromContext(ctx); peer != nil {
+		cred.PeerPresented, cred.Peer = true, peer.Name
+	}
+	return whois.From(cred)
 }
 
 // requestFail is a refusal as every surface words it, with the status.
