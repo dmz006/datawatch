@@ -27,7 +27,13 @@ echo "$*" >>"$PWD/make.calls"
 [ -n "$MAKE_FAILS" ] && exit 1
 mkdir -p "$PWD/bin" && printf '#!/bin/sh\nexit 0\n' >"$PWD/bin/datawatch" && chmod +x "$PWD/bin/datawatch"
 MK
-chmod +x "$TMP/path/datawatch" "$TMP/path/make"
+# Fake "go build": release-smoke.sh builds the channel bridge after make build.
+cat >"$TMP/path/go" <<'GO'
+#!/bin/sh
+echo "$*" >>"$PWD/go.calls"
+exit 0
+GO
+chmod +x "$TMP/path/datawatch" "$TMP/path/make" "$TMP/path/go"
 
 # run <repo dir> [DATAWATCH_BIN] [MAKE_FAILS]: prints the chosen binary last.
 run() {
@@ -44,6 +50,7 @@ mkdir -p "$TMP/empty" "$TMP/built" "$TMP/override" "$TMP/broken"
 out="$(run "$TMP/empty" || true)"
 check "empty tree uses the binary built from it" "BIN=$TMP/empty/bin/datawatch" "$(tail -n1 <<<"$out")"
 check "empty tree runs make build" "build" "$(cat "$TMP/empty/make.calls" 2>/dev/null || true)"
+check "empty tree builds the channel bridge beside the binary" "build -trimpath -ldflags=-s -w -o bin/datawatch-channel ./cmd/datawatch-channel/" "$(cat "$TMP/empty/go.calls" 2>/dev/null || true)"
 
 printf '#!/bin/sh\nexit 0\n' >"$TMP/built/datawatch"; chmod +x "$TMP/built/datawatch"
 out="$(run "$TMP/built" || true)"
