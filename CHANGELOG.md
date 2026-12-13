@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Internal
+- A daemon-side session adapter (`daemonSessions`, `cmd/datawatch/session_adapter.go`) answers the session facts from the reads the daemon makes today and takes the session actions. The Automata engine's session functions (end a session, is it alive, was it lost, last output and last life, resume a parked worker, answer a blocked worker, recorded output, agent started, adopted state, remove the record) are now methods of it and give the same answers. Nothing a user sees changes.
+- The task wait asks the state fact whether a worker has signalled that it is finished; it reads the same signal as before.
+- A count test (`TestDirectSessionReadsOnlyFall`) fails when a new direct read of a session's screen, processes or log appears outside the adapter.
+- A runner package (`internal/runner`) is the one way to run a command in a work folder. The merge decisions' git, the landing pipeline's git, commands and checks, and the git read that tells whether a worker's folder changed now go through it. Argument lists, environment and output are the same as before, so nothing a user sees changes.
+
 ## v9.188.11 — a work-area interface, a merge run in its project folder and the session facts types
 
 
