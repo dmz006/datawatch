@@ -39,6 +39,8 @@ func TestRedactSecretsPrefixedNames(t *testing.T) {
 		"joined access name": "access" + "token=" + value,
 		"joined auth name":   "auth" + "token=" + value,
 		"joined client name": "client" + "secret=" + value,
+		"digit in prefix":    "S3_" + "SECRET=" + value,
+		"hyphen api key":     "api-" + "key=" + value,
 	} {
 		if !ContainsSecret(line) {
 			t.Errorf("%s: not redacted", name)
