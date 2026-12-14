@@ -85,12 +85,13 @@ of each stored session and checks `AGENT.md` and `CLAUDE.md` for those blocks. I
    cross-session block added on top are removed together.
 
 When they hold, the pass writes the stripped file back, which restores the committed version,
-and logs the removal. In every other case — the file is untracked, an RTK block is committed,
+and logs the removal. In every other case — an RTK block is in an untracked file or is committed,
 the file has other uncommitted changes (a refreshed `# Session Guardrails` header counts), or
 git cannot answer — the file is **left exactly as it is** and the pass raises **one warning
 alert per worktree** that names the file or files and the reason, so you decide whether to
-remove the blocks by hand. A cross-session or memory section in a file with no uncommitted
-change is the project's own text and is skipped without an alert.
+remove the blocks by hand. A cross-session or memory section in a file that is untracked or has no
+uncommitted change, and holds no RTK block, is the project's own text and is
+skipped without an alert.
 
 The pass handles each file **once**. `rules_cleanup.json` in the data folder
 (`~/.datawatch` by default) lists the files it has finished with, each with the outcome

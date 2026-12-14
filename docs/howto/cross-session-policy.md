@@ -68,8 +68,9 @@ The project's own `CLAUDE.md` and `AGENT.md` are never written by
 datawatch. When a claude-code session starts in a project directory:
 
 1. The policy section is written to that directory's `CLAUDE.local.md`
-   if `cross_session.enabled` is true, and that file is removed if it
-   is false. `CLAUDE.local.md` is untracked, so the policy never lands
+   if `cross_session.enabled` is true, and the section is removed from it if
+   it is false (the file is deleted
+   only when nothing else is left). `CLAUDE.local.md` is untracked, so the policy never lands
    in a commit.
 2. Each write replaces the earlier policy text in that file; the policy
    is never duplicated on a later session's spawn.
@@ -110,8 +111,10 @@ grep -A2 "Cross-Session Communication Rule" <project_dir>/CLAUDE.local.md
 - **Older datawatch versions wrote into `CLAUDE.md`.** At daemon start
   the cleanup removes a leftover "Cross-Session Communication Rule"
   block from a tracked rules file, once per file, but only when removing
-  it is provably safe. If the file was left unchanged, the daemon raises
-  an alert: remove the block by hand.
+  it is provably safe. An uncommitted change on a tracked file that cannot be
+  removed safely raises an alert. A cross-session block that is committed, or
+  in an untracked file, is left without an alert unless the file also holds an
+  RTK block. Remove such blocks by hand.
 - **A session ignored the policy and used native `SendMessage`
   anyway.** This is guidance text injected into the LLM's own context,
   not an enforced technical control — there's no code path that blocks
