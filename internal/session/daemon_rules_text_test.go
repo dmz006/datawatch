@@ -9,8 +9,7 @@ import (
 	"github.com/dmz006/datawatch/internal/platformcontext"
 )
 
-// The protected-paths check clears only the daemon's exact text. Old daemons
-// left these blocks in rules files, so they must still be recognised.
+// Source: docs/howto/automaton-protected-paths.md, blocks earlier versions wrote are still set aside.
 func TestRulesFileTextRecognisesTheBlocksLeftInRulesFiles(t *testing.T) {
 	const operator = "# Rules\n\nAlways run the tests.\n"
 	// A header an earlier session left in the committed file: another session,
@@ -50,8 +49,7 @@ func TestRulesFileTextRecognisesTheBlocksLeftInRulesFiles(t *testing.T) {
 	}
 }
 
-// The daemon writes no session header, so a header in a rules file is not the
-// daemon's, whatever session it names.
+// Source: docs/howto/automaton-protected-paths.md, a session header is never counted as the daemon's.
 func TestRulesFileTextHasNoSessionHeader(t *testing.T) {
 	m, err := NewManager("host", t.TempDir(), "", time.Minute)
 	if err != nil {

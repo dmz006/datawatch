@@ -1,12 +1,10 @@
-// Platform context migration sweep — a one-time migration of each rules file,
-// remembered in platformContextCleanupRecordFile.
+// Platform context migration sweep — a one-time migration of each rules file.
 //
 // The platform context is owned by the daemon and re-appended at delivery
 // time (internal/platformcontext/delivery.go); a copy of it baked into a
 // project's rules file is stale by construction. MigrateRulesFile
 // (internal/platformcontext/migrate_rules_file.go) removes the marked block
-// from an existing rules file. The sweep runs at daemon start and on the
-// periodic loop, and leaves a file it has finished with alone.
+// from an existing rules file. A file the sweep has finished with is left alone.
 
 package autonomous
 
