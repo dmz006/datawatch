@@ -11,6 +11,16 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Lane count, reopen proof, Discord guard and use check — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Dormant-features read lists the five switches it missed | `TestDormantListsTheSwitchesItMissed`, `TestDormantFeaturesREST_ListsElevenOffSettings` | `go test ./internal/autonomous ./internal/server` | Through the REST route in a test server | Unit | Yes | Pass | No | No live run |
+| GPU lane count follows the real engines | `TestGPULaneCountIsTheSmallerOfPoolCapAndRealEngines`, `TestLaneEngineCountSumsTheNodeSlotsOfTheEntry`, `TestGPULaneCountEngineFigureReachesThePoll` | `go test ./cmd/datawatch ./internal/autonomous` | No test covers the line in `wireCapacity` that connects it | Unit | Yes | Pass | No | No live node |
+| A reopened Automaton does not keep its old merge proof | `TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted` | `go test ./internal/autonomous` | Old proof kept in the history | Unit | Yes | Pass | No | No live run |
+| A panic in a Discord message handler is contained | `TestPanicInTheMessageHandlerIsContained`, `TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess` | `go test ./internal/messaging/backends/discord` | No real Discord connection | Unit | Yes | Pass | No | No live run |
+| A start that waited for capacity checks the model use again | `TestStartChecksUseAgainAfterTheCapacityWait` | `go test ./internal/session` | Stand-in capacity wait | Unit | Yes | Pass | No | No live run |
+
 ## Remote reap, default backend, requeued work and pause fixes — v9.188.14
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
