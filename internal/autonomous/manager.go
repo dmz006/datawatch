@@ -2150,6 +2150,8 @@ type Manager struct {
 	// the alert it recorded ("" when it cannot name one) so an emitter
 	// raising a warning alongside the alert can link the event to it.
 	alertSink func(level, title, body string) (id string)
+	// planWarn is nil until the unlinked-Automaton warning is wired. Guarded by mu.
+	planWarn *planLinkWarning
 	// resumes are the resumes of worker sessions under way (resume_slot.go).
 	// It has its own lock.
 	resumes resumeBook
@@ -2895,6 +2897,14 @@ func (m *Manager) AlertSink() func(level, title, body string) (id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.alertSink
+}
+
+// SetPlanLinkWarning wires the warning about Automata no plan is linked to.
+func (m *Manager) SetPlanLinkWarning(h PlanLinkWarningHooks) {
+	m.mu.Lock()
+	m.planWarn = &planLinkWarning{hooks: h}
+	m.mu.Unlock()
+	m.store.setCreatedHook(m.warnNewUnlinked)
 }
 
 // SetGitPushSettings wires the daemon's live push-on-complete settings

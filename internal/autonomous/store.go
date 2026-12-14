@@ -70,6 +70,8 @@ type Store struct {
 	// mutateSaveHook is test-only: it runs before MutatePRD saves, with the
 	// changed record and the store lock held.
 	mutateSaveHook func(p *PRD)
+	// createdHook is told of each new Automaton once it is saved, without mu held.
+	createdHook func(id string)
 
 	// objectTagDeriver, when wired (NewManager does), re-derives the
 	// object system tags under the live tags.placement block and replaces
@@ -113,6 +115,12 @@ func (s *Store) SetObjectTagDeriver(d ObjectTagDeriver) {
 	s.objectTagDeriver = d
 }
 
+func (s *Store) setCreatedHook(fn func(id string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.createdHook = fn
+}
+
 // CreatePRD generates an ID, persists, and returns the new PRD.
 func (s *Store) CreatePRD(spec, projectDir, backend, model string, effort Effort) (*PRD, error) {
 	return s.CreatePRDWithParent(spec, projectDir, backend, model, effort, "", "", 0)
@@ -127,13 +135,21 @@ func (s *Store) CreatePRDWithParent(spec, projectDir, backend, model string, eff
 		return nil, fmt.Errorf("spec required")
 	}
 	left := s.idLeftovers(projectDir)
+	var prd *PRD
+	var created func(id string)
+	// Deferred before the unlock so that it runs after it: the hook reads the store.
+	defer func() {
+		if created != nil {
+			created(prd.ID)
+		}
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id, err := s.unusedIDLocked(newID, left, nil)
 	if err != nil {
 		return nil, fmt.Errorf("new automaton id: %w", err)
 	}
-	prd := &PRD{
+	prd = &PRD{
 		ID:           id,
 		Spec:         spec,
 		ProjectDir:   projectDir,
@@ -151,6 +167,7 @@ func (s *Store) CreatePRDWithParent(spec, projectDir, backend, model string, eff
 	if err := s.persistPRD(prd.ID); err != nil {
 		return nil, err
 	}
+	created = s.createdHook
 	return prd, nil
 }
 

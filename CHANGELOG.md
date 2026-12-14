@@ -34,6 +34,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.
 - Doer action decision notes: an Automaton's decision log can hold a `doer_action` note with its actor, finding, action, reason, question and an outcome filled in later; the session status view shows the new fields on its last 10 decisions.
+- datawatch now warns about an Automaton that no plan is linked to. A new one gets one finding and one alert. It only warns: nothing is held, and tasks and sessions are not covered.
+- On first start every Automaton not already linked to a plan gets a finding, and one summary alert gives the count. An Automaton with no project gets its finding once it has a project.
+- A pass at start and every day closes the finding of an Automaton you have linked, and reopens it if you unlink it. A finding you close as wontfix or duplicate is left alone.
 
 ### Documentation
 - The pages on ending finished idle sessions now say three things they left out: a session started with a prompt is interactive unless it was started as a one-shot or on a `-prompt` backend, so only `session.finished_idle_close_minutes` ends it; a session that stops without printing its completion line is never ended by that setting, so a worker prompt must end every way of stopping on that line; and at 0 the daemon never ends a session for having finished. New tests hold the rule that a session is left open unless its screen proves it finished. No behaviour changed: no screen, command, route, tool or setting changes.

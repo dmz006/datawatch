@@ -95,6 +95,17 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Unlinked-Automaton warning — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A new Automaton with no plan gets one finding and one alert; a linked one gets neither | `TestPlanLinkWarningCreationGivesOneFindingAndOneAlert`, `TestPlanLinkWarningLinkedGetsNeitherAndItsFindingCloses` | `go test ./internal/autonomous` | Both creation paths; recorded plan records and alerts | Unit | Yes | Pass | No | |
+| The first pass raises one finding each and one summary alert, once; a failed write leaves no done marker | `TestPlanLinkWarningFirstRunRaisesOneSummaryOnce`, `TestPlanLinkWarningFailedWriteLeavesNoMarker`, `TestPlanLinkWarningUnattachedFindingIsAttachedByTheNextPass` | `go test ./internal/autonomous` | A second manager over the same folder sends no summary | Unit | Yes | Pass | No | |
+| Dismissed findings, templates, plan records off, no project; approve is unchanged | `TestPlanLinkWarningDismissedFindingStays`, `TestPlanLinkWarningNoProjectIsAlertedCountedAndRaisedLater`, `TestPlanLinkWarningTemplatesAndOffRecordsRaiseNothing`, `TestPlanLinkWarningUnlinkedStillApproves` | `go test ./internal/autonomous` | Nothing is held | Unit | Yes | Pass | No | |
+| The daemon wiring against a real plan record store, and the call from the daemon start | `TestPlanLinkWarningWireKeepsOneAttachedFindingAcrossAReopen`, `TestPlanLinkWarningWireFindsOnlyTheExactTitle`, `TestPlanLinkWarningWireRaisesNothingWithPlanRecordsOff`, `TestPlanLinkWarningDaemonStartWiresTheAlert` | `go test ./cmd/datawatch` | The last starts a sandboxed daemon and reads its alerts | Integration | Yes | Pass | No | Not validated on a live daemon |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
