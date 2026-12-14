@@ -12,7 +12,7 @@ import (
 // 05-F032: the daemon wires the verifier resume hooks (see internal/autonomous/verifier_resume_boot_test.go).
 func TestTheDaemonWiringGivesTheManagerAVerifierReattachWaiterAndResultReader(t *testing.T) {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool {
+	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { //nolint:staticcheck // the scan wants every non-test file of the package, whatever its build tags
 		return !strings.HasSuffix(fi.Name(), "_test.go")
 	}, 0)
 	if err != nil {
