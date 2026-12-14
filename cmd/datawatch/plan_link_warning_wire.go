@@ -112,5 +112,18 @@ func planLinkWarningHooks(cfg *config.Config, st *planrecordspkg.Store) autonomo
 			_, err := st.Update(ref, planrecordspkg.Patch{Actor: planLinkActor, State: &state})
 			return err
 		},
+		Unclosed: func() (out []autonomouspkg.PlanLinkUnclosed) {
+			recs, _ := st.List(planrecordspkg.Filter{Kind: planrecordspkg.KindFinding,
+				States: []planrecordspkg.State{planrecordspkg.StateOpen, planrecordspkg.StateTriaged}})
+			for _, r := range recs {
+				out = append(out, autonomouspkg.PlanLinkUnclosed{Ref: r.UID, Title: r.Title, Body: r.Body})
+			}
+			return out
+		},
+		Dismiss: func(ref string) error {
+			state := planrecordspkg.StateWontfix
+			_, err := st.Update(ref, planrecordspkg.Patch{Actor: planLinkActor, State: &state})
+			return err
+		},
 	}
 }

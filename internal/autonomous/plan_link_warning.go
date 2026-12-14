@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -34,6 +35,9 @@ type PlanLinkFinding struct {
 	Attached bool
 }
 
+// PlanLinkUnclosed is a finding nobody has closed, with the text it now carries.
+type PlanLinkUnclosed struct{ Ref, Title, Body string }
+
 // PlanLinkWarningHooks is how the warning reaches the plan records.
 type PlanLinkWarningHooks struct {
 	// Enabled is false while plan records are off: then nothing is raised.
@@ -44,6 +48,9 @@ type PlanLinkWarningHooks struct {
 	Create   func(project, title, body string) (ref string, err error)
 	Attach   func(ref, automatonID string) error
 	SetFixed func(ref string, fixed bool) error
+	Unclosed func() []PlanLinkUnclosed
+	// Dismiss closes a finding as wontfix.
+	Dismiss func(ref string) error
 }
 
 type planLinkWarning struct {
@@ -88,6 +95,45 @@ func (m *Manager) planLinkSubjects() []planLinkSubject {
 	return out
 }
 
+func planLinkTitle(id string) string {
+	return "Automaton " + id + " is not linked to a plan"
+}
+
+func planLinkBodyEnd(id string) string {
+	return fmt.Sprintf("(%s) is not linked to a plan.\n\nAttach it with: %s", id, planLinkAttachCommand(id))
+}
+
+// A finding a person rewrote is theirs, so only the pass's own title and closing text count.
+func planLinkWroteAbout(f PlanLinkUnclosed) (string, bool) {
+	id := strings.TrimSuffix(strings.TrimPrefix(f.Title, "Automaton "), " is not linked to a plan")
+	return id, f.Title == planLinkTitle(id) && strings.HasSuffix(f.Body, planLinkBodyEnd(id))
+}
+
+// automatonDeleted needs the record file gone too: a record that does not parse is skipped at load.
+func (m *Manager) automatonDeleted(id string) bool {
+	if _, ok := m.store.GetPRD(id); ok {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(m.store.recordsDir(), recordName(id)+".json"))
+	return errors.Is(err, os.ErrNotExist)
+}
+
+func (m *Manager) closeDeletedPlanLinks(w *planLinkWarning) error {
+	// An empty store may be one that did not load.
+	if len(m.store.ListPRDs()) == 0 {
+		return nil
+	}
+	var errs []error
+	for _, f := range w.hooks.Unclosed() {
+		if id, ours := planLinkWroteAbout(f); ours && m.automatonDeleted(id) {
+			if err := w.hooks.Dismiss(f.Ref); err != nil {
+				errs = append(errs, fmt.Errorf("automaton %s: %w", id, err))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
 func planLinkAttachCommand(id string) string {
 	return "datawatch plan attach <plan> --automaton " + id
 }
@@ -95,7 +141,7 @@ func planLinkAttachCommand(id string) string {
 func (w *planLinkWarning) reconcile(a planLinkSubject, linked bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	title := fmt.Sprintf("Automaton %s is not linked to a plan", a.id)
+	title := planLinkTitle(a.id)
 	f, found, err := w.hooks.Find(title)
 	if err != nil {
 		return err
@@ -110,8 +156,7 @@ func (w *planLinkWarning) reconcile(a planLinkSubject, linked bool) error {
 		if a.project == "" {
 			return nil
 		}
-		body := fmt.Sprintf("Automaton %q (%s) is not linked to a plan.\n\nAttach it with: %s",
-			a.name, a.id, planLinkAttachCommand(a.id))
+		body := fmt.Sprintf("Automaton %q ", a.name) + planLinkBodyEnd(a.id)
 		ref, err := w.hooks.Create(a.project, title, body)
 		if err != nil || ref == "" {
 			return err
@@ -135,11 +180,12 @@ func (w *planLinkWarning) reconcile(a planLinkSubject, linked bool) error {
 
 // CheckPlanLinks brings every Automaton's finding in line with the plan links.
 // Its first clean run also raises one alert with the count of unlinked Automata.
-func (m *Manager) CheckPlanLinks() error {
+func (m *Manager) CheckPlanLinks() (err error) {
 	w := m.planLinkWarner()
 	if w == nil {
 		return nil
 	}
+	defer func() { err = errors.Join(err, m.closeDeletedPlanLinks(w)) }()
 	marker := filepath.Join(m.store.dir, planLinkWarningDoneFile)
 	_, statErr := os.Stat(marker)
 	firstRun := errors.Is(statErr, os.ErrNotExist)

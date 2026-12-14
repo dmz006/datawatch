@@ -27,6 +27,9 @@ type planLinkRig struct {
 	off        bool
 	failCreate bool
 	failAttach bool
+	dismissed  []string
+
+	failDismiss bool
 }
 
 func newPlanLinkRig(t *testing.T) *planLinkRig {
@@ -80,6 +83,22 @@ func (r *planLinkRig) wire() {
 				return errors.New("disk full")
 			}
 			r.findings[ref].automaton = id
+			return nil
+		},
+		Unclosed: func() (out []PlanLinkUnclosed) {
+			for title, f := range r.findings {
+				if f.state == PlanLinkFindingOpen {
+					out = append(out, PlanLinkUnclosed{Ref: title, Title: title, Body: f.body})
+				}
+			}
+			return out
+		},
+		Dismiss: func(ref string) error {
+			if r.failDismiss {
+				return errors.New("disk full")
+			}
+			r.dismissed = append(r.dismissed, ref)
+			r.findings[ref].state = PlanLinkFindingDismissed
 			return nil
 		},
 		SetFixed: func(ref string, fixed bool) error {
@@ -316,5 +335,102 @@ func TestPlanLinkWarningUnlinkedStillApproves(t *testing.T) {
 	got, err := r.m.Approve(id, "operator", "")
 	if err != nil || got.Status != PRDApproved {
 		t.Fatalf("approve: %v %+v", err, got)
+	}
+}
+
+// deleted makes n Automata, each with its finding, and deletes the first n-1.
+func (r *planLinkRig) deleted(n int) (gone []string, living string) {
+	r.t.Helper()
+	var ids []string
+	for range n {
+		ids = append(ids, r.create())
+	}
+	for _, id := range ids[:n-1] {
+		if err := r.m.DeletePRD(id); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	return ids[:n-1], ids[n-1]
+}
+
+// docs/howto/plan-records.md, the unlinked warning: a deleted Automaton's finding.
+func TestPlanLinkGoneFindingIsWontfixAndOthersAreLeft(t *testing.T) {
+	r := newPlanLinkRig(t)
+	r.wire()
+	gone, living := r.deleted(5)
+	plain, rewritten, fixed, dismissed := gone[0], gone[1], gone[2], gone[3]
+	r.finding(rewritten).body = "I will look at this myself"
+	r.finding(fixed).state = PlanLinkFindingFixed
+	r.finding(dismissed).state = PlanLinkFindingDismissed
+	similar := "Automaton " + plain + " is not linked to a plan yet"
+	r.findings[similar] = &planLinkRecord{body: r.finding(plain).body}
+	short := "Automaton " + plain
+	r.findings[short] = &planLinkRecord{body: r.finding(plain).body}
+	// The old single-file layout has no record files: the store in memory decides.
+	if err := os.Remove(filepath.Join(r.m.store.recordsDir(), living+".json")); err != nil {
+		t.Fatal(err)
+	}
+
+	r.pass()
+	r.pass()
+
+	if want := "Automaton " + plain + " is not linked to a plan"; len(r.dismissed) != 1 || r.dismissed[0] != want {
+		t.Fatalf("closed = %q, want only %q", r.dismissed, want)
+	}
+	for title, state := range map[string]PlanLinkFindingState{
+		"Automaton " + living + " is not linked to a plan":    PlanLinkFindingOpen,
+		"Automaton " + rewritten + " is not linked to a plan": PlanLinkFindingOpen,
+		"Automaton " + fixed + " is not linked to a plan":     PlanLinkFindingFixed,
+		similar: PlanLinkFindingOpen,
+		short:   PlanLinkFindingOpen,
+	} {
+		if got := r.findings[title].state; got != state {
+			t.Errorf("%s: state = %v, want %v", title, got, state)
+		}
+	}
+}
+
+// An Automaton store that holds nothing may be one that did not load.
+func TestPlanLinkGoneClosesNothingWhileTheStoreIsEmpty(t *testing.T) {
+	r := newPlanLinkRig(t)
+	r.wire()
+	r.deleted(2)
+	r.create()
+	for _, p := range r.m.store.ListPRDs() {
+		if err := r.m.DeletePRD(p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.pass()
+	if len(r.dismissed) != 0 {
+		t.Fatalf("closed on an empty store: %q", r.dismissed)
+	}
+	r.create()
+	r.pass()
+	if len(r.dismissed) != 3 {
+		t.Fatalf("closed = %q, want the three deleted ones", r.dismissed)
+	}
+}
+
+func TestPlanLinkGoneFailedCloseIsReportedAndRetried(t *testing.T) {
+	r := newPlanLinkRig(t)
+	r.wire()
+	gone, _ := r.deleted(2)
+	r.failDismiss = true
+	if err := r.m.CheckPlanLinks(); err == nil || !strings.Contains(err.Error(), "automaton "+gone[0]) {
+		t.Fatalf("err = %v, want the failed close of %s", err, gone[0])
+	}
+	if !r.marker() {
+		t.Fatal("a failed close held back the first-run summary")
+	}
+	r.failDismiss = false
+	r.pass()
+	r.wantFindingClosed(gone[0])
+}
+
+func (r *planLinkRig) wantFindingClosed(id string) {
+	r.t.Helper()
+	if f := r.finding(id); f == nil || f.state != PlanLinkFindingDismissed {
+		r.t.Fatalf("finding of %s = %+v, want closed", id, f)
 	}
 }

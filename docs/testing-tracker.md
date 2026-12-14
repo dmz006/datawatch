@@ -192,6 +192,14 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## The daily plan-link pass closes a deleted Automaton's finding
+
+| Feature | Test Name | Tested? | Validated? | Notes |
+|---|---|---|---|---|
+| The pass's own unclosed finding about a deleted Automaton is closed as wontfix; a person's, a closed one and an unreadable record's are left | `TestPlanLinkGone*` | **Yes** (Go, real stores in temp folders) | No | Nothing is closed while there are no Automata |
+
+---
+
 ## Unlinked-Automaton warning — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

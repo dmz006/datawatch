@@ -8,6 +8,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - The post-ship hook editor no longer offers the retired registry row built-in for a new hook or for a hook whose kind is changed to built-in; a saved hook that already uses it keeps it.
 
+### Added
+- The same daily pass closes, as wontfix, the finding it wrote about an Automaton that has since been deleted. A finding you wrote or rewrote stays open, and nothing is closed while there are no Automata at all.
+
 ## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
 
 

@@ -7,9 +7,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -292,4 +294,135 @@ func TestPlanLinkWarningDaemonStartWiresTheAlert(t *testing.T) {
 	d.waitFor("the alert", func() bool {
 		return strings.Contains(d.say(http.MethodGet, "/api/alerts", ""), "Automaton not linked to a plan")
 	})
+}
+
+// docs/howto/plan-records.md, the unlinked warning: a deleted Automaton's finding.
+func TestPlanLinkGoneFindingIsClosedByTheDailyPass(t *testing.T) {
+	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
+	s := openPlanLinkStack(t, dir, repo, cfg)
+	create := func(projectDir string) string {
+		p, err := s.amgr.CreatePRD("wire work", projectDir, "", "", autonomouspkg.EffortNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	living, gone, triaged, fixed, loose := create(repo), create(repo), create(repo), create(repo), create("")
+	ref := func(id string) string {
+		f, found, err := planLinkFind(s.st, "Automaton "+id+" is not linked to a plan")
+		if err != nil || !found {
+			t.Fatalf("no finding for %s: %v", id, err)
+		}
+		return f.UID
+	}
+	setState := func(id string, state planrecordspkg.State) {
+		if _, err := s.st.Update(ref(id), planrecordspkg.Patch{State: &state}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setState(triaged, planrecordspkg.StateTriaged)
+	setState(fixed, planrecordspkg.StateFixed)
+
+	// A person's finding with the exact title and their own text.
+	mine, err := s.st.Create(planrecordspkg.Record{Kind: planrecordspkg.KindFinding, Project: "proj",
+		Actor: "operator", Title: "Automaton " + loose + " is not linked to a plan", Body: "ask who owns this"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only findings are closed, whatever another record says.
+	other := create("")
+	row, err := s.st.Create(planrecordspkg.Record{Kind: planrecordspkg.KindRegistryRow, Project: "proj",
+		Title: "Automaton " + other + " is not linked to a plan",
+		Body:  "(" + other + ") is not linked to a plan.\n\nAttach it with: datawatch plan attach <plan> --automaton " + other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{gone, triaged, fixed, loose, other} {
+		if err := s.amgr.DeletePRD(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	again := openPlanLinkStack(t, dir, repo, cfg)
+	states := func() map[string]planrecordspkg.State {
+		out := map[string]planrecordspkg.State{}
+		for _, f := range again.findings() {
+			out[f.UID] = f.State
+		}
+		return out
+	}
+	want := map[string]planrecordspkg.State{
+		ref(living): planrecordspkg.StateOpen, ref(gone): planrecordspkg.StateWontfix,
+		ref(triaged): planrecordspkg.StateWontfix, ref(fixed): planrecordspkg.StateFixed,
+		mine.UID: planrecordspkg.StateOpen,
+	}
+	if got := states(); !maps.Equal(got, want) {
+		t.Fatalf("states = %v, want %v", got, want)
+	}
+	again.pass()
+	if got := states(); !maps.Equal(got, want) {
+		t.Fatalf("states after a second pass = %v, want %v", got, want)
+	}
+	if got, err := again.st.Get(row.UID); err != nil || got.State != row.State {
+		t.Fatalf("registry row = %s %v, want %s", got.State, err, row.State)
+	}
+}
+
+// docs/howto/plan-records.md, the unlinked warning: nothing is closed on a store that did not load whole.
+func TestPlanLinkGoneLeavesAFindingWhoseRecordDoesNotLoad(t *testing.T) {
+	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
+	s := openPlanLinkStack(t, dir, repo, cfg)
+	var ids []string
+	for range 2 {
+		p, err := s.amgr.CreatePRD("wire work", repo, "", "", autonomouspkg.EffortNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.ID)
+	}
+	record := filepath.Join(dir, "autonomous", "prds", ids[0]+".json")
+	if _, err := os.Stat(record); err != nil {
+		t.Fatalf("fixture: %v", err)
+	}
+	if err := os.WriteFile(record, []byte("{cut off"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	again := openPlanLinkStack(t, dir, repo, cfg)
+	if _, ok := again.amgr.Store().GetPRD(ids[0]); ok {
+		t.Fatal("fixture: the broken record loaded")
+	}
+	for _, f := range again.findings() {
+		if f.State != planrecordspkg.StateOpen {
+			t.Fatalf("finding = %s %q", f.State, f.Title)
+		}
+	}
+}
+
+// The actor is not stored on a finding, so it is read from the audit event.
+func TestPlanLinkGoneCloseIsAuditedUnderThePassActor(t *testing.T) {
+	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
+	s := openPlanLinkStack(t, dir, repo, cfg)
+	var ids []string
+	for range 2 {
+		p, err := s.amgr.CreatePRD("wire work", repo, "", "", autonomouspkg.EffortNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.ID)
+	}
+	if err := s.amgr.DeletePRD(ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	var closedBy []string
+	st, err := planrecordspkg.Open(dir, nil, planrecordspkg.Options{
+		Audit: func(_, _ string, d map[string]any) { closedBy = append(closedBy, fmt.Sprint(d["actor"])) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.amgr.SetPlanLinkWarning(planLinkWarningHooks(cfg, st))
+	s.pass()
+	if !slices.Equal(closedBy, []string{planLinkActor}) {
+		t.Fatalf("audit actors = %q", closedBy)
+	}
 }
