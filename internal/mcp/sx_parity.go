@@ -600,6 +600,7 @@ func (s *Server) toolProjectTimeline() mcpsdk.Tool {
 		mcpsdk.WithString("name", mcpsdk.Required(), mcpsdk.Description("The project alias.")),
 		mcpsdk.WithString("level", mcpsdk.Description("Which rows to return: arcs (the plans, default), automata or tasks.")),
 		mcpsdk.WithString("parent", mcpsdk.Description("With level automata: the plan id whose Automata to list, or none for Automata no plan holds.")),
+		mcpsdk.WithString("release_plan", mcpsdk.Description("With level automata and an Automation id as parent: the release plan the Automation was opened in, so an Automaton that never started has no bar.")),
 		mcpsdk.WithString("automaton", mcpsdk.Description("With level tasks: the Automaton id whose tasks to list.")),
 		mcpsdk.WithString("focus", mcpsdk.Description("One plan id (or none): returns that plan's Automata and their tasks in a single unpaged reply.")),
 		mcpsdk.WithNumber("limit", mcpsdk.Description("Maximum rows per page (the daemon's default applies when omitted).")),
@@ -612,7 +613,7 @@ func (s *Server) handleProjectTimeline(_ context.Context, req mcpsdk.CallToolReq
 		return toolErrorf("project_timeline", "name is required"), nil
 	}
 	q := url.Values{}
-	for _, k := range []string{"level", "parent", "automaton", "focus", "cursor"} {
+	for _, k := range []string{"level", "parent", "release_plan", "automaton", "focus", "cursor"} {
 		if v := req.GetString(k, ""); v != "" {
 			q.Set(k, v)
 		}

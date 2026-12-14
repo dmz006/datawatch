@@ -5,13 +5,13 @@
 // at a time: arcs (default), the Automata under an arc, or the tasks of one
 // Automaton. A client draws the arc bars first and asks for children only for
 // the rows it expands. focus=<arc> returns one arc's Automata and their tasks in
-// a single reply.
+// a single reply. Release plans are rows beside the arcs; inside one (release_plan=<id>) no bar until a task starts.
 //
 // Membership follows the project roll-up: an Automaton belongs to the arc whose
 // Automation holds it (PRD.AutomationID, else the Automation whose members
 // include it) when that arc belongs to the project. Only an Automaton with no
 // matching arc and a ProjectDir equal to the project's directory goes to the
-// "unassigned" group. Templates are left out.
+// "unassigned" group, unless a release plan holds it, directly or through its Automation. Templates are left out.
 //
 // Timestamps: an Automaton spans its earliest task StartedAt to its latest
 // task CompletedAt across its Story tasks; while it runs the end stays null so
@@ -35,6 +35,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -157,6 +158,8 @@ type timelineInput struct {
 	Limit      int
 	Cursor     *historyCursor
 	Now        time.Time
+
+	ReleasePlan string // the release plan an Automation parent was opened in
 }
 
 // timelineError says which client mistake or missing record stopped a build.
@@ -199,16 +202,20 @@ func newProjectMembership(arcs []config.ProjectArc, automations []*autonomous.Au
 	return m
 }
 
+func (m projectMembership) automationOf(p *autonomous.SummaryEntry) string {
+	if p.AutomationID != "" {
+		return p.AutomationID
+	}
+	return m.memberOf[p.ID]
+}
+
 // place returns the arc id that holds p, or unassigned=true when only the
 // directory matches. ok is false for a template or an Automaton of another project.
 func (m projectMembership) place(p *autonomous.SummaryEntry) (arc string, unassigned, ok bool) {
 	if p == nil || p.IsTemplate {
 		return "", false, false
 	}
-	auto := p.AutomationID
-	if auto == "" {
-		auto = m.memberOf[p.ID]
-	}
+	auto := m.automationOf(p)
 	if auto != "" && m.arcs[auto] {
 		return auto, false, true
 	}
@@ -666,10 +673,7 @@ func newTimelineReleases(in timelineInput, mem projectMembership) timelineReleas
 	for i := range in.Entries {
 		p := &in.Entries[i]
 		t.byID[p.ID] = p
-		auto := p.AutomationID
-		if auto == "" {
-			auto = mem.memberOf[p.ID]
-		}
+		auto := mem.automationOf(p)
 		if auto != "" && !p.IsTemplate {
 			t.members[auto] = append(t.members[auto], p)
 		}
@@ -804,7 +808,12 @@ func timelinePlanViews(in timelineInput) ([]planrecords.ThemesView, *timelineErr
 
 func timelineReleaseChildren(in timelineInput, mem projectMembership, out *projectTimeline) ([]timelineRow, *timelineError) {
 	rel := newTimelineReleases(in, mem)
-	for _, sm := range in.Releases {
+	releases := in.Releases
+	// A named plan is the only one searched, so a row cannot open as another plan's item.
+	if in.ReleasePlan != "" {
+		releases = slices.DeleteFunc(slices.Clone(releases), func(sm planrecords.Summary) bool { return sm.ID != in.ReleasePlan })
+	}
+	for _, sm := range releases {
 		if sm.ID != in.Parent {
 			continue
 		}
@@ -825,7 +834,7 @@ func timelineReleaseChildren(in timelineInput, mem projectMembership, out *proje
 		out.Edges = timelineEdgesAmong(in.Automations, ids)
 		return rows, nil
 	}
-	for _, sm := range in.Releases {
+	for _, sm := range releases {
 		v, terr := timelinePlanView(in, sm)
 		if terr != nil {
 			return nil, terr
@@ -986,7 +995,7 @@ func buildProjectTimeline(in timelineInput) (projectTimeline, *timelineError) {
 		case in.Parent == "":
 		case in.Parent == timelineNone:
 			list = unassigned
-		case mem.arcs[in.Parent]:
+		case mem.arcs[in.Parent] && in.ReleasePlan == "":
 			list = byArc[in.Parent]
 		default:
 			group, terr := timelineReleaseChildren(in, mem, &out)
@@ -1112,6 +1121,7 @@ func (s *Server) handleProjectTimeline(w http.ResponseWriter, r *http.Request) {
 		Automations: mgr.ListAutomations(),
 		Level:       level,
 		Parent:      q.Get("parent"),
+		ReleasePlan: q.Get("release_plan"),
 		Automaton:   q.Get("automaton"),
 		Focus:       q.Get("focus"),
 		ReleaseHeld: s.releaseHeldFunc(),

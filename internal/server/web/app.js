@@ -5306,6 +5306,7 @@ function _projectsGanttUrl(name, key, row, cursor) {
   if (!key) q += '&level=arcs';
   else if (key === _PROJECTS_GANTT_NONE_KEY) q += '&level=automata&parent=none';
   else if (row && ['arc', 'release_plan', 'automation'].includes(row.kind)) q += '&level=automata&parent=' + encodeURIComponent(row.id);
+  if (row && row.release_plan) q += '&release_plan=' + encodeURIComponent(row.release_plan);
   if (cursor) q += '&cursor=' + encodeURIComponent(cursor);
   return '/api/projects/' + encodeURIComponent(name) + '/timeline' + q;
 }
@@ -5341,6 +5342,8 @@ function _projectsGanttFetch(g, key, append) {
   const readPage = (cur, hops, acc) => apiFetch(_projectsGanttUrl(g.name, key, row, cur)).then(r => {
     if (!live()) return null;
     const b = _projectsGanttBody(r);
+    // An Automation can also be a plan of the project, so its row remembers which release plan it sits in.
+    if (row && row.kind === 'release_plan') b.rows.forEach(x => { x.release_plan = row.id; });
     if (plan) {
       b.rows = b.rows.filter(x => x.kind === 'arc' && x.id === plan);
       b.edges = []; // one row has no edge to another

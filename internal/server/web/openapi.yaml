@@ -13605,7 +13605,7 @@ paths:
         Returns one level of the project's timeline at a time so a client does not
         fetch every task up front. `level=arcs` (default) gives one row per arc
         spanning the earliest to the latest activity of its Automata and their
-        tasks, plus a row of kind `unassigned` for Automata no arc and no release plan holds (matched
+        tasks, plus a row of kind `unassigned` for Automata no arc and no release plan holds, directly or through an Automation it holds (matched
         by project directory only as a fallback). It also gives one row of kind
         `release_plan` per release plan, which opens on demand. `level=automata`
         lists Automata under `parent` (an arc id, or `none` for Automata with no arc);
@@ -13638,6 +13638,7 @@ paths:
         - {name: name, in: path, required: true, schema: {type: string}, description: "Project alias"}
         - {name: level, in: query, required: false, schema: {type: string, enum: [arcs, automata, tasks], default: arcs}, description: "Which level to return"}
         - {name: parent, in: query, required: false, schema: {type: string}, description: "level=automata: arc id, release plan id, Automation id, or the value none for Automata with no arc"}
+        - {name: release_plan, in: query, required: false, schema: {type: string}, description: "level=automata with an Automation id as parent: the release plan the Automation was opened in, so an Automaton that never started has no bar. 404 when that release plan does not hold the Automation"}
         - {name: automaton, in: query, required: false, schema: {type: string}, description: "level=tasks: the Automaton id"}
         - {name: focus, in: query, required: false, schema: {type: string}, description: "One arc id (or none): its Automata and tasks in one reply, not paged"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}, description: "Rows per page"}

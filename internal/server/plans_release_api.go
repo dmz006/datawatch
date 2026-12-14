@@ -187,9 +187,9 @@ func (s *Server) releaseResolver(project string) planrecords.ReleaseResolver {
 	}
 }
 
-// releaseHeldFunc says whether a live release plan holds an Automaton, itself or through its
-// Automation. It is nil when plan records are off or not wired, which reads as "none holds it".
-func (s *Server) releaseHeldFunc() func(automatonID string) bool {
+// releaseHolderFunc names the live release plan holding an Automaton: its own link first, else its
+// Automation's. Nil when plan records are off; an archived or ordinary plan never counts.
+func (s *Server) releaseHolderFunc() func(automatonID string) (planrecords.PlanRef, bool) {
 	if s == nil || s.planRecords == nil || s.cfg == nil || !s.cfg.Autonomous.PlanRecords.EffectiveEnabled() {
 		return nil
 	}
@@ -198,12 +198,27 @@ func (s *Server) releaseHeldFunc() func(automatonID string) bool {
 		live[sm.UID] = true
 	}
 	automationOf := s.automationOfAutomaton()
-	return func(id string) bool {
+	return func(id string) (planrecords.PlanRef, bool) {
 		if ref, ok := s.planRecords.PlanOf(id); ok && live[ref.UID] {
-			return true
+			return ref, true
 		}
-		ref, ok := s.planRecords.PlanOfAutomation(automationOf[id])
-		return ok && live[ref.UID]
+		if ref, ok := s.planRecords.PlanOfAutomation(automationOf[id]); ok && live[ref.UID] {
+			return ref, true
+		}
+		return planrecords.PlanRef{}, false
+	}
+}
+
+// releaseHeldFunc says whether a live release plan holds an Automaton, itself or through its
+// Automation. It is nil when plan records are off or not wired, which reads as "none holds it".
+func (s *Server) releaseHeldFunc() func(automatonID string) bool {
+	holder := s.releaseHolderFunc()
+	if holder == nil {
+		return nil
+	}
+	return func(id string) bool {
+		_, held := holder(id)
+		return held
 	}
 }
 
@@ -220,7 +235,12 @@ func (s *Server) automationOfAutomaton() map[string]string {
 	if mgr == nil {
 		return out
 	}
-	return newProjectMembership(nil, mgr.ListAutomations(), "").memberOf
+	mem := newProjectMembership(nil, mgr.ListAutomations(), "")
+	entries := mgr.Store().SummaryEntries()
+	for i := range entries {
+		mem.memberOf[entries[i].ID] = mem.automationOf(&entries[i])
+	}
+	return mem.memberOf
 }
 
 // unattributedAutomata counts the project's Automata that no release plan
