@@ -7,9 +7,7 @@
 // the operator's rules: the hold is a false positive, and waiting on the
 // operator to approve the daemon's own injection parks the task for nothing.
 //
-// ReleaseFalseProtectedPathHolds re-checks every held task once at daemon
-// start (the previous instance's question goroutine is gone, so the open
-// question will not be re-answered) and releases the ones whose held paths
+// ReleaseFalseProtectedPathHolds re-checks every held task at daemon start and after a pause lifts, and releases the ones whose held paths
 // are all daemon-only diffs. A release needs positive proof: an unanswered
 // hold, the tree the task worked in, and for every held path a diff that is
 // shown to hold daemon sections and nothing else (pathsNotProvenDaemonOnly).
@@ -55,10 +53,7 @@ const protectedPathBlockedErrPrefix = "protected_path_blocked: "
 // or a diff that cannot be read, or the question cannot be withdrawn, the
 // task is left alone, still held.
 //
-// It is called once from the daemon startup path, after a restart: the
-// previous instance's question goroutine is gone, so no question is
-// re-answered, and the sweep is the only path that releases such a hold
-// without operator action.
+// An answer that arrives first makes the withdraw fail, so the operator's answer wins over either run.
 func (m *Manager) ReleaseFalseProtectedPathHolds(ctx context.Context) []string {
 	if m == nil || m.store == nil {
 		return nil
@@ -73,7 +68,7 @@ func (m *Manager) ReleaseFalseProtectedPathHolds(ctx context.Context) []string {
 			continue // a held, paused or closed Automaton's tasks are never released
 		}
 		if _, paused := m.pauseBlock(prd.ProjectDir); paused {
-			continue // the hold and its question stay until you answer the question or the next start checks it again
+			continue // the hold and its question stay until you answer it, the pause lifts or the next start
 		}
 		for si := range prd.Story {
 			for ti := range prd.Story[si].Tasks {
@@ -88,6 +83,28 @@ func (m *Manager) ReleaseFalseProtectedPathHolds(ctx context.Context) []string {
 		}
 	}
 	return released
+}
+
+// SweepAfterPauseLift runs the check again for what was paused at start. It
+// returns at once: a resume is done whatever the sweep finds.
+func (a *API) SweepAfterPauseLift() { go a.sweepAfterPauseLift() }
+
+func (a *API) sweepAfterPauseLift() {
+	released := a.M.ReleaseFalseProtectedPathHolds(context.Background())
+	seen := map[string]bool{}
+	for _, id := range released {
+		t, ok := a.M.Store().GetTask(id)
+		if !ok || seen[t.PRDID] {
+			continue
+		}
+		seen[t.PRDID] = true
+		a.M.EmitPRDUpdate(t.PRDID)
+		// No boot pass follows a lift, so a stopped run is relaunched here.
+		if err := a.wakeOrRun(t.PRDID); err != nil {
+			log.Printf("[autonomous] %s run after the pause lifted: %v", t.PRDID, err)
+		}
+	}
+	log.Printf("[autonomous] pause lifted: released %d false-positive protected-paths hold(s): %s", len(released), strings.Join(released, ", "))
 }
 
 // releaseFalseProtectedPathHold inspects one candidate task; prd and t are
