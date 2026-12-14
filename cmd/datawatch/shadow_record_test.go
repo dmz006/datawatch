@@ -71,7 +71,6 @@ func (r *shadowRig) start(t *testing.T, password []byte) *deliveryWiring {
 	return w
 }
 
-// bug files one bug and returns its id; refile files the same occurrence again.
 func (r *shadowRig) bug(t *testing.T) string {
 	t.Helper()
 	prd, err := r.amgr.CreatePRD(shadowAsk, r.dir, "opencode", "", autonomouspkg.EffortNormal)
@@ -261,5 +260,36 @@ func TestShadowRecordPlainFileIsSealedAtTheSecureStart(t *testing.T) {
 	r.refile(t, id)
 	if n := r.lines(); n != 1 {
 		t.Fatalf("%d requests recorded, want 1: the sealed records were not loaded\n%s", n, r.logs)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Recorded, not delivered": a plain file is sealed while plain records are adopted.
+func TestShadowRecordPlainFileIsSealedByTheSourcesAtTheAdoptingTime(t *testing.T) {
+	r := newShadowRig(t)
+	r.start(t, nil)
+	id := r.bug(t)
+
+	w := deliveryTestWiring()
+	if err := w.openKey(r.cfg, []byte("pw")); err != nil {
+		t.Fatal(err)
+	}
+	// Committed and not SealDone: the adopting time is still open.
+	if err := w.key.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	reqs, err := delivery.OpenRequests(delivery.RequestOptions{
+		Dir: filepath.Join(r.cfg.DataDir, "queue2.d"), Key: []byte(strings.Repeat("k", 32))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w.startRequests(ctx, deliveryDeps{cfg: r.cfg, autonomy: r.amgr, firstPassDelay: time.Hour}, reqs)
+	if !secfile.IsEncrypted(r.read(t)) {
+		t.Fatalf("not sealed: %s\n%s", r.read(t), r.logs)
+	}
+	r.refile(t, id)
+	if n := r.lines(); n != 1 {
+		t.Fatalf("%d requests recorded, want 1\n%s", n, r.logs)
 	}
 }
