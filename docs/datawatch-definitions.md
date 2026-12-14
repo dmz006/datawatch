@@ -2376,7 +2376,10 @@ cheap, filesystem/git-level isolation only, not process/network
 isolation (that's `cluster_profile` dispatch's job). The Automaton's
 base branch override (`base_branch`, set with `set_git`) must be a branch
 name: anything else, such as a value beginning with `-`, is refused, and an
-empty value means the repository's default branch. With
+empty value means the repository's default branch. On an Automaton
+that has no branch yet, a branch name reported by a cluster worker
+that is not a branch name is not taken as its branch, and the daemon
+log names it. With
 `PRD.Git.AutoPR: true`, a successfully-completed worktree-mode PRD
 pushes the branch and opens a real PR (one per PRD, not per task),
 then releases the local worktree: it is removed only when `cleanup_mode`
