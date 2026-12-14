@@ -53,7 +53,7 @@ state each time you ask.
 | Idle while eligible | A flag on a lane that is idle now while work it could take is queued, with how long that has lasted and the first item it could have taken. |
 | Backend mix | Each worker backend's share of all busy time in the window. |
 | Lane fill | The lane fill mode, the mode for each lane kind, and the newest decisions. |
-| Plan usage | The plan's weekly usage in points and tokens for the window, against the plan. |
+| Plan usage | Points: the weekly usage now, against the plan. Tokens: Claude input and output tokens of the sessions that ended or started in the window. |
 
 ## Reading busy and idle share
 
@@ -120,6 +120,13 @@ switch from shadow to on, is in [Lane fill](automation-lane-fill.md).
 The plan usage line shows the points used out of the points the plan holds, the
 percent of the plan, and the tokens spent in the window.
 
+- **Points** come from the usage calculator and are the weekly figure as it
+  stands now, **whatever window you pick**. The plan holds 100 points plus any
+  extra credit points.
+- **Tokens** follow the window: Claude input and output tokens of recorded
+  sessions that ended in it (or started in it, with no end recorded). Cache
+  tokens and local-model tokens are not included.
+
 **Dollars are never shown.** A bundled plan is a flat rate: what you pay does
 not change with the work you run, so a per-request dollar figure would be an
 invented number. Points are the plan's own unit of allowance, and tokens are
@@ -127,7 +134,8 @@ what was actually spent. No field in the response carries a currency amount.
 For a per-backend and per-Automaton cost breakdown, which labels a flat-plan
 figure as API-equivalent and not billed, see the [Cost report](cost-report.md).
 
-With no usage source wired the line reads zero points against no plan.
+Without a usage reading the points read 0; if the usage calculator cannot
+answer at all, the plan reads 0 too.
 
 ## Choosing a window
 

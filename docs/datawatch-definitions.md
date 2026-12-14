@@ -996,6 +996,8 @@ The five settings under **Settings → Automate → Shipped** (config block `aut
 [howto/automation-tab.md](howto/automation-tab.md) ·
 [howto/automation-queue-advance.md](howto/automation-queue-advance.md)
 
+**Draft first member** — an Automation activated while its entry member is a draft goes `blocked`. Approving that member makes the Automation `active` again and starts it; while no member has started it can also be returned to draft. See [howto/automation-chains.md](howto/automation-chains.md) section 10.
+
 ---
 
 ## Automation requirements

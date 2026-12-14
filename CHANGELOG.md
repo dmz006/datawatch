@@ -9,6 +9,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A session keeps its recorded end when the session check runs while it is being closed.
 - A session that datawatch closed as finished and idle is no longer set back to running, and then listed as failed, by a session check that looked at the terminals just before the close.
 - **A daemon with an API token now accepts Claude hook events.** Each Claude Code session gets a credential good only for its own hook reports; before, every report was answered `401`. Restart a session started before the update. The installed hook script sends the session's own credential first, and still uses a `TOKEN` you export yourself when the session has none.
+- An Automation activated while its first member is a draft now starts it when you approve it, and can be returned to draft.
+- The lane utilization view now shows plan usage; before, it read zero. Points are the weekly figure as it stands now, whatever window you pick; tokens follow the window.
+
+### Changed
+- The web app's Automata and Automation lists no longer offer grouping by node; the Sessions list still does.
+
+### Internal
+- With the request store off, saved requests now count as holding a role, so a role delete is refused (no command or screen deletes a role yet).
+- Tests: the planner retry-while-paused test waits for the planner instead of a fixed sleep; the smoke binary-selection test fakes `go` and checks the channel bridge build.
+- Tests: web settings saves have a browser story (`TS-866`) and a release smoke check (section 103); release smoke sections 100 (lane utilization plan usage) and 101 (draft first member) are new.
 
 ## v9.188.12 — a session adapter, a direct-read count test and a runner package
 

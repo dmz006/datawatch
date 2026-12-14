@@ -1188,6 +1188,11 @@ the entry member may only actually change while an Automation is in
 > outcome edge starts the next member, or completes or blocks the
 > Automation.
 >
+> If the entry member is a draft, activation leaves the Automation `blocked`;
+> approving that member makes it `active` and starts the member. While no
+> member has started, `POST /api/automations/{id}/return_to_draft` returns it
+> to draft; a cursor on a refused member that was not a draft is a 409.
+>
 > Full request/response schemas (`Automation`, `AutomationMember`,
 > `BudgetPolicy`) are in `openapi.yaml` next to this file.
 

@@ -482,8 +482,8 @@ join passes.
 
 ## 10. Return a blocked Automation to the draft (before anything started)
 
-An Automation that went **blocked before any member started** — an entry the
-gate refused, a join that could not settle, a member with no edge to follow —
+An Automation that went **blocked before any member started** — a draft entry
+the gate refused, a join that could not settle, a member with no edge to follow —
 can be put back where it was when you created it, instead of cancelling. The
 call makes no model call and starts no member. Its effects:
 
@@ -493,6 +493,10 @@ call makes no model call and starts no member. Its effects:
   timestamps**, so edits to members and edges are refused no more;
 - activating it afterwards (section 9) runs it **as if it had never
   started**, through the same gates.
+
+You do not have to return it when the only reason is that the entry member is a
+draft: **approving that member** makes the Automation `active` again and starts
+the member, through the same start checks as any other start.
 
 The same call on every surface:
 
@@ -513,7 +517,7 @@ is **refused with HTTP 409 and names the reason** when:
 | Situation | Why |
 |---|---|
 | The Automation is not `blocked` (it is `draft`, `active`, `paused` or terminal) | only a blocked Automation can go back; the 409 names its real status |
-| Any member already started, or a cursor sat on a member when it blocked | the Automation ran before it blocked, so its history must be kept — cancel it instead, with the `--cancel-in-flight true\|false` choice (section 6) |
+| Any member already started, or a cursor sat on a member that was not a draft when it blocked | the Automation ran before it blocked, so its history must be kept — cancel it instead, with the `--cancel-in-flight true\|false` choice (section 6) |
 | `expected_version` does not match the stored version | the same optimistic-lock rule as every other control call (section 6); omit an `expected_version` (or pass none) to skip the check |
 
 The call writes an audit entry under `automation_return_to_draft` naming the

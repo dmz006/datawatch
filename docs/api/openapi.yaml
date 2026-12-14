@@ -1742,7 +1742,9 @@ paths:
         seconds and shares, the task runs, the queue wait before work started, whether
         the lane is idle while work it could take is queued, and the busy share of each
         bucket; the backend mix across all busy time; the lane fill mode with the
-        newest decisions; and plan usage in points and tokens (no currency). `window`
+        newest decisions; and plan usage in points and tokens (no currency; the
+        points are the weekly figure now whatever the window, the tokens are Claude
+        input and output tokens in the window). `window`
         is a duration such as 6h, 24h or 7d. Needs the autonomous read capability when
         called by a federated peer. The MCP tool is `autonomous_lane_utilization`.
       operationId: autonomousLaneUtilization
@@ -9796,7 +9798,8 @@ paths:
         member is `pending` again with no timestamps — activating it
         afterwards runs it as if it had never started. Refused with a 409
         that names its status when it is not blocked, or when a member
-        already started (a cursor sat on a member), in which case cancel it
+        already started or a cursor sat on a member that was not a draft when
+        it blocked (a draft first member is accepted), in which case cancel it
         with the `cancel_in_flight` choice instead. Optional body
         `{"actor": "...", "reason": "...", "expected_version": n}`; actor
         defaults to "operator"; a non-zero expected_version that does not
@@ -9821,7 +9824,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Automation"
         "404": {description: Automation not found}
-        "409": {description: "The Automation is not blocked, a member already started or a cursor sat on a member, or expected_version does not match"}
+        "409": {description: "The Automation is not blocked, a member already started or a cursor sat on a member that was not a draft, or expected_version does not match"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "503": {description: "autonomous disabled"}
 

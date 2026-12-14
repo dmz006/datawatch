@@ -2970,3 +2970,28 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Result** | PASS (unit) |
 
 Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) then ran the four controls in a browser against a sandbox daemon and passed; release smoke section 103 checks the refused backend name.
+
+## Planner retry-while-paused test (2026-12-13)
+
+### BUG: `TestEnginePlanner_RetryWaitsWhilePaused` failed when the planner had not been called within its fixed 80 ms sleep
+
+| Field | Details |
+|-------|---------|
+| **Description** | The test started the planner in a goroutine, slept 80 ms and required one planner call. When the goroutine had not reached the call by then it failed with "0 calls". A defect in the test, not in the engine. |
+| **Steps** | `go test -count=1 -run '^TestEnginePlanner_RetryWaitsWhilePaused$' ./internal/autonomous/`. |
+| **Expected** | The test waits for the first planner call and for the parked retry, and still fails when the pause wait is given up after one poll. |
+| **Actual** | Fixed: the test waits for both; the review saw it fail on a one-poll mutant. |
+| **Result** | PASS |
+
+
+## Lane utilization plan usage (2026-12-13)
+
+### BUG: the lane utilization view read zero plan usage because the daemon never gave it a usage source
+
+| Field | Details |
+|-------|---------|
+| **Description** | `GET /api/autonomous/lane-utilization` answered zero points, plan and tokens on every daemon: nothing wired a plan usage source into the Manager. |
+| **Steps** | `go test ./cmd/datawatch ./internal/autonomous -run 'LaneUsage\|LaneUtilization'`, then `SMOKE_ONLY=100 bash scripts/release-smoke.sh`, which runs its own test daemon. |
+| **Expected** | `plan_usage.plan_points` is at least 100, the plan size the usage calculator gives with no readings. |
+| **Actual** | Fixed: smoke section 100 passed on a test daemon built from the merged tree. With the wiring call removed the section failed in review. Not run on a live daemon. |
+| **Result** | PASS |
