@@ -11,6 +11,15 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Verifier restart, member pause wait and queue order — v9.188.17
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A verifier that survived a restart is re-attached and a verdict it left is read | `TestVerifierResume*`, `TestTheDaemonWiringGivesTheManagerAVerifierReattachWaiterAndResultReader` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./cmd/datawatch -run 'VerifierResume|VerifierReattach' -count=1` | Only the task's own verdict of the current run is applied | unit | Yes | Pass | No | Not driven with a real restart of a live daemon |
+| Landing queue order by plan and Automation position | `TestQueueOrderFollowsThePlan`, `TestRunningNestedAutomationStillHoldsTheEntry` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous -run 'QueueOrder|Predecessor|PlanPosition|NestedAutomation' -count=1` | An unlanded predecessor holds the entry without blocking the rest | unit | Yes | Pass | No | Nothing calls it yet |
+
+---
+
 ## Automation command token, pause operations from one definition, surface count — v9.188.16
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -57,7 +66,7 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
-## Automation members wait out a pause — Unreleased
+## Automation members wait out a pause — v9.188.17
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|

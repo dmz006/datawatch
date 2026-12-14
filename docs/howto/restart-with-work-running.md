@@ -169,7 +169,10 @@ worker session and its worker result. If the verifier session itself survived
 the restart and its agent had started, the daemon re-attaches to it — a new waiter reads the session and
 its verdict file, and the verdict that lands completes or fails the task. The
 verifier is not started a second time, the worker is not reset, and no retry
-is counted. A verdict left by a verifier that ended while the daemon was down
+is counted. If that waiter gets no readable verdict, within
+`autonomous.verification_timeout_seconds` of the restart, the task can go back
+to `pending` and the worker can run again. A verdict left by a verifier that
+ended while the daemon was down, written since the task's current run started,
 is used again; the project does not need to ignore `.verify-output-*.json`.
 If the project's files changed in between, the verifier can instead be asked
 under a different result file name: it runs a second time and the second

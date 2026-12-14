@@ -540,8 +540,11 @@ order, stopping at the first hit:
 - **The verifier session is still alive and its agent had started** → the
   daemon re-attaches to it:
   a new waiter reads the session and its verdict file, and the verdict that
-  lands completes or fails the task as if the daemon had never restarted. The
-  verifier is not started a second time and the worker is not reset. A session
+  lands completes the task or sends it to its retry. The verifier is not
+  started a second time and the worker is not reset. If the session ends with
+  no readable verdict (also when it runs past
+  `autonomous.verification_timeout_seconds`, counted from the restart), the
+  task can go back to `pending` and the worker can run again. A session
   whose agent never started (a hard kill while it was starting) is ended and
   a new verifier is started. Guardrail judge sessions follow the same rule.
 - **The verifier session ended while the daemon was down, but its verdict is

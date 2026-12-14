@@ -50,6 +50,11 @@ stateDiagram-v2
     Restart --> Verifying: TaskVerifying/RunningTests\nsessionAliveFn=true\n(left alone — resumed as-is)
 ```
 
+The diagram shows the original fix. A `verifying` task whose worker session is
+gone is no longer always reset: a verifier session that survived the restart gets
+a new waiter (`wireVerifierResume`), and a verdict file left since the task's
+current run started is read before anything is reset (`ResolveVerifyingResume`).
+
 Two changes, same invariant — **never overwrite `Task.SessionID`
 without killing whatever it currently points at**:
 
