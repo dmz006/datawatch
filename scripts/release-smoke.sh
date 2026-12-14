@@ -8591,6 +8591,40 @@ print(max([int(r["source"]["id"].rsplit(":",1)[1]) for r in rs] or [0]))' 2>/dev
   curl "${curl_args[@]}" -X DELETE "$BASE/api/projects/$RR_NAME" >/dev/null 2>&1 || true
 fi
 
+H "107. Verifier slots in lane utilization — route and CLI read"
+# Read only: nothing is started and no setting is changed. A daemon with no
+# verifier pool answers with all three counts at zero, which passes.
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  vs_shape() {
+    python3 -c '
+import json,sys
+v=json.load(sys.stdin)["verifier_slots"]
+for k in ("total","in_use","free"):
+    assert type(v[k]) is int and v[k]>=0, v
+assert v["in_use"]+v["free"]==v["total"], v
+' 2>/dev/null
+  }
+  VS_BODY=$(curl "${curl_args[@]}" -w '\n%{http_code}' "$BASE/api/autonomous/lane-utilization" 2>/dev/null || true)
+  VS_CODE=$(echo "$VS_BODY" | tail -n1)
+  VS_JSON=$(echo "$VS_BODY" | sed '$d')
+  if [[ "$VS_CODE" == "503" ]]; then
+    skip "verifier slots: autonomous is disabled on this daemon"
+  else
+    if [[ "$VS_CODE" == "200" ]] && echo "$VS_JSON" | vs_shape; then
+      ok "verifier slots: GET /api/autonomous/lane-utilization carries total, in_use and free that add up"
+    else
+      ko "verifier slots: read returned HTTP $VS_CODE or malformed verifier_slots: $(echo "$VS_JSON" | head -c 200)"
+    fi
+    if [[ -z "${DW_CLI:-}" ]]; then
+      skip "verifier slots: datawatch CLI not available"
+    elif VS_CLI=$($DW_CLI autonomous lane-utilization --json 2>/dev/null) && echo "$VS_CLI" | vs_shape; then
+      ok "verifier slots: autonomous lane-utilization --json carries the same fields"
+    else
+      ko "verifier slots: autonomous lane-utilization --json failed or has malformed verifier_slots: $(echo "${VS_CLI:-}" | head -c 200)"
+    fi
+  fi
+fi
+
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"
