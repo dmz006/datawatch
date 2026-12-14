@@ -7,11 +7,11 @@ exec_steps: []
 ---
 # How-to: Cross-Session Communication Rule
 
-A short policy section datawatch injects into spawned claude-code
-sessions' `CLAUDE.md`, steering the LLM toward datawatch's own
-audited memory/discussion/reply tools instead of Claude Code's native
-session-to-session messaging, for anything that should be audited or
-might cross a host/container boundary.
+A short policy section datawatch writes into the untracked
+`CLAUDE.local.md` of spawned claude-code sessions' project directories,
+steering the LLM toward datawatch's own audited memory/discussion/reply
+tools instead of Claude Code's native session-to-session messaging, for
+anything that should be audited or might cross a host/container boundary.
 
 ## What it is
 
@@ -42,10 +42,11 @@ or retrieve later is still fine without going through datawatch.
 ## Base requirements
 
 - `datawatch` daemon running.
-- Applies to **claude-code sessions only** — the policy merges into
-  `CLAUDE.md` specifically; other backends get `AGENT.md` with no
-  equivalent section (there's no native cross-session messaging
-  concept to steer away from on those backends).
+- Applies to **claude-code sessions only** — the policy is written to
+  `CLAUDE.local.md`, which Claude Code reads alongside the project's
+  `CLAUDE.md`. Other backends get no equivalent section (there's no
+  native cross-session messaging concept to steer away from on those
+  backends).
 
 ## Setup
 
@@ -61,23 +62,22 @@ cross_session:
 Same key works from `PUT /api/config`, the MCP `config_set` tool, and
 Settings → Cross-Session Communication Rule in the PWA.
 
-## How injection works
+## How delivery works
 
-Mirrors the existing Memory Use Rule / RTK instructions pattern
-exactly — same merge logic, same file:
+The project's own `CLAUDE.md` and `AGENT.md` are never written by
+datawatch. When a claude-code session starts in a project directory:
 
-1. A new claude-code session starts in a project directory.
-2. If that directory's `CLAUDE.md` (or `AGENT.md`, preferred if it
-   exists) doesn't exist yet, the full session-guardrails template is
-   written fresh — the policy section is appended if
-   `cross_session.enabled` is true.
-3. If the file already exists (an earlier session in the same
-   project wrote it), the policy section is appended **only if not
-   already present** — never duplicated on a later session's spawn.
+1. The policy section is written to that directory's `CLAUDE.local.md`
+   if `cross_session.enabled` is true, and that file is removed if it
+   is false. `CLAUDE.local.md` is untracked, so the policy never lands
+   in a commit.
+2. Each write replaces the earlier policy text in that file; the policy
+   is never duplicated on a later session's spawn.
+3. Other backends receive no cross-session section.
 
 ```sh
-# Confirm the policy landed in a project's CLAUDE.md.
-grep -A2 "Cross-Session Communication Rule" <project_dir>/CLAUDE.md
+# Confirm the policy landed in a project's CLAUDE.local.md.
+grep -A2 "Cross-Session Communication Rule" <project_dir>/CLAUDE.local.md
 ```
 
 ## Diagram
@@ -88,32 +88,30 @@ grep -A2 "Cross-Session Communication Rule" <project_dir>/CLAUDE.md
          ▼
   WriteSessionGuardrails(templatePath, sess, opts)
          │
-         ├─ <project_dir>/CLAUDE.md doesn't exist yet?
-         │     → write full template (memory + RTK + this policy,
-         │       each included only if its own config flag is on)
+         ├─ session tracking folder: CLAUDE.md written from the template
+         │   (memory section kept only if memory.enabled)
          │
-         └─ <project_dir>/CLAUDE.md already exists?
-               → merge only what's MISSING:
-                   memory section    (if memory.enabled && memory.session_awareness)
-                   RTK section       (if rtk.enabled)
-                   this policy       (if cross_session.enabled)
-               → refresh the "# Session Guardrails" header block
-                 (session ID / task) unconditionally, every write —
-                 a stale header from an earlier session in the same
-                 project_dir is a known, separately-fixed bug
+         └─ <project_dir>/CLAUDE.local.md (untracked)
+               → cross_session.enabled?  write this policy
+                                         : remove it
+               (RTK, memory and platform context sections go to the
+                same file, each under its own flag)
 ```
 
 ## Common pitfalls
 
-- **Policy doesn't appear in CLAUDE.md.** Confirm the session's
-  backend is actually `claude-code` — every other backend writes
-  `AGENT.md` with no equivalent merge step. Also confirm
-  `cross_session.enabled` wasn't turned off.
-- **I turned it off but it's still in an existing CLAUDE.md.**
-  Disabling the config flag stops *future* sessions from adding the
-  section if it's missing — it does not retroactively remove a
-  section a prior session already wrote. Edit the file directly if
-  you want it gone from an existing project.
+- **Policy doesn't appear in CLAUDE.local.md.** Confirm the session's
+  backend is actually `claude-code` — other backends get no
+  cross-session section. Also confirm `cross_session.enabled` wasn't
+  turned off, and that the project directory is writable.
+- **I turned it off but it's still in CLAUDE.local.md.** Disabling the
+  config flag removes the section at the next session start. Until
+  then, delete the section from `CLAUDE.local.md` by hand.
+- **Older datawatch versions wrote into `CLAUDE.md`.** At daemon start
+  the cleanup removes a leftover "Cross-Session Communication Rule"
+  block from a tracked rules file, once per file, but only when removing
+  it is provably safe. If the file was left unchanged, the daemon raises
+  an alert: remove the block by hand.
 - **A session ignored the policy and used native `SendMessage`
   anyway.** This is guidance text injected into the LLM's own context,
   not an enforced technical control — there's no code path that blocks

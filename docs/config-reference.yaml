@@ -109,7 +109,7 @@ session:
   # Number of non-empty output lines included in prompt alerts sent to messaging channels
   alert_context_lines: 10
   # Default working directory for new sessions started without a project_dir,
-  # on every surface (REST, MCP, comm channel, CLI). Sessions write CLAUDE.md
+  # on every surface (REST, MCP, comm channel, CLI). Sessions write CLAUDE.local.md
   # and, when extra MCP servers are configured, .mcp.json into this directory.
   default_project_dir: ~
   # Restrict file browser to this directory tree (empty = no restriction)
@@ -882,7 +882,7 @@ audit:
 
 cross_session:
   # Inject the Cross-Session Communication Rule into spawned
-  # claude-code sessions' CLAUDE.md -- steers the LLM toward
+  # claude-code sessions' CLAUDE.local.md -- steers the LLM toward
   # datawatch's own audited memory/discussion/reply MCP tools instead
   # of Claude Code's native cross-session messaging, for anything
   # that should be audited or might cross a host/container boundary.

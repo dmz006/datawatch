@@ -30,8 +30,6 @@ func newGuardrailsTestSession(dataDir, projectDir string) (*Tracker, *Session, e
 	return tr, sess, err
 }
 
-// crossSessionStarts runs one session start per option set in a fresh project
-// folder and returns what CLAUDE.local.md then holds.
 func crossSessionStarts(t *testing.T, starts ...GuardrailsOptions) string {
 	t.Helper()
 	dataDir, projectDir := t.TempDir(), t.TempDir()

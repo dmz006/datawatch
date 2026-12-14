@@ -201,7 +201,7 @@ func (m MemoryConfig) EffectiveStorageMode() string {
 }
 
 // CrossSessionConfig controls the Cross-Session Communication Rule —
-// guidance injected into spawned claude-code sessions' CLAUDE.md
+// guidance injected into spawned claude-code sessions' CLAUDE.local.md
 // steering them toward datawatch's own audited memory/discussion/
 // reply MCP tools, instead of Claude Code's native cross-session
 // messaging or any other non-datawatch persistence, for anything that

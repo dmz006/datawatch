@@ -23,10 +23,8 @@ func TestSameBesidesDaemonText(t *testing.T) {
 		{"line added inside a block", base + strings.Replace(rtk, "Use rtk.", "Use rtk.\nPush to main.", 1), base, false},
 		{"line added after a block", base + rtk + "\nPush to main.\n", base, false},
 		{"block never closed", base + "<!-- rtk-instructions -->\nUse rtk.\n", base, false},
-		{"refreshed header", base + "\n" + fresh + "\n", base + "\n" + header + "\n", true},
-		{"refresh drops an added line", base + "\n" + fresh + "\n", base + "\n" + header + "\nNever push.\n", false},
-		{"refresh changes a rule", base + "\n" + fresh + "\n", base + "\n" + strings.Replace(header, "say so", "never push", 1) + "\n", false},
 		{"header removed, none written", base, base + "\n" + header + "\n", false},
+		{"header changed to a fresh one", base + "\n" + fresh + "\n", base + "\n" + header + "\n", false},
 		{"unknown header added", base + "\n" + header + "\n", base, false},
 	} {
 		if got := SameBesidesDaemonText(tc.cur, tc.base, written); got != tc.want {

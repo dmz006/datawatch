@@ -152,9 +152,11 @@ preflight before a task branch is folded back, the dirty-tree start guard, the
 await probe that decides when the tree may be taken again, and the dirty check
 when a worktree is cleaned up all set those sections aside. The protected-paths
 gate and the pre-merge cleanup set aside only text that is
-[exactly what the daemon writes](#the-daemons-own-sections-in-the-rules-file);
+[exactly what earlier versions wrote](#the-daemons-own-sections-in-the-rules-file);
 the other checks, which only decide what counts as uncommitted work, go by the
-section's markers and headings. In the merge preflight this means a rules-file
+section's markers and headings. The session guardrails header is the one
+exception to the rule in the sentence above: the gate and the pre-merge cleanup
+do not set it aside at all, so adding, refreshing or removing it is a change. In the merge preflight this means a rules-file
 commit that carries only the daemon's text is stripped out before the merge,
 while a rules file that also carries a real edit is rewritten without the
 daemon's text and everything else is kept. The same pre-merge cleanup

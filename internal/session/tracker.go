@@ -347,7 +347,7 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// memoryInstructions returns the memory section to append to existing CLAUDE.md/AGENT.md.
+// memoryInstructions returns the memory section written to the untracked CLAUDE.local.md.
 func memoryInstructions() string {
 	return `# Memory & Knowledge (datawatch)
 
@@ -377,7 +377,7 @@ Always check memory first with ` + "`memory_recall`" + ` before answering from t
 | ` + "`get_prompt`" + ` | Last user prompt from any session |`
 }
 
-// rtkInstructions returns the RTK section to append to existing CLAUDE.md/AGENT.md.
+// rtkInstructions returns the RTK section written to the untracked CLAUDE.local.md.
 func rtkInstructions() string {
 	return `<!-- rtk-instructions -->
 # RTK (Rust Token Killer) - Token-Optimized Commands
@@ -398,12 +398,8 @@ Run ` + "`rtk gain`" + ` to view token savings statistics.
 <!-- /rtk-instructions -->`
 }
 
-// crossSessionCommunicationRule returns the Cross-Session
-// Communication Rule section to append to existing CLAUDE.md/AGENT.md
-// (operator policy, 2026-10-09). Mirrors the Memory Use Rule's shape:
-// steer the LLM toward datawatch's own audited tools instead of
-// Claude Code's own native session-to-session messaging, for anything
-// that should be audited or might cross a host/container boundary.
+// crossSessionCommunicationRule is the section written to CLAUDE.local.md.
+// It steers the LLM to datawatch's audited tools, not native messaging.
 func crossSessionCommunicationRule() string {
 	return `<!-- cross-session-communication-rule -->
 # Cross-Session Communication Rule (datawatch)

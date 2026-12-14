@@ -1,6 +1,5 @@
-// The texts the daemon writes into a project's rules file, given exactly so
-// that the protected-paths check can tell them from text someone else put
-// under the same markers or headings.
+// The texts older datawatch versions wrote into a project's rules file, so the
+// protected-paths check can tell them from text someone else put there.
 package session
 
 import (

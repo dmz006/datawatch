@@ -3,6 +3,7 @@ package autonomous
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -53,6 +54,9 @@ func TestCleanupOncePlatformContextBlockIsNotRemovedTwice(t *testing.T) {
 	reloaded := onceReload(t, h, data)
 	reloaded.m.sweepPlatformContextMigration()
 
+	if got := pcReadFile(t, filepath.Join(data, "autonomous", "platform_context_cleanup.json")); !strings.Contains(got, "blocks_removed") {
+		t.Errorf("record = %s, want the file recorded as blocks_removed", got)
+	}
 	if got := pcReadFile(t, agent); got != back {
 		t.Errorf("a finished file was cleaned again: %q", got)
 	}

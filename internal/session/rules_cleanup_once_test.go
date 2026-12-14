@@ -71,7 +71,6 @@ func writeRules(t *testing.T, path, body string) {
 	}
 }
 
-// onceManager is a manager over data that knows one session in project and counts alerts.
 func onceManager(t *testing.T, data, project string, alerts *int, key ...[]byte) *Manager {
 	t.Helper()
 	m, err := NewManager("host", data, "", 0, key...)
@@ -121,6 +120,28 @@ func TestCleanupOnceUnsafeFileAlertsOnce(t *testing.T) {
 
 	if alerts != 1 || pcRead(t, agent) != edited {
 		t.Errorf("alerts = %d over two passes, want 1 with the file unchanged", alerts)
+	}
+	record := pcRead(t, filepath.Join(data, "rules_cleanup.json"))
+	if !strings.Contains(record, agent) || !strings.Contains(record, "left_unsafe") {
+		t.Errorf("record = %s, want the unsafe file recorded as left_unsafe", record)
+	}
+}
+
+// Source: docs/rtk-integration.md, an untracked file with no RTK block is finished without an alert.
+func TestCleanupOnceUntrackedFileWithoutRTKIsFinished(t *testing.T) {
+	dir, _ := onceRepo(t)
+	untracked := filepath.Join(dir, "CLAUDE.md")
+	data, alerts := t.TempDir(), 0
+	writeRules(t, untracked, onceRulesText+"\n\n"+memoryInstructions())
+
+	onceManager(t, data, dir, &alerts).CleanupRTKRulesFiles()
+
+	record := pcRead(t, filepath.Join(data, "rules_cleanup.json"))
+	if !strings.Contains(record, untracked) || !strings.Contains(record, "nothing_to_remove") {
+		t.Errorf("record = %s, want the untracked file finished as nothing_to_remove", record)
+	}
+	if alerts != 0 || pcRead(t, untracked) != onceRulesText+"\n\n"+memoryInstructions() {
+		t.Errorf("alerts = %d; want no alert and the file unchanged", alerts)
 	}
 }
 
@@ -227,7 +248,6 @@ func TestCleanupOnceFailedWriteIsTriedAgain(t *testing.T) {
 	}
 }
 
-// failingGit answers like git until the named subcommand, which gives no answer.
 type failingGit struct {
 	fakeGit
 	fail string
