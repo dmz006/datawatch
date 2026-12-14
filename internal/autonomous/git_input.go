@@ -33,6 +33,12 @@ func branchShapeOK(branch string) bool {
 	return true
 }
 
+// ValidBranchName is the whole test, both halves, for a branch name that came
+// from outside the daemon.
+func ValidBranchName(branch string) bool {
+	return branchCharsRe.MatchString(branch) && branchShapeOK(branch)
+}
+
 // taskGitCommands are the git commands the task-worktree code runs through
 // taskGitOut.
 var taskGitCommands = map[string]bool{

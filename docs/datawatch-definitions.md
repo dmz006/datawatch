@@ -2373,7 +2373,10 @@ daemon's own checkout, created automatically at `Run()` when
 `autonomous.worktree_base_repo` is configured and the PRD has no
 explicit `project_dir`/`project_profile`/`cluster_profile` (v9.0.19). Shares the base repo's `.git` object store —
 cheap, filesystem/git-level isolation only, not process/network
-isolation (that's `cluster_profile` dispatch's job). With
+isolation (that's `cluster_profile` dispatch's job). The Automaton's
+base branch override (`base_branch`, set with `set_git`) must be a branch
+name: anything else, such as a value beginning with `-`, is refused, and an
+empty value means the repository's default branch. With
 `PRD.Git.AutoPR: true`, a successfully-completed worktree-mode PRD
 pushes the branch and opens a real PR (one per PRD, not per task),
 then releases the local worktree: it is removed only when `cleanup_mode`

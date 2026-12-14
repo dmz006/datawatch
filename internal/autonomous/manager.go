@@ -8752,6 +8752,10 @@ func (m *Manager) SetPRDGit(prdID string, autoPR bool, baseBranch string) (*PRD,
 	if !ok {
 		return nil, fmt.Errorf("prd %q not found", prdID)
 	}
+	// The base reaches git argument positions, where a leading '-' is an option.
+	if baseBranch != "" && !ValidBranchName(baseBranch) {
+		return nil, fmt.Errorf("base branch %q is not a valid branch name", baseBranch)
+	}
 	m.store.WithLock(func() {
 		prd.Git.AutoPR = autoPR
 		prd.Git.BaseBranch = baseBranch

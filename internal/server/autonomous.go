@@ -3303,6 +3303,11 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 			return
 		}
+		// Checked before the push override is applied: a refusal writes nothing.
+		if req.BaseBranch != "" && !autonomous.ValidBranchName(req.BaseBranch) {
+			http.Error(w, fmt.Sprintf("base branch %q is not a valid branch name", req.BaseBranch), http.StatusBadRequest)
+			return
+		}
 		// Validate + apply the per-PRD push-on-complete override first so an
 		// invalid policy is rejected before any git field is written.
 		if req.PushOnComplete != nil {
