@@ -20,7 +20,7 @@ An Automaton is a graph of tasks. Tasks that do not depend on each other can run
 the same time. Two settings make that safe: **read-only tasks** skip the write lock,
 and a **worktree per task** gives every other parallel task its own copy of the
 project to write in. When a task is verified its work is **merged back** into the
-Automaton branch, in dependency order. A new task worktree also gets every file directly in the Automaton's `.datawatch/verify/` folder, so a verification script can use a helper beside it. This page shows how to look at the settings,
+Automaton branch, in dependency order. A new task worktree also gets every file directly in the `.datawatch/verify/` folder (the Automaton worktree's, its saved copy and the project's own), so a verification script can use a helper beside it. This page shows how to look at the settings,
 flag a task read only, read what happened and choose what a merge conflict does.
 
 The defaults below are the operator's choice for this installation. Other users may
