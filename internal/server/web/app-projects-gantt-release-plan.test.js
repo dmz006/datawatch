@@ -158,6 +158,7 @@ test('TestReleaseRows: an Automation item sends the release plan it was opened i
   for (const u of held) assert.match(u, /[?&]release_plan=p1(&|$)/);
 });
 
+// Source: docs/datawatch-definitions.md, Project timeline: only an Automation opened in a release plan names it.
 test('TestReleaseRows: a plan row and a release plan send no release_plan', async () => {
   const { sb, calls } = load(planHandler);
   await sb._projectsLoadGantt();

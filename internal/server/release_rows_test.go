@@ -14,7 +14,6 @@ import (
 	"github.com/dmz006/datawatch/internal/planrecords"
 )
 
-// An Automation chain under a release plan, and one Automaton nothing holds.
 type releaseRows struct {
 	t    *testing.T
 	s    *Server
@@ -103,7 +102,6 @@ func sortedIDs(ids ...string) string {
 	return strings.Join(ids, " ")
 }
 
-// The four places that say which Automata no release plan holds.
 func (x *releaseRows) withoutAPlan(want ...string) {
 	x.t.Helper()
 	var group []string
