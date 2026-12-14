@@ -52,7 +52,7 @@ func TestFinishedIdleCloseKeepsItsEndWhenThePaneGoesBeforeTheSave(t *testing.T) 
 	// The teardown push is the step between the mark and the saved end.
 	r.sess.ProjectDir = t.TempDir()
 	r.mgr.gitPushSettings = func() (string, string) {
-		_ = h.FakeTmux.KillSession(r.sess.TmuxSession)
+		_ = h.KillSession(r.sess.TmuxSession)
 		r.mgr.reconcileSessions(ctx)
 		during = logState(t, r, "pane gone before the end is saved")
 		return "never", ""
