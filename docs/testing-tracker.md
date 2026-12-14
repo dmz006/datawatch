@@ -221,6 +221,17 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## The cache folder sweep and its setting are removed (Unreleased)
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| No cleanup pass removes a temp folder datawatch did not record | `TestCleanupLeavesFoldersDatawatchDidNotRecord` | `go test ./internal/autonomous -run '^TestCleanupLeavesFoldersDatawatchDidNotRecord$'` | Stale go-build and Trivy scan-cache folders survive the daemon start pass with cleanup on and the old key set; no sweep audit event | unit | Yes | Pass | No | Not run on a daemon. |
+| A config file holding the old key loads and drops it on save | `TestRemovedCacheSweepKeyStillLoads`, `TestRemovedCacheSweepKeyIsDroppedOnSave` | `go test ./internal/config -run RemovedCacheSweep` | `Load` and `LoadSecure` read the file without error; the saved file no longer holds the key | unit | Yes | Pass | No | Not run on a daemon. |
+| The REST routes neither show nor store the old key | `TestRemovedCacheSweepSettingOnTheRoutes` | `go test ./internal/server -run RemovedCacheSweep` | GET shows no key; PUT /api/config answers 400 naming it unknown and stores the other key; PUT /api/autonomous/config ignores it | unit | Yes | Pass | No | Handler calls, not a running daemon. |
+| autonomous_config_set no longer takes the argument | `TestRemovedCacheSweepToolArgument` | `go test ./internal/mcp -run RemovedCacheSweep` | The argument is not declared and nothing is sent for it | unit | Yes | Pass | No | Stand-in REST server. |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

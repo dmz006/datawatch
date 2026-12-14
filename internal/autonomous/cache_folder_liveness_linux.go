@@ -1,14 +1,6 @@
 //go:build linux
 
-// Platform liveness probe for the cache-folder sweep (Linux).
-//
-// cacheFolderLiveness walks /proc: for every live pid it reads
-// /proc/<pid>/fd (the open handles) and /proc/<pid>/cwd (the working
-// directory) and reports held=true as soon as any of them points inside
-// the candidate folder. Processes that vanished between the directory
-// listing and the read are simply not holders. If /proc itself cannot be
-// read, the probe reports unknown (known=false) — the sweep then treats
-// the folder as held and keeps it, which is the safe default.
+// An unreadable /proc reports unknown, which callers treat as held.
 
 package autonomous
 

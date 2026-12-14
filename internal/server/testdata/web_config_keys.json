@@ -46,7 +46,6 @@
     "autonomous.automation.cleanup_max_removals_per_pass",
     "autonomous.automation.cleanup_mode",
     "autonomous.automation.cleanup_retention_hours",
-    "autonomous.automation.cleanup_shared_cache_sweep",
     "autonomous.automation.create_search_mode",
     "autonomous.automation.create_search_threshold",
     "autonomous.automation.dependency_update.enabled",

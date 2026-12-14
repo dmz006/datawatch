@@ -117,8 +117,9 @@ reads as expected.
 
 ## Temp sweep
 
-The **temp sweep** removes the daemon's scratch files for ended sessions and
-stale build and scan cache folders in the temporary directory. A path the file
+The **temp sweep** removes the daemon's scratch files for ended sessions. It
+removes only temp folders the daemon recorded, so Go build cache and Trivy
+scan-cache folders in the temporary directory are yours to remove. A path the file
 system refuses to read or remove is **skipped, not failed**: it is counted
 under skipped with reason `unreadable`, left in place, and removed on a later
 pass once readable. A pass with zero failures can still be holding such a path,
