@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.13 (2026-12-13).** A session keeps its recorded end while it is being closed; a daemon with an API token accepts Claude hook events; approving a draft first member starts its Automation; the lane utilization view shows plan usage. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.14 (2026-12-13).** Remote reap keeps a branch that origin holds more of; a saved default LLM backend applies without a restart; a requeued task's new work reaches the Automaton branch; a project policy applies by project membership; the operator pause holds the repo CI judge. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 
