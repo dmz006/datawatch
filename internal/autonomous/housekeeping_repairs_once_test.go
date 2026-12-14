@@ -106,7 +106,7 @@ func TestRepairReportOnceGoneThenBack(t *testing.T) {
 	// Back well inside the refusal hold: the unsafe case is a new one too.
 	f.findings = onceFindings()
 	h.passes(2)
-	h.wantCounts(t, "back", 4, 4, 2)
+	h.wantCounts(t, "back", 4, 4, 1)
 }
 
 func TestRepairReportOnceAcrossRestart(t *testing.T) {
@@ -123,7 +123,7 @@ func TestRepairReportOnceAcrossRestart(t *testing.T) {
 	h.passes(1)
 	f.findings = onceFindings()
 	h.passes(4)
-	h.wantCounts(t, "gone and back after a restart", 4, 2, 1)
+	h.wantCounts(t, "gone and back after a restart", 4, 2, 0)
 }
 
 func TestRepairReportOnceThenOnRepairs(t *testing.T) {

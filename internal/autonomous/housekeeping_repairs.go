@@ -275,7 +275,8 @@ func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f Repair
 	// A report or a skip is news once; an attempt is always recorded.
 	said := (rec.Kind == RepairWould || rec.Kind == RepairSkippedUnsafe) && r.alreadySaid(rec)
 	step := "repair:" + group
-	if led := r.hooks.Ledger; led != nil && !(said && led.Blocked(f.Subject, step, time.Time{}, rec.At, RefusalRetryHold)) {
+	held := r.hooks.Ledger.Blocked(f.Subject, step, time.Time{}, rec.At, RefusalRetryHold)
+	if led := r.hooks.Ledger; led != nil && !(said && held) {
 		switch rec.Kind {
 		case RepairFailed, RepairSkippedUnsafe:
 			led.RecordFirst(f.Subject, step, rec.Done, rec.At)
@@ -286,7 +287,7 @@ func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f Repair
 	if said {
 		return rec, false
 	}
-	if rec.Kind == RepairSkippedUnsafe {
+	if rec.Kind == RepairSkippedUnsafe && !held {
 		r.alertOnce(key, group, f)
 	}
 	r.append(rec)
