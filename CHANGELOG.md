@@ -22,6 +22,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A finished task whose merge fails for any reason now shows why: the merge block carries the error text and the next action, one alert is raised the first time, and the block goes when the merge lands. Before, only an uncommitted edit in the Automaton worktree was recorded.
 - Secret redaction and the push secret scan now recognise a secret whose variable name has a prefix joined by `_`, such as a deploy token variable. A push that adds such a line is now warned about or refused, as the `git.secret_scan` mode says.
 - The rule-proposal prompt names the project's configured rules file instead of always `AGENT.md`. With no rules file set it still names `AGENT.md`. Button labels and command help are unchanged.
+- The built-in merge pipeline now merges a project that has no version check script, no changelog or unreleased heading, or no `Current release:` line. It records each of those steps as skipped with "not run: ..." instead of failing. A pipeline you name yourself still fails, as does a branch that deletes one of these files.
+- The finish-time merge comparison counts a changelog, README line, registry or version file the project does not keep as not compared, not as a major difference.
 
 ### Added
 - Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.

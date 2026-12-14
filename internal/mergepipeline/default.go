@@ -26,7 +26,7 @@ import "time"
 //  7. set-readme-release-line: rewrite the version and date on the README's
 //     Current release: line to the release version and today's date. A line
 //     that already names the version is left alone. A README with no such
-//     line stops the pipeline.
+//     line stops the pipeline, unless it lacks that text altogether.
 //  8. commit-release-bump: stage only the two version files, the changelog
 //     and the README, and commit once, if anything is staged.
 //  9. tag-release: tag the bump commit with the new version.
@@ -45,6 +45,7 @@ import "time"
 // When merge-branches finds every branch already in main, nothing new is
 // released: steps 5 to 10 are recorded as skipped and nothing is pushed. The
 // deploy step still runs.
+// Built-in steps whose file or text the base commit lacks are also recorded not run.
 func DefaultDefinition() Definition {
 	return Definition{Steps: []Step{
 		{Name: "rebase-onto-main", Kind: KindCustom, Action: ActionRebaseOntoMain, OnFailure: OnFailureStop, Timeout: 5 * time.Minute},

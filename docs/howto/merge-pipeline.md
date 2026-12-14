@@ -831,12 +831,36 @@ In order:
 4. `merge-branches` (`merge_branches`) — merge each branch in order. A branch already contained in main is left in place and named as such in the step note. When every branch is already in main, the run has nothing new to release: the release steps 5 through 11 are each recorded as `skipped` (note `nothing new was released: every branch was already merged into main`), nothing is pushed, and the deploy step still runs.
 5. `set-release-version` (`set_release_version`) — set the release version in every version file, after the merge. A file that already carries the run's version is left alone.
 6. `add-changelog-heading` (`insert_changelog_heading`) — add the changelog heading for that version, and under it the Automaton's drafted entry when the merged work holds one (`docs/plans/drafts/<id>-changelog.md`, without its own heading). A changelog that already has a heading for it is left alone.
-7. `set-readme-release-line` (`set_readme_release_line`) — rewrite the version and date on the README's `Current release:` line to this release and today's date (UTC). The line must carry the shape `vX.Y.Z (YYYY-MM-DD)` — a line like `**Current release: v1.2.3 (2026-11-08).**` — or the step has nothing to rewrite and the run stops, naming the file and the missing shape. The rest of the line and file is left alone. A line that already names the version is left alone too. A README with no such line stops the run and names the file.
-8. `commit-release-bump` (`commit_release_bump`) — one commit of the version files, the changelog and the README; with nothing staged no commit is made.
+7. `set-readme-release-line` (`set_readme_release_line`) — rewrite the version and date on the README's `Current release:` line to this release and today's date (UTC). The line must carry the shape `vX.Y.Z (YYYY-MM-DD)` — a line like `**Current release: v1.2.3 (2026-11-08).**` — or the step has nothing to rewrite and the run stops, naming the file and the missing shape. The rest of the line and file is left alone. A line that already names the version is left alone too. A README with the `Current release:` text but no such line stops the run and names the file; a project with no README, or none with that text, has the step [not run](#files-a-project-does-not-keep).
+8. `commit-release-bump` (`commit_release_bump`) — one commit of the version files and, where the project keeps them, the changelog and the README; with nothing staged no commit is made.
 9. `tag-release` (`tag_release`) — tag that commit with the new version. A tag already on that commit is left alone. A tag of that name pointing at another commit fails the step, naming the tag and both commits — the daemon never moves a release tag, so resolving it is an operator call.
 10. `validate-release-bump` (`validate_release_bump`) — before anything leaves the machine, run the release-bump validator over the bump the earlier steps made (see [The release-bump validator](#the-release-bump-validator) below). A failing check fails this step and names each check that failed, so the push never runs. The result is kept on the run record as `validator`.
 11. `push-release` (`push_release`) — push main, and the tag when the run made one; fast-forward only.
 12. `deploy-latest` (`deploy_latest`) — run the deploy command; a failure does not fail the run (`on_failure: continue`).
+
+### Files a project does not keep
+
+The built-in pipeline does not stop a project that lacks a file one of its steps
+works on. It records the step `skipped`, with a detail that begins `not run: `
+and names what is missing, and goes on:
+
+| Step | Not run when the project has |
+|---|---|
+| `check-branch-versions` | no `scripts/check-merge-version.sh` |
+| `add-changelog-heading` (`insert_changelog_heading`) | no `CHANGELOG.md`, or none with a `## [Unreleased]` line |
+| `set-readme-release-line` | no `README.md`, or none with the text `Current release:` |
+
+For a missing changelog or README line, the matching validator check is recorded
+as passed with the same `not run: ...` detail, and the release commit leaves that
+file out. The other checks are unchanged.
+
+- **It is judged on the commit the run builds on**, not on the folder you have
+  open. A branch that deletes a file or line that commit has still fails, and an
+  ignored local file does not count. A symbolic link counts as there.
+- **Only the built-in pipeline skips**, including when it stands in for an
+  unusable project file (`fallback_on_bad_file: default`). A step you name in
+  your project's file or the daemon record fails as before.
+- `set-release-version` still fails when no version files are named.
 
 ### Why every merge step is safe to run twice
 
@@ -859,10 +883,10 @@ local `vX.Y.Z` tag instead):
 | Check name | What it requires |
 |---|---|
 | `version_variables_equal` | Every file in `version_files` carries the same `X.Y.Z` in its `var Version = "..."` line. A file with no such line fails the check. `version_files` has no default: with an empty list this check fails rather than guessing (see [Settings](#settings)). |
-| `changelog_heading_matches` | The first `## vX.Y.Z` heading in `CHANGELOG.md` is that version. |
+| `changelog_heading_matches` | The first `## vX.Y.Z` heading in `CHANGELOG.md` is that version. Recorded as passed, not run, where the built-in pipeline [does not run the step](#files-a-project-does-not-keep). |
 | `one_step_above_base` | In a daemon run: the version is exactly one patch, minor or major step above the version of the commit the merge is built on. Tags play no part, since most releases may have none. |
 | `tag_not_taken` | The tag `vX.Y.Z` is not on `origin`, and any local tag of that name points at HEAD. If `origin` cannot be queried, the check fails. |
-| `readme_line_matches` | The first `Current release:` line in `README.md` names that version. The check looks at the version only, not the date: a line that names the right version without the `(YYYY-MM-DD)` date still passes here — it is the `set-readme-release-line` step, not this validator, that requires the shape. |
+| `readme_line_matches` | The first `Current release:` line in `README.md` names that version. The check looks at the version only, not the date: a line that names the right version without the `(YYYY-MM-DD)` date still passes here — it is the `set-readme-release-line` step, not this validator, that requires the shape. Recorded as passed, not run, where the built-in pipeline [does not run the step](#files-a-project-does-not-keep). |
 
 The run record keeps the whole result under `validator`: `pass`, `version`,
 `checked_at`, and one entry per check with its `name`, `pass` and `detail`.
@@ -913,7 +937,8 @@ A branch ships into main: the release version is not a number the branch
 carries, it is resolved at merge time.
 
 - **Before anything merges**, the `check-branch-versions` step runs the
-  project's merge-version check (`scripts/check-merge-version.sh`) for each
+  project's merge-version check (`scripts/check-merge-version.sh`, where the
+  project has one) for each
   branch, against the version on main (M). A branch passes if it left the
   version as it was at the merge base, or if it already carries M with one
   more patch. One that sets some other version of its own is refused and
@@ -1118,7 +1143,8 @@ When the merge has landed and the shipped record has been written for the Automa
 
 - **Nothing without a plan.** Without a stored plan to compare — an Automaton that finished before reaching the plan step, or whose plan was pruned by retention — the comparison does no work at all: no git reads, no comparison record, no files written.
 - **Read from the ref, never the tree.** The landed state is read from the default branch's ref — the plan's base ref, or `main` when the plan has none — with `git show <ref>:<path>`, so the comparison sees what landed, not your working tree, and uncommitted changes cannot skew it. It reads the first `## ` heading of `CHANGELOG.md`, the `var Version` line of every version file the pipeline names (a file that is not on the ref, or lacks the line, reads as *not found* and shows up as `(missing)` in the version side of the difference), the `Current release` line of `README.md` whose version matches the plan, and the registry table row naming the Automaton — from the pipeline's post-ship registry file with its `{project}` placeholder filled in, or `docs/plans/README.md` when the pipeline names none.
-- **Not found is a fact, not an error.** A file or line that is absent reads as *not found* and feeds the comparison — a planned artefact found nowhere is the input to a difference, not a failure of the read.
+- **Not found is a fact, not an error.** A file or line that is absent reads as *not found* and feeds the comparison, not a failure of the read. In a file the project keeps, a planned artefact found nowhere is a difference.
+- **What the project does not keep is not compared.** No difference is recorded, and the item counts as *not compared*, for: the changelog heading when there is no `CHANGELOG.md`; the README line when there is no `README.md` or it has no `Current release` text; the registry row when the registry file is absent and the pipeline names none; the version when the pipeline names no version files.
 - **Differences are graded.** The plan and the landed state are compared field by field — version (every version file), changelog heading, README line, registry row, the parity-issue flag, and gate results. A difference is **major** when a version is wrong or missing, a planned heading, README line or registry row landed nowhere, a parity issue the plan required landed nowhere, or a planned gate is absent from the supervisor's manual gate record or present with a different result (only checked when that record is supplied — see below); **minor** when the heading, README line or registry row drifted in wording, or a parity issue landed where the plan did not require one.
 - **The comparison itself is not stored yet.** The `merge-comparisons/` store (one JSON per Automaton under the daemon's data directory, a temporary file renamed into place) exists in the code, but the shipped post-ship flow does not call it: the only thing the hook persists is the defect candidates. Saving the full comparison record is an open gap an operator should note, not something that happens today.
 - **Each difference leaves a defect candidate.** Every difference is recorded as a defect candidate on the Automaton: its severity, field, both values and the release size, with the status `candidate` and a content-derived identity key, stored as `defect-candidates/<id>.json` (one file per Automaton) under the data directory. The store is idempotent by content — re-running the comparison on an unchanged plan and landed state adds nothing — and a candidate is not yet a defect: filing it into the defect queue is a separate job.

@@ -36,6 +36,11 @@ type Landed struct {
 	ReadmeLine Value `json:"readme_line"`
 	// RegistryRow is the registry table row naming the Automaton.
 	RegistryRow Value `json:"registry_row"`
+	// What the project does not keep on the ref, so a plan has nothing to be held against.
+	NoChangelog    bool `json:"no_changelog,omitempty"`
+	NoReadmeLine   bool `json:"no_readme_line,omitempty"`
+	NoRegistry     bool `json:"no_registry,omitempty"`
+	NoVersionFiles bool `json:"no_version_files,omitempty"`
 }
 
 // LandedQuery names what to look for on the ref. Project selects the
@@ -80,11 +85,14 @@ func ReadLanded(ctx context.Context, repoPath, ref string, q LandedQuery) (Lande
 	if err != nil {
 		return Landed{}, err
 	}
+	out.NoChangelog = !ok
 	if ok {
 		out.ChangelogHeading = findHeading(changelog)
 	}
 
-	for _, vf := range q.Pipeline.EffectiveVersionFiles(q.Project) {
+	versionFiles := q.Pipeline.EffectiveVersionFiles(q.Project)
+	out.NoVersionFiles = len(versionFiles) == 0
+	for _, vf := range versionFiles {
 		content, ok, err := refFile(ctx, repoPath, ref, vf)
 		if err != nil {
 			return Landed{}, err
@@ -101,12 +109,14 @@ func ReadLanded(ctx context.Context, repoPath, ref string, q LandedQuery) (Lande
 	if err != nil {
 		return Landed{}, err
 	}
+	out.NoReadmeLine = !findReadmeLine(readme, "").Found
 	if ok {
 		out.ReadmeLine = findReadmeLine(readme, q.Version)
 	}
 
 	registryPath := q.Pipeline.EffectivePostShip().EffectiveRegistryFile()
-	if registryPath == "" {
+	named := registryPath != ""
+	if !named {
 		registryPath = DefaultRegistryFile
 	}
 	registryPath = strings.ReplaceAll(registryPath, "{project}", q.Project)
@@ -114,6 +124,7 @@ func ReadLanded(ctx context.Context, repoPath, ref string, q LandedQuery) (Lande
 	if err != nil {
 		return Landed{}, err
 	}
+	out.NoRegistry = !ok && !named
 	if ok {
 		out.RegistryRow = findRegistryRow(registry, q.AutomatonID)
 	}

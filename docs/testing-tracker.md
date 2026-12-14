@@ -69,6 +69,22 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Merges skip a release file the project does not have
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The built-in pipeline records a release step not run where the project lacks the file or line, and merges | `TestAbsentFileBuiltinPipelineMergesAndSaysNotRun`, `TestAbsentFileIsolatedRunSaysNotRun` | `go test ./internal/mergepipeline` | Temporary repository with no script, changelog or README line, in a plain and an isolated run | Unit | Yes | Pass | No | |
+| A local file that git ignores does not count as the project's | `TestAbsentFileIgnoredLocalFileIsNotTheProjects` | `go test ./internal/mergepipeline` | Ignored changelog and README in the checkout are skipped and left unchanged | Unit | Yes | Pass | No | |
+| A project's own pipeline naming those steps still fails | `TestAbsentFileProjectPipelineStillFails`, `TestAbsentFileProjectFilePipelineStillFails` | `go test ./internal/mergepipeline` | The same repository with a daemon record or a project file | Unit | Yes | Pass | No | |
+| A branch that deletes a file or line the base has still fails, as does a README line of another shape | `TestAbsentFileBaseThatKeepsItStillFails` | `go test ./internal/mergepipeline` | Built-in pipeline; nothing is pushed | Unit | Yes | Pass | No | |
+| A linked script folder or README is run, not read as absent | `TestAbsentFileLinkedFileIsNotReadAsAbsent` | `go test ./internal/mergepipeline` | Symbolic links in the base commit | Unit | Yes | Pass | No | |
+| This repository's own files still run every release step | `TestAbsentFileThisRepositoryRunsEveryStep` | `go test ./internal/mergepipeline` | Fixture holding this repository's changelog, README and version script | Unit | Yes | Pass | No | |
+| The compare counts what the project does not keep as not compared | `TestAbsentFileEachUnkeptItemIsNotCompared` | `go test ./internal/mergeshadow` | Ref without the files and settings naming none | Unit | Yes | Pass | No | |
+| A kept file lacking the entry, or a named registry file that is missing, still differs | `TestAbsentFileKeptFileLackingTheEntryStillDiffers`, `TestAbsentFileNamedRegistryThatIsMissingStillDiffers` | `go test ./internal/mergeshadow` | Ref with the files but not the entries | Unit | Yes | Pass | No | |
+| With all four kept the compare counts as before | `TestAbsentFileAllFourKeptCountAsBefore` | `go test ./internal/mergeshadow` | Ref holding the planned values | Unit | Yes | Pass | No | |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
