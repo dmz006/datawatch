@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +30,7 @@ const (
 	DefaultScriptDir     = "scripts"
 	// DefaultStepTimeout applies to a step that sets no timeout.
 	DefaultStepTimeout = 10 * time.Minute
+	notRunNote         = "not run: "
 	unreleasedHeading  = "## [Unreleased]"
 	checkVersionScript = "check-merge-version.sh"
 	// maxMainMovedRedos bounds how many times a run starts over from the
@@ -913,8 +916,16 @@ func (s *runState) action(ctx context.Context, step Step) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if note, err := s.changelogNotKept(ctx); note != "" || err != nil {
+			s.skipped = note != ""
+			return note, err
+		}
 		return s.insertReleaseEntry(v)
 	case ActionSetReadmeReleaseLine:
+		if note, err := s.readmeLineNotKept(ctx); note != "" || err != nil {
+			s.skipped = note != ""
+			return note, err
+		}
 		return s.setReadmeReleaseLine()
 	case ActionCommitReleaseBump:
 		return s.commitBump(ctx)
@@ -1056,6 +1067,12 @@ func (s *runState) checkBranchVersions(ctx context.Context) (string, error) {
 		if strings.HasPrefix(b, "-") {
 			return "", fmt.Errorf("invalid branch name %q", b)
 		}
+	}
+	if note, err := s.versionScriptNotKept(ctx); note != "" || err != nil {
+		s.skipped = note != ""
+		return note, err
+	}
+	for _, b := range s.req.Branches {
 		res, err := s.m.runCheck(ctx, s.r.Dir, "env", "MAIN_BRANCH="+s.r.mainBranch(), "bash", script, s.candidateRef(b))
 		if err != nil {
 			return tail(res.Out, 1500), fmt.Errorf("version check of %s did not finish: %w", b, err)
@@ -1066,6 +1083,61 @@ func (s *runState) checkBranchVersions(ctx context.Context) (string, error) {
 		}
 	}
 	return fmt.Sprintf("%d branch(es) passed the version check", len(s.req.Branches)), nil
+}
+
+// notKept is why the built-in pipeline leaves out the work on rel: the commit the run builds
+// on lacks the file, or what has looks for. It is "" for a project's own pipeline.
+func (s *runState) notKept(ctx context.Context, rel, lacking string, has func(string) bool) (string, error) {
+	if s.source != string(SourceDefault) || !filepath.IsLocal(rel) {
+		return "", nil
+	}
+	parts := strings.Split(path.Clean(filepath.ToSlash(rel)), "/")
+	entry := ""
+	for i := range parts {
+		// A link or submodule on the way is left to the step to judge.
+		if i > 0 && !strings.HasPrefix(entry, "040000 ") {
+			return "", nil
+		}
+		out, err := s.m.gitOK(ctx, s.r.Dir, "ls-tree", "--full-tree", s.baseHead, "--", strings.Join(parts[:i+1], "/"))
+		if err != nil {
+			return "", fmt.Errorf("look for %s at %s: %w", rel, shortSHA(s.baseHead), err)
+		}
+		if out == "" {
+			return notRunNote + "the project has no " + rel, nil
+		}
+		entry = out
+	}
+	if has == nil || !strings.HasPrefix(entry, "100") {
+		return "", nil
+	}
+	content, err := s.m.gitOK(ctx, s.r.Dir, "show", s.baseHead+":"+strings.Join(parts, "/"))
+	if err != nil {
+		return "", fmt.Errorf("read %s at %s: %w", rel, shortSHA(s.baseHead), err)
+	}
+	if has(content) {
+		return "", nil
+	}
+	return notRunNote + rel + " has no " + lacking, nil
+}
+
+func (s *runState) versionScriptNotKept(ctx context.Context) (string, error) {
+	dir, err := filepath.Rel(s.r.Dir, s.r.scriptDir())
+	if err != nil {
+		return "", err
+	}
+	return s.notKept(ctx, path.Join(filepath.ToSlash(dir), checkVersionScript), "", nil)
+}
+
+func (s *runState) changelogNotKept(ctx context.Context) (string, error) {
+	return s.notKept(ctx, s.r.changelog(), fmt.Sprintf("%q line", unreleasedHeading), func(content string) bool {
+		return slices.Contains(strings.Split(content, "\n"), unreleasedHeading)
+	})
+}
+
+func (s *runState) readmeLineNotKept(ctx context.Context) (string, error) {
+	return s.notKept(ctx, s.r.readme(), currentReleasePrefix+" text", func(content string) bool {
+		return strings.Contains(content, currentReleasePrefix)
+	})
 }
 
 // mergeBranches merges each branch in order. A branch the conflict policy
@@ -1159,10 +1231,20 @@ func (s *runState) commitBump(ctx context.Context) (string, error) {
 		return "", err
 	}
 	args := append([]string{"add", "--"}, s.r.versionFiles()...)
-	args = append(args, s.r.changelog())
+	noChangelog, err := s.changelogNotKept(ctx)
+	if err != nil {
+		return "", err
+	}
+	if noChangelog == "" {
+		args = append(args, s.r.changelog())
+	}
+	noReadmeLine, err := s.readmeLineNotKept(ctx)
+	if err != nil {
+		return "", err
+	}
 	// The README joins the bump when the project has one: its Current
 	// release: line is rewritten by set-readme-release-line.
-	if _, err := os.Stat(filepath.Join(s.r.Dir, filepath.FromSlash(s.r.readme()))); err == nil {
+	if _, err := os.Stat(filepath.Join(s.r.Dir, filepath.FromSlash(s.r.readme()))); err == nil && noReadmeLine == "" {
 		args = append(args, s.r.readme())
 	}
 	if _, err := s.m.gitOK(ctx, s.r.Dir, args...); err != nil {
@@ -1219,7 +1301,18 @@ func (s *runState) validateReleaseBump(ctx context.Context) (string, error) {
 		}
 		baseVersion, remote = v, s.iso.remote
 	}
+	noChangelog, err := s.changelogNotKept(ctx)
+	if err != nil {
+		return "", err
+	}
+	noReadmeLine, err := s.readmeLineNotKept(ctx)
+	if err != nil {
+		return "", err
+	}
 	res := ValidateReleaseBump(ctx, ValidateInput{
+		ChangelogNotRun: noChangelog,
+		ReadmeNotRun:    noReadmeLine,
+
 		Dir:           s.r.Dir,
 		VersionFiles:  s.r.versionFiles(),
 		ChangelogFile: s.r.changelog(),

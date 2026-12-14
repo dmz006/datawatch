@@ -452,7 +452,7 @@ Tools added in v5.9 → v5.26 (catch-up since the last doc sweep):
   ```
 
   A `limit` outside 1 to 1000 is refused with the daemon's message. Needs the autonomous read capability when called by a federated peer.
-- **`autonomous_lane_utilization`** — read how the lanes were used over a window ending now: per-lane busy and idle time in buckets, plus the lane fill status with its newest decisions. Read-only; returns the JSON of `GET /api/autonomous/lane-utilization` unchanged.
+- **`autonomous_lane_utilization`** — read how the lanes were used over a window ending now: per-lane busy and idle time in buckets, plus the lane fill status with its newest decisions and `verifier_slots` (total, in use and free verifier slots). Read-only; returns the JSON of `GET /api/autonomous/lane-utilization` unchanged.
 
   | Parameter | Required | Description |
   |---|---|---|
@@ -1736,6 +1736,12 @@ Session a3f2 killed.
 
 ---
 
+### `session_set_state`
+
+Set a session's state by hand. Parameters: `id` (string, required); `state` (string, required): `running`, `waiting_input`, `complete`, `killed`, `failed` or `rate_limited`. `killed` and `failed` are refused for a live session (running, waiting_input, stalled or rate_limited); end it with `kill_session`.
+
+---
+
 ### `session_children`
 
 List child sessions spawned by a given parent session. Useful for agents orchestrating sub-agents to check progress.
@@ -2332,7 +2338,8 @@ capability minimums (the built-in Ollama floor per known capability, with the op
 `autonomous.requirements.min_ollama.*` overrides), each known node's reported backend
 version against it (`meets`, `fails`, or `unknown` — an unknown version fails closed), the
 configured execution/planning/verification backends, and whether at least one of the
-two optional providers (a Claude backend, the local model pool) is configured. It is a
+two optional providers (a Claude backend, the local model pool) is configured. It also
+shows the verifier slots (total, in use, free; `none` when there are none). It is a
 report, not a gate: nothing is blocked on it. Proxies `GET
 /api/automation/requirements-report`; needs the autonomous read capability when called
 by a federated peer.
@@ -2502,7 +2509,7 @@ Projects sub-tab. The same data is on REST (`/api/projects…`), the CLI
 | `project_set_arcs` | write (deprecated old name and plan list; the registry plan records replace it, see `plan_migrate`) | `name`, `arcs` (required, an array; order is the plan order; `[]` clears) |
 | `project_rollup` | read | `name` (required), `window` (days, 1 to 365, default 7) |
 | `project_history` | read | `name` (required), `limit`, `cursor` |
-| `project_timeline` | read | Returns start, end, status and release per row, `depends_on` on task rows and `edges` (chain between Automata) on Automata-level and focus replies, unchanged from the daemon. Arguments: `name` (required); `level` (`arcs` default, `automata`, `tasks`), `parent` (plan id or `none`, with `automata`), `automaton` (with `tasks`), `focus` (one plan id or `none`, unpaged), `limit`, `cursor` |
+| `project_timeline` | read | Returns start, end, status and release per row, `depends_on` on task rows and `edges` (chain between Automata) on Automata-level and focus replies, and on a release plan opened with `level=automata` and `parent` set to its id, each item's `theme` and the plan's `themes`, unchanged from the daemon. Arguments: `name` (required); `level` (`arcs` default, `automata`, `tasks`), `parent` (plan id or `none`, with `automata`), `automaton` (with `tasks`), `focus` (one plan id or `none`, unpaged), `limit`, `cursor` |
 | `project_policy_effective` | read | `name` (required), `automaton` (optional top tier) |
 | `project_alias_delete` | write | `name` (required); the directory is not touched |
 

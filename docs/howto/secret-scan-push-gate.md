@@ -54,7 +54,7 @@ For each push attempt to a remote (default `origin`):
 | `private_key` | PEM private key blocks (`-----BEGIN … PRIVATE KEY…-----`) |
 | `aws_access_key` | AWS access key IDs (`AKIA`/`ASIA`/`ABIA`/`ACCA`/`A3T…` + 16 chars) |
 | `github_token` | GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` + 20–255 chars) |
-| `generic_token` | High-entropy values assigned to key-ish names (`api_key`, `token`, `secret`, `password`, …); an entropy gate keeps obvious placeholders like `aaaaaaaaaaaaaaaa` from matching |
+| `generic_token` | High-entropy values assigned to key-ish names (`api_key`, `token`, `secret`, `password`, …), also with a prefix joined by `_` (such as `DEPLOY_TOKEN`); an entropy gate keeps short obvious placeholders like `aaaaaaaaaaaaaaaa` from matching. The gate measures name and value together, so a long, varied name can still report a placeholder |
 | `slack_token` | Slack tokens (`xoxb-`, `xoxp-`, …) |
 
 An **unknown detector name is a hard error at scan time**, not a silent
@@ -116,7 +116,11 @@ datawatch's own repository declares `make check-outgoing`
 (`scripts/check-outgoing.sh`). It applies the local-environment leak classes
 (private addresses, home paths, email addresses and the private pattern list)
 to everything in the manifest, refuses any author, committer or tagger address
-that is not in `scripts/leak-check.allowed-emails`, and **requires**
+that is not in `scripts/leak-check.allowed-emails`, and refuses a placeholder
+address before that list is read: an address at `example.com`, `example.org` or
+`example.net`, a subdomain of any of the three, or a `.invalid` domain, even
+where the list would admit it. The finding names the object and the
+role only. It **requires**
 `.leak-patterns.local` in the main working tree with at least one pattern
 (`make leak-patterns-init` creates it). Its output names places and classes,
 never matched text; a file or ref name that matches is shown by number. To run

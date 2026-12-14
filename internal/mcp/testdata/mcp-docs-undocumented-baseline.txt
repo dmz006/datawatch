@@ -292,7 +292,6 @@ server_get
 server_list
 server_test
 server_update
-session_set_state
 session_summarize
 set_session_priority
 skill_load

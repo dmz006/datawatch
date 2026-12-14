@@ -12,6 +12,7 @@ import (
 
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/planrecords"
 )
 
 var timelineNow = time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC)
@@ -704,5 +705,22 @@ func TestProjectTimeline_AutomatonFinishedNotMergedMergeState(t *testing.T) {
 	}
 	if _, ok := m2["merge_state"]; ok {
 		t.Errorf("f2 JSON %s must omit merge_state (omitempty)", b2)
+	}
+}
+
+// Source: design 2026-11-27 B, "loaded when opened": opening one release plan reads only that plan.
+func TestProjectTimeline_ReleaseChildLevelReadsOnlyItsPlan(t *testing.T) {
+	var read []string
+	in := timelineInput{
+		Level: "automata", Parent: "r10",
+		Releases: []planrecords.Summary{{UID: "u10", ID: "r10", Title: "10.0"}, {UID: "u11", ID: "r11", Title: "11.0"}},
+		PlanItems: func(uid string) (planrecords.ThemesView, error) {
+			read = append(read, uid)
+			return planrecords.ThemesView{}, nil
+		},
+	}
+	tlBuild(t, in)
+	if len(read) != 1 || read[0] != "u10" {
+		t.Fatalf("a level request for r10 read plans %v, want only u10", read)
 	}
 }

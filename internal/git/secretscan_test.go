@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -352,5 +353,46 @@ func TestScanUnpushedFingerprintIsDeterministic(t *testing.T) {
 	}
 	if len(fa) != 16 {
 		t.Errorf("fingerprint length = %d, want 16", len(fa))
+	}
+}
+
+// Source: git.secret_scan allow-list; one entry still covers a line another detector already reports.
+func TestPrefixedNameDoesNotReportASecondFinding(t *testing.T) {
+	token := "gh" + "p_" + "aB3dE5gH7jK9mN1pQ4rS" + "tU6vW8xY0z"
+	value := fakeGenericValue()
+	fp := func(m string) string { short, _ := secretFingerprint(m); return short }
+	github := SecretFinding{Detector: DetectorGitHubToken, Fingerprint: fp(token)}
+	generic := func(m string) SecretFinding {
+		return SecretFinding{Detector: DetectorGenericToken, Fingerprint: fp(m)}
+	}
+	onlyGeneric, err := resolveDetectors([]string{DetectorGenericToken})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, line string
+		dets       []secretDetector
+		want       []SecretFinding
+	}{
+		{"prefixed name, token of another detector", "DEPLOY_" + "TOKEN=" + token, builtInDetectors,
+			[]SecretFinding{github}},
+		{"that detector not selected", "DEPLOY_" + "TOKEN=" + token, onlyGeneric,
+			[]SecretFinding{generic("DEPLOY_" + "TOKEN=" + token)}},
+		{"compound key word, reported twice before", "auth_" + "token=" + token, builtInDetectors,
+			[]SecretFinding{github, generic("auth_" + "token=" + token)}},
+		{"earlier prefixed name keeps the old finding", "A_" + "TOKEN=" + value + " token=" + value, builtInDetectors,
+			[]SecretFinding{generic("token=" + value)}},
+		{"low-variety earlier prefixed name", "A_" + "TOKEN=" + fakeGenericPlaceholder() + " token=" + value, builtInDetectors,
+			[]SecretFinding{generic("token=" + value)}},
+		{"old match inside a prefixed one", "MY_" + "auth-" + "token=" + value, builtInDetectors,
+			[]SecretFinding{generic("token=" + value)}},
+	} {
+		if got := matchLine(c.line, c.dets, ScanOptions{}); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+	old := ScanOptions{Fingerprints: []string{fp("token=" + value)}}
+	if got := matchLine("MY_"+"auth-"+"token="+value, builtInDetectors, old); len(got) != 0 {
+		t.Errorf("allow-listed before the prefix was recognised: got %v", got)
 	}
 }

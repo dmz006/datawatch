@@ -192,18 +192,6 @@ test('a long project pages with next_cursor', async () => {
   assert.equal(urlsWith(calls, 'cursor=c2').length, 1);
 });
 
-test('the size cap keeps 40 rows and says how many there are', async () => {
-  const rows = [];
-  for (let i = 0; i < 55; i++) rows.push(arcRow('r' + i, 30, 2, { has_children: false }));
-  const { sb } = load(() => ({ rows }));
-  await sb._projectsLoadGantt();
-  await flushAsync();
-  const html = sb._projectGanttHTML();
-  assert.equal(vm.runInContext('_PROJECTS_GANTT_MAX_ROWS', sb), 40);
-  assert.equal((html.match(/data-key="arc:/g) || []).length, 40);
-  assert.match(html, /Showing 40 of 55 rows\./);
-});
-
 test('running work draws to now and reads now', async () => {
   const handler = u => u.includes('level=arcs')
     ? { rows: [arcRow('a1', 30, null, { running: true, last: null })] }

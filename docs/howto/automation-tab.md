@@ -323,7 +323,7 @@ question states**.
 
 Clicking a Triage card opens its detail panel.
 
-**A blocked merge on the card.** A finished task's work does not always merge into the Automaton branch at once. If the Automaton worktree holds a stale uncommitted edit, the merge cannot go ahead and the work waits, still safe on the task's own branch. The needs-attention card then lists that Automaton as having a merge blocked, with the task, the reason (for example that the worktree has uncommitted changes, and which files) and the action to take (commit or discard that edit). The same reason and action show on the Automaton's own card. The card clears by itself once the merge goes through.
+**A blocked merge on the card.** A finished task's work does not always merge into the Automaton branch at once. If the Automaton worktree holds a stale uncommitted edit, or any other failure of the merge, the merge cannot go ahead and the work waits, still safe on the task's own branch. The needs-attention card then lists that Automaton as having a merge blocked, with the task, the reason (for example that the worktree has uncommitted changes, and which files; for any other failure of the merge, the error text) and the action to take (commit or discard that edit, or fix the cause named in the reason). The same reason and action show on the Automaton's own card. The card clears by itself once the merge goes through.
 
 ### The cards on the other sub-tabs
 

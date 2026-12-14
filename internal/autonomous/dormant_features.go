@@ -29,6 +29,11 @@ const (
 	DormantKeyNotifyForward   = "autonomous.notify.forwarding.enabled"
 	DormantKeyMergeUntil      = "supervisor_loop.run_merge_until_conflict.enabled"
 	DormantKeyMergePending    = "autonomous.automation.merge_pending_mode"
+	DormantKeyWake            = "supervisor_loop.wake.enabled"
+	DormantKeyAutonomous      = "autonomous.enabled"
+	DormantKeyMergeDeployRun  = "autonomous.automation.merge_deploy_run_enabled"
+	DormantKeyCleanupMode     = "autonomous.automation.cleanup_mode"
+	DormantKeyNotifyWebhook   = "autonomous.notify.webhook.enabled"
 )
 
 // noRecordFound is the Evidence when no record exists for a feature.
@@ -130,6 +135,34 @@ func dormantSpecs() []dormantSpec {
 		boolSpec(DormantKeyNotifyForward, "Notification forwarding",
 			"When on, Automata lifecycle events are forwarded to and received from registered federation peers.",
 			func(c *config.Config) bool { return c.Autonomous.Notify.Forwarding.Enabled }),
+		boolSpec(DormantKeyWake, "Supervisor loop event wake",
+			"When on, a supervisor loop wakes at once on a finding or lifecycle event instead of waiting for its scheduled interval.",
+			func(c *config.Config) bool {
+				s, _ := supervisorloop.ParseSettings(c.Autonomous.SupervisorLoop)
+				return s.Wake.Enabled
+			}),
+		boolSpec(DormantKeyAutonomous, "Automata background loop",
+			"When on, the daemon runs the Automata background loop (timed merge retries, clean-up passes and the daily pending-branch alert); running an Automaton yourself still works when this is off.",
+			func(c *config.Config) bool { return c.Autonomous.Enabled }),
+		boolSpec(DormantKeyMergeDeployRun, "Merge and deploy runs",
+			"When on, a merge run or deploy run request may act; when off each request is refused and audited, and the supervisor loop merge and deploy jobs are held.",
+			func(c *config.Config) bool { return c.Autonomous.MergeDeployRunEnabled }),
+		{key: DormantKeyCleanupMode, name: "Housekeeping cleanup mode",
+			purpose: "The cleanup mode defaults to report, which only records what it would remove; it is dormant until set to on, and off skips it.",
+			read: func(cfg *config.Config) (string, string, string, bool) {
+				def := (config.AutonomousAutomationConfig{}).EffectiveCleanupMode()
+				mode := cfg.Autonomous.Automation.EffectiveCleanupMode()
+				switch mode {
+				case config.CleanupModeOff:
+					return def, mode, DormantStateOff, true
+				case config.CleanupModeReport:
+					return def, mode, DormantStateShadow, true
+				}
+				return def, mode, "", false
+			}},
+		boolSpec(DormantKeyNotifyWebhook, "Notification webhook",
+			"When on, Automata lifecycle events are posted to the outbound webhook subscriptions.",
+			func(c *config.Config) bool { return c.Autonomous.Notify.Webhook.Enabled }),
 		{key: DormantKeyMergeUntil, name: "Supervisor loop merge step (run_merge_until_conflict)",
 			purpose: "When on, the supervisor loop runs the merge pipeline for finished Automata until one conflicts and keeps the newest conflict for the operator to see.",
 			read: func(cfg *config.Config) (string, string, string, bool) {

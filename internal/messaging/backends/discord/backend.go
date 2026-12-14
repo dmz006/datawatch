@@ -5,6 +5,7 @@ package discord
 import (
 	"context"
 	"fmt"
+	"runtime/debug"
 	"strings"
 
 	"github.com/bwmarrin/discordgo"
@@ -139,7 +140,7 @@ func (b *Backend) Subscribe(ctx context.Context, handler func(messaging.Message)
 		if b.channelID != "" && m.ChannelID != b.channelID {
 			return
 		}
-		handler(messaging.Message{
+		deliver(handler, messaging.Message{
 			ID:         m.ID,
 			GroupID:    m.ChannelID,
 			Sender:     m.Author.ID,
@@ -168,3 +169,13 @@ func (b *Backend) SelfID() string {
 
 // Close shuts down the Discord session.
 func (b *Backend) Close() error { return b.session.Close() }
+
+// discordgo runs message handlers on its own goroutine, outside the router guard, so a panic here would end the daemon.
+func deliver(handler func(messaging.Message), msg messaging.Message) {
+	defer func() {
+		if p := recover(); p != nil {
+			fmt.Printf("[discord] message handler panic (recovered): %v\n%s", p, debug.Stack())
+		}
+	}()
+	handler(msg)
+}

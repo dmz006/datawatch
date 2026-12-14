@@ -190,7 +190,7 @@ test('#projects and #projects/acme both open Overview', async () => {
   }
 });
 
-test('the Gantt sub-tab draws the Gantt alone and keeps the size cap', async () => {
+test('the Gantt sub-tab draws the Gantt alone and every loaded row, with no 40-row cut-off', async () => {
   const { sb, out } = await open({ hash: '#projects/acme/gantt' });
   const rows = [];
   for (let i = 0; i < 60; i++) {
@@ -203,8 +203,8 @@ test('the Gantt sub-tab draws the Gantt alone and keeps the size cap', async () 
   const body = out.view.slice(out.view.indexOf('id="projectsSubtabBody"'));
   assert.match(body, /id="projectGantt"/);
   assert.doesNotMatch(body, /project-merge-pipeline|project-policy-effective|id="projectEvents"|project-progress/, 'no other section is in the body');
-  assert.match(body, /Showing 40 of 60 rows\./);
-  assert.equal((body.match(/data-kind="arc"/g) || []).length, 40, 'at most 40 rows are drawn');
+  assert.doesNotMatch(body, /Showing 40 of 60 rows\./);
+  assert.equal((body.match(/data-kind="arc"/g) || []).length, 60, 'every loaded row is drawn');
 });
 
 test('there is no Policy sub-tab: a policy choice falls back to Overview and the policy Settings link sits by the project name', async () => {

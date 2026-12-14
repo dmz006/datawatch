@@ -125,8 +125,8 @@ async function seedSessions() {
 
 async function cleanupSessions() {
   await Promise.all(seededIds.map(async (id) => {
+    try { await api('/api/sessions/kill', 'POST', { id }); } catch { /* best-effort */ }
     try { await api('/api/sessions/delete', 'POST', { id }); } catch { /* best-effort */ }
-    try { await api('/api/sessions/state', 'POST', { id, state: 'killed' }); } catch { /* best-effort */ }
   }));
   console.log(`[TS-797] cleanup: disposed ${seededIds.length} seeded session(s)`);
 }

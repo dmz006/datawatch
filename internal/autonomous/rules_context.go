@@ -437,6 +437,11 @@ func (m *Manager) resolvedRulesContextDir(dir string) ResolvedRulesContext {
 	return p
 }
 
+// RulesFileFor lets a prompt built outside this package name the same rules file as the daemon's own.
+func (m *Manager) RulesFileFor(dir string) string {
+	return m.resolvedRulesContextDir(dir).RulesFile
+}
+
 // presentRulesContextNames returns the configured file names (rules
 // file first, then context files in configured order, deduplicated)
 // that actually exist at the root of prd.ProjectDir.

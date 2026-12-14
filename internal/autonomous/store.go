@@ -70,6 +70,8 @@ type Store struct {
 	// mutateSaveHook is test-only: it runs before MutatePRD saves, with the
 	// changed record and the store lock held.
 	mutateSaveHook func(p *PRD)
+	// createdHook is told of each new Automaton once it is saved, without mu held.
+	createdHook func(id string)
 
 	// objectTagDeriver, when wired (NewManager does), re-derives the
 	// object system tags under the live tags.placement block and replaces
@@ -113,6 +115,12 @@ func (s *Store) SetObjectTagDeriver(d ObjectTagDeriver) {
 	s.objectTagDeriver = d
 }
 
+func (s *Store) setCreatedHook(fn func(id string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.createdHook = fn
+}
+
 // CreatePRD generates an ID, persists, and returns the new PRD.
 func (s *Store) CreatePRD(spec, projectDir, backend, model string, effort Effort) (*PRD, error) {
 	return s.CreatePRDWithParent(spec, projectDir, backend, model, effort, "", "", 0)
@@ -127,13 +135,21 @@ func (s *Store) CreatePRDWithParent(spec, projectDir, backend, model string, eff
 		return nil, fmt.Errorf("spec required")
 	}
 	left := s.idLeftovers(projectDir)
+	var prd *PRD
+	var created func(id string)
+	// Deferred before the unlock so that it runs after it: the hook reads the store.
+	defer func() {
+		if created != nil {
+			created(prd.ID)
+		}
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id, err := s.unusedIDLocked(newID, left, nil)
 	if err != nil {
 		return nil, fmt.Errorf("new automaton id: %w", err)
 	}
-	prd := &PRD{
+	prd = &PRD{
 		ID:           id,
 		Spec:         spec,
 		ProjectDir:   projectDir,
@@ -151,6 +167,7 @@ func (s *Store) CreatePRDWithParent(spec, projectDir, backend, model string, eff
 	if err := s.persistPRD(prd.ID); err != nil {
 		return nil, err
 	}
+	created = s.createdHook
 	return prd, nil
 }
 
@@ -236,7 +253,7 @@ func (s *Store) DeletePRD(id string) error {
 // updated PRD. Refuses to edit a PRD that's currently `running` to
 // avoid racing the executor walk.
 func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
-	return s.updatePRDFields(id, title, spec, titleMarkKeep)
+	return s.updatePRDFields(id, title, spec, titleMarkKeep, 0)
 }
 
 // UpdatePRDFieldsDatawatch is UpdatePRDFields for a title datawatch itself
@@ -245,7 +262,7 @@ func (s *Store) UpdatePRDFields(id, title, spec string) (*PRD, error) {
 // held is cleared, so planning can name the Automaton again. The title and its
 // kind are saved in one write.
 func (s *Store) UpdatePRDFieldsDatawatch(id, title, spec string) (*PRD, error) {
-	return s.updatePRDFields(id, title, spec, titleMarkDatawatch)
+	return s.updatePRDFields(id, title, spec, titleMarkDatawatch, 0)
 }
 
 // titleMark says how a title write sets TitleKind. It is applied inside the
@@ -268,7 +285,7 @@ const (
 // mark to its TitleKind, then saves once. Title, kind and revision reach disk
 // together. A title write that marks the record bumps its revision, as
 // SavePRD did before the kind moved into this write.
-func (s *Store) updatePRDFields(id, title, spec string, mark titleMark) (*PRD, error) {
+func (s *Store) updatePRDFields(id, title, spec string, mark titleMark, expectedRev int) (*PRD, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.prds[id]
@@ -277,6 +294,9 @@ func (s *Store) updatePRDFields(id, title, spec string, mark titleMark) (*PRD, e
 	}
 	if p.Status == PRDRunning {
 		return nil, fmt.Errorf("prd %q is running; cancel first", id)
+	}
+	if expectedRev != 0 && p.Rev != expectedRev {
+		return nil, ErrPRDStale
 	}
 	before := p.Title
 	if title != "" {

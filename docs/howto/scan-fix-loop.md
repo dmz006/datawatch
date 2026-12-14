@@ -139,6 +139,9 @@ task), and **Propose AGENT.md Rules** (rule-edit proposals to prevent
 recurrence) buttons. The loop's outcome arrives as a toast and the tab
 re-renders the fresh scan result.
 
+A rule proposal is written against the project's configured rules file,
+`AGENT.md` when none is set.
+
 ### REST
 
 ```sh

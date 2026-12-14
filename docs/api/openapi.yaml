@@ -8083,9 +8083,11 @@ paths:
                 title: {type: string, description: "New title; omit to keep the current title. A changed title is kept as typed, so planning and re-planning never replace it. Resending the same title (ignoring surrounding space) does not pin it. A blank title clears the typed mark so planning can name the Automaton again."}
                 spec: {type: string, description: "New spec text; omit to keep the current spec"}
                 actor: {type: string, description: "Defaults to operator"}
+                expected_rev: {type: integer, description: "Optional. The Automaton's `rev` as the caller read it; 0 or omitted skips the check"}
       responses:
         "200": {description: Updated PRD}
         "400": {description: "Neither title nor spec given, a spec carrying the truncation marker (a capped copy), or the Automaton is not editable"}
+        "409": {description: "The Automaton changed since it was read (its `rev` is no longer `expected_rev`); nothing was saved"}
         "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
   /api/autonomous/prds/{id}/plan_coverage/acknowledge:
     post:
@@ -11558,10 +11560,14 @@ paths:
   /api/sessions/state:
     post:
       summary: Manual state override (operator only — bypasses idle-detection)
+      description: >-
+        killed and failed are refused for a live session (running, waiting_input,
+        stalled, rate_limited): the record is left as it was. End a live session
+        with POST /api/sessions/kill.
       operationId: sessionStateOverride
       tags: [Sessions]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [id, state], properties: {id: {type: string}, state: {type: string, enum: [running, waiting_input, complete, killed, rate_limited]}}}}}}
-      responses: {"200": {description: OK}, "400": {description: Bad state}, "404": {description: Not found}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [id, state], properties: {id: {type: string}, state: {type: string, enum: [running, waiting_input, stalled, complete, killed, failed, rate_limited]}}}}}}
+      responses: {"200": {description: OK}, "400": {description: "Bad state, or killed or failed for a live session"}, "404": {description: Not found}}
 
   /api/sessions/set_priority:
     post:
@@ -12848,8 +12854,12 @@ paths:
         fetch every task up front. `level=arcs` (default) gives one row per arc
         spanning the earliest to the latest activity of its Automata and their
         tasks, plus a row of kind `unassigned` for Automata no arc and no release plan holds (matched
-        by project directory only as a fallback). `level=automata` lists Automata
-        under `parent` (an arc id, or `none` for Automata with no arc).
+        by project directory only as a fallback). It also gives one row of kind
+        `release_plan` per release plan, which opens on demand. `level=automata`
+        lists Automata under `parent` (an arc id, or `none` for Automata with no arc);
+        under a release plan id it lists that plan's items with a `theme` on each
+        row and the plan's `themes` list, and under an `automation` row it lists
+        that Automation's Automata.
         `level=tasks` lists the tasks of the Automaton named by `automaton`.
         `focus` returns one arc's Automata and their tasks in a single reply.
         Work still running has `last` null and `running` true. An arc with no
@@ -12872,7 +12882,7 @@ paths:
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}, description: "Project alias"}
         - {name: level, in: query, required: false, schema: {type: string, enum: [arcs, automata, tasks], default: arcs}, description: "Which level to return"}
-        - {name: parent, in: query, required: false, schema: {type: string}, description: "level=automata: arc id, or the value none for Automata with no arc"}
+        - {name: parent, in: query, required: false, schema: {type: string}, description: "level=automata: arc id, release plan id, Automation id, or the value none for Automata with no arc"}
         - {name: automaton, in: query, required: false, schema: {type: string}, description: "level=tasks: the Automaton id"}
         - {name: focus, in: query, required: false, schema: {type: string}, description: "One arc id (or none): its Automata and tasks in one reply, not paged"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}, description: "Rows per page"}
@@ -12898,7 +12908,7 @@ paths:
                     items:
                       type: object
                       properties:
-                        kind: {type: string, enum: [arc, automaton, task, unassigned]}
+                        kind: {type: string, enum: [arc, automaton, task, unassigned, release_plan, automation]}
                         id: {type: string}
                         title: {type: string}
                         state: {type: string}
@@ -12912,6 +12922,16 @@ paths:
                         status: {type: string, enum: [completed, running, waiting, blocked, failed, cancelled]}
                         release: {type: string, description: Release a shipped Automaton merged into}
                         depends_on: {type: array, items: {type: string}, description: Task ids a task row waits for}
+                        theme: {type: string, description: Theme id of a release plan item}
+                  themes:
+                    type: array
+                    description: Themes of a release plan, on level=automata with parent set to the plan id
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        items: {type: integer}
                   edges:
                     type: array
                     description: Chain edges between Automata, on level=automata and focus replies
@@ -14972,6 +14992,13 @@ components:
             points: {type: number}
             tokens: {type: integer}
             percent_of_plan: {type: number}
+        verifier_slots:
+          type: object
+          description: The verifier capacity the ledger admits verifier sessions on.
+          properties:
+            total: {type: integer}
+            in_use: {type: integer}
+            free: {type: integer}
     LaneFillStatus:
       type: object
       description: The lane fill status, as GET /api/autonomous/lane-fill returns it.
@@ -16498,6 +16525,12 @@ components:
               actor: {type: string}
               note: {type: string}
               verdict_outcome: {type: string}
+              note_id: {type: string, description: "Doer action note: its id, used to fill in its outcome later"}
+              task_id: {type: string, description: "Doer action note: the task it touched; empty when it acted on the Automaton"}
+              finding_key: {type: string, description: "Doer action note: the finding it answered"}
+              action: {type: string, description: "Doer action note: what was done"}
+              question_id: {type: string, description: "Question the entry waited on or records"}
+              outcome: {type: string, description: "Doer action note: what was seen after the action, filled in later"}
         cost:
           type: object
           properties:

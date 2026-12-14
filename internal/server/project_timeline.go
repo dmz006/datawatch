@@ -41,6 +41,7 @@ import (
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
+	"github.com/dmz006/datawatch/internal/planrecords"
 )
 
 const (
@@ -49,10 +50,12 @@ const (
 	timelineLevelTasks    = "tasks"
 	timelineLevelFocus    = "focus"
 
-	timelineKindArc        = "arc"
-	timelineKindAutomaton  = "automaton"
-	timelineKindTask       = "task"
-	timelineKindUnassigned = "unassigned"
+	timelineKindArc         = "arc"
+	timelineKindAutomaton   = "automaton"
+	timelineKindTask        = "task"
+	timelineKindUnassigned  = "unassigned"
+	timelineKindReleasePlan = "release_plan"
+	timelineKindAutomation  = "automation"
 
 	// timelineNone is the parent value for Automata that no arc holds.
 	timelineNone = "none"
@@ -82,6 +85,13 @@ type timelineRow struct {
 	// MergeState is the derived, read-only merge state of an Automaton row
 	// (finished_not_merged). Omitted when the record has none.
 	MergeState string `json:"merge_state,omitempty"`
+	Theme      string `json:"theme,omitempty"`
+}
+
+type timelineTheme struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Items int    `json:"items"`
 }
 
 // timelineEdge is one dependency between two Automata of an arc: From finishes
@@ -106,15 +116,16 @@ const (
 
 // projectTimeline is the GET /api/projects/{name}/timeline response.
 type projectTimeline struct {
-	Project     string        `json:"project"`
-	GeneratedAt time.Time     `json:"generated_at"`
-	Level       string        `json:"level"`
-	Parent      string        `json:"parent"`
-	Limit       int           `json:"limit"`
-	Total       int           `json:"total"`
-	HasMore     bool          `json:"has_more"`
-	NextCursor  string        `json:"next_cursor,omitempty"`
-	Rows        []timelineRow `json:"rows"`
+	Project     string          `json:"project"`
+	GeneratedAt time.Time       `json:"generated_at"`
+	Level       string          `json:"level"`
+	Parent      string          `json:"parent"`
+	Limit       int             `json:"limit"`
+	Total       int             `json:"total"`
+	HasMore     bool            `json:"has_more"`
+	NextCursor  string          `json:"next_cursor,omitempty"`
+	Rows        []timelineRow   `json:"rows"`
+	Themes      []timelineTheme `json:"themes,omitempty"`
 	// Edges is set on level=automata and focus replies.
 	Edges []timelineEdge `json:"edges,omitempty"`
 }
@@ -139,6 +150,8 @@ type timelineInput struct {
 	// ReleaseHeld says whether a release plan holds an Automaton. One that no
 	// arc holds but a release plan does is attributed, so it is not unassigned.
 	ReleaseHeld func(automatonID string) bool
+	Releases    []planrecords.Summary
+	PlanItems   func(planUID string) (planrecords.ThemesView, error)
 	// MergeState returns the derived merge_state of one Automaton. Nil hides it.
 	MergeState func(e autonomous.SummaryEntry) string
 	Limit      int
@@ -631,6 +644,228 @@ func timelineAutomationsFor(parent string, arcs map[string]bool, autos []*autono
 	return out
 }
 
+// Automata in a release group come from summary entries, so a level request loads no Automaton record.
+type timelineReleases struct {
+	byID       map[string]*autonomous.SummaryEntry
+	members    map[string][]*autonomous.SummaryEntry
+	names      map[string]string
+	mergeState func(e autonomous.SummaryEntry) string
+}
+
+func newTimelineReleases(in timelineInput, mem projectMembership) timelineReleases {
+	t := timelineReleases{byID: map[string]*autonomous.SummaryEntry{}, members: map[string][]*autonomous.SummaryEntry{},
+		names: map[string]string{}, mergeState: in.MergeState}
+	for _, a := range in.Automations {
+		if a != nil {
+			t.names[a.ID] = a.Name
+		}
+	}
+	for i := range in.Entries {
+		p := &in.Entries[i]
+		t.byID[p.ID] = p
+		auto := p.AutomationID
+		if auto == "" {
+			auto = mem.memberOf[p.ID]
+		}
+		if auto != "" && !p.IsTemplate {
+			t.members[auto] = append(t.members[auto], p)
+		}
+	}
+	return t
+}
+
+// In a release group the created time is not a start date, so no started task means no bar.
+func (t timelineReleases) automatonRow(p *autonomous.SummaryEntry) timelineRow {
+	row := timelineAutomatonRow(p, t.mergeState)
+	if !timelineHasStart(p) {
+		row.First, row.Last, row.Start, row.End, row.Running = nil, nil, nil, nil, false
+	}
+	return row
+}
+
+func timelineHasStart(p *autonomous.SummaryEntry) bool {
+	for i := range p.Tasks {
+		if p.Tasks[i].StartedAt != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func timelineStartedSpan(list []*autonomous.SummaryEntry) timelineSpan {
+	var s timelineSpan
+	for _, p := range list {
+		if timelineHasStart(p) {
+			sp := timelineAutomatonSpan(p)
+			s.add(sp.first, sp.last, sp.running)
+		}
+	}
+	return s
+}
+
+// An Automaton with no record still lists, from the title and state the plan last stored.
+func (t timelineReleases) entries(it planrecords.ThemeItem) []*autonomous.SummaryEntry {
+	if it.Kind == planrecords.ItemAutomation {
+		return t.members[it.ID]
+	}
+	if p := t.byID[it.ID]; p != nil {
+		if p.IsTemplate {
+			return nil
+		}
+		return []*autonomous.SummaryEntry{p}
+	}
+	return []*autonomous.SummaryEntry{{ID: it.ID, Title: it.Title, Status: autonomous.PRDStatus(it.State)}}
+}
+
+func (t timelineReleases) items(v planrecords.ThemesView) (items []planrecords.ThemeItem, themeOf []string, themes []timelineTheme) {
+	add := func(theme string, list []planrecords.ThemeItem) int {
+		n := 0
+		for _, it := range list {
+			if p := t.byID[it.ID]; it.Kind == planrecords.ItemAutomaton && p != nil && p.IsTemplate {
+				continue
+			}
+			items, themeOf = append(items, it), append(themeOf, theme)
+			n++
+		}
+		return n
+	}
+	for _, th := range v.Themes {
+		themes = append(themes, timelineTheme{ID: th.ID, Name: th.Name, Items: add(th.ID, th.Items)})
+	}
+	add("", v.Unplaced)
+	return items, themeOf, themes
+}
+
+func (t timelineReleases) itemRow(it planrecords.ThemeItem) timelineRow {
+	list := t.entries(it)
+	if it.Kind != planrecords.ItemAutomation {
+		return t.automatonRow(list[0])
+	}
+	title := t.names[it.ID]
+	if title == "" {
+		title = it.Title
+	}
+	s := timelineStartedSpan(list)
+	first, last := s.done()
+	return timelineRow{Kind: timelineKindAutomation, ID: it.ID, Title: title, State: it.State,
+		First: first, Last: last, Running: s.running, HasChildren: len(list) > 0, ChildrenCount: len(list),
+		Start: first, End: last, Status: timelineArcStatus("", list)}
+}
+
+func (t timelineReleases) planRow(sm planrecords.Summary, v planrecords.ThemesView) timelineRow {
+	items, _, _ := t.items(v)
+	var list []*autonomous.SummaryEntry
+	for _, it := range items {
+		list = append(list, t.entries(it)...)
+	}
+	s := timelineStartedSpan(list)
+	first, last := s.done()
+	arcState := ""
+	if sm.State == planrecords.StateDone || sm.State == planrecords.StateShipped {
+		arcState = config.ArcStateDone
+	}
+	status := timelineArcStatus(arcState, list)
+	if sm.State == planrecords.StateCancelled {
+		status = tlStatusCancelled
+	}
+	return timelineRow{Kind: timelineKindReleasePlan, ID: sm.ID, Title: sm.Title, State: string(sm.State),
+		First: first, Last: last, Running: s.running, HasChildren: len(items) > 0, ChildrenCount: len(items),
+		Start: first, End: last, Status: status, Release: sm.Release}
+}
+
+func timelinePlanView(in timelineInput, sm planrecords.Summary) (planrecords.ThemesView, *timelineError) {
+	if in.PlanItems == nil {
+		return planrecords.ThemesView{}, nil
+	}
+	v, err := in.PlanItems(sm.UID)
+	if err != nil {
+		return v, &timelineError{http.StatusInternalServerError, "could not read the release plan " + sm.ID}
+	}
+	return v, nil
+}
+
+func timelinePlanViews(in timelineInput) ([]planrecords.ThemesView, *timelineError) {
+	if in.PlanItems == nil {
+		return nil, nil
+	}
+	views := make([]planrecords.ThemesView, 0, len(in.Releases))
+	for _, sm := range in.Releases {
+		v, terr := timelinePlanView(in, sm)
+		if terr != nil {
+			return nil, terr
+		}
+		views = append(views, v)
+	}
+	return views, nil
+}
+
+func timelineReleaseChildren(in timelineInput, mem projectMembership, out *projectTimeline) ([]timelineRow, *timelineError) {
+	rel := newTimelineReleases(in, mem)
+	for _, sm := range in.Releases {
+		if sm.ID != in.Parent {
+			continue
+		}
+		v, terr := timelinePlanView(in, sm)
+		if terr != nil {
+			return nil, terr
+		}
+		items, themeOf, themes := rel.items(v)
+		rows := []timelineRow{}
+		ids := map[string]bool{}
+		for j, it := range items {
+			row := rel.itemRow(it)
+			row.Theme = themeOf[j]
+			rows = append(rows, row)
+			ids[it.ID] = true
+		}
+		out.Themes = themes
+		out.Edges = timelineEdgesAmong(in.Automations, ids)
+		return rows, nil
+	}
+	for _, sm := range in.Releases {
+		v, terr := timelinePlanView(in, sm)
+		if terr != nil {
+			return nil, terr
+		}
+		items, _, _ := rel.items(v)
+		for _, it := range items {
+			if it.Kind != planrecords.ItemAutomation || it.ID != in.Parent {
+				continue
+			}
+			list := append([]*autonomous.SummaryEntry(nil), rel.members[it.ID]...)
+			sortAutomataByStart(list)
+			rows := []timelineRow{}
+			ids := map[string]bool{}
+			for _, p := range list {
+				rows = append(rows, rel.automatonRow(p))
+				ids[p.ID] = true
+			}
+			out.Edges = timelineEdgesAmong(in.Automations, ids)
+			return orderTimelineRows(rows, out.Edges), nil
+		}
+	}
+	return nil, &timelineError{http.StatusNotFound, "plan not found"}
+}
+
+func timelineReleaseHolds(in timelineInput, mem projectMembership, id string) (bool, *timelineError) {
+	views, terr := timelinePlanViews(in)
+	if terr != nil || len(views) == 0 {
+		return false, terr
+	}
+	rel := newTimelineReleases(in, mem)
+	for _, v := range views {
+		items, _, _ := rel.items(v)
+		for _, it := range items {
+			for _, p := range rel.entries(it) {
+				if p.ID == id {
+					return true, nil
+				}
+			}
+		}
+	}
+	return false, nil
+}
+
 // buildProjectTimeline builds one level of the timeline.
 func buildProjectTimeline(in timelineInput) (projectTimeline, *timelineError) {
 	limit := in.Limit
@@ -719,6 +954,16 @@ func buildProjectTimeline(in timelineInput) (projectTimeline, *timelineError) {
 				First: first, Last: last, Running: s.running, HasChildren: n > 0 && first != nil, ChildrenCount: n,
 				Start: first, End: last, Status: timelineArcStatus(arc.State, byArc[arc.AutomationID])})
 		}
+		views, perr := timelinePlanViews(in)
+		if perr != nil {
+			return out, perr
+		}
+		if len(views) > 0 {
+			rel := newTimelineReleases(in, mem)
+			for i, v := range views {
+				rows = append(rows, rel.planRow(in.Releases[i], v))
+			}
+		}
 		if len(unassigned) > 0 {
 			var s timelineSpan
 			for _, p := range unassigned {
@@ -741,9 +986,15 @@ func buildProjectTimeline(in timelineInput) (projectTimeline, *timelineError) {
 		case mem.arcs[in.Parent]:
 			list = byArc[in.Parent]
 		default:
-			return out, &timelineError{http.StatusNotFound, "plan not found"}
+			group, terr := timelineReleaseChildren(in, mem, &out)
+			if terr != nil {
+				return out, terr
+			}
+			rows = group
 		}
-		rows, out.Edges = timelineOrderedAutomata(list, timelineAutomationsFor(in.Parent, mem.arcs, in.Automations), in.MergeState)
+		if rows == nil {
+			rows, out.Edges = timelineOrderedAutomata(list, timelineAutomationsFor(in.Parent, mem.arcs, in.Automations), in.MergeState)
+		}
 	case level == timelineLevelTasks:
 		out.Parent = in.Automaton
 		if in.Automaton == "" {
@@ -755,6 +1006,13 @@ func buildProjectTimeline(in timelineInput) (projectTimeline, *timelineError) {
 				found = true
 				break
 			}
+		}
+		if !found {
+			held, terr := timelineReleaseHolds(in, mem, in.Automaton)
+			if terr != nil {
+				return out, terr
+			}
+			found = held
 		}
 		if !found {
 			return out, &timelineError{http.StatusNotFound, "automaton not found"}
@@ -837,6 +1095,11 @@ func (s *Server) handleProjectTimeline(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "automations not available", http.StatusServiceUnavailable)
 		return
 	}
+	var releases []planrecords.Summary
+	var planItems func(string) (planrecords.ThemesView, error)
+	if s.planRecords != nil && s.cfg.Autonomous.PlanRecords.EffectiveEnabled() {
+		releases, planItems = s.planRecords.ReleasePlans(name), s.planRecords.ThemesOf
+	}
 	resp, terr := buildProjectTimeline(timelineInput{
 		Project:     name,
 		Dir:         entry.Dir,
@@ -849,6 +1112,8 @@ func (s *Server) handleProjectTimeline(w http.ResponseWriter, r *http.Request) {
 		Automaton:   q.Get("automaton"),
 		Focus:       q.Get("focus"),
 		ReleaseHeld: s.releaseHeldFunc(),
+		Releases:    releases,
+		PlanItems:   planItems,
 		MergeState:  s.mergeStateOfEntryFn(mgr),
 		Limit:       limit,
 		Cursor:      cursor,

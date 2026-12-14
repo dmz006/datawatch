@@ -56,6 +56,9 @@ func (f *tmFake) EditPRDFields(string, string, string, string) (any, error) {
 	f.mark("EditPRDFields")
 	return nil, nil
 }
+func (f *tmFake) EditPRDFieldsIfRev(id, title, spec, actor string, _ int) (any, error) {
+	return f.EditPRDFields(id, title, spec, actor)
+}
 func (f *tmFake) EditStory(string, string, string, string, string) (any, error) {
 	f.mark("EditStory")
 	return nil, nil

@@ -331,6 +331,16 @@ What a passing lean session looks like, and what a fallback reason on the sessio
 
 **Actual:** covered by the node tests for the multi-server version-skew file and the page audit (`docs/plans/reports/version-skew-audit.md`); the browser story `TS-845` is authored and syntax-checked, not yet run against the sandbox daemon.
 
+## Verifier slots in lane utilization and the requirements report
+
+**Defect:** the verifier slots were missing from the lane utilization view and the requirements report: the JSON carried no slot counts, the CLI lane utilization text printed no slots line, and the requirements report text printed none at all, even when a node-verify pool with a limit admitted verifier sessions.
+
+**Steps:** wire the admission ledger on the autonomous manager with a node-verify pool that has a limit and held slots; take a lane utilization and a requirements report; also read both with the ledger absent.
+
+**Expected:** the lane utilization JSON carries a `verifier_slots` field with `total`, `in_use` and `free` matching the pool; the CLI lane utilization text gains a verifier slots line; the requirements report JSON and text also show the slots; with no ledger the slots read zero so the text says `none`.
+
+**Actual:** covered by `TestLaneUtilizationHasVerifierSlots` and `TestRequirementsReportTextShowsVerifierSlots` in `internal/autonomous/verifier_slots_test.go` and `TestLaneUtilizationTextShowsVerifierSlots` in `cmd/datawatch/cli_lane_utilization_verifier_test.go`; all pass. The unit tests use the real capacity ledger; no live pool was measured.
+
 ## Internal-Ref Leak Check
 
 - `scripts/check-no-internal-refs.sh` blocks internal tracking IDs from leaking into
@@ -614,6 +624,30 @@ How the trace store, its reads and its monitoring were checked. Every Go command
 | Browser story syntax | `node --check scripts/test-stories/pwa/trace-card.mjs` | PASS (TS-848 not run; needs the harness) |
 
 Not done here: the live run against a sandbox daemon. The automaton that built this runs under a no-daemon rule, which conflicts with the Phase Completion Checklist item for a live test. The run is owed at the merge step: `bash scripts/release-smoke.sh` and `bash scripts/run-tests.sh --stories=TS-847`. See [the agent tracing plan](plans/2026-11-04-agent-tracing.md) and the "Agent tracing" section of [testing-tracker.md](testing-tracker.md).
+
+## Reopened Automaton keeps no old merge proof (results)
+
+Bug record for `TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted`. Run with `env -u TMUX -u TMUX_TMPDIR`; no daemon was started.
+
+| Step | Expected | Actual |
+|---|---|---|
+| A completed Automaton carries a merge commit, a release and a shipped refusal; reset it to draft | Not Completed; commit and release in the proof history; one `closed_outcome_cleared` decision | Before the fix: FAIL, `old merge proof kept: commit "abc123def456"`. After: PASS |
+| Same Automaton, reset one task instead | Same, status running | Before: FAIL, same message. After: PASS |
+| A task already pending, or a closed outcome still standing, then a task reset | Proof set aside | After: PASS |
+| Retry a task on a running Automaton | Proof kept, history empty | PASS before and after |
+
+Command: `go test ./internal/autonomous -run TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted -count=1`.
+
+## Automaton spec edit from an out-of-date read (results)
+
+How the stale-save refusal was checked. Every Go command ran with `env -u TMUX -u TMUX_TMPDIR`; no daemon was started.
+
+| Check | Command | Result |
+|---|---|---|
+| Before the fix | `go test ./internal/autonomous -run TestEditPRDFieldsRefusesAStaleRevision -count=1` | FAIL, `edit at an old revision: err = <nil>, want ErrPRDStale` |
+| After the fix | `go test ./internal/autonomous ./internal/server -count=1 -run 'TestEditPRDFieldsRefusesAStaleRevision\|TestPatchAutomatonSpecWithStaleRevisionIs409'` | PASS |
+
+Not done here: a live PATCH against a sandbox daemon and a smoke section.
 
 ## Historical Feature Tests
 
@@ -1574,7 +1608,7 @@ default. Recorded as a follow-up in the backlog.
 | `node --check internal/server/web/app.js` | PASS |
 | `make build` | PASS (`bin/datawatch` → `datawatch v9.0.82`) |
 | `make install` + `systemctl --user restart datawatch` | PASS (`datawatch version` → `datawatch v9.0.82`; `/api/info` → `9.0.82`) |
-| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 104 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in); section 73 covers capabilities, the summary list, alert counts and API gzip) |
+| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 105 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in), and the Automaton stale spec save section 98 (a save at an old revision is refused); section 73 covers capabilities, the summary list, alert counts and API gzip) |
 
 ## v9.0.83 — Session-tracker git growth: output.log out of history, no implicit auto-gc (2026-10-14)
 
@@ -3197,4 +3231,85 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Steps** | `go test -count=1 -run '^TestAutomataEventRowShows' ./internal/server`. |
 | **Expected** | The row summary carries the refusal code and reason. |
 | **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
+| **Result** | PASS |
+
+## GPU lanes follow the real engines of the backend (2026-12-11)
+
+### BUG: with a pool cap above the engine count, the GPU lane count stayed at the cap, so a lane that could not run read idle
+
+| Field | Details |
+|-------|---------|
+| **Description** | Two single-engine compute nodes behind a pool cap of 3 gave three GPU lanes; the third lane never had work and raised a false idle alarm. The poll took the count from the cap alone. |
+| **Steps** | Offline sandbox. `go test ./internal/autonomous -run '^TestGPULaneCount' -count=1 -v`. Remove the call `cfg, counts = c.laneFillApplyEngineCount(cfg, counts)` in `internal/autonomous/lane_fill_coordinator.go` (poll, after `laneFillDeriveCounts`) and run the same tests again. |
+| **Expected** | The GPU lane count is the smaller of the pool cap and the real engines, in the poll and in the status; the engine figure never raises a count. |
+| **Actual** | Fixed: the three `TestGPULaneCount*` tests pass. With the poll call removed, `TestGPULaneCountEngineFigureReachesThePoll` fails with `poll gpu count = 3, want 2 (the real engines under pool cap 3)`. |
+| **Result** | PASS |
+
+## Launch role stored at session start (v9.188.9)
+
+### BUG: the launch role was written to the session record after the start, best effort
+
+| Field | Details |
+|-------|---------|
+| **Description** | `POST /api/sessions/start` wrote `launch_role` only after `Manager.Start` had returned; a failed write was only logged. |
+| **Steps** | `go test ./internal/session ./internal/server -run 'TestRoleIsOnTheSessionRecord\|TestPlainStartHasNoRole\|TestStartAPIStoresRoleAndHoldsItWhileStarting'`. Stand-ins: an in-memory tmux fake (server test), a subprocess session (session test) and `/bin/echo` for the backend binary; the server test also wires the role list itself. Not covered by these: a real terminal, a real backend launch, the daemon's own wiring of the role list. Later real run: the lean-session section of `scripts/release-smoke.sh` (a real supervisor start with `launch_role`); it does not read `launch_role` back. |
+| **Expected** | The role is on the record from the first save and the role cannot be deleted while the start runs. |
+| **Actual** | Unit tests pass. Without the write, or without the hold, they fail. Not run against a live daemon. |
+| **Result** | PASS (unit) |
+
+## A fault while handling a Discord message ended the daemon
+
+### BUG: a panic in a Discord message handler was not caught
+
+| Field | Details |
+|-------|---------|
+| **Description** | discordgo runs message handlers on its own goroutine, outside the router guard, so a panic while handling one message ended the daemon. |
+| **Steps** | `go test ./internal/messaging/backends/discord`. Stand-in: a local server plays Discord's gateway (hello, ready, two messages) with a made-up token and bot user. Not covered: real Discord, the real login, the running daemon. Later real run: one message through a real Discord bot, still owed. |
+| **Expected** | The panic is logged as `[discord] message handler panic (recovered)` and later messages are still read. |
+| **Actual** | Tests pass. With `Subscribe` calling the handler directly, the test process dies with `panic: boom`. Not run against real Discord. |
+| **Result** | PASS (unit) |
+
+## Automata list accepts the held status filter (2026-12-11)
+
+### BUG: the Automata list refused the status filter "held"
+
+| Field | Details |
+|-------|---------|
+| **Description** | `GET /api/autonomous/prds?status=held` (alone or in a comma list) answered 400 `status "held" is not a valid status`, because `held` was missing from the one list the filter is checked against (`prdListStatusWords`, internal/server/prd_list_view.go). |
+| **Steps** | Offline sandbox. `go test ./internal/server ./internal/autonomous -run '^TestAutomataListAcceptsTheHeldStatusFilter$' -count=1 -timeout 30m -v`. Without the fix, the server test fails with `GET status=held = 400, want 200`. |
+| **Expected** | `GET /api/autonomous/prds?status=held` answers 200 and lists only the held Automata; a draft Automaton is not listed. |
+| **Actual** | Fixed: the named test passes in both packages. Before the fix the server test failed with 400. Not run: a live daemon request (`GET /api/autonomous/prds?status=held` with one held and one draft Automaton) and the smoke check; neither is wired into `scripts/release-smoke.sh` on this branch. |
+| **Result** | PASS (unit tests) |
+
+## A merge that fails for any reason is recorded as a block (2026-12-11)
+
+### BUG: a task merge that failed for any reason was only logged
+
+| Field | Details |
+|-------|---------|
+| **Description** | `foldFinishedTask` (internal/autonomous/task_merge.go) only logged an error returned by `MergeTaskBranch` and left the finished task pending with no merge block, for any cause but a dirty Automaton worktree (the only cause that recorded a block and raised an alert). |
+| **Steps** | Offline clone after `make docs-index`. `go test ./internal/autonomous -run '^(TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit\|TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge)$' -count=1 -timeout 30m`. The loss test drives `foldFinishedTask` with an uncommitted rules-file edit in the task worktree; the behaviour test folds twice (one alert), runs a failing `MergeTaskBranch` retry (the block stays, Attempts 2), then commits the edit and merges (the block clears). |
+| **Expected** | The failed merge records `merge_block` kind `merge_failed`, the error text as the reason and a next action (docs/datawatch-definitions.md "Merge blocked"; docs/howto/automation-tab.md:326); one alert "Automaton merge blocked" the first time (recorded decision, docs/plans/README.md:654); the block survives a failing retry and clears when the merge lands. |
+| **Actual** | Fixed: both tests PASS. Red under mutation (base restored after each): the `recordMergeFailure` call in `foldFinishedTask` removed -> both FAIL (`task_merge_failure_visible_test.go:24` "nothing was recorded (block <nil>)", `:55` "the failing retry did not keep the block: <nil>"); the alert forced on every failure -> `TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge` FAILs (`:58` "alerts after the same failure twice = [Automaton merge blocked Automaton merge blocked], want one"); the unconditional any-kind clear after the dirty check restored -> both FAIL (`:24`, `:55`); the clear-on-Merged removed -> `:65` "after the edit was committed: merged <nil> block &{Kind:merge_failed ...}". |
+| **Result** | PASS |
+
+### BUG: a secret whose variable name has a prefix was not redacted or seen by the push check
+
+| Field | Details |
+|-------|---------|
+| **Description** | The generic_token pattern wanted a word boundary right before the key word, so a name with a prefix joined by `_` never matched. |
+| **Steps** | `go test ./internal/git -count=1 -timeout 30m` |
+| **Expected** | A prefixed assignment is redacted and reported; earlier findings keep their fingerprints. |
+| **Actual** | Unfixed: `TestRedactSecretsPrefixedNames` and `TestPrefixedNameDoesNotReportASecondFinding` FAIL. Fixed: the package passes (run 2026-12-11 in the fix clone, `go test ./internal/git -count=1 -timeout 30m`: `ok github.com/dmz006/datawatch/internal/git`). |
+| **Result** | PASS |
+
+## Set-state refuses killed and failed for a live session (2026-12-14)
+
+### BUG: setting a live session to killed or failed through the state route left its terminal running
+
+| Field | Details |
+|-------|---------|
+| **Description** | Setting a live session to killed or failed through the state route left its terminal running |
+| **Steps** | `go test ./internal/server -run '^TestSetStateLiveRefusal'` and `SMOKE_ONLY=32 bash scripts/release-smoke.sh` |
+| **Expected** | HTTP 400, record unchanged, the kill action ends it |
 | **Result** | PASS |

@@ -709,7 +709,7 @@ create_secrets_scan_session() {
 }
 
 cleanup_scan_session() {
-  [[ -n "$SCAN_SESSION_ID" ]] && api POST /api/sessions/state "{\"id\":\"$SCAN_SESSION_ID\",\"state\":\"killed\"}" >/dev/null 2>&1 || true
+  [[ -n "$SCAN_SESSION_ID" ]] && api POST /api/sessions/kill "{\"id\":\"$SCAN_SESSION_ID\"}" >/dev/null 2>&1 || true
   [[ -n "$SCAN_PROJECT_DIR" ]] && rm -rf "$SCAN_PROJECT_DIR"
   SCAN_SESSION_ID=""; SCAN_PROJECT_DIR=""
 }

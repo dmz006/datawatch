@@ -405,3 +405,76 @@ func TestProjectSetBodyOwnFieldKeepsRecord(t *testing.T) {
 		t.Errorf("policy not echoed: %v", got["policy"])
 	}
 }
+
+const releasePlanItemsBody = `{
+  "project": "acme", "level": "automata", "parent": "p1", "total": 2,
+  "themes": [{"id": "t1", "name": "Core", "items": 2}],
+  "rows": [
+    {"kind": "automaton", "id": "a1", "title": "Alpha", "theme": "t1", "first": "2026-11-01T10:00:00Z", "last": "2026-11-02T10:00:00Z", "status": "completed"},
+    {"kind": "automaton", "id": "a2", "title": "Beta", "theme": "t1", "first": null, "last": null, "status": "waiting"}
+  ]
+}`
+
+// Source: design 2026-11-27 B: a release plan opens by level and its items sit under their themes.
+func TestFormatProjectTimelineReleasePlanThemes(t *testing.T) {
+	out := formatProjectTimeline("acme", releasePlanItemsBody, url.Values{"level": {"automata"}, "parent": {"p1"}})
+	theme := strings.Index(out, "  theme Core")
+	alpha := strings.Index(out, "automaton Alpha: 2026-11-01T10:00:00Z to 2026-11-02T10:00:00Z [completed]")
+	beta := strings.Index(out, "automaton Beta: - to - [waiting]")
+	if theme < 0 || alpha < theme || beta < alpha {
+		t.Errorf("want the theme line, then its items in order, got:\n%s", out)
+	}
+	if n := strings.Count(out, "  theme Core"); n != 1 {
+		t.Errorf("want one theme line over its two items, got %d:\n%s", n, out)
+	}
+}
+
+// Source: design 2026-11-27 B, chat verb: the release plan opens by level.
+func TestProjectTimelineChatReleasePlanByLevel(t *testing.T) {
+	var gotQuery string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/projects/acme/timeline", func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(releasePlanItemsBody))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	router := loopbackRouter(t, srv)
+
+	out := strings.Join(router.HandleTestMessage("project timeline acme level=automata parent=p1"), "\n")
+	if gotQuery != "level=automata&parent=p1" {
+		t.Errorf("query = %q", gotQuery)
+	}
+	for _, want := range []string{"  theme Core", "automaton Alpha", "automaton Beta"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in reply:\n%s", want, out)
+		}
+	}
+}
+
+const unplacedAfterThemeBody = `{"level":"automata","total":2,"rows":[
+ {"kind":"automaton","id":"a1","title":"Alpha","theme":"t1","first":null,"last":null,"status":"waiting"},
+ {"kind":"automaton","id":"a2","title":"Floating","theme":"","first":null,"last":null,"status":"waiting"}],
+"themes":[{"id":"t1","name":"Core"}]}`
+
+// Source: design 2026-11-27 B: an item in no theme is unplaced and must not sit under the last theme.
+func TestFormatProjectTimelineUnplacedItemsGroupApart(t *testing.T) {
+	out := formatProjectTimeline("acme", unplacedAfterThemeBody, url.Values{"level": {"automata"}, "parent": {"p1"}})
+	theme := strings.Index(out, "  theme Core")
+	alpha := strings.Index(out, "automaton Alpha")
+	unplaced := strings.Index(out, "  not in a theme")
+	floating := strings.Index(out, "automaton Floating")
+	if theme < 0 || alpha < theme || unplaced < alpha || floating < unplaced {
+		t.Errorf("want the theme, its item, the unplaced header, then the unplaced item, got:\n%s", out)
+	}
+}
+
+// Source: planrecords ThemesOf, "An ordinary plan has no themes": no unplaced header on such a plan.
+func TestFormatProjectTimelineOrdinaryPlanHasNoUnplacedHeader(t *testing.T) {
+	body := `{"level":"automata","total":1,"rows":[{"kind":"automaton","id":"a1","title":"Alpha","theme":"","first":null,"last":null,"status":"waiting"}],"themes":[]}`
+	out := formatProjectTimeline("acme", body, url.Values{"level": {"automata"}, "parent": {"p1"}})
+	if strings.Contains(out, "not in a theme") {
+		t.Errorf("an ordinary plan must not show the unplaced header:\n%s", out)
+	}
+}

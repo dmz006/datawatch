@@ -316,7 +316,7 @@ func newProjectsTimelineCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "timeline <name>",
 		Short: "Show when each plan, Automaton and task of a project started and finished, with status, dependencies and Automaton chain edges",
-		Long:  "Show the project timeline. Each row has start, end, status and release; task rows carry depends_on; Automaton levels and --focus replies carry edges, the chain between Automata. The daemon reply is printed unchanged.",
+		Long:  "Show the project timeline. Each row has start, end, status and release; task rows carry depends_on; Automaton levels and --focus replies carry edges, the chain between Automata. A release plan's items (--level automata --parent <plan id>) carry theme, and the reply lists the plan's themes. The daemon reply is printed unchanged.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			q := url.Values{}

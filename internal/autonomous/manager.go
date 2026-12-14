@@ -1603,6 +1603,7 @@ type Manager struct {
 	// projects' lane_fill_* counts, (0,0) when unwired.
 	effectivePolicy atomic.Pointer[PolicyFn]
 	laneFillCaps    atomic.Pointer[laneFillPolicyCapFn]
+	laneEngines     atomic.Pointer[LaneEngineCountFn]
 
 	// Closed-outcome standing check state (closed_outcome_check.go).
 	outcomeEnv     OutcomeCheckEnv
@@ -2149,6 +2150,8 @@ type Manager struct {
 	// the alert it recorded ("" when it cannot name one) so an emitter
 	// raising a warning alongside the alert can link the event to it.
 	alertSink func(level, title, body string) (id string)
+	// planWarn is nil until the unlinked-Automaton warning is wired. Guarded by mu.
+	planWarn *planLinkWarning
 	// resumes are the resumes of worker sessions under way (resume_slot.go).
 	// It has its own lock.
 	resumes resumeBook
@@ -2894,6 +2897,14 @@ func (m *Manager) AlertSink() func(level, title, body string) (id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.alertSink
+}
+
+// SetPlanLinkWarning wires the warning about Automata no plan is linked to.
+func (m *Manager) SetPlanLinkWarning(h PlanLinkWarningHooks) {
+	m.mu.Lock()
+	m.planWarn = &planLinkWarning{hooks: h}
+	m.mu.Unlock()
+	m.store.setCreatedHook(m.warnNewUnlinked)
 }
 
 // SetGitPushSettings wires the daemon's live push-on-complete settings
@@ -4789,6 +4800,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 			prd.LastDecomposeFailure = nil
 		}
 		prd.UpdatedAt = now
+		setReopenedProofAsideLocked(prd, actor, "the Automaton was reset to draft", now)
 		clearClosedOutcomeLocked(prd, actor, "the Automaton was reset to draft", now)
 		prd.Decisions = trimDecisions(append(prd.Decisions, Decision{
 			At: now, Kind: "reset_to_draft", Actor: actor,
@@ -4928,6 +4940,11 @@ func (m *Manager) SetPRDProfiles(id, projectProfile, clusterProfile string) erro
 // running PRD. Records a Decision so the timeline shows the edit.
 // Use EditTaskSpec for per-task spec changes.
 func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
+	return m.EditPRDFieldsIfRev(id, title, spec, actor, 0)
+}
+
+// expectedRev 0 skips the check, for callers that never read the Automaton.
+func (m *Manager) EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (*PRD, error) {
 	if spec != "" {
 		if err := m.checkInjectionGuard("prd spec edit", spec); err != nil {
 			return nil, err
@@ -4935,7 +4952,7 @@ func (m *Manager) EditPRDFields(id, title, spec, actor string) (*PRD, error) {
 	}
 	// The title and its kind are saved together in updatePRDFields; this
 	// records the edit on the timeline and saves that.
-	prd, err := m.store.updatePRDFields(id, title, spec, titleMarkEdit)
+	prd, err := m.store.updatePRDFields(id, title, spec, titleMarkEdit, expectedRev)
 	if err != nil {
 		return nil, err
 	}
@@ -5168,6 +5185,9 @@ func (m *Manager) recoverPendingTask(prd *PRD, si int, taskID, actor string) (*P
 		now := time.Now()
 		prd.Status = PRDRunning
 		prd.UpdatedAt = now
+		if reopensClosedWork(prd, old) {
+			setReopenedProofAsideLocked(prd, actor, "task "+taskID+" was reset, which reopens the Automaton", now)
+		}
 		clearClosedOutcomeLocked(prd, actor, "task "+taskID+" was reset, which reopens the Automaton", now)
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: kind, Actor: actor,
 			Note: fmt.Sprintf("task=%s already pending; prd reopened from %s (force=true recovery)", taskID, old)})
@@ -5471,6 +5491,9 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 		// again (boot-resume does this automatically on the next restart, but
 		// that's not required for it to take effect).
 		resetOld = prd.Status
+		if reopensClosedWork(prd, resetOld) {
+			setReopenedProofAsideLocked(prd, actor, "task "+taskID+" was reset, which reopens the Automaton", now)
+		}
 		if prd.Status == PRDFailed || prd.Status == PRDBlocked || prd.Status == PRDCancelled || prd.Status == PRDCompleted {
 			prd.Status = PRDRunning
 		}

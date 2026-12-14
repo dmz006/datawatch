@@ -5,6 +5,42 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The dormant-features read (REST, MCP, command line, chat) now also lists the supervisor loop event wake, the Automata background loop, merge and deploy runs, the housekeeping cleanup mode and the notification webhook.
+- A plan now holds up to 2000 items of each kind (was 500). The project timeline server read shows each release plan as a group; its themes and items load in pages only when you open it, and an item that never started has no bar.
+- The Projects timeline in the web app shows each release plan as one group: it opens on demand to its themes and items, the All view lists release plans with the arcs, and the 40-row cut-off is gone.
+- The chat `project timeline` verb shows a release plan's items grouped under their theme, as the web app does.
+- The push check (`scripts/check-outgoing.sh`) refuses a placeholder author, committer or tagger address: an address at `example.com`, `example.org` or `example.net`, a subdomain of any of the three, or a `.invalid` domain. The finding names the object and the role, never the address.
+- Setting a session that is still running (or waiting for input, stalled or
+  rate limited) to `killed` or `failed` is now refused. It only changed the
+  record and left the terminal running. Use the kill action to end it. This
+  applies to the web state menu, `POST /api/sessions/state` and the MCP tool
+  `session_set_state`. Scripts that ended a live session this way must call
+  `POST /api/sessions/kill`.
+
+### Fixed
+- The GPU lane count is lowered to the real engines of the backend's compute nodes when the pool cap is higher, so a pool cap of 3 on two single-engine nodes no longer runs a third lane that reads idle.
+- A reopened Automaton no longer keeps its old merge proof, so it can no longer read Completed with nothing changed. The old commit and release are kept in its proof history.
+- A crash while handling one Discord message no longer stops the daemon.
+- A start that waited for capacity checks the model use again, so switching the default LLM backend during the wait cannot launch a backend that is not allowed for that work.
+- The Automata list status filter now accepts `held` in addition to the existing status values, so an Automaton in the held state can be found through `GET /api/autonomous/prds?status=held` and the same filter in the CLI, MCP, chat, comm, web view and Android/iPhone interfaces.
+- `PATCH /api/autonomous/prds/{id}` takes an optional `expected_rev`; a save made from an out-of-date read answers 409 and saves nothing.
+- A finished task whose merge fails for any reason now shows why: the merge block carries the error text and the next action, one alert is raised the first time, and the block goes when the merge lands. Before, only an uncommitted edit in the Automaton worktree was recorded.
+- Secret redaction and the push secret scan now recognise a secret whose variable name has a prefix joined by `_`, such as a deploy token variable. A push that adds such a line is now warned about or refused, as the `git.secret_scan` mode says.
+- The rule-proposal prompt names the project's configured rules file instead of always `AGENT.md`. With no rules file set it still names `AGENT.md`. Button labels and command help are unchanged.
+- The built-in merge pipeline now merges a project that has no version check script, no changelog or unreleased heading, or no `Current release:` line. It records each of those steps as skipped with "not run: ..." instead of failing. A pipeline you name yourself still fails, as does a branch that deletes one of these files.
+- The finish-time merge comparison counts a changelog, README line, registry or version file the project does not keep as not compared, not as a major difference.
+
+### Added
+- Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.
+- Doer action decision notes: an Automaton's decision log can hold a `doer_action` note with its actor, finding, action, reason, question and an outcome filled in later; the session status view shows the new fields on its last 10 decisions.
+- datawatch now warns about an Automaton that no plan is linked to. A new one gets one finding and one alert. It only warns: nothing is held, and tasks and sessions are not covered.
+- On first start every Automaton not already linked to a plan gets a finding, and one summary alert gives the count. An Automaton with no project gets its finding once it has a project.
+- A pass at start and every day closes the finding of an Automaton you have linked, and reopens it if you unlink it. A finding you close as wontfix or duplicate is left alone.
+
+### Documentation
+- The pages on ending finished idle sessions now say three things they left out: a session started with a prompt is interactive unless it was started as a one-shot or on a `-prompt` backend, so only `session.finished_idle_close_minutes` ends it; a session that stops without printing its completion line is never ended by that setting, so a worker prompt must end every way of stopping on that line; and at 0 the daemon never ends a session for having finished. New tests hold the rule that a session is left open unless its screen proves it finished. No behaviour changed: no screen, command, route, tool or setting changes.
+
 ## v9.188.14 — remote reap holds, default backend without restart, requeued work and pause fixes
 
 

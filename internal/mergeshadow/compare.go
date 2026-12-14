@@ -46,8 +46,7 @@ type GateOutcome struct {
 // the landed values the landed-state task read back. Matched, Different
 // and NotCompared count compared fields: version, changelog heading,
 // README line, registry row, parity issue and gates. A field counts as
-// not compared when its landed side does not exist and no manual gate
-// record was supplied (the gate field is the only one that can happen).
+// not compared when the project does not keep it, or gates have no manual record.
 // Differences is never nil; an all-matched comparison holds an empty
 // one.
 type Comparison struct {
@@ -75,8 +74,7 @@ const missingMarker = "(missing)"
 // record exists, the gate field is counted as not compared and no
 // difference for it is reported.
 //
-// A field whose landed value is missing is a difference, not a skip: the
-// plan expected it on the default branch and it is not there.
+// A kept field with no landed value differs: it was expected on the default branch.
 func Compare(plan *MergePlan, landed Landed, parityIssuePresent bool, manualGates []GateOutcome) (Comparison, error) {
 	if plan == nil {
 		return Comparison{}, errors.New("mergeshadow: nil plan")
@@ -101,6 +99,8 @@ func Compare(plan *MergePlan, landed Landed, parityIssuePresent bool, manualGate
 	}
 	sort.Strings(paths)
 	switch {
+	case landed.NoVersionFiles:
+		c.NotCompared++
 	case len(paths) == 0:
 		differ(Difference{Field: "version", Planned: plan.PlannedVersion, Landed: missingMarker, Severity: SeverityMajor})
 	default:
@@ -130,6 +130,8 @@ func Compare(plan *MergePlan, landed Landed, parityIssuePresent bool, manualGate
 	// heading exists but differs.
 	h := landed.ChangelogHeading
 	switch {
+	case landed.NoChangelog:
+		c.NotCompared++
 	case !h.Found:
 		differ(Difference{Field: "changelog_heading", Planned: plan.ChangelogHeading, Landed: missingMarker, Severity: SeverityMajor})
 	case h.Value != plan.ChangelogHeading:
@@ -141,6 +143,8 @@ func Compare(plan *MergePlan, landed Landed, parityIssuePresent bool, manualGate
 	// README line.
 	r := landed.ReadmeLine
 	switch {
+	case landed.NoReadmeLine:
+		c.NotCompared++
 	case !r.Found:
 		differ(Difference{Field: "readme_line", Planned: plan.ReadmeLine, Landed: missingMarker, Severity: SeverityMajor})
 	case r.Value != plan.ReadmeLine:
@@ -152,6 +156,8 @@ func Compare(plan *MergePlan, landed Landed, parityIssuePresent bool, manualGate
 	// registry row.
 	g := landed.RegistryRow
 	switch {
+	case landed.NoRegistry:
+		c.NotCompared++
 	case !g.Found:
 		differ(Difference{Field: "registry_row", Planned: plan.RegistryRow, Landed: missingMarker, Severity: SeverityMajor})
 	case g.Value != plan.RegistryRow:

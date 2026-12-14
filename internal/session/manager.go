@@ -2649,6 +2649,11 @@ func (m *Manager) Start(ctx context.Context, task, groupID, projectDir string, o
 	if err != nil {
 		return nil, err
 	}
+	// The default backend can be switched during the wait, so check what will launch now.
+	if err := m.CheckRequiredUse(opt); err != nil {
+		release()
+		return nil, err
+	}
 	if err := beforeLaunch(opt); err != nil {
 		release()
 		return nil, err

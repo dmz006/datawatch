@@ -28,19 +28,19 @@ func (d *dormantFeaturesSpy) SetConfig(any) error {
 	return nil
 }
 
-// dormantReadsFixture is the config the seven off settings list from: a zero
-// config is all-off, and the merge-pending row is turned on so exactly the
-// seven off settings are listed.
+// dormantReadsFixture turns the merge-pending and cleanup rows on, so exactly
+// the eleven off settings are listed from a zero config.
 func dormantReadsFixture() *config.Config {
 	cfg := &config.Config{}
 	cfg.Autonomous.Automation.MergePendingMode = config.MergePendingModeOn
+	cfg.Autonomous.Automation.CleanupMode = config.CleanupModeOn
 	cfg.Autonomous.SupervisorLoop = config.SupervisorLoopConfig{
 		"supervisor_loop.run_merge_until_conflict.enabled": false,
 	}
 	return cfg
 }
 
-var dormantSevenKeys = []string{
+var dormantOffKeys = []string{
 	"autonomous.scan.fix_loop_enabled",
 	"autonomous.scan.rules_grader_enabled",
 	"autonomous.scope_breadth_enabled",
@@ -48,9 +48,13 @@ var dormantSevenKeys = []string{
 	"autonomous.remote_reap_enabled",
 	"autonomous.notify.forwarding.enabled",
 	"supervisor_loop.run_merge_until_conflict.enabled",
+	"supervisor_loop.wake.enabled",
+	"autonomous.enabled",
+	"autonomous.automation.merge_deploy_run_enabled",
+	"autonomous.notify.webhook.enabled",
 }
 
-func TestDormantFeaturesREST_ListsSevenOffSettings(t *testing.T) {
+func TestDormantFeaturesREST_ListsElevenOffSettings(t *testing.T) {
 	s := &Server{autonomousMgr: &dormantFeaturesSpy{}, cfg: dormantReadsFixture()}
 	rec := httptest.NewRecorder()
 	s.handleDormantFeatures(rec, httptest.NewRequest(http.MethodGet, "/api/autonomous/dormant-features", nil))
@@ -61,8 +65,8 @@ func TestDormantFeaturesREST_ListsSevenOffSettings(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("body: %v", err)
 	}
-	if len(body.Features) != 7 {
-		t.Fatalf("features = %d, want 7: %+v", len(body.Features), body.Features)
+	if len(body.Features) != 11 {
+		t.Fatalf("features = %d, want 11: %+v", len(body.Features), body.Features)
 	}
 	seen := map[string]autonomous.DormantFeature{}
 	for _, f := range body.Features {
@@ -74,7 +78,7 @@ func TestDormantFeaturesREST_ListsSevenOffSettings(t *testing.T) {
 			t.Errorf("%s should read not exercised: %+v", f.Key, f)
 		}
 	}
-	for _, k := range dormantSevenKeys {
+	for _, k := range dormantOffKeys {
 		if _, ok := seen[k]; !ok {
 			t.Errorf("%s not listed", k)
 		}

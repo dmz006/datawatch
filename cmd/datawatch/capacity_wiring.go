@@ -303,6 +303,33 @@ func entryNodeCount(registry func() *inference.Registry) autonomous.EntryNodesFn
 	}
 }
 
+// laneEngineCount sums the node:<name> slot limits of an entry's compute nodes;
+// a node with no limit makes it 0 (unknown), so the pool cap alone decides.
+func laneEngineCount(registry func() *inference.Registry, nodeLimit func(pool string) int) autonomous.LaneEngineCountFn {
+	return func(backend string) int {
+		if registry == nil || nodeLimit == nil {
+			return 0
+		}
+		reg := registry()
+		if reg == nil {
+			return 0
+		}
+		l, err := reg.Get(backend)
+		if err != nil || l == nil || len(l.ComputeNodes) == 0 {
+			return 0
+		}
+		sum := 0
+		for _, n := range l.ComputeNodes {
+			lim := nodeLimit("node:" + n)
+			if lim <= 0 {
+				return 0
+			}
+			sum += lim
+		}
+		return sum
+	}
+}
+
 // capacityResolver builds the pool resolver the admission paths share. For a
 // backend and model it returns the capacity pools, the primary compute node
 // and, when the hosting LLM entry has two or more candidate nodes, those
@@ -1185,6 +1212,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 	}
 	amgr.SetCapacityChoices(choices)
 	amgr.SetEntryNodes(entryNodeCount(httpServer.InferenceRegistry))
+	amgr.SetLaneEngineCount(laneEngineCount(httpServer.InferenceRegistry, led.Limit))
 	amgr.SetSessionNode(sessionComputeNode(func(id string) (*session.Session, bool) { return mgr.GetSession(id) }, httpServer.ComputeRegistry))
 	amgr.SetSessionEndpoint(sessionEndpoint(func(id string) (*session.Session, bool) { return mgr.GetSession(id) }))
 	amgr.SetSessionBackend(sessionBackend(func(id string) (*session.Session, bool) { return mgr.GetSession(id) }))

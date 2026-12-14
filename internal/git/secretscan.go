@@ -69,6 +69,12 @@ type secretDetector struct {
 	minEntropy float64
 }
 
+const genericTokenTail = `\b\s*[:=]\s*["']?[A-Za-z0-9+/=_-]{16,}`
+
+const genericTokenAssignment = `(?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|secret|token|password|passwd)` + genericTokenTail
+
+var unprefixedTokenRe = regexp.MustCompile(`(?i)\b` + genericTokenAssignment)
+
 var builtInDetectors = []secretDetector{
 	{
 		name: DetectorPrivateKey,
@@ -84,7 +90,7 @@ var builtInDetectors = []secretDetector{
 	},
 	{
 		name: DetectorGenericToken,
-		re:   regexp.MustCompile(`(?i)\b(?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|secret|token|password|passwd)\b\s*[:=]\s*["']?[A-Za-z0-9+/=_-]{16,}`),
+		re:   regexp.MustCompile(`(?i)\b(?:(?:[a-z0-9]+_)*(?:api[_-]?key|apikey|access_?token|auth_?token|client_?secret|secret|token|password|passwd)|access-token|auth-token|client-secret)` + genericTokenTail),
 		// High entropy required: the material after the assignment must be
 		// hard to guess, not a fixed placeholder.
 		minEntropy: 3.5,
@@ -334,20 +340,35 @@ func ScanUnpushed(ctx context.Context, dir, remote string, opts ...ScanOptions) 
 func matchLine(text string, dets []secretDetector, o ScanOptions) []SecretFinding {
 	var out []SecretFinding
 	for _, d := range dets {
-		m := d.re.FindString(text)
-		if m == "" {
-			continue
+		for _, m := range matchCandidates(d, text, dets) {
+			if m == "" || (d.minEntropy > 0 && shannonEntropy(m) < d.minEntropy) {
+				continue
+			}
+			short, full := secretFingerprint(m)
+			if o.fpAllowed(short, full) {
+				continue
+			}
+			out = append(out, SecretFinding{Detector: d.name, Fingerprint: short})
+			break
 		}
-		if d.minEntropy > 0 && shannonEntropy(m) < d.minEntropy {
-			continue
-		}
-		short, full := secretFingerprint(m)
-		if o.fpAllowed(short, full) {
-			continue
-		}
-		out = append(out, SecretFinding{Detector: d.name, Fingerprint: short})
 	}
 	return out
+}
+
+// The unprefixed generic match is judged first so that it keeps its fingerprint. A prefixed one is
+// dropped when another detector matched inside it, so one allow-list entry still covers the line.
+func matchCandidates(d secretDetector, text string, dets []secretDetector) []string {
+	m := d.re.FindString(text)
+	if d.name != DetectorGenericToken {
+		return []string{m}
+	}
+	unprefixed := unprefixedTokenRe.FindString(text)
+	for _, other := range dets {
+		if other.name != d.name && other.re.MatchString(m) {
+			return []string{unprefixed}
+		}
+	}
+	return []string{unprefixed, m}
 }
 
 // Where a finding outside file content is reported. A file or ref name is

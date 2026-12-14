@@ -569,6 +569,32 @@ The web app's bulk attach lists each refused row below the table with the
 server's reason. Attaching and detaching write `plan_record_linked` and
 `plan_record_unlinked` audit events as before.
 
+## The warning for an Automaton with no plan
+
+datawatch warns about an Automaton that no plan is linked to. It only warns:
+approving, running, landing and releasing work as before, and nothing is held.
+It covers Automata only, not tasks or sessions, and templates are left out. An
+Automaton counts as linked when any plan holds it, release plan or not. Plan
+records must be on; while they are off nothing is raised.
+
+- **A new Automaton** gets one finding and one warn alert, `Automaton not linked
+  to a plan`, which names it, its id and the attach command.
+- **The finding** is titled `Automaton <id> is not linked to a plan` and is
+  attached to the Automaton. There is one per Automaton, ever.
+- **A daily pass** (also run when the daemon starts) raises a finding that is
+  missing, with no alert. It sets the finding to `fixed` once the Automaton is
+  linked, and reopens a `fixed` one if it is unlinked again. A finding you close
+  as `wontfix` or `duplicate` is left alone.
+- **The first run** over Automata you already had raises one finding for each
+  and one summary alert, `Automata not linked to a plan`, with the count. It is
+  not sent again after a restart.
+- **An Automaton with no project** cannot hold a finding. It is still alerted
+  and counted, and gets its finding once it has a project.
+
+```
+datawatch plan attach <plan> --automaton <id>
+```
+
 ## The model
 
 Work is linked down in one chain: **plan**, then **Automation**, then

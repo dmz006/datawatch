@@ -28,6 +28,7 @@ type fakeProjectsDaemon struct {
 	rollupWindow  string
 	historyQuery  string
 	timelineQuery string
+	timelineBody  string
 	paths         []string
 }
 
@@ -54,7 +55,11 @@ func (f *fakeProjectsDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"project":"acme","items":[],"gantt":[]}`))
 	case r.Method == http.MethodGet && r.URL.Path == "/api/projects/acme/timeline":
 		f.timelineQuery = r.URL.RawQuery
-		_, _ = w.Write([]byte(timelineNewFieldsBody))
+		body := timelineNewFieldsBody
+		if f.timelineBody != "" {
+			body = f.timelineBody
+		}
+		_, _ = w.Write([]byte(body))
 	default:
 		http.Error(w, "project not found", http.StatusNotFound)
 	}
@@ -423,5 +428,34 @@ func TestProjectsTimelinePrintsNewFields(t *testing.T) {
 		if !strings.Contains(tl.Short, want) {
 			t.Errorf("help lacks %q: %s", want, tl.Short)
 		}
+	}
+}
+
+// Source: design 2026-11-27 B, CLI: the release plan opens by level and prints its themes and items unchanged.
+func TestProjectsTimelineReleasePlanByLevel(t *testing.T) {
+	const planBody = `{"project":"acme","level":"automata","parent":"p1","themes":[{"id":"t1","name":"Core","items":1}],"rows":[{"kind":"automaton","id":"a1","title":"Alpha","theme":"t1","status":"completed"}]}`
+	f := &fakeProjectsDaemon{timelineBody: planBody}
+	var runErr error
+	out := captureStdout(t, func() {
+		runErr = runProjectsCmd(t, f, "timeline", "acme", "--level", "automata", "--parent", "p1")
+	})
+	if runErr != nil {
+		t.Fatalf("timeline: %v", runErr)
+	}
+	if f.timelineQuery != "level=automata&parent=p1" {
+		t.Errorf("query = %q", f.timelineQuery)
+	}
+	var got struct {
+		Themes []struct{ Name string } `json:"themes"`
+		Rows   []struct {
+			Theme string `json:"theme"`
+			Title string `json:"title"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if len(got.Themes) != 1 || got.Themes[0].Name != "Core" || len(got.Rows) != 1 || got.Rows[0].Theme != "t1" || got.Rows[0].Title != "Alpha" {
+		t.Errorf("themes and items not returned unchanged:\n%s", out)
 	}
 }

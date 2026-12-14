@@ -1103,6 +1103,7 @@
   "projects_gantt_planned": "Planned",
   "projects_gantt_no_arc": "Automata with no plan",
   "projects_gantt_no_plan": "Automata with no plan",
+  "projects_gantt_unplaced": "Not in a theme",
   "projects_gantt_expand": "Expand %1$s",
   "projects_gantt_collapse": "Collapse %1$s",
   "projects_gantt_load_more": "Load more",

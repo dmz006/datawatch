@@ -1072,6 +1072,7 @@ type AutonomousAPI interface {
 	// descendants) and edit-PRD-fields (Title + Spec, non-running only).
 	DeletePRD(id string) error
 	EditPRDFields(id, title, spec, actor string) (any, error)
+	EditPRDFieldsIfRev(id, title, spec, actor string, expectedRev int) (any, error)
 
 	// v5.26.19 — F10 project + cluster profile attachment for autonomous
 	// PRDs. Either or both can be set (empty = unset). Returns an error
@@ -4893,6 +4894,13 @@ func (s *Server) handleSetSessionState(w http.ResponseWriter, r *http.Request) {
 	if !validStates[req.State] {
 		http.Error(w, "invalid state", http.StatusBadRequest)
 		return
+	}
+	// The override stops nothing, so ending a live session this way leaves its terminal running.
+	if target := session.State(req.State); target == session.StateKilled || target == session.StateFailed {
+		if sess, ok := s.manager.GetSession(req.ID); ok && !sess.State.IsTerminal() {
+			http.Error(w, fmt.Sprintf("cannot set a %s session to %s: its terminal would keep running; use the kill action (POST /api/sessions/kill)", sess.State, target), http.StatusBadRequest)
+			return
+		}
 	}
 	if err := s.manager.OverrideState(req.ID, session.State(req.State), "REST state override"); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)

@@ -40,7 +40,7 @@ for s in d:
 
   _cleanup() {
     if [[ "$created" == "true" && -n "$sid" ]]; then
-      api POST /api/sessions/state "{\"id\":\"$sid\",\"state\":\"killed\"}" >/dev/null 2>&1 || true
+      api POST /api/sessions/kill "{\"id\":\"$sid\"}" >/dev/null 2>&1 || true
     fi
   }
 

@@ -67,6 +67,9 @@ type ValidateInput struct {
 	Remote        string
 	ExcludeTag    string
 	BaseVersion   string
+
+	ChangelogNotRun string // set: the check passes with this as its detail
+	ReadmeNotRun    string // as ChangelogNotRun, for the README
 }
 
 // ValidateReleaseBump runs all five release-bump checks against the
@@ -199,6 +202,9 @@ func checkVersionVariablesEqual(in ValidateInput) (string, autonomous.MergeValid
 // checkChangelogMatches passes when the first release heading in the
 // changelog is for version.
 func checkChangelogMatches(in ValidateInput, version string) autonomous.MergeValidatorCheck {
+	if in.ChangelogNotRun != "" {
+		return passCheck(checkChangelogHeading, in.ChangelogNotRun)
+	}
 	if version == "" {
 		return failCheck(checkChangelogHeading, "no version was read to compare with")
 	}
@@ -358,6 +364,9 @@ func checkTagAvailable(ctx context.Context, in ValidateInput, version string) au
 // checkReadmeMatches passes when the README line starting "Current release:"
 // names version.
 func checkReadmeMatches(in ValidateInput, version string) autonomous.MergeValidatorCheck {
+	if in.ReadmeNotRun != "" {
+		return passCheck(checkReadmeLine, in.ReadmeNotRun)
+	}
 	if version == "" {
 		return failCheck(checkReadmeLine, "no version was read to compare with")
 	}

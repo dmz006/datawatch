@@ -137,6 +137,7 @@ type LaneUtilization struct {
 	BackendMix    []LaneUtilizationBackendShare `json:"backend_mix"`
 	LaneFill      LaneUtilizationFill           `json:"lane_fill"`
 	PlanUsage     LaneUtilizationPlan           `json:"plan_usage"`
+	VerifierSlots VerifierSlots                 `json:"verifier_slots"`
 }
 
 // laneUtilizationTask is one task run as read from the store, with the
@@ -222,7 +223,9 @@ func (m *Manager) LaneUtilization(window time.Duration, buckets int, now time.Ti
 	if usageSrc != nil {
 		in.usage = usageSrc.LaneUtilizationUsage(start, now)
 	}
-	return buildLaneUtilization(in, window, buckets, now)
+	out := buildLaneUtilization(in, window, buckets, now)
+	out.VerifierSlots = m.VerifierSlots()
+	return out
 }
 
 // laneUtilizationFirstEligible names, per lane, the item it could have taken:

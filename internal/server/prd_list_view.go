@@ -60,6 +60,7 @@ var prdListStatusWords = []string{
 	string(autonomous.PRDBlocked),
 	string(autonomous.PRDFailed),
 	string(autonomous.PRDPaused),
+	string(autonomous.PRDHeld),
 	"shipped", // legacy alias: carries a shipped record
 }
 

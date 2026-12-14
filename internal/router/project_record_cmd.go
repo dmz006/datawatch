@@ -104,7 +104,7 @@ func projectRecordUsage(verb string) string {
 }
 
 // projectTimelineUsage is the usage line for the timeline verb.
-const projectTimelineUsage = "Usage: project timeline <project-name> [level=arcs|automata|tasks] (arcs lists the plans) [parent=<plan>|none] [automaton=<id>] [focus=<plan>|none] [limit=<n>] [cursor=<c>]. Each row shows its start, end, status and release; tasks show what they depend on; an Automaton shows chain edges to the next Automaton."
+const projectTimelineUsage = "Usage: project timeline <project-name> [level=arcs|automata|tasks] (arcs lists the plans) [parent=<plan>|none] [automaton=<id>] [focus=<plan>|none] [limit=<n>] [cursor=<c>]. Each row shows its start, end, status and release; a plan's items are grouped under their theme; tasks show what they depend on; an Automaton shows chain edges to the next Automaton."
 
 // projectTimelineOptions are the key=value options the timeline verb passes on.
 var projectTimelineOptions = map[string]bool{
@@ -161,11 +161,16 @@ type projectTimelineView struct {
 		Running bool    `json:"running"`
 		Status  string  `json:"status"`
 		Release string  `json:"release"`
+		Theme   string  `json:"theme"`
 		// Start and End mirror First and Last; they are read when First and Last are absent.
 		Start     *string  `json:"start"`
 		End       *string  `json:"end"`
 		DependsOn []string `json:"depends_on"`
 	} `json:"rows"`
+	Themes []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"themes"`
 	Edges []struct {
 		From string `json:"from"`
 		To   string `json:"to"`
@@ -184,7 +189,24 @@ func formatProjectTimeline(name, rawBody string, q url.Values) string {
 	if len(v.Rows) == 0 {
 		lines = append(lines, "  nothing to show")
 	}
+	themeNames := map[string]string{}
+	for _, th := range v.Themes {
+		themeNames[th.ID] = th.Name
+	}
+	theme, indent, unplaced := "", "  ", false
 	for _, row := range v.Rows {
+		switch {
+		case row.Theme != "" && row.Theme != theme:
+			theme, unplaced, indent = row.Theme, false, "    "
+			name := themeNames[theme]
+			if name == "" {
+				name = theme
+			}
+			lines = append(lines, "  theme "+name)
+		case row.Theme == "" && len(v.Themes) > 0 && !unplaced:
+			theme, unplaced, indent = "", true, "    "
+			lines = append(lines, "  not in a theme")
+		}
 		title := row.Title
 		if title == "" {
 			title = row.ID
@@ -200,7 +222,7 @@ func formatProjectTimeline(name, rawBody string, q url.Values) string {
 		case row.Running || row.First != nil:
 			last = "now"
 		}
-		line := fmt.Sprintf("  %s %s: %s to %s", row.Kind, title, first, last)
+		line := fmt.Sprintf("%s%s %s: %s to %s", indent, row.Kind, title, first, last)
 		if row.Status != "" {
 			line += " [" + row.Status + "]"
 		}

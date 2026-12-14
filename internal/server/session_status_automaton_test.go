@@ -309,3 +309,28 @@ func TestSessionStatusAutomaton_SpecTruncation(t *testing.T) {
 		})
 	}
 }
+
+// 02-F017 / design piece 19: a doer note shows its id, task, finding, action, question and outcome on the status view.
+func TestSessionStatusAutomaton_DoerNoteFieldsShown(t *testing.T) {
+	prd := automatonStatusPRD("spec")
+	prd.Decisions = append(prd.Decisions, autonomous.Decision{
+		Kind: autonomous.DecisionDoerAction, Actor: "doer", NoteID: "n-1", TaskID: "t1",
+		FindingKey: "gate-failed", Action: "reset the task", QuestionID: "q-1", Outcome: "the retry passed",
+	})
+	api := &automatonStatusAPI{prd: prd}
+	s := automatonStatusServer(t, api, &session.Session{ID: "aa", FullID: "h-aa", PRDID: "prd1", TaskID: "t1"})
+	a, ok := getSessionStatus(t, s, "aa")["automaton"].(map[string]any)
+	if !ok {
+		t.Fatal("automaton block missing")
+	}
+	decs := a["decisions"].([]any)
+	last, _ := decs[len(decs)-1].(map[string]any)
+	for key, want := range map[string]string{
+		"note_id": "n-1", "task_id": "t1", "finding_key": "gate-failed",
+		"action": "reset the task", "question_id": "q-1", "outcome": "the retry passed",
+	} {
+		if last[key] != want {
+			t.Errorf("%s = %v, want %q (entry %v)", key, last[key], want, last)
+		}
+	}
+}

@@ -3203,6 +3203,27 @@ else
   skip "alpha.37 — force_delete test: LLM create failed: $SM37G"
 fi
 
+# 32h — set-state refuses to end a live session; the kill route ends it.
+SM37H_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
+  -d '{"task":"smoke set-state refusal","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
+SM37H_SID=$(echo "$SM37H_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
+if [[ -n "$SM37H_SID" ]]; then
+  add_cleanup sess "$SM37H_SID"
+  SM37H_CODE=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X POST "$BASE/api/sessions/state" -H 'Content-Type: application/json' \
+    -d "{\"id\":\"$SM37H_SID\",\"state\":\"killed\"}" 2>/dev/null || echo "000")
+  SM37H_STATE=$(curl "${curl_args[@]}" -s "$BASE/api/sessions" 2>/dev/null | \
+    python3 -c "import json,sys;sessions=json.load(sys.stdin);matches=[s for s in sessions if s.get('full_id')=='$SM37H_SID'];print(matches[0].get('state','') if matches else '')" 2>/dev/null || echo "")
+  if [[ "$SM37H_CODE" == "400" && "$SM37H_STATE" =~ ^(running|waiting_input|stalled|rate_limited)$ ]]; then
+    ok "set-state killed on a live session is refused and leaves it live"
+  else
+    ko "set-state refusal: HTTP $SM37H_CODE, state '$SM37H_STATE'"
+  fi
+  curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/kill" -H 'Content-Type: application/json' \
+    -d "{\"id\":\"$SM37H_SID\"}" >/dev/null 2>&1
+else
+  skip "set-state refusal: shell session start failed: $(echo "$SM37H_SESS" | head -c 300)"
+fi
+
 # ---------------------------------------------------------------------------
 # BL303 S4 T27 — /dashboard API smoke tests
 # Tests that the APIs consumed by the dashboard are reachable.
@@ -7309,6 +7330,15 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+H "Push check identities (scripts/check-outgoing-identities_test.sh)"
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  if PCI_OUT=$(bash "$SMOKE_DIR/check-outgoing-identities_test.sh" 2>&1); then
+    ok "push check identities: $(tail -1 <<<"$PCI_OUT")"
+  else
+    ko "push check identities: $(grep -E '^FAIL|^passed:' <<<"$PCI_OUT" | tr '\n' ' ' | head -c 300)"
+  fi
+fi
+
 H "93. Merge pipeline — project_required refusal when no project and no merge base repository"
 # Read-only, so it runs against an external daemon too. With no project name the
 # read resolves the merge base repository (autonomous.worktree_base_repo); when
@@ -8251,6 +8281,73 @@ else
     else
       DF_RC=$(au_code POST "/api/automations/$DF_ID/return_to_draft" '{"actor":"operator","reason":"release smoke"}')
       [[ "$DF_RC" == "200" ]] && ok "blocked on a draft first member returns to draft" || ko "return_to_draft returned $DF_RC, want 200"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+H "Automata list — status=held"
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  HL=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d '{"spec":"smoke probe — held list filter","project_dir":"/tmp","effort":"low"}' \
+    "$BASE/api/autonomous/prds" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null)
+  if [[ -z "$HL" ]]; then
+    skip "held filter: could not create an Automaton (autonomous off?)"
+  else
+    add_cleanup prd "$HL"
+    curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+      -d '{"reason":"smoke probe","actor":"smoke"}' "$BASE/api/autonomous/prds/$HL/hold" >/dev/null
+    HLR=$(curl "${curl_args[@]}" -w "\n%{http_code}" "$BASE/api/autonomous/prds?status=held")
+    if [[ "${HLR##*$'\n'}" == "200" ]] && echo "${HLR%$'\n'*}" | HL="$HL" python3 -c \
+      'import json,os,sys;assert os.environ["HL"] in [p["id"] for p in json.load(sys.stdin)["prds"]]' 2>/dev/null; then
+      ok "GET /api/autonomous/prds?status=held answers 200 with the held Automaton"
+    else
+      ko "status=held list: HTTP ${HLR##*$'\n'}: $(echo "${HLR%$'\n'*}" | head -c 200)"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+H "98. Automaton spec save from an out-of-date read is refused"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section: create nothing
+elif [[ "$A_ENABLED" != "yes" ]]; then
+  skip "autonomous disabled; skipping the stale save check"
+else
+  SR_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"spec\":\"smoke probe - stale save $RUN_ID\",\"project_dir\":\"/tmp\",\"effort\":\"low\"}" \
+    "$BASE/api/autonomous/prds" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
+  if [[ -z "$SR_ID" ]]; then
+    ko "stale save: create failed"
+  else
+    add_cleanup prd "$SR_ID"
+    ok "stale save: create PRD: $SR_ID"
+    SR_REV=$(curl "${curl_args[@]}" "$BASE/api/autonomous/prds/$SR_ID" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("rev",0))' 2>/dev/null || echo 0)
+    # expected_rev 0 means no check, so a missing rev would make the refusal below meaningless.
+    if [[ "$SR_REV" -gt 0 ]]; then
+      ok "stale save: GET carries rev=$SR_REV"
+      SR_FIRST=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PATCH -H "Content-Type: application/json" \
+        -d "{\"spec\":\"first save\",\"actor\":\"smoke\",\"expected_rev\":$SR_REV}" "$BASE/api/autonomous/prds/$SR_ID" 2>/dev/null || echo "000")
+      if [[ "$SR_FIRST" == "200" ]]; then
+        ok "stale save: PATCH at the current rev answers HTTP 200"
+      else
+        ko "stale save: PATCH at the current rev answered HTTP $SR_FIRST, expected 200"
+      fi
+      SR_SECOND=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PATCH -H "Content-Type: application/json" \
+        -d "{\"spec\":\"second save from the old read\",\"actor\":\"smoke\",\"expected_rev\":$SR_REV}" "$BASE/api/autonomous/prds/$SR_ID" 2>/dev/null || echo "000")
+      if [[ "$SR_SECOND" == "409" ]]; then
+        ok "stale save: PATCH at the old rev answers HTTP 409"
+      else
+        ko "stale save: PATCH at the old rev answered HTTP $SR_SECOND, expected 409"
+      fi
+    else
+      ko "stale save: GET carries no rev"
+    fi
+    SR_DEL=$(curl "${curl_args[@]}" -X DELETE "$BASE/api/autonomous/prds/$SR_ID?hard=true")
+    if echo "$SR_DEL" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.get("status")=="deleted"' 2>/dev/null; then
+      ok "stale save: hard-delete PRD"
+    else
+      ko "stale save: hard-delete failed: $SR_DEL"
     fi
   fi
 fi

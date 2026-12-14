@@ -1138,6 +1138,7 @@
   "projects_gantt_planned": "計画中",
   "projects_gantt_no_arc": "プランのないオートマトン",
   "projects_gantt_no_plan": "プランのないオートマトン",
+  "projects_gantt_unplaced": "テーマなし",
   "projects_gantt_expand": "%1$sを展開",
   "projects_gantt_collapse": "%1$sを折りたたむ",
   "projects_gantt_load_more": "さらに読み込む",

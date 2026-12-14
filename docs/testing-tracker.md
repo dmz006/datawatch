@@ -11,6 +11,16 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Lane count, reopen proof, Discord guard and use check — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Dormant-features read lists the five switches it missed | `TestDormantListsTheSwitchesItMissed`, `TestDormantFeaturesREST_ListsElevenOffSettings` | `go test ./internal/autonomous ./internal/server` | Through the REST route in a test server | Unit | Yes | Pass | No | No live run |
+| GPU lane count follows the real engines | `TestGPULaneCountIsTheSmallerOfPoolCapAndRealEngines`, `TestLaneEngineCountSumsTheNodeSlotsOfTheEntry`, `TestGPULaneCountEngineFigureReachesThePoll` | `go test ./cmd/datawatch ./internal/autonomous` | No test covers the line in `wireCapacity` that connects it | Unit | Yes | Pass | No | No live node |
+| A reopened Automaton does not keep its old merge proof | `TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted` | `go test ./internal/autonomous` | Old proof kept in the history | Unit | Yes | Pass | No | No live run |
+| A panic in a Discord message handler is contained | `TestPanicInTheMessageHandlerIsContained`, `TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess` | `go test ./internal/messaging/backends/discord` | No real Discord connection | Unit | Yes | Pass | No | No live run |
+| A start that waited for capacity checks the model use again | `TestStartChecksUseAgainAfterTheCapacityWait` | `go test ./internal/session` | Stand-in capacity wait | Unit | Yes | Pass | No | No live run |
+
 ## Remote reap, default backend, requeued work and pause fixes — v9.188.14
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -43,6 +53,66 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 | Lane utilization reads plan usage | `TestLaneUsageSource*`, smoke 100 | `go test ./cmd/datawatch` | Calculator plan | Unit + smoke | Yes | Pass | No | No live run |
 | No group by node on Automata lists | `app-list-group-by-node.test.js` | `node --test` | Stored choice reads as none | Unit | Yes | Pass | No | No browser |
 | Role delete refused, request store off | `TestDeleteRefused*` | `go test ./cmd/datawatch` | Wired stores | Unit | Yes | Pass | No | No delete route |
+
+---
+
+## A finished interactive session is ended only when its own screen shows the completion line (Unreleased)
+
+Stand-in: the fake terminal (FakeTmux) with screens written in the test; each record is saved directly and its hook events are fed in, so no session start, hook installation or tmux ran. The real run is the supervisor's check of the open lean sessions after the lander deploys, with the setting on.
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A session whose screen ends on a closing sentence or a question is left open | `TestFinishedLaneReap_ProseEndingIsLeft` | `go test ./internal/session -run '^TestFinishedLaneReap_ProseEndingIsLeft$'` | Three hours of minute checks with the setting at 12: no end, no kill, no capacity release | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A session whose screen ends on its own completion line is ended | `TestFinishedLaneReap_OwnCompletionLineIsEnded` | `go test ./internal/session -run '^TestFinishedLaneReap_OwnCompletionLineIsEnded$'` | Ended as `complete` at 12 minutes, its capacity slot released once | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A session stopped by an API error is left open | `TestFinishedLaneReap_APIErrorEndingIsLeft` | `go test ./internal/session -run '^TestFinishedLaneReap_APIErrorEndingIsLeft$'` | Left with and without a `Stop` hook event | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A completion line with a numbered choice or a running shell below it is not enough | `TestFinishedLaneReap_CompletionLineWithSomethingOpenIsLeft` | `go test ./internal/session -run '^TestFinishedLaneReap_CompletionLineWithSomethingOpenIsLeft$'` | Left for three hours | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A turn the hooks show as open holds the session until `Stop` | `TestFinishedLaneReap_TurnOpenIsLeftUntilStop` | `go test ./internal/session -run '^TestFinishedLaneReap_TurnOpenIsLeftUntilStop$'` | Left for an hour, then ended 12 minutes after `Stop` | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+
+---
+
+## Rule proposals name the configured rules file
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The rule-proposal prompt names the configured rules file, `AGENT.md` when none is set | `TestRuleEditorRulesFileIsTheOneInThePrompt` | `go test ./cmd/datawatch -run '^TestRuleEditorRulesFile'` | Nothing set, legacy key, global and per-project settings; the model is a stand-in that records the prompt | Unit | Yes | Pass | **No** | No live proposal |
+| The daemon answers the rules file name of a project folder for text built outside the Automata package | `TestRulesFileForFollowsTheDaemonResolution` | `go test ./internal/autonomous -run '^TestRulesFileFor'` | Project over global over legacy key over `AGENT.md`; an invalid setting reads as `AGENT.md` | Unit | Yes | Pass | **No** | No live daemon run |
+
+---
+
+## Merges skip a release file the project does not have
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The built-in pipeline records a release step not run where the project lacks the file or line, and merges | `TestAbsentFileBuiltinPipelineMergesAndSaysNotRun`, `TestAbsentFileIsolatedRunSaysNotRun` | `go test ./internal/mergepipeline` | Temporary repository with no script, changelog or README line, in a plain and an isolated run | Unit | Yes | Pass | No | |
+| A local file that git ignores does not count as the project's | `TestAbsentFileIgnoredLocalFileIsNotTheProjects` | `go test ./internal/mergepipeline` | Ignored changelog and README in the checkout are skipped and left unchanged | Unit | Yes | Pass | No | |
+| A project's own pipeline naming those steps still fails | `TestAbsentFileProjectPipelineStillFails`, `TestAbsentFileProjectFilePipelineStillFails` | `go test ./internal/mergepipeline` | The same repository with a daemon record or a project file | Unit | Yes | Pass | No | |
+| A branch that deletes a file or line the base has still fails, as does a README line of another shape | `TestAbsentFileBaseThatKeepsItStillFails` | `go test ./internal/mergepipeline` | Built-in pipeline; nothing is pushed | Unit | Yes | Pass | No | |
+| A linked script folder or README is run, not read as absent | `TestAbsentFileLinkedFileIsNotReadAsAbsent` | `go test ./internal/mergepipeline` | Symbolic links in the base commit | Unit | Yes | Pass | No | |
+| This repository's own files still run every release step | `TestAbsentFileThisRepositoryRunsEveryStep` | `go test ./internal/mergepipeline` | Fixture holding this repository's changelog, README and version script | Unit | Yes | Pass | No | |
+| The compare counts what the project does not keep as not compared | `TestAbsentFileEachUnkeptItemIsNotCompared` | `go test ./internal/mergeshadow` | Ref without the files and settings naming none | Unit | Yes | Pass | No | |
+| A kept file lacking the entry, or a named registry file that is missing, still differs | `TestAbsentFileKeptFileLackingTheEntryStillDiffers`, `TestAbsentFileNamedRegistryThatIsMissingStillDiffers` | `go test ./internal/mergeshadow` | Ref with the files but not the entries | Unit | Yes | Pass | No | |
+| With all four kept the compare counts as before | `TestAbsentFileAllFourKeptCountAsBefore` | `go test ./internal/mergeshadow` | Ref holding the planned values | Unit | Yes | Pass | No | |
+
+---
+
+## Set-state refuses killed and failed for a live session
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `POST /api/sessions/state` refuses `killed` and `failed` for a live session and leaves the record; other targets, ended sessions and unknown ids answer as before | `TestSetStateLiveRefusalKilledAndFailed`, `TestSetStateLiveRefusalOtherTargetsAsBefore`, `TestSetStateLiveRefusalUnknownSession` | `go test ./internal/server -run '^TestSetStateLiveRefusal'` | Every live state with both targets gives HTTP 400 naming the kill action | unit | Yes | Pass | No | Fake terminal; no live daemon run |
+| The MCP tool `session_set_state` returns the refusal as an error and its description names `kill_session` | `TestSetStateLiveRefusalReachesTheCaller`, `TestSetStateLiveRefusalToolSaysWhatToUse` | `go test ./internal/mcp -run '^TestSetStateLiveRefusal'` | The daemon's message reaches the caller | unit | Yes | Pass | No | Stand-in HTTP server |
+| The web state menu still offers both and shows the refusal | `app-set-state-refusal.test.js` | `node --test internal/server/web/app-set-state-refusal.test.js` | The toast carries the daemon's message | unit | Yes | Pass | No | Browser stub; no real browser. Release smoke section 32h and the changed story cleanups were not run |
+
+---
+
+## Unlinked-Automaton warning — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A new Automaton with no plan gets one finding and one alert; a linked one gets neither | `TestPlanLinkWarningCreationGivesOneFindingAndOneAlert`, `TestPlanLinkWarningLinkedGetsNeitherAndItsFindingCloses` | `go test ./internal/autonomous` | Both creation paths; recorded plan records and alerts | Unit | Yes | Pass | No | |
+| The first pass raises one finding each and one summary alert, once; a failed write leaves no done marker | `TestPlanLinkWarningFirstRunRaisesOneSummaryOnce`, `TestPlanLinkWarningFailedWriteLeavesNoMarker`, `TestPlanLinkWarningUnattachedFindingIsAttachedByTheNextPass` | `go test ./internal/autonomous` | A second manager over the same folder sends no summary | Unit | Yes | Pass | No | |
+| Dismissed findings, templates, plan records off, no project; approve is unchanged | `TestPlanLinkWarningDismissedFindingStays`, `TestPlanLinkWarningNoProjectIsAlertedCountedAndRaisedLater`, `TestPlanLinkWarningTemplatesAndOffRecordsRaiseNothing`, `TestPlanLinkWarningUnlinkedStillApproves` | `go test ./internal/autonomous` | Nothing is held | Unit | Yes | Pass | No | |
+| The daemon wiring against a real plan record store, and the call from the daemon start | `TestPlanLinkWarningWireKeepsOneAttachedFindingAcrossAReopen`, `TestPlanLinkWarningWireFindsOnlyTheExactTitle`, `TestPlanLinkWarningWireRaisesNothingWithPlanRecordsOff`, `TestPlanLinkWarningDaemonStartWiresTheAlert` | `go test ./cmd/datawatch` | The last starts a sandboxed daemon and reads its alerts | Integration | Yes | Pass | No | Not validated on a live daemon |
 
 ---
 
@@ -137,12 +207,31 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Project timeline release plans — by level and by theme — next minor above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Release plan timeline read by level, 2000-item plan | `TestPlanHolds2000AndTimelineLoadsByLevel` | `go test ./internal/server -run 'TestPlanHolds2000AndTimelineLoadsByLevel' -count=1` | A release plan holds 2000 items; the timeline loads it level by level | unit (httptest) | **Yes** (`internal/server/plan_large_test.go`) | Pass | **No** | Not driven on a live daemon |
+| Chat, CLI and MCP show a release plan by level, with themes and unplaced items | `TestFormatProjectTimelineReleasePlanThemes`, `TestProjectTimelineChatReleasePlanByLevel`, `TestFormatProjectTimelineUnplacedItemsGroupApart`, `TestFormatProjectTimelineOrdinaryPlanHasNoUnplacedHeader` (router); `TestProjectsTimelineReleasePlanByLevel` (cmd/datawatch); `TestProjectTimelineReleasePlanByLevel` (mcp) | `go test ./internal/router ./cmd/datawatch ./internal/mcp -run 'ReleasePlan\|UnplacedItems\|OrdinaryPlan\|ProjectTimeline'` | An item in no theme is listed apart; an ordinary plan has no unplaced header | unit | **Yes** (`internal/router/project_record_cmd_test.go`, `cmd/datawatch/projects_record_cli_test.go`, `internal/mcp/project_record_test.go`) | Pass | **No** | Fakes; no live chat, CLI or MCP session |
+| Project Gantt release-plan rows (web app) | `app-projects-gantt-release-plan.test.js` | `node --test internal/server/web/app-projects-gantt-release-plan.test.js` | Plan rows and their themes draw in the Gantt | Node unit (VM browser stub) | **Yes** | Pass | **No** | Not driven on a live daemon |
+
+---
+
+## A failed task merge is recorded as a merge block — next minor above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A task merge that fails for any reason is recorded as a merge block | `TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit`, `TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge`, `TestMergeFailedBlockAlertsOnAChangedCauseAndKeepsARecordedBlock` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -run '^(TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit\|TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge\|TestMergeFailedBlockAlertsOnAChangedCauseAndKeepsARecordedBlock)$'` | A failed task merge records a `merge_failed` block with the error text, raises one alert on the first failure, keeps the block over a failing retry, and clears it when the merge lands | Go unit | **Yes** (`internal/autonomous/task_merge_failure_visible_test.go`) | Pass | **No** | Real stores on temp folders, no daemon; the web card was not run. |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Cancel ends the planner session | `TestDecompose_CancelEndsRunningPlanner` | `go test ./internal/autonomous -run CancelEndsRunningPlanner` | Planner ended, slot released, one planner start after engine passes; also a cancel while the session starts | Go unit | **Yes** (`internal/autonomous/decompose_admission_test.go`) | Pass | **Yes** (smoke section 97) | Real daemon, tmux and git; a script stands in for Claude Code. |
 | Undeclared edits in worktree mode | `TestCheckUndeclaredEdits_WorktreeMode*`, `TestCheckUndeclaredEdits_FilesGeneratedExempt` | `go test ./internal/autonomous -run CheckUndeclaredEdits` | Warn and block on a committed stray file; silent for declared, generated, base-branch and datawatch-written changes, and for the tree lock in datawatch's snapshot before a second task; read-only task not checked | Go unit, real git | **Yes** (`internal/autonomous/undeclared_edit_classifier_test.go`) | Pass | **Yes** for warn (smoke section 97) | Block mode and base-branch merges are unit-tested only. |
+| An Automaton spec edit from an out-of-date read is refused | `TestEditPRDFieldsRefusesAStaleRevision`, `TestPatchAutomatonSpecWithStaleRevisionIs409` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous ./internal/server -count=1 -run 'TestEditPRDFieldsRefusesAStaleRevision\|TestPatchAutomatonSpecWithStaleRevisionIs409'` | `PATCH /api/autonomous/prds/{id}` with `expected_rev` set to an old `rev` answers 409 and keeps the spec; the current `rev` and an omitted `expected_rev` save | Go unit | **Yes** (`internal/autonomous/prd_edit_stale_test.go`, `internal/server/autonomous_prd_edit_stale_test.go`) | Pass | **No** | Failed before the change; no live daemon run. |
 
 ---
 
@@ -321,7 +410,7 @@ Both validation levels are listed. Every row is Tested by Go tests run on 2026-1
 | Project roll-up: `GET /api/projects/{name}/rollup` — plan grouping, unassigned bucket, task progress, points, throughput, window parsing, handler errors | `TestParseRollupWindow`, `TestBuildProjectRollup_GroupsAutomataByArc`, `TestBuildProjectRollup_NoPricesNoArcs`, `TestBuildProjectRollup_ArcWithoutDirStillGroups`, `TestProjectRollup_HandlerErrors`, `TestProjectRollup_HandlerReturnsUnassignedAutomata` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/server/ -count=1 -run 'ProjectRollup\|BuildProjectRollup\|ParseRollupWindow'` | Automata group by the plan whose Automation holds them; unheld project Automata go in `unassigned`; points come from the cost report's point figure, never dollars; throughput counts per day over `window` | Go unit (httptest + real autonomous manager) | **Yes** (`internal/server/project_rollup_test.go`) | Pass | **No** | Not driven on a live daemon. |
 | Project history: `GET /api/projects/{name}/history` — finished and archived Automata, daily progress series, merged newest first with cursor paging, Gantt rows | `TestParseHistoryLimit`, `TestHistoryCursorRoundTrip`, `TestBuildProjectHistory_*`, `TestProjectHistory_HandlerErrors`, `TestProjectHistory_HandlerReturnsFinishedAutomata` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/server/ -count=1 -run 'ProjectHistory\|BuildProjectHistory\|ParseHistoryLimit\|HistoryCursor'` | Only completed/archived project Automata; daily snapshots with project groups only; paging walks every entry once; Gantt task bars use stored StartedAt/CompletedAt, null when unset | Go unit (httptest + real autonomous manager) | **Yes** (`internal/server/project_history_test.go`) | Pass | **No** | Not driven on a live daemon. |
 | Project timeline: `GET /api/projects/{name}/timeline` (also MCP `project_timeline`, `datawatch projects timeline`, chat `project timeline`) — start, end, status, dependencies and chain edges per plan, Automaton and task, one level per call, focus view, cursor paging | `TestProjectTimeline_*`, `TestProjectTimelineHandler*`, `TestProjectsTimelinePassesFlags`, `TestFormatProjectTimeline`, `TestProjectTimelineQuery`, `TestProjectTimelineLoopback` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/server/ ./internal/mcp/ ./cmd/datawatch/ ./internal/router/ -count=1 -run 'ProjectTimeline\|ProjectsTimeline\|FormatProjectTimeline'` | Plan spans earliest start to latest finish; an Automaton spans its first task start to its last task end and a running one reports a null end between tasks; running work has null last and running true; a shipped Automaton reads completed (even where the record says cancelled); an explicit plan link beats the directory match; paging walks every row once; bad level, limit, cursor or missing automaton is 400 | Go unit (httptest + real autonomous manager) | **Yes** (`internal/server/project_timeline_test.go`, `internal/mcp/project_record_test.go`, `cmd/datawatch/projects_record_cli_test.go`, `internal/router/project_record_cmd_test.go`) | Not run in this documentation change | **No** | Not driven on a live daemon; the web app block is not part of this change. |
-| Projects page Gantt as one expandable timeline and the per-Automation Focus view (web app): plan rows, lazy expand, presets, wheel zoom and drag pan, 40-row cap, Load more, remembered expansion, Focus button on plan row, plan card and Automation header, planned empty state, Back, no write route | `node --test internal/server/web/app-projects-gantt.test.js internal/server/web/app-projects-gantt-expand.test.js internal/server/web/app-projects-gantt-focus.test.js` from the repository root | `node:test` on plain Node with the VM browser stub — no daemon, no browser | Each file asserts the rendered markup, the requests made (reads only) and the five locale files carry the new keys | Node unit (VM browser stub) | **Yes** (`internal/server/web/app-projects-gantt*.test.js`) | Pass | **No** | Not driven on a live daemon. |
+| Projects page Gantt as one expandable timeline and the per-Automation Focus view (web app): plan rows, lazy expand, presets, wheel zoom and drag pan, Load more, remembered expansion, Focus button on plan row, plan card and Automation header, planned empty state, Back, no write route | `node --test internal/server/web/app-projects-gantt.test.js internal/server/web/app-projects-gantt-expand.test.js internal/server/web/app-projects-gantt-focus.test.js` from the repository root | `node:test` on plain Node with the VM browser stub — no daemon, no browser | Each file asserts the rendered markup, the requests made (reads only) and the five locale files carry the new keys | Node unit (VM browser stub) | **Yes** (`internal/server/web/app-projects-gantt*.test.js`) | Pass | **No** | Not driven on a live daemon. |
 | PWA: project page — header fields, ordered plans with Automata and sessions, Events for off or empty sections, roll-up read for the selected project only | `internal/server/web/app-projects-arcs.test.js`, `TestLocales_AllAppJSKeysExistInEnglishBundle`, `TestLocales_AutomatonNeverUntranslatedOrMistranslated` | `env -u TMUX -u TMUX_TMPDIR node --test internal/server/web/app-projects-arcs.test.js`; `go test ./internal/server/ -count=1 -run 'Locale'` | Escaped rendering, plan priority order, links to the Automaton and session views, roll-up loading and failure states | Node + Go unit | **Yes** | Pass | **No** | Not driven on a live daemon. |
 | PWA: project cards — Cards/Tiles/Compact view modes, the unassigned board's Assign/Open/Dismiss and Undo, and the Policy sub-tab removal (web app) | `app-projects-cards.test.js` (28 tests); `scripts/test-stories/pwa/projects-cards.mjs` as TS-855 | `env -u TMUX -u TMUX_TMPDIR node --test internal/server/web/app-projects-cards.test.js`; `bash scripts/run-tests.sh --stories=TS-855` (fresh sandbox daemon, phone viewport 390×844) | A phone width defaults to compact (viewport-inferred, nothing stored) and a deliberate switch is remembered in `cs_projects_view_mode`; the unassigned board lists the Automaton from the roll-up with Assign (prompt then `POST /api/autonomous/prds/{id}/set_project`), Open and Dismiss (browser-local hide with Undo); the sub-tab strip carries overview, plans, records, gantt, unassigned, history — no Policy — and a stored `policy` sub-tab falls back to overview | Node unit (VM browser stub) + E2E (Playwright, sandbox daemon) | **Yes** (`internal/server/web/app-projects-cards.test.js`, `scripts/test-stories/pwa/projects-cards.mjs`) | Pass | **Yes** | TS-855 green 2026-11-13 — live daemon drive: phone default compact asserted on the active toggle, tile/card switches persisted, unassigned row rendered, Dismiss hid the row and Undo restored it, Assign sent the `set_project` POST (hit count 1), sub-tab strip without Policy; evidence `datawatch-ab5190/evidence/projects-cards/` (screenshots + playwright.log) |
 | Scan: `connection.auth.token` and `env` refs, several refs, one secret in two fields, none | `TestSecretRefs_ConnectionAuthAndEnv`, `TestSecretRefs_SameSecretTwoFields`, `TestSecretRefs_NoSecrets`, `TestSecretRefs_NeverReturnsValues` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/plugins/ -count=1` — passed | One entry per distinct secret name, sorted by name, each with the sorted dot-paths (`connection.auth.token`, `env.<KEY>`) that carry it; a literal value yields no usage and no value is ever returned. | Unit | **Yes** (`internal/plugins/token_usage_test.go`) | Pass | **No** — live check pending | |
@@ -477,6 +566,12 @@ A merge run takes a lock on its base repository before it starts and releases it
 | Merge lock: the lock store (acquire, release, status, persistence and corrupt file) | `TestMergeLockSecondHolderRefused`, `TestMergeLockSameHolderAcquiresAgain`, `TestMergeLockRelease`, `TestMergeLockEmptyRunCannotRelease`, `TestMergeLockReposIndependent`, `TestMergeLockSurvivesRestart`, `TestMergeLockCorruptFileIsError` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous/ -count=1 -run MergeLock` | A repository has at most one holder; the same run may re-acquire; the lock survives reopening the store; an unreadable or corrupt file is an error, never free | Go unit | **Yes** (`internal/autonomous/merge_lock_test.go`) | Pass | **No** | Unit tests only. Live validation is left unmarked until the smoke task runs. |
 | Merge lock: runner refuses a second run and releases on end | `TestMergeLockRefusesSecondRunAndKeepsFirst`, `TestMergeLockFreedAfterRunEnds`, `TestMergeLockReleasedWhenRunFails`, `TestMergeLockAfterRestart` in `internal/mergepipeline/run_test.go` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/mergepipeline/ -count=1 -run MergeLock` | A run refused its lock is marked failed with the holder named and touches nothing; the lock is released when the run ends, whatever the result | Go unit | **Yes** (`internal/mergepipeline/run_test.go`) | Pass | **No** | Unit tests only. Live validation is left unmarked until the smoke task runs. |
 | Merge lock: status text and `merge_lock` field | `TestMergeStatusNoLockHasNoFieldKeyOrTextLine`, `TestMergeStatusEmptyLockIsNotShown`, `TestMergeStatusNoBaseRepoHasNoLock`, `TestMergeStatusHeldLockShowsHolderAndTextLine`, `TestMergeStatusTextLineWithoutBranches`, `TestParseMergeStatusRoundTripsMergeLock` in `internal/autonomous/merge_lock_status_test.go` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous/ -count=1 -run MergeStatus` | The held lock is shown in the merge status and its JSON field, and is omitted when nothing is held or the lock names no run or Automaton | Go unit | **Yes** (`internal/autonomous/merge_lock_status_test.go`) | Pass | **No** | Unit tests only. Live validation is left unmarked until the smoke task runs. |
+
+## Push check — placeholder identity addresses — next patch above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Push check: placeholder author, committer and tagger addresses are refused | `scripts/check-outgoing-identities_test.sh` (ten cases: example.com, example.com subdomain, example.org apex and subdomain, example.net apex, example.net subdomain, `.invalid`, upper-case, `.test` and a real address) | `env -u TMUX -u TMUX_TMPDIR bash scripts/check-outgoing-identities_test.sh` | A placeholder identity exits 1 with the finding `placeholder address` and never prints the address; a `.test` or real address passes | Shell unit | **Yes** (`scripts/check-outgoing-identities_test.sh`) | Pass | **No** | Script tests only. `scripts/release-smoke.sh` has a section that runs the same script; it has not run inside a release smoke yet. |
 
 ## Post-ship hooks — the hook steps a project runs after the ship — next patch above main
 
@@ -1095,6 +1190,7 @@ parity issue (for a later release): `docs/plans/2026-11-03-spec-truncation-parit
 | Live: a sandbox daemon refuses the marker over REST and surfaces the full reads | sandbox run of `spec-read-full-and-guard.sh` | `bash .datawatch/verify/spec-read-full-and-guard.sh` | create → get (marker field listed in `truncated`) → edit-with-marker refused 400 → `?full=1`/`outputs` return the uncapped text → edit-with-full succeeds | Script (live) | **No** | Not run | **No** | Owed to the final gate; the guard script gates this feature |
 | Web: server picker keeps one active server and a stable header line; the server list reads `/api/servers`, `/api/servers/health` and `/api/config` directly, not through the proxy-aware helper | `internal/server/web/app-reload-guard.test.js` (selectServer re-selection is a no-op); TS-846 | `node --test internal/server/web/*.test.js` | Validated: node tests yes; TS-846 sandbox run not performed at merge |
 | `GET`/`PUT /api/config` carry `git.secret_scan.*` (mode, detectors, allow lists) with validation; MCP `secret_scan_config_get` and `secret_scan_config_set` | `internal/server/secretscan_api_test.go`; `internal/config/secretscan_test.go` (including detector-name validation) | `env -u TMUX -u TMUX_TMPDIR go test ./internal/server/ ./internal/config/ -run 'SecretScan'` | Validated: unit yes; live push smoke and the PWA story are follow-ups |
+| `generic_token` recognises a name with a prefix joined by `_`; earlier findings keep their fingerprints | `TestRedactSecretsPrefixedNames`, `TestPrefixedNameDoesNotReportASecondFinding` | `go test ./internal/git -run 'Prefixed'` | Validated: unit yes |
 ## Autonomous priority-by-kind + defect intake (e3db0001) — unreleased
 
 The capacity-queue resolution table `autonomous.priority_by_kind` (kind → integer priority; shipped defaults bug=80, maintenance=70, feature=20, other=0) and the defect intake `autonomous.defect_intake_automation`, end to end: core resolution and integer-only parsing, config storage, the REST / MCP / comm / CLI contracts, the defect-intake offer behaviour, the PWA (priority badge with `priority_source` + the two settings fields) and the locale bundles. Design and the how-to: `docs/howto/autonomous-priority-by-kind.md`.
@@ -1499,6 +1595,16 @@ A read of how busy each lane was over a window ending now: busy and idle share, 
 | Web: dashboard card and Gantt lane rows | `internal/server/web/app-lane-utilization.test.js` (renders one row per lane, draws the graph and window picker, flags only the idle-with-eligible lane, shows fill mode and plan usage, escapes server strings, no dollar sign, every locale key resolves, window change refetches, Gantt gets lane rows) | `node --test internal/server/web/app-lane-utilization.test.js` | Card states (loading, error, empty, data), the flag, escaping, locale keys, loader and Gantt rows | Node unit | Yes | Not run in this change | No | A live browser run is owed |
 | Docs: howto coverage and doc sync | `scripts/check-howto-coverage.sh`, `scripts/check-docs-sync.sh`, `scripts/check-no-internal-refs.sh` | `sh scripts/check-howto-coverage.sh && sh scripts/check-docs-sync.sh && sh scripts/check-no-internal-refs.sh` | The new howto carries exec_steps and is indexed; the embedded docs copy is in sync; no internal references | Script | Yes | Pass | No | |
 
+## Verifier slots in lane utilization and requirements — `GET /api/autonomous/lane-utilization`, `autonomous lane-utilization`, and the capability requirements report — unreleased
+
+The lane utilization view and the requirements report show the verifier slots: total, in use and free. Defect b6d70001 of feature 08-F038. The fields are `verifier_slots` (`total`, `in_use`, `free`) in the lane utilization JSON.
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Verifier slots: lane utilization carries the slots | `TestLaneUtilizationHasVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestLaneUtilizationHasVerifierSlots'` | The lane utilization view and its JSON carry the verifier slot counts from the real capacity ledger | Unit | Yes | Pass | No | |
+| Verifier slots: requirements text shows the slots | `TestRequirementsReportTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestRequirementsReportTextShowsVerifierSlots'` | The capability requirements report text shows the verifier slots line | Unit | Yes | Pass | No | |
+| Verifier slots: CLI text shows the slots | `TestLaneUtilizationTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./cmd/datawatch -count=1 -run 'TestLaneUtilizationTextShowsVerifierSlots'` | The CLI lane utilization text shows the verifier slots line when there are slots | Unit | Yes | Pass | No | |
+
 ## Housekeeping repairs — `GET /api/autonomous/housekeeping-repairs`, `housekeeping_repairs`, `autonomous housekeeping-repairs`, and the `autonomous.housekeeping_repairs.*` settings — unreleased
 
 The daemon repairs, or cleanly resolves, the basic stuck states the supervisor watch only reported. One mode per group (`task_chain`, `advance_judge`, `lane_fill`, `leftovers`, `planning`, `unarchive`): `off` does nothing, `report` (the default) records what it would do, `on` repairs. The repairs are built at daemon start-up, run on the supervisor loop's idle tick, and the read routes return what the live Repairer recorded. Tested set: Yes. Validated set: see the live smoke row.
@@ -1748,3 +1854,13 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Interface | Tested | Validated | Test conditions and notes |
 |---|---|---|---|
 | A cleared or changed node pin is followed without a restart | **Yes** (`TestPinKeeperFollowsTheNodeRecord`, `TestPinKeeperDoesNothingAfterThePinIsCleared`, `TestPinKeeperLoadsTheNewPinAfterItChanges`) | **No** | Unit; fake ollama (`httptest`); `go test ./internal/pinkeeper`; `go test ./cmd/datawatch -run '^TestPinKeeper'`. Owed: pin a model, clear it with `datawatch compute node update` on a real ollama node, see no load for one check interval |
+
+---
+
+## Automata list status filter accepts `held` — unreleased
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| REST `GET /api/autonomous/prds?status=held` (now 200, was 400) | **Yes** (`internal/server/autonomous_list_held_test.go`) | **No** | Unit test with httptest; a held Automaton is returned, a draft one is not. The release-smoke section "Automata list — status=held" holds one Automaton and lists it by the filter; it has not been run in a full release smoke. |
+| Autonomous summary: a held Automaton shows as `held` in the row | **Yes** (`internal/autonomous/automata_list_held_test.go`) | **No** | `BuildSummaryRow` carries the held status; the filter itself is covered by the server test above. |
+

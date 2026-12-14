@@ -1138,6 +1138,7 @@
   "projects_gantt_planned": "Geplant",
   "projects_gantt_no_arc": "Automaten ohne Plan",
   "projects_gantt_no_plan": "Automaten ohne Plan",
+  "projects_gantt_unplaced": "Nicht in einem Thema",
   "projects_gantt_expand": "%1$s aufklappen",
   "projects_gantt_collapse": "%1$s zuklappen",
   "projects_gantt_load_more": "Mehr laden",
