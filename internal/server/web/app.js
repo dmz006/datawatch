@@ -31058,7 +31058,7 @@ function _postShipRowHTML(h, i) {
     + `</select>`;
   const action = isBuiltin
     ? `<select class="form-select" style="font-size:11px;width:auto;" onchange="_postShipSetBuiltin(${i}, this.value)">`
-      + POST_SHIP_BUILTINS.map(b => `<option value="${b}"${h.builtin === b ? ' selected' : ''}>${escHtml(POST_SHIP_BUILTIN_LABEL_KEYS[b] ? t(POST_SHIP_BUILTIN_LABEL_KEYS[b]) : b)}</option>`).join('')
+      + POST_SHIP_BUILTINS.filter(b => b !== 'registry_row' || h.builtin === 'registry_row').map(b => `<option value="${b}"${h.builtin === b ? ' selected' : ''}>${escHtml(POST_SHIP_BUILTIN_LABEL_KEYS[b] ? t(POST_SHIP_BUILTIN_LABEL_KEYS[b]) : b)}</option>`).join('')
       + `</select>`
     : `<input type="text" class="form-input" style="font-size:11px;flex:1;min-width:120px;" value="${escHtml(h.command)}" placeholder="${escHtml(t('post_ship_hook_command_placeholder'))}" onchange="_postShipSetCommand(${i}, this.value)" />`;
   return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -31100,7 +31100,7 @@ function addPostShipHook() {
     _postShipHooksStatus(String(t('post_ship_hook_max')).replace('{max}', String(POST_SHIP_HOOKS_MAX)), false);
     return;
   }
-  hooks.push({ name: '', kind: 'builtin', builtin: 'registry_row', command: '', enabled: false });
+  hooks.push({ name: '', kind: 'builtin', builtin: 'parity_issue', command: '', enabled: false });
   window._postShipHooks = hooks;
   _postShipRenderHooks();
 }
@@ -31127,7 +31127,7 @@ function _postShipSetEnabled(i, v) { _postShipSet(i, { enabled: !!v }); }
 function _postShipSetKind(i, v) {
   const hooks = window._postShipHooks || [];
   if (!hooks[i]) return;
-  if (v === 'builtin') hooks[i] = Object.assign({}, hooks[i], { kind: 'builtin', builtin: hooks[i].builtin || 'registry_row' });
+  if (v === 'builtin') hooks[i] = Object.assign({}, hooks[i], { kind: 'builtin', builtin: 'parity_issue' });
   else hooks[i] = Object.assign({}, hooks[i], { kind: 'command', command: hooks[i].command || '' });
   window._postShipHooks = hooks;
   _postShipRenderHooks();

@@ -86,6 +86,12 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Post-ship hook editor — retired registry row not offered — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Post-ship hook editor built-in picker | `app-post-ship-picker.test.js` (node) | Real `app.js` loaded in a sandbox; add and kind-change paths; saved registry_row hook | New and kind-changed hooks default to parity_issue and do not offer registry_row; a saved registry_row hook keeps it | Node unit | **Yes** | PASS (red before the change) | **No** | Browser not run. |
+
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

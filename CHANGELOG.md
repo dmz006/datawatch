@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The post-ship hook editor no longer offers the retired registry row built-in for a new hook or for a hook whose kind is changed to built-in; a saved hook that already uses it keeps it.
+
 ## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
 
 
