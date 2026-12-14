@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A plan now holds up to 2000 items of each kind (was 500). The project timeline server read shows each release plan as a group; its themes and items load in pages only when you open it, and an item that never started has no bar.
 - The Projects timeline in the web app shows each release plan as one group: it opens on demand to its themes and items, the All view lists release plans with the arcs, and the 40-row cut-off is gone.
 - The chat `project timeline` verb shows a release plan's items grouped under their theme, as the web app does.
+- The push check (`scripts/check-outgoing.sh`) refuses a placeholder author, committer or tagger address: an address at `example.com`, `example.org` or `example.net`, a subdomain of any of the three, or a `.invalid` domain. The finding names the object and the role, never the address.
 
 ### Fixed
 - The GPU lane count is lowered to the real engines of the backend's compute nodes when the pool cap is higher, so a pool cap of 3 on two single-engine nodes no longer runs a third lane that reads idle.

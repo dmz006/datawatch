@@ -75,7 +75,7 @@ func newSandbox(t *testing.T) sandbox {
 	s.git("init", "-q", "--bare", "-b", "main", s.bare)
 	s.git("init", "-q", "-b", "main", ".")
 	s.git("config", "user.name", "Tester")
-	s.git("config", "user.email", "tester@example.com")
+	s.git("config", "user.email", "tester@sandbox.test")
 	s.git("remote", "add", "origin", s.bare)
 	for _, f := range []string{"check-outgoing.sh", "check-no-local-leaks.sh", "leak-check.patterns",
 		"leak-check.allowed-emails", "leak-check.allowed-addresses", "leak-check.exclude"} {

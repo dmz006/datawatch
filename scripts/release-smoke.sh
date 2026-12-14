@@ -7309,6 +7309,15 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+H "Push check identities (scripts/check-outgoing-identities_test.sh)"
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  if PCI_OUT=$(bash "$SMOKE_DIR/check-outgoing-identities_test.sh" 2>&1); then
+    ok "push check identities: $(tail -1 <<<"$PCI_OUT")"
+  else
+    ko "push check identities: $(grep -E '^FAIL|^passed:' <<<"$PCI_OUT" | tr '\n' ' ' | head -c 300)"
+  fi
+fi
+
 H "93. Merge pipeline — project_required refusal when no project and no merge base repository"
 # Read-only, so it runs against an external daemon too. With no project name the
 # read resolves the merge base repository (autonomous.worktree_base_repo); when

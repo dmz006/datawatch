@@ -266,6 +266,13 @@ while IFS= read -r line; do
     rest="${line#*$'\t'}"
     role="${rest%%$'\t'*}"
     address="${line##*$'\t'}"
+    # Same domains as hooks/pre-commit-leak-check; the allowed list admits them for text, not for people.
+    domain="${address##*@}"
+    case "${domain,,}" in
+        example.com | example.org | example.net | *.example.com | *.example.org | *.example.net | *.invalid)
+            FINDINGS+=("object ${id:0:12} $role: placeholder address")
+            continue ;;
+    esac
     allowed_address "$address" || FINDINGS+=("object ${id:0:12} $role: address not on the allowed list")
 done <"$M/identities.tsv"
 
