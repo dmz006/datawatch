@@ -119,11 +119,11 @@ also when several sessions share a folder.
 good only for its own hook reports. datawatch puts it in the session's environment as
 `DATAWATCH_HOOK_TOKEN`, never in the project folder, and the hook script sends it. The
 session's own credential comes first: the script falls back to a `TOKEN` you export
-yourself for the hook process only when the session has no credential of its own. The
-daemon refuses it with `403` for every other request, including another session's hook
-events, and revokes it when the session ends. Reports sent with it are not added to the
+yourself for the hook process only when the session has no credential of its own. The daemon refuses the session's own credential with `403` for
+every other request, including another session's hook events, and revokes it when the session ends. Reports sent with it are not added to the
 session's trace. A profile cannot set that name. A session started before the update has
-no credential until it is restarted: until then the daemon answers `401` and the hook
+no credential until it is restarted: until then, unless you export a `TOKEN` for the
+hook process, the daemon answers `401` and the hook
 script ignores the answer.
 
 ## Two happy paths
