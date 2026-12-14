@@ -48,6 +48,7 @@ func TestAbsentFileEachUnkeptItemIsNotCompared(t *testing.T) {
 	}
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": a kept file that lacks the entry still differs.
 func TestAbsentFileKeptFileLackingTheEntryStillDiffers(t *testing.T) {
 	files := map[string]string{
 		"CHANGELOG.md":         "# Changelog\n",
@@ -58,12 +59,14 @@ func TestAbsentFileKeptFileLackingTheEntryStillDiffers(t *testing.T) {
 	absentWant(t, c, differ, 2, 0, "version", "changelog_heading", "readme_line", "registry_row")
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": a named registry that is missing still differs.
 func TestAbsentFileNamedRegistryThatIsMissingStillDiffers(t *testing.T) {
 	pipeline := config.MergePipelineConfig{PostShip: config.PostShipConfig{RegistryFile: "docs/registry.md"}}
 	c, differ := absentCompare(t, map[string]string{"a.txt": "a\n"}, pipeline)
 	absentWant(t, c, differ, 2, 3, "registry_row")
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": a project that keeps everything counts as before.
 func TestAbsentFileAllFourKeptCountAsBefore(t *testing.T) {
 	plan := compareSamplePlan()
 	files := map[string]string{

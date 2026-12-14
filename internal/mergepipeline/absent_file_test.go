@@ -72,8 +72,16 @@ var absentCases = []struct {
 		noChangelog: `not run: CHANGELOG.md has no "## [Unreleased]" line`,
 		noReadme:    "not run: README.md has no Current release: text",
 	},
+	{
+		name:        "heading only mentioned in prose",
+		changelog:   "# Changelog\n\nAdd entries under `## [Unreleased]`.\n",
+		readme:      "# Project\n",
+		noChangelog: `not run: CHANGELOG.md has no "## [Unreleased]" line`,
+		noReadme:    "not run: README.md has no Current release: text",
+	},
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": the built-in pipeline records the release steps not run for a file or line the project lacks and still merges.
 func TestAbsentFileBuiltinPipelineMergesAndSaysNotRun(t *testing.T) {
 	for _, c := range absentCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -107,7 +115,7 @@ func TestAbsentFileBuiltinPipelineMergesAndSaysNotRun(t *testing.T) {
 	}
 }
 
-// A local file git ignores is not in the commit the run builds on.
+// docs/howto/merge-pipeline.md "Files a project does not keep": a local file git ignores is not in the commit the run builds on.
 func TestAbsentFileIgnoredLocalFileIsNotTheProjects(t *testing.T) {
 	dir := absentRepo(t, "", "")
 	putFile(t, dir, ".gitignore", "CHANGELOG.md\nREADME.md\n")
@@ -126,6 +134,7 @@ func TestAbsentFileIgnoredLocalFileIsNotTheProjects(t *testing.T) {
 	}
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": an isolated run records the release steps not run for every absent file.
 func TestAbsentFileIsolatedRunSaysNotRun(t *testing.T) {
 	dir := absentRepo(t, "", "")
 	run, _, err := absentRun(t, &Runner{Dir: dir, Isolate: true, ScratchRoot: t.TempDir()})
@@ -150,6 +159,7 @@ func absentSteps(actions ...string) Definition {
 	return Definition{Steps: steps}
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": a project pipeline still runs its steps and fails on the absent file.
 func TestAbsentFileProjectPipelineStillFails(t *testing.T) {
 	cases := []struct {
 		name, fails, detail string
@@ -174,6 +184,7 @@ func TestAbsentFileProjectPipelineStillFails(t *testing.T) {
 	}
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": a pipeline from a project file fails when its check script is absent.
 func TestAbsentFileProjectFilePipelineStillFails(t *testing.T) {
 	dir := absentRepo(t, "", "")
 	putFile(t, dir, DefaultFileName, "steps:\n  - name: check-branch-versions\n    kind: custom\n    action: "+ActionCheckBranchVersions+"\n")
@@ -186,6 +197,7 @@ func TestAbsentFileProjectFilePipelineStillFails(t *testing.T) {
 	absentStep(t, run, "check-branch-versions", autonomous.MergeStepFailed, "version check failed")
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": a branch that drops a kept file or its entry fails the run.
 func TestAbsentFileBaseThatKeepsItStillFails(t *testing.T) {
 	const changelog, readme = "insert-changelog-heading", "set-readme-release-line"
 	cases := []struct {
@@ -219,6 +231,7 @@ func TestAbsentFileBaseThatKeepsItStillFails(t *testing.T) {
 	}
 }
 
+// docs/howto/merge-pipeline.md "Files a project does not keep": a file reached through a link is never read as absent.
 func TestAbsentFileLinkedFileIsNotReadAsAbsent(t *testing.T) {
 	dir := newMergeRepo(t)
 	link := func(from, to string) {
@@ -239,7 +252,7 @@ func TestAbsentFileLinkedFileIsNotReadAsAbsent(t *testing.T) {
 	absentStep(t, run, "set-readme-release-line", autonomous.MergeStepOK, "to v1.2.4")
 }
 
-// This repository keeps every file, so the built-in pipeline still runs every release step on it.
+// docs/howto/merge-pipeline.md "Files a project does not keep": this repository keeps every file, so the built-in pipeline still runs every release step.
 func TestAbsentFileThisRepositoryRunsEveryStep(t *testing.T) {
 	dir := newMergeRepo(t)
 	for _, rel := range []string{"CHANGELOG.md", "README.md", absentScript} {
