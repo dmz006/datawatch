@@ -72,6 +72,15 @@ steps:
 A pipeline that does not validate is refused with every problem named, so you
 fix them all in one pass.
 
+## Who can make a step run
+
+A step is a shell command the daemon runs on its own machine. Anyone who can set
+the daemon's pipeline record or start a merge run can make the daemon run a
+command, including a federation peer. Both need `autonomous:write`, so grant it
+only to people and peers you would let run commands on that machine. A project
+with a usable pipeline file in its own repository uses that file first, unless
+you change the source order.
+
 ## Define a pipeline in a repository file
 
 Commit a file named `.datawatch/merge-pipeline.yaml` in the project (the name is

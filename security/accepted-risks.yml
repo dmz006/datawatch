@@ -4606,3 +4606,31 @@ entries:
       false positive for command injection through this line -- see
       impact.analysis for the exception and what is not covered
 
+
+  - id: code-scanning/go-command-injection-runner-91
+    kind: code-scanning
+    package: "go/command-injection"
+    path: "internal/runner/runner.go"
+    severity: critical
+    impact:
+      traced: true
+      reachable: "yes"
+      method: >-
+        Source trace on 2026-12-13 of main 523a8e7951 from the HTTP routes to
+        internal/runner/runner.go line 91.
+      analysis: >-
+        A merge pipeline step is a configured shell command. Step commands can
+        be set through the daemon's pipeline record, so a caller (including a
+        federation peer) holding autonomous:write can have the daemon run a
+        command, for a project with no usable pipeline file of its own (or a
+        changed source order), when a merge run is started with merging on, or
+        a shadow run for the steps that run there. Who may call what is
+        reviewed in the 11.0 security audit.
+    first_added: "2026-12-13"
+    added: "2026-12-13"
+    expires: "2027-03-13"
+    validated_by: "claude-session"
+    reason: >-
+      Risk accepted by the operator on 2026-12-13 until the 11.0 security
+      audit. Running a configured command is what a pipeline step is for, and
+      setting or running it needs autonomous:write.
