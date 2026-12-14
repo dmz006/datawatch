@@ -8692,6 +8692,59 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+H "109. Products: create, get, update, list and archive over REST"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section
+else
+  PRD_TITLE="smoke product $(date +%s)-$$"
+  PRD_NEW=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"title\":\"$PRD_TITLE\",\"goal\":\"smoke\"}" -w '\n%{http_code}' "$BASE/api/products" || true)
+  PRD_CODE=$(tail -n1 <<<"$PRD_NEW")
+  PRD_BODY=$(sed '$d' <<<"$PRD_NEW")
+  if [[ "$PRD_CODE" == "503" ]]; then
+    skip "products: plan records are not wired on this daemon"
+  elif PRD_ID=$(python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])' <<<"$PRD_BODY" 2>/dev/null) && [[ -n "$PRD_ID" ]]; then
+    ok "product create returned id $PRD_ID"
+    PRD_GET=$(curl "${curl_args[@]}" "$BASE/api/products/get?ref=$PRD_ID" || true)
+    if python3 -c 'import json,sys;assert json.load(sys.stdin)["title"]==sys.argv[1]' "$PRD_TITLE" <<<"$PRD_GET" 2>/dev/null; then
+      ok "product get returns the created title"
+    else
+      ko "product get did not return the created product: $(head -c 200 <<<"$PRD_GET")"
+    fi
+    PRD_UPD=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"ref\":\"$PRD_ID\",\"goal\":\"smoke updated\"}" "$BASE/api/products/update" || true)
+    if python3 -c 'import json,sys;assert json.load(sys.stdin)["goal"]=="smoke updated"' <<<"$PRD_UPD" 2>/dev/null; then
+      ok "product update changed the goal"
+    else
+      ko "product update did not change the goal: $(head -c 200 <<<"$PRD_UPD")"
+    fi
+    PRD_LIST=$(curl "${curl_args[@]}" "$BASE/api/products" || true)
+    if python3 -c 'import json,sys;assert any(p["id"]==sys.argv[1] for p in json.load(sys.stdin)["products"])' "$PRD_ID" <<<"$PRD_LIST" 2>/dev/null; then
+      ok "product list includes the new product"
+    else
+      ko "product list does not include the new product: $(head -c 200 <<<"$PRD_LIST")"
+    fi
+    PRD_ARC=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"ref\":\"$PRD_ID\",\"reason\":\"smoke\"}" "$BASE/api/products/archive" || true)
+    if python3 -c 'import json,sys;assert json.load(sys.stdin).get("archived") is True' <<<"$PRD_ARC" 2>/dev/null; then
+      ok "product archive marked it archived"
+    else
+      ko "product archive did not mark it archived: $(head -c 200 <<<"$PRD_ARC")"
+    fi
+    PRD_LIST2=$(curl "${curl_args[@]}" "$BASE/api/products" || true)
+    if python3 -c 'import json,sys;assert not any(p["id"]==sys.argv[1] for p in json.load(sys.stdin)["products"])' "$PRD_ID" <<<"$PRD_LIST2" 2>/dev/null; then
+      ok "default product list leaves out the archived product"
+    else
+      ko "default product list still shows the archived product"
+    fi
+    PRD_LISTA=$(curl "${curl_args[@]}" "$BASE/api/products?archived_only=1" || true)
+    if python3 -c 'import json,sys;assert any(p["id"]==sys.argv[1] for p in json.load(sys.stdin)["products"])' "$PRD_ID" <<<"$PRD_LISTA" 2>/dev/null; then
+      ok "archived_only product list includes it"
+    else
+      ko "archived_only product list does not include it: $(head -c 200 <<<"$PRD_LISTA")"
+    fi
+  else
+    ko "product create did not return an id (HTTP $PRD_CODE): $(head -c 200 <<<"$PRD_BODY")"
+  fi
+fi
+
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"
