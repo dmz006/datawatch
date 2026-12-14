@@ -330,6 +330,34 @@ Input scanner: `ScanForInjection(text)` in `internal/autonomous/security.go` che
 
 **Separate gap, not fixed here:** `.github/workflows/security-scan.yaml` only triggers on `pull_request` to `main`, never on a direct push — so this drift went uncaught through roughly 5 months of main-branch commits (2026-05-19 → 2026-10-08), none of which went through a PR. Whether to also run this gate on push (and how that interacts with the release pipeline's own `gosec` step in `release.yaml`) is a CI-workflow-trigger decision, not a baseline-number change — flagged for a deliberate call, not decided unilaterally here.
 
+## gosec baseline refresh — 2026-12-14
+
+The live count was 83 against a baseline of 63, so the gosec step failed. The baseline file holds only counts, so "new" was found by scanning the commit that set it (`f43655824f`) with the same gosec and the same package loader, which gives exactly 63. A finding is new when its rule, file and flagged line of code have no match there. 33 findings are new and 13 old ones are gone.
+
+| Rule | Old baseline | Gone | New | New baseline |
+|---|---|---|---|---|
+| G118 | 2 | 0 | 0 | 2 |
+| G122 | 6 | 0 | 5 | 11 |
+| G123 | 1 | 0 | 1 | 2 |
+| G402 | 0 | 0 | 2 | 2 |
+| G702 | 3 | 1 | 3 | 5 |
+| G703 | 32 | 7 | 18 | 43 |
+| G704 | 19 | 5 | 4 | 18 |
+| **Total** | **63** | **13** | **33** | **83** |
+
+All 33 were sorted one by one and then checked by a second reader. None was judged real: 23 are false positives, and 10 are false positives where the code does what the rule names but nobody gains anything they do not already have. 26 are in shipped code and 7 in developer tools or test helpers.
+
+**What the verdicts assume:** a local worker session runs as the same operating-system user as the daemon, and the content of a project folder is trusted. A file or link a worker or repository plants then gives it nothing new. If a restricted worker level is ever added, sort these files again: `internal/autonomous/verify_script_saved.go`, `cleanup_status.go`, `protected_paths_checkpoint_revert.go`, `after_done_checklist.go`, `scan/project_rules.go`, `internal/session/rtk_rules_cleanup.go`, `internal/hookinstaller/gitsafe.go`, `internal/mergepipeline/isolate.go` and `internal/platformcontext/migrate_rules_file.go`.
+
+**G402 is a rule the baseline did not accept before.** The two rows:
+
+- `cmd/datawatch-channel/main.go:350`: the channel bridge skips certificate verification only when the operator sets `DATAWATCH_CHANNEL_INSECURE_SKIP_VERIFY` (off by default, with a warning on stderr). The code does not check that the address is loopback. Accept (documented).
+- `internal/router/sx2_parity.go:42`: the HTTP client for chat commands calling the daemon's own API does not verify the certificate, and there is no setting to change that. Every caller builds `http://127.0.0.1:<port>`, which the daemon may redirect to its own TLS port with a self-signed certificate; the daemon's token goes with these calls and stays on loopback. Accept (documented).
+
+The new G123 finding is the pin-only mode in `internal/compute/node_tls.go:91`, not the `internal/agents/tls.go` entry above. Its `VerifyPeerCertificate` check is skipped only on a resumed TLS session, and no Go file sets `ClientSessionCache`, so the client never resumes. Accept.
+
+The release workflow runs its own gosec (latest version, without the package loader of `scripts/pre-tag.sh`) against the same baseline file; its count was not compared here.
+
 ## Code-scanning triage
 
 Open code-scanning alerts for Go path injection, disabled certificate validation and the JavaScript sanitization rules in test files were triaged one by one; the per-alert reasons are in `docs/plans/path-injection-alert-decisions.md`.

@@ -42,6 +42,13 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## gosec baseline raised over checked findings
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The gosec release step passes on the checked findings | `s_gosec` in `scripts/pre-tag.sh` | `PRE_TAG_ONLY=gosec bash scripts/pre-tag.sh` | Before: live 83, baseline 63, step fails. After: live 83, baseline 83, step passes. With the total set to 82 it fails | live gosec run | Yes | Pass | Yes | The release workflow's own gosec job was not run. The step compares totals only, not per-rule counts |
+| The step's own checks still hold | `scripts/pre-tag-gosec_test.sh`, `tests/test-pre-tag.sh` | `bash` each script | A stub gosec: load errors fail; more findings than the baseline fail | script | Yes | Pass | No | Stub gosec |
+
 ## Automation command token, pause operations from one definition, surface count — v9.188.16
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
