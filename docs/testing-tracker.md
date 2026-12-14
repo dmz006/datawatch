@@ -300,6 +300,14 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Record-only requests kept on disk — next minor above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Record-only request file; no bug request from a finished Automaton | `TestShadowRecord*` | `go test ./cmd/datawatch ./internal/autonomous -run ShadowRecord` | Real stores | Go unit | **Yes** | Pass | **No** | No daemon run. |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

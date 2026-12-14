@@ -8,6 +8,7 @@ import (
 	"context"
 	"log"
 	"sync"
+	"time"
 
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
@@ -45,6 +46,7 @@ type shadowRequests struct {
 	}
 	mu   sync.Mutex
 	seen map[string]bool
+	kept *shadowStore
 }
 
 func (s *shadowRequests) Create(ctx context.Context, _ delivery.Caller, in delivery.CreateInput) (delivery.RequestView, bool, error) {
@@ -65,15 +67,18 @@ func (s *shadowRequests) Create(ctx context.Context, _ delivery.Caller, in deliv
 	// The ask text is left out: it can hold what the operator wrote.
 	log.Printf("[delivery] shadow request (recorded, not delivered): kind=%s role=%s scope=%s:%s key=%s ask_bytes=%d",
 		in.Kind, in.Role, in.Scope.Kind, in.Scope.ID, in.Key, len(in.Content.Ask))
+	s.kept.add(shadowRecord{Key: in.Key, Kind: in.Kind, Role: in.Role, Scope: in.Scope,
+		At: time.Now().UTC(), AskBytes: len(in.Content.Ask)})
 	return view, true, nil
 }
 
 // startRequestSources starts what creates requests, once the store is open.
-func startRequestSources(ctx context.Context, d deliveryDeps, daemon delivery.RequestDaemon) {
+func startRequestSources(ctx context.Context, d deliveryDeps, daemon delivery.RequestDaemon, key []byte, adopt bool) {
 	if requestSourceTrustOf(d.cfg) == trustOff {
 		return
 	}
-	shadow := &shadowRequests{book: daemon, seen: map[string]bool{}}
+	kept := openShadowStore(shadowRecordPath(d.cfg), key, adopt)
+	shadow := &shadowRequests{book: daemon, seen: kept.keys(), kept: kept}
 	if d.questions != nil {
 		d.questions.ChainChangeHook(func(c autonomouspkg.QuestionChange) { answerRequestSource(ctx, shadow, c) })
 	}

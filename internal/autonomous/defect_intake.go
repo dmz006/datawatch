@@ -119,7 +119,7 @@ func (m *Manager) tellDefectFiled(prd *PRD) {
 	m.mu.Lock()
 	fn := m.defectFiled
 	m.mu.Unlock()
-	if fn == nil || EffectiveKind(prd, nil) != PRDKindBug {
+	if fn == nil || EffectiveKind(prd, nil) != PRDKindBug || closedWorkStatus(prd.Status) {
 		return
 	}
 	fn(Defect{ID: prd.ID, Title: prd.Title, Kind: PRDKindBug, Summary: prd.Spec, ProjectDir: prd.ProjectDir})

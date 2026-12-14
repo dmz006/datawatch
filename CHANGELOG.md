@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The record datawatch keeps of a request it does not yet deliver (from an operator's answer or a filed bug) is now on disk in `<data dir>/delivery/shadow-requests.json`, without the ask text, so it survives a restart and is not recorded twice. It is sealed on an install with a key.
+- Changing a completed, cancelled, rejected or archived Automaton to kind bug no longer files a bug request.
+
 ## v9.188.19 — finished-work pause, session summary bound, verification script source, profile and product records
 
 
