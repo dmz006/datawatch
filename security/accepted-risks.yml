@@ -4607,7 +4607,7 @@ entries:
       impact.analysis for the exception and what is not covered
 
 
-  - id: code-scanning/go-command-injection-runner-91
+  - id: code-scanning/947
     kind: code-scanning
     package: "go/command-injection"
     path: "internal/runner/runner.go"
