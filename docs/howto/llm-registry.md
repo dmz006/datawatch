@@ -634,16 +634,22 @@ curl -sk -X POST -H "Authorization: Bearer $TOKEN" \
   -d '{"prompt":"Reply with OK to confirm reachability."}' \
   $BASE/api/llms/my-ollama/test | jq .
 
-# Models — list, add, remove.
+# Models — list.
 curl -sk -H "Authorization: Bearer $TOKEN" $BASE/api/llms/my-ollama/models
-curl -sk -X POST -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"node":"gpu-box","model":"qwen3:32b"}' \
-  $BASE/api/llms/my-ollama/models
-curl -sk -X DELETE -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"node":"gpu-box","model":"qwen3:32b"}' \
-  $BASE/api/llms/my-ollama/models
+
+# Models — add one. No route changes a single model: read the entry, change
+# its model list and PUT the whole entry back. The PUT replaces the entry's
+# model list with the one you send.
+curl -sk -H "Authorization: Bearer $TOKEN" $BASE/api/llms/my-ollama \
+  | jq '.models += [{"node":"gpu-box","model":"qwen3:32b"}]' \
+  | curl -sk -X PUT -H "Authorization: Bearer $TOKEN" \
+      -H "Content-Type: application/json" -d @- $BASE/api/llms/my-ollama
+
+# Models — remove one: the same, leaving the pair out of the list.
+curl -sk -H "Authorization: Bearer $TOKEN" $BASE/api/llms/my-ollama \
+  | jq '.models |= map(select(.node != "gpu-box" or .model != "qwen3:32b"))' \
+  | curl -sk -X PUT -H "Authorization: Bearer $TOKEN" \
+      -H "Content-Type: application/json" -d @- $BASE/api/llms/my-ollama
 
 # Trigger model-list refresh.
 curl -sk -X POST -H "Authorization: Bearer $TOKEN" \

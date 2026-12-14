@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - `datawatch automation` commands send the API token, so they work against a daemon that has one; before, they were refused with HTTP 401. `datawatch automation activate` still sends no token.
+- The LLM registry how-to showed `POST` and `DELETE` calls on `/api/llms/<name>/models` that do not exist. It now shows how to add or remove a model by reading the entry and writing it back.
 
 ### Changed
 - **The `pause_set` tool now refuses a federation peer that lacks `pause:write`.** Before, the tool went through whatever the peer held; the web API route already refused it. A pause sent with a missing scope or reason is still refused with 400, now naming the missing field.
