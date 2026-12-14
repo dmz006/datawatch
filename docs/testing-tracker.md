@@ -48,6 +48,8 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ## A finished interactive session is ended only when its own screen shows the completion line (Unreleased)
 
+Stand-in: the fake terminal (FakeTmux) with screens written in the test; each record is saved directly and its hook events are fed in, so no session start, hook installation or tmux ran. The real run is the supervisor's check of the open lean sessions after the lander deploys, with the setting on.
+
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | A session whose screen ends on a closing sentence or a question is left open | `TestFinishedLaneReap_ProseEndingIsLeft` | `go test ./internal/session -run '^TestFinishedLaneReap_ProseEndingIsLeft$'` | Three hours of minute checks with the setting at 12: no end, no kill, no capacity release | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |

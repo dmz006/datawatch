@@ -14,16 +14,12 @@ const laneMarker = "● DATAWATCH_COMPLETE: 3 cards done: A, B, C"
 
 const laneFooter = "  ⏵⏵ bypass permissions on (shift+tab to cycle)"
 
-// lanePane is the screen of a lean lane: its echoed task, its last answer, the
-// turn note, the input box and the footer.
 func lanePane(answer, footer string) string {
 	return "> " + laneTask + "\n\n● Read(LANE.md)\n  ⎿  Read 49 lines\n\n" + answer +
 		"\n\n✻ Worked for 4m 2s\n\n────────────────────────────────────────\n❯ \n" +
 		"────────────────────────────────────────\n" + footer + "\n"
 }
 
-// newLaneRig is a lean worker lane as the daemon records it, with the setting
-// at 12 minutes.
 func newLaneRig(t *testing.T, pane string) *idleRig {
 	t.Helper()
 	mgr, fake := newTestManagerWithFake(t)
@@ -57,7 +53,6 @@ func (r *idleRig) hooks(events ...string) {
 	}
 }
 
-// finishedTurn is what a lane's hooks send for a turn that ended normally.
 var finishedTurn = []string{"UserPromptSubmit", "PostToolUse", "PostToolUse", "PostToolUse", "Stop"}
 
 // Source: docs/howto/sessions-deep-dive.md "Ending finished idle sessions" (a finished interactive session is ended only when its own screen shows the completion line).
