@@ -9,6 +9,8 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
+// Source: docs/operations.md, "Housekeeping repairs: reading the view".
+
 // onceHarness is a repair harness with a stored record and a refusal ledger, as the daemon wires them.
 func onceHarness(t *testing.T, dir, mode string, grace int, reps ...Repair) *repairHarness {
 	t.Helper()
