@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - A `proxy.*` number that is 0, negative, a fraction or text is now refused and named (`PUT /api/config` answers 400 and stores the other keys); before, it was reported as applied although 0, negatives and text were ignored and a fraction was cut short. The chat `configure` command sends text, so it now says a proxy number was not set. `proxy.enabled` refuses a word that is not true or false, and reading the config shows the default for an unset proxy number instead of 0.
 - The generated config file, `datawatch proxy config-set` and the `proxy_config_set` tool now take the proxy settings and their defaults from the one settings table. Their names and help text are unchanged.
+- The two cleanups of old datawatch blocks in rules files now handle each file once and record it (`rules_cleanup.json` in the data folder, `platform_context_cleanup.json` in its `autonomous` folder), instead of looking again on every start. A missing file or an error is tried again. An alert about a file that was left alone is raised once.
 
 ### Added
 - Four pull-request landing settings can be set for the daemon (`autonomous.pull_request.*`, through `PUT /api/config`) and per project (`pull_request_*` in the project policy block): the highest level for opening a pull request, how many may be open, and how often the repository host is asked during checks and during review. Nothing acts on them yet, and their start values are not approved.
@@ -15,6 +16,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - A session's timeline no longer takes tool calls from another conversation in the same folder. Lines already written stay as they are.
 - When a session's transcript moves to another file, the new file is read from its start instead of from the old file's position, so its first tool calls are no longer lost.
+
+### Removed
+- The setting `rtk.write_rules_files` and its row on the RTK settings card. datawatch no longer writes session text into a project's `AGENT.md` or `CLAUDE.md`; the RTK, memory and cross-session text goes to the untracked `CLAUDE.local.md`. A config file that still holds the key loads without an error, and the key is dropped at the next save. A write that names it is answered like any unknown setting.
+
+### Before you upgrade
+- If you had `rtk.write_rules_files` on: the blocks already in your tracked rules files stay until the one cleanup pass removes what is safe to remove. The `# Session Guardrails` header is not removed by it; remove it by hand.
 
 ## v9.188.17 — verifier restart handling, member pause wait
 

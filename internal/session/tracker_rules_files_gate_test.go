@@ -9,15 +9,14 @@ import (
 	"github.com/dmz006/datawatch/internal/platformcontext"
 )
 
-// Every option the tracker can act on, switched on at once. With the gate
-// (rtk.write_rules_files) off, none of them may reach AGENT.md or CLAUDE.md.
-func allGuardrailOptions(write bool) GuardrailsOptions {
+// Every option the tracker can act on, switched on at once; none of them may
+// reach AGENT.md or CLAUDE.md.
+func allGuardrailOptions() GuardrailsOptions {
 	return GuardrailsOptions{
 		MemoryEnabled:          true,
 		RTKEnabled:             true,
 		CrossSessionEnabled:    true,
 		PlatformContextEnabled: true,
-		WriteRulesFiles:        write,
 	}
 }
 
@@ -28,7 +27,7 @@ func staleHeaderRules(name string) string {
 	return "# Session Guardrails\n\nSession: host-old | Task: an earlier unrelated task\n\n# " + name + "\n\noriginal rules\n"
 }
 
-// The default session start leaves AGENT.md and CLAUDE.md byte-identical and
+// A session start leaves AGENT.md and CLAUDE.md byte-identical and
 // the worktree clean even with the memory, cross-session, RTK and platform
 // context options all on and a stale session header in the file.
 func TestSessionStart_Default_AllOptionsOn_RulesFilesByteIdentical(t *testing.T) {
@@ -47,7 +46,7 @@ func TestSessionStart_Default_AllOptionsOn_RulesFilesByteIdentical(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions(false)); err != nil {
+		if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions()); err != nil {
 			t.Fatal(err)
 		}
 		for f, want := range before {
@@ -87,7 +86,7 @@ func TestSessionStart_Default_CreatesNoRulesFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions(false)); err != nil {
+	if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions()); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"AGENT.md", "CLAUDE.md"} {
@@ -105,7 +104,7 @@ func TestSessionStart_Default_CreatesNoRulesFile(t *testing.T) {
 func TestSessionStart_Default_DisablingRemovesLocalBlocks(t *testing.T) {
 	dir := t.TempDir()
 	tr, sess, _ := newGuardrailsTestSession(t.TempDir(), dir)
-	if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions(false)); err != nil {
+	if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions()); err != nil {
 		t.Fatal(err)
 	}
 	local := filepath.Join(dir, "CLAUDE.local.md")
@@ -138,50 +137,13 @@ func TestSessionStart_Default_TrackedLocalFileRefusedRulesFilesUntouched(t *test
 	}
 	pcCommit(t, dir)
 	tr, sess, _ := newGuardrailsTestSession(t.TempDir(), dir)
-	if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions(false)); err != nil {
+	if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions()); err != nil {
 		t.Fatal(err)
 	}
 	for f, want := range files {
 		if got := pcRead(t, filepath.Join(dir, f)); got != want {
 			t.Errorf("%s changed:\n%s", f, got)
 		}
-	}
-}
-
-// With the gate on, the legacy merge runs: header refresh plus all three
-// appended sections in the rules file, and no duplicate in the untracked file.
-func TestSessionStart_WriteRulesFilesOn_LegacyMergeAllSections(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "AGENT.md"), []byte(staleHeaderRules("AGENT.md")), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// A previous default-mode start left blocks in the untracked file.
-	tr0, s0, _ := newGuardrailsTestSession(t.TempDir(), dir)
-	if err := tr0.WriteSessionGuardrails("", s0, allGuardrailOptions(false)); err != nil {
-		t.Fatal(err)
-	}
-
-	tr, sess, _ := newGuardrailsTestSession(t.TempDir(), dir)
-	if err := tr.WriteSessionGuardrails("", sess, allGuardrailOptions(true)); err != nil {
-		t.Fatal(err)
-	}
-	got := pcRead(t, filepath.Join(dir, "AGENT.md"))
-	if strings.Contains(got, "host-old") || !strings.Contains(got, "host-cccc") {
-		t.Errorf("header not refreshed:\n%s", got)
-	}
-	for _, want := range []string{"# Memory & Knowledge (datawatch)", "<!-- rtk-instructions -->", "<!-- cross-session-communication-rule -->"} {
-		if strings.Count(got, want) != 1 {
-			t.Errorf("AGENT.md: %q count = %d, want 1:\n%s", want, strings.Count(got, want), got)
-		}
-	}
-	local := pcRead(t, filepath.Join(dir, "CLAUDE.local.md"))
-	for _, gone := range []string{"<!-- rtk-instructions -->", "datawatch:memory-instructions", "cross-session-communication-rule"} {
-		if strings.Contains(local, gone) {
-			t.Errorf("legacy mode left %q in CLAUDE.local.md:\n%s", gone, local)
-		}
-	}
-	if !sess.RTKInstructionsDelivered {
-		t.Error("RTKInstructionsDelivered not set")
 	}
 }
 
@@ -203,7 +165,7 @@ func TestCleanupRTKRulesFiles_RTKAndCrossSessionBlocksRemoved_HeadKeepsMemory(t 
 		head:    map[string]string{"AGENT.md": committed},
 	}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink)
+	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink, newCleanupRecord(t))
 	if got := pcRead(t, filepath.Join(dir, "AGENT.md")); got != committed {
 		t.Errorf("AGENT.md = %q, want the committed version", got)
 	}
@@ -224,7 +186,7 @@ func TestCleanupRTKRulesFiles_CrossSessionOnlyRemoved(t *testing.T) {
 		status:  map[string]string{"CLAUDE.md": " M CLAUDE.md\n"},
 		head:    map[string]string{"CLAUDE.md": committed},
 	}
-	CleanupRTKRulesFiles([]string{dir}, g, nil)
+	CleanupRTKRulesFiles([]string{dir}, g, nil, newCleanupRecord(t))
 	if got := pcRead(t, filepath.Join(dir, "CLAUDE.md")); got != committed {
 		t.Errorf("CLAUDE.md = %q", got)
 	}
@@ -247,7 +209,7 @@ func TestCleanupRTKRulesFiles_HeaderRefreshChangeIsUnsafe(t *testing.T) {
 		head:    map[string]string{"AGENT.md": committed},
 	}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink)
+	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink, newCleanupRecord(t))
 	if got := pcRead(t, path); got != work {
 		t.Errorf("file changed:\n%s", got)
 	}
@@ -271,7 +233,7 @@ func TestCleanupRTKRulesFiles_CommittedNonRTKBlocksAreSilent(t *testing.T) {
 		head:    map[string]string{"AGENT.md": committed},
 	}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink)
+	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink, newCleanupRecord(t))
 	if got := pcRead(t, path); got != committed || len(al.got) != 0 || len(res.Unsafe)+len(res.Cleaned) != 0 {
 		t.Errorf("unexpected activity: res=%+v alerts=%v", res, al.got)
 	}
@@ -292,7 +254,7 @@ func TestCleanupRTKRulesFiles_RealGit_AllThreeBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir}, nil, al.sink)
+	res := CleanupRTKRulesFiles([]string{dir}, nil, al.sink, newCleanupRecord(t))
 	if len(res.Cleaned) != 1 || len(al.got) != 0 {
 		t.Fatalf("res = %+v alerts = %v", res, al.got)
 	}

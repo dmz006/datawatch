@@ -79,13 +79,11 @@ func TestWriteSessionGuardrails_PlatformContext_CreatePathLeavesTrackedFileClean
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Legacy create path (rtk.write_rules_files on): the created file carries
-	// no platform context block. By default no file is created at all.
-	if err := tr.WriteSessionGuardrails("", sess, GuardrailsOptions{PlatformContextEnabled: true, WriteRulesFiles: true}); err != nil {
+	if err := tr.WriteSessionGuardrails("", sess, GuardrailsOptions{PlatformContextEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	if b := pcRead(t, filepath.Join(projectDir, "CLAUDE.md")); strings.Contains(b, "datawatch:platform-context") {
-		t.Fatalf("block written into the created CLAUDE.md")
+	if fileExists(filepath.Join(projectDir, "CLAUDE.md")) {
+		t.Fatalf("a rules file was created for the platform context block")
 	}
 }
 

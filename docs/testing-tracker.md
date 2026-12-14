@@ -144,6 +144,15 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Rules-file write removed, old blocks cleaned once per file — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `rtk.write_rules_files` is gone: an old config file loads and drops the key at save, the settings routes treat it as unknown, and a session start leaves `AGENT.md` and `CLAUDE.md` unchanged | `TestRemovedRulesWriteKeyStillLoads`, `TestRemovedRulesWriteKeyIsDroppedOnSave`, `TestRemovedRulesWriteSettingOnTheRoutes`, `TestRemovedRulesWriteSessionStartLeavesRulesFiles` | `go test ./internal/config ./internal/server ./internal/session -run RemovedRulesWrite` | Real temp files and a real git repository; the session runs on the fake terminal | Unit | Yes | Pass | No | No daemon or browser run |
+| Each cleanup of old blocks handles a file once and records it; a missing file or an error is tried again; a record that cannot be read changes nothing | `TestCleanupOnce*`, `TestCleanupRecord*` | `go test ./internal/session ./internal/autonomous ./internal/platformcontext -run 'CleanupOnce\|CleanupRecord'` | Real temp folders and git repositories; a fake git for the step failures | Unit | Yes | Pass | No | No daemon run |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

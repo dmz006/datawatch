@@ -143,10 +143,10 @@ your own earlier work and is left out, unless a commit made since the base
 touched it.
 
 The rules file has one more exception, and it applies everywhere the daemon
-reasons about a tree. When a session starts, the daemon writes its own marked
-sections into the rules file — the session guardrails header, the memory,
-RTK, cross-session and platform context sections. Those sections are the
-daemon's work, not the worker's, and they are not changes: the uncommitted
+reasons about a tree. Earlier versions of datawatch wrote their own marked
+sections into the rules file when a session started — the session guardrails
+header, the memory, RTK, cross-session and platform context sections. Those
+sections are the daemon's work, not the worker's, and they are not changes: the uncommitted
 work check, the read-only task check, this protected-paths gate, the merge
 preflight before a task branch is folded back, the dirty-tree start guard, the
 await probe that decides when the tree may be taken again, and the dirty check
@@ -390,11 +390,12 @@ directory. You want both protected, plus the code owners file.
 
 ## The daemon's own sections in the rules file
 
-While `rtk.write_rules_files` is on, a session start writes datawatch's own
-sections into the project rules file: the session guardrails header and the
-memory, RTK and cross-session sections. Their exact text is the daemon's work,
-not the worker's, and never reaches the held paths. What a hold names is any
-other change — a real edit to the rules, by the worker or by hand — and it is
+Earlier versions of datawatch wrote their own sections into the project rules
+file at session start: the session guardrails header and the memory, RTK and
+cross-session sections. This release writes none of them, and a one-time cleanup
+removes the blocks it safely can. The exact text of the blocks is the daemon's
+work, not the worker's, and never reaches the held paths. What a hold names is
+any other change — a real edit to the rules, by the worker or by hand — and it is
 answered exactly like any other protected path: **Approve this change** if you
 want it, or authorise the rules file for the Automaton so its tasks pass.
 
@@ -402,23 +403,22 @@ A marker or a heading does not make text the daemon's. The gate compares each
 block line by line with what the daemon writes:
 
 - the RTK, cross-session and memory sections, and the platform context block
-  (with your `platform_context.note`, if you set one), as this release writes
-  them;
-- a session guardrails header only while `rtk.write_rules_files` is on, and
-  only as the daemon writes it for a session it still knows that ran in that
-  directory. Refreshing an older header is recognised when the old and new
-  headers differ only in the session, the task and the directory.
+  (with your `platform_context.note`, if you set one), as this release words
+  them.
+
+A session guardrails header is never counted as the daemon's, so adding,
+refreshing or removing one is a change.
 
 Anything else counts as a change: a line added inside a block or under one of
 these headings, text after a marker that is never closed, and the removal of a
 block whose text is not the daemon's. When the gate cannot tell, the task is
 held. This includes a block an older release wrote with different wording, if
-a task adds or removes it, and a header whose session has since been deleted.
+a task adds or removes it.
 
 A change counts as the daemon's own only when the daemon can show it. All of
 these must be true:
 
-- the file is a rules file the daemon writes into: `AGENT.md`, `CLAUDE.md` or
+- the file is a rules file datawatch has written into: `AGENT.md`, `CLAUDE.md` or
   your configured rules file. No other protected file qualifies. A CI workflow
   has no daemon-written sections, even if it contains a line that looks like
   one of their headings;

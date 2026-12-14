@@ -30,38 +30,31 @@ func newGuardrailsTestSession(dataDir, projectDir string) (*Tracker, *Session, e
 	return tr, sess, err
 }
 
+// crossSessionStarts runs one session start per option set in a fresh project
+// folder and returns what CLAUDE.local.md then holds.
+func crossSessionStarts(t *testing.T, starts ...GuardrailsOptions) string {
+	t.Helper()
+	dataDir, projectDir := t.TempDir(), t.TempDir()
+	for _, opts := range starts {
+		tr, sess, err := newGuardrailsTestSession(dataDir, projectDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tr.WriteSessionGuardrails("", sess, opts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body, err := os.ReadFile(filepath.Join(projectDir, "CLAUDE.local.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
 func TestWriteSessionGuardrails_CrossSessionPolicy_AppendedWhenEnabled(t *testing.T) {
-	dataDir := t.TempDir()
-	projectDir := t.TempDir()
-
-	// Legacy path (rtk.write_rules_files on): a CLAUDE.md must already exist
-	// for the merge to run (merge only happens when the target file is
-	// already present). By default the tracker writes none of this into the
-	// rules file; see tracker_rules_files_gate_test.go.
-	tr0, sess0, err := newGuardrailsTestSession(dataDir, projectDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tr0.WriteSessionGuardrails("", sess0, GuardrailsOptions{WriteRulesFiles: true}); err != nil {
-		t.Fatal(err)
-	}
-
-	tr1, sess1, err := newGuardrailsTestSession(dataDir, projectDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tr1.WriteSessionGuardrails("", sess1, GuardrailsOptions{WriteRulesFiles: true, CrossSessionEnabled: true}); err != nil {
-		t.Fatal(err)
-	}
-
-	claudeMD := filepath.Join(projectDir, "CLAUDE.md")
-	body, err := os.ReadFile(claudeMD)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(body)
+	s := crossSessionStarts(t, GuardrailsOptions{CrossSessionEnabled: true})
 	if !strings.Contains(s, "Cross-Session Communication Rule") {
-		t.Fatalf("expected the policy section in CLAUDE.md, got:\n%s", s)
+		t.Fatalf("expected the policy section in CLAUDE.local.md, got:\n%s", s)
 	}
 	for _, tool := range []string{"memory_discussion_write", "memory_discussion_recall", "discussion_subscribe", "reply_to_parent", "memory_handoff"} {
 		if !strings.Contains(s, tool) {
@@ -71,64 +64,16 @@ func TestWriteSessionGuardrails_CrossSessionPolicy_AppendedWhenEnabled(t *testin
 }
 
 func TestWriteSessionGuardrails_CrossSessionPolicy_NotDuplicatedOnSecondWrite(t *testing.T) {
-	dataDir := t.TempDir()
-	projectDir := t.TempDir()
-
-	tr0, sess0, err := newGuardrailsTestSession(dataDir, projectDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tr0.WriteSessionGuardrails("", sess0, GuardrailsOptions{WriteRulesFiles: true, CrossSessionEnabled: true}); err != nil {
-		t.Fatal(err)
-	}
-
-	// A second, later session in the same project_dir — the rule
-	// should already be present and not get appended a second time.
-	tr1, sess1, err := newGuardrailsTestSession(dataDir, projectDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tr1.WriteSessionGuardrails("", sess1, GuardrailsOptions{WriteRulesFiles: true, CrossSessionEnabled: true}); err != nil {
-		t.Fatal(err)
-	}
-
-	claudeMD := filepath.Join(projectDir, "CLAUDE.md")
-	body, err := os.ReadFile(claudeMD)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := strings.Count(string(body), "Cross-Session Communication Rule"); n != 1 {
-		t.Fatalf("expected exactly 1 occurrence of the policy section, got %d:\n%s", n, body)
+	s := crossSessionStarts(t, GuardrailsOptions{CrossSessionEnabled: true}, GuardrailsOptions{CrossSessionEnabled: true})
+	if n := strings.Count(s, "Cross-Session Communication Rule"); n != 1 {
+		t.Fatalf("expected exactly 1 occurrence of the policy section, got %d:\n%s", n, s)
 	}
 }
 
 func TestWriteSessionGuardrails_CrossSessionPolicy_NotAddedWhenDisabled(t *testing.T) {
-	dataDir := t.TempDir()
-	projectDir := t.TempDir()
-
-	tr0, sess0, err := newGuardrailsTestSession(dataDir, projectDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tr0.WriteSessionGuardrails("", sess0, GuardrailsOptions{WriteRulesFiles: true}); err != nil {
-		t.Fatal(err)
-	}
-
-	tr1, sess1, err := newGuardrailsTestSession(dataDir, projectDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tr1.WriteSessionGuardrails("", sess1, GuardrailsOptions{WriteRulesFiles: true, CrossSessionEnabled: false}); err != nil {
-		t.Fatal(err)
-	}
-
-	claudeMD := filepath.Join(projectDir, "CLAUDE.md")
-	body, err := os.ReadFile(claudeMD)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(body), "Cross-Session Communication Rule") {
-		t.Fatalf("policy should not be injected when CrossSessionEnabled is false, got:\n%s", body)
+	s := crossSessionStarts(t, GuardrailsOptions{RTKEnabled: true})
+	if strings.Contains(s, "Cross-Session Communication Rule") {
+		t.Fatalf("policy should not be injected when CrossSessionEnabled is false, got:\n%s", s)
 	}
 }
 

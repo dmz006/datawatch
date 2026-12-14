@@ -242,16 +242,8 @@ func (t *Tracker) RecordResume() error {
 
 // GuardrailsOptions controls which sections are included in session guardrails.
 type GuardrailsOptions struct {
-	MemoryEnabled bool
-	RTKEnabled    bool
-	// WriteRulesFiles (rtk.write_rules_files) is the single gate for every
-	// write the tracker makes into the project's own rules file (AGENT.md or
-	// CLAUDE.md): creating it, refreshing its "# Session Guardrails" header,
-	// and appending the memory, RTK and cross-session sections. Off by
-	// default: the tracker then never opens that file for writing, and the
-	// RTK, memory and cross-session text goes to the untracked CLAUDE.local.md
-	// instead. On restores the legacy in-place merge.
-	WriteRulesFiles     bool
+	MemoryEnabled       bool
+	RTKEnabled          bool
 	CrossSessionEnabled bool
 	// PlatformContextEnabled upserts the versioned platform context section
 	// into the project's rules file.
@@ -269,11 +261,8 @@ func (o GuardrailsOptions) platformContextBody() string {
 }
 
 // WriteSessionGuardrails writes a guardrails file to the session tracking folder.
-// For claude-code sessions the project's own CLAUDE.md / AGENT.md is left alone
-// unless opts.WriteRulesFiles is on (the legacy merge: refresh the header, add
-// the memory, RTK and cross-session sections, create the file when missing);
-// otherwise the RTK, memory and cross-session text is delivered through the
-// untracked CLAUDE.local.md, like the platform context.
+// The project's own CLAUDE.md / AGENT.md is never written: a claude-code session
+// gets the RTK, memory and cross-session text through the untracked CLAUDE.local.md.
 // Template variables: SessionID, Hostname, StartedAt, Task, ProjectDir, TrackingDir.
 func (t *Tracker) WriteSessionGuardrails(templatePath string, sess *Session, opts ...GuardrailsOptions) error {
 	var opt GuardrailsOptions
@@ -319,109 +308,23 @@ func (t *Tracker) WriteSessionGuardrails(templatePath string, sess *Session, opt
 		return err
 	}
 
-	// For project dir: merge sections into existing file (don't overwrite)
 	if isClaudeCode && sess.ProjectDir != "" && sess.ProjectDir != t.sessionDir {
-		targetFile := filepath.Join(sess.ProjectDir, "CLAUDE.md")
-		// Prefer AGENT.md if it exists
-		if agentPath := filepath.Join(sess.ProjectDir, "AGENT.md"); fileExists(agentPath) {
-			targetFile = agentPath
-		}
-
-		// Legacy merge into the tracked rules file: only when
-		// rtk.write_rules_files is on. By default this branch does not run, so
-		// a session start never modifies or creates AGENT.md / CLAUDE.md.
-		if opt.WriteRulesFiles && fileExists(targetFile) {
-			// File exists — merge missing sections
-			existing, _ := os.ReadFile(targetFile)
-			existingStr := string(existing)
-			modified := false
-
-			// Operator-reported: claude-code itself noticed a contradiction
-			// and stopped mid-task to ask which job was real. Root cause:
-			// the "# Session Guardrails" header (Session: X | Task: Y) is
-			// stamped once by whichever session first creates this file
-			// and was never refreshed for later sessions sharing the same
-			// project_dir — so a task-execution session could inherit a
-			// much-earlier decompose session's stale "you are decomposing
-			// a feature request" instructions, directly contradicting the
-			// real task delivered via the live prompt. Replace the header
-			// block (up to the next top-level heading) with a fresh one
-			// for the current session on every write, not just on create.
-			if startIdx := strings.Index(existingStr, "# Session Guardrails"); startIdx >= 0 {
-				rest := existingStr[startIdx+len("# Session Guardrails"):]
-				block := existingStr[startIdx:]
-				if endOffset := strings.Index(rest, "\n# "); endOffset >= 0 {
-					block = existingStr[startIdx : startIdx+len("# Session Guardrails")+endOffset]
-				}
-				freshHeader := strings.TrimSpace(minimalSessionGuardrails(sess))
-				if strings.TrimSpace(block) != freshHeader {
-					existingStr = existingStr[:startIdx] + freshHeader + "\n" + existingStr[startIdx+len(block):]
-					modified = true
-				}
-			}
-
-			// Add memory section if enabled and not present
-			if opt.MemoryEnabled && !strings.Contains(existingStr, "Memory & Knowledge") && !strings.Contains(existingStr, "memory_recall") {
-				existingStr += "\n\n" + memoryInstructions()
-				modified = true
-			}
-
-			// Legacy RTK delivery: append to the tracked rules file.
-			if opt.RTKEnabled {
-				if !strings.Contains(existingStr, "rtk-instructions") && !strings.Contains(existingStr, "RTK (Rust Token Killer)") {
-					existingStr += "\n\n" + rtkInstructions()
-					modified = true
-				}
-			}
-
-			// Add Cross-Session Communication Rule if enabled and not present.
-			if opt.CrossSessionEnabled && !strings.Contains(existingStr, "cross-session-communication-rule") {
-				existingStr += "\n\n" + crossSessionCommunicationRule()
-				modified = true
-			}
-
-			if modified {
-				os.WriteFile(targetFile, []byte(existingStr), 0644) //nolint:errcheck
-			}
-		} else if opt.WriteRulesFiles {
-			// No file exists — write the full template
-			os.WriteFile(targetFile, []byte(content), 0644) //nolint:errcheck
-		}
-
-		// Nothing above ever opens the rules file unless rtk.write_rules_files
-		// is on. Otherwise the RTK, memory and cross-session blocks live in
-		// the untracked CLAUDE.local.md beside the platform context. The
-		// RTKInstructionsDelivered flag records that the RTK text is in place
-		// by either channel; when the legacy merge is on, the local blocks are
-		// removed so the text is not delivered twice.
 		sess.RTKInstructionsDelivered = false
-		if opt.WriteRulesFiles {
-			platformcontext.RemoveRTKLocalFile(sess.ProjectDir)          //nolint:errcheck
-			platformcontext.RemoveMemoryLocalFile(sess.ProjectDir)       //nolint:errcheck
-			platformcontext.RemoveCrossSessionLocalFile(sess.ProjectDir) //nolint:errcheck
-			if opt.RTKEnabled {
-				// True when the block is present in the rules file after the
-				// write, whether it was just appended or was already there.
-				final, rerr := os.ReadFile(targetFile)
-				sess.RTKInstructionsDelivered = rerr == nil && (strings.Contains(string(final), "rtk-instructions") || strings.Contains(string(final), "RTK (Rust Token Killer)"))
-			}
+		if opt.RTKEnabled {
+			_, werr := platformcontext.WriteRTKLocalFile(sess.ProjectDir, rtkInstructions())
+			sess.RTKInstructionsDelivered = werr == nil
 		} else {
-			if opt.RTKEnabled {
-				_, werr := platformcontext.WriteRTKLocalFile(sess.ProjectDir, rtkInstructions())
-				sess.RTKInstructionsDelivered = werr == nil
-			} else {
-				platformcontext.RemoveRTKLocalFile(sess.ProjectDir) //nolint:errcheck
-			}
-			if opt.MemoryEnabled {
-				platformcontext.WriteMemoryLocalFile(sess.ProjectDir, memoryInstructions()) //nolint:errcheck
-			} else {
-				platformcontext.RemoveMemoryLocalFile(sess.ProjectDir) //nolint:errcheck
-			}
-			if opt.CrossSessionEnabled {
-				platformcontext.WriteCrossSessionLocalFile(sess.ProjectDir, crossSessionCommunicationRule()) //nolint:errcheck
-			} else {
-				platformcontext.RemoveCrossSessionLocalFile(sess.ProjectDir) //nolint:errcheck
-			}
+			platformcontext.RemoveRTKLocalFile(sess.ProjectDir) //nolint:errcheck
+		}
+		if opt.MemoryEnabled {
+			platformcontext.WriteMemoryLocalFile(sess.ProjectDir, memoryInstructions()) //nolint:errcheck
+		} else {
+			platformcontext.RemoveMemoryLocalFile(sess.ProjectDir) //nolint:errcheck
+		}
+		if opt.CrossSessionEnabled {
+			platformcontext.WriteCrossSessionLocalFile(sess.ProjectDir, crossSessionCommunicationRule()) //nolint:errcheck
+		} else {
+			platformcontext.RemoveCrossSessionLocalFile(sess.ProjectDir) //nolint:errcheck
 		}
 
 		// The platform context block never goes into a tracked project file:

@@ -658,7 +658,6 @@
     "rtk.enabled",
     "rtk.show_savings",
     "rtk.update_check_interval",
-    "rtk.write_rules_files",
     "schedule.one_time_max_wait_hours",
     "schedule.rearm_backoff_max_seconds",
     "schedule.rearm_backoff_seconds",

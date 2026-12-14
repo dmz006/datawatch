@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/platformcontext"
 )
 
 // ---- session start: RTK text goes to the untracked file ----
@@ -106,25 +108,16 @@ func TestRTKSessionStart_DisabledWritesNothingAndRemovesStaleBlock(t *testing.T)
 	}
 }
 
-func TestRTKSessionStart_WriteRulesFilesTrueRestoresAppend(t *testing.T) {
-	dir := t.TempDir()
-	s, before, after := rtkSessionStart(t, dir, GuardrailsOptions{RTKEnabled: true, WriteRulesFiles: true})
-	// The target is AGENT.md when it exists; CLAUDE.md is the fallback.
-	if after["AGENT.md"] != before["AGENT.md"]+"\n\n"+rtkInstructions() {
-		t.Errorf("AGENT.md is not the old append:\n%s", after["AGENT.md"])
-	}
-	if after["CLAUDE.md"] != before["CLAUDE.md"] {
-		t.Errorf("CLAUDE.md must not change:\n%s", after["CLAUDE.md"])
-	}
-	if !s.RTKInstructionsDelivered {
-		t.Error("RTKInstructionsDelivered not set for the legacy write")
-	}
-	if b, err := os.ReadFile(filepath.Join(dir, "CLAUDE.local.md")); err == nil && strings.Contains(string(b), rtkBeginMarker) {
-		t.Errorf("legacy mode must not also write the untracked file:\n%s", b)
-	}
-}
-
 // ---- startup cleanup, with a fake git runner and alert sink ----
+
+func newCleanupRecord(t *testing.T) *platformcontext.CleanupRecord {
+	t.Helper()
+	r, err := platformcontext.LoadCleanupRecord(filepath.Join(t.TempDir(), rtkCleanupRecordFile), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
 
 // fakeGit answers the cleanup's git calls from fixed state and counts calls.
 type fakeGit struct {
@@ -140,7 +133,7 @@ func (f *fakeGit) Git(dir string, args ...string) (string, error) {
 	switch args[0] {
 	case "ls-files":
 		if !f.tracked[name] {
-			return "", fmt.Errorf("exit status 1")
+			return "", nil
 		}
 		return name + "\n", nil
 	case "status":
@@ -172,7 +165,8 @@ func TestCleanupRTKRulesFiles_SafeCaseRemovesBlock(t *testing.T) {
 		head:    map[string]string{"AGENT.md": committed},
 	}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink)
+	record := newCleanupRecord(t)
+	res := CleanupRTKRulesFiles([]string{dir}, g, al.sink, record)
 
 	if got := pcRead(t, filepath.Join(dir, "AGENT.md")); got != committed {
 		t.Errorf("AGENT.md = %q, want the committed %q", got, committed)
@@ -184,9 +178,9 @@ func TestCleanupRTKRulesFiles_SafeCaseRemovesBlock(t *testing.T) {
 		t.Errorf("file mode changed to %v", info.Mode().Perm())
 	}
 
-	// Idempotent: a second pass finds no block and does nothing.
+	// A second pass leaves the finished file alone.
 	g.commands = nil
-	res = CleanupRTKRulesFiles([]string{dir}, g, al.sink)
+	res = CleanupRTKRulesFiles([]string{dir}, g, al.sink, record)
 	if len(res.Cleaned) != 0 || len(g.commands) != 0 || len(al.got) != 0 {
 		t.Errorf("second pass: %+v, git calls %v", res, g.commands)
 	}
@@ -203,7 +197,7 @@ func TestCleanupRTKRulesFiles_SafeCaseNoTrailingNewline(t *testing.T) {
 		status:  map[string]string{"CLAUDE.md": " M CLAUDE.md\n"},
 		head:    map[string]string{"CLAUDE.md": committed},
 	}
-	CleanupRTKRulesFiles([]string{dir}, g, nil)
+	CleanupRTKRulesFiles([]string{dir}, g, nil, newCleanupRecord(t))
 	if got := pcRead(t, filepath.Join(dir, "CLAUDE.md")); got != committed {
 		t.Errorf("CLAUDE.md = %q, want %q", got, committed)
 	}
@@ -258,7 +252,7 @@ func TestCleanupRTKRulesFiles_UnsafeCasesLeaveFileAndAlertOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 			al := &alertLog{}
-			res := CleanupRTKRulesFiles([]string{dir}, tc.git, al.sink)
+			res := CleanupRTKRulesFiles([]string{dir}, tc.git, al.sink, newCleanupRecord(t))
 			if got := pcRead(t, path); got != tc.content {
 				t.Errorf("file changed:\n%s", got)
 			}
@@ -284,7 +278,7 @@ func TestCleanupRTKRulesFiles_OneAlertPerWorktreeEvenWithTwoUnsafeFiles(t *testi
 	}
 	g := &fakeGit{tracked: map[string]bool{}}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir, dir}, g, al.sink)
+	res := CleanupRTKRulesFiles([]string{dir, dir}, g, al.sink, newCleanupRecord(t))
 	if len(al.got) != 1 || len(res.Unsafe) != 2 {
 		t.Errorf("alerts = %v, result = %+v", al.got, res)
 	}
@@ -297,7 +291,7 @@ func TestCleanupRTKRulesFiles_NoBlockNoGitNoAlert(t *testing.T) {
 	}
 	g := &fakeGit{}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir, filepath.Join(dir, "missing"), ""}, g, al.sink)
+	res := CleanupRTKRulesFiles([]string{dir, filepath.Join(dir, "missing"), ""}, g, al.sink, newCleanupRecord(t))
 	if len(g.commands) != 0 || len(al.got) != 0 || len(res.Cleaned)+len(res.Unsafe) != 0 {
 		t.Errorf("unexpected activity: git=%v alerts=%v res=%+v", g.commands, al.got, res)
 	}
@@ -324,7 +318,7 @@ func TestCleanupRTKRulesFiles_RealGit(t *testing.T) {
 		t.Fatal(err)
 	}
 	al := &alertLog{}
-	res := CleanupRTKRulesFiles([]string{dir}, nil, al.sink)
+	res := CleanupRTKRulesFiles([]string{dir}, nil, al.sink, newCleanupRecord(t))
 	if len(res.Cleaned) != 1 || len(al.got) != 0 {
 		t.Fatalf("res = %+v alerts = %v", res, al.got)
 	}
@@ -333,29 +327,6 @@ func TestCleanupRTKRulesFiles_RealGit(t *testing.T) {
 	}
 	if diff := untrackedGit(t, dir, "diff", "HEAD"); diff != "" {
 		t.Errorf("git diff HEAD not empty:\n%s", diff)
-	}
-}
-
-// With rtk.write_rules_files on and the block already in the rules file, the
-// file is untouched and the delivered flag still reports the block as present.
-func TestRTKSessionStart_WriteRulesFilesTrueBlockAlreadyPresent(t *testing.T) {
-	dir := t.TempDir()
-	body := "# AGENT.md\n\n" + rtkInstructions() + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "AGENT.md"), []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	tr, s, err := newGuardrailsTestSession(t.TempDir(), dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.WriteSessionGuardrails("", s, GuardrailsOptions{RTKEnabled: true, WriteRulesFiles: true}); err != nil {
-		t.Fatal(err)
-	}
-	if got := pcRead(t, filepath.Join(dir, "AGENT.md")); got != body {
-		t.Errorf("AGENT.md changed:\n%s", got)
-	}
-	if !s.RTKInstructionsDelivered {
-		t.Error("RTKInstructionsDelivered must be true when the block is already in the rules file")
 	}
 }
 

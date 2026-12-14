@@ -463,8 +463,7 @@ type Session struct {
 	PlatformContextLocalFile bool `json:"platform_context_local_file,omitempty"`
 
 	// RTKInstructionsDelivered — true when the RTK instructions block was put
-	// in place for this session: in the untracked CLAUDE.local.md by default,
-	// or in the tracked rules file when rtk.write_rules_files is on. False when
+	// in place for this session, in the untracked CLAUDE.local.md. False when
 	// RTK is disabled or the write failed. Persisted like PlatformContextLocalFile.
 	RTKInstructionsDelivered bool `json:"rtk_instructions_delivered,omitempty"`
 

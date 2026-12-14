@@ -3230,7 +3230,6 @@ func (m *Manager) startSession(ctx context.Context, task, groupID, projectDir st
 		// no effect. Respect both.
 		guardrailOpts.MemoryEnabled = m.cfg.Memory.Enabled && m.cfg.Memory.IsSessionAwareness()
 		guardrailOpts.RTKEnabled = m.cfg.RTK.Enabled
-		guardrailOpts.WriteRulesFiles = m.cfg.RTK.WriteRulesFiles
 		guardrailOpts.CrossSessionEnabled = m.cfg.CrossSession.IsEnabled()
 	}
 	_ = tracker.WriteSessionGuardrails(templatePath, sess, guardrailOpts)
