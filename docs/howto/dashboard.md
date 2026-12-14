@@ -50,7 +50,7 @@ view is open.
   every project: each stage a band, each member a bar with its start and
   end, blocked/waiting time hatched on top, a solid today line and a dashed
   projected-finish line, plus five filters (project, automation, stage,
-  kind, tag). A different thing from the 6h Gantt card; see
+  kind, tag) and a **Release plans** box, off until turned on. A different thing from the 6h Gantt card; see
   [automata-timeline.md](automata-timeline.md).
 - **Integration status (opt-in)** — one row per schedule: status badge,
   summary and time of the latest posted result, an inline SVG sparkline of
@@ -317,6 +317,7 @@ setting per card.
 
 - **For:** every project's Automata as an interval chart: stages as bands, members as bars, blocked and waiting time hatched.
 - **Data:** `GET /api/autonomous/timeline`; see [automata-timeline.md](automata-timeline.md).
+- **Release plans:** a checkbox in the filter bar, unchecked at first; checked, each project's Automata are grouped under their release plans ([Release plans](automata-timeline.md#release-plans)).
 - **Off:** a system card on the default board; with nothing to draw it shows a one-line empty message.
 
 ### Weekly allowance card

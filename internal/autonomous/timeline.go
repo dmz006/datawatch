@@ -98,11 +98,22 @@ type TimelineCounts struct {
 	Blocked  int `json:"blocked"`
 }
 
+// TimelineReleasePlan is a release plan and the Automata of it that the chart shows.
+type TimelineReleasePlan struct {
+	ID           string   `json:"id"`
+	Title        string   `json:"title"`
+	Release      string   `json:"release"`
+	State        string   `json:"state"`
+	AutomatonIDs []string `json:"automaton_ids"`
+}
+
 // TimelineResult is the timeline over the recorded Automata.
 type TimelineResult struct {
 	Today    time.Time         `json:"today"`
 	Projects []TimelineProject `json:"projects"`
 	Counts   TimelineCounts    `json:"counts"`
+	// ReleasePlans is left out when not asked for; asked for with none in the chart it is [].
+	ReleasePlans []TimelineReleasePlan `json:"release_plans,omitzero"`
 }
 
 func timelineMinFinished() int { return 2 }

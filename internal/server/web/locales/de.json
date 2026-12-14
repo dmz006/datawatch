@@ -2360,6 +2360,7 @@
   "timeline_card_filter_stage": "Phase",
   "timeline_card_filter_kind": "Art",
   "timeline_card_filter_tag": "Schlagwort",
+  "timeline_card_filter_release_plans": "Release-Pläne",
   "timeline_card_kind_all": "Alle",
   "timeline_card_kind_automaton": "Automat",
   "timeline_card_kind_automation": "Automatisierung",

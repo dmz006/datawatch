@@ -46758,7 +46758,7 @@ function _tlTagOptions(data) {
 
 window._timelineCardState = {
   status: 'loading', data: null, error: '', fetchedAt: 0, attemptedAt: 0,
-  inflight: null, filters: { project: '', automation: '', stage: '', kind: '', tag: '' },
+  inflight: null, filters: { project: '', automation: '', stage: '', kind: '', tag: '', release_plans: '' },
 };
 const TL_MIN_REFETCH_MS = 5000;
 
@@ -46778,6 +46778,7 @@ window.loadTimelineCard = function(force) {
   if (st.filters.stage) q.push('stage=' + encodeURIComponent(st.filters.stage));
   if (st.filters.kind) q.push('kind=' + encodeURIComponent(st.filters.kind));
   if (st.filters.tag) q.push('tag=' + encodeURIComponent(st.filters.tag));
+  if (st.filters.release_plans) q.push('release_plans=true');
   const url = '/api/autonomous/timeline' + (q.length ? '?' + q.join('&') : '');
   st.inflight = apiFetch(url).then(d => {
     st.data = (d && typeof d === 'object') ? d : null;
@@ -46847,6 +46848,24 @@ function _tlSelect(which, value, options) {
   return `<select class="timeline-card-filter" data-tl-filter="${which}" aria-label="${escHtml(label)}" title="${escHtml(label)}" onchange="window._timelineCardFilter(this.dataset.tlFilter, this.value)" style="font-size:11px;padding:1px 4px;border:1px solid var(--border,#3a3a44);border-radius:6px;background:var(--bg1,#16161c);color:var(--text,#e5e5ea);">${opts}</select>`;
 }
 
+// _tlProjectBlocks draws one project's Automata, those of a release plan under its heading first.
+function _tlProjectBlocks(automata, plans, today) {
+  const block = a => window.timelineAutomatonBlock(a, { today });
+  let rest = automata;
+  const held = plans.map(rp => {
+    const ids = (rp && rp.automaton_ids) || [];
+    const mine = rest.filter(a => ids.includes(a.id));
+    if (!mine.length) return '';
+    rest = rest.filter(a => !ids.includes(a.id));
+    const title = String(rp.title || rp.id || '') + (rp.release ? ' (' + rp.release + ')' : '');
+    return `<div class="timeline-release-plan" data-release-plan="${escHtml(String(rp.id || ''))}" style="border-left:2px solid var(--border,#3a3a44);padding-left:6px;margin:4px 0;">
+      <div style="font-size:10px;font-weight:600;">${escHtml(title)}</div>
+      ${mine.map(block).join('')}
+    </div>`;
+  }).join('');
+  return held + rest.map(block).join('');
+}
+
 // timelineCardHtml — pure: (state, filters) → HTML. State: status
 // 'loading'|'ok'|'stale'|'failed', data, error, fetchedAt.
 window.timelineCardHtml = function(state) {
@@ -46854,9 +46873,10 @@ window.timelineCardHtml = function(state) {
   const f = state.filters || {};
   const automata = _tlVisible(state.data, f);
   const projects = automata.map(a => a.project || '').filter(p => p).filter((p, i, all) => all.indexOf(p) === i);
+  const plans = (f.release_plans && state.data && state.data.release_plans) || [];
   const rows = projects.map(p => `<div class="timeline-card-project" data-project="${escHtml(p)}">
     <div style="font-size:10px;font-weight:600;color:var(--text2,#8b8b96);margin:6px 0 2px;">${escHtml(p)}</div>
-    ${automata.filter(a => (a.project || '') === p).map(a => window.timelineAutomatonBlock(a, { today: state.data && state.data.today })).join('')}
+    ${_tlProjectBlocks(automata.filter(a => (a.project || '') === p), plans, state.data && state.data.today)}
   </div>`).join('');
 
   let body;
@@ -46874,6 +46894,7 @@ window.timelineCardHtml = function(state) {
     ${_tlSelect('stage', f.stage, _tlStageOptions(state.data))}
     ${_tlSelect('kind', f.kind, TL_ACTIVE_KINDS)}
     ${_tlSelect('tag', f.tag, _tlTagOptions(state.data))}
+    <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" class="timeline-card-check" data-tl-filter="release_plans"${f.release_plans ? ' checked' : ''} onchange="window._timelineCardFilter(this.dataset.tlFilter, this.checked ? 'true' : '')">${escHtml(t('timeline_card_filter_release_plans'))}</label>
   </div>`;
 
   return `<div class="timeline-card" data-timeline-status="${escHtml(state.status || 'loading')}" style="font-size:11px;">

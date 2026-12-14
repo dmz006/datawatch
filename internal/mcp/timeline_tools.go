@@ -18,6 +18,7 @@ func (s *Server) toolAutonomousTimeline() mcpsdk.Tool {
 		mcpsdk.WithString("stage", mcpsdk.Description("Optional — only this stage (story), by id or title")),
 		mcpsdk.WithString("kind", mcpsdk.Description("Optional — only Automata of this kind: feature, bug or other")),
 		mcpsdk.WithString("tag", mcpsdk.Description("Optional — only the Automata carrying this tag (name or id)")),
+		mcpsdk.WithBoolean("release_plans", mcpsdk.Description("Optional — true adds release_plans: each live release plan with the charted Automata it holds (id, title, release, state, automaton_ids); off by default")),
 		mcpsdk.WithReadOnlyHintAnnotation(true),
 	)
 }
@@ -28,6 +29,9 @@ func (s *Server) handleAutonomousTimeline(_ context.Context, req mcpsdk.CallTool
 		if v := req.GetString(k, ""); v != "" {
 			q.Set(k, v)
 		}
+	}
+	if req.GetBool("release_plans", false) {
+		q.Set("release_plans", "true")
 	}
 	out, err := s.proxyGet("/api/autonomous/timeline", q)
 	if err != nil {

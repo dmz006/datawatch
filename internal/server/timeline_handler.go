@@ -2,7 +2,7 @@
 //
 //   GET /api/autonomous/timeline  the interval chart of the Automata that
 //                                 moved in the last N days (query: project,
-//                                 automaton, stage, kind, tag)
+//                                 automaton, stage, kind, tag, release_plans)
 //
 // Read-only; returns the same object the MCP tool, the CLI, the comm
 // channels and the PWA read.
@@ -103,5 +103,14 @@ func (s *Server) handleAutonomousTimeline(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
-	writeJSONOK(w, autonomous.BuildTimeline(s.timelineClock().UTC(), prds, filter))
+	res := autonomous.BuildTimeline(s.timelineClock().UTC(), prds, filter)
+	// Plan data is read only when asked for.
+	if r.URL.Query().Get("release_plans") == "true" {
+		read := s.timelineReleasePlans
+		if read == nil {
+			read = s.releasePlansInChart
+		}
+		res.ReleasePlans = read(res)
+	}
+	writeJSONOK(w, res)
 }

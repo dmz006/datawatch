@@ -209,6 +209,31 @@ func (s *Server) releaseHolderFunc() func(automatonID string) (planrecords.PlanR
 	}
 }
 
+// releasePlansInChart lists each live release plan with the charted Automata it holds. Nil when
+// plan records are off.
+func (s *Server) releasePlansInChart(res autonomous.TimelineResult) []autonomous.TimelineReleasePlan {
+	holder := s.releaseHolderFunc()
+	if holder == nil {
+		return nil
+	}
+	held := map[string][]string{}
+	for _, p := range res.Projects {
+		for _, a := range p.Automata {
+			if ref, ok := holder(a.ID); ok {
+				held[ref.UID] = append(held[ref.UID], a.ID)
+			}
+		}
+	}
+	out := []autonomous.TimelineReleasePlan{}
+	for _, sm := range s.planRecords.ReleasePlans("") {
+		if ids := held[sm.UID]; len(ids) > 0 {
+			out = append(out, autonomous.TimelineReleasePlan{
+				ID: sm.ID, Title: sm.Title, Release: sm.Release, State: string(sm.State), AutomatonIDs: ids})
+		}
+	}
+	return out
+}
+
 // releaseHeldFunc says whether a live release plan holds an Automaton, itself or through its
 // Automation. It is nil when plan records are off or not wired, which reads as "none holds it".
 func (s *Server) releaseHeldFunc() func(automatonID string) bool {

@@ -2360,6 +2360,7 @@
   "timeline_card_filter_stage": "ステージ",
   "timeline_card_filter_kind": "種類",
   "timeline_card_filter_tag": "タグ",
+  "timeline_card_filter_release_plans": "リリース計画",
   "timeline_card_kind_all": "すべて",
   "timeline_card_kind_automaton": "オートマトン",
   "timeline_card_kind_automation": "オートメーション",

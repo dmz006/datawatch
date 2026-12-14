@@ -1721,6 +1721,29 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/autonomous/timeline:
+    get:
+      summary: Timeline chart
+      description: |
+        Read-only interval chart of the Automata, one project at a time, with
+        their stages, tasks and projected finish. Every query parameter is
+        optional. `release_plans=true` adds the `release_plans` list; without it
+        no plan data is read. The full response shape is in the daemon's served
+        spec. Needs the autonomous read capability when called by a federated peer.
+      tags: [Autonomous]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+        - {name: automaton, in: query, required: false, schema: {type: string}}
+        - {name: stage, in: query, required: false, schema: {type: string}}
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [feature, bug, other]}}
+        - {name: tag, in: query, required: false, schema: {type: string}}
+        - {name: release_plans, in: query, required: false, schema: {type: boolean}}
+      responses:
+        "200":
+          description: "`{today, projects[], counts}`; with `release_plans=true` also `release_plans[] {id, title, release, state, automaton_ids}`, the live release plans with Automata in the chart (absent when plan records are off)."
+        "403": {description: Federated peer lacks the autonomous read capability}
+        "503": {description: Autonomous is disabled}
+
   /api/autonomous/lane-fill:
     get:
       summary: Lane fill status

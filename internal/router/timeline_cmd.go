@@ -10,12 +10,12 @@ import (
 
 // Comm verb for the Automata timeline:
 //
-//	timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>]
+//	timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>] [release_plans=on]
 //
 // It reads the REST route over the loopback and prints the short summary the
 // CLI's text renderer produces, so the two cannot diverge.
 
-const timelineUsage = "usage: timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>]"
+const timelineUsage = "usage: timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>] [release_plans=on]"
 
 // timelineQueryKeys maps a comm argument to its REST query parameter.
 var timelineQueryKeys = map[string]string{
@@ -37,6 +37,12 @@ func (r *Router) handleTimeline(args string) {
 	q := url.Values{}
 	for _, f := range fields {
 		k, v, ok := strings.Cut(f, "=")
+		if ok && strings.EqualFold(k, "release_plans") && (v == "on" || v == "off") {
+			if v == "on" {
+				q.Set("release_plans", "true")
+			}
+			continue
+		}
 		key, known := timelineQueryKeys[strings.ToLower(k)]
 		if !ok || !known || v == "" {
 			r.send(fmt.Sprintf("[%s] unknown argument %q\n%s", r.hostname, f, timelineUsage))

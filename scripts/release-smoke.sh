@@ -8757,6 +8757,25 @@ else
   fi
 fi
 
+H "110. Timeline release plans filter (GET /api/autonomous/timeline?release_plans=true)"
+# Read only: the chart with the filter off has no release_plans key; with it on it has a list,
+# unless plan records are off (the plan routes then answer 404).
+TLF_OFF=$(curl "${curl_args[@]}" "$BASE/api/autonomous/timeline" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);assert isinstance(d["projects"],list) and "release_plans" not in d;print("ok")' 2>/dev/null || echo "")
+if [[ "$TLF_OFF" == "ok" ]]; then
+  ok "timeline release plans: with the filter off the answer has no release_plans"
+  TLF_RECORDS=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/plans/unattributed" 2>/dev/null || echo "000")
+  TLF_ON=$(curl "${curl_args[@]}" "$BASE/api/autonomous/timeline?release_plans=true" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d.get("release_plans");print("none" if p is None else "list" if isinstance(p,list) and all(x["id"] and x["automaton_ids"] for x in p) else "bad")' 2>/dev/null || echo "")
+  if [[ "$TLF_RECORDS" == "404" && "$TLF_ON" == "none" ]]; then
+    ok "timeline release plans: with plan records off the filter adds nothing"
+  elif [[ "$TLF_RECORDS" != "404" && "$TLF_ON" == "list" ]]; then
+    ok "timeline release plans: with the filter on the answer lists release_plans"
+  else
+    ko "timeline release plans: filter on answered '$TLF_ON' (plan routes HTTP $TLF_RECORDS)"
+  fi
+else
+  ko "timeline release plans: GET /api/autonomous/timeline failed or carried release_plans with the filter off"
+fi
+
 H "Summary"
 echo "  Pass:  $PASS"
 echo "  Fail:  $FAIL"

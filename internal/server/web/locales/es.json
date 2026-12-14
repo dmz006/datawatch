@@ -2360,6 +2360,7 @@
   "timeline_card_filter_stage": "Etapa",
   "timeline_card_filter_kind": "Tipo",
   "timeline_card_filter_tag": "Etiqueta",
+  "timeline_card_filter_release_plans": "Planes de versión",
   "timeline_card_kind_all": "Todos",
   "timeline_card_kind_automaton": "Autómata",
   "timeline_card_kind_automation": "Automatización",

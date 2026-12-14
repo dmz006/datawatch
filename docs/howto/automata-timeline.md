@@ -186,7 +186,8 @@ Two places draw the same chart object:
   every project's
   Automata as Gantt charts, grouped by project under a one-line summary of
   what is showing. Above the charts is a filter bar with five dropdowns —
-  project, automation, stage, kind, tag — each with an *All* option; the
+  project, automation, stage, kind, tag — each with an *All* option, and a
+  **Release plans** checkbox (see [Release plans](#release-plans)); the
   project, automation, stage and tag choices are drawn from the data in
   front of you (the kind dropdown is the exception — see the flag under
   [Common pitfalls](#common-pitfalls)). The
@@ -224,6 +225,38 @@ chart recognises — the chart's kind is `feature`, `bug` or `other`, the
 value the REST, MCP and CLI surfaces take. That mismatch is flagged under
 [Common pitfalls](#common-pitfalls).
 
+## Release plans
+
+A filter that is **off until turned on**: the **Release plans** checkbox in the
+card's filter bar (unchecked at first, kept like the other filters), and the
+same argument on every other surface. With it on, each project lists a heading
+per release plan — title and release — with that project's Automata of the plan
+under it, then the other Automata as before. It is a heading only: there is no
+bar for the plan, because each Automaton has its own time span.
+
+A plan holds an Automaton directly, or through the Automation the Automaton is
+in. A plan with none of its Automata in the chart (after the other filters) is
+not listed, and neither is an archived plan. With plan records off
+(`autonomous.plan_records.enabled`) the filter adds nothing.
+
+With the filter on, the answer carries a top-level `release_plans` list, `[]`
+when no plan has an Automaton in the chart:
+
+```json
+"release_plans": [
+  {"id": "plan-id", "title": "Release ten", "release": "10.0",
+   "state": "open", "automaton_ids": ["a1b2c3d4"]}
+]
+```
+
+With the filter off there is no `release_plans` key and no plan data is read.
+
+```bash
+datawatch autonomous timeline --release-plans
+```
+
+On the comm channel: `timeline release_plans=on`.
+
 ## The header scope and the project timeline
 
 The funnel **scope button** in the app header (see
@@ -231,7 +264,7 @@ The funnel **scope button** in the app header (see
 **project timeline**: the Gantt page of the Projects sub-tab, which draws one
 project's plans, their Automata and their tasks. It does not change the chart
 that the CLI, the comm channel, REST and MCP draw, and it does not change the
-*Automaton Timeline* dashboard card, which keeps its own five filters; the scope
+*Automaton Timeline* dashboard card, which keeps its own filters; the scope
 is a display rule of the web app only.
 
 | Scope | What the project timeline shows |
@@ -260,11 +293,11 @@ no plan.
 
 | Surface | What you get |
 |---|---|
-| CLI | `datawatch autonomous timeline` draws the text bars (above). `--json` prints the `GET /api/autonomous/timeline` body untouched |
-| Comm channels | `timeline [project=…] [automaton=…] [stage=…] [kind=…] [tag=…]` — the short form: the counts once, then per Automaton the members, done and blocked figures and the projection (or why there is none) |
-| REST | `GET /api/autonomous/timeline` with the query parameters `project`, `automaton`, `stage`, `kind`, `tag` — the full chart object, for scripts and dashboards |
+| CLI | `datawatch autonomous timeline` draws the text bars (above); `--release-plans` groups them by release plan. `--json` prints the `GET /api/autonomous/timeline` body untouched |
+| Comm channels | `timeline [project=…] [automaton=…] [stage=…] [kind=…] [tag=…] [release_plans=on]` — the short form: the counts once, then per Automaton the members, done and blocked figures and the projection (or why there is none) |
+| REST | `GET /api/autonomous/timeline` with the query parameters `project`, `automaton`, `stage`, `kind`, `tag`, `release_plans=true` — the full chart object, for scripts and dashboards |
 | MCP | `autonomous_timeline` with the same arguments — the same object the REST route returns |
-| Web UI | the *Automaton Timeline* dashboard card (all projects, with its five filters) and the *Timeline* tab of one Automaton's detail view — [In the web UI](#in-the-web-ui) |
+| Web UI | the *Automaton Timeline* dashboard card (all projects, with its five filters and the Release plans box) and the *Timeline* tab of one Automaton's detail view — [In the web UI](#in-the-web-ui) |
 
 Every surface decodes the exact same body, so the CLI bars, the comm summary,
 the JSON and the MCP result can never disagree.

@@ -5796,7 +5796,8 @@ paths:
         `project`, `automaton` (id or title — with it only that Automaton's chart
         comes back), `stage` (id or title), `kind` (`feature`, `bug` or `other`)
         and `tag`; every parameter optional, an unknown value comes back as an
-        empty chart, not an error. Changes no state. Needs the autonomous read
+        empty chart, not an error. `release_plans=true` adds the `release_plans`
+        list; without it no plan data is read. Changes no state. Needs the autonomous read
         capability when called by a federated peer.
       operationId: autonomousTimeline
       tags: [Autonomous]
@@ -5806,6 +5807,7 @@ paths:
         - {name: stage, in: query, required: false, description: Only this stage (story), by id or title, schema: {type: string}}
         - {name: kind, in: query, required: false, description: Only Automata of this kind, schema: {type: string, enum: [feature, bug, other]}}
         - {name: tag, in: query, required: false, description: "Only the Automata carrying this tag (name or id; an unknown tag is a 404, a name several tags share a 400)", schema: {type: string}}
+        - {name: release_plans, in: query, required: false, description: "Set to true to add release_plans; off by default", schema: {type: boolean}}
       responses:
         "200":
           description: The timeline chart. Empty `projects` (an array) when nothing matches.
@@ -5858,6 +5860,17 @@ paths:
                               intervals: {type: array, items: {type: object, description: "kind (blocked or waiting), start, end (null while open), reason"}}
                               projected_finish: {type: string, format: date-time, nullable: true}
                               projection_reason: {type: string, description: Why the projection is absent or "finished"}
+                  release_plans:
+                    type: array
+                    description: "Only with release_plans=true and plan records on: each live release plan that holds an Automaton of the chart, directly or through its Automation. Empty when none does"
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        release: {type: string}
+                        state: {type: string}
+                        automaton_ids: {type: array, items: {type: string}, description: The Automata of this plan that are in the chart}
                   counts:
                     type: object
                     properties:

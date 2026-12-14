@@ -2257,6 +2257,7 @@
   "timeline_card_filter_stage": "Stage",
   "timeline_card_filter_kind": "Kind",
   "timeline_card_filter_tag": "Tag",
+  "timeline_card_filter_release_plans": "Release plans",
   "timeline_card_kind_all": "All",
   "timeline_card_kind_automaton": "Automaton",
   "timeline_card_kind_automation": "Automation",

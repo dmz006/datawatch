@@ -611,6 +611,8 @@ type Server struct {
 	// timelineNow is the clock the timeline route reads; nil means time.Now.
 	// Tests set it to a fixed time.
 	timelineNow func() time.Time
+	// timelineReleasePlans reads the timeline's release plans; nil means releasePlansInChart.
+	timelineReleasePlans func(autonomous.TimelineResult) []autonomous.TimelineReleasePlan
 
 	// BL427 phase 3 — lifecycle event subscription store for
 	// /api/autonomous/subscriptions. Wired from main.go alongside the

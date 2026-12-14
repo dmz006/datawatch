@@ -9,6 +9,7 @@ package autonomous
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -177,6 +178,37 @@ func timelineMemberBlocked(m TimelineMember) bool {
 	return false
 }
 
+// timelineGroup is a run of one project's Automata, under a release plan heading or under none.
+type timelineGroup struct {
+	Heading  string
+	Automata []TimelineAutomaton
+}
+
+// timelineGroups puts a project's Automata under their release plans, in plan order, the others last.
+func timelineGroups(p TimelineProject, plans []TimelineReleasePlan) []timelineGroup {
+	var out []timelineGroup
+	rest := p.Automata
+	for _, rp := range plans {
+		g := timelineGroup{Heading: "Release plan: " + rp.Title}
+		if rp.Release != "" {
+			g.Heading += " (" + rp.Release + ")"
+		}
+		var others []TimelineAutomaton
+		for _, a := range rest {
+			if slices.Contains(rp.AutomatonIDs, a.ID) {
+				g.Automata = append(g.Automata, a)
+			} else {
+				others = append(others, a)
+			}
+		}
+		rest = others
+		if len(g.Automata) > 0 {
+			out = append(out, g)
+		}
+	}
+	return append(out, timelineGroup{Automata: rest})
+}
+
 // RenderTimelineBars renders the timeline object as text bars: one line per
 // member, every bar scaled to the same chart span, blocked time in 'X', the
 // today marker column 'T' and the projected finish line 'P'.
@@ -191,13 +223,20 @@ func RenderTimelineBars(res TimelineResult) string {
 		timelineDate(lo), timelineDate(hi))
 	for _, p := range res.Projects {
 		fmt.Fprintf(&sb, "%s\n", p.Project)
-		for _, a := range p.Automata {
-			fmt.Fprintf(&sb, "  %s (%s, %s) — %s\n", a.Title, a.Kind, a.Status, timelineProjectionText(a))
-			for _, s := range a.Stages {
-				fmt.Fprintf(&sb, "    %s (%s)\n", s.Title, s.Status)
-				for _, m := range s.Members {
-					fmt.Fprintf(&sb, "      %-*s %s\n", timelineTitleWidth, timelineTitle(m.Title),
-						timelineMemberBar(m, lo, hi, res.Today, a.ProjectedFinish))
+		for _, g := range timelineGroups(p, res.ReleasePlans) {
+			pad := "  "
+			if g.Heading != "" {
+				fmt.Fprintf(&sb, "  %s\n", g.Heading)
+				pad = "    "
+			}
+			for _, a := range g.Automata {
+				fmt.Fprintf(&sb, "%s%s (%s, %s) — %s\n", pad, a.Title, a.Kind, a.Status, timelineProjectionText(a))
+				for _, s := range a.Stages {
+					fmt.Fprintf(&sb, "%s  %s (%s)\n", pad, s.Title, s.Status)
+					for _, m := range s.Members {
+						fmt.Fprintf(&sb, "%s    %-*s %s\n", pad, timelineTitleWidth, timelineTitle(m.Title),
+							timelineMemberBar(m, lo, hi, res.Today, a.ProjectedFinish))
+					}
 				}
 			}
 		}
@@ -215,21 +254,28 @@ func RenderTimelineSummary(res TimelineResult) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "Timeline as of %s: %s\n", timelineDate(res.Today), timelineCounts(res))
 	for _, p := range res.Projects {
-		for _, a := range p.Automata {
-			members, done, blocked := 0, 0, 0
-			for _, s := range a.Stages {
-				for _, m := range s.Members {
-					members++
-					if m.Status == "completed" {
-						done++
-					}
-					if timelineMemberBlocked(m) {
-						blocked++
+		for _, g := range timelineGroups(p, res.ReleasePlans) {
+			pad := ""
+			if g.Heading != "" {
+				sb.WriteString(g.Heading + "\n")
+				pad = "  "
+			}
+			for _, a := range g.Automata {
+				members, done, blocked := 0, 0, 0
+				for _, s := range a.Stages {
+					for _, m := range s.Members {
+						members++
+						if m.Status == "completed" {
+							done++
+						}
+						if timelineMemberBlocked(m) {
+							blocked++
+						}
 					}
 				}
+				fmt.Fprintf(&sb, "%s%s (%s): %d members, %d done, %d blocked — %s\n",
+					pad, a.Title, a.Status, members, done, blocked, timelineProjectionText(a))
 			}
-			fmt.Fprintf(&sb, "%s (%s): %d members, %d done, %d blocked — %s\n",
-				a.Title, a.Status, members, done, blocked, timelineProjectionText(a))
 		}
 	}
 	return sb.String()
