@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- Testing tracker sections written before November 2026 moved unchanged to `docs/testing-tracker-archive-2026-10.md`; the live tracker had come within 966 bytes of the size the plan link tools read.
+
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 
 
@@ -4810,7 +4813,7 @@ Answers are **immutable**: picking an option, writing your own wording in a quot
 
 ### Code-scanning alerts fixed in code: responses that echo input, project paths and PWA text
 
-- **Untyped markup bodies are HTML-escaped.** A REST response with no `Content-Type` whose first bytes read as HTML, XML or SVG is now sent as `text/plain; charset=utf-8` and its body is HTML-escaped (`<` `>` `&` `"` `'`), so text that echoes request input (an error line, for example) cannot be read as a document. The `Content-Length` the handler declared is dropped for such a body, because the escaped body is longer. JSON and every response that already carries a `Content-Type` or `Content-Encoding` are not changed. This is the only change to a response body in this round, and it applies to the gzip middleware in front of every `/api` route. See [testing tracker: untyped markup bodies and nosniff](docs/testing-tracker.md#untyped-markup-bodies-and-nosniff-on-api-responses--unreleased).
+- **Untyped markup bodies are HTML-escaped.** A REST response with no `Content-Type` whose first bytes read as HTML, XML or SVG is now sent as `text/plain; charset=utf-8` and its body is HTML-escaped (`<` `>` `&` `"` `'`), so text that echoes request input (an error line, for example) cannot be read as a document. The `Content-Length` the handler declared is dropped for such a body, because the escaped body is longer. JSON and every response that already carries a `Content-Type` or `Content-Encoding` are not changed. This is the only change to a response body in this round, and it applies to the gzip middleware in front of every `/api` route. See [testing tracker: untyped markup bodies and nosniff](docs/testing-tracker-archive-2026-10.md#untyped-markup-bodies-and-nosniff-on-api-responses--unreleased).
 - **`X-Content-Type-Options: nosniff` on API responses.** The gzip middleware adds the header unless the handler set it, before the status line is written (net/http copies the headers there, so a later set would not reach the client). The MCP debug transport pins the same header, and when the stream's type is not `text/event-stream` or another non-HTML type it also escapes the payload. A stream that is already `text/event-stream` passes through byte for byte.
 - **Project directories are checked against the allowed roots on the value that is used.** The session manager, the git helpers (`internal/session/git.go`), the gitguard containment helpers, the claude-code backend (`CLAUDE.md` lookup) and the pipeline quality checks now hand the filesystem and `git` calls the path that passed the roots check, not the one that was requested. A relative path is refused, a sibling directory that only shares a root's name as a prefix is refused, and a path that is not under any allowed root returns no path. The allowed roots themselves (worktree base, workspace root, `server.allowed_project_roots`) are unchanged.
 - **Commit-message write path.** The message of a session snapshot, task commit or annotated tag is written to git's standard input (`git commit -F -`, `git tag -a -F -`) instead of `-m <text>` or a temporary file in the OS temp directory, so text that derives from a task title or summary never enters git's argument list. The temporary commit-message file is gone.
