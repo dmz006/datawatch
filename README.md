@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.14 (2026-12-13).** Remote reap keeps a branch that origin holds more of; a saved default LLM backend applies without a restart; a requeued task's new work reaches the Automaton branch; a project policy applies by project membership; the operator pause holds the repo CI judge. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.15 (2026-12-14).** A running session can no longer be set to killed or failed without ending it; a task merge that fails for any reason is recorded as a block; datawatch warns about an Automaton no plan is linked to; release plans show on the project timeline; an out-of-date spec save is refused. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 
