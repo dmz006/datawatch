@@ -26,6 +26,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.
 - Doer action decision notes: an Automaton's decision log can hold a `doer_action` note with its actor, finding, action, reason, question and an outcome filled in later; the session status view shows the new fields on its last 10 decisions.
 
+### Documentation
+- The pages on ending finished idle sessions now say three things they left out: a session started with a prompt is interactive unless it was started as a one-shot or on a `-prompt` backend, so only `session.finished_idle_close_minutes` ends it; a session that stops without printing its completion line is never ended by that setting, so a worker prompt must end every way of stopping on that line; and at 0 the daemon never ends a session for having finished. New tests hold the rule that a session is left open unless its screen proves it finished. No behaviour changed: no screen, command, route, tool or setting changes.
+
 ## v9.188.14 — remote reap holds, default backend without restart, requeued work and pause fixes
 
 

@@ -418,6 +418,14 @@ An interactive session that reports done stays at `waiting_input`, so it keeps
 its capacity slot until somebody ends it. The daemon can end it for you. This
 is off by default.
 
+A session started with a prompt is still interactive: the daemon delivering the
+task does not make it a one-shot. It is a one-shot only when it was started as
+one, when `session.one_shot_sessions` was on for a start through the API, or
+when its backend name ends in `-prompt`. So a finished interactive worker is
+ended only by the setting below. At 0, the default, the daemon never ends a
+session for having finished, and it stays at `waiting_input` until somebody
+ends it.
+
 ```bash
 datawatch config set session.finished_idle_close_minutes 12   # suggested value
 datawatch config set session.finished_idle_close_minutes 0    # off (default)
@@ -447,6 +455,13 @@ Automaton's sessions, supervisor and agent sessions, other backends, and a
 restarted or resumed session that has had no input since (its screen replays
 the old completion line). If the screen or the attached clients cannot be read,
 the session is left alone.
+
+A session that stops without printing its completion line is never ended by
+this setting, however long it sits. A closing sentence such as "nothing left to
+do", or a turn cut off by an API error, looks to the daemon like a session that
+is waiting for an answer. A worker prompt must therefore tell the worker to
+print the `DATAWATCH_COMPLETE:` line last on every way it can stop, not only
+when all of its work is done.
 
 The period runs from the first check that saw the present screen. New output, or
 typing in the input box, starts it again, and so does a daemon restart. A web

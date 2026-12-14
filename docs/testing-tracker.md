@@ -46,6 +46,18 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## A finished interactive session is ended only when its own screen shows the completion line (Unreleased)
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A session whose screen ends on a closing sentence or a question is left open | `TestFinishedLaneReap_ProseEndingIsLeft` | `go test ./internal/session -run '^TestFinishedLaneReap_ProseEndingIsLeft$'` | Three hours of minute checks with the setting at 12: no end, no kill, no capacity release | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A session whose screen ends on its own completion line is ended | `TestFinishedLaneReap_OwnCompletionLineIsEnded` | `go test ./internal/session -run '^TestFinishedLaneReap_OwnCompletionLineIsEnded$'` | Ended as `complete` at 12 minutes, its capacity slot released once | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A session stopped by an API error is left open | `TestFinishedLaneReap_APIErrorEndingIsLeft` | `go test ./internal/session -run '^TestFinishedLaneReap_APIErrorEndingIsLeft$'` | Left with and without a `Stop` hook event | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A completion line with a numbered choice or a running shell below it is not enough | `TestFinishedLaneReap_CompletionLineWithSomethingOpenIsLeft` | `go test ./internal/session -run '^TestFinishedLaneReap_CompletionLineWithSomethingOpenIsLeft$'` | Left for three hours | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+| A turn the hooks show as open holds the session until `Stop` | `TestFinishedLaneReap_TurnOpenIsLeftUntilStop` | `go test ./internal/session -run '^TestFinishedLaneReap_TurnOpenIsLeftUntilStop$'` | Left for an hour, then ended 12 minutes after `Stop` | unit | Yes | Pass | No | Not run on a daemon. The supervisor checks the open lean sessions after the lander deploys, once the setting is on. |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
