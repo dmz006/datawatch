@@ -3,6 +3,7 @@ package autonomous
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -48,6 +49,20 @@ type AutomationInput struct {
 	// label). Create takes it as given; an update changes it only when the field
 	// is present, so nil keeps the stored value.
 	StageGate *bool `json:"stage_gate,omitempty"`
+	// Clear names the fields, by JSON key, that an update empties; a zero value
+	// that is not named here keeps the stored one.
+	Clear []string `json:"-"`
+}
+
+func (in AutomationInput) clears(key string) bool { return slices.Contains(in.Clear, key) }
+
+// applyGiven stores a given value. A zero value means "not given" and keeps the
+// stored one, unless the field is named to be cleared.
+func applyGiven[T comparable](stored *T, v T, clear bool) {
+	var zero T
+	if v != zero || clear {
+		*stored = v
+	}
 }
 
 // CreateAutomation creates a new draft Automation from operator input,
@@ -157,9 +172,8 @@ func (m *Manager) ListAutomations() []*Automation {
 	return m.automations.List()
 }
 
-// UpdateAutomation replaces the operator-mutable fields (Name, Description,
-// BudgetPolicy, ProjectDir and the execution/verification defaults) plus
-// Members and EntryMemberID. Members and EntryMemberID may only actually
+// UpdateAutomation changes only the fields it is given (AutomationInput.Clear
+// names those to empty). Members and EntryMemberID may only actually
 // change while the Automation is a draft: an incoming members/entry that
 // differs from the stored ones on a non-draft Automation is a 409. A blank
 // Name keeps the existing name, like UpdateRetryProfile. New members get
@@ -202,17 +216,17 @@ func (m *Manager) UpdateAutomation(id string, expectedVersion int64, in Automati
 		if in.Name != "" {
 			a.Name = in.Name
 		}
-		a.Description = in.Description
-		a.BudgetPolicy = in.BudgetPolicy
-		a.ProjectDir = in.ProjectDir
-		a.Backend = in.Backend
-		a.Model = in.Model
-		a.Effort = in.Effort
-		a.PlanningBackend = in.PlanningBackend
-		a.PlanningModel = in.PlanningModel
-		a.VerificationBackend = in.VerificationBackend
-		a.VerificationModel = in.VerificationModel
-		a.VerificationEffort = in.VerificationEffort
+		applyGiven(&a.Description, in.Description, in.clears("description"))
+		applyGiven(&a.BudgetPolicy, in.BudgetPolicy, in.clears("budget_policy"))
+		applyGiven(&a.ProjectDir, in.ProjectDir, in.clears("project_dir"))
+		applyGiven(&a.Backend, in.Backend, in.clears("backend"))
+		applyGiven(&a.Model, in.Model, in.clears("model"))
+		applyGiven(&a.Effort, in.Effort, in.clears("effort"))
+		applyGiven(&a.PlanningBackend, in.PlanningBackend, in.clears("planning_backend"))
+		applyGiven(&a.PlanningModel, in.PlanningModel, in.clears("planning_model"))
+		applyGiven(&a.VerificationBackend, in.VerificationBackend, in.clears("verification_backend"))
+		applyGiven(&a.VerificationModel, in.VerificationModel, in.clears("verification_model"))
+		applyGiven(&a.VerificationEffort, in.VerificationEffort, in.clears("verification_effort"))
 		if in.DecisionAssistant != nil {
 			a.DecisionAssistant = in.DecisionAssistant
 		}

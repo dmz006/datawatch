@@ -279,6 +279,16 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## An Automation update changes only the fields given
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A manager update keeps every setting it is not given, and empties only a named field | `TestAutomationUpdateKeepsFieldsNotGiven`, `TestAutomationUpdateKeepsAllButTheNamedClear` | `go test ./internal/autonomous -run '^TestAutomationUpdateKeeps'` | A goal-only update, then each clearable field named on its own | unit | Yes | Pass | No |  |
+| A REST PUT keeps absent keys; `""` and a null budget clear | `TestAutomationUpdateKeepsOverREST` | `go test ./internal/server -run '^TestAutomationUpdateKeeps'` | Real PUT against the manager, one case per clearable key | integration | Yes | Pass | No |  |
+| The web form removes an emptied budget by sending `budget_policy: null` | `app-automation-budget-clear.test.js` | `node --test internal/server/web/app-automation-budget-clear.test.js` | Body builder and save path, edit and create | unit | Yes | Pass | No |  |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

@@ -55190,8 +55190,8 @@ window.automationRemoveForkGroup = automationRemoveForkGroup;
 // expected version is sent only when editing; empty edges and an empty reason
 // are left out. membersLocked leaves the member list out (a started Automation
 // takes member changes through the detail page), and base, the Automation being
-// edited, carries over the fields the form does not show, since an update
-// replaces them. modelDefaults (the six default model keys, an empty string
+// edited, carries over the fields the form does not show. An emptied budget goes
+// as null. modelDefaults (the six default model keys, an empty string
 // clears one) and budgetPolicy (null for none) replace what base carries once
 // the form has read them.
 function buildAutomationFormPayload(formState) {
@@ -55232,6 +55232,7 @@ function buildAutomationFormPayload(formState) {
   }
   if ('budgetPolicy' in f) {
     if (f.budgetPolicy) body.budget_policy = f.budgetPolicy;
+    else if (base.budget_policy) body.budget_policy = null;
     else delete body.budget_policy;
   }
   // The run shape (max parallel, stage gate) goes only once the operator touched

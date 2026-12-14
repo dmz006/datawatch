@@ -9611,10 +9611,12 @@ paths:
     put:
       summary: Update an Automation
       description: |
-        Replaces name, description, budget policy, execution and verification
-        defaults, `project_dir`, members and the entry member. A blank name
-        keeps the existing one. Members and the entry member may only
-        actually change while the Automation is a draft.
+        Changes only the keys sent; an absent key keeps the stored value.
+        `""` clears `description`, `goal`, `project_dir` and the execution and
+        verification defaults; `"budget_policy": null` clears the budget.
+        A blank name keeps the existing one. The planning pair is changed
+        with `set_llm`. Members and the entry member may only actually
+        change while the Automation is a draft.
         Optimistic concurrency: send the last `version` you saw as
         `expected_version`; a stale value is rejected and the record is left
         unchanged.
