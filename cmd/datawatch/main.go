@@ -8400,7 +8400,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				}
 				return a.ID
 			})
-			// Warn once about each Automaton no plan is linked to; nothing is held.
+			// After the alert sink: the first pass raises its summary alert through it.
 			wirePlanLinkWarning(ctx, cfg, amgr, supervisorPlanRecords)
 			// Report records whose id already had a branch or worktree folder
 			// before they were created. Read-only, in a goroutine.

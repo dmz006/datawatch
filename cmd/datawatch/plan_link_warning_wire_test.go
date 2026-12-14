@@ -2,6 +2,8 @@
 
 package main
 
+// Behaviour under test: docs/howto/plan-records.md, "The warning for an Automaton with no plan".
+
 import (
 	"context"
 	"fmt"
