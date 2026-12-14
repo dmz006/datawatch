@@ -638,16 +638,20 @@ curl -sk -X POST -H "Authorization: Bearer $TOKEN" \
 curl -sk -H "Authorization: Bearer $TOKEN" $BASE/api/llms/my-ollama/models
 
 # Models — add one. No route changes a single model: read the entry, change
-# its model list and PUT the whole entry back. The PUT replaces the entry's
-# model list with the one you send.
+# its model list and PUT the whole entry back. The PUT reads each pair over
+# the stored pair in the same position, so a field you leave out of a pair
+# (a rate, say) is kept from the pair that was there.
 curl -sk -H "Authorization: Bearer $TOKEN" $BASE/api/llms/my-ollama \
   | jq '.models += [{"node":"gpu-box","model":"qwen3:32b"}]' \
   | curl -sk -X PUT -H "Authorization: Bearer $TOKEN" \
       -H "Content-Type: application/json" -d @- $BASE/api/llms/my-ollama
 
-# Models — remove one: the same, leaving the pair out of the list.
+# Models — remove one: the same, leaving the pair out of the list. The pairs
+# after it move up, so send every field of each, with null for no rate.
 curl -sk -H "Authorization: Bearer $TOKEN" $BASE/api/llms/my-ollama \
-  | jq '.models |= map(select(.node != "gpu-box" or .model != "qwen3:32b"))' \
+  | jq '.models |= (map(select(.node != "gpu-box" or .model != "qwen3:32b"))
+        | map({node: (.node // ""), model, in_per_k, out_per_k,
+               cache_read_per_k, cache_write_per_k}))' \
   | curl -sk -X PUT -H "Authorization: Bearer $TOKEN" \
       -H "Content-Type: application/json" -d @- $BASE/api/llms/my-ollama
 
