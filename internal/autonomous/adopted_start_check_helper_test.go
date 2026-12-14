@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// paneCheck builds the daemon's start check over a screen the test supplies.
+// Stand-in: the test's screen, not the daemon's pane capture, which TestStartCheckJudgesTheScreen runs on a fake tmux.
+// Later real run: the live check of an adopted worker after a daemon restart, still pending.
 func paneCheck(pane func(sessionID string) (string, error)) NewStartCheckFn {
 	return func(sessionID string, limit time.Duration, launchedAt, lastLife time.Time) StartCheck {
 		return NewScreenStartCheck(sessionID, pane, limit, launchedAt, lastLife)
