@@ -4567,8 +4567,9 @@ func (m *Manager) refuseHeld(prd *PRD) error {
 // Approve transitions a PRD from needs_review → approved so the loop /
 // Manager.Run is allowed to start workers. BL191 Q1.
 func (m *Manager) Approve(prdID, actor, note string) (*PRD, error) {
+	followed := m.followedByAutomation(prdID)
 	prd, err := m.approve(prdID, actor, note)
-	if err == nil {
+	if err == nil && !followed {
 		// This call starts nothing, which must not leave a live Automation
 		// member waiting in silence.
 		if view, ok := m.store.SnapshotPRD(prdID); ok {

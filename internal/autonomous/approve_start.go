@@ -190,6 +190,17 @@ func (m *Manager) automationBlocked(view *PRD) bool {
 	return auto != nil && auto.Status == AutomationBlocked
 }
 
+// followedByAutomation reports whether approving id makes its blocked Automation start it.
+// Ask before approving: afterwards the coordinator may already have moved it on.
+func (m *Manager) followedByAutomation(id string) bool {
+	view, ok := m.store.SnapshotPRD(id)
+	if !ok {
+		return false
+	}
+	auto, mem := m.liveMember(view)
+	return mem != nil && waitsOnUnstartedMember(auto, mem)
+}
+
 // noteApproveNotStarted records and alerts an approval that started nothing,
 // and says who starts the work now.
 func (m *Manager) noteApproveNotStarted(id, reason string) {

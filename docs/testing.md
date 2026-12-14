@@ -1562,7 +1562,7 @@ default. Recorded as a follow-up in the backlog.
 | `node --check internal/server/web/app.js` | PASS |
 | `make build` | PASS (`bin/datawatch` → `datawatch v9.0.82`) |
 | `make install` + `systemctl --user restart datawatch` | PASS (`datawatch version` → `datawatch v9.0.82`; `/api/info` → `9.0.82`) |
-| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 101 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in); section 73 covers capabilities, the summary list, alert counts and API gzip) |
+| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 104 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in); section 73 covers capabilities, the summary list, alert counts and API gzip) |
 
 ## v9.0.83 — Session-tracker git growth: output.log out of history, no implicit auto-gc (2026-10-14)
 
@@ -2897,4 +2897,101 @@ A run on a running sandbox daemon (a real task moved between pools, and a restar
 | **Steps** | Offline sandbox. `go test ./internal/autonomous -run 'TestDecompose_CancelEndsRunningPlanner\|TestCheckUndeclaredEdits'`; `go test ./internal/llm/backends/pi`; `bash scripts/release-smoke-automaton-control.sh` (smoke section 97: real daemon, tmux and git, a script standing in for Claude Code as planner, worker and verifier), on the fixed and the unfixed binary. pi 1.3.0 run once with the old session id. |
 | **Expected** | The planner ends within 30s of cancel, its slot is released, one planner start in all; the stray file is recorded, declared and generated files are not; the task completes in `warn`. |
 | **Actual** | Fixed: unit tests pass, smoke 10 of 10 PASS. Without the tree-lock exclusion the second-task check FAILs, naming `.datawatch/tree.lock`. Unfixed `main`: smoke FAILs six checks of the first nine; the new tests FAIL. pi refused the id with exit status 1. A real planner or worker model was not run. |
+| **Result** | PASS |
+
+### BUG: a finished idle session closed during a reconcile pass was put back and ended as failed
+
+| Field | Details |
+|-------|---------|
+| **Description** | A reconcile pass whose terminal listing was taken just before a finished-idle close revived the session the close had ended as `complete`, then saw the terminal gone and ended it as `failed`. The pass now asks the terminal again just before it revives a complete or failed session. |
+| **Steps** | Offline sandbox, fake terminal and stubbed claude probe. `go test ./internal/session -run '^TestFinishedIdleCloseStaysComplete\|Reconcile\|FinishedIdle\|Revive' -count=1`, and the bug test alone, `go test ./internal/session -run '^TestFinishedIdleCloseStaysCompleteWhenTheListingIsOld$' -count=1 -v`. |
+| **Expected** | The record stays `complete` with its end note. |
+| **Actual** | Fixed: pass, both commands. With the `SessionExists` guard of manager.go removed, the bug test fails: `state = failed, want complete`. No real tmux or daemon run, since no smoke run can force the overlap. |
+| **Result** | PASS |
+
+## Session check during a close (2026-12-11)
+
+### BUG: a session check that ran while a session was being closed set it back to running, and the record lost why and by whom it was closed
+
+| Field | Details |
+|-------|---------|
+| **Description** | `endSessionAs` saves the end and then closes the pane. A session check between the two saw an ended record with a live terminal and set it to running. Not seen on a live system; the tests force the order. |
+| **Steps** | `go test ./internal/session -run '^TestFinishedIdle(Close\|EndMark)' -count=1`. Stand-in: `FakeTmux`, with a hook that runs a check inside the close. Not covered: a real tmux server, a real Claude Code process at its prompt, the daemon's own timers. Later real run: when `session.finished_idle_close_minutes` is switched on, a closed session still reads `complete` and `end_note` names the setting. |
+| **Expected** | The session ends as `complete` and `end_note` names the setting. |
+| **Actual** | Fixed: pass. Without the `defer m.markEnding(fullID)()` line in `end_reason.go`, `TestFinishedIdleCloseKeepsItsEndWhenACheckRunsMidClose` FAILs (`running` during the close). |
+| **Result** | PASS |
+
+## A daemon with an API token accepts its own session's hook reports (2026-12-11)
+
+### BUG: a daemon with an API token answered 401 to every Claude hook report
+
+| Field | Details |
+|-------|---------|
+| **Description** | A daemon with its API token on answered `401` to every hook report Claude Code posted, although finish detection depends on those events. Each claude-code session now carries a credential of its own (owner `hook:<session id>`, capability only `sessions:hook_event`), minted at start and restart, and the hook script sends it after the `.dw-env` file is read (a `TOKEN` the user exported is used only when the session has no credential of its own); the hook-event route accepts it for the session's own reports only and refuses it everywhere else with `403`. A session started before the update holds no credential until it is restarted. The credential is kept in the existing store and the session's environment, never written into the project folder. |
+| **Steps** | Token-on test server: `go test ./internal/server -run '^(TestStopEventAcceptedWithTheSessionsOwnCredential\|TestHookCredentialIsRefusedEverywhereElse\|TestHookEventKeepsTodaysCallers\|TestHookReportsStayOutOfTheSessionTrace)$' -count=1 -timeout 30m` and `go test ./internal/session -run '^TestClaudeSessionGetsAHookCredentialBesideItsChannelOne$' -count=1 -timeout 30m`, each with `TMUX` and `TMUX_TMPDIR` removed and its own scratch `HOME`. The script's order of credentials: `go test ./internal/hookinstaller -run '^(TestHookScriptTokenFallback\|TestHookScriptSendsTheSessionsOwnCredential)$' -count=1 -timeout 30m`. A no-credential session reports nothing; a report carrying another session's credential is refused with `403`. |
+| **Expected** | A report for its own session is accepted with the session's credential (full or short id) and refused with another session's; today's callers — the admin token and a token-off daemon — behave as before; accepted reports stay out of the session trace; the rest of the profile environment is kept and the profile is not edited in place. |
+| **Actual** | All four server tests and the session test pass (`ok github.com/dmz006/datawatch/internal/server`, `ok github.com/dmz006/datawatch/internal/session`). No real Claude Code session was run: the installed script was executed by real `bash` and `curl` against the test server inside one test; that the pane shell exports the credential to a live Claude Code session is still owed. |
+| **Result** | PASS |
+
+## Automata and Automation lists no longer offer group by node (2026-12-11)
+
+### BUG: grouping the Automata or Automation list by node put everything in one empty group
+
+| Field | Details |
+|-------|---------|
+| **Description** | Neither an Automaton nor an Automation record carries a compute node, so grouping those two lists by node gave one empty group. The option is now removed from both lists; a stored `node` choice reads as No grouping. Sessions keep the option. |
+| **Steps** | Browser-side test, no daemon. `node --test internal/server/web/app-list-group-by-node.test.js` (run in `internal/server/web`). Against the unfixed `app.js`, 4 of 5 tests fail; the fifth is the Sessions control. |
+| **Expected** | The Automata and Automation lists offer no node choice; a stored node choice reads as No grouping; the Sessions list still offers node. |
+| **Actual** | Fixed: `node --test app-list-group-by-node.test.js` passes 5 of 5. Before the fix 4 of 5 fail. Not run: a real browser on a running daemon; the test uses a stand-in browser stub. |
+| **Result** | PASS (unit tests) |
+
+## Automation with a draft first member (2026-12-12)
+
+### BUG: an Automation activated while its first member was a draft stayed blocked with no way forward
+
+| Field | Details |
+|-------|---------|
+| **Description** | Activation blocked on the draft first member, approving it started nothing, and `return_to_draft` answered 409 because a cursor sat on the member. The Automation now starts the member once it is approved, and returns to draft while no member has started. |
+| **Steps** | From the repository root, with `TMUX` and `TMUX_TMPDIR` removed: `go test -count=1 -v -run 'TestActivatingAnAutomationWhoseFirstMemberIsADraft\|TestApprovalReleasesOnly\|TestApprovalDoesNotRelease' ./internal/autonomous/`, then `go test -count=1 -v -run '^TestAutomationReturnToDraft' ./internal/server/`. |
+| **Expected** | The member starts on approval with no `approve_not_started` notice, `return_to_draft` answers 200, and a later draft member, a member off the cursor, a paused Automation and a budget stop are not released. |
+| **Actual** | Return to draft and the four stays-blocked cases pass, and the member starts on approval. The approval no longer records "will not start" for a member the Automation follows, on either the API or the manager route (`TestManagerApproveOfAFollowedDraftMemberRaisesNoNotStartedNotice`). Smoke section 101 is added to `scripts/release-smoke.sh` but was not run; no run on a running daemon. |
+| **Result** | PASS |
+
+## Settings saves that stored nothing (v9.188.8)
+
+### BUG: the Proxy and Git hosts cards and Default LLM backend reported a save that stored nothing, and the config editor sent the whole document
+
+| Field | Details |
+|-------|---------|
+| **Description** | The Proxy and Git hosts cards sent `{key, value}`; Default LLM backend wrote a key that is not a setting and listed LLM entry names, which the daemon does not start on; the config editor sent every loaded block, and after a save refused in part it could send nothing and say "Saved". |
+| **Steps** | `node --test internal/server/web/*.test.js`; `go test ./internal/server -run 'DefaultBackendMustBe\|WebConfigKeys'`. Stand-ins: a browser stub and a fake daemon. Not covered: a real browser, a running daemon. |
+| **Expected** | Each control stores its setting; a name that is no built-in backend is refused; a value put back after a refused save is sent. |
+| **Actual** | Unit tests pass; with each fix removed the matching test fails. Not tried in a browser against a running daemon. |
+| **Result** | PASS (unit) |
+
+Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) then ran the four controls in a browser against a sandbox daemon and passed; release smoke section 103 checks the refused backend name.
+
+## Planner retry-while-paused test (2026-12-13)
+
+### BUG: `TestEnginePlanner_RetryWaitsWhilePaused` failed when the planner had not been called within its fixed 80 ms sleep
+
+| Field | Details |
+|-------|---------|
+| **Description** | The test started the planner in a goroutine, slept 80 ms and required one planner call. When the goroutine had not reached the call by then it failed with "0 calls". A defect in the test, not in the engine. |
+| **Steps** | `go test -count=1 -run '^TestEnginePlanner_RetryWaitsWhilePaused$' ./internal/autonomous/`. |
+| **Expected** | The test waits for the first planner call and for the parked retry, and still fails when the pause wait is given up after one poll. |
+| **Actual** | Fixed: the test waits for both; the review saw it fail on a one-poll mutant. |
+| **Result** | PASS |
+
+
+## Lane utilization plan usage (2026-12-13)
+
+### BUG: the lane utilization view read zero plan usage because the daemon never gave it a usage source
+
+| Field | Details |
+|-------|---------|
+| **Description** | `GET /api/autonomous/lane-utilization` answered zero points, plan and tokens on every daemon: nothing wired a plan usage source into the Manager. |
+| **Steps** | `go test ./cmd/datawatch ./internal/autonomous -run 'LaneUsage\|LaneUtilization'`, then `SMOKE_ONLY=100 bash scripts/release-smoke.sh`, which runs its own test daemon. |
+| **Expected** | `plan_usage.plan_points` is at least 100, the plan size the usage calculator gives with no readings. |
+| **Actual** | Fixed: smoke section 100 passed on a test daemon built from the merged tree. With the wiring call removed the section failed in review. Not run on a live daemon. |
 | **Result** | PASS |

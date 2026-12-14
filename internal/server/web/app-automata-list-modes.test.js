@@ -39,7 +39,7 @@ test('toolbar has list, tiles, compact and a group-by select for automata', () =
   assert.match(html, /listSetMode\('automata','list'\)/);
   assert.match(html, /listSetMode\('automata','tiles'\)/);
   assert.match(html, /listSetMode\('automata','compact'\)/);
-  for (const by of ['tag', 'state', 'node', 'project']) assert.ok(html.includes(`value="${by}"`), by);
+  for (const by of ['tag', 'state', 'project']) assert.ok(html.includes(`value="${by}"`), by);
   assert.match(html, /value="prefix:stage"/);
 });
 

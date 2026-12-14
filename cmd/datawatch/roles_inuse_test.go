@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -133,6 +134,132 @@ func TestDeleteRefusedWhileAnOpenRequestHoldsTheRole(t *testing.T) {
 	src.requests[0].State = delivery.StateDone
 	if err := l.Delete("reviewer"); err != nil {
 		t.Fatalf("Delete after the request closed: %v", err)
+	}
+}
+
+// Requests are made only for built-in role names, so the open request is renamed in the store.
+func holdInRealStores(t *testing.T, mgr *session.Manager, role string) (reqs *delivery.Requests, dir string, holders []string) {
+	t.Helper()
+	if err := mgr.SaveSession(&session.Session{FullID: "h-ab12", LaunchRole: role, State: session.StateComplete}); err != nil {
+		t.Fatal(err)
+	}
+	sched, err := session.NewScheduleStore(filepath.Join(t.TempDir(), "schedule.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr.SetScheduleStore(sched)
+	start, err := sched.AddSpawn(session.AddSpawnOptions{Task: "t", LaunchRole: role, RunAt: time.Now().Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir = filepath.Join(t.TempDir(), "queue.d")
+	reqs, err = delivery.OpenRequests(delivery.RequestOptions{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := delivery.Scope{Kind: delivery.ScopeProject, ID: "p1"}
+	v, _, err := reqs.Create(context.Background(), delivery.Caller{Kind: delivery.CallerOperator, Surface: delivery.SurfaceDaemon},
+		delivery.CreateInput{Kind: delivery.ReqAsk, Role: delivery.RoleWorker, Scope: scope, Key: "k1",
+			Content: delivery.RequestContent{Ask: "look"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reqs.Change(v.ID, func(r *delivery.Request) error { r.Role = delivery.Role(role); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := reqs.PutBinding(delivery.RoleBinding{Role: delivery.Role(role), Scope: scope, SessionID: "h-ab12"}); err != nil {
+		t.Fatal(err)
+	}
+	return reqs, dir, []string{"session h-ab12 (complete)", "scheduled start " + start.ID,
+		"role holder h-ab12 (project p1)", "open request " + v.ID}
+}
+
+// Decision 2026-12-03: a role in use cannot be deleted; a fresh install with no
+// request folder is not blocked by the request store being off.
+func TestDeleteRefusedThroughTheWiredStores(t *testing.T) {
+	var err error
+	roleList, err = wireRoles(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { roleList = nil })
+	if _, err := roleList.Add("reviewer", "test role", "worker"); err != nil {
+		t.Fatal(err)
+	}
+	mgr, err := session.NewManager("h", t.TempDir(), "", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mgr.Close() })
+	wireRoleReaders(mgr, nil, t.TempDir())
+	err = roleList.Delete("reviewer")
+	if err == nil || !strings.Contains(err.Error(), "saved requests, which cannot be read while the request store is off") {
+		t.Fatalf("Delete with saved request records = %v, want the request-store refusal", err)
+	}
+
+	roleList, err = wireRoles(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := roleList.Add("night-watch", "test role", "worker"); err != nil {
+		t.Fatal(err)
+	}
+	wireRoleReaders(mgr, nil, filepath.Join(t.TempDir(), "absent"))
+	if err := roleList.Delete("night-watch"); err != nil {
+		t.Fatalf("Delete on a fresh install with no request folder = %v, want none", err)
+	}
+
+	roleList, err = wireRoles(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := roleList.Add("reviewer", "test role", "worker"); err != nil {
+		t.Fatal(err)
+	}
+	reqs, dir, holders := holdInRealStores(t, mgr, "reviewer")
+	wireRoleReaders(mgr, reqs, dir)
+	err = roleList.Delete("reviewer")
+	if err == nil {
+		t.Fatal("Delete succeeded for a role held in every store")
+	}
+	for _, want := range holders {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("refusal %q does not name %q", err.Error(), want)
+		}
+	}
+}
+
+// The real store filters by role, so only a source that does not shows the reader's own check.
+type unfilteredRequests struct{ fakeRequests }
+
+func (f *unfilteredRequests) Requests(delivery.RequestFilter) []delivery.Request { return f.requests }
+
+// Decision 2026-12-03: a role in use cannot be deleted. Source: one holder of another
+// role must not block this role's delete.
+func TestDeleteAllowedWhileOnlyAnotherRoleIsHeld(t *testing.T) {
+	loose := &unfilteredRequests{fakeRequests{requests: []delivery.Request{{ID: "r1", Role: "planner", State: delivery.StateWaiting}}}}
+	if got := (openRequestRoleReader{src: loose}).HoldersOf("reviewer"); len(got) != 0 {
+		t.Errorf("holders of reviewer = %v while only planner has a request", got)
+	}
+
+	var err error
+	roleList, err = wireRoles(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { roleList = nil })
+	if _, err := roleList.Add("reviewer", "test role", "worker"); err != nil {
+		t.Fatal(err)
+	}
+	mgr, err := session.NewManager("h", t.TempDir(), "", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mgr.Close() })
+	reqs, dir, _ := holdInRealStores(t, mgr, "planner")
+	wireRoleReaders(mgr, reqs, dir)
+	if err := roleList.Delete("reviewer"); err != nil {
+		t.Fatalf("Delete(reviewer) while only planner is held = %v, want none", err)
 	}
 }
 

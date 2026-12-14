@@ -341,6 +341,7 @@ func (c *Coordinator) onMemberTerminal(ev LifecycleEvent) {
 		return
 	}
 	if status == PRDApproved && ev.Decision != nil && ev.Decision.Kind == "approve" {
+		c.onMemberApproved(autoID, ev.PRDID)
 		return // an operator approval of a live member, not a failed run
 	}
 	end, ok := prdEnd(status)
@@ -369,6 +370,44 @@ func (c *Coordinator) onMemberTerminal(ev LifecycleEvent) {
 		c.m.completeAttachedPendingItem(mem.PendingItemID, ev.PRDID)
 	}
 	c.advance(autoID, stepInput{memberID: mem.ID, end: end})
+}
+
+func (c *Coordinator) onMemberApproved(autoID, prdID string) {
+	for attempt := 0; attempt < coordinatorCASRetries; attempt++ {
+		a, ok := c.m.automations.Get(autoID)
+		if !ok || !waitsOnUnstartedMember(a, memberByPRD(a, prdID)) {
+			return
+		}
+		updated, err := c.m.automations.Update(a.ID, a.Version, func(cur *Automation) error {
+			if !waitsOnUnstartedMember(cur, memberByPRD(cur, prdID)) {
+				return errStaleStep
+			}
+			cur.Status = AutomationActive
+			cur.IdleSince = nil
+			cur.Decisions = trimDecisions(append(cur.Decisions, Decision{
+				At: c.now(), Kind: "advance", Actor: coordinatorActor,
+				Note: "member approved; the Automation was waiting on it and starts it",
+			}))
+			return nil
+		})
+		if err != nil {
+			if strings.HasPrefix(err.Error(), "409") {
+				continue // version moved: re-read and re-evaluate
+			}
+			if !errors.Is(err, errStaleStep) {
+				log.Printf("[autonomous] automation %s approve on member %s: %v", autoID, prdID, err)
+			}
+			return
+		}
+		c.retryPendingStart(updated, memberByPRD(updated, prdID))
+		return
+	}
+	log.Printf("[autonomous] automation %s: approve on member %s dropped after %d version conflicts", autoID, prdID, coordinatorCASRetries)
+}
+
+func waitsOnUnstartedMember(a *Automation, mem *AutomationMember) bool {
+	return a.Status == AutomationBlocked && a.BudgetState == nil && mem != nil &&
+		memberUnstarted(mem) && isLiveCursor(a, mem.ID) && neverStarted(a) && blockedOnDraftMember(a)
 }
 
 // onChildTerminal routes a nested child Automation's terminal status to every

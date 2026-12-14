@@ -72094,12 +72094,17 @@ function _listGroupValid(by) {
   if (['none', 'tag', 'state', 'node', 'project'].indexOf(by) >= 0) return true;
   return typeof by === 'string' && by.indexOf('prefix:') === 0 && LIST_GROUP_PREFIXES.indexOf(by.slice(7)) >= 0;
 }
+// Automaton and Automation rows carry no node, so grouping them by node only makes one empty group.
+const _LIST_SCOPES_WITHOUT_NODE = ['automata', 'automation'];
+function _listGroupOffered(scope, by) {
+  return _listGroupValid(by) && !(by === 'node' && _LIST_SCOPES_WITHOUT_NODE.indexOf(scope) >= 0);
+}
 function _listGroupGet(scope) {
   const v = _listStoreGet('dw_list_group_' + scope);
-  return _listGroupValid(v) ? v : 'none';
+  return _listGroupOffered(scope, v) ? v : 'none';
 }
 function _listGroupSet(scope, by) {
-  if (!_listGroupValid(by)) return false;
+  if (!_listGroupOffered(scope, by)) return false;
   _listStoreSet('dw_list_group_' + scope, by);
   return true;
 }
@@ -72176,7 +72181,7 @@ function _listControlsHTML(scope, o) {
   let sel = '';
   if (!opts.noGroup) {
     const cur = _listGroupGet(scope);
-    const axes = ['none', 'tag', 'state', 'node', 'project'].concat(LIST_GROUP_PREFIXES.map(p => 'prefix:' + p));
+    const axes = ['none', 'tag', 'state', 'node', 'project'].concat(LIST_GROUP_PREFIXES.map(p => 'prefix:' + p)).filter(a => _listGroupOffered(scope, a));
     const axisLabel = (a) => a === 'none' ? _tagT('list_group_by_none', 'No grouping') : (a.indexOf('prefix:') === 0 ? a.slice(7) + ':' : a);
     sel = `<select class="list-group-select" aria-label="${escHtml(_tagT('list_group_by', 'Group by'))}" onchange="listSetGroup('${escJsAttr(scope)}',this.value)">${axes.map(a => `<option value="${escHtml(a)}"${a === cur ? ' selected' : ''}>${escHtml(axisLabel(a))}</option>`).join('')}</select>`;
   }

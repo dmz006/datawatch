@@ -1970,11 +1970,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				}
 				traceObserver.SessionEnded(sess.TmuxSession, code)
 			}
-			// Design A3 — revoke this session's scoped credential
-			// immediately; its bridge process can no longer authenticate
-			// to the daemon at all once this returns.
+			// Design A3 — revoke this session's credentials immediately; its
+			// bridge and hook script can no longer authenticate once this returns.
 			if sessionTokenStore != nil {
-				if err := sessionTokenStore.Revoke(sess.FullID); err != nil {
+				if err := sessionTokenStore.RevokeSession(sess.FullID); err != nil {
 					debugf("Design A3 revoke session token for %s: %v", sess.FullID, err)
 				}
 			}
@@ -8341,6 +8340,12 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			autoCoord.SetLaneFillWorktreeFS(autonomouspkg.NewShellSupervisorWatchWorktreeFS())
 			autoCoord.SetLaneCapSource(newLaneFillCapSource(httpServer.InferenceRegistry,
 				func() map[string]int { return cfg.Autonomous.PlanTierMaxInflight }))
+			wireLaneUtilizationUsage(amgr, func() autoLanesAdvisor {
+				if svc := httpServer.UsageCalculator(); svc != nil {
+					return svc
+				}
+				return nil
+			}, spendLedger)
 			// 2026-11-01 — per-project policy tier: wire the three-tier
 			// resolver (config.ResolveProjectPolicy; automaton > project >
 			// daemon) into the autonomous manager's policy reads. A PRD with
@@ -10294,7 +10299,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 	if reqs := deliveryWire.requestStore(); reqs != nil {
 		mcpSrv.SetRequests(reqs)
 	}
-	wireRoleReaders(mgr, deliveryWire.requestStore())
+	wireRoleReaders(mgr, deliveryWire.requestStore(), filepath.Join(expandHome(cfg.DataDir), requestsDir))
 	mcpSrv.SetChannelStats(chanTracker.Get("mcp"))
 	mcpSrv.SetWebPort(cfg.Server.Port)
 	mcpSrv.SetToken(cfg.Server.Token)

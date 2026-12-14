@@ -469,6 +469,8 @@ type Manager struct {
 	hookStopAt map[string]time.Time
 	// completing holds the sessions one finisher is ending (claimCompletion).
 	completing sync.Map
+	// ending is a count, not a flag, because two ends of one session can overlap (mu).
+	ending map[string]int
 	// notDelivered holds the refused messages already named, and
 	// notDeliveredHook who is told of one (finish_signal_send.go; mu).
 	notDelivered     sync.Map
@@ -8379,6 +8381,9 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 		// A stalled pi-prompt run is left to the finaliser (docs/llm-backends.md).
 		stalled := sess.State == StateStalled && sess.BackendFamily != "pi-prompt"
 		if (isActive || stalled) && !tmuxAlive {
+			if m.beingEnded(sess.FullID) {
+				continue
+			}
 			// Subprocess sessions have no tmux — completion is signaled by
 			// runSubprocess goroutine, not by tmux exit detection.
 			if sess.Subprocess || sess.TmuxSession == "" {
@@ -8408,6 +8413,10 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 		}
 
 		if !isActive && tmuxAlive && (sess.State == StateComplete || sess.State == StateFailed) {
+			// Asked before the terminal below: an end no longer running has already closed its pane.
+			if m.beingEnded(sess.FullID) {
+				continue
+			}
 			// A failed launch is never revived. Its pane was closed; one
 			// that outlived that is closed again if it is only a shell.
 			if sess.LaunchFailure != "" {
@@ -8428,6 +8437,10 @@ func (m *Manager) reconcileSessions(ctx context.Context) {
 			}
 			// A claude run that exited non-zero stays failed.
 			if claudeExitStands(sess) {
+				continue
+			}
+			// The pass's listing can be older than a close that has just ended this session.
+			if !m.tmux.SessionExists(sess.TmuxSession) {
 				continue
 			}
 			// Session marked complete/failed but tmux is still alive — resume monitoring.

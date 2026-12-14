@@ -510,7 +510,7 @@ func (st *stepper) enterAdmitted(next *AutomationMember) {
 				return
 			}
 			addCursor(st.a, next.ID)
-			st.block(fmt.Sprintf("next member %s is %s", info.name, info.prdStatus))
+			st.block(entryGateNote(info.name, info.prdStatus))
 			return
 		}
 		st.startPRD(next, mode == "resume", join != nil)

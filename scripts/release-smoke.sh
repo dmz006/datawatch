@@ -8157,6 +8157,77 @@ else
   fi
 fi
 
+H "100. Lane utilization reads plan usage"
+# The usage calculator gives a weekly plan of at least 100 points even with no readings;
+# less means the daemon never gave the view its usage source.
+if [[ "$SECTION_SKIP" != "1" ]]; then
+  if [[ "$A_ENABLED" != "yes" ]]; then
+    skip "autonomous disabled; skipping lane utilization plan usage"
+  else
+    LU=$(curl "${curl_args[@]}" "$BASE/api/autonomous/lane-utilization" || true)
+    if echo "$LU" | python3 -c 'import json,sys; assert json.load(sys.stdin)["plan_usage"]["plan_points"] >= 100' 2>/dev/null; then
+      ok "lane utilization reads the plan size from the usage calculator"
+    else
+      ko "lane utilization plan usage is not wired: $(echo "$LU" | head -c 300)"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+H "103. Settings save: an unknown default LLM backend is refused and nothing is stored"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section: do not send the write
+else
+  S103_READ='import json,sys;print(json.load(sys.stdin)["session"]["llm_backend"])'
+  S103_OLD=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null | python3 -c "$S103_READ" 2>/dev/null || echo "?")
+  S103_CODE=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' \
+    -d '{"session.llm_backend":"not-a-backend"}' "$BASE/api/config" 2>/dev/null || echo "000")
+  if [[ "$S103_CODE" == "400" ]]; then
+    ok "default backend: PUT /api/config with an unknown backend is refused with HTTP 400"
+  else
+    ko "default backend: PUT /api/config with an unknown backend answered HTTP $S103_CODE, expected 400"
+  fi
+  S103_NEW=$(curl "${curl_args[@]}" "$BASE/api/config" 2>/dev/null | python3 -c "$S103_READ" 2>/dev/null || echo "?")
+  if [[ "$S103_OLD" != "?" && "$S103_NEW" == "$S103_OLD" ]]; then
+    ok "default backend: GET /api/config still shows the old value after the refused save"
+  else
+    ko "default backend: GET /api/config shows '$S103_NEW' after the refused save, was '$S103_OLD'"
+    # A daemon that stored the bad name would not start again.
+    if [[ "$S103_OLD" != "?" && -n "$S103_OLD" ]]; then
+      curl "${curl_args[@]}" -o /dev/null -X PUT -H 'Content-Type: application/json' \
+        -d "{\"session.llm_backend\":\"$S103_OLD\"}" "$BASE/api/config" 2>/dev/null || true
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+H "101. Automation: a draft first member blocks activation and can return to draft"
+# The draft is never planned or approved, so nothing is started.
+DF_PRD=""; DF_ID=""; DF_ST=""
+if [[ "$AU_PROBE" != "200" ]]; then
+  skip "Return to draft: GET /api/automations unavailable (HTTP $AU_PROBE)"
+else
+  DF_PRD=$(au_new_prd draft-first); [[ -n "$DF_PRD" ]] && add_cleanup prd "$DF_PRD"
+  if [[ -n "$DF_PRD" ]]; then
+    DF_ID=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+      -d "{\"name\":\"smoke-draft-first-$AU_TAG\",\"entry_member_id\":\"aaaa0001\",\"actor\":\"operator\",\"members\":[{\"id\":\"aaaa0001\",\"prd_id\":\"$DF_PRD\"}]}" \
+      "$BASE/api/automations" 2>/dev/null | au_json 'd.get("id","")')
+  fi
+  if [[ -z "$DF_ID" ]]; then
+    ko "Return to draft: could not create the Automation (member='$DF_PRD')"
+  else
+    add_cleanup automation "$DF_ID"
+    DF_ST=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d '{"actor":"operator"}' \
+      "$BASE/api/automations/$DF_ID/activate" 2>/dev/null | au_json 'd.get("status","")')
+    if [[ "$DF_ST" != "blocked" ]]; then
+      ko "activation with a draft first member reads '$DF_ST', want blocked"
+    else
+      DF_RC=$(au_code POST "/api/automations/$DF_ID/return_to_draft" '{"actor":"operator","reason":"release smoke"}')
+      [[ "$DF_RC" == "200" ]] && ok "blocked on a draft first member returns to draft" || ko "return_to_draft returned $DF_RC, want 200"
+    fi
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"

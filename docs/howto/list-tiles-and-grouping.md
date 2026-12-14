@@ -44,12 +44,12 @@ Next to the toggle is a **Group by** select with these choices:
 | **No grouping** | Nothing; one flat list (the default). |
 | **tag** | Each tag an item carries; an item with several tags appears under each. |
 | **state** | The item's status (running, blocked, done, failed and so on). |
-| **node** | The compute node it runs on. |
+| **node** | The compute node it runs on. Sessions only: Automata and Automations carry no node, so their lists do not offer it. |
 | **project** | The project it belongs to. On Sessions this is the project named by the session's `project:` tag, falling back to the working folder; Automaton task sessions group under their project, not their worktree path. See [Sessions tiles, grouping and saved views](sessions-tiles-and-grouping.md). |
 | **automation:**, **stage:**, **kind:**, **compute:**, **peer:**, **backend:**, **lane:**, **role:**, **project:** | The value of the tag that starts with that prefix, such as `stage:build`. |
 
 Items that have no value on the chosen axis go under a group named **No tag**
-(for tag and prefix choices) or **None** (for state, node and project). Tag
+(for tag and prefix choices) or **None** (for state and project, and for node on Sessions). Tag
 names come from the tag registry; see [Automata tags](automata-tags.md) and
 [Automatic tags](automata-auto-tags.md) for where the `automation:`,
 `stage:` and `kind:` tags come from.

@@ -34,6 +34,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -49,6 +50,10 @@ import (
 // SweepOrphans keeps an unexpired record whose SessionID (owner id) has
 // this prefix even though it cannot appear in the active session list.
 const InstanceTokenOwnerPrefix = "instance:"
+
+// HookTokenOwnerPrefix is the reserved owner-id prefix of a session's hook-report
+// credential, so that minting it does not supersede the session's own.
+const HookTokenOwnerPrefix = "hook:"
 
 // SessionTokenRecord is one session's current scoped credential.
 type SessionTokenRecord struct {
@@ -238,6 +243,12 @@ func (s *SessionTokenStore) Revoke(sessionID string) error {
 	return s.persistLocked()
 }
 
+// RevokeSession takes both credentials together, so the hook-report one never
+// outlives the session it reports for.
+func (s *SessionTokenStore) RevokeSession(sessionID string) error {
+	return errors.Join(s.Revoke(sessionID), s.Revoke(HookTokenOwnerPrefix+sessionID))
+}
+
 // SweepOrphans removes tokens for sessions no longer present in
 // activeSessionIDs (a snapshot from session.Manager.ListSessions()).
 // It also removes every record whose expiry is already due, of any
@@ -264,7 +275,7 @@ func (s *SessionTokenStore) SweepOrphans(activeSessionIDs []string) (int, error)
 			swept++
 			continue
 		}
-		if _, ok := active[sessionID]; ok {
+		if _, ok := active[strings.TrimPrefix(sessionID, HookTokenOwnerPrefix)]; ok {
 			continue
 		}
 		if strings.HasPrefix(sessionID, InstanceTokenOwnerPrefix) {
