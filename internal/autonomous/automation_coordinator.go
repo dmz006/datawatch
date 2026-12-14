@@ -63,6 +63,8 @@ type Coordinator struct {
 	deferred map[string]struct{} // failed member PRDs seen before boot recovery finished
 	starting map[string]int      // member PRDs between the cursor write and the end of the start call
 	ready    atomic.Bool
+	// pauseHeld is the members the operator pause refused (automation_pause_wait.go). Guarded by mu.
+	pauseHeld map[pauseWait]struct{}
 
 	// Idle-alert ticker (see automation_idle.go). now and idleTick are
 	// injectable; alerted maps an Automation to the IdleSince of the
@@ -749,7 +751,7 @@ func (c *Coordinator) launch(autoID string, s memberStart) {
 			"result": startResult(err), "actor": coordinatorActor,
 		})
 	}
-	if err == nil {
+	if err == nil || c.waitOutPause(autoID, s, err) {
 		return
 	}
 	if s.branch {
@@ -798,10 +800,10 @@ func (c *Coordinator) branchStartFailed(autoID string, s memberStart, err error)
 }
 
 // startMember starts a PRD member outside a step (the activation and boot
-// reconcile paths). A failure blocks the Automation.
+// reconcile paths). A failure other than the operator pause blocks the Automation.
 func (c *Coordinator) startMember(autoID, memID, prdID, name string, resume bool) {
 	s := memberStart{memberID: memID, kind: MemberKindPRD, prdID: prdID, name: name, resume: resume}
-	if err := c.runStart(s); err != nil {
+	if err := c.runStart(s); err != nil && !c.waitOutPause(autoID, s, err) {
 		c.startFailed(autoID, s, err)
 	}
 }

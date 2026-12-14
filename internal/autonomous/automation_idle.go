@@ -53,6 +53,7 @@ func (c *Coordinator) idleLoop(stop <-chan struct{}, tick time.Duration, done ch
 		}
 		c.checkIdle()
 		c.checkBudget()
+		c.checkPauseWaits() // members the operator pause held (automation_pause_wait.go)
 		c.triagePass()
 		c.heldQuestionPass() // held questions: one generic held decision per held Automaton (held_question_pass.go)
 		c.questionPass(ctx)

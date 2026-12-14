@@ -211,6 +211,9 @@ func (c *Coordinator) reconcileJoins(autoID string) {
 // reconciles start it once.
 func (c *Coordinator) retryPendingStart(a *Automation, mem *AutomationMember) {
 	memID, prdID := mem.ID, mem.PRDID
+	if c.pauseStillHolds(a.ID, mem) {
+		return
+	}
 	if stage := stageHold(a, mem); stage != "" {
 		// An earlier stage still has unfinished members: the member keeps its
 		// cursor and waits, not blocked. The flag is written once so the status
@@ -220,8 +223,9 @@ func (c *Coordinator) retryPendingStart(a *Automation, mem *AutomationMember) {
 	}
 	if !slotAdmitted(a, memID) {
 		// A max_parallel limit is still reached: the member keeps its cursor and
-		// waits for a free slot. Nothing is blocked and nothing is written; the
-		// step that ends a running member starts it, in member order.
+		// waits for a free slot. Nothing is blocked; the step that ends a
+		// running member starts it, in member order.
+		c.markSlotWait(a.ID, memID)
 		return
 	}
 	name, _, _ := c.prdState(prdID)

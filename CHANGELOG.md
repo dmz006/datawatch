@@ -94,6 +94,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Tests: work must not read completed before it has landed (skipped until that exists); a 30 KB task is typed whole; a finished Automaton with generated files ends completed; a requeued merged task reaches the Automaton branch.
 - Tests: a custom role takes the rules text of its base through the real wiring; the rules alarm reaches the delivery list; the live worker spec carries the Automation goal; release smoke sections 78 and 83 check the Automation goal and the `question_raise` default over MCP.
 
+### Fixed
+- An Automation no longer goes blocked when the operator pause refuses a member's start. The Automation stays active, the member waits, and it starts after you resume. An Automation already left blocked by this is not repaired.
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 

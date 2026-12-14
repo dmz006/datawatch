@@ -57,6 +57,12 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Automation members wait out a pause — Unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A paused start waits, then starts | `TestPauseMemberWait*` | `go test ./internal/autonomous` | Real pause store, fake starter | Unit | Yes | Pass | No | No daemon run |
+
 ## Session end, draft first member, plan usage — v9.188.13
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
