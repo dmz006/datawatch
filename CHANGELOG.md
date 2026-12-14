@@ -21,6 +21,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `PATCH /api/autonomous/prds/{id}` takes an optional `expected_rev`; a save made from an out-of-date read answers 409 and saves nothing.
 - A finished task whose merge fails for any reason now shows why: the merge block carries the error text and the next action, one alert is raised the first time, and the block goes when the merge lands. Before, only an uncommitted edit in the Automaton worktree was recorded.
 - Secret redaction and the push secret scan now recognise a secret whose variable name has a prefix joined by `_`, such as a deploy token variable. A push that adds such a line is now warned about or refused, as the `git.secret_scan` mode says.
+- The rule-proposal prompt names the project's configured rules file instead of always `AGENT.md`. With no rules file set it still names `AGENT.md`. Button labels and command help are unchanged.
 
 ### Added
 - Verifier slots (total, in use, free) are shown in lane utilization (REST, MCP and CLI) and in the capability requirements report (REST, MCP, CLI and chat). The chat lane utilization summary does not show them.

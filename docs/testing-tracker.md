@@ -60,6 +60,15 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Rule proposals name the configured rules file
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The rule-proposal prompt names the configured rules file, `AGENT.md` when none is set | `TestRuleEditorRulesFileIsTheOneInThePrompt` | `go test ./cmd/datawatch -run '^TestRuleEditorRulesFile'` | Nothing set, legacy key, global and per-project settings; the model is a stand-in that records the prompt | Unit | Yes | Pass | **No** | No live proposal |
+| The daemon answers the rules file name of a project folder for text built outside the Automata package | `TestRulesFileForFollowsTheDaemonResolution` | `go test ./internal/autonomous -run '^TestRulesFileFor'` | Project over global over legacy key over `AGENT.md`; an invalid setting reads as `AGENT.md` | Unit | Yes | Pass | **No** | No live daemon run |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

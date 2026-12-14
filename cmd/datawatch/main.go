@@ -8578,26 +8578,8 @@ Respond ONLY with a JSON object: {"verdict": "pass"|"warn"|"fail", "notes": "<br
 				}
 				return resp.Verdict, resp.Notes, nil
 			}
-			ruleEditor := func(findings []scanpkg.Finding, projectDir string) (string, error) {
-				var lines []string
-				for _, f := range findings {
-					loc := f.File
-					if f.Line > 0 {
-						loc = fmt.Sprintf("%s:%d", f.File, f.Line)
-					}
-					lines = append(lines, fmt.Sprintf("[%s][%s] %s — %s", f.Severity, f.RuleID, loc, f.Message))
-				}
-				prompt := fmt.Sprintf(`You are a senior engineer reviewing scan violations.
-Project: %q
-Violations:
-%s
-
-Propose additions or modifications to AGENT.md rules that would prevent these violations.
-Return ONLY a unified diff or markdown code block showing the proposed AGENT.md changes.`, projectDir, strings.Join(lines, "\n"))
-				return askFn(prompt)
-			}
 			amgr.SetScanGrader(scanGrader)
-			amgr.SetRuleEditorFn(ruleEditor)
+			amgr.SetRuleEditorFn(newRuleEditor(amgr, askFn))
 			recordReap := amgr.RecordSessionEndReap
 			sessionEndReapRecorder.Store(&recordReap)
 			httpServer.SetAutonomousAPI(aAPI)
