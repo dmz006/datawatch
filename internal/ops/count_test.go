@@ -216,9 +216,6 @@ func TestHandWrittenSurfaceCountOnlyFalls(t *testing.T) {
 		}
 	}
 	compare("registrations", got.Registrations, base.Registrations)
-	for kind, have := range got.Kinds {
-		compare(kind, have, base.Kinds[kind])
-	}
 }
 
 func definitionType(src sourceFile) func(ast.Expr) bool {

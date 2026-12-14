@@ -235,6 +235,14 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Hand-written surface count compares the total only
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Surface baseline | `TestHandWrittenSurfaceCountOnlyFalls` | `go test ./internal/ops` | A moved surface passes; an added one fails | unit | Yes | Pass | No | Per-surface counts are logged, not compared |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

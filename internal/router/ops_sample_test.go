@@ -1,5 +1,5 @@
 // Source: the operation definition design (piece 58) and its done check: one definition appears as a chat command.
-// Stand-ins: opstest.Registry and opstest.Route, not the daemon's own wiring; no later real run yet.
+// Stand-ins: opstest.Registry and opstest.Route, not the daemon's own wiring; later real run: the first chat command a definition produces (design piece 58).
 
 package router
 
