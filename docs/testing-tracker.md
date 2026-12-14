@@ -9,15 +9,15 @@ Do not mark **Validated=Yes** based solely on unit tests.
 
 ---
 
-## Session end records, draft first member, plan usage in lane utilization — v9.188.13
+## Session end, draft first member, plan usage — v9.188.13
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
-| A session closed as finished and idle keeps its recorded end when a session check overlaps the close | `TestFinishedIdleCloseStaysCompleteWhenTheListingIsOld`, `TestFinishedIdleCloseStaysCompleteWithoutOverlap`, `TestFinishedIdleCloseKeepsItsEndWhenACheckRunsMidClose`, `TestFinishedIdleCloseKeepsItsEndWhenThePaneGoesBeforeTheSave`, `TestFinishedIdleEndMarkLastsUntilTheLastOverlappingEndReturns` | `go test ./internal/session` | Fake terminal; the tests force the order | Unit | Yes | Pass | No | No real tmux or daemon run |
-| An approval of a draft first member starts it; the Automation can return to draft | `TestActivatingAnAutomationWhoseFirstMemberIsADraftDoesNotStickBlocked`, `TestApprovalReleasesOnlyADraftFirstMemberOfABlockedAutomation`, `TestApprovalDoesNotReleaseAPausedOrBudgetStoppedAutomation`, `TestManagerApproveOfAFollowedDraftMemberRaisesNoNotStartedNotice`, smoke section 101 | `go test ./internal/autonomous ./internal/server` | No worker is started by the smoke section | Unit + smoke | Yes | Pass | No | An approval while the operator pause is on has no test |
-| The lane utilization view reads plan usage | `TestDaemonWiresTheLaneUtilizationUsageSource`, `TestLaneUsageSourceWithoutCalculatorReportsZero`, `TestLaneUtilizationReadsPlanUsageFromItsSource`, smoke section 100 | `go test ./cmd/datawatch ./internal/autonomous` | Plan size from the usage calculator | Unit + smoke | Yes | Pass | No | Not run on a live daemon |
-| Automata and Automation lists do not offer grouping by node | `app-list-group-by-node.test.js` | `node --test internal/server/web/*.test.js` | A stored node choice reads as No grouping | Unit | Yes | Pass | No | Not tried in a browser |
-| A role delete is refused while the request store is off and saved requests exist | `TestDeleteRefused*`, `TestDeleteAllowedWhileOnlyAnotherRoleIsHeld`, `TestDeleteRefusalNamesTheHolder` | `go test ./cmd/datawatch` | Wired stores | Unit | Yes | Pass | No | No route deletes a role yet |
+| A finished idle close keeps its end | `TestFinishedIdle*` | `go test ./internal/session` | Fake terminal | Unit | Yes | Pass | No | No daemon run |
+| Draft first member starts on approval | `TestActivatingAnAutomationWhoseFirstMember*`, smoke 101 | `go test ./internal/autonomous` | No worker | Unit + smoke | Yes | Pass | No | Not tested while paused |
+| Lane utilization reads plan usage | `TestLaneUsageSource*`, smoke 100 | `go test ./cmd/datawatch` | Calculator plan | Unit + smoke | Yes | Pass | No | No live run |
+| No group by node on Automata lists | `app-list-group-by-node.test.js` | `node --test` | Stored choice reads as none | Unit | Yes | Pass | No | No browser |
+| Role delete refused, request store off | `TestDeleteRefused*` | `go test ./cmd/datawatch` | Wired stores | Unit | Yes | Pass | No | No delete route |
 
 ---
 
