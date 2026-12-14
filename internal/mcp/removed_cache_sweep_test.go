@@ -8,6 +8,7 @@ import (
 )
 
 // Source: operator decision 2026-12-13 removing the cache sweep setting; autonomous_config_set no longer takes it.
+// Stand-in: a recording HTTP server for the daemon; TestRemovedCacheSweepSettingOnTheRoutes runs the real handler, no run against a real daemon yet.
 func TestRemovedCacheSweepToolArgument(t *testing.T) {
 	s, rec := activateServer(t, http.StatusOK, `{}`)
 	if strings.Contains(configSetArgNames(), "automation_cleanup_shared_cache_sweep") {
