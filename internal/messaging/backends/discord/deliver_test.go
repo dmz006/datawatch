@@ -44,7 +44,7 @@ func TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer c.Close()
+		defer c.Close() //nolint:errcheck
 		send := func(s string) { _ = c.WriteMessage(websocket.TextMessage, []byte(s)) }
 		send(`{"op":10,"d":{"heartbeat_interval":45000}}`)
 		if _, _, err := c.ReadMessage(); err != nil {
@@ -89,5 +89,5 @@ func TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond)
 	cancel()
-	<-done
+	<-done //nolint:errcheck
 }
