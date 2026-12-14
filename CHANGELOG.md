@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.16 — automation commands send the API token, pause tools from one definition
+
+
 ### Fixed
 - `datawatch automation` commands send the API token, so they work against a daemon that has one; before, they were refused with HTTP 401. `datawatch automation activate` still sends no token.
 - The LLM registry how-to showed `POST` and `DELETE` calls on `/api/llms/<name>/models` that do not exist. It now shows how to add or remove a model by reading the entry and writing it back.

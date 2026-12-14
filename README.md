@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.15 (2026-12-14).** A running session can no longer be set to killed or failed without ending it; a task merge that fails for any reason is recorded as a block; datawatch warns about an Automaton no plan is linked to; release plans show on the project timeline; an out-of-date spec save is refused. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.16 (2026-12-14).** The `datawatch automation` commands work against a daemon that has an API token; the pause tools are built from one definition and `pause_set` refuses a federation peer without `pause:write`; the LLM registry how-to no longer shows calls that do not exist. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 
