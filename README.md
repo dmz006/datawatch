@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.16 (2026-12-14).** The `datawatch automation` commands work against a daemon that has an API token; the pause tools are built from one definition and `pause_set` refuses a federation peer without `pause:write`; the LLM registry how-to no longer shows calls that do not exist. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.17 (2026-12-14).** A verifier that survived a restart is waited on again and a verdict it left is read; an Automation whose member start the operator pause refuses waits and starts after resume, instead of going blocked. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 

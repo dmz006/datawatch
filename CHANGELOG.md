@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.17 — verifier restart handling, member pause wait
+
+
 ### Fixed
 - An Automation no longer goes blocked when the operator pause refuses a member's start. The Automation stays active, the member waits, and it starts after you resume. An Automation already left blocked by this is not repaired.
 - **The restart handling of a verifier is now connected.** At start datawatch attaches a waiter to a verifier session that survived the restart and applies its verdict, and it reads a verdict file that an ended verifier left since the task's current run started. Before, no waiter was attached at start and the start-up check read no verdict file. If the waiter gets no readable verdict, the task can go back to `pending` and the worker can run again. The verdict file is now named with its task id, so a task never takes another task's verdict when two share a project folder.
