@@ -113,9 +113,8 @@ type RepairerHooks struct {
 	Now func() time.Time
 	// StorePath is the file the record persists to; empty keeps it in memory.
 	StorePath string
-	// Ledger, when set, holds repairs that failed or were skipped as unsafe:
-	// such a subject is reported once and not tried again until
-	// RefusalRetryHold has passed. Nil keeps the old behaviour.
+	// Ledger, when set, keeps a failed repair from being tried again until
+	// RefusalRetryHold has passed; a skipped case is noted in it, not held.
 	Ledger *RefusalLedger
 }
 
