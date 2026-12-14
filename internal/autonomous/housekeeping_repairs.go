@@ -10,8 +10,8 @@
 // repair never merges, ships, deletes, kills or signals a session, changes
 // a model or backend setting, or touches a security workflow. It only
 // resets or retries tasks, runs the documented sync and cleanup steps, and
-// advances state. Every repair writes one decision-log line (found, done,
-// how to undo), and a case skipped as unsafe raises exactly one alert per
+// advances state. Each attempt, and each new or changed case, writes one line
+// (found, done, how to undo), and a case skipped as unsafe raises exactly one alert per
 // subject until the subject stops being found. A group records a subject at
 // most once per pass: if two repairs of the same group both find the same
 // subject, the first one is recorded and acted on (or skipped), and the
@@ -128,12 +128,13 @@ type Repairer struct {
 	records   []RepairRecord
 	firstSeen map[string]time.Time // group/subject -> first pass that found it
 	alerted   map[string]bool      // group/subject already alerted as unsafe
+	gone      map[string]bool      // group/subject recorded, then not found by a pass
 }
 
 // NewRepairer builds a Repairer over the repairs. A StorePath that holds an
 // earlier record is loaded; an unreadable one starts empty.
 func NewRepairer(hooks RepairerHooks, repairs ...Repair) *Repairer {
-	r := &Repairer{hooks: hooks, repairs: repairs, firstSeen: map[string]time.Time{}, alerted: map[string]bool{}}
+	r := &Repairer{hooks: hooks, repairs: repairs, firstSeen: map[string]time.Time{}, alerted: map[string]bool{}, gone: map[string]bool{}}
 	if hooks.StorePath != "" {
 		if b, err := os.ReadFile(hooks.StorePath); err == nil {
 			var recs []RepairRecord
@@ -198,6 +199,10 @@ func (r *Repairer) Run(ctx context.Context) []RepairRecord {
 		}
 		added = append(added, r.runGroup(ctx, rep, idx, mode, grace, claimed[group])...)
 	}
+	// A pass cut short has not looked everywhere, so it says nothing about what is gone.
+	if ctx.Err() == nil {
+		r.noteGone(claimed)
+	}
 	if len(added) > 0 {
 		r.persist()
 	}
@@ -232,7 +237,9 @@ func (r *Repairer) runGroup(ctx context.Context, rep Repair, idx int, mode strin
 		if r.hooks.Ledger.Blocked(f.Subject, "repair:"+group, time.Time{}, now, RefusalRetryHold) {
 			continue // refused before and not changed: reported once already
 		}
-		added = append(added, r.handle(ctx, rep, mode, f, key))
+		if rec, recorded := r.handle(ctx, rep, mode, f, key); recorded {
+			added = append(added, rec)
+		}
 	}
 	r.mu.Lock()
 	for k := range r.firstSeen {
@@ -245,14 +252,13 @@ func (r *Repairer) runGroup(ctx context.Context, rep Repair, idx int, mode strin
 	return added
 }
 
-func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f RepairFinding, key string) RepairRecord {
+func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f RepairFinding, key string) (RepairRecord, bool) {
 	group := rep.Group()
 	rec := RepairRecord{At: r.now(), Group: group, Subject: f.Subject, Found: f.Summary, Undo: rep.UndoHint(f)}
 	switch {
 	case f.Unsafe:
 		rec.Kind = RepairSkippedUnsafe
 		rec.Done = "skipped as unsafe: " + f.UnsafeReason
-		r.alertOnce(key, group, f)
 	case mode != config.HousekeepingModeOn:
 		rec.Kind = RepairWould
 		rec.Done = "would repair (report mode; nothing changed)"
@@ -275,11 +281,55 @@ func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f Repair
 			led.Clear(f.Subject, step)
 		}
 	}
+	// A report or a skip is news once; an attempt is always recorded.
+	if (rec.Kind == RepairWould || rec.Kind == RepairSkippedUnsafe) && r.alreadySaid(rec) {
+		return rec, false
+	}
+	if rec.Kind == RepairSkippedUnsafe {
+		r.alertOnce(key, group, f)
+	}
 	r.append(rec)
 	if r.hooks.Log != nil {
 		r.hooks.Log(DecisionLogLine(rec))
 	}
-	return rec
+	return rec, true
+}
+
+// alreadySaid reads the kept record, so that a restart does not report a case again.
+func (r *Repairer) alreadySaid(rec RepairRecord) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.gone[rec.Group+"/"+rec.Subject] {
+		return false
+	}
+	for i := len(r.records) - 1; i >= 0; i-- {
+		if p := r.records[i]; p.Group == rec.Group && p.Subject == rec.Subject {
+			return p.Kind == rec.Kind && p.Found == rec.Found && p.Done == rec.Done
+		}
+	}
+	return false
+}
+
+// noteGone marks the recorded cases their group looked for and did not find, so a return is news.
+func (r *Repairer) noteGone(found map[string]map[string]bool) {
+	var skipped []RepairRecord
+	r.mu.Lock()
+	for i := len(r.records) - 1; i >= 0; i-- {
+		rec := r.records[i]
+		key := rec.Group + "/" + rec.Subject
+		if ran := found[rec.Group]; ran == nil || ran[rec.Subject] || r.gone[key] {
+			continue
+		}
+		r.gone[key] = true
+		if rec.Kind == RepairSkippedUnsafe {
+			skipped = append(skipped, rec)
+		}
+	}
+	r.mu.Unlock()
+	// The refusal hold would otherwise swallow the return of a skipped case.
+	for _, rec := range skipped {
+		r.hooks.Ledger.Clear(rec.Subject, "repair:"+rec.Group)
+	}
 }
 
 // alertOnce raises the one alert for an unsafe subject.
@@ -299,6 +349,7 @@ func (r *Repairer) append(rec RepairRecord) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.records = append(r.records, rec)
+	delete(r.gone, rec.Group+"/"+rec.Subject)
 	if len(r.records) > housekeepingRecordCap {
 		r.records = append([]RepairRecord(nil), r.records[len(r.records)-housekeepingRecordCap:]...)
 	}

@@ -112,6 +112,14 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 |---|---|---|---|---|---|---|---|---|
 | Post-ship hook editor built-in picker | `app-post-ship-picker.test.js` (node) | Real `app.js` loaded in a sandbox; add and kind-change paths; saved registry_row hook | New and kind-changed hooks default to parity_issue and do not offer registry_row; a saved registry_row hook keeps it | Node unit | **Yes** | PASS (red before the change) | **No** | Browser not run. |
 
+## Housekeeping report says each case once — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A would or skipped case is recorded once until it changes | `TestRepairReportOnce*` | `go test ./internal/autonomous` | Unchanged, changed, gone and back, restart, switch to on | Unit | Yes | Pass | No | No live run |
+
+---
+
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

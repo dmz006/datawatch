@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A housekeeping repair in report mode (or a case skipped as unsafe) is now
+  listed and logged once, not on every pass. It is listed again when what it says
+  changes, or when it goes away and comes back. A restart does not repeat it.
+
 ## v9.188.22 — compaction note fix, status history, rules requests, trust levels, cache sweep removed, decision history
 
 

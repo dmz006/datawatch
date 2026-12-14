@@ -116,8 +116,8 @@ func TestRepairUnsafeReportedNotRepairedAlertsOnce(t *testing.T) {
 	if len(h.alerts) != 1 {
 		t.Fatalf("want one alert, got %v", h.alerts)
 	}
-	if len(h.logs) != 3 {
-		t.Fatalf("every pass logs: %v", h.logs)
+	if len(h.logs) != 1 {
+		t.Fatalf("an unchanged skip logs once: %v", h.logs)
 	}
 	// Once the subject clears and returns, it alerts again.
 	f.findings = nil
