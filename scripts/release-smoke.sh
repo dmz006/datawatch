@@ -3203,6 +3203,27 @@ else
   skip "alpha.37 — force_delete test: LLM create failed: $SM37G"
 fi
 
+# 32h — set-state refuses to end a live session; the kill route ends it.
+SM37H_SESS=$(curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/start" -H 'Content-Type: application/json' \
+  -d '{"task":"smoke set-state refusal","project_dir":"/tmp","backend":"shell"}' 2>/dev/null || echo "{}")
+SM37H_SID=$(echo "$SM37H_SESS" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("full_id",""))' 2>/dev/null || echo "")
+if [[ -n "$SM37H_SID" ]]; then
+  add_cleanup sess "$SM37H_SID"
+  SM37H_CODE=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X POST "$BASE/api/sessions/state" -H 'Content-Type: application/json' \
+    -d "{\"id\":\"$SM37H_SID\",\"state\":\"killed\"}" 2>/dev/null || echo "000")
+  SM37H_STATE=$(curl "${curl_args[@]}" -s "$BASE/api/sessions" 2>/dev/null | \
+    python3 -c "import json,sys;sessions=json.load(sys.stdin);matches=[s for s in sessions if s.get('full_id')=='$SM37H_SID'];print(matches[0].get('state','') if matches else '')" 2>/dev/null || echo "")
+  if [[ "$SM37H_CODE" == "400" && "$SM37H_STATE" =~ ^(running|waiting_input|stalled|rate_limited)$ ]]; then
+    ok "set-state killed on a live session is refused and leaves it live"
+  else
+    ko "set-state refusal: HTTP $SM37H_CODE, state '$SM37H_STATE'"
+  fi
+  curl "${curl_args[@]}" -s -X POST "$BASE/api/sessions/kill" -H 'Content-Type: application/json' \
+    -d "{\"id\":\"$SM37H_SID\"}" >/dev/null 2>&1
+else
+  skip "set-state refusal: shell session start failed: $(echo "$SM37H_SESS" | head -c 300)"
+fi
+
 # ---------------------------------------------------------------------------
 # BL303 S4 T27 — /dashboard API smoke tests
 # Tests that the APIs consumed by the dashboard are reachable.

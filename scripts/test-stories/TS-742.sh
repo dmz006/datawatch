@@ -43,7 +43,7 @@ for s in (d if isinstance(d,list) else d.get("sessions",[])):
   sid=$(echo "$sess_raw" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))" 2>/dev/null || echo "")
 
   _cleanup() {
-    api POST /api/sessions/state "{\"id\":\"$sid\",\"state\":\"killed\"}" >/dev/null 2>&1 || true
+    api POST /api/sessions/kill "{\"id\":\"$sid\"}" >/dev/null 2>&1 || true
     rm -rf "$proj"
   }
 

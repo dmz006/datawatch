@@ -11,6 +11,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The Projects timeline in the web app shows each release plan as one group: it opens on demand to its themes and items, the All view lists release plans with the arcs, and the 40-row cut-off is gone.
 - The chat `project timeline` verb shows a release plan's items grouped under their theme, as the web app does.
 - The push check (`scripts/check-outgoing.sh`) refuses a placeholder author, committer or tagger address: an address at `example.com`, `example.org` or `example.net`, a subdomain of any of the three, or a `.invalid` domain. The finding names the object and the role, never the address.
+- Setting a session that is still running (or waiting for input, stalled or
+  rate limited) to `killed` or `failed` is now refused. It only changed the
+  record and left the terminal running. Use the kill action to end it. This
+  applies to the web state menu, `POST /api/sessions/state` and the MCP tool
+  `session_set_state`. Scripts that ended a live session this way must call
+  `POST /api/sessions/kill`.
 
 ### Fixed
 - The GPU lane count is lowered to the real engines of the backend's compute nodes when the pool cap is higher, so a pool cap of 3 on two single-engine nodes no longer runs a third lane that reads idle.

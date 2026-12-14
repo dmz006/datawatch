@@ -11560,10 +11560,14 @@ paths:
   /api/sessions/state:
     post:
       summary: Manual state override (operator only — bypasses idle-detection)
+      description: >-
+        killed and failed are refused for a live session (running, waiting_input,
+        stalled, rate_limited): the record is left as it was. End a live session
+        with POST /api/sessions/kill.
       operationId: sessionStateOverride
       tags: [Sessions]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [id, state], properties: {id: {type: string}, state: {type: string, enum: [running, waiting_input, complete, killed, rate_limited]}}}}}}
-      responses: {"200": {description: OK}, "400": {description: Bad state}, "404": {description: Not found}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [id, state], properties: {id: {type: string}, state: {type: string, enum: [running, waiting_input, stalled, complete, killed, failed, rate_limited]}}}}}}
+      responses: {"200": {description: OK}, "400": {description: "Bad state, or killed or failed for a live session"}, "404": {description: Not found}}
 
   /api/sessions/set_priority:
     post:

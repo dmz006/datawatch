@@ -85,6 +85,16 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Set-state refuses killed and failed for a live session
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `POST /api/sessions/state` refuses `killed` and `failed` for a live session and leaves the record; other targets, ended sessions and unknown ids answer as before | `TestSetStateLiveRefusalKilledAndFailed`, `TestSetStateLiveRefusalOtherTargetsAsBefore`, `TestSetStateLiveRefusalUnknownSession` | `go test ./internal/server -run '^TestSetStateLiveRefusal'` | Every live state with both targets gives HTTP 400 naming the kill action | unit | Yes | Pass | No | Fake terminal; no live daemon run |
+| The MCP tool `session_set_state` returns the refusal as an error and its description names `kill_session` | `TestSetStateLiveRefusalReachesTheCaller`, `TestSetStateLiveRefusalToolSaysWhatToUse` | `go test ./internal/mcp -run '^TestSetStateLiveRefusal'` | The daemon's message reaches the caller | unit | Yes | Pass | No | Stand-in HTTP server |
+| The web state menu still offers both and shows the refusal | `app-set-state-refusal.test.js` | `node --test internal/server/web/app-set-state-refusal.test.js` | The toast carries the daemon's message | unit | Yes | Pass | No | Browser stub; no real browser. Release smoke section 32h and the changed story cleanups were not run |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

@@ -41,8 +41,14 @@ before the fields were written.
 
 "Every end path" includes the ends the daemon writes without a kill: a finished
 one-shot it closes, a terminal found gone after a daemon restart, a launch still
-running when the daemon shuts down, and a state set through
+running when the daemon shuts down, and `complete` set through
 `POST /api/sessions/state`. Those notes read `<state> by <caller>: <reason>`.
+`POST /api/sessions/state` (MCP tool `session_set_state`) refuses `killed` and
+`failed` for a live session (`running`, `waiting_input`, `stalled` or
+`rate_limited`) with HTTP 400 and leaves the record as it was: the terminal would
+keep running. End a live session with `POST /api/sessions/kill` (MCP tool
+`kill_session`). A session that has already ended can still be set to either.
+
 Restarting a session, setting it back to a live state, or the daemon bringing it
 back because its terminal is still alive clears both fields, so the next end is
 recorded. The two writes made outside the daemon's session manager set them too:

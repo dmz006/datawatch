@@ -17,7 +17,7 @@ documenting coverage gaps and the reasoning behind them.
 | `POST /api/sessions/rename` | `rename_session` | Complete | |
 | `POST /api/sessions/restart` | `restart_session` | Complete | v2.2.1 |
 | `POST /api/sessions/delete` | `delete_session` | Complete | v2.2.1 |
-| `POST /api/sessions/state` | — | Not in MCP | Internal use: manual state override. Not useful for MCP clients |
+| `POST /api/sessions/state` | `session_set_state` | Complete | Manual state override; refuses killed and failed for a live session |
 | `POST /api/sessions/tags` | `session_set_tags` | Complete | body `{id, tag_ids[]}`, MCP arg `tag_ids_json`; replaces the session's own tags, an empty list clears them; inherited tags come from the Automaton and are not set here; needs the sessions write capability |
 | `GET /api/sessions/tags` | `session_tag_list` | Complete | Read-only; no parameters. Lists the tags in use across live and archived sessions — own, system and inherited — as `{tag, axis, value, count}`: the tag text split at its first `:` into axis and value (an untagged tag is its own value with an empty axis), `count` the number of sessions that carry it, a session counted once per tag no matter which of its three tag sets carries it, sorted by axis (untagged last) then count. Read capability `sessions:list`; the POST keeps its write capability on the same route |
 | `POST /api/command` | `send_input` | Partial | API accepts raw command strings; MCP has typed `send_input` for session input. Use `send_saved_command` for named commands |

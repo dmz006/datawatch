@@ -4895,6 +4895,13 @@ func (s *Server) handleSetSessionState(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid state", http.StatusBadRequest)
 		return
 	}
+	// The override stops nothing, so ending a live session this way leaves its terminal running.
+	if target := session.State(req.State); target == session.StateKilled || target == session.StateFailed {
+		if sess, ok := s.manager.GetSession(req.ID); ok && !sess.State.IsTerminal() {
+			http.Error(w, fmt.Sprintf("cannot set a %s session to %s: its terminal would keep running; use the kill action (POST /api/sessions/kill)", sess.State, target), http.StatusBadRequest)
+			return
+		}
+	}
 	if err := s.manager.OverrideState(req.ID, session.State(req.State), "REST state override"); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return

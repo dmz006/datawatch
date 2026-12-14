@@ -163,7 +163,7 @@ func (s *Server) handleBackendsActive(_ context.Context, _ mcpsdk.CallToolReques
 
 func (s *Server) toolSessionSetState() mcpsdk.Tool {
 	return mcpsdk.NewTool("session_set_state",
-		mcpsdk.WithDescription("Manually override a session's state. Valid states: running, waiting_input, complete, killed, failed, rate_limited. Use with care — bypasses normal lifecycle transitions."),
+		mcpsdk.WithDescription("Manually override a session's state. Valid states: running, waiting_input, complete, killed, failed, rate_limited. Use with care — bypasses normal lifecycle transitions. killed and failed are refused for a live session; use kill_session to end it."),
 		mcpsdk.WithString("id", mcpsdk.Required(), mcpsdk.Description("Session ID")),
 		mcpsdk.WithString("state", mcpsdk.Required(), mcpsdk.Description("New state: running | waiting_input | complete | killed | failed | rate_limited")),
 	)

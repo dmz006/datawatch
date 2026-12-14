@@ -14,7 +14,7 @@ _story_ts_016() {
   # the shared daemon-library state (installing its own EXIT/INT/TERM/HUP
   # cleanups when run standalone), so failure or interrupt ends them by the
   # PIDs this story started — no bare kill, no name lookup.
-  start_channel_server || { api POST /api/sessions/state "{\"id\":\"$SESSION_ID\",\"state\":\"killed\"}" >/dev/null 2>&1 || true; return; }
+  start_channel_server || { api POST /api/sessions/kill "{\"id\":\"$SESSION_ID\"}" >/dev/null 2>&1 || true; return; }
 
   # Send a message through the registered channel.
   local resp
@@ -23,7 +23,7 @@ _story_ts_016() {
 
   # End the channel helpers (recorded PIDs, marker-checked) and the session.
   stop_channel_server
-  api POST /api/sessions/state "{\"id\":\"$SESSION_ID\",\"state\":\"killed\"}" >/dev/null 2>&1 || true
+  api POST /api/sessions/kill "{\"id\":\"$SESSION_ID\"}" >/dev/null 2>&1 || true
 
   if assert_json "$resp" 'isinstance(d, dict) and d.get("status") == "ok"' 2>/dev/null; then
     ok "channel send accepted (status=ok)"
