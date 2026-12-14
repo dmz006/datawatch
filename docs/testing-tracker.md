@@ -243,6 +243,14 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## Engine count wiring — next minor above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Daemon wiring gives the engine count to the lane counts | `TestLaneEngineWiringCapsTheGPULanesAtTheNodeSlots` | `go test ./cmd/datawatch -run '^TestLaneEngineWiring'` | Pool cap 3, two one-slot nodes: a lane poll plans 2 GPU lanes | Go unit | **Yes** | Pass | **No** | No daemon run. |
+
+---
+
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
