@@ -14,7 +14,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`pause_status` and `pause_resume` come from the same definitions as `pause_set`.** Their web API routes answer as before, and a `pause_resume` call with neither scope nor `all` is now refused by the daemon with 400 instead of by the tool.
 
 ### Internal
-- The check on hand-written routes, tools and commands now compares only their total, so one moved from one surface to another no longer fails it. Adding one still does.
+- A test counts the hand-written routes, tools and commands and fails when their total rises or when the recorded baseline is above it.
+- A test serves one sample operation definition on the web API, agent tools, chat and command line.
+- A test drives the daemon wiring that gives the engine count to the GPU lane count.
 
 ## v9.188.15 — session state refusal, merge blocks, doer notes, release plans and the unlinked Automaton warning
 

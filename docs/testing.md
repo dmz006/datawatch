@@ -3314,7 +3314,7 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | HTTP 400, record unchanged, the kill action ends it |
 | **Result** | PASS |
 
-## Automation commands send the API token (next version above main)
+## Automation commands send the API token (v9.188.16)
 
 ### BUG: `datawatch automation` commands were refused by a daemon with a token
 
