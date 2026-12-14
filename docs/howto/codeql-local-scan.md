@@ -267,5 +267,5 @@ change that repairs it fails too.
 
 - [Testing against a running daemon](testing-against-a-running-daemon.md)
 - [Container image refresh](container-image-refresh.md)
-- [Open code scanning alerts — fixed on main, closure pending the gate run](../operations.md#open-code-scanning-alerts-fixed-on-main-closure-pending-the-gate-run) — the operator review items the next gate run must clear
-- Scanner-accepted barrier: fixes in the PWA (such as the session card quick-command select, now built with `textContent`) close alerts only after the next gate run on main; operator review items are in the operations entry above.
+- [Open code scanning alerts — closed on main](../operations.md#open-code-scanning-alerts-closed-on-main) — the record of the closed alerts and the operator review items still owed
+- Scanner-accepted barrier: fixes in the PWA (such as the session card quick-command select, now built with `textContent`) close their alerts; operator review items are in the operations entry above.

@@ -572,9 +572,7 @@ datawatch llm force-delete my-ollama
    `value` attributes HTML-escaped (`escHtml`), so a value that carries
    quotes or angle brackets is displayed as text and round-trips unchanged
    on re-save — never live markup or a live attribute (fixes the
-   `xss-through-dom` finding in this form, alert 850; closure is confirmed
-   when the next "Open high/critical alerts" gate run on main is green —
-   see [operations.md](../operations.md#open-code-scanning-alerts-fixed-on-main-closure-pending-the-gate-run)).
+   `xss-through-dom` finding in this form, alert 850; the alert is closed — see [operations.md](../operations.md#open-code-scanning-alerts-closed-on-main)).
 
 ![Edit LLM form — Enabled Models section showing node/model pairs, + Add model, Auto-enable toggle](https://raw.githubusercontent.com/dmz006/datawatch/main/docs/howto/screenshots/settings-llm-detail.png)
 
