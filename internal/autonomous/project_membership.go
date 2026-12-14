@@ -163,29 +163,7 @@ func NewAutomatonProjectIndex(prds []*PRD, automations []*Automation, projects m
 			ids[p.ID] = p
 		}
 	}
-	holder := map[string]*Automation{}
-	byAutomationID := map[string]*Automation{}
-	for _, a := range automations {
-		if a == nil {
-			continue
-		}
-		byAutomationID[a.ID] = a
-		for _, m := range a.Members {
-			if m.PRDID != "" {
-				if _, ok := holder[m.PRDID]; !ok {
-					holder[m.PRDID] = a
-				}
-			}
-		}
-	}
-	automationOf := func(p *PRD) *Automation {
-		if p.AutomationID != "" {
-			if a := byAutomationID[p.AutomationID]; a != nil {
-				return a
-			}
-		}
-		return holder[p.ID]
-	}
+	automationOf := newAutomationLookup(automations)
 	idx := &AutomatonProjectIndex{byPRD: make(map[string]AutomatonProjectMembership, len(prds))}
 	for _, p := range prds {
 		if p == nil {
@@ -207,4 +185,32 @@ func (x *AutomatonProjectIndex) Of(prdID string) AutomatonProjectMembership {
 		return AutomatonProjectMembership{Source: ProjectSourceNone}
 	}
 	return m
+}
+
+// newAutomationLookup returns the lookup from an Automaton to the Automation
+// that holds it: by its AutomationID, else by membership.
+func newAutomationLookup(automations []*Automation) func(*PRD) *Automation {
+	holder := map[string]*Automation{}
+	byAutomationID := map[string]*Automation{}
+	for _, a := range automations {
+		if a == nil {
+			continue
+		}
+		byAutomationID[a.ID] = a
+		for _, m := range a.Members {
+			if m.PRDID != "" {
+				if _, ok := holder[m.PRDID]; !ok {
+					holder[m.PRDID] = a
+				}
+			}
+		}
+	}
+	return func(p *PRD) *Automation {
+		if p.AutomationID != "" {
+			if a := byAutomationID[p.AutomationID]; a != nil {
+				return a
+			}
+		}
+		return holder[p.ID]
+	}
 }

@@ -1014,9 +1014,7 @@ paths:
         `.fail_on_severity` (info, warning, error or critical; the value is not
         checked), `.max_findings` and `.fix_loop_max_retries` (whole numbers 0 or
         more; a negative number is ignored and the earlier value stays).
-        Writing `false` or `0` here is stored, but the running daemon keeps the
-        earlier value until it restarts, even though the key is listed under
-        `applied`; `PUT /api/autonomous/scan/config` changes it at once.
+        The switches and numbers take effect at once, `false` and `0` included.
         `autonomous.scan.project_rules` cannot be written here.
 
         Delivery check keys: `delivery.enabled` (true|false, default true),
@@ -4590,7 +4588,8 @@ paths:
         enabled pass already backed it up, and `reason` the outcome sentence.
         `held` lists the branches a pass keeps and the plain reason: not
         provably merged, still inside the retention window, no remote ref on
-        origin, or a backup that could not be verified. `report_only` is true
+        origin, commits on origin that the local branch does not hold, or a
+        backup that could not be verified. `report_only` is true
         while autonomous.remote_reap_enabled is false or unset (the default):
         the preview is the same either way. `backups` lists every ref under
         refs/datawatch/remote-reap-backup/ with `branch` filled when the ref
@@ -4625,10 +4624,12 @@ paths:
         and at least the retention window old is backed up to
         refs/datawatch/remote-reap-backup/<branch>/<unix-ts> first, the
         backup ref is verified to point at the tip, and only then is the
-        branch deleted from origin (git push --delete); a branch whose
-        backup could not be verified is held instead of deleted. A branch
+        branch deleted from origin; a branch whose backup could not be
+        verified, that has commits on origin the local branch does not hold,
+        or that moves during the pass is held instead of deleted. A branch
         that is not merged, is too new for the retention window, has no
-        remote ref on origin, or whose backup could not be verified lands in
+        remote ref on origin, has commits on origin that the local branch
+        does not hold, or whose backup could not be verified lands in
         `held` with its reason. While autonomous.remote_reap_enabled is false
         or unset (the default) the same evaluation runs but nothing is
         deleted and `report_only` is true. Takes no body (a non-empty body is
@@ -15458,7 +15459,7 @@ components:
           items: {$ref: "#/components/schemas/RemoteReapEntry"}
         held:
           type: array
-          description: "The branches kept, with the reason: not merged, too new, no remote ref, or an unverifiable backup"
+          description: "The branches kept, with the reason: not merged, too new, no remote ref, commits on origin the local branch lacks, or an unverifiable backup"
           items: {$ref: "#/components/schemas/RemoteReapEntry"}
         report_only: {type: boolean, description: True while autonomous.remote_reap_enabled is false or unset (the default)}
     RemoteReapSurfaceReport:
@@ -16683,6 +16684,23 @@ components:
           type: integer
           format: int64
           description: Size of the output log when the session was last restarted. Output before it belongs to an earlier start. Omitted for a session that was never restarted.
+        launch_failure:
+          type: string
+          description: >-
+            Why a claude-code session ended as a failed launch: datawatch declined a start-up dialog and the agent left with its channel task never delivered. Names the dialog and any settings files it listed. A session carrying it is `failed` and is not completed or brought back; a restart clears it. Omitted otherwise.
+        startup_decline:
+          type: object
+          description: A start-up dialog datawatch declined (Esc) on this launch, recorded only when the visible screen ended with its footer and numbered choices. Omitted when none, after a restart, and once the screen is read showing the agent past it. It can remain where it has no effect.
+          properties:
+            dialog: {type: string}
+            files:
+              type: array
+              items: {type: string}
+              description: Settings files the dialog named.
+            at: {type: string, format: date-time}
+        launch_input_sent:
+          type: boolean
+          description: True once datawatch has sent this launch anything besides start-up dialog answers. Omitted otherwise; a restart clears it.
 
     SessionState:
       type: string

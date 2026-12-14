@@ -99,30 +99,24 @@ func EnsureTaskWorktree(prd *PRD, task *Task, baseRepo, worktreeDir string) (pat
 		}
 	}
 	prepareWorktreeBestEffort(path)
-	restoreTaskVerifyScript(prd, task, path, worktreeDir)
+	restoreTaskVerifyFolder(prd, path, baseRepo, worktreeDir)
 	return path, branch, nil
 }
 
-// restoreTaskVerifyScript copies the task's verification script into a newly
-// created task worktree, from the Automaton worktree first and then the saved
-// folder. Best effort: a failure is logged, and a script found in neither
-// place is left for the run-time ErrVerificationScriptMissing path.
-func restoreTaskVerifyScript(prd *PRD, task *Task, path, worktreeDir string) {
-	script := strings.TrimSpace(task.VerificationScript)
-	if script == "" {
-		return
-	}
-	base := filepath.Base(script)
+// restoreTaskVerifyFolder gives a new task worktree the whole untracked verify folder (lib.sh
+// too), as a script that sources lib.sh fails without it. Best effort; first source wins.
+func restoreTaskVerifyFolder(prd *PRD, path, baseRepo, worktreeDir string) {
 	if strings.TrimSpace(worktreeDir) == "" {
 		worktreeDir = defaultWorktreeDir("")
 	}
 	srcDirs := []string{
 		filepath.Join(worktreeDir, prd.ID, ".datawatch", "verify"),
 		savedVerifyScriptsDir(worktreeDir, prd.ID),
+		filepath.Join(baseRepo, ".datawatch", "verify"),
 	}
-	n, err := restoreVerifyScripts(srcDirs, path, []string{base})
+	n, err := restoreVerifyScripts(srcDirs, path, nil)
 	if err != nil {
-		log.Printf("[autonomous] task worktree: restore verification script %s into %s failed (non-fatal): %v", base, path, err)
+		log.Printf("[autonomous] task worktree: restore verification scripts into %s failed (non-fatal): %v", path, err)
 		return
 	}
 	if n > 0 {
@@ -244,6 +238,7 @@ func (m *Manager) cleanupTaskWorktrees(ctx context.Context, prd *PRD, run taskCl
 	p := &taskCleanupPass{m: m, ctx: ctx, prd: prd, repo: repo, run: run, verifyDirs: []string{
 		filepath.Join(wtDir, prd.ID, ".datawatch", "verify"),
 		savedVerifyScriptsDir(wtDir, prd.ID),
+		filepath.Join(repo, ".datawatch", "verify"),
 	}}
 	ended := run.assessOnly || m.cleanupFinishedStatus(prd.Status)
 	for si := range prd.Story {

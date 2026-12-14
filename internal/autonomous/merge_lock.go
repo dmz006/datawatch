@@ -203,17 +203,26 @@ func (m *MergeLocks) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(m.path), mergeLocksFile+".tmp-*")
-	if err != nil {
+	if err := replaceFile(m.path, data, 0o600); err != nil {
 		return fmt.Errorf("write merge locks: %w", err)
+	}
+	return nil
+}
+
+// replaceFile writes data beside path and renames it over path, so a reader
+// sees the old file or the new one, never a part.
+func replaceFile(path string, data []byte, mode os.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
 	}
 	name := tmp.Name()
 	fail := func(err error) error {
 		_ = tmp.Close()
 		_ = os.Remove(name)
-		return fmt.Errorf("write merge locks: %w", err)
+		return err
 	}
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := tmp.Chmod(mode); err != nil {
 		return fail(err)
 	}
 	if _, err := tmp.Write(data); err != nil {
@@ -224,11 +233,11 @@ func (m *MergeLocks) saveLocked() error {
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("write merge locks: %w", err)
+		return err
 	}
-	if err := os.Rename(name, m.path); err != nil {
+	if err := os.Rename(name, path); err != nil {
 		_ = os.Remove(name)
-		return fmt.Errorf("write merge locks: %w", err)
+		return err
 	}
 	return nil
 }

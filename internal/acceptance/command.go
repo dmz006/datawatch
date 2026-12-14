@@ -57,8 +57,20 @@ type Repo interface {
 	ReadFile(ctx context.Context, sub Subject, file string) (data []byte, ok bool, err error)
 }
 
+// WorkFolder returns a new, empty folder private to one run (mode 0700). release removes it and
+// is called exactly once when the run ends, on every path.
+type WorkFolder func(pattern string) (path string, release func(), err error)
+
 // Git implements Runner and Repo with the git command.
-type Git struct{}
+type Git struct{ WorkFolder WorkFolder }
+
+func (g Git) workDir(pattern string) (string, func(), error) {
+	if g.WorkFolder != nil {
+		return g.WorkFolder(pattern)
+	}
+	dir, err := os.MkdirTemp("", pattern)
+	return dir, func() { _ = os.RemoveAll(dir) }, err
+}
 
 // noFetchEnv keeps every read inside the folder it names. The first entry
 // stops git from fetching a missing object. Older releases ignore it, so the
@@ -235,18 +247,18 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 
 // Run implements Runner: a clean copy of the exact version, with the saved
 // script kept outside it.
-func (Git) Run(ctx context.Context, spec CheckSpec, sub Subject, timeout time.Duration) RunOutcome {
+func (g Git) Run(ctx context.Context, spec CheckSpec, sub Subject, timeout time.Duration) RunOutcome {
 	fail := func(format string, a ...any) RunOutcome {
 		return RunOutcome{ExitCode: -1, Reason: fmt.Sprintf(format, a...)}
 	}
 	if spec.Script == "" && spec.Command == "" {
 		return fail("the list holds no saved copy of this check")
 	}
-	work, err := os.MkdirTemp("", "dw-acceptance-")
+	work, release, err := g.workDir("dw-acceptance-*")
 	if err != nil {
 		return fail("could not prepare a clean copy: %v", err)
 	}
-	defer os.RemoveAll(work) //nolint:errcheck
+	defer release()
 	tree := filepath.Join(work, "tree")
 	if err := os.Mkdir(tree, 0o700); err != nil {
 		return fail("could not prepare a clean copy: %v", err)

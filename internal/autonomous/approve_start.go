@@ -174,14 +174,12 @@ func (m *Manager) liveMember(view *PRD) (*Automation, *AutomationMember) {
 }
 
 // canRelease reports whether auto can still start mem, the unstarted member on
-// its cursor: while active, from a pause by a resume, and while blocked only
-// when a resume is accepted for a budget stop or for the pending item that mem
-// was (see resumableStatuses).
+// its cursor. A blocked one can for a budget stop, a pending item or a draft member.
 func canRelease(auto *Automation, mem *AutomationMember) bool {
 	if auto.Status != AutomationBlocked {
 		return auto.Status == AutomationActive || auto.Status == AutomationPaused
 	}
-	return budgetEpisodeOpen(auto) || mem.PendingItemID != ""
+	return budgetEpisodeOpen(auto) || mem.PendingItemID != "" || waitsOnUnstartedMember(auto, mem)
 }
 
 // automationBlocked reports whether view belongs to a blocked Automation.

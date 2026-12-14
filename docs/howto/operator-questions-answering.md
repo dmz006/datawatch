@@ -174,7 +174,7 @@ loopback, the same as the other comm-parity surfaces):
 
 | Tool | Does |
 |------|------|
-| `question_raise` | Raises a question — text, options (at least two, each with an optional trade-off, or a `tradeoffs` object mapping option ids to text), an optional `default` option id, and priority `normal`/`high` (default `normal`); the daemon returns the stored question with its id |
+| `question_raise` | Raises a question — text, options (at least two, each with an optional trade-off, or a `tradeoffs` object mapping option ids to text), a `default` (an option id or the word `hold`; required), an optional `recommend` option id with its `rationale`, and priority `normal`/`high` (default `normal`); the daemon returns the stored question with its id |
 | `question_list` | The queue — optional `state` (`open`, `answered`, `withdrawn`, `expired`, or `all`; omitted = all states), `context`, `asker`, `text` and `limit` (the maximum to return) — returns `{count, questions}` |
 | `question_get` | One question with `answer_count`, `current_answer_id`, and the current answer's summary if it exists |
 | `question_answer` | Records the answer — `chosen_option_id` and/or `quote` (at least one), plus the optional `supersedes` id when answering a question that already has a current answer; the daemon returns the stored answer with the question's new state |

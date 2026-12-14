@@ -5182,6 +5182,16 @@ sys.exit(0 if len(xs or []) >= 1 else 1)' 2>/dev/null; then
     done
   fi
 fi
+if [[ -n "$AU_ID" ]]; then
+  curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" \
+    -d "{\"tool\":\"automation_update\",\"args\":{\"id\":\"$AU_ID\",\"goal\":\"smoke goal over mcp\"}}" "$BASE/api/mcp/call" >/dev/null 2>&1 || true
+  AU_GOAL=$(curl "${curl_args[@]}" "$BASE/api/automations/$AU_ID" 2>/dev/null | au_json 'd.get("goal","")')
+  if [[ "$AU_GOAL" == "smoke goal over mcp" ]]; then
+    ok "MCP automation_update stores the Automation goal"
+  else
+    ko "MCP automation_update did not store the goal: ${AU_GOAL:0:120}"
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 H "79. Web UI slow-network load scenarios - cold load, empty, failed, stale, offline, reload"
@@ -5615,6 +5625,23 @@ except Exception: print("")' 2>/dev/null || echo "")
     else
       ko "questions: answer flow (HTTP $OQ_ANS, quote in log=$OQ_LOG)"
     fi
+  fi
+
+  # docs/howto/operator-questions-answering.md "Forced default": the MCP raise carries it
+  OQ_MCP_TEXT="smoke probe $OQ_TAG: MCP raise?"
+  curl "${curl_args[@]}" -o /dev/null -X POST -H "Content-Type: application/json" \
+    -d "{\"tool\":\"question_raise\",\"args\":{\"context\":\"none\",\"text\":\"$OQ_MCP_TEXT\",\"options\":\"yes,no\",\"default\":\"yes\",\"recommend\":\"no\",\"rationale\":\"smoke\",\"asker\":\"smoke\"}}" \
+    "$BASE/api/mcp/call" 2>/dev/null || true
+  OQ_MCP_ID=$(curl "${curl_args[@]}" "$BASE/api/questions?state=open" 2>/dev/null | python3 -c 'import json,sys
+try:
+  for q in json.load(sys.stdin).get("questions",[]):
+    if q.get("text")==sys.argv[1] and q.get("default")=="yes" and (q.get("recommendation") or {}).get("option_id")=="no": print(q.get("id",""))
+except Exception: pass' "$OQ_MCP_TEXT" 2>/dev/null || echo "")
+  if [[ -n "$OQ_MCP_ID" ]]; then
+    ok "questions: MCP question_raise stored default and recommendation"
+    oq_code -X POST -H "Content-Type: application/json" -d '{"chosen_option_id":"yes","quote":"smoke","surface":"cli"}' "$BASE/api/questions/$OQ_MCP_ID/answer" >/dev/null
+  else
+    ko "questions: MCP question_raise stored no question with the default and recommendation"
   fi
 
   # 83.8 restore the original switch value; the section leaves no state behind

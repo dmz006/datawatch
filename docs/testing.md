@@ -62,7 +62,19 @@ When documenting a test, use this table format:
 > - [v1.3.x–v1.5.x Feature Tests](#v13x15x-feature-tests) — memory, copy, spatial, KG, encryption tests by channel
 > - [Unit Test Summary](#unit-test-summary-v151) — Go test counts per package
 > - [Historical Feature Tests](#historical-feature-tests) — numbered v0.14–v1.2 tests
-> - [Node Placement on the Production Entry Shape](testing-tracker.md#node-placement-on-the-production-entry-shape--candidates-ledger-spread-adoption--unreleased) — the placement ledger rows and the daemon-side gate in `scripts/check-waiter-nodes.sh`
+> - [Node Placement on the Production Entry Shape](testing-tracker-archive-2026-10.md#node-placement-on-the-production-entry-shape--candidates-ledger-spread-adoption--unreleased) — the placement ledger rows and the daemon-side gate in `scripts/check-waiter-nodes.sh`
+
+### Verification script that sources `lib.sh` in a task worktree
+
+| # | Feature | API | Comm | Web | MCP | Result |
+|---|---------|-----|------|-----|-----|--------|
+| 1 | A new task worktree gets every file of `.datawatch/verify/`, so a script that sources `lib.sh` runs there | N/A | N/A | N/A | N/A | PASS |
+| 2 | A finished task worktree whose only extra file is that copied folder is still cleaned up | N/A | N/A | N/A | N/A | PASS |
+
+| Test | Before the fix | After the fix |
+|------|----------------|---------------|
+| `go test ./internal/autonomous -run '^TestATaskWorktreeHasTheVerifyFolderAndLibSh$' -count=1` | FAIL: `lib.sh not in the task worktree` (only the script named by the task was copied) | PASS |
+| `go test ./internal/autonomous -run '^TestATaskWorktreeWithTheCopiedVerifyFolderIsStillCleanedUp$' -count=1` | FAIL: `removed 0 task worktrees, want 1` (kept because `uncommitted_work`, file `!! .datawatch/verify/lib.sh`) when the main checkout's folder is not an accepted source of the copy | PASS |
 
 ---
 
@@ -2761,6 +2773,16 @@ All runs below are from the repository root, on this tree, with `TMUX` and `TMUX
 A run on a running sandbox daemon (a real task moved between pools, and a restart adoption hold ending while the capacity card is open) has not been done and is not claimed above. The tracker row for this feature is `Validated=No` for the same reason.
 ## Failure escalation retry prompt test flake (2026-11-04)
 
+### BUG: the use check read the default LLM backend without its lock while a switch wrote it
+
+| Field | Details |
+|-------|---------|
+| **Description** | Switching the default LLM backend (`POST /api/backends/active`) wrote `m.llmBackend` under the default lock, but the use check read the same field with no lock while a start was checking a model use. The race detector reports it when a switch runs during starts. Fix: the use check reads the default through `ActiveBackend()` (`internal/session/use_check.go`), which takes the lock. Regression test: `internal/session/default_backend_use_race_test.go`. |
+| **Steps** | From the repository root, with `TMUX` and `TMUX_TMPDIR` removed: `go test -race ./internal/session -run '^TestSwitchedDefaultBackendIsReadSafelyByTheUseCheck$' -count=1`. |
+| **Expected** | No race report; the test passes. |
+| **Actual** | Before the fix, the race test fails with `WARNING: DATA RACE` and `--- FAIL: TestSwitchedDefaultBackendIsReadSafelyByTheUseCheck` (writer's run, `results/FZ-DEFAULTUSE/go-test-before.log`). With the fix, the same command prints `ok  	github.com/dmz006/datawatch/internal/session` with no `DATA RACE` (run on 2026-12-11 in the fix clone, `scratch/FX-FZ-DEFAULTUSE/race-after.log`). |
+| **Result** | PASS |
+
 ### BUG: the executor wrote the stored PRD without the store lock while a test polled it
 
 | Field | Details |
@@ -2994,4 +3016,185 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Steps** | `go test ./cmd/datawatch ./internal/autonomous -run 'LaneUsage\|LaneUtilization'`, then `SMOKE_ONLY=100 bash scripts/release-smoke.sh`, which runs its own test daemon. |
 | **Expected** | `plan_usage.plan_points` is at least 100, the plan size the usage calculator gives with no readings. |
 | **Actual** | Fixed: smoke section 100 passed on a test daemon built from the merged tree. With the wiring call removed the section failed in review. Not run on a live daemon. |
+| **Result** | PASS |
+
+## Burn guard alert at an in-flight cap of 1
+
+### BUG: the burn guard announced lowering the in-flight cap from 1 to 1
+
+| Field | Details |
+|-------|---------|
+| **Description** | The first step of the burn guard was announced as lowering the cap from 1 to 1, though nothing was changed. |
+| **Steps** | `go test ./internal/burnguard -run TestFirstRungAtCapOneSaysNothingChanged -count=1` |
+| **Expected** | The alert says the cap was already 1 and nothing was changed. |
+| **Actual** | Fails before the fix with "lowered ... from 1 to 1", passes after. |
+| **Result** | PASS |
+
+## Remote reap holds a branch whose origin has commits the local branch lacks (2026-12-11)
+
+### BUG: remote reap deleted a landed branch that someone else had pushed commits to on origin
+
+| Field | Details |
+|-------|---------|
+| **Description** | The remote reap pass checked only that the branch exists on origin, not which commit it is at, so an enabled pass deleted a branch whose origin tip held commits the local branch did not hold, and the report listed it as reaped. Fix (commit 0dbf30d20, `internal/autonomous/remote_reap.go`): the pass now holds the branch with the reason "origin has commits on … that the local branch does not hold" unless origin's tip is the local tip or an ancestor of it. |
+| **Steps** | Throwaway repositories only (a bare origin, the base repository and a second clone), no live remote: push a commit to the work branch from the second clone, then run the remote reap pass — `go test ./internal/autonomous -run '^TestRemoteReap' -count=1`, which covers not-fetched and fetched origin, in report mode and in an enabled pass. |
+| **Expected** | The branch is held with the reason "origin has commits", and origin keeps the pushed commit. |
+| **Actual** | PASS with the fix: `TestRemoteReapKeepsABranchOriginHasMoreCommitsOn` and all `TestRemoteReap*` tests pass (`ok github.com/dmz006/datawatch/internal/autonomous`). FAIL without the fix: with the pre-fix `remote_reap.go` the test fails in all four subtests and the branch is listed as reaped. |
+| **Result** | PASS |
+
+## Remote reap deleted a branch that moved during the pass (2026-12-10)
+
+### BUG: a push that landed between the read and the delete was lost
+
+| Field | Details |
+|-------|---------|
+| **Description** | The remote reap read origin's tip and then ran `git push --delete`, which removes whatever the branch holds by then. A commit pushed to origin in that gap was deleted with the branch. |
+| **Steps** | Offline sandbox. `go test ./internal/autonomous -run '^TestRemoteReap' -count=1`; a local bare origin that is pushed to just before the delete (`movesOriginBeforeDelete`). Mutation: the delete push restored to `push --delete origin <branch>` in `internal/autonomous/remote_reap.go`. |
+| **Expected** | The branch is held and origin keeps the new commit. |
+| **Actual** | After the fix: `TestRemoteReap` package passes. With the plain delete restored: `--- FAIL: TestRemoteReapDeleteIsRefusedWhenOriginMoved`, `TestRemoteReapMergedAgedBranchDeleted`, `TestRemoteReapBackupWrittenBeforeDelete`. Real Git and a local bare origin only; no real remote host was run. |
+| **Result** | PASS |
+
+## A cleared node pin is followed without a restart (next patch after v9.188.9)
+
+### BUG: a cleared node pin was still loaded until the daemon restarted
+
+| Field | Details |
+|-------|---------|
+| **Description** | The pin keeper held a copy of each node taken at start, so after the pin was removed it kept loading the old model and could push out another one. |
+| **Steps** | `go test ./internal/pinkeeper`; `go test ./cmd/datawatch -run '^TestPinKeeper'` (fake ollama). |
+| **Expected** | No load request after the pin is cleared or the node deleted; a changed pin is the one loaded. |
+| **Actual** | Pass. Without the fix `TestPinKeeperFollowsTheNodeRecord` saw further load requests. Not run against a real ollama node. |
+| **Result** | PASS |
+
+## Held input listed without its reason (2026-12-07)
+
+### BUG: a held message could be listed and saved with no reason and not marked as waiting
+
+| Field | Details |
+|-------|---------|
+| **Description** | A new held entry was saved first and its state, reason and held-since time in a second write. A reader, or a restart between the two, saw an entry with none of them. Present in v9.188.5, fixed in v9.188.6. |
+| **Steps** | `go test ./internal/session -run '^TestHeldMessageIsNeverListedWithoutItsReason$' -count=20` |
+| **Expected** | A held entry has its state, reason and held-since time from the first time it can be listed or read from disk. |
+| **Actual** | Fixed: the test passes 20 of 20. Without the fix both of its cases fail. |
+| **Result** | PASS |
+
+## A scan setting written off was applied only after a restart (2026-12-11)
+
+### BUG: `PUT /api/config` stored a scan `false` or `0` but the running daemon kept the old value
+
+| Field | Details |
+|-------|---------|
+| **Description** | `false` and `0` were left out of the JSON handed to the running Automata manager, so the old value stayed until a restart, although the reply listed the key under `applied`. |
+| **Steps** | Offline, own `HOME` and `TMUX_TMPDIR`, `TMUX` removed. `go test ./internal/server -run '^TestConfigWriteTurnsScanSettingsOffAtOnce$' -count=1` (calls the `PUT /api/config` handler; no daemon). |
+| **Expected** | After writing `false` and `0`, the running settings read `false` and `0`. |
+| **Actual** | Fixed: ok. Unfixed `api.go`: FAIL, `live scan after writing false and 0 = {Enabled:true ... MaxFindings:7 ... FixLoopEnabled:true ...}`. Not run against a real daemon. |
+| **Result** | PASS |
+
+## Unlocked writes in the verification step
+
+| What | Command | Result |
+|---|---|---|
+| Concurrent saves of one task and its Automaton through the locked methods | `go test -race ./internal/autonomous -run '^TestConcurrentTaskSavesAreRaceFree$' -count=200` | PASS, 0 race reports |
+| The daemon's own verification step under the race detector | not run | open |
+
+## Held question for a blocked Automaton with no recorded reason
+
+- **Test:** `go test ./internal/autonomous -run '^TestHeldQuestionPassRaisesOneQuestionForABlockedAutomatonWithNoTasks$' -count=1`
+- **Steps:** held-question mode `on`; one blocked Automaton with no recorded reason; run the pass twice.
+- **Expected:** one open question that says no reason was recorded.
+- **Actual:** PASS (without the fix: no question).
+
+## Return to draft refuses with the true reason (2026-12-11)
+
+### BUG: the refusal of an Automation whose entry member is in review claimed it was started
+
+| Field | Details |
+|-------|---------|
+| **Description** | Return to draft refused for an Automation whose entry member is in review and never started. `POST /api/automations/{id}/return_to_draft` and the MCP `automation_return_to_draft` tool refused it with a message saying "so it was started", an entry that is still in review never started. The MCP tool description also named the old blocking rule. |
+| **Steps** | Activate it, so it blocks with its cursor on that member; call return to draft. `go test ./internal/autonomous -count=1 -run '^(TestReturnToDraftRefusalDoesNotClaimAStartThatNeverHappened|TestReturnToDraftRefusalOfAnEntryInReview)$'`; `go test ./internal/mcp -count=1 -run '^TestReturnToDraftToolDescriptionNamesTheDraftMemberCase$'`. |
+| **Expected** | 409 that does not say the Automation was started; the refusal names the real reason (`has a cursor on member m0 and is not waiting on a draft member`). |
+| **Actual** | PASS with the fix (`TestReturnToDraftRefusalOfAnEntryInReview`); FAIL without it ("so it was started"). Unit run only; no live daemon. |
+| **Result** | PASS |
+
+## A project's policy is found by project membership (2026-12-11)
+
+### BUG: a project's policy was not applied to an Automaton unless its folder was written exactly as the project's configured folder
+
+| Field | Details |
+|-------|---------|
+| **Description** | The daemon looked a project's policy up by comparing the Automaton's folder with each project's folder as plain text. An Automaton linked to a project, a git worktree of the project's repository, a child of a linked Automaton, a member of a linked Automation, and a folder written with a trailing slash all ran on the daemon's values. |
+| **Steps** | Offline sandbox. `go test ./cmd/datawatch ./internal/autonomous -run '^TestProjectPolicyIsFoundByTheAutomatonsProjectLink$' -count=1`: two projects (alpha with `max_concurrent_tasks` 3, beta with 7); a link to beta from a folder that names alpha; a worktree of beta's repository; beta's folder with a trailing slash; a link naming an unknown project from beta's folder; a folder in no project; in `internal/autonomous` the same rule for a subfolder, an Automation's link and a parent's link. |
+| **Expected** | Each case except the last two reads 7 from the project tier; the link wins over the folder; a link naming an unknown project is ignored and the folder decides; an Automaton in no project reads the daemon value. |
+| **Actual** | Fixed: both packages pass. Before the fix the cmd test read `max_concurrent_tasks = {Value:1 Source:daemon}, want 7`. With the Automation lookup emptied the Automation case fails (`other` from `directory`, want `datawatch` from `automation`); with the project name dropped in the policy lookup all four cmd cases fail. A symbolic link to a project folder is not resolved (planned for 11.0). No daemon was run. |
+| **Result** | PASS |
+
+## Requeued merged task reaches the Automaton branch (2026-12-11)
+
+### BUG: a forced requeue of a merged task kept its "merged" mark, so the re-run's commits never reached the Automaton branch
+
+| Field | Details |
+|-------|---------|
+| **Description** | A forced requeue of a completed task kept `merge_state` `merged` and its `merge_commit`. The next merge then skipped the re-run's commits, which stayed on the task branch while the Automaton showed the task done. |
+| **Steps** | Offline sandbox, `TMUX` and `TMUX_PANE` removed. `go test ./internal/autonomous -run '^(TestRequeuedMergedTaskWorkReachesAutomatonBranch\|TestRetriedFailedTaskKeepsMergeState)$' -count=1 -timeout 30m -v`. Remove `isRequeue &&` at `internal/autonomous/manager.go` (retry keeps no state) and the decision-note condition, one at a time, and run the same tests. |
+| **Expected** | A forced requeue clears `merge_state` and `merge_commit` and records the cleared state in the decision list; the re-run's work reaches the Automaton branch; a retry of a failed task keeps its merge state. |
+| **Actual** | Fixed: all named tests pass. With `isRequeue &&` removed, `TestRetriedFailedTaskKeepsMergeState` fails. With the decision note removed, `TestRequeuedMergedTaskWorkReachesAutomatonBranch` fails. |
+| **Stand-in** | `TestRequeuedMergedTaskWorkReachesAutomatonBranch` commits the re-run's work in the task worktree and sets the task completed by hand (`internal/autonomous/task_merge_rerun_test.go`, after the reset). It skips the executor respawn and worktree reuse, the verifier and datawatch's own commit. The later real run is a forced requeue of a merged task on a sandbox daemon, then the new commit seen on the Automaton branch; no card covers that run yet. |
+| **Result** | PASS |
+
+## MCP `question_raise`: `default` and recommendation (2026-12-09)
+
+### BUG: MCP `question_raise` refused with `default is required` — the tool had no parameter for it
+
+| Field | Details |
+|-------|---------|
+| **Description** | An MCP `question_raise` call was refused with `default is required` because the tool had no parameter for it. The tool now sends `default` (an option id or `hold`), `recommend` (an option id) and `rationale`. The test is `TestQuestionRaiseDefaultAndRecommendation_MCP`. |
+| **Steps** | `env -u TMUX -u TMUX_TMPDIR go test ./internal/mcp/ -count=1 -run '^TestQuestionRaiseDefault'`. In-process handler run (not a daemon): the bodies the handler sends were posted to the real `handleQuestionRaise` with a real question store. |
+| **Expected** | `default` and `recommend` reach the daemon; `hold` passes through; an absent `default` is left to the daemon; a rationale without `recommend` is dropped. |
+| **Actual** | Unit test PASS (both subtests). In-process handler run: no default → 400 `default is required; name an option or the word hold`; default+recommend → 201 stored (default=wait, recommendation="ship/tests are green"); hold → 201 stored; rationale only → 201 stored (recommendation dropped); bad recommend → 400 (option "nope" not among the options); long rationale → 400 (cap 1000); return_path → 400 (requires session_id). |
+| **Result** | PASS |
+
+**Stand-in:** the unit test uses a recording server standing in for the daemon. **Later real run:** one MCP `question_raise` call against a running daemon with `autonomous.questions.enabled` on. The stand-in skips that switch, the daemon's authorization check and the store.
+
+### BUG: the repo CI watch started its judge while the operator pause held the repository
+
+| Field | Details |
+|-------|---------|
+| **Description** | A failed run in a repository under an operator pause still got its judge session, so the pause did not hold that pass. |
+| **Steps** | Offline fakes. `go test ./internal/autonomous -run '^TestRepoCIJudgeDoesNotRunWhileThePauseHoldsTheRepository$' -count=1`. |
+| **Expected** | No judge call while the repository is paused; one judge call after the resume. |
+| **Actual** | Fixed: the test passes. With the guard removed from `repo_ci_watch_poll.go` it fails: "judge ran 1 times while the repository was paused". |
+| **Result** | PASS |
+
+## Fixes landed with v9.188.14 (2026-12-13)
+
+### BUG: a saved default LLM backend did not apply until the daemon restarted
+
+| Field | Details |
+|-------|---------|
+| **Description** | Saving `session.llm_backend` left the running daemon launching the old backend. |
+| **Steps** | `go test -count=1 -run 'DefaultBackend|SwitchedBackend' ./cmd/datawatch ./internal/server ./internal/session`. |
+| **Expected** | A new session that names no backend runs the saved one; running sessions keep theirs. |
+| **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
+| **Result** | PASS |
+
+
+### BUG: approving a draft first member also said the Automation would not start it
+
+| Field | Details |
+|-------|---------|
+| **Description** | The approval recorded and alerted "will not start it" although the Automation starts that member. |
+| **Steps** | `go test -count=1 -run '^TestApprovingADraftFirstMemberDoesNotSayTheAutomationWillNotStartIt$' ./internal/autonomous`. |
+| **Expected** | No "will not start" note or alert for a draft first member. |
+| **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
+| **Result** | PASS |
+
+
+### BUG: a refused row on the Automata Events tab gave no reason
+
+| Field | Details |
+|-------|---------|
+| **Description** | A lane fill or GPU preference refusal showed in the event list without its code and reason. |
+| **Steps** | `go test -count=1 -run '^TestAutomataEventRowShows' ./internal/server`. |
+| **Expected** | The row summary carries the refusal code and reason. |
+| **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
 | **Result** | PASS |

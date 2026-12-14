@@ -126,3 +126,17 @@ func (m *Manager) EffectiveProject(id string) (project, source string) {
 	}
 	return mem.Project, mem.Source
 }
+
+// EffectiveProjectOf is EffectiveProject for an Automaton in hand; it reads a
+// parent under the store lock, so never call it with that lock held.
+func (m *Manager) EffectiveProjectOf(prd *PRD) (project, source string) {
+	var automations []*Automation
+	if m.automations != nil {
+		automations = m.automations.List()
+	}
+	byID := func(id string) *PRD {
+		p, _ := m.store.GetPRD(id)
+		return p
+	}
+	return ResolveAutomatonProject(prd, byID, newAutomationLookup(automations), m.configuredProjectDirs())
+}

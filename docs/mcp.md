@@ -1836,6 +1836,9 @@ instead.
 |---|---|---|
 | `text` | yes | The question itself, one line of what decision is needed |
 | `options` | yes | At least one option: a string (id and label together), a comma-separated string, or a JSON array of `{"id","label","tradeoffs"}` objects; the ids are what `question_answer` passes back |
+| `default` | yes (daemon) | The option taken if nobody answers: an option id, or the word `hold`. The daemon refuses a question without it (`400`) |
+| `recommend` | no | The option id the asker advises; an id that is not one of the options is a `400` |
+| `rationale` | no | Why that option is advised, at most 1000 bytes; sent only with `recommend` |
 | `asker` | no | Who is asking (default: the caller of record) |
 | `context` | no | What the question is about (`none`, `prd`, `task`, `proposal`, `registry_row`) |
 | `prd_id` | no | The Automaton id the question is about, when `context` is `prd` or `task` |

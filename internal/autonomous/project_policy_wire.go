@@ -7,9 +7,7 @@
 // historical read, so absent policy is byte-identical to before.
 package autonomous
 
-import (
-	"github.com/dmz006/datawatch/internal/config"
-)
+import "github.com/dmz006/datawatch/internal/config"
 
 // PolicyFn resolves the effective policy of one PRD with the daemon tier,
 // the PRD's project tier, and the PRD's own Automaton overrides

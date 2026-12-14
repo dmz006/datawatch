@@ -40,8 +40,8 @@ func (m *Manager) launchBackend(opt *StartOptions) string {
 			return opt.Backend
 		}
 	}
-	if m.llmBackend != "" {
-		return m.llmBackend
+	if name := m.ActiveBackend(); name != "" {
+		return name
 	}
 	return "claude-code"
 }

@@ -5,6 +5,38 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- Testing tracker sections written before November 2026 moved unchanged to `docs/testing-tracker-archive-2026-10.md`; the live tracker had come within 966 bytes of the size the plan link tools read.
+- The code that runs a "Done when" command check can now be given the folder for its clean copy by its caller (`Git.WorkFolder`). Nothing in datawatch sets it yet, so behaviour is unchanged.
+- The refusals of return to draft no longer say an Automation was started when no member ran.
+
+### Fixed
+- The API description in the docs now lists the `launch_failure`, `startup_decline` and `launch_input_sent` fields of a session, as the daemon already sends them.
+- When the burn guard's first step finds the in-flight cap already at 1, its alert now says nothing was changed instead of "lowered ... from 1 to 1".
+- A new task worktree now gets every file of the verification script folder, including shared helpers such as `lib.sh`, so a verification script that sources one no longer fails there.
+- Remote reap no longer deletes a branch that has commits on origin which the local branch does not hold. The branch is listed as held, with that reason.
+- Remote reap no longer deletes a branch that moved on origin while the pass was running. The delete names the commit the pass read, so origin refuses it; the branch is listed as held and its backup ref is kept.
+- Clearing or changing a compute node's pinned model, or deleting the node, now takes effect at the next pin check. Before, the running daemon kept loading the old pinned model until it was restarted, and could push out another model you had loaded.
+- A scan setting written as `false` or `0` through `PUT /api/config` now takes effect at once instead of after a restart.
+- The verification step no longer writes to a stored task or Automaton outside the store lock, which could crash the daemon while the record was being read or saved.
+- A saved **Default LLM backend** (`session.llm_backend`) now applies to new sessions that name no backend without a restart. `POST /api/backends/active` now also launches the new backend; before, such a session was recorded as the new backend and started with the old one.
+- Switching the default LLM backend while sessions are starting no longer races with the model-use check.
+- With held questions on, a blocked Automaton that recorded no reason now gets its question too; the question says no reason was recorded.
+- Approving a draft first member of a blocked Automation no longer records and alerts that the Automation "will not start it"; the Automation does start it.
+- A project's policy now applies to every Automaton that belongs to the project, by the same rule as project membership: its own project link, the link of its Automation or parent, or its folder (a git worktree or a folder inside the project's repository counts). Before, the policy was found only when the Automaton's folder was written exactly as the project's configured folder, so a linked Automaton, a worktree or a folder with a trailing slash ran on the daemon's values. A folder reached through a symbolic link still does not match.
+- **Work of a requeued task now reaches the Automaton branch.** A forced requeue of a completed, already merged task kept the old "merged" mark, so the new commits stayed on the task branch while the Automaton showed the task done.
+- A refused row on the Automata Events tab shows the lane fill refusal code and reason in its summary.
+- The MCP `question_raise` tool takes `default`, `recommend` and `rationale`. Before, every MCP call was refused with `default is required`.
+- An operator pause now holds the repo CI watch judge: a failed run in a paused repository stays `judging` and is judged after the resume.
+
+### Added
+
+### Internal
+- A landing queue entry record, its store (one file per project) and the audit mapping of a queue move (`merge_queue_move`). Nothing in datawatch runs the queue yet.
+- Tests: work must not read completed before it has landed (skipped until that exists); a 30 KB task is typed whole; a finished Automaton with generated files ends completed; a requeued merged task reaches the Automaton branch.
+- Tests: a custom role takes the rules text of its base through the real wiring; the rules alarm reaches the delivery list; the live worker spec carries the Automation goal; release smoke sections 78 and 83 check the Automation goal and the `question_raise` default over MCP.
+
+
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 
 
@@ -4810,7 +4842,7 @@ Answers are **immutable**: picking an option, writing your own wording in a quot
 
 ### Code-scanning alerts fixed in code: responses that echo input, project paths and PWA text
 
-- **Untyped markup bodies are HTML-escaped.** A REST response with no `Content-Type` whose first bytes read as HTML, XML or SVG is now sent as `text/plain; charset=utf-8` and its body is HTML-escaped (`<` `>` `&` `"` `'`), so text that echoes request input (an error line, for example) cannot be read as a document. The `Content-Length` the handler declared is dropped for such a body, because the escaped body is longer. JSON and every response that already carries a `Content-Type` or `Content-Encoding` are not changed. This is the only change to a response body in this round, and it applies to the gzip middleware in front of every `/api` route. See [testing tracker: untyped markup bodies and nosniff](docs/testing-tracker.md#untyped-markup-bodies-and-nosniff-on-api-responses--unreleased).
+- **Untyped markup bodies are HTML-escaped.** A REST response with no `Content-Type` whose first bytes read as HTML, XML or SVG is now sent as `text/plain; charset=utf-8` and its body is HTML-escaped (`<` `>` `&` `"` `'`), so text that echoes request input (an error line, for example) cannot be read as a document. The `Content-Length` the handler declared is dropped for such a body, because the escaped body is longer. JSON and every response that already carries a `Content-Type` or `Content-Encoding` are not changed. This is the only change to a response body in this round, and it applies to the gzip middleware in front of every `/api` route. See [testing tracker: untyped markup bodies and nosniff](docs/testing-tracker-archive-2026-10.md#untyped-markup-bodies-and-nosniff-on-api-responses--unreleased).
 - **`X-Content-Type-Options: nosniff` on API responses.** The gzip middleware adds the header unless the handler set it, before the status line is written (net/http copies the headers there, so a later set would not reach the client). The MCP debug transport pins the same header, and when the stream's type is not `text/event-stream` or another non-HTML type it also escapes the payload. A stream that is already `text/event-stream` passes through byte for byte.
 - **Project directories are checked against the allowed roots on the value that is used.** The session manager, the git helpers (`internal/session/git.go`), the gitguard containment helpers, the claude-code backend (`CLAUDE.md` lookup) and the pipeline quality checks now hand the filesystem and `git` calls the path that passed the roots check, not the one that was requested. A relative path is refused, a sibling directory that only shares a root's name as a prefix is refused, and a path that is not under any allowed root returns no path. The allowed roots themselves (worktree base, workspace root, `server.allowed_project_roots`) are unchanged.
 - **Commit-message write path.** The message of a session snapshot, task commit or annotated tag is written to git's standard input (`git commit -F -`, `git tag -a -F -`) instead of `-m <text>` or a temporary file in the OS temp directory, so text that derives from a task title or summary never enters git's argument list. The temporary commit-message file is gone.

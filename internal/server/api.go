@@ -8914,6 +8914,11 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "save failed: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if _, ok := patch["session.llm_backend"]; ok && s.manager != nil {
+		if err := s.manager.SwitchDefaultBackend(s.cfg.Session.LLMBackend); err != nil {
+			log.Printf("[config] session.llm_backend saved, not applied: %v", err)
+		}
+	}
 	// The tags.placement block (autonomous.tags.placement.*) follows the
 	// live config without a restart: new placements already read it on every
 	// derivation (SetPlacementTagSettings), and one tag-sweep pass
@@ -9023,6 +9028,9 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 				}
 				if raw, ok := partial["automation"]; ok && patchTouchesPendingItem(patch) {
 					partial["automation"] = withPendingItemClears(raw, s.cfg.Autonomous.Automation)
+				}
+				if raw, ok := partial["scan"]; ok {
+					partial["scan"] = withScanClears(raw, patch, s.cfg.Autonomous.Scan)
 				}
 				if b, err := json.Marshal(partial); err == nil {
 					_ = s.autonomousMgr.SetConfig(json.RawMessage(b))
@@ -9187,6 +9195,28 @@ func autonomousFieldJSONByTag(cfg config.AutonomousConfig, tag string) (json.Raw
 		return b, true
 	}
 	return nil, false
+}
+
+// A written false or 0 is dropped by omitempty, so it is sent by name; fields not written stay as the daemon has them.
+func withScanClears(scan json.RawMessage, patch map[string]interface{}, c config.ScanConfig) json.RawMessage {
+	block := map[string]any{}
+	if json.Unmarshal(scan, &block) != nil {
+		return scan
+	}
+	for field, val := range map[string]any{
+		"enabled": c.Enabled, "sast_enabled": c.SASTEnabled, "secrets_enabled": c.SecretsEnabled,
+		"deps_enabled": c.DepsEnabled, "max_findings": c.MaxFindings, "rules_grader_enabled": c.RulesGraderEnabled,
+		"fix_loop_enabled": c.FixLoopEnabled, "fix_loop_max_retries": c.FixLoopMaxRetries,
+	} {
+		if _, written := patch["autonomous.scan."+field]; written {
+			block[field] = val
+		}
+	}
+	out, err := json.Marshal(block)
+	if err != nil {
+		return scan
+	}
+	return out
 }
 
 // applyConfigPatch applies dot-path key/value pairs from patch to cfg.

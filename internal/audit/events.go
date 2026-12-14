@@ -494,3 +494,7 @@ const ActionSafeguardAction = "safeguard_action"
 // paused_by; route for a request; job for a loop job; trigger (manual, daemon,
 // daemon_start) for a loop job or a retry.
 const ActionMergeDeployRunRefused = "merge_deploy_run_refused"
+
+// ActionMergeQueueMove — a landing queue entry was made (empty from) or moved.
+// Details: project, entry_id, automaton_id, tip, from, to, reason.
+const ActionMergeQueueMove = "merge_queue_move"

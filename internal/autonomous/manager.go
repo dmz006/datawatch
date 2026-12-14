@@ -5285,6 +5285,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 	// a housekeeping repair or a review retry keeps the count.
 	operatorClear := force && review == nil && isOperatorActor(actor)
 	clearedAttempts, clearedHold := 0, false
+	clearedMergeState := ""
 	// prd is the shared stored pointer (Store.GetPRD): the task, story and PRD
 	// writes below run under the store lock so they are ordered against
 	// readers (EmitPRDUpdate, snapshots) and persist. SavePRD takes Store.mu
@@ -5349,6 +5350,12 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 					t.Status = ""
 					t.Error = ""
 					t.SessionID = ""
+					// A requeued task re-runs on its old branch; a kept "merged" state
+					// would stop the next merge from taking the re-run's commits.
+					if isRequeue && t.MergeState != "" {
+						clearedMergeState = t.MergeState
+						t.MergeState, t.MergeCommit = "", ""
+					}
 					// A human reset means starting over: drop the per-task git
 					// anchors so the fresh attempt re-captures them at spawn.
 					// Automatic verifier retries never go through here — BaseSHA
@@ -5483,6 +5490,10 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 			prd.BlockedReason = ""
 		}
 		prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: kind, Actor: decActor, Note: note})
+		if clearedMergeState != "" {
+			prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: kind, Actor: decActor,
+				Note: fmt.Sprintf("task %s: the requeue cleared its merge state %q so the re-run's work is merged", taskID, clearedMergeState)})
+		}
 		if operatorClear && (clearedAttempts > 0 || clearedHold) {
 			prd.Decisions = append(prd.Decisions, Decision{At: now, Kind: attemptCapClearedDecisionKind, Actor: actor,
 				Note: fmt.Sprintf("task %s: the operator's force reset cleared the attempt count (%d attempts started)", taskID, clearedAttempts)})

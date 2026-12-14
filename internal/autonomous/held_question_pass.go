@@ -234,7 +234,7 @@ func (c *Coordinator) collectHeldItems(qcfg config.AutonomousQuestionsConfig, st
 		aCtx := aCtxOf(prd)
 
 		// PRD-level holds.
-		if prd.Status == PRDBlocked && prd.BlockedReason != "" {
+		if prd.Status == PRDBlocked {
 			add(&HeldItem{
 				State:          HeldBlocked,
 				PRDID:          prd.ID,

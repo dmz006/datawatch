@@ -413,3 +413,56 @@ func TestLedgerBusyReflectsNodeLeases(t *testing.T) {
 		t.Fatal("nil ledger reports busy")
 	}
 }
+
+// Source: docs/operations.md "Pinning a model on a GPU node": a cleared pin is no longer loaded.
+func TestPinKeeperDoesNothingAfterThePinIsCleared(t *testing.T) {
+	fake := newFakeOllama(t) // nothing loaded: a check against the old pin would load it
+	store := newAlertStore(t)
+	var asked atomic.Int32
+	k := New(Options{
+		Node:     testNode,
+		Address:  fake.srv.URL,
+		Model:    testModel,
+		Interval: testInterval,
+		Alerts:   store,
+		Logf:     (&logRecorder{}).logf,
+		Current: func() (string, string) {
+			asked.Add(1)
+			return fake.srv.URL, ""
+		},
+	})
+	k.Start(context.Background())
+	t.Cleanup(k.Stop)
+
+	waitFor(t, 5*time.Second, "at least two checks", func() bool { return asked.Load() >= 2 })
+	k.Stop()
+
+	if n := fake.allGenerates(); n != 0 {
+		t.Fatalf("cleared pin sent %d generate requests, want 0", n)
+	}
+	if n := len(store.List()); n != 0 {
+		t.Fatalf("cleared pin raised %d alerts, want 0", n)
+	}
+}
+
+// Source: docs/operations.md "Pinning a model on a GPU node": a changed pin is the one loaded.
+func TestPinKeeperLoadsTheNewPinAfterItChanges(t *testing.T) {
+	fake := newFakeOllama(t)
+	var pinned atomic.Value
+	pinned.Store(testModel)
+	k := New(Options{
+		Node:     testNode,
+		Address:  fake.srv.URL,
+		Model:    testModel,
+		Interval: testInterval,
+		Logf:     (&logRecorder{}).logf,
+		Current:  func() (string, string) { return fake.srv.URL, pinned.Load().(string) },
+	})
+	k.Start(context.Background())
+	t.Cleanup(k.Stop)
+
+	waitFor(t, 5*time.Second, "the first pin", func() bool { return fake.pinRequests() >= 1 })
+	pinned.Store(testOther)
+	waitFor(t, 5*time.Second, "the new pin", func() bool { return fake.lastPinBody(t)["model"] == testOther })
+	k.Stop()
+}

@@ -7,18 +7,27 @@ import (
 
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
+	"github.com/dmz006/datawatch/internal/pause"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
 // Source: role list design: a role of your own behaves like its base role, its rules text included.
+// Stand-ins: fakeRulesSource and fakeRulesRequests; rules text reaching a live session stays unverified.
 func TestCustomRoleGetsTheRulesTextOfItsBase(t *testing.T) {
-	session.SetRoleBaseResolver(func(name string) string {
-		if name == "lead" {
-			return "supervisor"
-		}
-		return name
+	prev := roleList
+	t.Cleanup(func() {
+		roleList = prev
+		session.SetRoleBaseResolver(func(name string) string { return name })
+		pause.SetRoleNames(nil)
 	})
-	t.Cleanup(func() { session.SetRoleBaseResolver(func(name string) string { return name }) })
+	list, err := wireRoles(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := list.Add("lead", "", "supervisor"); err != nil {
+		t.Fatal(err)
+	}
+	wireRoleResolvers()
 	src := &fakeRulesSource{text: "rule one"}
 	r := rulesRecipients{
 		list: func() []*session.Session {
@@ -29,6 +38,9 @@ func TestCustomRoleGetsTheRulesTextOfItsBase(t *testing.T) {
 	got, err := r.Recipients(context.Background())
 	if err != nil || len(got) != 1 {
 		t.Fatalf("recipients = %+v, %v", got, err)
+	}
+	if len(got[0].Uncovered) != 0 {
+		t.Fatalf("a supervisor-based role is listed as having no rule text: %v", got[0].Uncovered)
 	}
 	sent, err := delivery.BuildRulesBundle(context.Background(), got[0].Inputs, got[0].Uncovered, got[0].Role, "")
 	if err != nil {

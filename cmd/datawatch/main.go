@@ -3328,8 +3328,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// Pipeline executor (F15)
 		// One for the daemon, so every pipeline is saved and resumed.
 		if pipeAdapter == nil {
-			pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, cfg.Session.LLMBackend)
-			pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, cfg.Session.LLMBackend)
+			pipeManagerAdapter, pipeExec = newPipelineWiring(mgr)
 			pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
 			// BL28 — wire quality-gate config into executor.
 			pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
@@ -3719,8 +3718,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// Pipeline executor (F15) — ensure it's always initialized even when
 	// no comm backends are configured (pipeline is independent of channels).
 	if pipeAdapter == nil {
-		pipeManagerAdapter = pipelinePkg.NewManagerAdapter(mgr, cfg.Session.LLMBackend)
-		pipeExec = pipelinePkg.NewExecutor(pipeManagerAdapter, cfg.Session.LLMBackend)
+		pipeManagerAdapter, pipeExec = newPipelineWiring(mgr)
 		pipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
 		pipeExec.SetQualityGates(pipelinePkg.QualityGateConfig{
 			Enabled:           cfg.Pipeline.QualityGates.Enabled,
@@ -5993,7 +5991,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 							if s.State == session.StateWaitingInput && startPane != "" && !startObs.HasAssistantOutput {
 								startSupersedes = true
 								if startStalled, _ := startObs.Stalled(); startStalled {
-									task.StartFailureTail = autonomouspkg.LastLines(startPane, 20)
+									autonomousMgrRef.SetTaskStartFailureTail(task, autonomouspkg.LastLines(startPane, 20))
 									log.Printf("[autonomous] one-shot session %s task %s/%s never started: %s in waiting_input without assistant output for %s (limit %s); killing for retry",
 										task.SessionID, task.PRDID, task.ID, autonomouspkg.SessionStartFailureReason, startObs.WaitingFor.Round(time.Second), sessionStartLimit)
 									_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerSessionStart, Reason: sessionStartEndReason(startObs)})
@@ -6051,7 +6049,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 										if paneErr != nil {
 											pane = ""
 										}
-										task.RunnerEvidence = newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model)
+										autonomousMgrRef.SetTaskRunnerEvidence(task, newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model))
 									}
 									_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerIdleDetector, Reason: idleDetectorEndReason(idleObs)})
 									alertspkg.EmitSystem(alertspkg.LevelError, "Task session idle without completion",
@@ -6077,7 +6075,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 							if ev, failed := autonomouspkg.PiFailedLineEvidence(staleLogPath, sessionEvidenceNode(s), s.Model); failed {
 								procs := runnerProcessLines(s.TmuxSession)
 								ev.Processes = procs
-								task.RunnerEvidence = &ev
+								autonomousMgrRef.SetTaskRunnerEvidence(task, &ev)
 								reason := "pi reported a failure line in the output log"
 								log.Printf("[autonomous] pi failure line found for session %s task %s/%s; failing the attempt at once",
 									task.SessionID, task.PRDID, task.ID)
@@ -6107,7 +6105,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									if paneErr != nil {
 										pane = ""
 									}
-									task.RunnerEvidence = newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model)
+									autonomousMgrRef.SetTaskRunnerEvidence(task, newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model))
 								}
 								_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerExitSilence, Reason: exitSilenceEndReason(reason)})
 								alertspkg.EmitSystem(alertspkg.LevelError, "Task session exited silently",
@@ -6159,8 +6157,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 										if paneErr != nil {
 											pane = ""
 										}
-										task.RunnerEvidence = newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model)
-										appendDescendantEvidence(task.RunnerEvidence, recordedDescendants)
+										autonomousMgrRef.SetTaskRunnerEvidence(task, newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model))
+										autonomousMgrRef.UpdateTaskRunnerEvidence(task, func(ev *autonomouspkg.RunnerEvidence) { appendDescendantEvidence(ev, recordedDescendants) })
 										killStalledWorker(ctx, mgr, autonomousMgrRef, cfg.Autonomous.PreserveAttemptWorkEnabled(), taskDir, task, task.SessionID,
 											session.EndReason{Caller: endCallerDescendantStall, Reason: descendantStallEndReason(reason)})
 										// Kill ends the session, not the process tree: signal the
@@ -6173,8 +6171,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 												st, ok := readProcessStartTime(rec.PID)
 												return ok && st == rec.StartTime
 											})
-										appendDescendantEvidence(task.RunnerEvidence, descendantEvidenceLines(ended))
-										appendDescendantEvidence(task.RunnerEvidence, descendantEvidenceLines(survivors))
+										autonomousMgrRef.UpdateTaskRunnerEvidence(task, func(ev *autonomouspkg.RunnerEvidence) {
+											appendDescendantEvidence(ev, descendantEvidenceLines(ended))
+											appendDescendantEvidence(ev, descendantEvidenceLines(survivors))
+										})
 										alertspkg.EmitSystem(alertspkg.LevelError, "Task worker descendant-only stall",
 											fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, reason))
 										stallErr = withRunnerExitStatus(autonomouspkg.DescendantStallError(reason), task.RunnerEvidence)
@@ -6296,28 +6296,17 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					// this path, unlike handleWorktreeCompletion's.
 					if s.AgentID != "" {
 						if agent := agentMgr.Get(s.AgentID); agent != nil && agent.Result != nil {
-							if agent.Result.Branch != "" && prd.Git.Branch == "" {
-								prd.Git.Branch = agent.Result.Branch
-								// Same resolution handleAgentBootstrap used to
-								// build this worker's own BootstrapGit — the
-								// PRD-completion rollup needs it to know
-								// which repo to open a PR against, since
-								// cluster mode (unlike worktree mode) has no
-								// local clone of its own to read an origin
-								// remote from.
-								if proj := agentMgr.GetProjectFor(s.AgentID); proj != nil && proj.Git.URL != "" {
-									prd.Git.URL = proj.Git.URL
-									prd.Git.Provider = proj.Git.Provider
-									if prd.Git.BaseBranch == "" {
-										prd.Git.BaseBranch = proj.Git.Branch
-									}
+							if agent.Result.Branch != "" {
+								// Resolved as handleAgentBootstrap built this worker's BootstrapGit:
+								// a cluster worker leaves no local clone to read an origin from.
+								var repoURL, provider, base string
+								if proj := agentMgr.GetProjectFor(s.AgentID); proj != nil {
+									repoURL, provider, base = proj.Git.URL, proj.Git.Provider, proj.Git.Branch
 								}
+								autonomousMgrRef.RecordClusterWorkerBranch(prd, agent.Result.Branch, repoURL, provider, base)
 							}
 							if agent.Result.CommitSHA != "" {
-								prd.Decisions = append(prd.Decisions, autonomouspkg.Decision{
-									At: time.Now(), Kind: "git_worker_pushed", Actor: "autonomous",
-									Note: fmt.Sprintf("task=%s branch=%s sha=%s", task.ID, agent.Result.Branch, agent.Result.CommitSHA),
-								})
+								autonomousMgrRef.RecordClusterWorkerPush(prd, task.ID, agent.Result.Branch, agent.Result.CommitSHA)
 							}
 						}
 					}
@@ -8351,27 +8340,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// daemon) into the autonomous manager's policy reads. A PRD with
 			// no project policy resolves to pure daemon defaults, so absent
 			// policy is behaviorally unchanged.
-			projPolicy := func(prd *autonomouspkg.PRD) *config.ProjectPolicy {
-				if prd == nil || prd.ProjectDir == "" {
-					return nil
-				}
-				for _, entry := range cfg.Projects {
-					if entry.Dir == prd.ProjectDir {
-						return entry.Policy
-					}
-				}
-				return nil
-			}
-			amgr.SetEffectivePolicy(func(prd *autonomouspkg.PRD) config.EffectivePolicy {
-				var auto config.AutomatonOverrides
-				if prd != nil {
-					auto = prd.PolicyOverrides()
-				}
-				return config.ResolveProjectPolicy(config.DaemonPolicySource{
-					Autonomous: cfg.Autonomous,
-					BurnGuard:  cfg.Usage.BurnGuard,
-				}, projPolicy(prd), auto)
-			})
+			amgr.SetEffectivePolicy(effectivePolicyFn(cfg, amgr.EffectiveProjectOf))
 			// Shared-budget lane caps: a project's lanes are a floor, so the
 			// daemon runs the shared budget at no more than the smallest
 			// count any project's tier sets per lane kind (0 = off);
@@ -9336,10 +9305,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			testRouter.SetKnowledgeGraph(kgAdapter)
 		}
 		{
-			testPipeExec := pipelinePkg.NewExecutor(
-				pipelinePkg.NewManagerAdapter(mgr, cfg.Session.LLMBackend),
-				cfg.Session.LLMBackend,
-			)
+			_, testPipeExec := newPipelineWiring(mgr)
 			testPipeExec.SetProjectRoots(cfg.AllowedProjectRoots)
 			testRouter.SetPipelineExecutor(pipelinePkg.NewRouterAdapter(testPipeExec))
 		}

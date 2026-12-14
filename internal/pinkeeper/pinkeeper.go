@@ -37,6 +37,9 @@ type Options struct {
 	Address string
 	// Model is the model the node is pinned to.
 	Model string
+	// Current reads the node's address and pin as they are now, so a cleared or
+	// changed pin is followed. Nil keeps Address and Model for every check.
+	Current func() (address, model string)
 	// Interval is the time between checks (pin_check_seconds). A zero or
 	// negative interval disables the keeper: Start does nothing.
 	Interval time.Duration
@@ -121,6 +124,15 @@ func (k *PinKeeper) Stop() {
 
 // tick runs one check: read the node's loaded models, decide, and act.
 func (k *PinKeeper) tick(ctx context.Context) {
+	if k.opt.Current != nil {
+		// A copy for this check only: k.opt is also read by Start on other goroutines.
+		opt := k.opt
+		opt.Address, opt.Model = opt.Current()
+		if opt.Address == "" || opt.Model == "" {
+			return
+		}
+		k = &PinKeeper{opt: opt, client: k.client}
+	}
 	loaded, err := k.loadedModels(ctx)
 	if err != nil {
 		k.logf("node %s: pin check failed: %v", k.opt.Node, err)

@@ -194,7 +194,7 @@ func (f rulesStartFile) Save(m delivery.RulesStartMark) error {
 	return secfile.WriteFileDurable(filepath.Join(f.dir, "rules_enabled"), nil, 0o600, nil)
 }
 
-// rulesAlarmID is listed as alarm:<id>:raised in the delivery list.
+// docs/howto/requests.md prints the key made from this id; renaming it breaks that command.
 const rulesAlarmID = "requests_rules_over_limit"
 
 // rulesAlarm raises one operator alert when a pass has more new requests than

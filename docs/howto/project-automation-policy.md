@@ -277,7 +277,7 @@ Reading any of these never writes anything; only a key you set in the panel, a
 ## How it behaves
 
 - **A project is a value, not a switch.** A policy block set on a project applies to every Automaton
-  the daemon runs inside that project's directory, and does not apply to any other project. No
+  that belongs to that project (see *Project membership* in the definitions), and does not apply to any other project. No
   per-project on/off flag: absence of the key *is* the off position, and it means *defer to the
   daemon*.
 - **The effective read tells you which side won.** Every read surface resolves the same way the

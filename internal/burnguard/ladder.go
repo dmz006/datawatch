@@ -551,6 +551,8 @@ func describe(acts []Action, original int) string {
 	var parts []string
 	for _, a := range acts {
 		switch {
+		case a.Kind == ActionSetInflight && !a.Release && a.Value == original:
+			parts = append(parts, fmt.Sprintf("the %s inflight cap was already %d, so nothing was changed.", a.Backend, original))
 		case a.Kind == ActionSetInflight && !a.Release:
 			parts = append(parts, fmt.Sprintf("lowered the %s inflight cap from %d to %d.", a.Backend, original, a.Value))
 		case a.Kind == ActionSetInflight:

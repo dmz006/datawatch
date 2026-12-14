@@ -148,6 +148,7 @@ Complete reference for configuring, operating, and extending datawatch.
 | [plugins.md](plugins.md) | Plugin services: attach_only vs managed, the manifest, widget kinds and data modes, tokens and rotation, the four events and their “Next” actions, thresholds, and the surfaces | 
 | [uninstall.md](uninstall.md) | Manual uninstall instructions for all installation methods |
 | [testing-tracker.md](testing-tracker.md) | Interface validation status for all backends |
+| [testing-tracker-archive-2026-10.md](testing-tracker-archive-2026-10.md) | Testing tracker sections written before November 2026 |
 | [testing.md](testing.md) | Bug test procedures and results log (28 tests, all PASS) |
 
 ## Reference

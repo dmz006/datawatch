@@ -118,20 +118,25 @@ func laneFillLaneText(l LaneFillLaneStatus) string {
 	return s
 }
 
+// ReasonWithCode is shared so a refusal reads the same in the text view and the event log.
+func (d LaneFillDecision) ReasonWithCode() string {
+	switch {
+	case d.EligibilityReason != "" && d.Reason != "":
+		return "[" + d.EligibilityReason + "] " + d.Reason
+	case d.EligibilityReason != "":
+		return "[" + d.EligibilityReason + "]"
+	}
+	return d.Reason
+}
+
 // laneFillDecisionText is one decision on one line, with what became of it.
 func laneFillDecisionText(d LaneFillDecision) string {
 	s := fmt.Sprintf("%s %s %s", d.At.Format("15:04:05"), d.LaneID, d.Action)
 	if d.PRDID != "" {
 		s += " " + d.PRDID
 	}
-	// A refusal shows its reason code in brackets in front of the reason text.
-	switch {
-	case d.EligibilityReason != "" && d.Reason != "":
-		s += ": [" + d.EligibilityReason + "] " + d.Reason
-	case d.EligibilityReason != "":
-		s += ": [" + d.EligibilityReason + "]"
-	case d.Reason != "":
-		s += ": " + d.Reason
+	if r := d.ReasonWithCode(); r != "" {
+		s += ": " + r
 	}
 	if d.Blocker != "" && d.Blocker != d.Reason {
 		s += " (blocked: " + d.Blocker + ")"

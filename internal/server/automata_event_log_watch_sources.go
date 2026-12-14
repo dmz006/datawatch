@@ -124,6 +124,10 @@ func automataDecisionEvents(decisions []autonomous.LaneFillDecision) []AutomataE
 		if d.Title != "" && d.Action != autonomous.LaneFillActionBlocked && d.Action != autonomous.LaneFillActionIdle {
 			summary += fmt.Sprintf(" %q", d.Title)
 		}
+		// Only a refusal repeats its reason here; the other actions keep it in Reason.
+		if r := d.ReasonWithCode(); r != "" && d.Action == autonomous.LaneFillActionBlocked {
+			summary += ": " + r
+		}
 		ev := AutomataEvent{
 			ID:        fmt.Sprintf("decision:%s:%s:%s:%d", d.LaneID, d.Action, d.PRDID, at.UnixNano()),
 			Time:      at.UTC(),

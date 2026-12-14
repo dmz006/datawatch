@@ -437,6 +437,10 @@ func (p *repoCIWatchPollContext) classify(ownerRepo, repoDir, runID string, exis
 	if cached := p.cachedVerdict(existing, runID); cached != nil {
 		return p.verdictClass(cached)
 	}
+	// A judge starts a session in the repository: a pause holds it, and the run is judged after the resume.
+	if _, blocked := p.m.pauseBlock(repoDir); blocked {
+		return "failing", "judging", nil
+	}
 	if p.budget <= 0 {
 		return "failing", "judging", nil
 	}
