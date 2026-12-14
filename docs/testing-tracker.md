@@ -11,6 +11,29 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Remote reap, default backend, requeued work and pause fixes — v9.188.14
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Remote reap keeps a branch that origin holds more of, or that moved during the pass | `TestRemoteReap*` | `go test ./internal/autonomous` | Held with a reason; backup ref kept | Unit | Yes | Pass | No | No real origin |
+| A new task worktree gets the whole verify folder | `TestATaskWorktreeHasTheVerifyFolderAndLibSh` | `go test ./internal/autonomous` | Cleanup still removes the worktree | Unit | Yes | Pass | No | No live run |
+| Burn guard says when its first step changed nothing | `TestFirstRungAtCapOneSaysNothingChanged` | `go test ./internal/burnguard` | Alert text at cap 1 | Unit | Yes | Pass | No | No live run |
+| A cleared or changed node pin is followed without a restart | `TestPinKeeper*` | `go test ./cmd/datawatch ./internal/pinkeeper` | Fake node | Unit | Yes | Pass | No | No live node |
+| A scan setting written `false` or `0` applies at once | `TestConfigWriteTurnsScanSettingsOffAtOnce` | `go test ./internal/server` | Through `PUT /api/config` | Unit | Yes | Pass | No | No live run |
+| The verification step writes records under the store lock | `TestConcurrentTaskSavesAreRaceFree` | `go test -race ./internal/autonomous` | No project gate runs `-race` | Unit | Yes | Pass | No | No live run |
+| A saved default LLM backend applies without a restart | `TestSavedDefaultBackendAppliesWithoutRestart`, `TestSwitchedDefaultBackend*`, `TestBackendsActiveRouteLaunchesSwitchedBackend` | `go test ./cmd/datawatch ./internal/server ./internal/session` | New sessions that name no backend | Unit | Yes | Pass | No | No daemon run |
+| A blocked Automaton with no recorded reason gets its held question | `TestHeldQuestionPassRaisesOneQuestionForABlockedAutomatonWithNoTasks` | `go test ./internal/autonomous` | One question | Unit | Yes | Pass | No | Held questions on |
+| Draft first member and return to draft say the true reason | `TestApprovingADraftFirstMemberDoesNotSayTheAutomationWillNotStartIt`, `TestReturnToDraftRefusal*`, `TestReturnToDraftToolDescriptionNamesTheDraftMemberCase` | `go test ./internal/autonomous ./internal/mcp` | Message and tool text | Unit | Yes | Pass | No | No live run |
+| A project policy applies by project membership | `TestProjectPolicyIsFoundByTheAutomatonsProjectLink` | `go test ./cmd/datawatch ./internal/autonomous` | Link, Automation, parent or folder | Unit | Yes | Pass | No | No daemon read |
+| A forced requeue of a merged task clears its merge mark | `TestRequeuedMergedTaskWorkReachesAutomatonBranch`, `TestRetriedFailedTaskKeepsMergeState` | `go test ./internal/autonomous` | Real git, work set by hand | Unit | Yes | Pass | No | No live run |
+| Events tab shows the lane fill refusal reason | `TestAutomataEventRowShows*RefusalReason` | `go test ./internal/server` | Event summary text | Unit | Yes | Pass | No | No browser |
+| MCP `question_raise` sends a default and a recommendation | `TestQuestionRaiseDefaultAndRecommendation_MCP`, smoke section 83 | `go test ./internal/mcp` | Release smoke against a test daemon | Unit + smoke | Yes | Pass | No | Not on the live daemon |
+| The operator pause holds the repo CI watch judge | `TestRepoCIJudgeDoesNotRunWhileThePauseHoldsTheRepository` | `go test ./internal/autonomous` | Fakes | Unit | Yes | Pass | No | No live run |
+| Landing queue record and its audit mapping | `TestQueue*`, `TestMergeQueueMoveAudit_*` | `go test ./internal/autonomous ./internal/audit` | Nothing runs the queue yet | Unit | Yes | Pass | No | Record only |
+| A "Done when" clean copy can use a folder the caller gives | `TestWorkFolder*` | `go test ./internal/acceptance` | No caller sets it | Unit | Yes | Pass | No | No live run |
+
+---
+
 ## Session end, draft first member, plan usage — v9.188.13
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -110,7 +133,7 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Goal and requirement in the worker and planner prompts | `TestLevelsAboveBlockHasGoalAndRequirement`, `TestWorkerPromptCarriesTheGoalOfItsAutomation`, `TestLiveWorkerSpecCarriesTheGoalOfItsAutomation`, `TestPlanningPromptCarriesTheGoalOfItsAutomation`, `TestPromptWithoutGoalIsUnchanged` | `go test ./internal/autonomous -count=1 -run 'TestLevelsAbove\|TestWorkerPromptCarries\|TestLiveWorkerSpecCarries\|TestPlanningPromptCarries\|TestPromptWithoutGoal'` | The block is added after the rules text in the worker spec and in the planner prompt; a record without a goal or requirement gives the old text | unit | **Yes** | Pass | **No** | Fakes; the live worker launch is covered by `TestLiveWorkerSpecCarriesTheGoalOfItsAutomation` only; no live Automaton run |
-| `goal` and `requirement` in the Automation and Task JSON | none | none | Both fields are `omitempty` on the records | unit | **No** | — | **No** | No test marshals the records yet |
+| `goal` and `requirement` in the Automation and Task JSON | `TestAutomationGoalIsSavedAndKeptOverReload`, `TestTaskRequirementIsSavedAndKeptOverReload` | `go test ./internal/autonomous` | Both fields are saved and read back after a reload | unit | **Yes** | Pass | **No** | No live run |
 
 ---
 

@@ -30,7 +30,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - An operator pause now holds the repo CI watch judge: a failed run in a paused repository stays `judging` and is judged after the resume.
 
 ### Added
-- A task's worker prompt ends with its `requirement` under `--- Goals above this work ---`, and the worker launch uses that prompt. An Automation can store a `goal` that is added the same way to the planner's and workers' prompts. The records carry the two fields as JSON; the REST, MCP and CLI surfaces do not set them on this branch.
+
+### Internal
+- A landing queue entry record, its store (one file per project) and the audit mapping of a queue move (`merge_queue_move`). Nothing in datawatch runs the queue yet.
+- Tests: work must not read completed before it has landed (skipped until that exists); a 30 KB task is typed whole; a finished Automaton with generated files ends completed; a requeued merged task reaches the Automaton branch.
+- Tests: a custom role takes the rules text of its base through the real wiring; the rules alarm reaches the delivery list; the live worker spec carries the Automation goal; release smoke sections 78 and 83 check the Automation goal and the `question_raise` default over MCP.
+
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 

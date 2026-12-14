@@ -3164,3 +3164,37 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | No judge call while the repository is paused; one judge call after the resume. |
 | **Actual** | Fixed: the test passes. With the guard removed from `repo_ci_watch_poll.go` it fails: "judge ran 1 times while the repository was paused". |
 | **Result** | PASS |
+
+## Fixes landed with v9.188.14 (2026-12-13)
+
+### BUG: a saved default LLM backend did not apply until the daemon restarted
+
+| Field | Details |
+|-------|---------|
+| **Description** | Saving `session.llm_backend` left the running daemon launching the old backend. |
+| **Steps** | `go test -count=1 -run 'DefaultBackend|SwitchedBackend' ./cmd/datawatch ./internal/server ./internal/session`. |
+| **Expected** | A new session that names no backend runs the saved one; running sessions keep theirs. |
+| **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
+| **Result** | PASS |
+
+
+### BUG: approving a draft first member also said the Automation would not start it
+
+| Field | Details |
+|-------|---------|
+| **Description** | The approval recorded and alerted "will not start it" although the Automation starts that member. |
+| **Steps** | `go test -count=1 -run '^TestApprovingADraftFirstMemberDoesNotSayTheAutomationWillNotStartIt$' ./internal/autonomous`. |
+| **Expected** | No "will not start" note or alert for a draft first member. |
+| **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
+| **Result** | PASS |
+
+
+### BUG: a refused row on the Automata Events tab gave no reason
+
+| Field | Details |
+|-------|---------|
+| **Description** | A lane fill or GPU preference refusal showed in the event list without its code and reason. |
+| **Steps** | `go test -count=1 -run '^TestAutomataEventRowShows' ./internal/server`. |
+| **Expected** | The row summary carries the refusal code and reason. |
+| **Actual** | Fixed: the named tests pass. Not run on a live daemon. |
+| **Result** | PASS |
