@@ -42,6 +42,15 @@ func (h *repairHarness) wantCounts(t *testing.T, step string, records, logs, ale
 	}
 }
 
+// wantRefusal checks the one refusal ledger entry the unsafe case keeps.
+func (h *repairHarness) wantRefusal(t *testing.T, reason string, repeats int) {
+	t.Helper()
+	l := h.r.hooks.Ledger.List()
+	if len(l) != 1 || l[0].Reason != "skipped as unsafe: "+reason || l[0].Repeats != repeats {
+		t.Fatalf("want reason %q seen %d times, got %+v", reason, repeats, l)
+	}
+}
+
 func onceFindings() []RepairFinding {
 	return []RepairFinding{
 		{Subject: "a", Summary: "stuck"},
@@ -60,10 +69,12 @@ func TestRepairReportOnceThreePasses(t *testing.T) {
 	}
 	h.passes(1)
 	h.wantCounts(t, "three passes", 2, 2, 1)
-	// The refusal hold running out is not news either.
+	h.wantRefusal(t, "has uncommitted work", 1)
+	// The refusal hold running out is not news, though the ledger notes the case again.
 	h.now = h.now.Add(RefusalRetryHold + time.Minute)
 	h.passes(2)
 	h.wantCounts(t, "after the hold", 2, 2, 1)
+	h.wantRefusal(t, "has uncommitted work", 2)
 }
 
 func TestRepairReportOnceChangedCase(t *testing.T) {
@@ -76,12 +87,11 @@ func TestRepairReportOnceChangedCase(t *testing.T) {
 	f.findings = []RepairFinding{{Subject: "a", Summary: "2 commits", Unsafe: true, UnsafeReason: "dirty"}}
 	h.passes(2)
 	h.wantCounts(t, "kind changed", 3, 3, 1)
-	h.now = h.now.Add(RefusalRetryHold + time.Minute)
 	f.findings = []RepairFinding{{Subject: "a", Summary: "2 commits", Unsafe: true, UnsafeReason: "no worktree"}}
 	h.passes(2)
 	h.wantCounts(t, "done changed", 4, 4, 1)
+	h.wantRefusal(t, "no worktree", 2)
 	h.r.records[3].Kind = RepairDid
-	h.now = h.now.Add(RefusalRetryHold + time.Minute)
 	h.passes(2)
 	h.wantCounts(t, "kind alone changed", 5, 5, 1)
 }

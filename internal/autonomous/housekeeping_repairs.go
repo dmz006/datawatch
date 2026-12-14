@@ -234,7 +234,8 @@ func (r *Repairer) runGroup(ctx context.Context, rep Repair, idx int, mode strin
 		if now.Sub(first) < grace {
 			continue // not stuck long enough yet
 		}
-		if r.hooks.Ledger.Blocked(f.Subject, "repair:"+group, time.Time{}, now, RefusalRetryHold) {
+		// The hold is against trying again; a skip is never tried, and its changed text must show.
+		if !f.Unsafe && r.hooks.Ledger.Blocked(f.Subject, "repair:"+group, time.Time{}, now, RefusalRetryHold) {
 			continue // refused before and not changed: reported once already
 		}
 		if rec, recorded := r.handle(ctx, rep, mode, f, key); recorded {
@@ -272,8 +273,10 @@ func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f Repair
 			rec.Done = done
 		}
 	}
-	if led := r.hooks.Ledger; led != nil {
-		step := "repair:" + group
+	// A report or a skip is news once; an attempt is always recorded.
+	said := (rec.Kind == RepairWould || rec.Kind == RepairSkippedUnsafe) && r.alreadySaid(rec)
+	step := "repair:" + group
+	if led := r.hooks.Ledger; led != nil && !(said && led.Blocked(f.Subject, step, time.Time{}, rec.At, RefusalRetryHold)) {
 		switch rec.Kind {
 		case RepairFailed, RepairSkippedUnsafe:
 			led.RecordFirst(f.Subject, step, rec.Done, rec.At)
@@ -281,8 +284,7 @@ func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f Repair
 			led.Clear(f.Subject, step)
 		}
 	}
-	// A report or a skip is news once; an attempt is always recorded.
-	if (rec.Kind == RepairWould || rec.Kind == RepairSkippedUnsafe) && r.alreadySaid(rec) {
+	if said {
 		return rec, false
 	}
 	if rec.Kind == RepairSkippedUnsafe {
@@ -312,23 +314,12 @@ func (r *Repairer) alreadySaid(rec RepairRecord) bool {
 
 // noteGone marks the recorded cases their group looked for and did not find, so a return is news.
 func (r *Repairer) noteGone(found map[string]map[string]bool) {
-	var skipped []RepairRecord
 	r.mu.Lock()
-	for i := len(r.records) - 1; i >= 0; i-- {
-		rec := r.records[i]
-		key := rec.Group + "/" + rec.Subject
-		if ran := found[rec.Group]; ran == nil || ran[rec.Subject] || r.gone[key] {
-			continue
+	defer r.mu.Unlock()
+	for _, rec := range r.records {
+		if ran := found[rec.Group]; ran != nil && !ran[rec.Subject] {
+			r.gone[rec.Group+"/"+rec.Subject] = true
 		}
-		r.gone[key] = true
-		if rec.Kind == RepairSkippedUnsafe {
-			skipped = append(skipped, rec)
-		}
-	}
-	r.mu.Unlock()
-	// The refusal hold would otherwise swallow the return of a skipped case.
-	for _, rec := range skipped {
-		r.hooks.Ledger.Clear(rec.Subject, "repair:"+rec.Group)
 	}
 }
 
