@@ -1,5 +1,3 @@
-// plan_link_warning.go — the warning about an Automaton no plan is linked to.
-
 package autonomous
 
 import (
@@ -67,7 +65,6 @@ func (m *Manager) planLinkWarner() *planLinkWarning {
 	return w
 }
 
-// planLinkSubjects lists every Automaton but the templates, with its effective project.
 func (m *Manager) planLinkSubjects() []planLinkSubject {
 	prds := m.store.ListPRDs()
 	copies := make([]*PRD, 0, len(prds))
@@ -95,7 +92,6 @@ func planLinkAttachCommand(id string) string {
 	return "datawatch plan attach <plan> --automaton " + id
 }
 
-// reconcile raises, closes or reopens the one finding about an Automaton.
 func (w *planLinkWarning) reconcile(a planLinkSubject, linked bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -117,7 +113,7 @@ func (w *planLinkWarning) reconcile(a planLinkSubject, linked bool) error {
 		body := fmt.Sprintf("Automaton %q (%s) is not linked to a plan.\n\nAttach it with: %s",
 			a.name, a.id, planLinkAttachCommand(a.id))
 		ref, err := w.hooks.Create(a.project, title, body)
-		if err != nil {
+		if err != nil || ref == "" {
 			return err
 		}
 		return w.hooks.Attach(ref, a.id)
@@ -180,7 +176,6 @@ func (m *Manager) CheckPlanLinks() error {
 	return nil
 }
 
-// warnNewUnlinked raises the finding and the one alert for a new Automaton.
 func (m *Manager) warnNewUnlinked(id string) {
 	w := m.planLinkWarner()
 	if w == nil || w.hooks.Linked(id) {

@@ -185,6 +185,92 @@ func TestPlanLinkWarningWireFindsOnlyTheExactTitle(t *testing.T) {
 	}
 }
 
+// docs/howto/plan-records.md, the unlinked warning: without plan records nothing is raised.
+func TestPlanLinkWarningWireRaisesNothingWithoutAStore(t *testing.T) {
+	dir := t.TempDir()
+	amgr, err := autonomouspkg.NewManager(dir, autonomouspkg.DefaultConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var alerts []string
+	amgr.SetAlertSink(func(_, title, _ string) string { alerts = append(alerts, title); return "a" })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	<-wirePlanLinkWarning(ctx, &config.Config{}, amgr, nil)
+	if _, err := amgr.CreatePRD("wire work", t.TempDir(), "", "", autonomouspkg.EffortNormal); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "autonomous", "plan_link_warning.done")); !os.IsNotExist(err) || len(alerts) != 0 {
+		t.Fatalf("marker err = %v, alerts = %q", err, alerts)
+	}
+}
+
+// docs/howto/plan-records.md, the unlinked warning: a finding closed as duplicate is left alone.
+func TestPlanLinkWarningWireLeavesADuplicateFinding(t *testing.T) {
+	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
+	s := openPlanLinkStack(t, dir, repo, cfg)
+	p, err := s.amgr.CreatePRD("wire work", repo, "", "", autonomouspkg.EffortNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := s.only(planrecordspkg.StateOpen, p.ID)
+	dup := planrecordspkg.StateDuplicate
+	if _, err := s.st.Update(f.UID, planrecordspkg.Patch{State: &dup}); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := s.st.Create(planrecordspkg.Record{Kind: planrecordspkg.KindPlan, Project: "proj", Title: "Some plan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.st.AttachAutomaton(plan.ID, p.ID, planrecordspkg.LinkInfo{}); err != nil {
+		t.Fatal(err)
+	}
+	s.pass()
+	s.only(planrecordspkg.StateDuplicate, p.ID)
+}
+
+// docs/howto/plan-records.md, the unlinked warning: the finding is attached to the Automaton.
+func TestPlanLinkWarningWireAttachesAFindingLeftUnattached(t *testing.T) {
+	s := openPlanLinkStack(t, t.TempDir(), t.TempDir(), &config.Config{})
+	p, err := s.amgr.Store().CreatePRD("loose work", "", "", "", autonomouspkg.EffortNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.st.Create(planrecordspkg.Record{Kind: planrecordspkg.KindFinding, Project: "proj",
+		Title: "Automaton " + p.ID + " is not linked to a plan"}); err != nil {
+		t.Fatal(err)
+	}
+	s.pass()
+	s.only(planrecordspkg.StateOpen, p.ID)
+}
+
+// docs/howto/plan-records.md, the unlinked warning: an Automaton that cannot hold a finding is still counted.
+func TestPlanLinkWarningWireCountsAProjectNameTheStoreRefuses(t *testing.T) {
+	dir, repo := t.TempDir(), t.TempDir()
+	amgr, err := autonomouspkg.NewManager(dir, autonomouspkg.DefaultConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := amgr.CreatePRD("wire work", repo, "", "", autonomouspkg.EffortNormal); err != nil {
+		t.Fatal(err)
+	}
+	amgr.SetProjectLinkProjectsFn(func() map[string]autonomouspkg.ProjectLinkProject {
+		return map[string]autonomouspkg.ProjectLinkProject{"My App": {Dir: repo}}
+	})
+	var alerts []string
+	amgr.SetAlertSink(func(_, title, _ string) string { alerts = append(alerts, title); return "a" })
+	st, err := planrecordspkg.Open(dir, nil, planrecordspkg.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	<-wirePlanLinkWarning(ctx, &config.Config{}, amgr, st)
+	if len(alerts) != 1 || alerts[0] != "Automata not linked to a plan" {
+		t.Fatalf("alerts = %q, want the one summary", alerts)
+	}
+}
+
 // The daemon's own start wires the warning: a created Automaton raises the alert.
 func TestPlanLinkWarningDaemonStartWiresTheAlert(t *testing.T) {
 	if testing.Short() {

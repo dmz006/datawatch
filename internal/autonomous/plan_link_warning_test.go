@@ -37,7 +37,6 @@ func newPlanLinkRig(t *testing.T) *planLinkRig {
 	return r
 }
 
-// open is a manager over the rig's folder, not yet wired to the warning.
 func (r *planLinkRig) open() *Manager {
 	r.t.Helper()
 	m, err := NewManager(r.dir, DefaultConfig(), nil)

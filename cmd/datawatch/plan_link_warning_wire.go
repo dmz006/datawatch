@@ -1,5 +1,3 @@
-// plan_link_warning_wire.go — connects the unlinked-Automaton warning to the plan record store.
-
 package main
 
 import (
@@ -95,6 +93,11 @@ func planLinkWarningHooks(cfg *config.Config, st *planrecordspkg.Store) autonomo
 		Create: func(project, title, body string) (string, error) {
 			rec, err := st.Create(planrecordspkg.Record{Kind: planrecordspkg.KindFinding, Project: project,
 				Actor: planLinkActor, Title: title, Body: body})
+			var refused *planrecordspkg.ErrInvalid
+			if errors.As(err, &refused) {
+				// A project name the store refuses cannot hold a finding, the same as no project.
+				return "", nil
+			}
 			return rec.UID, err
 		},
 		Attach: func(ref, id string) error {
