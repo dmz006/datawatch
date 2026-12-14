@@ -6,7 +6,7 @@ import (
 )
 
 // docs/howto/automation-chains.md: create and update take --goal. captureDaemon stands in for the
-// daemon and asks for no token; no release smoke covers it yet.
+// daemon and asks for no token; the release smoke Automation section is the real run.
 func TestAutomationCLIGoal(t *testing.T) {
 	c := &captureDaemon{replyBody: `{"id":"ab12","name":"arc","status":"draft","version":2,"members":[],"goal":"ship it"}`}
 	withCaptureServer(t, c)

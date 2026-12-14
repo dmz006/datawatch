@@ -165,6 +165,16 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ## Role list, launch role and rules requests — v9.188.9
 
+## Automation commands send the API token — next version above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `datawatch automation` sends the API token | `automation_token_cli_test.go` | `go test ./cmd/datawatch -run AutomationToken` | Token from config or environment sent; none sends no header | unit | Yes | Pass | No | Stand-in daemon; `activate` not covered and sends none. Smoke section 78 step not run |
+
+---
+
+## Role list, launch role and rules requests — next version above main
+
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | `launch_role` checked against the role list (`400` names the list) | `session_launch_role_list_test.go`, `session_launch_tags_test.go` | `go test ./internal/server` | Unknown role refused, listed roles accepted | unit | Yes | Pass | No | No live daemon run |

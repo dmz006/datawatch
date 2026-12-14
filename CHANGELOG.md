@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `datawatch automation` commands send the API token, so they work against a daemon that has one; before, they were refused with HTTP 401. `datawatch automation activate` still sends no token.
+
 ## v9.188.15 — session state refusal, merge blocks, doer notes, release plans and the unlinked Automaton warning
 
 
