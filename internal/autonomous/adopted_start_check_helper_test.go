@@ -7,33 +7,12 @@ import (
 	"time"
 )
 
-type paneStartCheck struct {
-	sessionID string
-	pane      func(sessionID string) (string, error)
-	tracker   *StartTracker
-}
-
-// paneCheck stands in for the daemon's check, so these tests can give the wait a screen;
-// the real glue it copies is covered by TestStartCheckJudgesTheScreen in cmd/datawatch/session_start_check_test.go.
+// paneCheck builds the daemon's start check over a screen the test supplies.
 func paneCheck(pane func(sessionID string) (string, error)) NewStartCheckFn {
 	return func(sessionID string, limit time.Duration, launchedAt, lastLife time.Time) StartCheck {
-		return &paneStartCheck{sessionID: sessionID, pane: pane, tracker: NewAdoptedStartTracker(limit, launchedAt, lastLife)}
+		return NewScreenStartCheck(sessionID, pane, limit, launchedAt, lastLife)
 	}
 }
-
-func (c *paneStartCheck) Observe(now time.Time, state string) (SessionStartObservation, bool) {
-	in := StartInput{Now: now, State: state}
-	if state == sessionStateWaitingInput {
-		pane, err := c.pane(c.sessionID)
-		if err != nil || pane == "" {
-			return SessionStartObservation{}, false
-		}
-		in.Pane = pane
-	}
-	return c.tracker.Observe(in), true
-}
-
-func (c *paneStartCheck) FailureTail() []string { return c.tracker.FailureTail() }
 
 type noEvidenceCheck struct{ ticks int }
 
