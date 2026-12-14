@@ -32,6 +32,11 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 | Daemon wiring gives the engine count to the lane counts | `TestLaneEngineWiringCapsTheGPULanesAtTheNodeSlots` | `go test ./cmd/datawatch -run '^TestLaneEngineWiring'` | Pool cap 3, two one-slot nodes: a lane poll plans 2 GPU lanes | Go unit | **Yes** | Pass | **No** | No daemon run. |
 
 ---
+## Discord Subscribe check after cancel — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `Subscribe`'s error after cancel is checked, not swallowed | `TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess` | `go test ./internal/messaging/backends/discord` | Probe: forced error fails the test | Unit | Yes | Pass | No | No live Discord connection |
 
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 

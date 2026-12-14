@@ -89,5 +89,7 @@ func TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond)
 	cancel()
-	<-done //nolint:errcheck
+	if err := <-done; err != nil {
+		t.Errorf("Subscribe after cancel: %v", err)
+	}
 }
