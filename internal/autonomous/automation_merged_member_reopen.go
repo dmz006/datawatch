@@ -1,9 +1,3 @@
-// Reopened-member handling in the Automation coordinator. A member PRD that
-// ended cancelled, blocked, errored or failed (so its Automation went blocked on
-// it) and is then run again must be followed: the member goes back to running
-// and the Automation back to active, as if the operator had resumed it. A
-// reopened member never revives an Automation that is cancelled, completed,
-// paused or otherwise not blocked on that member.
 package autonomous
 
 import (
@@ -18,12 +12,10 @@ import (
 // ended the chain was run again and the chain resumed.
 const decisionReopened = "reopened"
 
-// reopenable reports whether a is blocked on member mem because the member PRD
-// ended cancelled, blocked, errored or failed. A linear Automation must still hold its
-// cursor on mem; the other Automation statuses (active, paused, cancelled,
-// completed, ...) are never reopened.
+// reopenable reports whether an ended member that is run again is followed: its Automation is blocked
+// on it, or is active while the join of its branch still waits. No other status is revived.
 func reopenable(a *Automation, mem *AutomationMember) bool {
-	if a.Status != AutomationBlocked || mem == nil || (mem.Status != MemberBlocked && mem.Status != MemberFailed) {
+	if mem == nil || (mem.Status != MemberBlocked && mem.Status != MemberFailed) {
 		return false
 	}
 	switch mem.Outcome {
@@ -32,11 +24,17 @@ func reopenable(a *Automation, mem *AutomationMember) bool {
 	default:
 		return false
 	}
+	if j := joinOf(a, mem.ID); j != nil {
+		if a.Status == AutomationActive {
+			return j.Status == MemberRunning
+		}
+		return a.Status == AutomationBlocked && j.Status == MemberBlocked && j.Outcome == "not-satisfied"
+	}
+	if a.Status != AutomationBlocked {
+		return false
+	}
 	if automationIsLinear(a) {
 		return a.CurrentMemberID == mem.ID
-	}
-	if j := joinOf(a, mem.ID); j != nil {
-		return j.Status == MemberBlocked && j.Outcome == "not-satisfied"
 	}
 	return mem.EdgeTaken == "" || edgeTarget(mem, mem.EdgeTaken) == ""
 }
@@ -45,12 +43,14 @@ func reopenable(a *Automation, mem *AutomationMember) bool {
 // end of the member run again is never evaluated.
 func rewaitJoin(a *Automation, memID string) {
 	j := joinOf(a, memID)
-	if j == nil || j.Status != MemberBlocked || j.Outcome != "not-satisfied" {
+	if j == nil {
 		return
 	}
-	j.Status = MemberRunning
-	j.Outcome = ""
-	j.FinishedAt = nil
+	if j.Status == MemberBlocked {
+		j.Status = MemberRunning
+		j.Outcome = ""
+		j.FinishedAt = nil
+	}
 	_, _, chain := branchChainOf(a, memID)
 	after := false
 	for _, id := range chain {
@@ -64,7 +64,7 @@ func rewaitJoin(a *Automation, memID string) {
 }
 
 // onMemberReopened handles a member PRD moving back to running. When the
-// Automation is blocked on that member because it ended, it sets the
+// ended member is reopenable, it sets the
 // member running, the Automation active and records a Decision. It starts
 // nothing: the member is already running. The start mark is claimed around the
 // write, so a start the coordinator itself has in flight (whose running event

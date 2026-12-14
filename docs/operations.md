@@ -8552,7 +8552,7 @@ Set it with `datawatch config set autonomous.automation.merged_member_policy man
 
 **What is recorded.** Each time the proof took part in a member's end, the Automation's decision log gets one `merged_member` entry and the audit trail gets one `automation_merged_member` entry. Both carry the member, the branch, the default branch, the proving commit, the policy and the outcome: `advanced` (the Automation moved on) or `blocked` (it stayed for the operator).
 
-**Reopening a member.** Running a cancelled, blocked or failed member again while the Automation is blocked on it, whatever the reason, resumes the Automation: the member goes back to `running`, the Automation back to `active`, and a `reopened` decision is recorded. On a fork, the branch's join waits for it again. A reopened member never revives an Automation that is cancelled, completed, paused or blocked on a different member. See [automation-merged-member.md](howto/automation-merged-member.md), section 6.
+**Reopening a member.** Running a cancelled, blocked or failed member again while the Automation is blocked on it, whatever the reason, resumes the Automation: the member goes back to `running`, the Automation back to `active`, and a `reopened` decision is recorded. On a fork, an ended branch member is also followed while the Automation is active and the branch's join still waits, and a join blocked by its branches waits for it again. A reopened member never revives an Automation that is cancelled, completed, paused or blocked on a different member. See [automation-merged-member.md](howto/automation-merged-member.md), section 6.
 
 **Surfaces.**
 

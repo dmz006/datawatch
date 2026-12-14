@@ -418,6 +418,12 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 |---|---|---|---|---|---|---|---|---|
 | Record-only request file; no bug request from a finished Automaton | `TestShadowRecord*` | `go test ./cmd/datawatch ./internal/autonomous -run ShadowRecord` | Real stores | Go unit | **Yes** | Pass | **No** | No daemon run. |
 
+## A failed branch is followed while its join waits — next version above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Ended branch member run again | `TestReopenWaitingJoin*` | `go test ./internal/autonomous -run ReopenWaitingJoin` | Followed while its join waits, chain behind it too; stopped and fired joins untouched | Go unit | Yes | Pass | No | Stand-in starter; no daemon run |
+
 ---
 
 ## Cancel ends the planner; undeclared edits on branch Automata — next minor above main

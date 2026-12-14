@@ -156,14 +156,18 @@ itself: the member goes back to `running`, the Automation goes back to
 `active`, and a `reopened` entry is written to the decision log. You do not
 need to resume the Automation by hand.
 
-On a fork, a branch member is followed while the join is blocked because its
-branches did not satisfy it. The join waits for that branch again, and the
-chain members skipped behind the member run when their turn comes.
+On a fork, a branch member is followed while its join still waits for the
+branches, with the Automation `active`, and while the join is blocked because
+its branches did not satisfy it. A blocked join waits for that branch again.
+The chain members skipped behind the member run when their turn comes. So when
+two branches fail, you can run both again, one after the other.
 
 Nothing is revived that should stay as it is. A reopened member does not
 restart an Automation that is cancelled, completed or paused, or one that is
 blocked on a different member or for a reason that is not its member ending.
-A failed branch whose join has already fired is not followed either.
+A blocked Automation whose block has another cause stays blocked, even if the
+branch's join still waits. A failed branch whose join has already fired is not
+followed either.
 The same run-again does nothing a second time if the event repeats.
 
 Under `manual`, two choices are open to you from the blocked Automation:
