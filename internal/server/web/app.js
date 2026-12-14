@@ -46848,7 +46848,6 @@ function _tlSelect(which, value, options) {
   return `<select class="timeline-card-filter" data-tl-filter="${which}" aria-label="${escHtml(label)}" title="${escHtml(label)}" onchange="window._timelineCardFilter(this.dataset.tlFilter, this.value)" style="font-size:11px;padding:1px 4px;border:1px solid var(--border,#3a3a44);border-radius:6px;background:var(--bg1,#16161c);color:var(--text,#e5e5ea);">${opts}</select>`;
 }
 
-// _tlProjectBlocks draws one project's Automata, those of a release plan under its heading first.
 function _tlProjectBlocks(automata, plans, today) {
   const block = a => window.timelineAutomatonBlock(a, { today });
   let rest = automata;

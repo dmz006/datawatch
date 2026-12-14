@@ -98,7 +98,6 @@ type TimelineCounts struct {
 	Blocked  int `json:"blocked"`
 }
 
-// TimelineReleasePlan is a release plan and the Automata of it that the chart shows.
 type TimelineReleasePlan struct {
 	ID           string   `json:"id"`
 	Title        string   `json:"title"`

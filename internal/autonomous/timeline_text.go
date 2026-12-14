@@ -178,13 +178,11 @@ func timelineMemberBlocked(m TimelineMember) bool {
 	return false
 }
 
-// timelineGroup is a run of one project's Automata, under a release plan heading or under none.
 type timelineGroup struct {
 	Heading  string
 	Automata []TimelineAutomaton
 }
 
-// timelineGroups puts a project's Automata under their release plans, in plan order, the others last.
 func timelineGroups(p TimelineProject, plans []TimelineReleasePlan) []timelineGroup {
 	var out []timelineGroup
 	rest := p.Automata

@@ -104,7 +104,6 @@ func (s *Server) handleAutonomousTimeline(w http.ResponseWriter, r *http.Request
 		}
 	}
 	res := autonomous.BuildTimeline(s.timelineClock().UTC(), prds, filter)
-	// Plan data is read only when asked for.
 	if r.URL.Query().Get("release_plans") == "true" {
 		read := s.timelineReleasePlans
 		if read == nil {

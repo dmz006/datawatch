@@ -209,8 +209,7 @@ func (s *Server) releaseHolderFunc() func(automatonID string) (planrecords.PlanR
 	}
 }
 
-// releasePlansInChart lists each live release plan with the charted Automata it holds. Nil when
-// plan records are off.
+// Nil, not empty, when plan records are off, so the answer carries no release_plans key.
 func (s *Server) releasePlansInChart(res autonomous.TimelineResult) []autonomous.TimelineReleasePlan {
 	holder := s.releaseHolderFunc()
 	if holder == nil {
