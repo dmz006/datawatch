@@ -5,6 +5,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `datawatch automation` commands send the API token, so they work against a daemon that has one; before, they were refused with HTTP 401. `datawatch automation activate` still sends no token.
+- The LLM registry how-to showed `POST` and `DELETE` calls on `/api/llms/<name>/models` that do not exist. It now shows how to add or remove a model by reading the entry and writing it back.
+
+### Changed
+- **The `pause_set` tool now refuses a federation peer that lacks `pause:write`.** Before, the tool went through whatever the peer held; the web API route already refused it. A pause sent with a missing scope or reason is still refused with 400, now naming the missing field.
+- **`pause_status` and `pause_resume` come from the same definitions as `pause_set`.** Their web API routes answer as before, and a `pause_resume` call with neither scope nor `all` is now refused by the daemon with 400 instead of by the tool.
+
+### Internal
+- A test counts the hand-written routes, tools and commands and fails when their total rises or when the recorded baseline is above it.
+- A test serves one sample operation definition on the web API, agent tools, chat and command line.
+- A test drives the daemon wiring that gives the engine count to the GPU lane count.
+
 ## v9.188.15 — session state refusal, merge blocks, doer notes, release plans and the unlinked Automaton warning
 
 

@@ -11,12 +11,25 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Automation command token, pause operations from one definition, surface count — v9.188.16
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `datawatch automation` sends the API token | `automation_token_cli_test.go` | `go test ./cmd/datawatch -run AutomationToken` | Token from config or environment sent; none sends no header | unit | Yes | Pass | No | Stand-in daemon; `activate` not covered and sends none. Smoke section 78 step not run |
+| `pause_set` tool and `POST /api/pause` come from one operation definition | `TestPauseSetToolRefusesAPeerWithoutPauseWrite`, `TestPauseSetRoute*`, `TestEveryDefinitionHasAHandlerAfterStart` | `go test ./internal/server ./internal/mcp` | A peer without `pause:write` is refused; store refusals kept | unit | Yes | Pass | No | No live run, no peer |
+| `pause_status` and `pause_resume` come from definitions | `TestPauseGroupIsProducedFromDefinitions`, `TestPauseStatusAndResumeNameTheirCapabilities`, `TestPauseResumeRoute*` | `go test ./internal/server` | Routes answer through the definitions; resume rules and alert kept | unit | Yes | Pass | No | No live run |
+| One sample definition on web API, agent tool, chat and command line | `TestSampleOperationOnWebAPI` and its three twins | `go test ./internal/server ./internal/mcp ./internal/router ./cmd/datawatch -run SampleOperation` | The sample is reachable on each surface | unit | Yes | Pass | No | Stand-in mounts; only two pause routes are covered on the real server |
+| Surface baseline | `TestHandWrittenSurfaceCountOnlyFalls` | `go test ./internal/ops` | A moved surface passes; an added one fails | unit | Yes | Pass | No | Per-surface counts are logged, not compared |
+| Daemon wiring gives the engine count to the lane counts | `TestLaneEngineWiringCapsTheGPULanesAtTheNodeSlots` | `go test ./cmd/datawatch -run '^TestLaneEngineWiring'` | Pool cap 3, two one-slot nodes: a lane poll plans 2 GPU lanes | Go unit | **Yes** | Pass | **No** | No daemon run. |
+
+---
+
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Dormant-features read lists the five switches it missed | `TestDormantListsTheSwitchesItMissed`, `TestDormantFeaturesREST_ListsElevenOffSettings` | `go test ./internal/autonomous ./internal/server` | Through the REST route in a test server | Unit | Yes | Pass | No | No live run |
-| GPU lane count follows the real engines | `TestGPULaneCountIsTheSmallerOfPoolCapAndRealEngines`, `TestLaneEngineCountSumsTheNodeSlotsOfTheEntry`, `TestGPULaneCountEngineFigureReachesThePoll` | `go test ./cmd/datawatch ./internal/autonomous` | No test covers the line in `wireCapacity` that connects it | Unit | Yes | Pass | No | No live node |
+| GPU lane count follows the real engines | `TestGPULaneCountIsTheSmallerOfPoolCapAndRealEngines`, `TestLaneEngineCountSumsTheNodeSlotsOfTheEntry`, `TestGPULaneCountEngineFigureReachesThePoll` | `go test ./cmd/datawatch ./internal/autonomous` | `TestLaneEngineWiringCapsTheGPULanesAtTheNodeSlots` covers the line in `wireCapacity` that connects it | Unit | Yes | Pass | No | No live node |
 | A reopened Automaton does not keep its old merge proof | `TestReopenedAutomatonWithNothingChangedDoesNotReadCompleted` | `go test ./internal/autonomous` | Old proof kept in the history | Unit | Yes | Pass | No | No live run |
 | A panic in a Discord message handler is contained | `TestPanicInTheMessageHandlerIsContained`, `TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess` | `go test ./internal/messaging/backends/discord` | No real Discord connection | Unit | Yes | Pass | No | No live run |
 | A start that waited for capacity checks the model use again | `TestStartChecksUseAgainAfterTheCapacityWait` | `go test ./internal/session` | Stand-in capacity wait | Unit | Yes | Pass | No | No live run |

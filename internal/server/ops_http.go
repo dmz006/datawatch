@@ -2,9 +2,12 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/ops"
@@ -26,13 +29,49 @@ func (s *Server) opsRoute(reg *ops.Registry, path string, old http.HandlerFunc) 
 			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-		out, err := reg.Call(r.Context(), id, ops.Call{Caller: s.requestCaller(r)}, body)
+		if r.Method == http.MethodGet && len(body) == 0 {
+			def, _ := reg.Get(id)
+			body = opsQueryBody(def.Input, r.URL.Query())
+		}
+		ctx := context.WithValue(r.Context(), opsRequestKey{}, r)
+		out, err := reg.Call(ctx, id, ops.Call{Caller: s.requestCaller(r)}, body)
 		if err != nil {
 			opsWriteErr(w, err)
 			return
 		}
 		writeJSONOK(w, out)
 	}
+}
+
+// opsRequestKey carries the web request to a handler whose action is alerted on by the caller's address and client.
+type opsRequestKey struct{}
+
+// opsRequest is the web request behind a call, or nil when the call did not come in on a route.
+func opsRequest(ctx context.Context) *http.Request {
+	r, _ := ctx.Value(opsRequestKey{}).(*http.Request)
+	return r
+}
+
+// opsQueryBody reads a GET's query into the operation's input, since a GET carries no body.
+func opsQueryBody(input reflect.Type, query url.Values) []byte {
+	given := map[string]any{}
+	for _, f := range reflect.VisibleFields(input) {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		values, present := query[name]
+		if !f.IsExported() || name == "" || name == "-" || !present {
+			continue
+		}
+		switch f.Type.Kind() {
+		case reflect.Bool:
+			given[name] = values[0] == "1" || values[0] == "true"
+		case reflect.Slice:
+			given[name] = values
+		default:
+			given[name] = values[0]
+		}
+	}
+	body, _ := json.Marshal(given)
+	return body
 }
 
 func opsRouteID(reg *ops.Registry, name ops.RESTName) string {

@@ -1279,6 +1279,9 @@ func automationAPI(method, path string, body any) ([]byte, error) {
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	if tok := daemonToken(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
 	resp, err := daemonClient().Do(req)
 	if err != nil {
 		return nil, err

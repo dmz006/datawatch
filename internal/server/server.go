@@ -61,12 +61,13 @@ var webFS embed.FS
 
 // HTTPServer wraps the HTTP server and hub
 type HTTPServer struct {
-	cfg     *config.ServerConfig
-	dataDir string
-	hub     *Hub
-	srv     *http.Server
-	manager *session.Manager
-	api     *Server
+	cfg        *config.ServerConfig
+	dataDir    string
+	hub        *Hub
+	srv        *http.Server
+	manager    *session.Manager
+	api        *Server
+	operations *ops.Registry
 	// webSub (BL394 §6 iframe-embed follow-up) is the embedded PWA
 	// filesystem, kept here so the proxy sandbox mux can serve /locales/
 	// statically -- translations aren't peer-specific, so there's no
@@ -316,7 +317,7 @@ func New(cfg *config.ServerConfig, fullCfg *config.Config, cfgPath string, dataD
 	apiMux.HandleFunc("/api/acceptance/catalog", api.handleAcceptanceCatalog)
 	operations := &ops.Registry{}
 	apiMux.HandleFunc("/api/pause", api.opsRoute(operations, "/api/pause", api.handlePause))
-	apiMux.HandleFunc("/api/pause/resume", api.handlePauseResume)
+	apiMux.HandleFunc("/api/pause/resume", api.opsRoute(operations, "/api/pause/resume", api.handlePauseResume))
 	apiMux.HandleFunc("/api/delivery", api.handleDelivery)
 	apiMux.HandleFunc("/api/delivery/check", api.handleDeliveryCheck)
 	apiMux.HandleFunc("/api/delivery/ack", api.handleDeliveryAck)
@@ -1004,6 +1005,8 @@ func New(cfg *config.ServerConfig, fullCfg *config.Config, cfgPath string, dataD
 		api:     api,
 		webSub:  webSub,
 		readyCh: make(chan struct{}),
+
+		operations: operations,
 	}
 }
 

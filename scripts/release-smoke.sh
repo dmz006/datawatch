@@ -5104,6 +5104,19 @@ assert sorted(f["fork_members"]) == sorted(j["join_members"]) == ["aaaa0002", "a
   else
     ko "Automation $AU_ID does not show a fork and join with paired sets: ${AU_GET:0:200}"
   fi
+  # docs/howto/automation-chains.md: --goal is stored and printed; update replaces the description, so send it again.
+  if [[ -n "${DW_CLI:-}" ]]; then
+    AU_GOAL="release smoke goal $AU_TAG"
+    AU_UP=$($DW_CLI automation update "$AU_ID" --description "release smoke fork and join" --goal "$AU_GOAL" 2>&1 || true)
+    AU_SHOW=$($DW_CLI automation get "$AU_ID" 2>&1 || true)
+    if [[ "$AU_UP" == *"Goal:     $AU_GOAL"* && "$AU_SHOW" == *"Goal:     $AU_GOAL"* ]]; then
+      ok "datawatch automation update --goal is stored and printed"
+    else
+      ko "datawatch automation update --goal: update='${AU_UP:0:200}' get='${AU_SHOW:0:200}'"
+    fi
+  else
+    skip "datawatch CLI not available: automation --goal not exercised"
+  fi
   AU_STATUS=$(echo "$AU_GET" | au_json 'd.get("status","")')
 
   # import-graph, dry run, on a throwaway one-node orchestrator graph.
