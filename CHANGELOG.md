@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.13 — session end records, hook events with an API token and a draft first member
+
+
 ### Fixed
 - A session keeps its recorded end when the session check runs while it is being closed.
 - A session that datawatch closed as finished and idle is no longer set back to running, and then listed as failed, by a session check that looked at the terminals just before the close.

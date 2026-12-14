@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.12 (2026-12-13).** Internal groundwork only: a daemon-side session adapter, a test that counts direct reads of a session, and one runner for commands in a work folder; nothing you use changes. See the [changelog](CHANGELOG.md).
+**Current release: v9.188.13 (2026-12-13).** A session keeps its recorded end while it is being closed; a daemon with an API token accepts Claude hook events; approving a draft first member starts its Automation; the lane utilization view shows plan usage. See the [changelog](CHANGELOG.md).
 
 Recent changes, newest first:
 
