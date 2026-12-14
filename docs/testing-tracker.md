@@ -38,6 +38,14 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 |---|---|---|---|---|---|---|---|---|
 | `Subscribe`'s error after cancel is checked, not swallowed | `TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess` | `go test ./internal/messaging/backends/discord` | Probe: forced error fails the test | Unit | Yes | Pass | No | No live Discord connection |
 
+## Project profile states take no status code — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The project profile states take no status code, and only those | `TestEveryEngineValueAndWaitCauseHasACode`, `TestOnlyProfileStatesTakeNoStatusCode` | `go test ./internal/autonomous/statusmodel` | Coverage table; the three profile states are named | Unit | Yes | Pass | No | No live run |
+
+---
+
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
