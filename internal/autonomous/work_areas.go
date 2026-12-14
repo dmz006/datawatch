@@ -1,6 +1,10 @@
 package autonomous
 
-import "github.com/dmz006/datawatch/internal/workarea"
+import (
+	"context"
+
+	"github.com/dmz006/datawatch/internal/workarea"
+)
 
 func (m *Manager) SetAreas(a workarea.Areas) {
 	m.mu.Lock()
@@ -16,7 +20,7 @@ func (m *Manager) Areas() workarea.Areas {
 	if given != nil {
 		return given
 	}
-	return workarea.NewLocal(workarea.Lookups{BaseRepo: m.MergeBaseRepo})
+	return workarea.NewLocal(workarea.Lookups{BaseRepo: m.MergeBaseRepo, Task: m.TaskPlace})
 }
 
 // TaskPlace reads a snapshot because it may be asked while the executor writes the record.
@@ -39,4 +43,16 @@ func SameResolvedFolder(a, b string) bool { return evalOrClean(a) == evalOrClean
 func (m *Manager) ProjectOfDir(dir string) (string, bool) {
 	name, _ := ResolveAutomatonProject(&PRD{ProjectDir: dir}, nil, nil, m.configuredProjectDirs())
 	return name, name != ""
+}
+
+// TaskFolder asks the work area, so that the task-folder read has one door.
+func (m *Manager) TaskFolder(prd *PRD, t *Task) string {
+	if m == nil || prd == nil || t == nil {
+		return ""
+	}
+	area, err := m.Areas().ForTask(context.Background(), prd.ID, t.ID)
+	if err != nil {
+		return ""
+	}
+	return area.Place.Path
 }

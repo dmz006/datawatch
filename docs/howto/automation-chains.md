@@ -473,6 +473,9 @@ the same approval gate the coordinator uses between members:
 | A **fork** | Fires every branch in sorted order, each starting through its own gate, and evaluates the paired join. A branch the gate denies is recorded as failed (the decision notes why) while the startable branches still begin — the Automation stays **active** until the join settles under its `on_branch_failure` rule |
 | A **nested Automation** (`kind` `automation`) | Activates the child (it must be a draft with a startable entry of its own). When the child completes, is blocked or is cancelled, the matching edge on the parent member is followed, exactly as for any later nested member (section 4). A child that cannot be activated blocks the parent: one alert and a decision note carry the child's refusal |
 
+An operator [pause](pause-new-work.md) is not a refusal: the Automation stays
+**active**, the member waits, and it starts after you resume.
+
 Activation only takes a `draft` Automation: activating the same Automation
 twice, or one that is already active, paused or terminal, is **refused with
 HTTP 409** and names its current status. An unknown ID is 404. A fork entry
@@ -496,7 +499,8 @@ call makes no model call and starts no member. Its effects:
 
 You do not have to return it when the only reason is that the entry member is a
 draft: **approving that member** makes the Automation `active` again and starts
-the member, through the same start checks as any other start.
+the member, through the same start checks as any other start. An operator
+[pause](pause-new-work.md) does not block: the member waits for the resume.
 
 The same call on every surface:
 

@@ -33,6 +33,7 @@ What a pause holds, for the paused scope:
 
 - A start by `autonomous run` (or the Run button) is refused, naming the reason. The status is left alone.
 - Lane fill skips the Automaton and shows the refusal `operator_pause`.
+- An Automation does not block on a pause. A member whose start is refused (on approve, activate, the next step, a fork branch or after a daemon restart) waits, the Automation stays active with a decision note, and the member starts within about a minute after you resume.
 - A worker task about to start waits with the reason `paused by operator (...)`. It does not fail and does not count as a retry. When you resume, it starts.
 - Planning the engine starts by itself waits too: lane fill's decompose of a draft, the planner restart after a daemon restart (it starts when you resume) and the re-plan after a reworded spec. An Automaton that is already planned is never planned again by the engine, and one whose plans keep failing is held after three engine starts without an accepted plan, with one alert; releasing the hold gives it three more. A decompose you start yourself is never held or counted.
 - A planner session the engine started is not started again while paused: a retry, or a plan still queued for capacity, waits with the pause as its wait reason.

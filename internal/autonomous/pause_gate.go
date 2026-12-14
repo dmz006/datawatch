@@ -78,9 +78,16 @@ func (m *Manager) refusePaused(prd *PRD) error {
 		return nil
 	}
 	if b, blocked := m.pauseBlock(dir); blocked {
-		return fmt.Errorf("automaton %q: %s", prd.ID, b.Message())
+		return &pauseRefusedError{id: prd.ID, block: b.Message()}
 	}
 	return nil
+}
+
+// pauseRefusedError is the pause's refusal of a start, typed so a caller can wait instead of failing.
+type pauseRefusedError struct{ id, block string }
+
+func (e *pauseRefusedError) Error() string {
+	return fmt.Sprintf("automaton %q: %s", e.id, e.block)
 }
 
 // pausedReasonFor is the lane fill refusal text for a project, or "".

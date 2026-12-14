@@ -5580,7 +5580,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// BL447: diff/evidence/judgment anchor to the task's resolved dir —
 			// the same dir SpawnRequest.ProjectDir captured PreTaskSHA in.
 			// Resolved before the wait loop so its stall check reads the same dir.
-			taskDir := autonomouspkg.ResolveTaskProjectDir(prd, task)
+			taskDir := autonomousMgrRef.TaskFolder(prd, task)
 			if task.SessionID != "" && mgr != nil {
 				tick := time.NewTicker(3 * time.Second)
 				defer tick.Stop()
@@ -6906,7 +6906,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// delivery/capture changes.
 			if useSession {
 				specHash := sha256.Sum256([]byte(task.ID + "|" + prompt))
-				outputFile := filepath.Join(taskDir, ".verify-output-"+hex.EncodeToString(specHash[:8])+".json")
+				outputFile := filepath.Join(taskDir, verifierOutputName(task.ID, hex.EncodeToString(specHash[:8])))
 				deliverPrompt := autonomouspkg.JudgePromptForDelivery(taskDir, task.ID+"-verify", vbackend, prompt, cfg.Autonomous.JudgePromptFileThresholdLines)
 				sessionTask := sessionJudgmentTask(deliverPrompt, taskDir, outputFile)
 				// A session ended at the run cap is retried exactly once on the
@@ -8378,6 +8378,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// wait until the server is accepting connections before spawning
 			// executor sessions (prevents "connection refused" on daemon restart).
 			aAPI.SetServerReadyCh(httpServer.ReadyCh())
+			wireVerifierResume(amgr, cfg)
 			aAPI.SetExecutors(gateSpawnUse(modelRegistry, func() string { return cfg.Session.LLMBackend }, autonomousSpawn), autonomousVerify)
 			// B165 — boot-resume gate: alert the operator when a PRD is
 			// parked (stale work or removed project dir) instead of resumed.

@@ -185,6 +185,10 @@ task's retry list with the class `verifier_fault`. That class is not one of
 `categories` and cannot be left out. A daemon restart during a back-off
 verifies again without running the worker.
 
+One exception: after a daemon restart, datawatch waits on a verifier session that
+survived it. If that wait ends with no readable verdict, the task can go back to
+`pending` and the worker can run again.
+
 When the tries are used up the task is **held** for you, whatever
 `exhausted_action` says, because counting the failure would run the worker
 again. With `autonomous.infra_retry.enabled` off, the first fault holds it. The

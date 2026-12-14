@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- An Automation no longer goes blocked when the operator pause refuses a member's start. The Automation stays active, the member waits, and it starts after you resume. An Automation already left blocked by this is not repaired.
+- **The restart handling of a verifier is now connected.** At start datawatch attaches a waiter to a verifier session that survived the restart and applies its verdict, and it reads a verdict file that an ended verifier left since the task's current run started. Before, no waiter was attached at start and the start-up check read no verdict file. If the waiter gets no readable verdict, the task can go back to `pending` and the worker can run again. The verdict file is now named with its task id, so a task never takes another task's verdict when two share a project folder.
+
+### Internal
+- Landing queue entries can be ordered by plan and Automation position. Nothing uses the order yet.
+- The verification script gate and the verifier restart read find a task's folder through the work-area interface.
+- The restart matrix's stand-in verifier finds a verdict file named with a task id.
+- The test that checks a gate report names no skipped path bans the paths themselves, not parent folder words.
+
 ## v9.188.16 — automation commands send the API token, pause tools from one definition
 
 
@@ -93,7 +103,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - A landing queue entry record, its store (one file per project) and the audit mapping of a queue move (`merge_queue_move`). Nothing in datawatch runs the queue yet.
 - Tests: work must not read completed before it has landed (skipped until that exists); a 30 KB task is typed whole; a finished Automaton with generated files ends completed; a requeued merged task reaches the Automaton branch.
 - Tests: a custom role takes the rules text of its base through the real wiring; the rules alarm reaches the delivery list; the live worker spec carries the Automation goal; release smoke sections 78 and 83 check the Automation goal and the `question_raise` default over MCP.
-
 
 ## v9.188.13 — session end records, hook events with an API token and a draft first member
 

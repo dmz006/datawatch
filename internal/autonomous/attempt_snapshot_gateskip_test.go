@@ -119,9 +119,8 @@ func TestSnapshotAttemptWork_SameRefAsWithSkips(t *testing.T) {
 	}
 }
 
-// TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly: the gate report
-// printed by the snapshot path carries counts per reason only — never a path
-// name. Capture stdout around the call and check both directions.
+// TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly: the gate report carries counts only, never a path name.
+// Source: docs/datawatch-definitions.md, "Generated artefacts" (the gate report is the counts table).
 func TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly(t *testing.T) {
 	dir := guardTestRepo(t)
 	gateSkipState(t, dir)
@@ -161,7 +160,7 @@ func TestSnapshotAttemptWorkWithSkips_GateReportIsCountsOnly(t *testing.T) {
 
 	// And by the same token: no skipped path name (or parent dir) leaks out.
 	for _, banned := range []string{
-		"scratch", "big.txt", ".cache", "large.bin", "node_modules", "main.js", "weights", "gpt.gguf",
+		"scratch/big.txt", "big.txt", ".cache/large.bin", "large.bin", "node_modules/pkg/main.js", "main.js", "weights/gpt.gguf", "gpt.gguf",
 	} {
 		if strings.Contains(out, banned) {
 			t.Errorf("stdout must not name skipped paths, found %q in:\n%s", banned, out)

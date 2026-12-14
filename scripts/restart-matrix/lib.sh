@@ -217,7 +217,7 @@ if [ -f "\$task" ] && [ -r "\$task" ]; then task="\$(cat "\$task")"; fi
 dir="\${2:-.}"
 ctrl="$RM_CTRL"
 num() { local v; v="\$(cat "\$ctrl/\$1" 2>/dev/null)"; printf '%s' "\${v:-\$2}"; }
-out="\$(printf '%s' "\$task" | grep -oE '[^[:space:]]*\.(decompose|verify|guardrail)-output-[0-9a-f]+\.json' | tail -1)"
+out="\$(printf '%s' "\$task" | grep -oE '[^[:space:]]*\.(decompose|verify|guardrail)-output-[A-Za-z0-9_-]+\.json' | tail -1)"
 case "\$task" in
   *decompose-output*) role=planner ;;
   *verify-output*)    role=verifier ;;
