@@ -1736,6 +1736,12 @@ Session a3f2 killed.
 
 ---
 
+### `session_set_state`
+
+Set a session's state by hand. Parameters: `id` (string, required); `state` (string, required): `running`, `waiting_input`, `complete`, `killed`, `failed` or `rate_limited`. `killed` and `failed` are refused for a live session (running, waiting_input, stalled or rate_limited); end it with `kill_session`.
+
+---
+
 ### `session_children`
 
 List child sessions spawned by a given parent session. Useful for agents orchestrating sub-agents to check progress.

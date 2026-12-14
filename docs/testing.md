@@ -3304,3 +3304,14 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Expected** | A prefixed assignment is redacted and reported; earlier findings keep their fingerprints. |
 | **Actual** | Unfixed: `TestRedactSecretsPrefixedNames` and `TestPrefixedNameDoesNotReportASecondFinding` FAIL. Fixed: the package passes (run 2026-12-11 in the fix clone, `go test ./internal/git -count=1 -timeout 30m`: `ok github.com/dmz006/datawatch/internal/git`). |
 | **Result** | PASS |
+
+## Set-state refuses killed and failed for a live session (2026-12-14)
+
+### BUG: setting a live session to killed or failed through the state route left its terminal running
+
+| Field | Details |
+|-------|---------|
+| **Description** | Setting a live session to killed or failed through the state route left its terminal running |
+| **Steps** | `go test ./internal/server -run '^TestSetStateLiveRefusal'` and `SMOKE_ONLY=32 bash scripts/release-smoke.sh` |
+| **Expected** | HTTP 400, record unchanged, the kill action ends it |
+| **Result** | PASS |

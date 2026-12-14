@@ -1,7 +1,7 @@
 'use strict';
 
-// The daemon refuses killed and failed for a live session. The state menu still
-// offers both, and a refused call shows the daemon's message.
+// Source: docs/api/sessions.md, the refusal of killed and failed for a live session.
+// Stand-in: a browser stub for a real browser; no real browser run yet.
 
 const test = require('node:test');
 const assert = require('node:assert');

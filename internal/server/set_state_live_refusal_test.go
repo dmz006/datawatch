@@ -35,6 +35,8 @@ func setStateLiveRefusalRecord(t *testing.T, sm *session.Manager, id string) str
 	return string(raw)
 }
 
+// Source: operator decision 2026-12-13, set-state on a live session: killed and failed are refused.
+// Stand-in: a fake terminal; release-smoke section 32h is the run on a real daemon.
 func TestSetStateLiveRefusalKilledAndFailed(t *testing.T) {
 	live := []session.State{session.StateRunning, session.StateWaitingInput, session.StateStalled, session.StateRateLimited}
 	for _, from := range live {
