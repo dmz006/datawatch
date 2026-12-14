@@ -23,7 +23,6 @@ func (p polledEvidence) Check(context.Context) (autonomous.PoolEvidence, error) 
 	return autonomous.PoolEvidence{}, nil
 }
 
-// restoreCapacityGlobals puts back the package hooks wireCapacity sets.
 func restoreCapacityGlobals(t *testing.T) {
 	t.Helper()
 	budget, headroom, text := autonomousBudget, verifierHeadroomCache, capacityTextFn
@@ -42,8 +41,8 @@ func restoreCapacityGlobals(t *testing.T) {
 	})
 }
 
-// The daemon wiring gives the Automaton manager the engine count, so a lane
-// poll plans no more GPU lanes than the entry's compute nodes can run.
+// Source: defect 526f0001 of feature 08-F038 (the ledger): GPU lanes follow the real engines.
+// Only wireCapacity gives the Automaton manager that count, so this drives the daemon wiring.
 func TestLaneEngineWiringCapsTheGPULanesAtTheNodeSlots(t *testing.T) {
 	// No claude binary on PATH: the wiring's CLI probe finds nothing to run.
 	t.Setenv("PATH", t.TempDir())
