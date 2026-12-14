@@ -469,3 +469,22 @@ func TestPauseMemberWaitLeavesAMemberEndedDuringTheRefusal(t *testing.T) {
 		t.Fatalf("status=%s member=%+v notes=%d, want cancelled and untouched", got.Status, m, pauseNotes(got))
 	}
 }
+
+// docs/howto/pause-new-work.md: a held member must still be known to the tick.
+func TestPauseMemberWaitHoldRecordedAfterTheWrite(t *testing.T) {
+	h, ps := pauseWaitRig(t, 2)
+	operatorPause(t, ps)
+	a := twoMemberChain(h)
+	early := false
+	h.c.now = func() time.Time {
+		early = early || h.c.pauseHolds(a.ID, "m0")
+		return time.Now()
+	}
+	activatePaused(t, h, a)
+	if early {
+		t.Fatal("the hold was recorded before the member was written back to pending: a tick in between drops it")
+	}
+	if !h.c.pauseHolds(a.ID, "m0") {
+		t.Fatal("the member is not held")
+	}
+}

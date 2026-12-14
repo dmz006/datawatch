@@ -3324,4 +3324,14 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Steps** | `go test ./cmd/datawatch -run TestAutomationToken`; a throwaway daemon with a token, then `automation create`, `update --goal`, `get`. |
 | **Expected** | The token from the config or `DATAWATCH_TOKEN` is sent; with none, no header. The commands succeed. |
 | **Actual** | Fixed: unit test passes and `create`, `update --goal`, `get` succeed. Without the fix both token cases of the test fail and `create` answers 401. Release smoke section 78 was not run. `automation activate` still sends no token. |
+## Pause hold recorded after the member is written back to pending (2026-12-14)
+
+### BUG: a tick that ran between the pause hold and the pending write dropped the hold
+
+| Field | Details |
+|-------|---------|
+| **Description** | When a member was mid-start and an operator pause refused it, `waitOutPause` (`internal/autonomous/automation_pause_wait.go`) recorded the hold in `c.pauseHeld` before the write that puts the member back to pending. A `checkPauseWaits` tick that ran in that window saw the member still as running and `forgetsPausedWaits` dropped the hold, so the tick could start the member after the pause had released, or the pause was lost for good. Bug test: `TestPauseMemberWaitHoldRecordedAfterTheWrite` (`internal/autonomous/automation_pause_wait_test.go`). Fix: record the hold only after the member is written back to pending. |
+| **Steps** | From the repository root, with `TMUX` and `TMUX_TMPDIR` removed: the bug test `go test ./internal/autonomous -run '^TestPauseMemberWaitHoldRecordedAfterTheWrite$' -count=1 -v`, on the unfixed and the fixed tree; then the repeat `go test ./internal/autonomous -count=3 -run '^TestPauseMemberWaitHoldRecordedAfterTheWrite$'` and the affected package `go test ./internal/autonomous -count=1`. |
+| **Expected** | The hold is recorded only after the member is written back to pending, so a tick between the two cannot drop it, and the member is held. |
+| **Actual** | Unfixed tree: the new test FAILs with `the hold was recorded before the member was written back to pending: a tick in between drops it`. Fixed tree: the new test passes, the `-count=3` repeat passes, and the whole `internal/autonomous` package passes. |
 | **Result** | PASS |

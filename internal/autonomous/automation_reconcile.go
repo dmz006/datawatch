@@ -215,9 +215,8 @@ func (c *Coordinator) retryPendingStart(a *Automation, mem *AutomationMember) {
 		return
 	}
 	if stage := stageHold(a, mem); stage != "" {
-		// An earlier stage still has unfinished members: the member keeps its
-		// cursor and waits, not blocked. The flag is written once so the status
-		// reads it; the step that finishes the earlier stage starts the member.
+		// An earlier stage still has unfinished members: its cursor is held until
+		// that stage ends, and the step that ends the stage starts the member.
 		c.markStageHeld(a.ID, memID, stage)
 		return
 	}

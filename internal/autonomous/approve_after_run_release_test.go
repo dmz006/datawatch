@@ -7,12 +7,11 @@ package autonomous
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/dmz006/datawatch/internal/pause"
 )
 
 const (
@@ -395,11 +394,10 @@ func TestApproveReleaseBlockedByRefusedStart(t *testing.T) {
 	r := newReleaseRig(t)
 	p := runEndedPRD(t, r.m)
 	r.setStatus(t, p.ID, PRDApproved)
-	ps := pausedManager(t, r.m)
-	if _, err := ps.Pause(pause.ScopeProject, p.ProjectDir, "freeze", "operator"); err != nil {
-		t.Fatal(err)
-	}
+	api := r.c.starter
+	r.c.starter = &fakeStarter{m: r.m, runErr: errors.New("start refused")}
 	autoID := r.activate(t, nil, AutomationMember{ID: "m1", PRDID: p.ID})
+	r.c.starter = api
 	if a := r.automation(t, autoID); a.Status != AutomationBlocked || !memberUnstarted(&a.Members[0]) {
 		t.Fatalf("automation = %+v; want blocked with the member not started", a)
 	}

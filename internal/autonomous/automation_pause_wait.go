@@ -19,12 +19,6 @@ func (c *Coordinator) waitOutPause(autoID string, s memberStart, err error) bool
 	if !errors.As(err, &refused) {
 		return false
 	}
-	c.mu.Lock()
-	if c.pauseHeld == nil {
-		c.pauseHeld = map[pauseWait]struct{}{}
-	}
-	c.pauseHeld[pauseWait{autoID, s.memberID}] = struct{}{}
-	c.mu.Unlock()
 	_, uerr := c.m.automations.Update(autoID, 0, func(a *Automation) error {
 		mem := automationMember(a, s.memberID)
 		if mem == nil || mem.Status != MemberRunning || !isLiveCursor(a, s.memberID) {
@@ -38,6 +32,12 @@ func (c *Coordinator) waitOutPause(autoID string, s memberStart, err error) bool
 	if uerr != nil && !errors.Is(uerr, errStaleStep) {
 		log.Printf("[autonomous] automation %s: hold member %s for the pause: %v", autoID, s.memberID, uerr)
 	}
+	c.mu.Lock()
+	if c.pauseHeld == nil {
+		c.pauseHeld = map[pauseWait]struct{}{}
+	}
+	c.pauseHeld[pauseWait{autoID, s.memberID}] = struct{}{}
+	c.mu.Unlock()
 	return true
 }
 
