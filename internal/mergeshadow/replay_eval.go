@@ -263,9 +263,10 @@ func (r *Replay) leakRow(set rowSetter) {
 	l := r.Leak
 	var refs []string
 	other := ""
+	main := r.MainBranch()
 	for _, p := range r.Daemon.Push {
 		refs = append(refs, p.Ref)
-		if p.Ref != "refs/heads/main" {
+		if p.Ref != "refs/heads/"+main {
 			other = p.Ref
 		}
 	}
@@ -273,19 +274,22 @@ func (r *Replay) leakRow(set rowSetter) {
 	case !l.Evaluated || len(refs) == 0:
 		set(RowLeak, RowNotCompared, "the push list was not checked: %s", r.stopped())
 	case other != "":
-		set(RowLeak, RowDiffers, "the push list holds more than main: %s", other)
+		set(RowLeak, RowDiffers, "the push list holds more than %s: %s", main, other)
 	case l.Refusal != "":
 		set(RowLeak, RowDiffers, "the push would be refused: %s", l.Refusal)
-	case !l.ProjectCheckRan || !l.ProjectCheckPassed:
-		set(RowLeak, RowDiffers, "the project's local checks did not run and pass (it needs a check-outgoing make target on the base commit)")
-	case l.PrivatePatterns <= 0:
-		set(RowLeak, RowDiffers, "the project's check did not show a loaded private pattern list")
 	case !l.SecretScanRan:
 		set(RowLeak, RowDiffers, "the secret scan did not run")
 	case l.SecretFindings > 0:
 		set(RowLeak, RowDiffers, "the secret scan has %d secret finding(s)", l.SecretFindings)
+	case !l.ProjectCheckRan:
+		// No check ran and nothing refused the push: the base declares no target.
+		set(RowLeak, RowNotCompared, "not run: the project has no check-outgoing target")
+	case !l.ProjectCheckPassed:
+		set(RowLeak, RowDiffers, "the project's local checks did not run and pass (it needs a check-outgoing make target on the base commit)")
+	case l.PrivatePatterns <= 0:
+		set(RowLeak, RowDiffers, "the project's check did not show a loaded private pattern list")
 	default:
-		set(RowLeak, RowMatch, "only main, no tag; secret scan clean; local checks clean with %d private pattern(s) loaded", l.PrivatePatterns)
+		set(RowLeak, RowMatch, "only %s, no tag; secret scan clean; local checks clean with %d private pattern(s) loaded", main, l.PrivatePatterns)
 	}
 }
 

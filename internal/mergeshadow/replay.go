@@ -125,16 +125,18 @@ type ReplaySideEffects struct {
 
 // Replay is the stored shadow of one hand merge.
 type Replay struct {
-	Key         string    `json:"key"`
-	AutomatonID string    `json:"automaton_id"`
-	Name        string    `json:"name,omitempty"`
-	Kind        string    `json:"kind,omitempty"`
-	Project     string    `json:"project"`
-	Branch      string    `json:"branch"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	State       string    `json:"state"`
-	Error       string    `json:"error,omitempty"`
+	Key         string `json:"key"`
+	AutomatonID string `json:"automaton_id"`
+	Name        string `json:"name,omitempty"`
+	Kind        string `json:"kind,omitempty"`
+	Project     string `json:"project"`
+	Branch      string `json:"branch"`
+	// DefaultBranch is the branch the hand merge went into; empty reads as main.
+	DefaultBranch string    `json:"default_branch,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	State         string    `json:"state"`
+	Error         string    `json:"error,omitempty"`
 	// SettingsHash covers the pipeline and merge settings the shadow ran with;
 	// ChecksHash the check files of the merge it built.
 	SettingsHash string `json:"settings_hash,omitempty"`
@@ -153,4 +155,12 @@ type Replay struct {
 	// HandChecks are the hand merge's recorded check results, stored apart and
 	// filled in when the replay is read.
 	HandChecks map[string]string `json:"hand_checks,omitempty"`
+}
+
+// MainBranch is DefaultBranch, or main for a record stored without one.
+func (r *Replay) MainBranch() string {
+	if r.DefaultBranch != "" {
+		return r.DefaultBranch
+	}
+	return "main"
 }

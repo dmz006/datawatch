@@ -108,6 +108,15 @@ func shadowCommandLimit() proclimit.Starter {
 	return proclimit.Host()
 }
 
+// queueLimit limits the reads made as a shadow is queued. With no limit to be had they run
+// all the same, so that the shadow is stored and says why it could not run.
+func queueLimit(ctx context.Context) context.Context {
+	if l := shadowCommandLimit(); l.Available(ctx) == nil {
+		return proclimit.With(ctx, l, nil)
+	}
+	return ctx
+}
+
 // repoCommit reads a commit of the repository at repo: its full id and commit
 // time.
 func repoCommit(ctx context.Context, repo, rev string) (string, time.Time, bool) {
@@ -118,13 +127,7 @@ func repoCommit(ctx context.Context, repo, rev string) (string, time.Time, bool)
 	cmd.Dir = repo
 	var out bytes.Buffer
 	cmd.Stdout = &out
-	// This reads one commit as the shadow is queued. Where there is no limit
-	// to be had it is read all the same, so that the shadow is stored and
-	// says why it could not run.
-	if l := shadowCommandLimit(); l.Available(ctx) == nil {
-		ctx = proclimit.With(ctx, l, nil)
-	}
-	if err := proclimit.Run(ctx, cmd); err != nil {
+	if err := proclimit.Run(queueLimit(ctx), cmd); err != nil {
 		return "", time.Time{}, false
 	}
 	id, when, ok := strings.Cut(strings.TrimSpace(out.String()), " ")
@@ -174,6 +177,9 @@ func (s *Server) startHandShadow(id, release, recorded string, checks map[string
 		Hand:   mergeshadow.HandMerge{Commit: commit, Release: release, At: committed.UTC(), Conflicts: []string{}},
 		Daemon: mergeshadow.DaemonMerge{Checks: []mergeshadow.ReplayCheck{}, Conflicts: []string{}},
 	}
+	// An area that cannot be read records no branch, and origin/HEAD then names it.
+	area, _ := mergeArea(ctx, src, rec.Project)
+	rec.DefaultBranch = mergepipeline.MainBranchFor(queueLimit(ctx), repo, area.Branch)
 	var selected *mergeshadow.ReplaySelection
 	old, err := mergeshadow.LoadReplay(dataDir, key)
 	switch {
@@ -267,7 +273,10 @@ func runHandShadow(src mergeShadowSource, cfg config.MergePipelineConfig, repo, 
 		},
 		// The runner a real run gets, over the copy.
 		Runner: func(copyDir, scratch string) *mergepipeline.Runner {
-			r := newMergeRunner(src, cfg, mergeAreaAt(copyDir, rec.Project), dataDir, nil)
+			// The copy has no origin/HEAD, so the branch is passed in.
+			area := mergeAreaAt(copyDir, rec.Project)
+			area.Branch = rec.MainBranch()
+			r := newMergeRunner(src, cfg, area, dataDir, nil)
 			r.ScratchRoot = scratch
 			return r
 		},
