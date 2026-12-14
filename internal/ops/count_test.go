@@ -207,15 +207,12 @@ func TestHandWrittenSurfaceCountOnlyFalls(t *testing.T) {
 	}
 	t.Logf("hand-written surfaces: %s", published)
 
-	compare := func(what string, have, want int) {
-		switch {
-		case have > want:
-			t.Errorf("%s: %d hand-written, above the baseline of %d: define the action once as an ops.Definition", what, have, want)
-		case have < want:
-			t.Errorf("%s: %d hand-written, below the baseline of %d: lower the baseline to %d in internal/ops/testdata/counts.json", what, have, want, have)
-		}
+	switch have, want := got.Registrations, base.Registrations; {
+	case have > want:
+		t.Errorf("registrations: %d hand-written, above the baseline of %d: define the action once as an ops.Definition", have, want)
+	case have < want:
+		t.Errorf("registrations: %d hand-written, below the baseline of %d: lower the baseline to %d in internal/ops/testdata/counts.json", have, want, have)
 	}
-	compare("registrations", got.Registrations, base.Registrations)
 }
 
 func definitionType(src sourceFile) func(ast.Expr) bool {
