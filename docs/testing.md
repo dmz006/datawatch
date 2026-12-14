@@ -3313,3 +3313,15 @@ Added 2026-12-12: story `TS-866` (`bash scripts/run-tests.sh --stories=TS-866`) 
 | **Steps** | `go test ./internal/server -run '^TestSetStateLiveRefusal'` and `SMOKE_ONLY=32 bash scripts/release-smoke.sh` |
 | **Expected** | HTTP 400, record unchanged, the kill action ends it |
 | **Result** | PASS |
+
+## Automation commands send the API token (next version above main)
+
+### BUG: `datawatch automation` commands were refused by a daemon with a token
+
+| Field | Details |
+|-------|---------|
+| **Description** | `automationAPI` sent no Authorization header, so against a daemon with `server.token` set the commands that use it got HTTP 401. |
+| **Steps** | `go test ./cmd/datawatch -run TestAutomationToken`; a throwaway daemon with a token, then `automation create`, `update --goal`, `get`. |
+| **Expected** | The token from the config or `DATAWATCH_TOKEN` is sent; with none, no header. The commands succeed. |
+| **Actual** | Fixed: unit test passes and `create`, `update --goal`, `get` succeed. Without the fix both token cases of the test fail and `create` answers 401. Release smoke section 78 was not run. `automation activate` still sends no token. |
+| **Result** | PASS |
