@@ -9,11 +9,11 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/dmz006/datawatch/internal/ops"
+	"github.com/dmz006/datawatch/internal/ops/opstest"
 )
 
 var apiDescriptions = []string{"docs/api/openapi.yaml", "internal/server/web/openapi.yaml"}
 
-// operationNodes reads one API description file as path, then lowercase method, then the operation as text.
 func operationNodes(t *testing.T, rel string) map[string]map[string]string {
 	t.Helper()
 	var doc struct {
@@ -107,5 +107,19 @@ func TestAPIGapsReportsMissingAndDifferingOperations(t *testing.T) {
 	}
 	if got := apiGaps(paths, files); !slices.Equal(got, want) {
 		t.Fatalf("apiGaps() =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Source: operation definition design (piece 58), "ops.OpenAPI() returns the paths of the definitions": a definition without a REST name is left out of the list.
+func TestOpenAPILeavesOutDefinitionsWithoutAName(t *testing.T) {
+	reg := &ops.Registry{}
+	def := opstest.Definition()
+	def.Names.REST = ops.RESTName{}
+	def.Surfaces.REST = ops.Offer{Reason: "no route"}
+	if err := reg.Register(def); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if got := reg.OpenAPI(); len(got) != 0 {
+		t.Fatalf("OpenAPI() = %v, want none", got)
 	}
 }
