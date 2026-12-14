@@ -12,8 +12,7 @@ import (
 // ended the chain was run again and the chain resumed.
 const decisionReopened = "reopened"
 
-// reopenable reports whether an ended member that is run again is followed: its Automation is blocked
-// on it, or is active while the join of its branch still waits. No other status is revived.
+// An active Automation is followed only while the join waits: a fired join has moved on without the branch.
 func reopenable(a *Automation, mem *AutomationMember) bool {
 	if mem == nil || (mem.Status != MemberBlocked && mem.Status != MemberFailed) {
 		return false

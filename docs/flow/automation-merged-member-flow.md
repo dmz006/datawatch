@@ -64,7 +64,7 @@ merged" with the reason kept, so the Automation keeps its blocked outcome.
 
 ```mermaid
 flowchart LR
-    X[member Automaton goes back to running] --> Q{Automation blocked on this member<br/>because it was cancelled?}
+    X[member Automaton goes back to running] --> Q{Member had ended, and the Automation is blocked<br/>on it, or is active while its branch join still waits?}
     Q -- no --> N[nothing changes]
     Q -- yes --> U[member running, Automation active,<br/>reopened decision recorded]
 ```
