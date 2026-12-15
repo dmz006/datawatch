@@ -489,7 +489,7 @@ automatically writes `.claude/settings.local.json` in the project dir before
 launching Claude Code. This installs:
 
 - **Save hook**: Every 15 messages, extracts recent exchanges and saves to memory
-- **Pre-compact hook**: Before context compression, saves topic summary
+- **Pre-compact hook**: Before context compression, saves topic summary (nothing when there are no topics)
 
 The installer writes `.claude/settings.local.json` in the project. It installs
 **nothing**, and says why in the daemon log (`[memory] ... not installed`), for a home

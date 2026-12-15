@@ -42,8 +42,7 @@ import (
 // name the tag sweep uses for launch-fact sessions.
 const launchLocalNode = "local"
 
-// launchRoles is the known launch-role vocabulary (docs/plans/
-// 2026-11-06-automata-pages-redesign.md section 12).
+// launchRoles is the fallback launch-role vocabulary for a Server with no role list.
 var launchRoles = map[string]bool{
 	"worker":     true,
 	"verifier":   true,

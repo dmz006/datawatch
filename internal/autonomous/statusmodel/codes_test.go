@@ -197,6 +197,10 @@ func byNames(t *testing.T, consts []srcConst, names ...string) []srcConst {
 // Their status rule is not decided, so the table has no entry for them.
 var undecidedFindingStates = []string{"StateTriaged", "StateFixed", "StateWontfix", "StateDuplicate"}
 
+// profileStates are the project profile states. A profile is not a status
+// level, so the status table has no entry for them.
+var profileStates = []string{"StateProposed", "StateApproved", "StateChanged"}
+
 type sources struct {
 	// engine maps a level to the engine status constants it must cover.
 	engine map[sm.Level][]srcConst
@@ -213,6 +217,7 @@ func readSources(t *testing.T) sources {
 	plans := parseConsts(t, planrecordsDir)
 
 	excluded := byNames(t, plans, undecidedFindingStates...)
+	excluded = append(excluded, byNames(t, plans, profileStates...)...)
 	var planStates []srcConst
 	for _, c := range ofType(t, plans, "State") {
 		if !slices.Contains(excluded, c) {
@@ -373,6 +378,33 @@ func TestEveryEngineValueAndWaitCauseHasACode(t *testing.T) {
 	if len(missing) > 0 {
 		sort.Strings(missing)
 		t.Errorf("%d engine values or wait causes have no code:\n%s", len(missing), strings.Join(missing, "\n"))
+	}
+}
+
+// Operator decision 2026-12-14: profile words are kept and get no status wording.
+// The exemption must therefore never be able to hide a plan or backlog state.
+func TestOnlyProfileStatesTakeNoStatusCode(t *testing.T) {
+	plans := parseConsts(t, planrecordsDir)
+	profile := byNames(t, plans, profileStates...)
+	want := planrecords.States(planrecords.KindProjectProfile)
+	var listed []planrecords.State
+	for _, c := range profile {
+		listed = append(listed, planrecords.State(c.value))
+	}
+	slices.Sort(listed)
+	slices.Sort(want)
+	if !slices.Equal(listed, want) {
+		t.Fatalf("profile states %v, planrecords lists %v", listed, want)
+	}
+	for _, c := range profile {
+		for _, k := range []planrecords.Kind{planrecords.KindPlan, planrecords.KindRegistryRow} {
+			if planrecords.ValidState(k, planrecords.State(c.value)) {
+				t.Errorf("%s %q is a valid state of %s: a status level would have no code", c.name, c.value, k)
+			}
+		}
+	}
+	if planrecords.ValidKind(planrecords.KindProjectProfile) {
+		t.Error("the project profile is a valid record kind")
 	}
 }
 

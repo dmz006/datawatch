@@ -571,3 +571,14 @@ func TestPlanRecordArchiveAndRestoreAuditActions(t *testing.T) {
 		t.Fatalf("archived entry: %+v", got[1])
 	}
 }
+
+// Source: design "the product record" (B4-89): products are not searched or listed as plan records; a kind=product filter is refused like any unknown kind.
+func TestPlanRecordSearchRefusesKindProduct(t *testing.T) {
+	r := newPlanRecordsRig(t)
+	for _, path := range []string{"/search?q=x&kind=product", "/search?q=x&kind=product&state=open"} {
+		rec := prCall(t, r.s, http.MethodGet, prBase+path, nil)
+		if rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), "state") {
+			t.Errorf("%s: want 400 for the kind alone, got %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+}

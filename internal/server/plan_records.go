@@ -503,7 +503,7 @@ func planRecordFilter(w http.ResponseWriter, r *http.Request, fixedKind planreco
 		Automaton: strings.TrimSpace(q.Get("automaton"))}
 	if v := q.Get("kind"); v != "" {
 		k := planrecords.Kind(v)
-		if !planrecords.ValidKind(k) || (fixedKind != "" && k != fixedKind) {
+		if k == planrecords.KindProduct || !planrecords.ValidKind(k) || (fixedKind != "" && k != fixedKind) {
 			planRecordsError(w, http.StatusBadRequest, `kind must match the route: "registry_row" or "finding"`)
 			return f, false
 		}

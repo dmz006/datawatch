@@ -204,7 +204,8 @@ with open(sys.argv[1]) as f:
                 if '<command-message>' not in content:
                     topics.add(' '.join(content.split()[:10]))
         except: pass
-print('[pre-compact] Topics: ' + '; '.join(list(topics)[:5]))
+topics.discard('')
+if topics: print('[pre-compact] Topics: ' + '; '.join(list(topics)[:5]))
 PYEOF
 2>/dev/null)
   [ -n "$SUMMARY" ] && curl -sk -X POST "$DATAWATCH_URL/api/test/message" \

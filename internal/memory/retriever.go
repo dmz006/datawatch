@@ -147,7 +147,7 @@ func (r *Retriever) SaveSessionSummary(projectDir, sessionID, task, summary stri
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	content := fmt.Sprintf("Task: %s\nSummary: %s", task, summary)
+	content := fmt.Sprintf("Task: in session %s\nSummary: %s", sessionID, summary)
 	vec, err := r.embedder.Embed(ctx, content)
 	if err != nil {
 		log.Printf("[memory] embedding session summary failed: %v", err)

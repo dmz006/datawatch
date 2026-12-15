@@ -43,6 +43,8 @@ What a pause holds, for the paused scope:
 - After a daemon restart the pause is still in force: the state is saved in `pause.json` in the data directory. An Automaton that was running is re-attached so work already in flight is adopted, but it starts nothing new until you resume.
 - The repo CI watch does not start its judge for a failed run in a paused repository. The run stays "judging" and is judged after you resume.
 
+- The finished-work sweep, the daily digest and the weekly audit wait too: a global pause holds all three, and a project pause stops the audit from recording new findings for that project. Findings already stored stay as they are.
+
 What a pause does not hold: tasks already holding a slot, the verification and judges of those tasks, supervisor sessions, schedules and operator sessions.
 
 ## Pause and resume

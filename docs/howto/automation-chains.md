@@ -469,7 +469,7 @@ the same approval gate the coordinator uses between members:
 
 | Entry member | What activation does |
 |---|---|
-| A plain Automaton | Starts it through its own gate (a paused one resumes; an approvable one runs). If the gate refuses it (for example the Automaton is not approved), nothing starts: the Automation becomes **blocked**, a decision note names the entry Automaton with the reason, and **one** alert says why it cannot start |
+| A plain Automaton | Starts it through its own gate (a paused one resumes; an approvable one runs). If the gate refuses it (for example the Automaton is not approved), nothing starts: the Automation becomes **blocked**, a decision note names the entry Automaton with the reason, and **one** alert says why it cannot start. One case recovers by itself: an entry that is still a **draft** keeps the cursor, and approving it (after planning) makes the Automation active and starts it |
 | A **fork** | Fires every branch in sorted order, each starting through its own gate, and evaluates the paired join. A branch the gate denies is recorded as failed (the decision notes why) while the startable branches still begin — the Automation stays **active** until the join settles under its `on_branch_failure` rule |
 | A **nested Automation** (`kind` `automation`) | Activates the child (it must be a draft with a startable entry of its own). When the child completes, is blocked or is cancelled, the matching edge on the parent member is followed, exactly as for any later nested member (section 4). A child that cannot be activated blocks the parent: one alert and a decision note carry the child's refusal |
 

@@ -99,22 +99,26 @@ func EnsureTaskWorktree(prd *PRD, task *Task, baseRepo, worktreeDir string) (pat
 		}
 	}
 	prepareWorktreeBestEffort(path)
-	restoreTaskVerifyFolder(prd, path, baseRepo, worktreeDir)
+	restoreTaskVerifyFolder(prd, task, path, baseRepo, worktreeDir)
 	return path, branch, nil
 }
 
-// restoreTaskVerifyFolder gives a new task worktree the whole untracked verify folder (lib.sh
-// too), as a script that sources lib.sh fails without it. Best effort; first source wins.
-func restoreTaskVerifyFolder(prd *PRD, path, baseRepo, worktreeDir string) {
+// restoreTaskVerifyFolder gives a new task worktree the untracked verify files, shared helpers
+// too, as a script that sources lib.sh fails without it. Best effort; first source wins.
+func restoreTaskVerifyFolder(prd *PRD, task *Task, path, baseRepo, worktreeDir string) {
 	if strings.TrimSpace(worktreeDir) == "" {
 		worktreeDir = defaultWorktreeDir("")
 	}
-	srcDirs := []string{
+	own := []string{
 		filepath.Join(worktreeDir, prd.ID, ".datawatch", "verify"),
 		savedVerifyScriptsDir(worktreeDir, prd.ID),
-		filepath.Join(baseRepo, ".datawatch", "verify"),
 	}
-	n, err := restoreVerifyScripts(srcDirs, path, nil)
+	n, err := restoreVerifyScripts(own, path, nil)
+	if err == nil {
+		var m int
+		m, err = restoreSharedVerifyFiles(prd, task, filepath.Join(baseRepo, ".datawatch", "verify"), path)
+		n += m
+	}
 	if err != nil {
 		log.Printf("[autonomous] task worktree: restore verification scripts into %s failed (non-fatal): %v", path, err)
 		return
@@ -122,6 +126,36 @@ func restoreTaskVerifyFolder(prd *PRD, path, baseRepo, worktreeDir string) {
 	if n > 0 {
 		log.Printf("[autonomous] task worktree: restored %d verification script(s) into %s", n, path)
 	}
+}
+
+// restoreSharedVerifyFiles copies from the main checkout only files this Automaton does not
+// name as a verification script: a same-named one there is another Automaton's old script.
+func restoreSharedVerifyFiles(prd *PRD, task *Task, srcDir, path string) (int, error) {
+	named := map[string]bool{}
+	name := func(script string) {
+		p := filepath.Clean(strings.TrimSpace(script))
+		if dir := filepath.Dir(p); filepath.Base(dir) == "verify" && filepath.Base(filepath.Dir(dir)) == ".datawatch" {
+			named[filepath.Base(p)] = true
+		}
+	}
+	name(task.VerificationScript)
+	for si := range prd.Story {
+		name(prd.Story[si].VerificationScript)
+		for ti := range prd.Story[si].Tasks {
+			name(prd.Story[si].Tasks[ti].VerificationScript)
+		}
+	}
+	files, err := listVerifyFiles(srcDir)
+	if err != nil {
+		return 0, err
+	}
+	shared := []string{}
+	for _, f := range files {
+		if !named[f] {
+			shared = append(shared, f)
+		}
+	}
+	return restoreVerifyScripts([]string{srcDir}, path, shared)
 }
 
 // taskWorktreeEnabled reports whether t gets its own worktree: the setting is

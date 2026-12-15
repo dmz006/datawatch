@@ -11,6 +11,17 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Profile record, product record, profile drift check, task verification script — v9.188.19
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Project profile record and its approval | `TestProfileValidatesEveryField`, `TestApprovalCoversExactContent`, `TestProfileRecordIsSealed`, `TestGeneralRecordRoutesRefuseProfiles` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/projprofile ./internal/server -count=1` | Field checks; approval covers the exact content; the record is sealed; general record reads and routes leave profiles out | Go unit | Yes | Pass | No | No command or route writes one yet |
+| Product record: one product per project, relations, roadmap plan | `TestProductRecordLoadsAfterRestart`, `TestProjectBelongsToAtMostOneProduct`, `TestAMisplacedOrBrokenProductFileIsSkippedAtOpen` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/planrecords -count=1` | Record loads after restart; a project is in at most one product; a misplaced or broken file is skipped at open | Go unit | Yes | Pass | No | No command or route creates one yet |
+| Files behind an approved profile changed: one finding | `TestChangedEvidenceFileRaisesOneFinding`, `TestChangedFileNeverChangesTheProfile`, `TestEvidenceFileIsARegularFileInsideTheProject` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/projprofile -count=1` | One finding; the profile is never changed; only a regular file inside the project counts | Go unit | Yes | Pass | No | Nothing runs the check yet |
+| A task worktree takes no named verification script from the main checkout | `TestATaskWorktreeTakesNoNamedVerifyScriptFromTheMainCheckout`, `TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous -run TaskWorktree -count=1` | The named script is reported missing; `lib.sh` still comes through | Go unit | Yes | Pass | No | Real worktree in a temporary repository |
+
+---
+
 ## Verifier restart, member pause wait and queue order — v9.188.17
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -37,6 +48,14 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | `Subscribe`'s error after cancel is checked, not swallowed | `TestPanicWhileHandlingADiscordMessageDoesNotEndTheProcess` | `go test ./internal/messaging/backends/discord` | Probe: forced error fails the test | Unit | Yes | Pass | No | No live Discord connection |
+
+## Project profile states take no status code — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The project profile states take no status code, and only those | `TestEveryEngineValueAndWaitCauseHasACode`, `TestOnlyProfileStatesTakeNoStatusCode` | `go test ./internal/autonomous/statusmodel` | Coverage table; the three profile states are named | Unit | Yes | Pass | No | No live run |
+
+---
 
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 
@@ -264,6 +283,20 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | A task merge that fails for any reason is recorded as a merge block | `TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit`, `TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge`, `TestMergeFailedBlockAlertsOnAChangedCauseAndKeepsARecordedBlock` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -run '^(TestFoldFinishedTaskRecordsBlockWhenRulesFileHasUncommittedEdit\|TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge\|TestMergeFailedBlockAlertsOnAChangedCauseAndKeepsARecordedBlock)$'` | A failed task merge records a `merge_failed` block with the error text, raises one alert on the first failure, keeps the block over a failing retry, and clears it when the merge lands | Go unit | **Yes** (`internal/autonomous/task_merge_failure_visible_test.go`) | Pass | **No** | Real stores on temp folders, no daemon; the web card was not run. |
+
+---
+
+## Guarded spec edit, held filter, plan size, reopened proof, draft first member — next version above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `PATCH /api/autonomous/prds/{id}` `expected_rev` (`409`) | `prd_edit_stale_test.go`, `autonomous_prd_edit_stale_test.go` | `go test ./internal/autonomous ./internal/server` | Stale revision refused, nothing saved | unit | Yes | Pass | No | REST only |
+| `GET /api/autonomous/prds?status=held` | `automata_list_held_test.go`, `autonomous_list_held_test.go` | `go test ./internal/autonomous ./internal/server` | Held Automata selected | unit | Yes | Pass | No | No browser run |
+| Plan holds 2000 linked items | `TestPlanHolds2000AndTimelineLoadsByLevel` | `go test ./internal/server -run TestPlanHolds2000AndTimelineLoadsByLevel` | 2000 accepted, 2001 refused | unit | Yes | Pass | No | No timing at that size |
+| Reopening sets merge proof aside | `reopen_clears_merge_proof_test.go` | `go test ./internal/autonomous` | Reset no longer reads completed | unit | Yes | Pass | No | No real git landing |
+| Draft first member waits and starts on approval; `return_to_draft` accepts it | `automation_draft_first_member_test.go`, `automation_return_to_draft_test.go` | `go test ./internal/autonomous ./internal/server` | Starts once; other blocked entries stay | unit | Yes | Pass | No | Fake starter; the approval notice text is not asserted |
+| No node grouping on Automata and Automation lists | `app-list-group-by-node.test.js`, `app-automata-list-modes.test.js` | `node --test internal/server/web/` | Option absent, stored choice ignored | unit | Yes | Pass | No | No browser run |
+| Project policy found by project link | `project_policy_link_test.go`, `project_policy_lookup_test.go` | `go test ./internal/autonomous ./cmd/datawatch` | Link first, cleaned directory as fallback | unit | Yes | Pass | No |  |
 
 ---
 
@@ -511,6 +544,7 @@ Related defects are grouped into one batch Automaton (one story per defect, shar
 | CLI: `datawatch autonomous defect intake|batches|split|tiny-fix-check` | `TestDefectCLIWiring`, `TestDefectCLIIntake`, `TestDefectCLIIntakeValidation`, `TestDefectCLIBatchesAndSplit`, `TestDefectCLITinyFixCheck`, `TestDefectCLIHTTPError` | `env -u TMUX -u TMUX_TMPDIR go test ./cmd/datawatch/ -count=1 -run '^TestDefectCLI'` | Each verb sends the right request and prints the answer; a missing argument is refused before any call | Go unit | **Yes** (`cmd/datawatch/cli_autonomous_defect_test.go`) | Pass | No | Not run against a live daemon. |
 | Comm verbs: `autonomous defect-intake`, `defect-batches`, `defect-split` | `TestDefectIntakeCommPrintsRouteAndReason`, `TestDefectIntakeCommUsageNoNetwork`, `TestDefectBatchesComm`, `TestDefectSplitComm`, `TestDefectCommErrorSurfaces` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/router/ -count=1 -run '^TestDefect'` | Each verb prints the route and reason or the batch list; usage errors make no network call | Go unit | **Yes** (`internal/router/defect_queue_test.go`) | Pass | No | Not sent through a live chat channel. |
 | Web settings and five locales | `TestDefectQueueLocales` (locale guard, `internal/server/v5280_locales_test.go`) and the web node tests | `env -u TMUX -u TMUX_TMPDIR go test ./internal/server/ -count=1 -run '^TestDefectQueueLocales$'` and `node --test` in `internal/server/web` | All 23 `settings_defect_queue_*` keys exist in en, de, es, fr and ja | Go unit and node | **Yes** | Pass | No | Not driven in a browser. |
+| Finished-work sweep, digest and weekly audit obey the operator pause (batch 774a0001) | `TestFinishedWorkSweepDoesNothingWhilePaused`, `TestFinishedWorkTickRecordsNothingForAPausedProject`, `TestProbeDigestHeldWhilePaused`, `TestFinishedWorkAuditKeepsStoredFindingsOfAPausedProject` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous/ -count=1 -run 'FinishedWork\|Probe'` | A global pause holds the idle tick, the digest and the audit; a project pause stops new findings for that project | Go unit | **Yes** | Pass | No | Stand-in: fake git (`composeGit`); not run against a real repository or daemon. |
 
 ---
 ## Observer pull mode — pull-mode status and the changed peers list contract — unreleased
@@ -1172,7 +1206,7 @@ A live sandbox-daemon check ran on 2026-11-02 (`scripts/checks-and-ship-live-che
 
 The entry member of an Automation may be a **fork** (the paired join must not complete at start), a **nested Automation** (a runnable entry member of its own) or a **plain Automaton**. Activation enters the entry member through the same approval gate used between members in every kind: a fork entry fires all of its branches in sorted order, each through its own gate, with a denied branch recorded failed while the others still start, then evaluates the paired join; a nested entry activates its child and follows the matching parent edge when the child settles. A plain entry that the gate refuses blocks the Automation, names the PRD in a decision note and raises one alert.
 
-A second operation — **return-to-draft** — sends a blocked Automation that has never started a member back to `draft`, where it can be edited and reactivated as if it had never started. It is refused with HTTP 409 when the Automation is not blocked, or a member already started (`CurrentMemberID` set, a cursor sat on a member, or non-empty `ActiveCursors`), or the caller's `expected_version` does not match the record's version.
+A second operation — **return-to-draft** — sends a blocked Automation that has never started a member back to `draft`, where it can be edited and reactivated as if it had never started. It is refused with HTTP 409 when the Automation is not blocked, or a member already started, or a cursor sat on a member that was not a draft when it blocked, or the caller's `expected_version` does not match the record's version.
 
 Operator: [howto/automation-chains.md](howto/automation-chains.md), sections *Activate an Automation whose entry is a fork or a nested Automation* and *Return a blocked Automation to the draft (before anything started)*. API: `POST /api/automations/{id}/return_to_draft` (both `docs/api/openapi.yaml` and `internal/server/web/openapi.yaml`); the activate endpoint now documents the entry-member kinds. Design: `docs/plans/2026-10-14-automation-orchestration-design.md`.
 
@@ -1923,3 +1957,17 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Project policy block `pull_request_*` (four keys, `POST /api/projects`, YAML) | **Yes** (`internal/autonomous/landing_settings_test.go`, `internal/config`) | **Sandbox** | Smoke section 105 on the same sandbox daemon: `POST /api/projects` with the four values, `GET /api/projects/<name>` reads them back, a `pull_request_max_open` of 0 refused with 400, the project deleted after. YAML is checked by the unit tests only. |
 | Web Settings and Project policy panel rows | **No** | **No** | No row yet; the settings-table screen adds them. |
 | Chat `configure`, CLI `config set`, MCP `config_set` | **No** | **No** | Reach the same write path; not driven by a test of their own. |
+
+## Session summary row and the pre-compact hook
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| Pre-compact hook: nothing saved without a topic, one memory for a user message (installed hook and `hooks/` copy) | **Yes** (`internal/memory/summary_row_bounded_test.go`) | **Sandbox** | Release smoke pre-compact hook section, offline, on its own daemon with no server token (the installed hook sends none); 4 of 4 |
+| Session summary row holds the session pointer, not the task text | **Yes** (`internal/memory/summary_row_bounded_test.go`, stand-in store and embedder) | **No** | Not run against a daemon: saving the row needs an embedding model |
+
+## Session start checks launch_role against the role list (B7-04)
+
+| Interface | Tested | Validated | Test conditions and notes |
+|---|---|---|---|
+| `POST /api/sessions/start` `launch_role` (role list, `doer` and `watcher` accepted, unknown role refused naming the list) | **Yes** (`internal/server/session_launch_role_list_test.go`) | **No** | Smoke section 99 starts a `doer` session and refuses `root`; not run on a live daemon in this card. The daemon wiring (`cmd/datawatch/main.go` `SetRoleList`) is confirmed by reading only. |
+| MCP `session_start` and CLI `launch_role` help | **No** | **No** | Forward the same field; the help text was not driven by a test. |

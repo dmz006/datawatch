@@ -8421,6 +8421,101 @@ if [[ "$SECTION_SKIP" != "1" ]]; then
   fi
 fi
 
+H "Pre-compact hook: a transcript with no user message saves nothing, one user message saves one memory"
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section: do not start the throwaway daemon
+elif [[ "$EXTERNAL_DAEMON" -ne 0 || -z "${_DW_BIN:-}" ]]; then
+  skip "pre-compact hook: needs a daemon this script starts"
+else
+  # The installed hook sends no API token, so this daemon keeps server.token at its empty default.
+  PC_DIR="$TEST_WORK_DIR/precompact"
+  mkdir -p "$PC_DIR/data" "$PC_DIR/claude-config"
+  PC_PORT="$(free_port)"
+  PC_BASE="http://127.0.0.1:${PC_PORT}"
+  cat > "$PC_DIR/config.yaml" <<YAML
+data_dir: ${PC_DIR}/data
+hostname: dw-smoke-precompact
+server:
+  enabled: true
+  host: 127.0.0.1
+  port: ${PC_PORT}
+  tls_enabled: false
+  token: ""
+memory:
+  enabled: true
+  backend: sqlite
+  embedder: ""
+YAML
+  pc_rows() {
+    curl -s --max-time 10 "$PC_BASE/api/memory/list?n=100" |
+      python3 -c 'import json,sys; print(len(json.load(sys.stdin) or []))' 2>/dev/null || echo "unread"
+  }
+  pc_hook() { # <hook script> <transcript line>
+    printf '%s\n' "$2" > "$PC_DIR/transcript.jsonl"
+    DATAWATCH_URL="$PC_BASE" DATAWATCH_TOKEN="" bash "$1" \
+      <<<"{\"transcript_path\":\"$PC_DIR/transcript.jsonl\"}" >/dev/null 2>&1
+  }
+  PC_UP=0
+  if CLAUDE_CONFIG_DIR="$PC_DIR/claude-config" td_start "$_DW_BIN" "$PC_DIR/config.yaml" "$PC_DIR/daemon.log"; then
+    PC_PID="$TD_LAST_PID"
+    for _ in $(seq 1 120); do
+      curl -sf --max-time 2 "$PC_BASE/api/health" >/dev/null 2>&1 && { PC_UP=1; break; }
+      sleep 0.5
+    done
+  fi
+  if [[ $PC_UP -ne 1 ]]; then
+    ko "pre-compact hook: the throwaway daemon did not start: $(tail -2 "$PC_DIR/daemon.log" 2>/dev/null | tr '\n' ' ' | head -c 300)"
+  else
+    # The copy the daemon installs, then the copy in hooks/ that an operator installs by hand.
+    for PC_CASE in "installed|$PC_DIR/data/hooks/datawatch_precompact_hook.sh|build" \
+                   "by-hand|$REPO_DIR/hooks/datawatch_precompact_hook.sh|docs"; do
+      IFS='|' read -r PC_NAME PC_SCRIPT PC_WORD <<<"$PC_CASE"
+      PC_BEFORE=$(pc_rows)
+      pc_hook "$PC_SCRIPT" '{"message":{"role":"user","content":""}}'
+      PC_EMPTY=$(pc_rows)
+      if [[ -f "$PC_SCRIPT" && "$PC_BEFORE" != "unread" && "$PC_EMPTY" == "$PC_BEFORE" ]]; then
+        ok "pre-compact hook ($PC_NAME): no user message saved nothing"
+      else
+        ko "pre-compact hook ($PC_NAME): no user message, memory rows $PC_BEFORE -> $PC_EMPTY"
+      fi
+      pc_hook "$PC_SCRIPT" "{\"message\":{\"role\":\"user\",\"content\":\"fix the $PC_WORD\"}}"
+      PC_AFTER=$(pc_rows)
+      if [[ "$PC_EMPTY" != "unread" && "$PC_AFTER" == "$((PC_EMPTY + 1))" ]] &&
+        curl -s --max-time 10 "$PC_BASE/api/memory/list?n=100" | grep -qF "[pre-compact] Topics: fix the $PC_WORD"; then
+        ok "pre-compact hook ($PC_NAME): one user message saved one memory with its topic"
+      else
+        ko "pre-compact hook ($PC_NAME): one user message, memory rows $PC_EMPTY -> $PC_AFTER"
+      fi
+    done
+  fi
+  [[ -n "${PC_PID:-}" ]] && td_stop_one "$PC_PID"
+fi
+
+# ---------------------------------------------------------------------------
+H "99. Session start: launch_role checked against the role list"
+RL_TMP=$(mktemp)
+RL_CODE=$(curl "${curl_args[@]}" -o "$RL_TMP" -w '%{http_code}' -X POST -H "Content-Type: application/json" \
+  -d '{"task":"smoke-role-list-doer","launch_role":"doer"}' "$BASE/api/sessions/start" 2>/dev/null || echo "000")
+RL_BODY=$(cat "$RL_TMP" 2>/dev/null); rm -f "$RL_TMP"
+if [[ "$RL_CODE" == "400" ]] && grep -q 'role list' <<<"$RL_BODY"; then
+  ko "POST /api/sessions/start refused launch_role doer as not in the role list (HTTP 400)"
+elif [[ "$RL_CODE" =~ ^2 ]]; then
+  ok "POST /api/sessions/start accepts launch_role doer (HTTP $RL_CODE)"
+  RL_SID=$(printf '%s' "$RL_BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("full_id",""))' 2>/dev/null)
+  [[ -n "$RL_SID" ]] && curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"id\":\"$RL_SID\"}" "$BASE/api/sessions/kill" >/dev/null 2>&1
+else
+  skip "launch_role doer: session start did not succeed (HTTP $RL_CODE), so the role check is not shown"
+fi
+RL_TMP=$(mktemp)
+RL_ROOT=$(curl "${curl_args[@]}" -o "$RL_TMP" -w '%{http_code}' -X POST -H "Content-Type: application/json" \
+  -d '{"task":"smoke-role-list-root","launch_role":"root"}' "$BASE/api/sessions/start" 2>/dev/null || echo "000")
+if [[ "$RL_ROOT" == "400" ]] && grep -q 'not in the role list' "$RL_TMP" 2>/dev/null; then
+  ok "POST /api/sessions/start refuses launch_role root and names the role list (HTTP 400)"
+else
+  ko "POST /api/sessions/start should refuse launch_role root with 400 naming the list (got HTTP $RL_ROOT)"
+fi
+rm -f "$RL_TMP"
+
 # ---------------------------------------------------------------------------
 H "Summary"
 echo "  Pass:  $PASS"

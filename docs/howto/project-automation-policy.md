@@ -313,12 +313,15 @@ Reading any of these never writes anything; only a key you set in the panel, a
 ## How it behaves
 
 - **A project is a value, not a switch.** A policy block set on a project applies to every Automaton
-  that belongs to that project (see *Project membership* in the definitions), and does not apply to any other project. No
+  that belongs to that project (see *Project membership* in the definitions: its own link, the link of
+  its Automation or of an ancestor, then its project directory, where a trailing slash or other spelling
+  of the same path does not matter), and does not apply to any other project. No
   per-project on/off flag: absence of the key *is* the off position, and it means *defer to the
   daemon*.
 - **The effective read tells you which side won.** Every read surface resolves the same way the
   daemon does at use time: Automaton first, then project, then daemon. So the badge is a promise —
-  the value you see is the value in force for that Automaton right now, not a stored field.
+  the value you see is the value in force for that Automaton right now, not a stored field. Name the
+  project the Automaton belongs to: the read uses the project you name, not the Automaton's link.
 - **A value you set stays until you unset it.** A project value persists in `~/.datawatch/config.yaml`
   across daemon restarts, like the rest of the file.
 - **The daemon's values are never changed by this panel.** Setting

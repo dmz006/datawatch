@@ -1144,7 +1144,6 @@ func (s *HTTPServer) SetComputeRegistry(r *compute.Registry) {
 	}
 }
 
-// SetRoleList wires the daemon's one role list into the REST server.
 func (s *HTTPServer) SetRoleList(l *roles.List) {
 	if s.api != nil {
 		s.api.SetRoleList(l)

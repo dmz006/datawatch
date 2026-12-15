@@ -543,7 +543,9 @@ Closed work (archived, cancelled, rejected) cannot be forced.
 
 A force moves the old completion proof (release, merge commit, merge time,
 source and a `landed` landing record) into `proof_history` on the record. A
-second force for the same commit is refused.
+second force for the same commit is refused. A reset to draft, and a task reset
+that reopens completed, cancelled, rejected or archived work (or work with a
+closed outcome), move the proof the same way.
 
 The refusal reason shows wherever a start error shows (the CLI error, the chat
 reply, the MCP result, the REST 400 body and the web app's error toast), and

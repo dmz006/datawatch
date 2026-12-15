@@ -1608,7 +1608,7 @@ default. Recorded as a follow-up in the backlog.
 | `node --check internal/server/web/app.js` | PASS |
 | `make build` | PASS (`bin/datawatch` → `datawatch v9.0.82`) |
 | `make install` + `systemctl --user restart datawatch` | PASS (`datawatch version` → `datawatch v9.0.82`; `/api/info` → `9.0.82`) |
-| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 107 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in), and the Automaton stale spec save section 98 (a save at an old revision is refused), and the proxy settings section 104 and the pull-request landing settings section 105; section 73 covers capabilities, the summary list, alert counts and API gzip) |
+| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 108 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in), and the Automaton stale spec save section 98 (a save at an old revision is refused), and the proxy settings section 104 and the pull-request landing settings section 105; section 73 covers capabilities, the summary list, alert counts and API gzip) |
 
 ## v9.0.83 — Session-tracker git growth: output.log out of history, no implicit auto-gc (2026-10-14)
 
@@ -3389,3 +3389,39 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | Every event of the second file is traced. |
 | **Actual** | Before the fix: "the next file holds 6 and 4 of them were traced". After: ok. The later real run has not been done. |
 | **Result** | PASS (unit level) |
+
+## Session summary row and the pre-compact hook (2026-12-12)
+
+### BUG: a session summary held the whole task text, and the pre-compact hook saved a line with no topics
+
+| Field | Details |
+|-------|---------|
+| **Description** | The summary row saved to memory copied the whole task text. The pre-compact hook posted `remember: [pre-compact] Topics: ` for a transcript with no user message. |
+| **Steps** | `go test ./internal/memory`; then the pre-compact hook section of `scripts/release-smoke.sh` (`SMOKE_ONLY=Pre-compact`) in an offline sandbox, with the hook the daemon installs and the copy in `hooks/`. |
+| **Expected** | The summary row names the session and does not copy the task. A transcript with no user message saves nothing; one with a user message saves one memory with its topic. |
+| **Actual** | Fixed: unit tests pass, smoke 4 of 4. With the empty-topics guard removed, the empty-transcript check fails for that hook copy. The daemon this section starts has no server token, because the installed hook sends none. The summary row is checked by unit test only, with a stand-in store and embedder. |
+| **Result** | PASS |
+
+## Task worktree verification scripts from the main checkout (2026-12-11)
+
+### BUG: a task worktree took an old verification script from the project's checkout
+
+| Field | Details |
+|-------|---------|
+| **Description** | A new task worktree copied any file in the project checkout's `.datawatch/verify/` that the Automaton's own folders lacked, so an old script with the same name ran where "does not exist" was due, and the script written in the task spec was not written. Found by reading the code, before release. The checkout now supplies only files no task or story of the Automaton names. |
+| **Steps** | `go test -count=1 -run 'TakesNoNamedVerifyScript\|TakesNothingFromAMainCheckout\|HasTheVerifyFolderAndLibSh' ./internal/autonomous/`; then undo `task_worktree.go:152` (`shared := []string{}` to `var shared []string`) and remove `task_worktree.go:141`, one at a time, and run `TakesNothingFromAMainCheckout` on each. |
+| **Expected** | All pass: `lib.sh` is in the task worktree and each named script is reported missing. Each undone guard makes `TakesNothingFromAMainCheckout` fail. |
+| **Actual** | Fixed: the named and neighbouring worktree tests pass (57 PASS lines, `ok` in 1.2s). Undoing line 152 or removing line 141 each fails `TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript`. |
+| **Result** | PASS |
+
+## Finished-work sweep under the pause (batch 774a0001, 2026-12-11)
+
+### BUG: the weekly audit recorded findings for a paused project, and the digest hold had no test
+
+| Field | Details |
+|-------|---------|
+| **Description** | A project pause did not stop the weekly audit (`RunFinishedWorkAudit`) from recording a new finding for the paused project's Automaton. The global pause's digest hold (`finished_work.go`, digest) had no test, so removing it stayed green. |
+| **Steps** | Offline sandbox: `go test ./internal/autonomous -run '^(TestFinishedWorkSweepDoesNothingWhilePaused\|TestFinishedWorkTickRecordsNothingForAPausedProject\|TestProbeDigestHeldWhilePaused\|TestFinishedWorkAuditKeepsStoredFindingsOfAPausedProject)$' -count=1`. Mutant 1: remove the digest hold `&& !paused`; `TestProbeDigestHeldWhilePaused` fails with `paused: 1 digest(s) sent, want 0`. Mutant 2: make the audit's project-pause check `blocked && false`; `TestFinishedWorkTickRecordsNothingForAPausedProject` fails with `paused project: 1 finding(s) recorded, want 0`. Mutant 3: remove the loop that keeps a paused project's stored finding; `TestFinishedWorkAuditKeepsStoredFindingsOfAPausedProject` fails with `stored finding after the audit`. Mutant 4: remove only its `res.ByCause[kept.Cause]++`; the same test fails with `want probe_cause 1`. The rig uses a fake git (`composeGit`); a run on a real repository is not done. |
+| **Expected** | Under a project pause the audit records no new finding for that project and keeps the stored ones; under a global pause no digest is sent. |
+| **Actual** | Fixed: the four tests pass; all four mutants fail as described. |
+| **Result** | PASS |

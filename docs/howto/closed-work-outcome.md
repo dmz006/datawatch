@@ -113,7 +113,10 @@ with the reason. It does this before boot resume and on every poll.
 Only you reopen a closed record: your own task reset (web app, CLI, chat or the
 MCP tool without a session credential), reset to draft, or the force past the
 shipped-work rule. Each one clears the outcome and records
-`closed_outcome_cleared` with what it was. There is no setting that turns this
+`closed_outcome_cleared` with what it was. Reset to draft and a reopening task
+reset also move the old merge proof to `proof_history` (the decision names the
+commit and release), so the record does not read completed until the new work
+lands. There is no setting that turns this
 rule off.
 
 One exception to "never touched": the one-time unarchive repair still looks at

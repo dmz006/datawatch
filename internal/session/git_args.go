@@ -3,6 +3,8 @@ package session
 import (
 	"fmt"
 	"strings"
+
+	"github.com/dmz006/datawatch/internal/git"
 )
 
 // checkGitArg rejects values that git could read as an option or that carry
@@ -28,19 +30,8 @@ func validateGitRef(kind, v string) error {
 	if err := checkGitArg(kind, v); err != nil {
 		return err
 	}
-	if strings.ContainsAny(v, " ~^:?*[\\") {
-		return fmt.Errorf("invalid git %s %q: forbidden character", kind, v)
-	}
-	if v == "@" || strings.Contains(v, "..") || strings.Contains(v, "@{") ||
-		strings.Contains(v, "//") || strings.HasPrefix(v, "/") ||
-		strings.HasSuffix(v, "/") || strings.HasSuffix(v, ".") ||
-		strings.HasSuffix(v, ".lock") {
-		return fmt.Errorf("invalid git %s %q: malformed ref", kind, v)
-	}
-	for _, part := range strings.Split(v, "/") {
-		if strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
-			return fmt.Errorf("invalid git %s %q: malformed ref", kind, v)
-		}
+	if why := git.RefNameProblem(v); why != "" {
+		return fmt.Errorf("invalid git %s %q: %s", kind, v, why)
 	}
 	return nil
 }
