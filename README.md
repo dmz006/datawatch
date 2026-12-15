@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.19 (2026-12-15).** The finished-work sweep, daily digest and weekly audit obey the operator pause; a session summary saved to memory names the session instead of copying the task text, and the pre-compact hook saves nothing when it finds no topic; a task worktree takes no named verification script from the project's checkout. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.20 (2026-12-15).** The data folder gets an `ownership` folder for a ledger of what datawatch creates (nothing is recorded in it yet); the record of a request datawatch does not yet deliver is kept in a file and survives a restart, and a finished Automaton files no bug request; one bulk attach to a plan takes up to 2000 ids. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 
