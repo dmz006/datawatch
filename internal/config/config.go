@@ -5246,18 +5246,14 @@ const (
 // autonomous.rules_file is unset.
 const defaultProtectedRulesFile = "AGENT.md"
 
-// DefaultProtectedPaths returns the protected-path list that applies when
-// autonomous.automation.protected_paths is unset or empty: the effective
-// project rules file (rulesFile, AGENT.md when empty), the supervisor rules
-// document, CODEOWNERS and the workflows directory. The entries are
-// normalised the same way as an explicit list.
+// DefaultProtectedPaths is the list used when protected_paths is unset or empty.
+// It holds only paths any project can have; a project adds its own in its settings.
 func DefaultProtectedPaths(rulesFile string) []string {
 	if strings.TrimSpace(rulesFile) == "" {
 		rulesFile = defaultProtectedRulesFile
 	}
 	return NormalizeProtectedPaths([]string{
 		rulesFile,
-		"docs/plans/2026-10-17-supervisor-rules-and-lessons.md",
 		"CODEOWNERS",
 		".github/workflows/",
 	})

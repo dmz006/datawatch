@@ -9,7 +9,6 @@ import (
 
 var wantDefaultProtected = []string{
 	"AGENT.md",
-	"docs/plans/2026-10-17-supervisor-rules-and-lessons.md",
 	"CODEOWNERS",
 	".github/workflows/",
 }

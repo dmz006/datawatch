@@ -44,10 +44,10 @@ exec_steps:
 
 An Automaton hands its tasks to workers, and a worker can edit any file inside
 the project. Some files must not change without you: the file that holds the
-project's rules, the supervisor rules, the code owners file and the workflow
-files. A worker that weakens the rules it is judged by, or that edits a
-workflow so a check passes, makes everything after it untrustworthy, and
-nothing in the history says who did it.
+project's rules, the code owners file and the workflow files. A worker that
+weakens the rules it is judged by, or that edits a workflow so a check passes,
+makes everything after it untrustworthy, and nothing in the history says who
+did it.
 
 **Protected paths** close that gap. They are a list of files and directories
 that an Automaton task may not change without a decision from you. Two parts
@@ -69,7 +69,6 @@ With no setting made, the protected list is:
 | Entry | What it covers |
 |---|---|
 | The project rules file | The file named by `autonomous.rules_file`, `AGENT.md` when that is unset. A project that uses `RULES.md` sets `autonomous.rules_file: RULES.md` and the default list follows |
-| `docs/plans/2026-10-17-supervisor-rules-and-lessons.md` | The supervisor rules |
 | `CODEOWNERS` | The code owners file |
 | `.github/workflows/` | Every workflow file, at any depth |
 
@@ -344,9 +343,8 @@ directory. You want both protected, plus the code owners file.
    $ datawatch config set autonomous.automation.protected_paths "RULES.md,ops/,CODEOWNERS"
    ```
 
-   The explicit list replaces the defaults, so the supervisor rules and the
-   workflow directory are no longer protected here. Add
-   `.github/workflows/` if you want it too.
+   The explicit list replaces the defaults, so the workflow directory is no
+   longer protected here. Add `.github/workflows/` if you want it too.
 
 2. **A task goes beyond its job.** An Automaton adds a health endpoint. Task 2,
    *Add the health route*, declared `api/health.go`. The worker also edits
