@@ -11,6 +11,17 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Ownership ledger, verification files, return to draft and the 2000 limit — v9.188.20
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Ownership ledger opened at start | `TestRowSurvivesReopenAndIsSealed`, `TestRowStatesMoveOnlyForward`, `TestEveryWriteIsAudited`, `TestOwnershipWiringAuditsWritesInBothFormats`, `TestDaemonStart_OpensTheOwnershipLedger` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/ownership ./cmd/datawatch -run 'Ownership|Row|Register|Owner' -count=1` | A row survives a reopen and is sealed; states move forward only; each write is audited in both formats; the daemon opens the ledger | Go unit | **Yes** | Pass | **No** | Nothing registers a row yet; no daemon run |
+| A task worktree gets every verification file | `TestTaskWorktreeGetsEveryVerificationFileNotOnlyItsOwnScript`, `TestTaskWorktreeWithNoScriptStillGetsTheVerificationHelpers` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous -run 'TestTaskWorktree(GetsEvery|WithNoScript)' -count=1` | The helper beside a script is copied, with or without a script of the task's own | Go unit | **Yes** | Pass | **No** | Tests only; main already had the behaviour |
+| An Automation blocked on a draft member returns to draft | `TestAutomationReturnToDraftRestWiring`, `TestAutomationReturnToDraftRefusals` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/server -run TestAutomationReturnToDraft -count=1` | A cursor on a draft member is allowed; a started member or any other cursor is refused with 409 | Go unit | **Yes** | Pass | **No** | This row renames one helper and cuts comments; no behaviour change |
+| A plan takes 2000 linked items; a bulk attach takes 2000 ids | `TestPlanTakes2000LinkedItemsAndRefuses2001`, `TestBulkAttachTakes2000IDsAndRefuses2001` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/planrecords ./internal/server -run 'Takes2000' -count=1` | 2001 is refused: `too many automata (max 2000)` for a plan, `ids holds at most 2000 entries` for a bulk attach | Go unit | **Yes** | Pass | **No** | Smoke block "Plan link limit" posts 2001 ids to a plan that does not exist |
+
+---
+
 ## Profile record, product record, profile drift check, task verification script — v9.188.19
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -300,7 +311,7 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
-## Record-only requests kept on disk — next minor above main
+## Record-only requests kept on disk — v9.188.20
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
