@@ -18,7 +18,7 @@ func TestOwnershipWiringAuditsWritesInBothFormats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer auditLog.Close()
+	defer func() { _ = auditLog.Close() }()
 	if err := auditLog.EnableCEFMirror(); err != nil {
 		t.Fatal(err)
 	}
