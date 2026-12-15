@@ -11,7 +11,7 @@ import (
 	"github.com/dmz006/datawatch/internal/session"
 )
 
-// Design piece 50: a start dirties no tracked file; docs/howto/automata-rules-and-context.md keeps the rules file the operator's.
+// Design piece 50: the daemon never writes into rules files by default (docs/datawatch-definitions.md "Rules files").
 func TestStartingASessionLeavesNoTrackedRulesFileModified(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
