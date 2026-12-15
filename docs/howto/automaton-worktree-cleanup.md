@@ -661,6 +661,18 @@ daemon log are where to look.
 4. Happy with that list: `datawatch config set autonomous.automation.cleanup_mode on`.
 5. After the next passes the same read shows `removed` and `freed` filled in.
 
+## What the ownership pass finds
+
+Beside the passes above, a reconcile pass compares the [ownership ledger](../datawatch-definitions.md#ownership-ledger) with what is really there, at every coordinator tick and at daemon start. It **removes nothing**, in any `cleanup_mode`; it only records and tells. It looks only at datawatch's own places: the `automaton/` branches of the project repositories the ledger knows, the work tree folder, the temporary folders whose names start `datawatch-` or `dw-merge-`, the `.datawatch-rebase-` folders in a repository, and processes working inside those temporary folders. A `.datawatch-rebase-` folder is a git working copy: the pass reports it and never deletes it.
+
+- A thing with no ledger row raises a finding titled `no owner: <kind> <path>`. Give the thing a row, or remove it yourself; the finding closes on the next pass.
+- A row that is `alive` or `ended` whose thing is gone (the branch, folder or process no longer exists, or the pushed branch is no longer on the remote) is closed as removed, with the reason `gone`.
+- An `alive` folder row written by an earlier daemon run is ended when no process holds the folder. A folder a process holds, or one whose holders cannot be read (any platform without a readable `/proc`), keeps its row.
+- A row that is `ended` past its end with the thing still there raises `owner ended, not removed: <kind> <path>` for work trees, branches and folders when `cleanup_mode` is `on`. For anything else, or in `report` or `off`, one summary finding reads `<n> <kind> ended, not removed (removal is off): list them with the ledger command`.
+- Things made before the ledger have no row. They are counted, one finding per kind (`<n> <kind> made before the ledger have no row`), and the daemon log lists them one line each.
+
+The remote is read only for a repository that has pushed-branch rows. When a pass takes over a second, the remote is read at most every ten minutes. This is fixed, not a setting.
+
 ## What it never does
 
 It never removes a branch with commits that are not on the default branch,
