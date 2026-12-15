@@ -31127,7 +31127,7 @@ function _postShipSetEnabled(i, v) { _postShipSet(i, { enabled: !!v }); }
 function _postShipSetKind(i, v) {
   const hooks = window._postShipHooks || [];
   if (!hooks[i]) return;
-  if (v === 'builtin') hooks[i] = Object.assign({}, hooks[i], { kind: 'builtin', builtin: 'parity_issue' });
+  if (v === 'builtin') hooks[i] = Object.assign({}, hooks[i], { kind: 'builtin', builtin: (hooks[i].builtin && hooks[i].builtin !== 'registry_row') ? hooks[i].builtin : 'parity_issue' });
   else hooks[i] = Object.assign({}, hooks[i], { kind: 'command', command: hooks[i].command || '' });
   window._postShipHooks = hooks;
   _postShipRenderHooks();

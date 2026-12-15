@@ -1,5 +1,5 @@
-// Post-ship hook editor: the retired registry_row built-in is not offered for a new
-// or kind-changed hook, and a saved registry_row hook keeps it.
+// Source: docs/howto/post-ship-hooks.md, built-ins: registry_row is not offered for a new or
+// kind-changed hook, and a saved registry_row hook keeps it.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,6 +59,14 @@ test('a saved registry_row hook still shows registry_row, selected', () => {
   run(sandbox, "window._postShipHooks = [{ name: 'old', kind: 'builtin', builtin: 'registry_row', command: '', enabled: true }];");
   const html = run(sandbox, '_postShipRowHTML(window._postShipHooks[0], 0)');
   assert.ok(html.includes('value="registry_row" selected'));
-  // Rendering alone does not change the saved hook.
   assert.equal(run(sandbox, 'window._postShipHooks[0].builtin'), 'registry_row');
+});
+
+test('a hook switched to command and back keeps its built-in, except registry_row', () => {
+  const sandbox = loadApp();
+  for (const [before, after] of [['notify', 'notify'], ['mark_completed', 'mark_completed'], ['registry_row', 'parity_issue']]) {
+    run(sandbox, `window._postShipHooks = [{ name: 'h', kind: 'builtin', builtin: '${before}', command: '', enabled: true }];`);
+    run(sandbox, "_postShipSetKind(0, 'command'); _postShipSetKind(0, 'builtin');");
+    assert.equal(run(sandbox, 'window._postShipHooks[0].builtin'), after);
+  }
 });
