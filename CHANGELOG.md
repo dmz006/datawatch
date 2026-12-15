@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
+
+
 ### Changed
 - The ownership ledger now records the work trees and branches datawatch makes for Automata and tasks: each is written there before it is made, and marked ended, removed (with its last commit) or work to keep (with the reason) as clean-up reaches it. It only records: what clean-up removes has not changed.
 - **`docs/api/openapi.yaml` now describes `GET` and `POST /api/pause` and `POST /api/pause/resume`.** The phone app's copy of the API description had no pause routes; it now matches the file the daemon serves, and a test fails when an operation definition is missing from either file or differs between them.

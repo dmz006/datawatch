@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.20 (2026-12-15).** The data folder gets an `ownership` folder for a ledger of what datawatch creates (nothing is recorded in it yet); the record of a request datawatch does not yet deliver is kept in a file and survives a restart, and a finished Automaton files no bug request; one bulk attach to a plan takes up to 2000 ids. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.21 (2026-12-15).** The ownership ledger now records the work trees and branches datawatch makes for Automata and tasks (record only, clean-up removes what it removed before); the release workflow runs `go test` on a tag before it builds the release; `make pre-tag` scans every Go package with gosec. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 
