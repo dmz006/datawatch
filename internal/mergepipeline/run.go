@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path"
@@ -1869,9 +1870,8 @@ func (r *Runner) insertChangelog(version, title string) (string, error) {
 	return "inserted the heading for v" + version, nil
 }
 
-// changelogDraft is the changelog entry the Automaton drafted, as the
-// candidate holds it, without a version heading of its own; "" when there is
-// none.
+// changelogDraft has no version heading of its own. A draft file that is there is the only source,
+// even when it is refused; the stored change record is read only when the file is absent.
 func (s *runState) changelogDraft() string {
 	id := s.req.AutomatonID
 	if !automatonFileID.MatchString(id) {
@@ -1879,6 +1879,9 @@ func (s *runState) changelogDraft() string {
 	}
 	rel := strings.ReplaceAll(genartifacts.DefaultPaths()[genartifacts.ChangelogDraft], genartifacts.IDPlaceholder, id)
 	data, err := s.r.readInside(rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		data, err = s.recordedChangelogDraft(id), nil
+	}
 	if err != nil || len(data) > maxChangelogDraftBytes {
 		return ""
 	}
@@ -1900,8 +1903,6 @@ var automatonFileID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 const maxChangelogDraftBytes = 64 << 10
 
-// insertReleaseEntry writes the release's changelog heading and, under it, the
-// Automaton's drafted entry when the candidate holds one.
 func (s *runState) insertReleaseEntry(version string) (string, error) {
 	note, err := s.r.insertChangelog(version, s.req.Title)
 	if err != nil || !strings.HasPrefix(note, "inserted") {
