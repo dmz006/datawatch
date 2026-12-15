@@ -17,7 +17,6 @@ import (
 	"github.com/dmz006/datawatch/internal/mergeshadow"
 )
 
-// renameToMaster turns a sandbox repository and its bare origin from main to master.
 func renameToMaster(t *testing.T, repo string) {
 	t.Helper()
 	origin := postShipGit(t, repo, "remote", "get-url", "origin")

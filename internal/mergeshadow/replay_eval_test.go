@@ -87,7 +87,7 @@ func TestReplayEachDifferenceFailsTheMatch(t *testing.T) {
 		"conflict files differ":    {RowConflicts, "x.go", func(r *Replay) { r.Hand.Conflicts = []string{"x.go"} }},
 		"no push list":             {RowLeak, "", func(r *Replay) { r.Leak = ReplayLeak{PrivatePatterns: -1} }},
 		"push moves another ref":   {RowLeak, "refs/heads/other", func(r *Replay) { r.Daemon.Push[0].Ref = "refs/heads/other" }},
-		"no project check":         {RowLeak, "local checks", func(r *Replay) { r.Leak.ProjectCheckRan = false }},
+		"no project check":         {RowLeak, "check-outgoing target", func(r *Replay) { r.Leak.ProjectCheckRan = false }},
 		"project check refused":    {RowLeak, "address", func(r *Replay) { r.Leak.ProjectCheckPassed = false; r.Leak.Refusal = "address found" }},
 		"private list not counted": {RowLeak, "private", func(r *Replay) { r.Leak.PrivatePatterns = -1 }},
 		"private list empty":       {RowLeak, "private", func(r *Replay) { r.Leak.PrivatePatterns = 0 }},

@@ -157,7 +157,6 @@ type Replay struct {
 	HandChecks map[string]string `json:"hand_checks,omitempty"`
 }
 
-// MainBranch is DefaultBranch, or main for a record stored without one.
 func (r *Replay) MainBranch() string {
 	if r.DefaultBranch != "" {
 		return r.DefaultBranch

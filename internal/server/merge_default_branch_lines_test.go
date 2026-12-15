@@ -35,7 +35,6 @@ func TestMergeDefaultBranchNextPushCountsFromTheBranch(t *testing.T) {
 	}
 }
 
-// recordingLimit notes where each limited command runs and what it is.
 type recordingLimit struct {
 	proclimit.Starter
 	mu   *sync.Mutex
@@ -49,6 +48,7 @@ func (r recordingLimit) Prepare(cmd *exec.Cmd, d time.Duration) (func() proclimi
 	return r.Starter.Prepare(cmd, d)
 }
 
+// Source: docs/howto/merge-shadow.md, "Memory and time limit".
 func TestMergeDefaultBranchIsReadUnderTheShadowLimit(t *testing.T) {
 	g := newHandRig(t)
 	seen := []string{}

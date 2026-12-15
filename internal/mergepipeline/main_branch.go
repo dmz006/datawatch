@@ -9,8 +9,7 @@ import (
 	"github.com/dmz006/datawatch/internal/proclimit"
 )
 
-// MainBranchFor is the branch merges of the repository in dir go into: the recorded default branch, else what origin/HEAD names, else main.
-// The checked-out branch never counts, since a run requires it to equal this answer.
+// A run requires the checked-out branch to equal the branch returned here, so the checked-out branch alone never decides it.
 func MainBranchFor(ctx context.Context, dir, recorded string) string {
 	if recorded != "" {
 		return recorded
