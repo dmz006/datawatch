@@ -4634,3 +4634,60 @@ entries:
       Risk accepted by the operator on 2026-12-13 until the 11.0 security
       audit. Running a configured command is what a pipeline step is for, and
       setting or running it needs autonomous:write.
+
+  - id: code-scanning/945
+    kind: code-scanning
+    package: "go/weak-sensitive-data-hashing"
+    path: "internal/autonomous/supervisor_loop_steps.go"
+    severity: high
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Dismissed on GitHub with this finding; trace recorded in the dismissal comment.
+      analysis: >-
+        The flagged source is a fixed error message holding a file path; no password, key or salt reaches this hash, which only de-duplicates a question to the operator. Traced before dismissal by an independent review and a second check.
+    first_added: "2026-12-14"
+    added: "2026-12-14"
+    expires: "2027-03-14"
+    validated_by: "claude-session"
+    reason: >-
+      false positive -- see impact.analysis
+
+  - id: code-scanning/946
+    kind: code-scanning
+    package: "go/weak-sensitive-data-hashing"
+    path: "cmd/datawatch/main.go"
+    severity: high
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Dismissed on GitHub with this finding after an independent trace.
+      analysis: >-
+        The SHA-256 only names the output file of a review run, from a task id and prompt text. The flagged source is a file path in an error message; no password or key reaches it.
+    first_added: "2026-12-14"
+    added: "2026-12-14"
+    expires: "2027-03-14"
+    validated_by: "claude-session"
+    reason: >-
+      false positive -- see impact.analysis
+
+  - id: code-scanning/948
+    kind: code-scanning
+    package: "go/weak-sensitive-data-hashing"
+    path: "cmd/datawatch/main.go"
+    severity: high
+    impact:
+      traced: true
+      reachable: "no"
+      method: >-
+        Source trace on 2026-12-14 from the SARIF flow of the analysis, and a read of each step.
+      analysis: >-
+        The same line as 946. The flow starts at the wrong-password error message (internal/delivery/storekey.go:173), which formats only the key file path, passes through error values into a note added to the review prompt, and reaches a SHA-256 that only names the review output file. No password or key is in the value.
+    first_added: "2026-12-14"
+    added: "2026-12-14"
+    expires: "2027-03-14"
+    validated_by: "claude-session"
+    reason: >-
+      false positive -- see impact.analysis
