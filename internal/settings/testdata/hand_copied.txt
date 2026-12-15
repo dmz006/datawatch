@@ -145,7 +145,6 @@ cfg.Autonomous.ProjectLinkBackfillApply
 cfg.Autonomous.Questions
 cfg.Autonomous.Questions.EffectiveWorkerMarker
 cfg.Autonomous.Questions.Enabled
-cfg.Autonomous.ReapedBranchBackupDays
 cfg.Autonomous.RefuseDirtyTreeStart
 cfg.Autonomous.RemoteReapEnabled
 cfg.Autonomous.RequestWatch
