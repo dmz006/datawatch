@@ -544,3 +544,148 @@ func TestAttemptRecordSeedIgnoresUnbookedRecords(t *testing.T) {
 		t.Fatalf("seeded AttemptsTotal = %d, want 1 (the one booked failure)", n)
 	}
 }
+
+func TestAttemptRecordVerdictCheck(t *testing.T) {
+	for name, tc := range map[string]struct {
+		vr   VerificationResult
+		want string
+	}{
+		"passed":            {VerificationResult{OK: true}, ""},
+		"verifier fault":    {VerificationResult{VerifierFault: true}, ""},
+		"worker crashed":    {VerificationResult{WorkerFault: true}, ""},
+		"verifier run cap":  {VerificationResult{EndReason: attemptEndVerifierMaxRun}, ""},
+		"infrastructure":    {VerificationResult{Category: "infra"}, ""},
+		"setup":             {VerificationResult{Category: "setup"}, ""},
+		"unreadable reply":  {VerificationResult{Category: "invalid-response"}, ""},
+		"script":            {VerificationResult{Check: "verification_script"}, "verification_script"},
+		"verifier judgment": {VerificationResult{Category: "content"}, "verifier"},
+	} {
+		if got := verdictFailedCheck(tc.vr); got != tc.want {
+			t.Errorf("%s: failed_check = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestAttemptRecordNamesTheRightGuardrail(t *testing.T) {
+	m := restartManager(t)
+	block := func(name string) GuardrailVerdict { return GuardrailVerdict{Guardrail: name, Outcome: "block"} }
+	task := &Task{
+		Verdicts:   []GuardrailVerdict{block("earlier-attempt"), {Guardrail: "passing", Outcome: "pass"}, block("fixed-one"), block("standing"), block("fixed-two"), block("standing-later")},
+		PostVerify: &PostVerify{VerdictsFrom: 1, AutoFix: map[string]string{"fixed-one": "fix it", "fixed-two": "fix that"}},
+	}
+	if got := m.guardrailFailedCheck(task, false); got != "guardrail:standing" {
+		t.Errorf("a block: failed_check = %q, want guardrail:standing", got)
+	}
+	if got := m.guardrailFailedCheck(task, true); got != "guardrail:fixed-two" {
+		t.Errorf("a fix attempt: failed_check = %q, want guardrail:fixed-two", got)
+	}
+}
+
+func TestAttemptRecordOnePerLaunch(t *testing.T) {
+	m := restartManager(t)
+	started := time.Now()
+	at := func(sid, end string, ended time.Time) *Task {
+		return &Task{StartedAt: &started, Attempts: []TaskAttempt{{SessionID: sid, EndReason: end, EndedAt: ended}}}
+	}
+	after, before := started.Add(time.Second), started.Add(-time.Second)
+	adopted := attemptRun{SessionID: "s", Adopted: true, AttemptsBefore: 1}
+	for name, tc := range map[string]struct {
+		task *Task
+		run  attemptRun
+		want bool
+	}{
+		"no session":                    {&Task{}, attemptRun{}, false},
+		"fresh launch":                  {&Task{}, attemptRun{SessionID: "s"}, true},
+		"recorded in this pass":         {at("s", "stalled", after), attemptRun{SessionID: "s"}, false},
+		"adopted, recorded earlier":     {at("s", "check_refused", after), adopted, false},
+		"adopted, another session":      {at("other", "check_refused", after), adopted, true},
+		"adopted, earlier launch":       {at("s", "verifier_failed", before), adopted, true},
+		"adopted after a daemon stop":   {at("s", "daemon_restart", after), adopted, true},
+		"resumed on a recorded session": {at("s", "verifier_failed", before), attemptRun{SessionID: "s", AttemptsBefore: 1}, true},
+	} {
+		if got := m.launchNeedsRecord(tc.task, tc.run); got != tc.want {
+			t.Errorf("%s: needs a record = %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestAttemptRecordCloseLaunch(t *testing.T) {
+	for name, tc := range map[string]struct {
+		task TaskStatus
+		prd  PRDStatus
+		want []outcomeWant
+	}{
+		"completed":           {TaskCompleted, PRDRunning, []outcomeWant{passedWant}},
+		"parked for capacity": {TaskWaitingCapacity, PRDRunning, nil},
+		"parked for decision": {TaskWaitingDecision, PRDRunning, nil},
+		"Automaton cancelled": {TaskVerifying, PRDCancelled, []outcomeWant{{"cancelled", "", "task_cancelled"}}},
+		"failed":              {TaskFailed, PRDRunning, []outcomeWant{{"failed", "", "task_stopped"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := restartManager(t)
+			prd := storedTask(t, m, launchedTask(tc.task))
+			m.Store().WithLock(func() { prd.Status = tc.prd })
+			task := &prd.Story[0].Tasks[0]
+			m.closeLaunch(prd, task, attemptRun{SessionID: "sess-gone", Adopted: true}, nil)
+			if tc.want == nil {
+				if len(task.Attempts) != 0 {
+					t.Fatalf("a parked worker was recorded as finished: %+v", task.Attempts)
+				}
+				return
+			}
+			assertAttempts(t, task, tc.want...)
+		})
+	}
+}
+
+func TestAttemptRecordStoredFailingVerdictAfterRestart(t *testing.T) {
+	m := restartManager(t)
+	lt := launchedTask(TaskInProgress)
+	lt.Verification = &VerificationResult{Summary: "script exited 2", Check: "verification_script"}
+	prd := storedTask(t, m, lt)
+	task := &prd.Story[0].Tasks[0]
+	m.recordLostLaunch(task)
+	assertAttempts(t, task, outcomeWant{"failed", "verification_script", "check_refused"})
+}
+
+func TestAttemptRecordLostTerminalRecordsOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		recordedSession string
+		want            int
+	}{"already recorded": {"sess-gone", 1}, "another session recorded": {"sess-earlier", 2}} {
+		t.Run(name, func(t *testing.T) {
+			m := restartManager(t)
+			lt := launchedTask(TaskVerifying)
+			lt.Attempts = []TaskAttempt{{Number: 1, Outcome: "failed", EndReason: "check_refused", SessionID: tc.recordedSession, EndedAt: time.Now()}}
+			prd := storedTask(t, m, lt)
+			task := &prd.Story[0].Tasks[0]
+			if err := m.holdForLostTerminal(context.Background(), prd, task, attemptRun{}, ErrWorkerTerminalLost); err != nil {
+				t.Fatalf("holdForLostTerminal: %v", err)
+			}
+			if len(task.Attempts) != tc.want {
+				t.Fatalf("records = %d, want %d: %+v", len(task.Attempts), tc.want, task.Attempts)
+			}
+		})
+	}
+}
+
+func TestAttemptRecordReadOnlyTaskThatChangedItsTree(t *testing.T) {
+	dir := driftTestRepo(t)
+	driftWrite(t, dir, "base.txt", "1\n")
+	driftGit(t, dir, "add", "base.txt")
+	driftGit(t, dir, "commit", "-q", "-m", "base")
+	on := true
+	task, _ := outcomeRun{
+		dir:  dir,
+		task: Task{ReadOnly: true},
+		cfg:  func(c *Config) { c.Parallel.ReadOnlyTasks = &on },
+		spawn: func(int) SpawnResult {
+			driftWrite(t, dir, "should-not-exist.txt", "worker wrote this\n")
+			return SpawnResult{}
+		},
+	}.run(t)
+	if task.Status != TaskFailed {
+		t.Fatalf("task = %s (%s), want failed for changing its tree", task.Status, task.Error)
+	}
+	assertAttempts(t, task, outcomeWant{"failed", "", "check_refused"})
+}

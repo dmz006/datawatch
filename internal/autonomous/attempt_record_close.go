@@ -5,10 +5,8 @@ import (
 	"slices"
 )
 
-// AttemptOutcomePassed is the Outcome of an attempt whose task completed.
 const AttemptOutcomePassed = "passed"
 
-// End reasons of attempts recorded without booking a failure against the task.
 const (
 	attemptEndCheckRefused  = "check_refused"
 	attemptEndSetupFault    = "setup_fault"
@@ -17,7 +15,6 @@ const (
 	attemptEndWorkerLost    = "worker_lost"
 )
 
-// Values of TaskAttempt.FailedCheck.
 const (
 	failedCheckVerifier           = "verifier"
 	failedCheckVerificationScript = "verification_script"
@@ -27,8 +24,8 @@ const (
 	failedCheckFileDrift          = "file_drift"
 )
 
-// attemptUnbooked reports a record that exists for measurement only: no counter
-// moved when it was written, and no retry decision or retry text may read it.
+// Unbooked records exist for measurement only, so no retry decision or retry text
+// may read them: recording an attempt must not change what the daemon does next.
 func attemptUnbooked(endReason string) bool {
 	switch endReason {
 	case attemptEndCompleted, attemptEndCheckRefused, attemptEndSetupFault,
@@ -38,8 +35,7 @@ func attemptUnbooked(endReason string) bool {
 	return false
 }
 
-// bookedAttempts returns the task's records without the unbooked ones. Callers
-// hold the store lock when t is shared.
+// Callers hold the store lock when t is shared.
 func bookedAttempts(t *Task) []TaskAttempt {
 	return slices.DeleteFunc(slices.Clone(t.Attempts), func(a TaskAttempt) bool {
 		return attemptUnbooked(a.EndReason)
@@ -58,8 +54,7 @@ func verdictFailedCheck(vr VerificationResult) string {
 	return failedCheckVerifier
 }
 
-// guardrailFailedCheck names the guardrail that refused this attempt: the first
-// block that stands, or with fixing the last block that was given a fix attempt.
+// Only verdicts from VerdictsFrom on are read: earlier ones judged earlier attempts.
 func (m *Manager) guardrailFailedCheck(t *Task, fixing bool) string {
 	name := ""
 	m.store.WithLock(func() {
@@ -80,9 +75,8 @@ func (m *Manager) guardrailFailedCheck(t *Task, fixing bool) string {
 	return failedCheckGuardrailPrefix + name
 }
 
-// launchRecorded reports whether the launch of t on session sid already has its
-// record. A daemon stop's record counts only with interrupted, because the same
-// worker can still be picked up and finish. Callers hold the store lock.
+// A daemon stop's record counts only with interrupted: the same worker can still
+// be picked up and finish. Callers hold the store lock.
 func launchRecorded(t *Task, sid string, interrupted bool) bool {
 	for _, a := range t.Attempts {
 		switch {
@@ -111,12 +105,8 @@ func passedAttempt() attemptFailure {
 	return attemptFailure{Outcome: AttemptOutcomePassed, EndReason: attemptEndCompleted}
 }
 
-// closeLaunch records a launch that executeOne is done with and that no other
-// path recorded. cause is the error executeOne returns, if any.
+// Deferred, so an exit path added later still leaves a record of its launch.
 func (m *Manager) closeLaunch(prd *PRD, t *Task, run attemptRun, cause error) {
-	if !m.launchNeedsRecord(t, run) {
-		return
-	}
 	cur, cancelled := t, false
 	if latest, ok := m.store.GetPRD(prd.ID); ok && latest != nil {
 		if lt, _ := findTaskInPRD(latest, t.ID); lt != nil {
@@ -163,16 +153,14 @@ func (m *Manager) closeLaunch(prd *PRD, t *Task, run attemptRun, cause error) {
 	}
 }
 
-// recordPassedLaunch adds the passed record to t in memory; the caller's save of
-// the completed status persists both together.
+// Not saved here: the record and the completed status must persist in one write.
 func (m *Manager) recordPassedLaunch(prd *PRD, t *Task, run attemptRun) {
 	if m.launchNeedsRecord(t, run) {
 		m.recordFailedAttempt(context.Background(), prd, t, run, passedAttempt())
 	}
 }
 
-// recordBootLaunchEnd records the launch behind t's session when a restart, not
-// executeOne, ends it. It must run before the session id is cleared.
+// Must run before the caller clears t.SessionID, which identifies the launch.
 func (m *Manager) recordBootLaunchEnd(t *Task, f attemptFailure) {
 	prd, ok := m.store.GetPRD(t.PRDID)
 	if !ok || prd == nil {
@@ -190,8 +178,6 @@ func (m *Manager) recordBootLaunchEnd(t *Task, f attemptFailure) {
 	}
 }
 
-// recordLostLaunch records a launch whose worker a restart found gone: by its
-// stored failing verdict when it has one, else as a lost worker.
 func (m *Manager) recordLostLaunch(t *Task) {
 	f := attemptFailure{Outcome: attemptOutcomeCancelled, EndReason: attemptEndWorkerLost,
 		Summary: "the worker was gone after a daemon restart"}
