@@ -12,7 +12,7 @@ check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-EXPECT="fmt-check govet-check golangci-lint build mod-tidy go-test pwa-tests docs-sync howto-coverage internal-refs local-leaks version-bump tmux-kill dockerfile-go-version toolchain-pin trivy-single certifi accepted-risks trivyignore-regen govulncheck gosec gitleaks goreleaser-snapshot slow-opt-in docker-agent-base"
+EXPECT="fmt-check govet-check golangci-lint build mod-tidy release-workflow-go-test go-test pwa-tests docs-sync howto-coverage internal-refs local-leaks version-bump tmux-kill dockerfile-go-version toolchain-pin trivy-single certifi accepted-risks trivyignore-regen govulncheck gosec gitleaks goreleaser-snapshot slow-opt-in docker-agent-base"
 
 # 1. dry run prints every step id in order, writes no record
 REC="$WORK/dry-record"

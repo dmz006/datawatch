@@ -26,9 +26,10 @@ commit that adds it, same as any other rule change.
 - [ ] `go build ./...` clean.
 - [ ] `go test ./...` clean — the **full** suite, not just the touched
   package. A change in a shared resolution/cascade function can break
-  an unrelated caller. CI no longer runs `go test` (removed from `ci.yaml`
-  and `release.yaml`); the only place the full suite runs before a tag is
-  `make pre-tag` (section 4a), so a failure here is found on the build host.
+  an unrelated caller. CI on pushes does not run `go test`; the tag release
+  workflow runs it after the tag is pushed (job `go test`, goreleaser waits
+  for it). The place the full suite runs before a tag is `make pre-tag`
+  (section 4a), so a failure here is found on the build host.
 - [ ] If a test fails in a way that looks unrelated to this change,
   don't assume flake — rerun it in isolation 3-5x locally first. Only
   write it off as a pre-existing flake if it passes consistently
@@ -94,7 +95,7 @@ commit that adds it, same as any other rule change.
 - [ ] Run `make pre-tag` (or `bash scripts/pre-tag.sh`) on the build host
   **before** tagging. It runs the CI gates in CI order and stops at the
   first failure, so a code failure is found locally instead of after the
-  tag push. Steps: fmt, vet, golangci-lint, build, `go mod tidy`, `go test`,
+  tag push. Steps: fmt, vet, golangci-lint, build, `go mod tidy`, the release-workflow `go test` job check, `go test`,
   PWA tests, docs sync, howto coverage, internal-ref and local-leak
   checks, version bump, unscoped-tmux, Dockerfile/toolchain/trivy/certifi
   pins, accepted risks, `.trivyignore` regeneration, govulncheck, gosec
@@ -127,13 +128,14 @@ commit that adds it, same as any other rule change.
   `PRE_TAG_ONLY=a,b` runs only the named steps; `PRE_TAG_RECORD_FILE`
   moves the record; `PRE_TAG_SLOW_TIMEOUT` caps each slow command
   (seconds, default 21600).
-- [ ] **CI no longer runs `go test`.** The `go test` step was removed from
-  `ci.yaml` and `release.yaml`, and the release job is now named
-  `lint + build` (it was `go test + lint`). `make pre-tag` is the only gate
-  that runs the Go test suite, so a tag pushed without a passing pre-tag
-  record for that commit ships untested Go code. Branch protection or
-  status checks that required the old `go test + lint` job name must be
-  updated to `lint + build`.
+- [ ] **CI on pushes does not run `go test`.** `ci.yaml` has no `go test`
+  step. The tag release workflow runs `go test ./...` in its own job `go test`
+  (after `lint + build`, 45-minute limit), and goreleaser waits for it.
+  `make pre-tag` is the only gate that runs the Go test suite before the
+  tag, so a tag pushed without a passing pre-tag record for that commit
+  finds any failing test only after the push. Branch protection or status
+  checks that required the old `go test + lint` job name must be updated to
+  `lint + build`.
 
 ## 5. Git
 

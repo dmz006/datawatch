@@ -51,7 +51,6 @@ import (
 	authpkg "github.com/dmz006/datawatch/internal/auth"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	scanpkg "github.com/dmz006/datawatch/internal/autonomous/scan"
-	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/channel"
 	"github.com/dmz006/datawatch/internal/classifier"
 	"github.com/dmz006/datawatch/internal/compute"
@@ -5513,42 +5512,13 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				}
 				return autonomouspkg.SpawnResult{SessionID: "agent:" + out.ID}, nil
 			}
-			// local session path — body (incl. the gated claude_effort
-			// pass-through) built in buildAutonomousSessionBody
-			// (autonomous_effort.go).
-			sessionBody := buildAutonomousSessionBody(req, spec, cfg.Session.LLMBackend)
-			body, _ := json.Marshal(sessionBody)
-			httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost,
-				loopbackBaseURL(cfg)+"/api/sessions/start",
-				bytes.NewReader(body))
+			res, err := startLocalWorker(ctx, engineSessions, req, spec, cfg.Session.LLMBackend, autonomouspkg.SpawnResult{
+				PreTaskSHA: preTaskSHA, PreTaskUntrackedFiles: preTaskUntrackedFiles, PreTaskDirtyFiles: preTaskDirtyFiles,
+			})
 			if err != nil {
 				return autonomouspkg.SpawnResult{}, err
 			}
-			httpReq.Header.Set("Content-Type", "application/json")
-			// The manager admitted this task before spawning: the daemon's own
-			// marker tells the handler, which ignores the body's one_shot.
-			httpReq.Header.Set(server.InternalLaunchHeader, server.InternalLaunchValue(capacity.ClassWorker))
-			// Session start checks the entry it resolves to allows task work.
-			httpReq.Header.Set(server.InternalModelUseHeader, string(inference.UseTask))
-			if cfg.Server.Token != "" {
-				httpReq.Header.Set("Authorization", "Bearer "+cfg.Server.Token)
-			}
-			resp, err := http.DefaultClient.Do(httpReq)
-			if err != nil {
-				return autonomouspkg.SpawnResult{}, err
-			}
-			defer resp.Body.Close() //nolint:errcheck
-			rb, _ := io.ReadAll(resp.Body)
-			if resp.StatusCode != http.StatusOK {
-				return autonomouspkg.SpawnResult{}, fmt.Errorf("session start: %s — %s", resp.Status, string(rb))
-			}
-			var out struct {
-				ID                    string `json:"id"`
-				ComputeNodeRef        string `json:"compute_node_ref"`
-				ProfileFallbackReason string `json:"profile_fallback_reason"`
-			}
-			_ = json.Unmarshal(rb, &out)
-			return autonomouspkg.SpawnResult{SessionID: out.ID, ComputeNode: out.ComputeNodeRef, PreTaskSHA: preTaskSHA, PreTaskUntrackedFiles: preTaskUntrackedFiles, PreTaskDirtyFiles: preTaskDirtyFiles, ProfileFallbackReason: out.ProfileFallbackReason}, nil
+			return res, nil
 		}
 		// v4.0.1 — VerifyFn: uses /api/ask to attest the task spec
 		// against the session summary. verification_backend (empty =
@@ -8240,25 +8210,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return autonomouspkg.WaitAdopted(ctx, w, autonomouspkg.AdoptedWaitPorts{
 					NudgeAfter: nudgeAfter,
 					StallAfter: stallAfter,
-					Status: func(sessionID string) (session.State, string, bool) {
-						s, ok := mgr.GetSession(sessionID)
-						if !ok {
-							return "", "", false
-						}
-						return s.State, s.BackendFamily, true
-					},
-					LaunchFailure: func(sessionID string) error {
-						s, _ := mgr.GetSession(sessionID)
-						if err := workerLaunchFailure(s); err != nil {
-							return err
-						}
-						_, err := lostWorker(mgr, s)
-						return err
-					},
-					Completed: func(sessionID string) bool {
-						out, err := mgr.TailOutput(sessionID, 200)
-						return err == nil && session.ExtractCompletionSummary(out) != ""
-					},
+					Facts:      engineSessions.adoptedFacts(ctx),
 					Nudge: func(sessionID string) autonomouspkg.WorkerNudgeHooks {
 						return workerNudgeHooks(mgr, amgr, sessionID, w.PRDID, w.TaskID, idleLimit, stallAfter)
 					},

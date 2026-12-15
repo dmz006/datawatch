@@ -16,9 +16,10 @@ import (
 func TestWaitAdoptedReportsALaunchFailure(t *testing.T) {
 	want := LaunchFailureErrorWithReason("h-1", "claude-code", "failed", "launch failed: made-up dialog")
 	err := WaitAdopted(context.Background(), AdoptedWait{PRDID: "p", TaskID: "t", SessionID: "h-1"}, AdoptedWaitPorts{
-		Status:        func(string) (session.State, string, bool) { return session.StateFailed, "claude-code", true },
-		Completed:     func(string) bool { return true },
-		LaunchFailure: func(string) error { return want },
+		Facts: factsFromFakes(
+			func(string) (session.State, string, bool) { return session.StateFailed, "claude-code", true },
+			func(string) bool { return true },
+			func(string) error { return want }),
 	})
 	if !errors.Is(err, ErrSessionKilledBeforeDelivery) || !errors.Is(err, ErrWorkerStalled) {
 		t.Fatalf("err = %v, want the launch failure", err)

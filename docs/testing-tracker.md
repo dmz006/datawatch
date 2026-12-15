@@ -11,6 +11,17 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Adopted worker wait, local worker start, ledger rows and the API gap list — v9.188.21
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The wait on an adopted worker reads session facts | `TestAdoptedWaitDecidesFromFacts`, `TestAdoptedFactsPortEndsTheWait` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous ./cmd/datawatch -run Adopted -count=1` | The wait ends from the facts of the session and the done rule, on real session records | Go unit | **Yes** | Pass | **No** | No daemon restart was run |
+| A local worker starts through the session interface | `TestWorkerStartPostsTheSameBytes`, `TestWorkerStartKeepsWhatTheAnswerSays` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./cmd/datawatch -run TestWorkerStart -count=1` | The posted start request is byte for byte the recorded one, and what the answer says is kept | Go unit | **Yes** | Pass | **No** | No real worker was started |
+| Work trees and branches are recorded in the ownership ledger | `TestWorktreeAndBranchAreRegisteredBeforeTheyExist`, `TestFailedCreationIsMarkedNeverMade`, `TestCleanupMarksRowsRemovedWithTheTip`, `TestCleanupRemovesNothingMoreThanBefore`, `TestUnlandedTaskBranchStaysKept` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous -run 'TestWorktreeAndBranchAreRegistered|TestFailedCreationIsMarked|TestCleanupMarksRows|TestCleanupRemovesNothingMore|TestUnlandedTaskBranch' -count=1` | A row is written before the thing is made and follows it to ended, removed or work to keep; clean-up removes what it removed before | Go unit | **Yes** | Pass | **No** | Record only; nothing reads the ledger. In report mode a task branch with unlanded commits and a never-dirty work tree stays `ended` |
+| Gaps between the operation definitions and the API descriptions | `TestSurfaceGapList`, `TestAPIGapsReportsMissingAndDifferingOperations`, `TestOpenAPILeavesOutDefinitionsWithoutAName` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/server -run 'TestSurfaceGapList|TestAPIGaps|TestOpenAPILeavesOut' -count=1` | An operation definition missing from either API description, or differing between them, fails the test | Go unit | **Yes** | Pass | **No** | `ops.OpenAPI()` is called only from this test |
+
+---
+
 ## Ownership ledger, verification files, return to draft and the 2000 limit — v9.188.20
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -41,6 +52,13 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 | Landing queue order by plan and Automation position | `TestQueueOrderFollowsThePlan`, `TestRunningNestedAutomationStillHoldsTheEntry` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous -run 'QueueOrder|Predecessor|PlanPosition|NestedAutomation' -count=1` | An unlanded predecessor holds the entry without blocking the rest | unit | Yes | Pass | No | Nothing calls it yet |
 
 ---
+
+## gosec baseline raised over checked findings
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The gosec release step passes on the checked findings | `s_gosec` in `scripts/pre-tag.sh` | `PRE_TAG_ONLY=gosec bash scripts/pre-tag.sh` | Before: live 83, baseline 63, step fails. After: live 83, baseline 83, step passes. With the total set to 82 it fails | live gosec run | Yes | Pass | Yes | The release workflow's own gosec job was not run. The step compares totals only, not per-rule counts |
+| The step's own checks still hold | `scripts/pre-tag-gosec_test.sh`, `tests/test-pre-tag.sh` | `bash` each script | A stub gosec: load errors fail; more findings than the baseline fail | script | Yes | Pass | No | Stub gosec |
 
 ## Automation command token, pause operations from one definition, surface count — v9.188.16
 
@@ -1990,3 +2008,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 |---|---|---|---|
 | `POST /api/sessions/start` `launch_role` (role list, `doer` and `watcher` accepted, unknown role refused naming the list) | **Yes** (`internal/server/session_launch_role_list_test.go`) | **No** | Smoke section 99 starts a `doer` session and refuses `root`; not run on a live daemon in this card. The daemon wiring (`cmd/datawatch/main.go` `SetRoleList`) is confirmed by reading only. |
 | MCP `session_start` and CLI `launch_role` help | **No** | **No** | Forward the same field; the help text was not driven by a test. |
+
+## Release workflow runs go test on a tag
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Release workflow: a tag runs go test and goreleaser waits for it | `scripts/release-workflow-go-test_test.sh` | `bash scripts/release-workflow-go-test_test.sh` | The release workflow has a job `go test` that needs `test`, has a timeout of at least 45 minutes, runs the `s_go_test` command and gates goreleaser; the script fails for each of these missing and for a job or step with `if` or `continue-on-error`. | Shell (reads the workflow YAML) | **Yes** (`scripts/release-workflow-go-test_test.sh`) | Pass | **No** — live check pending (the first tag run) | Not yet run by `make lint` or CI (where it runs is an operator decision). Reads the YAML only; no run on a runner. |

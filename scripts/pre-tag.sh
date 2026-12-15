@@ -18,7 +18,7 @@ cd "$ROOT" || exit 2
 
 RECORD="${PRE_TAG_RECORD_FILE:-.datawatch/pre-tag-record}"
 
-STEP_IDS=(fmt-check govet-check golangci-lint build mod-tidy go-test pwa-tests docs-sync
+STEP_IDS=(fmt-check govet-check golangci-lint build mod-tidy release-workflow-go-test go-test pwa-tests docs-sync
   howto-coverage internal-refs local-leaks version-bump tmux-kill dockerfile-go-version
   toolchain-pin trivy-single certifi accepted-risks trivyignore-regen govulncheck gosec
   gitleaks goreleaser-snapshot slow-opt-in docker-agent-base)
@@ -38,6 +38,7 @@ s_govet_check() { go vet ./...; }
 s_golangci_lint() { golangci-lint run; }
 s_build() { go build ./...; }
 s_mod_tidy() { go mod tidy && git diff --exit-code go.mod go.sum; }
+s_release_workflow_go_test() { bash scripts/release-workflow-go-test_test.sh; }
 s_go_test() { env -u TMUX -u TMUX_TMPDIR go test ./...; }
 s_pwa_tests() { node --test internal/server/web/*.test.js; }
 s_docs_sync() {
@@ -77,13 +78,16 @@ s_trivyignore_regen() {
 #   goreleaser snapshot: Makefile release-snapshot (release.yaml runs the real release)
 s_govulncheck() { govulncheck ./...; }
 s_gosec() {
-  local out rc
+  local out rc gowork gotool
   out="$(mktemp)" || return 1
+  gowork="$(mktemp -d)" || { rm -f "$out"; return 1; }
+  gotool="$(python3 -I -c 'import sys; sys.path.insert(0, "scripts"); import validate_change as v; print(v.gosec_go_dir(sys.argv[1]))' "$gowork")" || { rm -rf "$gowork"; rm -f "$out"; return 1; }
   local exclude
   exclude="$(grep -v '^#' .gosec-exclude | tr '\n' ',' | sed 's/,$//')"
-  gosec -exclude="$exclude" -exclude-dir=.claude -severity=high -confidence=medium \
+  PATH="$gotool:$PATH" gosec -exclude="$exclude" -exclude-dir=.claude -severity=high -confidence=medium \
     -fmt=json -quiet ./... > "$out"
   rc=$?
+  rm -rf "$gowork"
   if [ ! -s "$out" ] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$out" 2>/dev/null; then
     echo "gosec itself failed to produce valid JSON output (exit code $rc)"
     cat "$out"; rm -f "$out"; return 1
@@ -92,6 +96,13 @@ s_gosec() {
 import json, sys
 from collections import Counter
 live = json.load(open(sys.argv[1]))
+# A package gosec could not load adds no issue, so the count alone would pass.
+sys.path.insert(0, "scripts")
+import validate_change
+broken = validate_change.broken_packages(live)
+if broken:
+    print(f"gosec: could not load package, first error: {broken[0]}")
+    sys.exit(1)
 base = json.load(open(".gosec-baseline.json"))
 live_issues = live.get("Issues", [])
 live_n = len(live_issues)
@@ -214,7 +225,7 @@ tool_for() {
     golangci-lint) echo golangci-lint ;;
     pwa-tests) echo node ;;
     docs-sync) echo make ;;
-    accepted-risks|trivyignore-regen) echo python3 ;;
+    release-workflow-go-test|accepted-risks|trivyignore-regen) echo python3 ;;
     govulncheck) echo govulncheck ;;
     gosec) echo gosec ;;
     gitleaks) echo gitleaks ;;

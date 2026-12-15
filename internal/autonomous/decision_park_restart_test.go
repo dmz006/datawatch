@@ -363,10 +363,9 @@ func TestAdoptedWorkersNewBlockingQuestionParksTheTask(t *testing.T) {
 		waitErr = WaitAdopted(ctx, aw, AdoptedWaitPorts{
 			NudgeAfter: nudgeTestWindow,
 			StallAfter: nudgeTestStall,
-			Status: func(string) (session.State, string, bool) {
+			Facts: factsFromFakes(func(string) (session.State, string, bool) {
 				return session.StateWaitingInput, WorkerNudgeFamily, true
-			},
-			Completed: func(string) bool { return completed },
+			}, func(string) bool { return completed }, nil),
 			Nudge: func(sessionID string) WorkerNudgeHooks {
 				return scenarioHooks(t, r.m, w, aw.PRDID, aw.TaskID, sessionID, &recorded)
 			},

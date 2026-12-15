@@ -220,6 +220,19 @@ The script runs the tests niced (`nice -n 19`) with workers capped at a
 quarter of the cores, under a hard timeout (`PERF_ROLLUP_TIMEOUT`, default
 600 s) and a cleanup trap, and exits non-zero on any miss.
 
+## The pre-tag gosec step fails on a package it cannot load
+
+`scripts/pre-tag.sh` (`s_gosec`) runs gosec over every Go package and fails
+when a package gosec could not load, because such a package adds no issue and
+the count alone would pass. Only `testdata` fixtures may stay unloadable
+(`validate_change.broken_packages`). Its shell test is
+`scripts/pre-tag-gosec_test.sh`: a load error outside `testdata` must fail the
+step, and a `testdata`-only load error must not. The test stands in for gosec
+with a stub on PATH, so it skips gosec's own run and the JSON that run writes
+(the stub prints a file). The later real run is the gosec step of
+`make pre-tag` (also `PRE_TAG_ONLY=gosec bash scripts/pre-tag.sh` on the
+release host).
+
 ## Smoke checks: the no-config-copy rule (smoke-check-task)
 
 A smoke check is the live verification of a build or an installation: it
@@ -3437,3 +3450,13 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | 2000 ids are taken and 2001 refused with 400; a finished Automaton files no bug request; an unfinished one files one. |
 | **Actual** | Fixed: the tests pass. Tested with test stores and a test rig, not with a running daemon (the smoke block posts 2001 ids to a plan that does not exist and expects 400). |
 | **Result** | PASS |
+
+## Ownership ledger rows for work trees and branches (v9.188.21)
+
+The daemon writes a ledger row before it makes the work tree and branch of an
+Automaton or a task, and the clean-up pass marks the row ended, removed or work
+to keep. The rows only record. The check that matters on a change here is
+`go test ./internal/autonomous -run TestCleanupRemovesNothingMoreThanBefore
+-count=1`: clean-up must remove the same things with the ledger as without it.
+The tests use temporary repositories and a test ledger, not a running daemon.
+

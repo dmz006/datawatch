@@ -61,10 +61,9 @@ func scenarioAdoptedWaitFn(t *testing.T, m *Manager, w *fakeNudgeWorker, recorde
 		err := WaitAdopted(ctx, aw, AdoptedWaitPorts{
 			NudgeAfter: nudgeTestWindow,
 			StallAfter: nudgeTestStall,
-			Status: func(string) (session.State, string, bool) {
+			Facts: factsFromFakes(func(string) (session.State, string, bool) {
 				return session.StateWaitingInput, WorkerNudgeFamily, true
-			},
-			Completed: func(string) bool { return false },
+			}, func(string) bool { return false }, nil),
 			Nudge: func(sessionID string) WorkerNudgeHooks {
 				return scenarioHooks(t, m, w, aw.PRDID, aw.TaskID, sessionID, recorded)
 			},
