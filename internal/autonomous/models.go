@@ -1994,6 +1994,8 @@ type VerificationResult struct {
 	// Category (BL410 Phase 0) — see GuardrailVerdict.Category's doc
 	// comment; same taxonomy, same empty-means-"content" default.
 	Category string `json:"category,omitempty"`
+	// Check names what produced a failing verdict; empty reads as the verifier.
+	Check string `json:"check,omitempty"`
 	// EndReason names why the verification ended when the verifier session
 	// was cut short (VerifierMaxRunEndReason for the run cap). It is empty for
 	// every other result, and the attempt record reads it.

@@ -194,6 +194,9 @@ func costFailureRecords(mgr *autonomous.Manager) []costreport.FailureRecord {
 		for _, st := range p.Story {
 			for _, t := range st.Tasks {
 				for _, at := range t.Attempts {
+					if at.Outcome == autonomous.AttemptOutcomePassed {
+						continue
+					}
 					when := at.EndedAt
 					if when.IsZero() {
 						when = at.StartedAt

@@ -1,9 +1,7 @@
 // Failure escalation — attempt records.
 //
-// Every failed attempt of a task is written to Task.Attempts, so the next
-// attempt's prompt and the operator's review can read what went wrong. The
-// retry loop in executeOne calls recordFailedAttempt from each branch that
-// leads to another attempt or to exhaustion. Records are cumulative: Number
+// Every finished attempt of a task is written to Task.Attempts by
+// recordFailedAttempt, passed ones included (see attempt_record_close.go). Records are cumulative: Number
 // keeps counting up across operator actions and nothing is ever removed.
 // The policy model these records belong to lives in failure_escalation.go.
 package autonomous
@@ -92,6 +90,10 @@ type attemptRun struct {
 	// could not be applied and the worker started with no profile. Set by
 	// noteProfileFallback, which also clears WorkerProfile and LaunchContext.
 	ProfileFallbackReason string
+	// Refused and FailedCheck are set where a check ends the attempt without a
+	// record of its own; Refused alone is a check with no FailedCheck value.
+	Refused     bool
+	FailedCheck string
 }
 
 // noteProfileFallback records that the worker profile for this attempt could
@@ -126,6 +128,8 @@ type attemptFailure struct {
 	// means "derive it from Outcome and Category".
 	EndReason string
 	EndDetail string
+	// Check is the TaskAttempt.FailedCheck value of the record.
+	Check string
 	// NoRetryReason is set on the failed attempt recorded for a no-retry
 	// hold: the operator-readable reason the task is sent to review without
 	// another attempt. Empty for an ordinary failed attempt.
@@ -284,15 +288,22 @@ func (m *Manager) recordFailedAttempt(ctx context.Context, prd *PRD, t *Task, ru
 
 	endReason := deriveAttemptEndReason(f, adopted)
 	capCfg, _ := m.attemptCapConfig(prd)
+	passed, unbooked := f.Outcome == AttemptOutcomePassed, attemptUnbooked(endReason)
+	category := ""
+	if !passed {
+		category = attemptCategoryFor(endReason, f.Outcome, f.Category, f.Summary, f.Verification.Summary, f.Verification.Issues)
+	}
 	rec := TaskAttempt{
 		Backend:               backend,
 		Model:                 model,
 		Effort:                effort,
+		Kind:                  taskAttemptKind(t),
+		FailedCheck:           f.Check,
 		StartedAt:             started,
 		EndedAt:               ended,
 		DurationSeconds:       int(ended.Sub(started) / time.Second),
 		Outcome:               f.Outcome,
-		FailureCategory:       attemptCategoryFor(endReason, f.Outcome, f.Category, f.Summary, f.Verification.Summary, f.Verification.Issues),
+		FailureCategory:       category,
 		FailureSummary:        f.Summary,
 		NoRetryReason:         f.NoRetryReason,
 		VerifierSummary:       f.Verification.Summary,
@@ -317,7 +328,8 @@ func (m *Manager) recordFailedAttempt(ctx context.Context, prd *PRD, t *Task, ru
 		rec.StartupTokenSource = StartupTokenSourceEstimated
 	}
 	m.store.WithLock(func() {
-		if ev := t.RunnerEvidence; ev != nil {
+		// Stall and memory-kill evidence stays for the next booked record.
+		if ev := t.RunnerEvidence; ev != nil && !unbooked {
 			if ev.ExitStatus != nil {
 				status := *ev.ExitStatus
 				rec.RunnerExitStatus = &status
@@ -326,7 +338,7 @@ func (m *Manager) recordFailedAttempt(ctx context.Context, prd *PRD, t *Task, ru
 			rec.RunnerProcesses = append([]string(nil), ev.Processes...)
 			t.RunnerEvidence = nil
 		}
-		if k := t.CeilingKill; k != nil {
+		if k := t.CeilingKill; k != nil && !unbooked {
 			rec.MemoryKilled, rec.PeakMemoryMB, rec.CeilingMB = true, k.PeakMB, k.CeilingMB
 			rec.KilledProcess = k.Process
 			if rec.KilledProcess == "" {
@@ -336,19 +348,26 @@ func (m *Manager) recordFailedAttempt(ctx context.Context, prd *PRD, t *Task, ru
 		}
 		rec.Number = len(t.Attempts) + 1
 		t.Attempts = append(t.Attempts, rec)
-		if !f.Requeue {
+		if !f.Requeue && !unbooked {
 			t.EscalationFailures++
 		}
 		// Attempt cap back-off: the next attempt waits the delay the cap's
 		// schedule names for it. A relaunch that costs no attempt waits for
 		// nothing; an operator cancellation counts, so cancel-and-retry waits.
-		if !f.Requeue || endReason == attemptEndCancelledByOperator {
+		if !unbooked && (!f.Requeue || endReason == attemptEndCancelledByOperator) {
 			t.AttemptNotBefore = attemptBackoffNotBefore(capCfg, t.AttemptsTotal, ended)
 		}
 	})
-	if err := m.store.SaveTask(t); err != nil {
-		log.Printf("[autonomous] prd=%s task=%s: record failed attempt %d: %v", prd.ID, t.ID, rec.Number, err)
+	if passed {
+		return
 	}
+	if err := m.store.SaveTask(t); err != nil {
+		m.logAttemptSave(prd, t, err)
+	}
+}
+
+func (m *Manager) logAttemptSave(prd *PRD, t *Task, err error) {
+	log.Printf("[autonomous] prd=%s task=%s: record attempt: %v", prd.ID, t.ID, err)
 }
 
 // attemptOutcomeForError names how an attempt ended from the error that ended

@@ -674,11 +674,11 @@ func (m *Manager) synthesizeCorrectiveWorkAttempt(prd *PRD, verdict GuardrailVer
 // an empty process name reads as "unknown". The caller must hold the store
 // lock when t is shared.
 func ceilingRetryParagraph(t *Task) string {
-	if t == nil || len(t.Attempts) == 0 {
+	if t == nil {
 		return ""
 	}
-	a := t.Attempts[len(t.Attempts)-1]
-	if !a.MemoryKilled {
+	a := lastTaskAttempt(t)
+	if a == nil || !a.MemoryKilled {
 		return ""
 	}
 	name := a.KilledProcess
@@ -706,7 +706,8 @@ const ceilingReviewSource = "ceiling-hold"
 // The caller must hold the store lock when t is shared.
 func consecutiveCeilingFailures(t *Task) int {
 	n := 0
-	for i := len(t.Attempts) - 1; i >= 0 && t.Attempts[i].MemoryKilled; i-- {
+	attempts := bookedAttempts(t)
+	for i := len(attempts) - 1; i >= 0 && attempts[i].MemoryKilled; i-- {
 		n++
 	}
 	return n

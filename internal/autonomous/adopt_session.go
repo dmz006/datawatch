@@ -277,6 +277,8 @@ func (m *Manager) resetStartFailedAtBoot(t *Task, killerFn func(sessionID, calle
 		}
 	}
 	m.releaseCapacity(t.ID)
+	m.recordBootLaunchEnd(t, attemptFailure{Outcome: attemptOutcomeFailed, EndReason: attemptEndTaskStopped,
+		Summary: SessionStartFailureReason, EndDetail: SessionStartFailureReason})
 	oldSession := t.SessionID
 	m.store.WithLock(func() {
 		t.SessionID = ""

@@ -238,7 +238,7 @@ func TestUncommittedTaskDirtyAfterVerificationIsHeld(t *testing.T) {
 	if r.spawns != 1 || r.verifies != 1 {
 		t.Errorf("spawns=%d verifies=%d; a held task must not retry", r.spawns, r.verifies)
 	}
-	if n := len(task.Attempts); n != 0 {
+	if n := len(bookedAttempts(task)); n != 0 {
 		t.Errorf("attempts recorded = %d; a held task is not a failed attempt", n)
 	}
 	calls := r.git.commitCalls()

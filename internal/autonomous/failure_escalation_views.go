@@ -82,7 +82,7 @@ func reviewNeededEntry(story *Story, t *Task) ReviewNeededEntry {
 		}
 	}
 	if e.FailureCount == 0 {
-		e.FailureCount = len(t.Attempts)
+		e.FailureCount = len(bookedAttempts(t))
 	}
 	if last := lastTaskAttempt(t); last != nil {
 		e.LastBackend, e.LastModel = last.Backend, last.Model

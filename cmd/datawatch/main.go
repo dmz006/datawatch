@@ -6422,7 +6422,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									msg = fmt.Sprintf("verifier: read-only report %s exists, but the task's verification script %q could not run: %v", reportDeclared, task.VerificationScript, rerr)
 									issues = []string{msg}
 								}
-								return autonomouspkg.VerificationResult{OK: false, Severity: "medium", Summary: msg, Issues: issues, VerifiedAt: time.Now()}, nil
+								return autonomouspkg.VerificationResult{OK: false, Severity: "medium", Check: "verification_script", Summary: msg, Issues: issues, VerifiedAt: time.Now()}, nil
 							}
 						}
 						return reportVerdict, nil

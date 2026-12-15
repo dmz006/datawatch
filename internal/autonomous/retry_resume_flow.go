@@ -51,8 +51,8 @@ func (m *Manager) SetSessionContextTokensFn(fn func(sessionID string) int) {
 func (m *Manager) previousAttemptBackend(prd *PRD, t *Task) string {
 	var recorded string
 	m.store.WithLock(func() {
-		if n := len(t.Attempts); n > 0 {
-			recorded = t.Attempts[n-1].Backend
+		if last := lastTaskAttempt(t); last != nil {
+			recorded = last.Backend
 		}
 	})
 	if recorded != "" {

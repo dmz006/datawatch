@@ -51,9 +51,9 @@ func TestVerifierFault_OneFaultRunsOnlyTheVerifierAgain(t *testing.T) {
 			if task.Status != TaskCompleted {
 				t.Errorf("status = %q (error %q), want completed", task.Status, task.Error)
 			}
-			if len(task.Attempts) != 0 || task.EscalationFailures != 0 || task.RetryCount != 0 {
+			if len(bookedAttempts(&task)) != 0 || task.EscalationFailures != 0 || task.RetryCount != 0 {
 				t.Errorf("a failure was counted: attempts %d, escalation %d, retry count %d",
-					len(task.Attempts), task.EscalationFailures, task.RetryCount)
+					len(bookedAttempts(&task)), task.EscalationFailures, task.RetryCount)
 			}
 		})
 	}

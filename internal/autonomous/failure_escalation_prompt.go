@@ -76,11 +76,14 @@ func (m *Manager) escalationRetryHintBase(prd *PRD, t *Task, hint string) string
 // The caller must hold the store lock when t is shared, because the function
 // reads t.Attempts.
 func buildEscalationRetryPrompt(t *Task) string {
-	if t == nil || len(t.Attempts) == 0 {
+	if t == nil {
 		return ""
 	}
-	attempts := t.Attempts
+	attempts := bookedAttempts(t)
 	n := len(attempts)
+	if n == 0 {
+		return ""
+	}
 	full := make([]string, n)
 	short := make([]string, n)
 	for i, a := range attempts {

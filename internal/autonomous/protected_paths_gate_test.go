@@ -616,7 +616,7 @@ func TestProtectedPathsGateRunsFromExecuteOneInWorktreeMode(t *testing.T) {
 	if r.verifies != 1 || r.spawns != 1 {
 		t.Errorf("spawns=%d verifies=%d; a hold must not retry", r.spawns, r.verifies)
 	}
-	if n := len(task.Attempts); n != 0 {
+	if n := len(bookedAttempts(task)); n != 0 {
 		t.Errorf("attempts = %d; a hold is not a failed attempt", n)
 	}
 	if len(r.questions()) != 1 || r.questions()[0].Label != ProtectedPathsQuestionLabel {

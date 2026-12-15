@@ -112,7 +112,7 @@ func (m *Manager) SeedAttemptCounts() AttemptSeedReport {
 		for _, t := range tasks {
 			changed := false
 			m.store.WithLock(func() {
-				if n := len(t.Attempts); n > t.AttemptsTotal {
+				if n := len(bookedAttempts(t)); n > t.AttemptsTotal {
 					t.AttemptsTotal = n
 					changed = true
 				}

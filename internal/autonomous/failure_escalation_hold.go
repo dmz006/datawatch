@@ -52,16 +52,17 @@ func buildReviewSummary(t *Task, now time.Time) *ReviewSummary {
 // spent to the heading already written to b, and returns the bounded report.
 // It reads t without locking.
 func finishReviewSummary(b *strings.Builder, t *Task, now time.Time) *ReviewSummary {
-	if len(t.Attempts) == 0 {
+	attempts := bookedAttempts(t)
+	if len(attempts) == 0 {
 		b.WriteString("No attempts were recorded.\n")
 	}
 	total := 0
-	for _, a := range t.Attempts {
+	for _, a := range attempts {
 		b.WriteString(formatEscalationAttemptFull(a))
 		b.WriteString("\n")
 		total += a.DurationSeconds
 	}
-	fmt.Fprintf(b, "Total time spent: %d s across %d recorded attempts.\n", total, len(t.Attempts))
+	fmt.Fprintf(b, "Total time spent: %d s across %d recorded attempts.\n", total, len(attempts))
 	return &ReviewSummary{
 		HeldAt:       now,
 		FailureCount: t.EscalationFailures,
@@ -168,14 +169,15 @@ func (m *Manager) holdTaskForReview(prd *PRD, t *Task, lastCategory, detail stri
 	return nil
 }
 
-// lastTaskAttempt returns a copy of the task's most recent attempt, or nil
-// when it has none. Callers hold the store lock.
+// lastTaskAttempt returns a copy of the task's most recent booked attempt, or
+// nil when it has none. Callers hold the store lock.
 func lastTaskAttempt(t *Task) *TaskAttempt {
-	n := len(t.Attempts)
+	attempts := bookedAttempts(t)
+	n := len(attempts)
 	if n == 0 {
 		return nil
 	}
-	a := t.Attempts[n-1]
+	a := attempts[n-1]
 	return &a
 }
 
@@ -390,8 +392,8 @@ func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, ru
 	var recorded bool
 	m.store.WithLock(func() {
 		sid = t.SessionID
-		last := lastTaskAttempt(t)
-		recorded = last != nil && last.SessionID == sid
+		n := len(t.Attempts)
+		recorded = n > 0 && t.Attempts[n-1].SessionID == sid
 		t.AdoptedSession = false
 	})
 	var cut *RestartCutOff

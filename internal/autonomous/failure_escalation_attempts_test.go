@@ -198,10 +198,11 @@ func TestFailureEscalation_AttemptRecordFields(t *testing.T) {
 
 	got, _ := m.Store().GetPRD(prd.ID)
 	task := lookupTask(got, taskID)
-	if len(task.Attempts) != 2 {
-		t.Fatalf("want 2 recorded attempts, got %d: %+v", len(task.Attempts), task.Attempts)
+	booked := bookedAttempts(task)
+	if len(booked) != 2 {
+		t.Fatalf("want 2 booked attempts, got %d: %+v", len(booked), task.Attempts)
 	}
-	a1, a2 := task.Attempts[0], task.Attempts[1]
+	a1, a2 := booked[0], booked[1]
 
 	if a1.Number != 1 || a2.Number != 2 {
 		t.Fatalf("numbering: got %d and %d, want 1 and 2", a1.Number, a2.Number)
@@ -243,17 +244,17 @@ func TestFailureEscalation_AttemptRecordFields(t *testing.T) {
 		t.Fatal("PRD not reloaded after restart")
 	}
 	rt := lookupTask(reloaded, taskID)
-	if len(rt.Attempts) != 2 || rt.Attempts[0].Outcome != attemptOutcomeStalled || rt.Attempts[1].VerifierSummary != "lint failed" {
+	if len(rt.Attempts) != 3 || rt.Attempts[0].Outcome != attemptOutcomeStalled || rt.Attempts[1].VerifierSummary != "lint failed" || rt.Attempts[2].Outcome != AttemptOutcomePassed {
 		t.Fatalf("records not reloaded intact: %+v", rt.Attempts)
 	}
 	m2.recordFailedAttempt(context.Background(), reloaded, rt, attemptRun{}, attemptFailure{Outcome: attemptOutcomeFailed, Summary: "after restart"})
 	reloaded, _ = m2.Store().GetPRD(prd.ID)
 	rt = lookupTask(reloaded, taskID)
-	if len(rt.Attempts) != 3 || rt.Attempts[2].Number != 3 {
-		t.Fatalf("after restart want attempt 3 appended, got %+v", rt.Attempts)
+	if len(rt.Attempts) != 4 || rt.Attempts[3].Number != 4 {
+		t.Fatalf("after restart want attempt 4 appended, got %+v", rt.Attempts)
 	}
-	if rt.Attempts[2].Backend != "opencode" || rt.Attempts[2].FailureSummary != "after restart" {
-		t.Fatalf("attempt recorded after restart = %+v", rt.Attempts[2])
+	if rt.Attempts[3].Backend != "opencode" || rt.Attempts[3].FailureSummary != "after restart" {
+		t.Fatalf("attempt recorded after restart = %+v", rt.Attempts[3])
 	}
 }
 
@@ -300,7 +301,7 @@ func TestFailureEscalation_PromptDisabledKeepsLegacyHint(t *testing.T) {
 		t.Fatalf("legacy RetryHint = %q, want %q", reqs[1].RetryHint, want)
 	}
 	got, _ := m.Store().GetPRD(prd.ID)
-	if n := len(lookupTask(got, prd.Story[0].Tasks[0].ID).Attempts); n != 1 {
+	if n := len(bookedAttempts(lookupTask(got, prd.Story[0].Tasks[0].ID))); n != 1 {
 		t.Fatalf("disabled escalation still records attempts: want 1, got %d", n)
 	}
 }

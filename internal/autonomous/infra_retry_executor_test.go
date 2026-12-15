@@ -198,7 +198,7 @@ func TestInfraRetry_TransientRetriesAndSucceeds(t *testing.T) {
 	if r.spawned() != 2 {
 		t.Errorf("spawns = %d, want 2 (a fresh session for the retry)", r.spawned())
 	}
-	if len(task.Attempts) != 1 || task.Attempts[0].FailureCategory != "infra" {
+	if b := bookedAttempts(&task); len(b) != 1 || b[0].FailureCategory != "infra" {
 		t.Errorf("attempts = %+v, want one infra attempt record", task.Attempts)
 	}
 }
@@ -240,8 +240,8 @@ func TestInfraRetry_DaemonRestart(t *testing.T) {
 	if rec.Class != config.InfraRetryClassDaemonRestart || rec.Reason != "daemon restarted while the task was running" {
 		t.Errorf("record = %+v", rec)
 	}
-	if len(task.Attempts) != 0 || task.EscalationFailures != 0 {
-		t.Errorf("a restart is not a failed attempt: attempts %d, failures %d", len(task.Attempts), task.EscalationFailures)
+	if len(bookedAttempts(&task)) != 0 || task.EscalationFailures != 0 {
+		t.Errorf("a restart is not a failed attempt: attempts %d, failures %d", len(bookedAttempts(&task)), task.EscalationFailures)
 	}
 	if len(got.RetryCountsByCategory) != 0 || task.RetryCount != 0 {
 		t.Errorf("budget consumed: categories %v, retry count %d", got.RetryCountsByCategory, task.RetryCount)
@@ -276,8 +276,8 @@ func TestInfraRetry_DaemonRestartKeepsAttemptBudget(t *testing.T) {
 	if len(task.InfraRetries) != 1 || task.InfraRetries[0].Class != config.InfraRetryClassDaemonRestart {
 		t.Errorf("infra retries = %+v, want one daemon_restart", task.InfraRetries)
 	}
-	if len(task.Attempts) != 1 || task.EscalationFailures != 1 {
-		t.Errorf("only the verification failure counts: attempts %d, failures %d", len(task.Attempts), task.EscalationFailures)
+	if len(bookedAttempts(&task)) != 1 || task.EscalationFailures != 1 {
+		t.Errorf("only the verification failure counts: attempts %d, failures %d", len(bookedAttempts(&task)), task.EscalationFailures)
 	}
 }
 

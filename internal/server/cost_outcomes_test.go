@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -447,5 +448,21 @@ func TestCostFailures_UncategorizedAttemptsMatchesCategories(t *testing.T) {
 	}
 	if !strings.Contains(rr.Body.String(), `"uncategorized_attempts":1`) {
 		t.Errorf("payload lacks uncategorized_attempts: %s", rr.Body.String())
+	}
+}
+
+// Source: docs/howto/failed-attempt-cost.md, "Reading the attempt record": a passed attempt is not a failure.
+func TestCostFailures_PassedAttemptsAreNotFailures(t *testing.T) {
+	fx := newFailureFixture(t)
+	_, before := getCostFailures(t, fx.server, "")
+	fx.loose.Story[0].Tasks[0].Attempts = append(fx.loose.Story[0].Tasks[0].Attempts,
+		autonomous.TaskAttempt{Number: 3, StartedAt: fx.thisWeek.Add(-time.Minute), EndedAt: fx.thisWeek, Outcome: "passed", EndReason: "completed"})
+	rr, after := getCostFailures(t, fx.server, "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+	}
+	before.Since, before.Until, after.Since, after.Until = time.Time{}, time.Time{}, time.Time{}, time.Time{}
+	if !reflect.DeepEqual(after, before) {
+		t.Fatalf("a passed attempt changed GET /api/cost/failures:\n got %+v\nwant %+v", after, before)
 	}
 }
