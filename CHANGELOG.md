@@ -24,6 +24,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Before you upgrade
 - If you had `rtk.write_rules_files` on: the blocks already in your tracked rules files stay until the one cleanup pass removes what is safe to remove. The `# Session Guardrails` header is not removed by it; remove it by hand.
 
+### Internal
+- A test now counts the settings that start-up copies by hand and fails when the count rises. Its baseline leaves out `cfg.Autonomous.ReapedBranchBackupDays`, which main does not copy by hand.
+
+
 ## v9.188.17 — verifier restart handling, member pause wait
 
 

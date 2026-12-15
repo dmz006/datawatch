@@ -8366,12 +8366,12 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-H "101. Proxy settings: a number below 1 is refused"
+H "104. Proxy settings: a number below 1 is refused"
 PX=$(curl "${curl_args[@]}" -s -o /dev/null -w "%{http_code}" -X PUT "$BASE/api/config" -H 'Content-Type: application/json' -d '{"proxy.health_interval":0}' || echo "000")
 [[ "$PX" == "400" ]] && ok "PUT /api/config refuses proxy.health_interval=0" || ko "proxy.health_interval=0 returned $PX"
 
 # ---------------------------------------------------------------------------
-H "98. Pull-request landing settings: start values, refusal of 0, round trips"
+H "105. Pull-request landing settings: start values, refusal of 0, round trips"
 # The values are put back at the end so a shared daemon keeps its own.
 if [[ "$SECTION_SKIP" != "1" ]]; then
   PR_KEYS='("open_ceiling","max_open","check_poll_seconds","review_poll_seconds")'
