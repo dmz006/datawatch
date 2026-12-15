@@ -905,3 +905,42 @@ func TestASlowScanFromTheManagerHoldsTheNextOneBack(t *testing.T) {
 		t.Error("the slow scan did not run after its wait")
 	}
 }
+
+// Source: rules-and-recipes.md rule 12, "Everything datawatch or its sessions create has an owner and an end in the ledger. Something with no owner is a finding."
+type listingLedger struct{ rows []ownership.Row }
+
+func (g listingLedger) All() []ownership.Row { return g.rows }
+
+func TestRowListerUsesALedgerThatCanListItsRows(t *testing.T) {
+	if got := rowLister(listingLedger{rows: []ownership.Row{{Name: "a"}}}); got == nil || len(got()) != 1 {
+		t.Error("a ledger that lists its rows was not used")
+	}
+	if got := rowLister(struct{}{}); got != nil {
+		t.Error("a ledger that cannot list its rows got a lister")
+	}
+}
+
+// Source: rules-and-recipes.md rule 12, "Everything datawatch or its sessions create has an owner and an end in the ledger. Something with no owner is a finding."
+func TestReconcileReadsPlacesThatCannotBeRead(t *testing.T) {
+	l := reconcileTestLedger(t)
+	repo := reconcileRepo(t)
+	missing := filepath.Join(t.TempDir(), "no-such-folder")
+	places := reconcilePlacesFor(repo, missing, missing)
+	was := processTable
+	processTable = missing
+	t.Cleanup(func() { processTable = was })
+
+	res := reconcileOwnership(context.Background(), reconcileInput{Ledger: l, Rows: ledgerRows(l), Places: places})
+	if len(res.Wanted) != 0 {
+		t.Errorf("findings from places that are not there: %q", wantedTitles(res))
+	}
+	if got := unownedFolders(rowIndex{ledger: l}, nil, missing, []string{"datawatch-"}, "", func(time.Time) bool { return false }); got != nil {
+		t.Errorf("a folder that cannot be listed gave %v", got)
+	}
+	if got := unownedProcesses(rowIndex{ledger: l}, missing); got != nil {
+		t.Errorf("a process table that cannot be read gave %v", got)
+	}
+	if inDatawatchScratch("not-absolute", "/tmp") {
+		t.Error("a relative working folder counted as scratch")
+	}
+}

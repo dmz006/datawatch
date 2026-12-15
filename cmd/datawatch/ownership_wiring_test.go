@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -207,5 +208,39 @@ func TestWiredOwnershipFindingsReachThePlanRecords(t *testing.T) {
 	all, _ := records.List(planrecordspkg.Filter{Kind: planrecordspkg.KindFinding})
 	if len(all) != 1 || all[0].Title != "no owner: folder "+orphan || all[0].Project != "alpha" {
 		t.Fatalf("findings = %+v", all)
+	}
+}
+
+// Source: rules-and-recipes.md rule 12, "Everything datawatch or its sessions create has an owner and an end in the ledger. Something with no owner is a finding."
+func TestOwnershipFindingCloseReportsAFindingItCouldNotUpdate(t *testing.T) {
+	dir := t.TempDir()
+	records, err := planrecordspkg.Open(dir, nil, planrecordspkg.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := ownershipFindingStore{records: records, projects: map[string]config.ProjectConfigEntry{"alpha": {Dir: "/work/alpha"}}}
+	f := autonomous.OwnershipFinding{Repository: "/work/alpha", Title: "no owner: folder /x"}
+	if err := s.Raise(f); err != nil {
+		t.Fatal(err)
+	}
+	var folders []string
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			folders = append(folders, path)
+		}
+		return nil
+	})
+	for i := len(folders) - 1; i >= 0; i-- {
+		if err := os.Chmod(folders[i], 0o500); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		for _, f := range folders {
+			_ = os.Chmod(f, 0o700)
+		}
+	})
+	if err := s.Close(f); err == nil {
+		t.Error("a finding that could not be written was reported closed")
 	}
 }

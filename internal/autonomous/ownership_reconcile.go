@@ -135,10 +135,7 @@ func (m *Manager) ReconcileOwnership() {
 	if strings.TrimSpace(wtDir) == "" {
 		wtDir = defaultWorktreeDir(m.dataDir)
 	}
-	var rows func() []ownership.Row
-	if lister, ok := any(l).(interface{ All() []ownership.Row }); ok {
-		rows = lister.All
-	}
+	rows := rowLister(l)
 	now := reconcileNow()
 	places := reconcilePlaces{
 		Repos: ledgerRepositories(rows, base), WorkRoot: wtDir, TempRoot: os.TempDir(),
@@ -448,6 +445,13 @@ func hasFolderRow(l rowIndex, repoKeys []string, path string) bool {
 		}
 	}
 	return false
+}
+
+func rowLister(ledger any) func() []ownership.Row {
+	if lister, ok := ledger.(interface{ All() []ownership.Row }); ok {
+		return lister.All
+	}
+	return nil
 }
 
 func unownedFolders(l rowIndex, repoKeys []string, dir string, prefixes []string, repository string, old func(time.Time) bool) []reconcileThing {
