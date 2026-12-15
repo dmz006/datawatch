@@ -12,7 +12,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - `make pre-tag` now scans every Go package with gosec and fails when one cannot be loaded. The gosec baseline is raised from 63 to 83 after each new finding was checked; see the security review.
 
-### Added
+### Internal
+- After a restart, the wait on a task session that was adopted decides whether the worker has ended from the session facts reader and the shared done rule.
+- A local task worker is started through the session interface. A test holds the posted start request to the same bytes as before.
 
 ## v9.188.20 — ownership ledger, record-only requests on disk, plan bulk attach limit
 

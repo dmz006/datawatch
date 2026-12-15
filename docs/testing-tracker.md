@@ -11,6 +11,17 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Adopted worker wait, local worker start, ledger rows and the API gap list — v9.188.21
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The wait on an adopted worker reads session facts | `TestAdoptedWaitDecidesFromFacts`, `TestAdoptedFactsPortEndsTheWait` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous ./cmd/datawatch -run Adopted -count=1` | The wait ends from the facts of the session and the done rule, on real session records | Go unit | **Yes** | Pass | **No** | No daemon restart was run |
+| A local worker starts through the session interface | `TestWorkerStartPostsTheSameBytes`, `TestWorkerStartKeepsWhatTheAnswerSays` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./cmd/datawatch -run TestWorkerStart -count=1` | The posted start request is byte for byte the recorded one, and what the answer says is kept | Go unit | **Yes** | Pass | **No** | No real worker was started |
+| Work trees and branches are recorded in the ownership ledger | `TestWorktreeAndBranchAreRegisteredBeforeTheyExist`, `TestFailedCreationIsMarkedNeverMade`, `TestCleanupMarksRowsRemovedWithTheTip`, `TestCleanupRemovesNothingMoreThanBefore`, `TestUnlandedTaskBranchStaysKept` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous -run 'TestWorktreeAndBranchAreRegistered|TestFailedCreationIsMarked|TestCleanupMarksRows|TestCleanupRemovesNothingMore|TestUnlandedTaskBranch' -count=1` | A row is written before the thing is made and follows it to ended, removed or work to keep; clean-up removes what it removed before | Go unit | **Yes** | Pass | **No** | Record only; nothing reads the ledger. In report mode a task branch with unlanded commits and a never-dirty work tree stays `ended` |
+| Gaps between the operation definitions and the API descriptions | `TestSurfaceGapList`, `TestAPIGapsReportsMissingAndDifferingOperations`, `TestOpenAPILeavesOutDefinitionsWithoutAName` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/server -run 'TestSurfaceGapList|TestAPIGaps|TestOpenAPILeavesOut' -count=1` | An operation definition missing from either API description, or differing between them, fails the test | Go unit | **Yes** | Pass | **No** | `ops.OpenAPI()` is called only from this test |
+
+---
+
 ## Ownership ledger, verification files, return to draft and the 2000 limit — v9.188.20
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

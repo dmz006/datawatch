@@ -3450,3 +3450,13 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | 2000 ids are taken and 2001 refused with 400; a finished Automaton files no bug request; an unfinished one files one. |
 | **Actual** | Fixed: the tests pass. Tested with test stores and a test rig, not with a running daemon (the smoke block posts 2001 ids to a plan that does not exist and expects 400). |
 | **Result** | PASS |
+
+## Ownership ledger rows for work trees and branches (v9.188.21)
+
+The daemon writes a ledger row before it makes the work tree and branch of an
+Automaton or a task, and the clean-up pass marks the row ended, removed or work
+to keep. The rows only record. The check that matters on a change here is
+`go test ./internal/autonomous -run TestCleanupRemovesNothingMoreThanBefore
+-count=1`: clean-up must remove the same things with the ledger as without it.
+The tests use temporary repositories and a test ledger, not a running daemon.
+
