@@ -117,5 +117,10 @@ func TestDependencyUpdateTemplateShowsSwitchInEffect(t *testing.T) {
 		if e == nil || *e != tc.want {
 			t.Errorf("%s: want template enabled %v, got block\n%s", tc.name, tc.want, block)
 		}
+		for _, says := range []string{"Default false (off)", "scripts/dependency-outdated.sh", "scripts/dependency-update-summary.py"} {
+			if !strings.Contains(block, says) {
+				t.Errorf("%s: the template does not say %q\n%s", tc.name, says, block)
+			}
+		}
 	}
 }
