@@ -443,7 +443,8 @@ minute, and every one of these must hold on every check for the whole period:
 
 - it is an interactive claude-code session in `waiting_input`;
 - its screen ends on its own `DATAWATCH_COMPLETE:` line (not the one quoted in
-  its task), followed only by turn notes and the input box;
+  its task), followed only by turn notes, Claude Code's own idle-compaction note
+  and the input box;
 - the screen shows no running shell, monitor or background agent, and no
   permission dialog;
 - its hooks show no turn still running;

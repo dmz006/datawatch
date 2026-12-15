@@ -26,6 +26,9 @@ var (
 	// The path is one word; its line count may wrap to the next line.
 	// Claude Code draws a no-break space after "⎿", which \s does not match.
 	restoredFileLine = regexp.MustCompile(`^⎿[\s\x{00a0}]+(Referenced file\b.*|Read \S+( \(\d+( lines\))?)?)$`)
+	// The note's words are matched, not its symbol: Claude Code changes the
+	// symbol between versions and keeps the words.
+	compactionNote = regexp.MustCompile(`^[^\x00-\x7F\s❯⎿][\s\x{00a0}]+(Compacted while idle|Conversation compacted)\b`)
 	// shellPromptLine is a bare shell prompt, as left when the agent exits.
 	shellPromptLine = regexp.MustCompile(`^([\w.-]+@[\w.-]+(:[^$#%]*)?)?[$#%]$`)
 )
@@ -33,9 +36,6 @@ var (
 // newTurnPrefixes open a new line of conversation: an input line, an assistant
 // answer or a tool call.
 var newTurnPrefixes = []string{"❯", "●", "⏺", "•", "⎿"}
-
-// compactionNotes are what Claude Code prints when it compacts on its own.
-var compactionNotes = []string{"● Compacted while idle", "✻ Conversation compacted"}
 
 // trailingDecoration are the Claude Code notes that may follow a finished turn.
 var trailingDecoration = []string{
@@ -87,7 +87,7 @@ func OutputEndsWithCompletion(pane string) bool {
 		case block == commandNote && (wrapped || strings.HasPrefix(l, "⎿")):
 		case restoredFileLine.MatchString(l):
 			block = clientNote
-		case hasAnyPrefix(l, compactionNotes) || strings.HasPrefix(l, "※"):
+		case compactionNote.MatchString(l) || strings.HasPrefix(l, "※"):
 			block = clientNote
 		case block == clientNote && wrapped:
 		case !isTrailingDecoration(l):
