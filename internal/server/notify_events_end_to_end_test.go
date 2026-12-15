@@ -356,9 +356,6 @@ func TestNotifyEventsEndToEnd(t *testing.T) {
 	waitForNotify(t, "alert sink delivery", func() bool { return rec.alertCount() == 1 })
 	waitForNotify(t, "topic sink delivery", func() bool { return rec.topicCount() == 1 })
 	waitForNotify(t, "comm sink delivery (inside-set subscription)", func() bool { return rec.commCount() == 1 })
-	subMu.Lock()
-	seen := append([]string{}, subSeen...)
-	subMu.Unlock()
 	// Manager.Subscribe is ungated and sees everything: the
 	// cancellation AND the update signal.
 	waitForNotify(t, "Manager.Subscribe to see prd.cancelled and prd.updated", func() bool {
@@ -367,6 +364,9 @@ func TestNotifyEventsEndToEnd(t *testing.T) {
 		subMu.Unlock()
 		return ok
 	})
+	subMu.Lock()
+	seen := append([]string{}, subSeen...)
+	subMu.Unlock()
 	if !slices.Contains(seen, "prd.cancelled") {
 		t.Fatalf("Manager.Subscribe missed prd.cancelled: saw %v", seen)
 	}
