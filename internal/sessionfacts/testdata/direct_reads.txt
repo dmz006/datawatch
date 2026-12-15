@@ -15,7 +15,6 @@ cmd/datawatch/main.go	if raw, err := mgr.TailOutput(sess.FullID, 200); err == ni
 cmd/datawatch/main.go	if sb, sbErr := mgr.CapturePaneScrollback(s.FullID, 300); sbErr == nil && sb != "" {	1
 cmd/datawatch/main.go	if tail, terr := mgr.TailOutput(s.FullID, 200); terr == nil {	1
 cmd/datawatch/main.go	if tail, terr2 := mgr.TailOutput(s.FullID, 300); terr2 == nil {	1
-cmd/datawatch/main.go	out, err := mgr.TailOutput(sessionID, 200)	1
 cmd/datawatch/main.go	pane, paneErr := mgr.CapturePaneScrollback(s.FullID, 300)	3
 cmd/datawatch/main.go	sb, sbErr := mgr.CapturePaneScrollback(s.FullID, 300)	1
 cmd/datawatch/main.go	sb, serr := mgr.CapturePaneScrollback(s.FullID, 500)	1
