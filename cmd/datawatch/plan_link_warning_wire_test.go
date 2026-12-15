@@ -368,6 +368,44 @@ func TestPlanLinkGoneFindingIsClosedByTheDailyPass(t *testing.T) {
 	}
 }
 
+// docs/howto/plan-records.md, the unlinked warning: the daily pass reads every open finding, not the newest 50.
+func TestPlanLinkGoneFindingIsClosedBehindFiftyNewerOpen(t *testing.T) {
+	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
+	s := openPlanLinkStack(t, dir, repo, cfg)
+	create := func() string {
+		p, err := s.amgr.CreatePRD("wire work", repo, "", "", autonomouspkg.EffortNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	gone := create()
+	// updated_at has one-second resolution: the newer findings must sort after the old one.
+	time.Sleep(1100 * time.Millisecond)
+	for range 51 {
+		create()
+	}
+	if err := s.amgr.DeletePRD(gone); err != nil {
+		t.Fatal(err)
+	}
+	again := openPlanLinkStack(t, dir, repo, cfg)
+	again.pass()
+	recs, total := again.st.List(planrecordspkg.Filter{Kind: planrecordspkg.KindFinding, Limit: planrecordspkg.MaxLimit})
+	goneTitle := "Automaton " + gone + " is not linked to a plan"
+	var goneState planrecordspkg.State
+	for _, r := range recs {
+		if r.Title == goneTitle {
+			goneState = r.State
+		}
+	}
+	if total < 51 {
+		t.Fatalf("fixture: %d findings, want more than 50", total)
+	}
+	if goneState != planrecordspkg.StateWontfix {
+		t.Fatalf("deleted Automaton's finding = %q, want wontfix", goneState)
+	}
+}
+
 // docs/howto/plan-records.md, the unlinked warning: nothing is closed on a store that did not load whole.
 func TestPlanLinkGoneLeavesAFindingWhoseRecordDoesNotLoad(t *testing.T) {
 	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}

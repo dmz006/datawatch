@@ -338,7 +338,6 @@ func TestPlanLinkWarningUnlinkedStillApproves(t *testing.T) {
 	}
 }
 
-// deleted makes n Automata, each with its finding, and deletes the first n-1.
 func (r *planLinkRig) deleted(n int) (gone []string, living string) {
 	r.t.Helper()
 	var ids []string
@@ -412,6 +411,7 @@ func TestPlanLinkGoneClosesNothingWhileTheStoreIsEmpty(t *testing.T) {
 	}
 }
 
+// docs/howto/plan-records.md: "A close that fails is tried again by the next pass."
 func TestPlanLinkGoneFailedCloseIsReportedAndRetried(t *testing.T) {
 	r := newPlanLinkRig(t)
 	r.wire()

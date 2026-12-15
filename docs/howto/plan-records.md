@@ -589,7 +589,8 @@ records must be on; while they are off nothing is raised.
   pass, if nobody has closed it and it still carries the title and the closing
   text the pass wrote. A finding you wrote or rewrote stays open. Nothing is
   closed while there are no Automata at all, or for an Automaton whose saved
-  record is still on disk but could not be loaded.
+  record is still on disk but could not be loaded. A close that fails is tried
+  again by the next pass.
 - **The first run** over Automata you already had raises one finding for each
   and one summary alert, `Automata not linked to a plan`, with the count. It is
   not sent again after a restart.

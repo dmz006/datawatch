@@ -49,8 +49,7 @@ type PlanLinkWarningHooks struct {
 	Attach   func(ref, automatonID string) error
 	SetFixed func(ref string, fixed bool) error
 	Unclosed func() []PlanLinkUnclosed
-	// Dismiss closes a finding as wontfix.
-	Dismiss func(ref string) error
+	Dismiss  func(ref string) error
 }
 
 type planLinkWarning struct {
