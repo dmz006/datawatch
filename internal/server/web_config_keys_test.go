@@ -34,6 +34,7 @@ func TestWebConfigKeys_ListsMatchTheHandler(t *testing.T) {
 		if err := expandAttemptCostDottedKeys(patch, nil); err != nil {
 			return true
 		}
+		takeTableKeys(patch)
 		_, unknown := applyConfigPatchReport(config.DefaultConfig(), patch)
 		return len(unknown) > 0
 	}
