@@ -366,14 +366,21 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if touch {
 		p.UpdatedAt = time.Now()
 	}
-	if _, err := s.settleDecisionsLocked(p); err != nil {
+	window, held := s.rec.decWindow[p.ID]
+	cut, err := s.settleDecisionsLocked(p)
+	if err != nil {
 		return err
 	}
 	clearStaleBlockedReason(p)
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
 	s.prds[p.ID] = p
-	return s.persistPRD(p.ID)
+	if err := s.persistPRD(p.ID); err != nil {
+		// A caller may put its old log back, so the entries cut here are the record's again.
+		s.unsettleDecisionsLocked(p.ID, window, held, cut)
+		return err
+	}
+	return nil
 }
 
 // ErrPRDStale (BL451) is returned by CommitPRDIfRev when the PRD's Rev

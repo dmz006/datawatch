@@ -118,7 +118,6 @@ func (s *Store) appendDecisionHistory(id string, drop, kept [][]byte) error {
 	return nil
 }
 
-// writtenRun returns the longest start of seq that stands as one run in tail.
 func writtenRun(tail, seq [][]byte) [][]byte {
 	best := 0
 	for i := range tail {

@@ -124,8 +124,6 @@ func sameLines(t *testing.T, what string, got, want []string) {
 	}
 }
 
-// check reads both files back: the history holds the oldest moved entries, one
-// per line, and a reopened store holds all the others.
 func (f *historyFixture) check(moved int) {
 	f.t.Helper()
 	body := string(f.read(f.historyPath()))
@@ -352,7 +350,6 @@ func (f *historyFixture) history() []string {
 	return strings.Split(strings.TrimSuffix(string(f.read(f.historyPath())), "\n"), "\n")
 }
 
-// full is a fixture whose record holds the cap and whose history does not exist.
 func fullHistoryFixture(t *testing.T) *historyFixture {
 	t.Helper()
 	f := newHistoryFixture(t)
@@ -687,4 +684,29 @@ func TestDecisionHistoryReplayBoundAfterARestart(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Source: docs/operations.md "Per-PRD records and side files" (decision history): "Each once also holds after a save that failed or was interrupted".
+func TestDecisionHistoryRefusedLinkChangeWritesNothingTwice(t *testing.T) {
+	dir := t.TempDir()
+	m, err := NewManager(dir, DefaultConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := m.store.CreatePRD("decision history", "/p", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &historyFixture{t: t, dir: dir, s: m.store, id: p.ID}
+	m.store.WithLock(func() { p.Project = "alpha" })
+	f.add(p, maxDecisionsPerPRD)
+	f.save()
+	heal := f.failRecordWrite()
+	if _, err := m.SetPRDProject(f.id, ""); err == nil {
+		t.Fatal("link change succeeded although the record could not be written")
+	}
+	heal()
+	f.add(f.prd(), 1)
+	f.save()
+	f.check(1)
 }
