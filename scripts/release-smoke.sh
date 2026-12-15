@@ -8693,6 +8693,7 @@ fi
 
 # ---------------------------------------------------------------------------
 H "109. Products: create, get, update, list and archive over REST"
+# Source: docs/howto/plan-records.md, "Products" (the REST column and Archiving).
 if [[ "$SECTION_SKIP" == "1" ]]; then
   : # SMOKE_ONLY excludes this section
 else
