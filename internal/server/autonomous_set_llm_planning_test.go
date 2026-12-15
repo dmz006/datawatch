@@ -46,7 +46,11 @@ func TestSetLLMDuringPlanning(t *testing.T) {
 
 	// Start the decompose; the fake planner blocks inside it so the PRD
 	// sits in `planning` while we probe set_llm.
-	go func() { _, _ = mgr.Decompose(prd.ID) }()
+	decomposed := make(chan struct{})
+	go func() {
+		defer close(decomposed)
+		_, _ = mgr.Decompose(prd.ID)
+	}()
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
@@ -78,6 +82,13 @@ func TestSetLLMDuringPlanning(t *testing.T) {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	// Decompose still writes the store after the status changes; the temporary
+	// folder is removed only when it has returned.
+	select {
+	case <-decomposed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Decompose did not return")
 	}
 	if done == nil {
 		p, _ := mgr.Store().SnapshotPRD(prd.ID)
@@ -134,7 +145,11 @@ func TestSetGuardrailLLMDuringPlanning(t *testing.T) {
 	srv := &Server{}
 	srv.SetAutonomousAPI(autonomous.NewAPI(mgr))
 
-	go func() { _, _ = mgr.Decompose(prd.ID) }()
+	decomposed := make(chan struct{})
+	go func() {
+		defer close(decomposed)
+		_, _ = mgr.Decompose(prd.ID)
+	}()
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
@@ -171,6 +186,13 @@ func TestSetGuardrailLLMDuringPlanning(t *testing.T) {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	// Decompose still writes the store after the status changes; the temporary
+	// folder is removed only when it has returned.
+	select {
+	case <-decomposed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Decompose did not return")
 	}
 
 	// Post-plan: the same guardrail-only body must now be accepted and

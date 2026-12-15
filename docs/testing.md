@@ -3355,3 +3355,16 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | The daemon wiring sets both hooks; only the task's own verdict of the current run is applied; the applied file is removed. |
 | **Actual** | Fixed: the tests pass. Not driven with a real restart of a live daemon. |
 | **Result** | PASS |
+
+## Set-model-during-planning tests remove their folder under a running planner (v9.188.17)
+
+### BUG: `TestSetGuardrailLLMDuringPlanning` failed with "directory not empty"
+
+| Field | Details |
+|-------|---------|
+| **Description** | Both tests in `internal/server/autonomous_set_llm_planning_test.go` ended as soon as the plan status changed, while `Decompose` still wrote the store, so removing the temporary folder could fail. |
+| **Steps** | `go test ./internal/server -run 'LLMDuringPlanning$'`; to force it, add repeated store writes to `clearRunPlannerSession` in a throwaway copy. |
+| **Expected** | Each test waits for `Decompose` to return. |
+| **Actual** | Fixed: with the forced late writes the old test fails and the new one passes. |
+| **Result** | PASS |
+

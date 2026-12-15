@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The verification script gate and the verifier restart read find a task's folder through the work-area interface.
 - The restart matrix's stand-in verifier finds a verdict file named with a task id.
 - The test that checks a gate report names no skipped path bans the paths themselves, not parent folder words.
+- The two set-model-during-planning tests wait for the planner run to return before their temporary folder is removed.
 
 ## v9.188.16 — automation commands send the API token, pause tools from one definition
 
