@@ -1,10 +1,5 @@
-// TS-870 — PWA Settings → Automata post-ship hook editor: a new hook offers no
-// registry_row option and starts as parity_issue; switching its kind to command and
-// back keeps the built-in it had (notify), and falls back to parity_issue only for
-// registry_row. Nothing is saved: the story never clicks Save.
-//
-// Runs against the sandbox daemon (TEST_HTTP / TEST_TLS from run_pwa_story), never the
-// production daemon. It adds one row in the browser only.
+// TS-870, source docs/howto/post-ship-hooks.md, built-ins: no registry_row for a new hook, and a kind toggle keeps the built-in.
+// Never clicks Save, so the sandbox daemon's saved hook list is not changed for later stories.
 import { runStory, connectToPWA, navigateTo, screenshot } from './lib.mjs';
 
 const LIST = '#post_ship_hooks_list';
@@ -15,7 +10,6 @@ await runStory(async (page) => {
   await page.evaluate(() => window.switchSettingsTab('automata'));
   await page.waitForSelector(LIST, { state: 'attached', timeout: 20000 });
 
-  // --- add a hook -----------------------------------------------------------
   await page.click(`${LIST} ~ div button[onclick="addPostShipHook()"]`, { timeout: 5000 });
   const row = page.locator(`${LIST} > div`).last();
   const builtinSel = row.locator('select[onchange^="_postShipSetBuiltin"]');
@@ -27,7 +21,6 @@ await runStory(async (page) => {
   if (chosen !== 'parity_issue') throw new Error(`new hook starts as ${chosen}, expected parity_issue`);
   await screenshot(page, '01-new-hook');
 
-  // --- a chosen built-in survives a kind toggle ----------------------------
   if (!values.includes('notify')) throw new Error('builtin list has no notify option');
   await builtinSel.selectOption('notify');
   const kindSel = row.locator('select[onchange^="_postShipSetKind"]');
