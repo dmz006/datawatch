@@ -82,7 +82,7 @@ func TestAutonomousAutomationDependencyUpdateWired(t *testing.T) {
 	}
 }
 
-// Source: docs/howto/automation-dependency-update.md, "How to turn it on": off by default
+// Source: docs/howto/automation-dependency-update.md, "Dependency update": The weekly dependency update is off by default
 func TestDependencyUpdateTemplateShowsSwitchInEffect(t *testing.T) {
 	on := true
 	for _, tc := range []struct {

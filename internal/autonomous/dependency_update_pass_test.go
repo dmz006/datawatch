@@ -92,7 +92,7 @@ func TestDependencyUpdatePassDueOnce(t *testing.T) {
 	}
 }
 
-// Source: docs/howto/automation-dependency-update.md, "How to turn it on": The weekly dependency update is off by default
+// Source: docs/howto/automation-dependency-update.md, "Dependency update": The weekly dependency update is off by default
 func TestDependencyUpdatePassUnsetStartsNothing(t *testing.T) {
 	h := newDUHarness(t, t.TempDir())
 	cfg := h.m.Config()
