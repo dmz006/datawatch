@@ -220,6 +220,20 @@ func (s *QuestionStore) SetChangeHook(fn func(QuestionChange)) {
 	s.mu.Unlock()
 }
 
+// ChainChangeHook adds fn after the hook already set, so a second reader of
+// the changes never replaces the first.
+func (s *QuestionStore) ChainChangeHook(fn func(QuestionChange)) {
+	s.mu.Lock()
+	prev := s.changeHook
+	s.changeHook = func(c QuestionChange) {
+		if prev != nil {
+			prev(c)
+		}
+		fn(c)
+	}
+	s.mu.Unlock()
+}
+
 // emitChange invokes the change hook outside the store lock.
 func (s *QuestionStore) emitChange(c QuestionChange) {
 	s.mu.Lock()

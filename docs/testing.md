@@ -3425,3 +3425,15 @@ The ordering fault (corrected): the hold was recorded before the member was writ
 | **Expected** | Under a project pause the audit records no new finding for that project and keeps the stored ones; under a global pause no digest is sent. |
 | **Actual** | Fixed: the four tests pass; all four mutants fail as described. |
 | **Result** | PASS |
+
+## Bulk attach limit and finished Automata (v9.188.20)
+
+### BUG: a bulk attach was refused above 500 ids while a plan holds 2000, and a finished Automaton could file a bug request
+
+| Field | Details |
+|-------|---------|
+| **Description** | One bulk attach took at most 500 ids although a plan takes 2000 items of each kind, so a large plan could not be filled in one call. Separately, changing a completed, cancelled, rejected or archived Automaton to kind bug noted a bug request in the record-only file. |
+| **Steps** | `go test ./internal/server -run TestBulkAttachTakes2000IDsAndRefuses2001 -count=1`; `go test ./internal/planrecords -run TestPlanTakes2000LinkedItemsAndRefuses2001 -count=1`; `go test ./cmd/datawatch ./internal/autonomous -run ShadowRecord -count=1` |
+| **Expected** | 2000 ids are taken and 2001 refused with 400; a finished Automaton files no bug request; an unfinished one files one. |
+| **Actual** | Fixed: the tests pass. Tested with test stores and a test rig, not with a running daemon (the smoke block posts 2001 ids to a plan that does not exist and expects 400). |
+| **Result** | PASS |

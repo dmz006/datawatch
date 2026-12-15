@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The record datawatch keeps of a request it does not yet deliver (from an operator's answer or a filed bug) is now on disk in `<data dir>/delivery/shadow-requests.json`, without the ask text, so it survives a restart and is not recorded twice. It is sealed on an install with a key.
+- Changing a completed, cancelled, rejected or archived Automaton to kind bug no longer files a bug request.
+- One bulk attach to a plan takes up to 2000 ids, the same as the plan's own limit (it took 500 before); one more is refused with 400 `ids holds at most 2000 entries`.
+
+### Internal
+- The data folder has a new `ownership` folder for a ledger of what datawatch creates, who owns it and when it ends (sealed when encryption is on, each write in the audit log). The daemon opens it at start and creates the empty folder; nothing is recorded in it yet and nothing is removed because of it.
+- Two tests check that a new task worktree gets every file of its verification folder, with or without a script of its own, and the parallel-tasks how-to says so.
+- The check that an Automation never started is renamed `automationNeverStarted`, two comments in the return-to-draft code are cut, and the chains how-to says a cursor on a draft member is allowed.
+
 ## v9.188.19 — finished-work pause, session summary bound, verification script source, profile and product records
 
 

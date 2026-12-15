@@ -59,15 +59,7 @@ func (s *DecisionRecords) ChainQuestionHook() {
 	if qs == nil {
 		return
 	}
-	qs.mu.Lock()
-	prev := qs.changeHook
-	qs.changeHook = func(c QuestionChange) {
-		if prev != nil {
-			prev(c)
-		}
-		s.OnQuestionChange(c)
-	}
-	qs.mu.Unlock()
+	qs.ChainChangeHook(s.OnQuestionChange)
 }
 
 // OnQuestionChange is the prompt trigger. It applies the answer of a decision

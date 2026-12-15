@@ -322,7 +322,7 @@ func (s *Server) handlePlanUnattributedList(_ context.Context, req mcpsdk.CallTo
 
 func (s *Server) toolPlanAttachBulk() mcpsdk.Tool {
 	return mcpsdk.NewTool("plan_attach_bulk",
-		mcpsdk.WithDescription("Attach a list of Automata (or Automations) to a plan in one call, optionally placing each in a theme of a release plan. Each id gets its own result line: attached, already_attached, refused (the item is linked to a different plan; the holder is named and nothing changes, detach it first), not_found, placement_failed or failed. A refused or unknown id never stops the others. The theme must already exist in the plan. Up to 500 ids. Returns the per-id results and the counts. "+planReleaseDocs),
+		mcpsdk.WithDescription("Attach a list of Automata (or Automations) to a plan in one call, optionally placing each in a theme of a release plan. Each id gets its own result line: attached, already_attached, refused (the item is linked to a different plan; the holder is named and nothing changes, detach it first), not_found, placement_failed or failed. A refused or unknown id never stops the others. The theme must already exist in the plan. Up to 2000 ids. Returns the per-id results and the counts. "+planReleaseDocs),
 		mcpsdk.WithString("plan", mcpsdk.Required(), mcpsdk.Description("A plan id or title")),
 		mcpsdk.WithArray("ids", mcpsdk.Required(), mcpsdk.Description("The Automaton (or Automation) ids to attach"), mcpsdk.Items(map[string]any{"type": "string"})),
 		mcpsdk.WithString("kind", mcpsdk.Enum("automaton", "automation"), mcpsdk.Description("automaton (the default) or automation")),

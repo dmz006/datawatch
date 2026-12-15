@@ -211,6 +211,10 @@ func acceptanceOptions(cfg *config.Config, key []byte, book func() delivery.Requ
 // openRequests opens the store, repairing a damaged one. A sound store is only
 // read. An error means requests stay off; it never stops the daemon.
 func (w *deliveryWiring) openRequests(d deliveryDeps, engine *delivery.Engine, lists *acceptance.Service, adopt bool) (*delivery.Requests, *delivery.RepairReport, error) {
+	// startRequests runs after the adopting time ends, so a plain record-only file is sealed here.
+	if adopt {
+		openShadowStore(shadowRecordPath(d.cfg), w.key.Key(), adopt)
+	}
 	sessions := requestSessions{d.sessions}
 	holds := w.holdsFor(d)
 	keeper := delivery.NewRoleKeeper(sessions)
@@ -329,7 +333,8 @@ func (w *deliveryWiring) startRequests(ctx context.Context, d deliveryDeps, reqs
 		d.http.SetRequests(reqs)
 	}
 	moveQueue(d, reqs)
-	startRequestSources(ctx, d, reqs)
+	d.questions = w.questions
+	startRequestSources(ctx, d, reqs, w.key.Key(), w.key.AdoptPlain())
 	startRequestRules(ctx, d, reqs, engine)
 	delay := d.firstPassDelay
 	if delay == 0 {

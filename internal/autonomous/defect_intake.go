@@ -107,6 +107,24 @@ func (m *Manager) SetDefectIntakeAutomation(name string) {
 	m.cfg.DefectIntakeAutomation = strings.TrimSpace(name)
 }
 
+// SetDefectFiledHook installs fn, which is told of each filed bug once its
+// intake outcome is recorded. Nil removes it.
+func (m *Manager) SetDefectFiledHook(fn func(Defect)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.defectFiled = fn
+}
+
+func (m *Manager) tellDefectFiled(prd *PRD) {
+	m.mu.Lock()
+	fn := m.defectFiled
+	m.mu.Unlock()
+	if fn == nil || EffectiveKind(prd, nil) != PRDKindBug || closedWorkStatus(prd.Status) {
+		return
+	}
+	fn(Defect{ID: prd.ID, Title: prd.Title, Kind: PRDKindBug, Summary: prd.Spec, ProjectDir: prd.ProjectDir})
+}
+
 // DefectIntakeAutomation returns the named Automation (already trimmed)
 // from the live config mirror.
 func (m *Manager) DefectIntakeAutomation() string {
@@ -123,6 +141,7 @@ func (m *Manager) intakeDefect(prd *PRD) {
 	if prd == nil {
 		return
 	}
+	defer m.tellDefectFiled(prd)
 	if rec := m.offerDefect(prd); rec != nil {
 		m.recordDefectIntake(prd, rec.Outcome, rec.Automation, rec.Message)
 	}

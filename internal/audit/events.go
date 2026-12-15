@@ -498,3 +498,9 @@ const ActionMergeDeployRunRefused = "merge_deploy_run_refused"
 // ActionMergeQueueMove — a landing queue entry was made (empty from) or moved.
 // Details: project, entry_id, automaton_id, tip, from, to, reason.
 const ActionMergeQueueMove = "merge_queue_move"
+
+// The ownership ledger names its own actions; these are the same strings for the CEF table.
+const (
+	ActionOwnershipRowCreated = "ownership_row_created"
+	ActionOwnershipRowUpdated = "ownership_row_updated"
+)

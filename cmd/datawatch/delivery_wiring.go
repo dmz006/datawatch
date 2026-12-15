@@ -187,6 +187,7 @@ type deliveryDeps struct {
 	sessions  *session.Manager
 	schedules *session.ScheduleStore
 	autonomy  *autonomouspkg.Manager
+	questions *autonomouspkg.QuestionStore
 	pipelines *pipelinePkg.Executor
 	http      *server.HTTPServer
 	// queue is the older work queue, which moves into the request store.

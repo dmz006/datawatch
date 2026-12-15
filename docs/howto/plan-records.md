@@ -547,7 +547,7 @@ next release labels to get suggestions against your own labels; the answer pages
 with `limit` and `offset`.
 
 **Attaching one Automaton** is the ordinary attach call. **Attaching many**
-(up to 500 ids per call) is the same call with a list: it answers with one
+(up to 2000 ids per call) is the same call with a list: it answers with one
 result line per id, `attached`, `already_attached`, `refused` (linked to a
 different plan: the holder is named and nothing changes), `not_found`,
 `placement_failed` or `failed`, and one refused id never stops the others. With
