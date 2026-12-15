@@ -1028,6 +1028,7 @@ func (c *Coordinator) triagePass() {
 	// (not even a git read), report records what would be removed,
 	// on removes within the per-pass limit.
 	c.m.CleanupWorktreesPass()
+	c.m.ReconcileOwnership()
 
 	// Temp-file sweep — periodic safety net for worker-session scratch that
 	// the session-end path left behind: only this daemon's recorded scratch
