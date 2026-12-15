@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// Review RV-FM-B7-11 step 3: every new condition needs a test. A value that
-// cannot be encoded must fail the save, and the enabled record must not follow.
+// Source: review RV-FM-B7-11 step 3 (each new condition needs a test); a refused save writes no enabled record.
 func TestStartMarkFilesSaveRefusesAValueThatWillNotEncode(t *testing.T) {
 	dir := markFileFakeDir(t)
 	files := StartMarkFiles{Dir: dir, Mark: "start_mark.json", Enabled: "enabled"}
