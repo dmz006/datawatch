@@ -36,11 +36,11 @@ func callDependencyUpdateStatus(t *testing.T, s *Server) dependencyUpdateStatusB
 
 func TestDependencyUpdateStatus_DefaultsAndNilState(t *testing.T) {
 	b := callDependencyUpdateStatus(t, &Server{})
-	if !b.Enabled || b.Schedule != "monday 05:00" || b.MaxMajors != 5 {
+	if b.Enabled || b.Schedule != "monday 05:00" || b.MaxMajors != 5 {
 		t.Errorf("defaults = %+v", b)
 	}
-	if b.NextRun == "" {
-		t.Error("next_run empty while enabled")
+	if b.NextRun != "" {
+		t.Errorf("next_run = %q while off by default", b.NextRun)
 	}
 	if b.LastRunAt != "" || b.LastRunAutomatonTitle != "" || b.LastRunOutcome != "" {
 		t.Errorf("last-run fields must be empty with no state: %+v", b)

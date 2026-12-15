@@ -26,7 +26,7 @@ var dependencyUpdateWeekdays = []string{
 }
 
 // DependencyUpdateConfig — autonomous.automation.dependency_update.*.
-// Enabled and MaxMajors are pointers on purpose: unset (nil) reads true
+// Enabled and MaxMajors are pointers on purpose: unset (nil) reads false
 // and 5, while an explicit false or 0 (no majors in a run) survives a
 // merge round trip.
 type DependencyUpdateConfig struct {
@@ -35,10 +35,10 @@ type DependencyUpdateConfig struct {
 	MaxMajors *int   `yaml:"max_majors,omitempty" json:"max_majors,omitempty"`
 }
 
-// EffectiveEnabled returns whether the update Automation is on; unset reads true.
+// EffectiveEnabled returns whether the update Automation is on; unset reads false.
 func (c DependencyUpdateConfig) EffectiveEnabled() bool {
 	if c.Enabled == nil {
-		return true
+		return false
 	}
 	return *c.Enabled
 }

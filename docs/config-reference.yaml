@@ -2026,9 +2026,11 @@ autonomous:
     # Dependency update: the weekly Automation that updates every dependency
     # together. Operator docs: docs/howto/automation-dependency-update.md.
     dependency_update:
-      # enabled: run the weekly update Automation. Default true; allowed: true
-      # or false. See docs/howto/automation-dependency-update.md.
-      enabled: true
+      # enabled: run the weekly update Automation. Default false (off); it needs
+      # scripts/dependency-outdated.sh and scripts/dependency-update-summary.py
+      # in the repository. Allowed: true or false.
+      # See docs/howto/automation-dependency-update.md.
+      enabled: false
       # schedule: when the run starts, in the daemon's local time. Default
       # 'monday 05:00'; allowed form: 'weekday HH:MM' (monday..sunday, 24-hour).
       schedule: "monday 05:00"

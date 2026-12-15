@@ -28152,7 +28152,7 @@ const GENERAL_CONFIG_FIELDS = [
     // Dependency update (autonomous.automation.dependency_update.*) — the
     // scheduled dependency update switch, its schedule and the cap on
     // major-version updates per run.
-    { key: 'autonomous.automation.dependency_update.enabled', label: 'Dependency update enabled', labelKey: 'settings_dependency_update_enabled', helpKey: 'settings_dependency_update_enabled_help', helpDocs: 'howto/automation-dependency-update.md', type: 'toggle', default: true },
+    { key: 'autonomous.automation.dependency_update.enabled', label: 'Dependency update enabled', labelKey: 'settings_dependency_update_enabled', helpKey: 'settings_dependency_update_enabled_help', helpDocs: 'howto/automation-dependency-update.md', type: 'toggle', default: false },
     { key: 'autonomous.automation.dependency_update.schedule', label: 'Dependency update schedule', labelKey: 'settings_dependency_update_schedule', helpKey: 'settings_dependency_update_schedule_help', helpDocs: 'howto/automation-dependency-update.md', type: 'text', placeholder: 'monday 05:00' },
     { key: 'autonomous.automation.dependency_update.max_majors', label: 'Dependency update major-version cap', labelKey: 'settings_dependency_update_max_majors', helpKey: 'settings_dependency_update_max_majors_help', helpDocs: 'howto/automation-dependency-update.md', type: 'number', placeholder: '5', min: 0, max: 20, step: 1, default: '5' },
     // Security failure (autonomous.automation.security_failure.mode) — the

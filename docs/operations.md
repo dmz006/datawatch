@@ -3161,8 +3161,8 @@ PyYAML wherever `make lint` runs; it stops with an error if PyYAML is missing.
 Dependabot opens **security** pull requests only. Every ecosystem in
 `.github/dependabot.yml` (`gomod`, `docker`, `github-actions`) sets
 `open-pull-requests-limit: 0`, which switches off version-update pull requests
-but not security updates. Version updates come from one weekly Automation that
-moves all dependencies together, including Docker `FROM` lines built from build
+but not security updates. Version updates come from one weekly Automation, once
+it is switched on, that moves all dependencies together, including Docker `FROM` lines built from build
 arguments that Dependabot cannot see.
 
 `make lint` runs `make check-dependabot-security-only`
@@ -3174,8 +3174,10 @@ Operator review still needed: keep "Dependabot security updates" enabled in the
 hosting settings, confirm the weekly Automation is approved and active, and
 close any version-update pull requests that were open before the change.
 
-The Automation is tuned with `autonomous.automation.dependency_update.enabled`
-(default `true`), `.schedule` (default `monday 05:00`, `weekday HH:MM` in the
+The Automation is off by default and needs `scripts/dependency-outdated.sh` and
+`scripts/dependency-update-summary.py` in the repository. It is tuned with
+`autonomous.automation.dependency_update.enabled`
+(default `false`), `.schedule` (default `monday 05:00`, `weekday HH:MM` in the
 daemon's local time) and `.max_majors` (default 5, range 0-20). Set them in the
 PWA Settings, with `datawatch config set`, the chat `configure` verb, or MCP
 `config_set`; read status (settings, next run, last run and outcome) with the

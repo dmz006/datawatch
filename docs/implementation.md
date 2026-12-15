@@ -2653,7 +2653,7 @@ Settings for the weekly Automation that updates every dependency together. Defau
 
 | Key | Type | Default | Allowed |
 |---|---|---|---|
-| `enabled` | bool | `true` (unset reads true) | true or false |
+| `enabled` | bool | `false` (unset reads false) | true or false |
 | `schedule` | string | `monday 05:00` | `weekday HH:MM` in the daemon's local time: monday..sunday (case-insensitive) then a 24-hour time |
 | `max_majors` | integer | `5` | 0..20; 0 means no major updates in a run |
 

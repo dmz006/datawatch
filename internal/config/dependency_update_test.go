@@ -9,7 +9,7 @@ import (
 
 func TestDependencyUpdateDefaults(t *testing.T) {
 	var c DependencyUpdateConfig
-	if !c.EffectiveEnabled() || c.EffectiveSchedule() != "monday 05:00" || c.EffectiveMaxMajors() != 5 {
+	if c.EffectiveEnabled() || c.EffectiveSchedule() != "monday 05:00" || c.EffectiveMaxMajors() != 5 {
 		t.Fatalf("bad defaults: %v %q %d", c.EffectiveEnabled(), c.EffectiveSchedule(), c.EffectiveMaxMajors())
 	}
 	if err := c.Validate(); err != nil {
@@ -67,8 +67,8 @@ func TestDependencyUpdateYAMLRoundTrip(t *testing.T) {
 		t.Fatalf("round trip lost values: %s", b)
 	}
 	var empty DependencyUpdateConfig
-	if err := yaml.Unmarshal([]byte("{}"), &empty); err != nil || !empty.EffectiveEnabled() {
-		t.Fatal("unset must read true")
+	if err := yaml.Unmarshal([]byte("{}"), &empty); err != nil || empty.EffectiveEnabled() {
+		t.Fatal("unset must read false")
 	}
 }
 
@@ -79,5 +79,43 @@ func TestAutonomousAutomationDependencyUpdateWired(t *testing.T) {
 	}
 	if a.DependencyUpdate.EffectiveMaxMajors() != 3 {
 		t.Fatal("block not wired")
+	}
+}
+
+// Source: docs/howto/automation-dependency-update.md, "How to turn it on": off by default
+func TestDependencyUpdateTemplateShowsSwitchInEffect(t *testing.T) {
+	on := true
+	for _, tc := range []struct {
+		name string
+		set  *bool
+		want bool
+	}{{"unset", nil, false}, {"switched on", &on, true}} {
+		cfg := &Config{}
+		cfg.Autonomous.Automation.DependencyUpdate.Enabled = tc.set
+		var got struct {
+			Autonomous struct {
+				Automation struct {
+					DependencyUpdate struct {
+						Enabled *bool `yaml:"enabled"`
+					} `yaml:"dependency_update"`
+				} `yaml:"automation"`
+			} `yaml:"autonomous"`
+		}
+		text := GenerateAnnotatedConfig(cfg)
+		start := strings.Index(text, "\nautonomous:\n  automation:\n    # Weekly dependency update")
+		if start < 0 {
+			t.Fatalf("%s: no dependency update block in the template", tc.name)
+		}
+		block := text[start:]
+		if end := strings.Index(block, "\n\n"); end >= 0 {
+			block = block[:end]
+		}
+		if err := yaml.Unmarshal([]byte(block), &got); err != nil {
+			t.Fatalf("%s: template block does not parse: %v\n%s", tc.name, err, block)
+		}
+		e := got.Autonomous.Automation.DependencyUpdate.Enabled
+		if e == nil || *e != tc.want {
+			t.Errorf("%s: want template enabled %v, got block\n%s", tc.name, tc.want, block)
+		}
 	}
 }

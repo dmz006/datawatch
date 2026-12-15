@@ -26,14 +26,20 @@ rebased on every push and started the same CI jobs, so they competed for the
 shared API rate limit and overlapped with each other. One weekly Automaton
 makes one branch and one change for review instead.
 
+The weekly dependency update is **off by default**. Nothing is scheduled until
+you switch it on: see [How to turn it on](#how-to-turn-it-on).
+
 ## Base requirements
 
 - A running daemon with the autonomous engine enabled.
 - The repository added as a project, so the Automaton has a directory to work in.
+- Two scripts in that repository: `scripts/dependency-outdated.sh`, which lists
+  what is outdated, and `scripts/dependency-update-summary.py`, which writes the
+  change description. A repository without them cannot complete a run.
 
 ## What the weekly run does and when
 
-By default it runs **Monday at 05:00, in the daemon's local time**. Each run
+Once on, it runs by default **Monday at 05:00, in the daemon's local time**. Each run
 creates one Automaton that:
 
 1. **Checks three places** for outdated dependencies: the Go modules, the
@@ -91,6 +97,19 @@ Any one of these:
 A skipped major is listed as skipped in the change and is offered again next
 week.
 
+## How to turn it on
+
+Set `autonomous.automation.dependency_update.enabled` to `true`, from any of:
+
+- **Settings** in the PWA (Automata section, Dependency update toggle).
+- **config.yaml**: the `autonomous.automation.dependency_update` block.
+- **Comm channel**: `configure autonomous.automation.dependency_update.enabled=true`.
+- **CLI**: `datawatch config set autonomous.automation.dependency_update.enabled true`.
+- **API**: `PUT /api/config` with the same dotted key.
+
+An installation that ran the weekly update while it was on by default, and never
+set this key, is off after the upgrade until you set it to `true`.
+
 ## How to turn it off
 
 Set `autonomous.automation.dependency_update.enabled` to `false`, from any of:
@@ -111,7 +130,7 @@ schedule change applies from the next scheduled run.
 
 | Key | Default | Allowed |
 |---|---|---|
-| `autonomous.automation.dependency_update.enabled` | `true` | `true` or `false` |
+| `autonomous.automation.dependency_update.enabled` | `false` | `true` or `false` |
 | `autonomous.automation.dependency_update.schedule` | `monday 05:00` | `weekday HH:MM`: a weekday name (monday to sunday) and a 24-hour time, in the daemon's local time |
 | `autonomous.automation.dependency_update.max_majors` | `5` | a whole number from 0 to 20; 0 means no major updates in a run |
 
