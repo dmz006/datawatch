@@ -1592,7 +1592,7 @@ Every CLI call is bounded (30-second cap), runs with the credential source's env
 
 ### Ownership ledger
 
-`<data_dir>/ownership/` holds the ownership ledger, the record of what datawatch creates: one JSON file for each recorded thing, naming it, the machine and repository it is in, what owns it, when it ends and its state (`alive`, `ended`, `removed` or `work_to_keep`). With encryption on, each file is sealed; only the kind, state, ids and dates stay readable. Every write is in the audit log as `ownership_row_created` or `ownership_row_updated`. The daemon opens the ledger when the web server is enabled. Without a ledger, work is created as before and nothing is recorded. Nothing is recorded in it yet, and nothing is removed because of it. It is not the capacity ledger.
+`<data_dir>/ownership/` holds the ownership ledger, the record of what datawatch creates: one JSON file for each recorded thing, naming it, the machine and repository it is in, what owns it, when it ends and its state (`alive`, `ended`, `removed` or `work_to_keep`). With encryption on, each file is sealed; only the kind, state, ids and dates stay readable. Every write is in the audit log as `ownership_row_created` or `ownership_row_updated`. The daemon opens the ledger when the web server is enabled. Without a ledger, work is created as before and nothing is recorded. Automaton and task work trees and branches are recorded in it when they are made; nothing else is recorded yet, and nothing is removed because of it. It is not the capacity ledger.
 
 ## 5. Signal Account Management
 
