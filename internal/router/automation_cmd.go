@@ -724,7 +724,8 @@ type automationBudgetReply struct {
 	Members      []automationReplyMember `json:"members"`
 	StatusDetail statusmodel.Detail      `json:"status_detail"`
 	Budget       *autonomous.BudgetView  `json:"budget"`
-	// MaxParallel is the Automation's limit on members running at once (0 or	// absent: none) and StageGate whether a member's stage holds it back.
+	// MaxParallel is the Automation's limit on members running at once (0 or
+	// absent: none) and StageGate whether a member's stage holds it back.
 	MaxParallel int  `json:"max_parallel"`
 	StageGate   bool `json:"stage_gate"`
 }
