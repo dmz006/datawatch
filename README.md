@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.18 (2026-12-14).** Proxy numbers that are 0, negative or not whole are refused and named; a session trace reads only its own transcript; `rtk.write_rules_files` is removed, so datawatch no longer writes session text into a project's `AGENT.md` or `CLAUDE.md`. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.19 (2026-12-15).** The finished-work sweep, daily digest and weekly audit obey the operator pause; a session summary saved to memory names the session instead of copying the task text, and the pre-compact hook saves nothing when it finds no topic; a task worktree takes no named verification script from the project's checkout. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 

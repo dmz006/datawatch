@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.19 — finished-work pause, session summary bound, verification script source, profile and product records
+
+
 ### Fixed
 - Resetting an Automaton to draft, or resetting a task of finished or closed work, now moves the old merge proof into `proof_history`, so redone work no longer reads completed on the old merge.
 - A project's automation policy is found for the project an Automaton belongs to (its link first, then its project directory), and a directory written with a trailing slash still matches.
