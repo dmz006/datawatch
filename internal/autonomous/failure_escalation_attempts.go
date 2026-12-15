@@ -1,7 +1,9 @@
 // Failure escalation — attempt records.
 //
-// Every finished attempt of a task is written to Task.Attempts by
-// recordFailedAttempt, passed ones included (see attempt_record_close.go). Records are cumulative: Number
+// Every failed attempt of a task is written to Task.Attempts, so the next
+// attempt's prompt and the operator's review can read what went wrong. The
+// retry loop in executeOne calls recordFailedAttempt from each branch that
+// leads to another attempt or to exhaustion. Records are cumulative: Number
 // keeps counting up across operator actions and nothing is ever removed.
 // The policy model these records belong to lives in failure_escalation.go.
 package autonomous
@@ -90,8 +92,7 @@ type attemptRun struct {
 	// could not be applied and the worker started with no profile. Set by
 	// noteProfileFallback, which also clears WorkerProfile and LaunchContext.
 	ProfileFallbackReason string
-	// Refused and FailedCheck are set where a check ends the attempt without a
-	// record of its own; Refused alone is a check with no FailedCheck value.
+	// Refused without a FailedCheck is a check that has no value in the failed_check list.
 	Refused     bool
 	FailedCheck string
 }

@@ -2,9 +2,13 @@
 package autonomous
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
+	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -688,4 +692,72 @@ func TestAttemptRecordReadOnlyTaskThatChangedItsTree(t *testing.T) {
 		t.Fatalf("task = %s (%s), want failed for changing its tree", task.Status, task.Error)
 	}
 	assertAttempts(t, task, outcomeWant{"failed", "", "check_refused"})
+}
+
+func TestAttemptRecordSaveFailureIsLogged(t *testing.T) {
+	for _, status := range []TaskStatus{TaskCompleted, TaskFailed} {
+		t.Run(string(status), func(t *testing.T) {
+			m := restartManager(t)
+			prd := storedTask(t, m, launchedTask(TaskVerifying))
+			task := &prd.Story[0].Tasks[0]
+			m.Store().WithLock(func() { task.Status = status })
+			makeSavesFail(t, m)
+			var out bytes.Buffer
+			prev := log.Writer()
+			log.SetOutput(&out)
+			defer log.SetOutput(prev)
+			m.closeLaunch(prd, task, attemptRun{SessionID: "sess-gone"}, nil)
+			log.SetOutput(prev)
+			if !strings.Contains(out.String(), "task="+task.ID+": record attempt: ") {
+				t.Fatalf("a record that could not be saved was not logged: %q", out.String())
+			}
+		})
+	}
+}
+
+func TestAttemptRecordProtectedPathsHoldThatCannotBeSaved(t *testing.T) {
+	o := protectedRun(t, config.ProtectedPathsActionHold)
+	var m *Manager
+	o.setup = func(mm *Manager) { m = mm }
+	cfg := DefaultConfig()
+	o.cfg(&cfg)
+	var err error
+	m, err = NewManager(t.TempDir(), cfg, nil)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	defer m.Stop()
+	allowTempProjectRoots(m)
+	prd, err := m.CreatePRD("attempt outcomes", o.dir, "opencode", "", EffortNormal)
+	if err != nil {
+		t.Fatalf("CreatePRD: %v", err)
+	}
+	if err := m.Store().SetStories(prd.ID, []Story{{Title: "S", Tasks: []Task{{Title: "one task", Spec: "do it"}}}}); err != nil {
+		t.Fatalf("SetStories: %v", err)
+	}
+	prd, _ = m.Store().GetPRD(prd.ID)
+	task := &prd.Story[0].Tasks[0]
+	spawn := func(context.Context, SpawnRequest) (SpawnResult, error) {
+		res := o.spawn(1)
+		res.SessionID = "sess-unsaved-hold"
+		return res, nil
+	}
+	verify := func(context.Context, *PRD, *Task) (VerificationResult, error) {
+		makeSavesFail(t, m)
+		return VerificationResult{OK: true, Summary: "tests pass"}, nil
+	}
+	runErr := m.executeOne(context.Background(), prd, task, spawn, verify, 0, pipeline.QualityGateConfig{}, nil)
+	if runErr == nil || !strings.Contains(runErr.Error(), "for protected paths") {
+		t.Fatalf("executeOne = %v, want the hold's save failure", runErr)
+	}
+	assertAttempts(t, task, outcomeWant{"failed", "protected_paths", "check_refused"})
+}
+
+func makeSavesFail(t *testing.T, m *Manager) {
+	t.Helper()
+	dir := m.store.recordsDir()
+	if err := os.Chmod(dir, 0o500); err != nil { // #nosec G302 -- the test makes saving fail
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) }) // #nosec G302 -- restore the test dir
 }
