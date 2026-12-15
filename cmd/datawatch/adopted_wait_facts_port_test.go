@@ -32,7 +32,7 @@ func TestAdoptedFactsPortEndsTheWait(t *testing.T) {
 		{id: "wf01", out: "x\n", add: true, rec: session.Session{State: session.StateFailed, LaunchFailure: "refused"}, wantIs: autonomouspkg.ErrSessionKilledBeforeDelivery},
 		{id: "wf02", out: "x\n", add: true, rec: session.Session{State: session.StateFailed, TerminalLost: true, TmuxSession: "cs-wf02"}, wantIs: autonomouspkg.ErrWorkerTerminalLost},
 		{id: "wf03", out: "x\n", add: true, rec: session.Session{State: session.StateKilled, TmuxSession: "cs-wf03"}, want: "adopted session testhost-wf03 ended killed"},
-		{id: "wf04", out: "DATAWATCH_COMPLETE: ok\n", add: true, rec: session.Session{State: session.StateWaitingInput, TmuxSession: "cs-wf04"}},
+		{id: "wf04", out: "DATAWATCH_COMPLETE: ok\n", add: true, rec: session.Session{State: session.StateWaitingInput, BackendFamily: "claude-code", TmuxSession: "cs-wf04"}},
 		{id: "wf05", want: "adopted session testhost-wf05 no longer exists"},
 	} {
 		if row.add {
@@ -52,5 +52,9 @@ func TestAdoptedFactsPortEndsTheWait(t *testing.T) {
 		if row.want == "" && row.wantIs == nil && err != nil {
 			t.Fatalf("case %s: WaitAdopted = %v, want nil", row.id, err)
 		}
+	}
+	// Only a handle that names its backend family is ever nudged or found stalled.
+	if h, _, ok := ports.Facts("testhost-wf04"); !ok || h.BackendFamily != "claude-code" {
+		t.Fatalf("handle = %+v ok=%v, want the record's backend family", h, ok)
 	}
 }
