@@ -141,19 +141,23 @@ func TestUnreadableFactReadsCannotTell(t *testing.T) {
 	}
 }
 
-// Source: rules-and-recipes.md rule 2: off-plan work is held and asked about.
+// Source: rules-and-recipes.md rule 2, "Only work in an approved plan starts. Off-plan work is held and asked about." and the operator's answer of 2026-12-14: only an approved Automaton in no approved plan reads Held.
 func TestUnplannedAutomatonReadsHeld(t *testing.T) {
 	resolve := func(status string, unplanned bool) sm.Detail {
 		return sm.ResolveAutomaton(sm.AutomatonFacts{Facts: sm.Facts{Status: status}, Unplanned: unplanned})
 	}
-	for _, status := range []string{"draft", "needs_review", "approved", "revisions_asked"} {
-		d := resolve(status, true)
-		if d.Code != "held_unplanned" || d.Kind != sm.KindStopped ||
-			!strings.HasPrefix(d.Text, "Held: not under an approved plan; way out: ") {
-			t.Errorf("%s unplanned: %s %s %q", status, d.Code, d.Kind, d.Text)
-		}
-		if got := resolve(status, false); got.Code == "held_unplanned" {
-			t.Errorf("%s planned: %q", status, got.Text)
+	d := resolve("approved", true)
+	if d.Code != "held_unplanned" || d.Kind != sm.KindStopped ||
+		!strings.HasPrefix(d.Text, "Held: not under an approved plan; way out: ") {
+		t.Errorf("approved unplanned: %s %s %q", d.Code, d.Kind, d.Text)
+	}
+	if got := resolve("approved", false); got.Code == "held_unplanned" {
+		t.Errorf("approved planned: %q", got.Text)
+	}
+	for _, status := range []string{"draft", "needs_review", "revisions_asked"} {
+		got, planned := resolve(status, true), resolve(status, false)
+		if got.Code == "held_unplanned" || got.Code != planned.Code || got.Text != planned.Text {
+			t.Errorf("%s unplanned: %s %q, planned: %s %q", status, got.Code, got.Text, planned.Code, planned.Text)
 		}
 	}
 	for _, status := range []string{"planning", "running", "completed", "cancelled", "failed", "blocked", "paused"} {
@@ -164,9 +168,9 @@ func TestUnplannedAutomatonReadsHeld(t *testing.T) {
 	if d := resolve("held", true); d.Code != "held" {
 		t.Errorf("held and unplanned: %s", d.Code)
 	}
-	if d := sm.ResolveAutomaton(sm.AutomatonFacts{Facts: sm.Facts{Status: "draft",
+	if d := sm.ResolveAutomaton(sm.AutomatonFacts{Facts: sm.Facts{Status: "approved",
 		Causes: []sm.Cause{factCause(sm.FactUnreadable)}}, Unplanned: true}); d.Code != "cannot_tell" {
-		t.Errorf("an unreadable draft: %s %q", d.Code, d.Text)
+		t.Errorf("an unreadable approved: %s %q", d.Code, d.Text)
 	}
 }
 

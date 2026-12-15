@@ -103,7 +103,7 @@ func ResolveAutomaton(f AutomatonFacts) Detail {
 		}
 	}
 	d := resolve(LevelAutomaton, status, causes, f.Facts)
-	if f.Unplanned && d.Code != codeCannotTell && slices.Contains(notStarted, status) {
+	if f.Unplanned && d.Code != codeCannotTell && status == "approved" {
 		row, _ := rowFor(LevelAutomaton, NoEngineValue, fact(FactUnplanned))
 		d = block(row, f.Facts)
 	}
@@ -114,8 +114,6 @@ func ResolveAutomaton(f AutomatonFacts) Detail {
 func ResolveStory(f StoryFacts) Detail { return resolveWork(LevelStory, f.Facts, f.Automaton) }
 
 func ResolveTask(f TaskFacts) Detail { return resolveWork(LevelTask, f.Facts, f.Automaton) }
-
-var notStarted = []string{"draft", "needs_review", "approved", "revisions_asked"}
 
 const codeCannotTell = "cannot_tell"
 
