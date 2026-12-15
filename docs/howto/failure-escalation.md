@@ -242,6 +242,11 @@ lists each attempt, oldest first:
 - the verifier's summary and issues
 - the files it changed
 
+Attempts that passed are not listed, and neither are attempts that ended
+without booking a failure against the task, such as a guardrail block or a
+protected-paths hold; see
+[Reading the attempt record](failed-attempt-cost.md#reading-the-attempt-record).
+
 The prompt is capped at about 12,000 characters. When the reports would be
 longer, the oldest attempts are shortened to one line each. If that is still
 too long, the oldest are left out, and the prompt says which attempts were left
