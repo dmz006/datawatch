@@ -1,10 +1,14 @@
 package autonomous
 
 import (
+	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/autonomous/scan"
 )
 
 // Source: docs/datawatch-definitions.md, "Finish time" (a finished Automaton carries one finish time; blocked always carries a reason).
@@ -194,22 +198,26 @@ func TestOldFinishedRecordWithoutFinishTimeGetsNoNewOne(t *testing.T) {
 
 // Source: docs/datawatch-definitions.md, "Held Automaton (operator hold)" (a release restores the blocked status; an old record with no reason is released with the stated reason).
 func TestReleaseHoldOnOldBlockedRecordWithNoReason(t *testing.T) {
-	m, _ := newHoldManager(t)
-	p := newOperatorHoldPRD(t, m, PRDBlocked, "judge said block")
-	if _, err := m.Hold(p.ID, HoldRequest{Reason: "waiting for the release"}, "operator"); err != nil {
-		t.Fatalf("Hold: %v", err)
-	}
-	// An old record: the hold was taken on a blocked record with no reason.
-	m.Store().MutatePRD(p.ID, func(q *PRD) bool { q.Hold.PriorBlockedReason = ""; return true })
-	released, err := m.ReleaseHold(p.ID, "operator", "")
-	if err != nil {
-		t.Fatalf("ReleaseHold on an old hold with no reason: %v", err)
-	}
-	if released.Status != PRDBlocked || released.Hold != nil {
-		t.Errorf("after release: status=%q hold=%v", released.Status, released.Hold)
-	}
-	if want := "blocked: no reason was recorded by ReleaseHold"; released.BlockedReason != want {
-		t.Errorf("BlockedReason = %q, want %q", released.BlockedReason, want)
+	for name, prior := range map[string]string{"empty": "", "blank": "  "} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := newHoldManager(t)
+			p := newOperatorHoldPRD(t, m, PRDBlocked, "judge said block")
+			if _, err := m.Hold(p.ID, HoldRequest{Reason: "waiting for the release"}, "operator"); err != nil {
+				t.Fatalf("Hold: %v", err)
+			}
+			// An old record: the hold was taken on a blocked record with no reason.
+			m.Store().MutatePRD(p.ID, func(q *PRD) bool { q.Hold.PriorBlockedReason = prior; return true })
+			released, err := m.ReleaseHold(p.ID, "operator", "")
+			if err != nil {
+				t.Fatalf("ReleaseHold on an old hold with no reason: %v", err)
+			}
+			if released.Status != PRDBlocked || released.Hold != nil {
+				t.Errorf("after release: status=%q hold=%v", released.Status, released.Hold)
+			}
+			if want := "blocked: no reason was recorded by ReleaseHold"; released.BlockedReason != want {
+				t.Errorf("BlockedReason = %q, want %q", released.BlockedReason, want)
+			}
+		})
 	}
 }
 
@@ -239,7 +247,7 @@ func TestRestoredClosedRecordStoresAFinishTime(t *testing.T) {
 }
 
 // Source: docs/datawatch-definitions.md, "Finish time" (stored on the move to a finished status).
-func TestRVAskFinishTimeSurvivesAnUnrelatedWriteBeforeTheSave(t *testing.T) {
+func TestFinishTimeSurvivesAnUnrelatedWriteBeforeTheSave(t *testing.T) {
 	st := newFinishTimeStore(t)
 	p := &PRD{ID: "p1", Status: PRDRunning, WaitReason: "waiting for a slot"}
 	if err := st.SavePRD(p); err != nil {
@@ -256,7 +264,7 @@ func TestRVAskFinishTimeSurvivesAnUnrelatedWriteBeforeTheSave(t *testing.T) {
 }
 
 // Source: docs/datawatch-definitions.md, "Finish time" (kept through later finished saves, cleared on reopen).
-func TestRVAskReopenThroughCommitThenFailStoresAFinishTime(t *testing.T) {
+func TestReopenThroughCommitThenFailStoresAFinishTime(t *testing.T) {
 	st := newFinishTimeStore(t)
 	if err := st.SavePRD(&PRD{ID: "p1", Status: PRDCompleted}); err != nil {
 		t.Fatal(err)
@@ -272,5 +280,155 @@ func TestRVAskReopenThroughCommitThenFailStoresAFinishTime(t *testing.T) {
 	}
 	if p.FinishedAt == nil {
 		t.Error("failed with no finish time")
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (cleared on reopen, the next finish stores a new one).
+func TestReopenInMutatePRDThenFailStoresAFinishTime(t *testing.T) {
+	st := newFinishTimeStore(t)
+	if err := st.SavePRD(&PRD{ID: "p1", Status: PRDCompleted}); err != nil {
+		t.Fatal(err)
+	}
+	st.MutatePRD("p1", func(q *PRD) bool { q.Status, q.FinishedAt = PRDRunning, nil; return true })
+	p, _ := st.GetPRD("p1")
+	p.Status = PRDFailed
+	if err := st.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	if p.FinishedAt == nil {
+		t.Error("failed with no finish time")
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (a refused save leaves the record as it was; a blank reason is no reason).
+func TestRefusedCommitLeavesStatusReasonAndFinishTime(t *testing.T) {
+	st := newFinishTimeStore(t)
+	if err := st.SavePRD(&PRD{ID: "p1", Status: PRDCompleted}); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := st.GetPRD("p1")
+	first := *saved.FinishedAt
+	rev, _ := st.PRDRev("p1")
+	err := st.CommitPRDIfRev("p1", rev, func(p *PRD) bool {
+		p.Status, p.BlockedReason, p.FinishedAt = PRDBlocked, "  ", nil
+		return true
+	})
+	if err == nil {
+		t.Fatal("a move into blocked with a blank reason was committed")
+	}
+	got, _ := st.GetPRD("p1")
+	if got.Status != PRDCompleted || got.BlockedReason != "" {
+		t.Errorf("after a refused commit: status=%s reason=%q", got.Status, got.BlockedReason)
+	}
+	if got.FinishedAt == nil || !got.FinishedAt.Equal(first) {
+		t.Errorf("after a refused commit: finish time %v, want %v", got.FinishedAt, first)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (one finish time: a time the record already carries is kept).
+func TestMoveToFinishedKeepsAFinishTimeTheRecordCarries(t *testing.T) {
+	st := newFinishTimeStore(t)
+	p := &PRD{ID: "p1", Status: PRDRunning}
+	if err := st.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	earlier := time.Now().Add(-time.Hour)
+	p.Status, p.FinishedAt = PRDCompleted, &earlier
+	if err := st.SavePRD(p); err != nil {
+		t.Fatal(err)
+	}
+	if !p.FinishedAt.Equal(earlier) {
+		t.Errorf("finish time %v, want the carried %v", *p.FinishedAt, earlier)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (a blocked Automaton always carries a reason).
+func TestRunBlocksWithAReasonWhenATaskHasASetupFault(t *testing.T) {
+	setupFault := func(_ context.Context, _ *PRD, _ *Task) (VerificationResult, error) {
+		return VerificationResult{OK: false, Category: "setup", Summary: "go: command not found"}, nil
+	}
+	for _, concurrency := range []int{1, 2} {
+		t.Run(fmt.Sprintf("concurrency %d", concurrency), func(t *testing.T) {
+			m, _ := NewManager(t.TempDir(), DefaultConfig(), fakeDecompose)
+			prd, _ := m.CreatePRD("spec", "/p", "claude", "", EffortNormal)
+			_ = m.Store().SetStories(prd.ID, []Story{{Title: "S", Tasks: []Task{{Title: "T", Spec: "do"}}}})
+			prd, _ = m.Store().GetPRD(prd.ID)
+			prd.Status, prd.MaxConcurrentTasks = PRDApproved, concurrency
+			_ = m.Store().SavePRD(prd)
+
+			_ = m.Run(context.Background(), prd.ID, fakeSpawn, setupFault)
+
+			got, _ := m.Store().GetPRD(prd.ID)
+			if want := "blocked: no reason was recorded by the task-result loop"; got.Status != PRDBlocked || got.BlockedReason != want {
+				t.Errorf("status=%s reason=%q, want blocked with %q", got.Status, got.BlockedReason, want)
+			}
+		})
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (a blocked Automaton always carries a reason).
+func TestRunBlocksWithAReasonWhenAStoryFails(t *testing.T) {
+	fail := func(_ context.Context, _ *PRD, _ *Task) (VerificationResult, error) {
+		return VerificationResult{}, fmt.Errorf("simulated failure")
+	}
+	for _, concurrency := range []int{1, 2} {
+		t.Run(fmt.Sprintf("concurrency %d", concurrency), func(t *testing.T) {
+			m, _ := NewManager(t.TempDir(), DefaultConfig(), fakeDecompose)
+			prd, _ := m.CreatePRD("spec", "/p", "claude", "", EffortNormal)
+			_ = m.Store().SetStories(prd.ID, []Story{
+				{Title: "S1", Tasks: []Task{{Title: "T1", Spec: "do"}}},
+				{Title: "S2", Tasks: []Task{{Title: "T2", Spec: "more"}}},
+			})
+			prd, _ = m.Store().GetPRD(prd.ID)
+			// T2 waits for T1, so work is still left when the story fails.
+			prd.Story[1].Tasks[0].DependsOn = []string{prd.Story[0].Tasks[0].ID}
+			prd.Status, prd.MaxConcurrentTasks = PRDApproved, concurrency
+			_ = m.Store().SavePRD(prd)
+
+			_ = m.Run(context.Background(), prd.ID, fakeSpawn, fail)
+
+			got, _ := m.Store().GetPRD(prd.ID)
+			want := `story "S1" failed after all retries; fix or retry its task to continue`
+			if got.Status != PRDBlocked || got.BlockedReason != want {
+				t.Errorf("status=%s reason=%q, want blocked with %q", got.Status, got.BlockedReason, want)
+			}
+		})
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (a blocked Automaton always carries a reason).
+func TestRunBlocksWithAReasonWhenAProjectRuleFiresAtTheEnd(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Scan.ProjectRules = []scan.ProjectRule{{ID: "prd-rule", Name: "prd-level check", Type: scan.RuleTypePresence,
+		Granularity: scan.GranularityPRD, Severity: scan.SeverityError, Pattern: "nonexistent-prd.md"}}
+	m, _ := NewManager(t.TempDir(), cfg, fakeDecompose)
+	prd, _ := m.CreatePRD("spec", t.TempDir(), "claude", "", EffortNormal)
+	_ = m.Store().SetStories(prd.ID, []Story{{Title: "S", Tasks: []Task{{Title: "T", Spec: "do"}}}})
+	prd, _ = m.Store().GetPRD(prd.ID)
+	prd.Status = PRDApproved
+	_ = m.Store().SavePRD(prd)
+
+	_ = m.Run(context.Background(), prd.ID, fakeSpawn, fakeVerify)
+
+	got, _ := m.Store().GetPRD(prd.ID)
+	want := "a project rule for the whole Automaton fired when it finished"
+	if got.Status != PRDBlocked || got.BlockedReason != want {
+		t.Errorf("status=%s reason=%q, want blocked with %q", got.Status, got.BlockedReason, want)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "Finish time" (a blocked Automaton always carries a reason).
+func TestRollupToBlockedWithNoReasonNamesItsWriter(t *testing.T) {
+	m, _ := NewManager(t.TempDir(), DefaultConfig(), fakeDecompose)
+	prd, _ := m.CreatePRD("spec", "/p", "claude", "", EffortNormal)
+	rev, _ := m.Store().PRDRev(prd.ID)
+
+	if _, ok := m.commitRollupStatus(prd, prd.Status, rev, PRDBlocked, "some_rule", ""); !ok {
+		t.Fatal("the rollup to blocked was not committed")
+	}
+
+	got, _ := m.Store().GetPRD(prd.ID)
+	if want := "blocked: no reason was recorded by commitRollupStatus (some_rule)"; got.BlockedReason != want {
+		t.Errorf("BlockedReason = %q, want %q", got.BlockedReason, want)
 	}
 }
