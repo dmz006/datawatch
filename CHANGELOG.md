@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - The same daily pass closes, as wontfix, the finding it wrote about an Automaton that has since been deleted. A finding you wrote or rewrote stays open, and nothing is closed while there are no Automata at all.
+- The daily pass reads every open finding, not only the newest 50, so the finding of a deleted Automaton is closed however many newer findings are open.
 
 ## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
 
