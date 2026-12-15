@@ -5,22 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Added
-- `PATCH /api/autonomous/prds/{id}` takes an optional `expected_rev`; if the Automaton was saved since you read it, the edit answers `409` and nothing is changed.
-- The Automata list accepts the status filter `held`.
-
-### Changed
-- A plan now holds up to 2000 Automata, 2000 Automations and 2000 findings, and one bulk attach takes up to 2000 ids (both were 500).
-- The web app's Automata and Automation lists no longer offer grouping by node; the Sessions list still does.
-- A session start accepts any role of the role list as `launch_role`, including `doer` and `watcher`, and the refusal of an unknown role names the list.
-
 ### Fixed
 - Resetting an Automaton to draft, or resetting a task of finished or closed work, now moves the old merge proof into `proof_history`, so redone work no longer reads completed on the old merge.
-- An Automation activated while its first member is a draft now starts it when you approve it, and can be returned to draft.
-- A project's automation policy is found through the Automaton's project link first, and a directory written with a trailing slash still matches.
+- A project's automation policy is found for the project an Automaton belongs to (its link first, then its project directory), and a directory written with a trailing slash still matches.
 - A session summary saved to memory no longer holds the whole task text, and the pre-compact hook no longer saves a line with no topics.
 - The project's checkout never supplies a file that a task or story of the Automaton names as its verification script.
 - **The finished-work sweep and weekly audit obey the operator pause.** A paused project's Automata could still get new findings from the weekly audit, and a global pause did not hold the daily digest under test. A pause now stops new findings for the paused scope, and stored findings are kept.
+
+### Internal
+- A record of a project's profile (its commands, branches and landing kind) with its field checks and approval of exact content is stored with the plan records and left out of general record reads. Its three states take no status code. No command or route writes one yet.
+- A record of a product (its projects, relations and roadmap plan, one product per project). No command or route creates one yet.
+- A check that raises one finding when files behind an approved project profile change; it never changes the profile. Nothing runs it yet.
+- A session start refuses a branch or ref name by one shared rule (`internal/git/refname.go`), the same names it refused before.
 
 ## v9.188.18 — proxy settings table, landing settings, rules-file writing removed
 

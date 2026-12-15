@@ -11,6 +11,17 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Profile record, product record, profile drift check, task verification script — v9.188.19
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Project profile record and its approval | `TestProfileValidatesEveryField`, `TestApprovalCoversExactContent`, `TestProfileRecordIsSealed`, `TestGeneralRecordRoutesRefuseProfiles` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/projprofile ./internal/server -count=1` | Field checks; approval covers the exact content; the record is sealed; general record reads and routes leave profiles out | Go unit | Yes | Pass | No | No command or route writes one yet |
+| Product record: one product per project, relations, roadmap plan | `TestProductRecordLoadsAfterRestart`, `TestProjectBelongsToAtMostOneProduct`, `TestAMisplacedOrBrokenProductFileIsSkippedAtOpen` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/planrecords -count=1` | Record loads after restart; a project is in at most one product; a misplaced or broken file is skipped at open | Go unit | Yes | Pass | No | No command or route creates one yet |
+| Files behind an approved profile changed: one finding | `TestChangedEvidenceFileRaisesOneFinding`, `TestChangedFileNeverChangesTheProfile`, `TestEvidenceFileIsARegularFileInsideTheProject` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/projprofile -count=1` | One finding; the profile is never changed; only a regular file inside the project counts | Go unit | Yes | Pass | No | Nothing runs the check yet |
+| A task worktree takes no named verification script from the main checkout | `TestATaskWorktreeTakesNoNamedVerifyScriptFromTheMainCheckout`, `TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript` | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR=<own dir> go test ./internal/autonomous -run TaskWorktree -count=1` | The named script is reported missing; `lib.sh` still comes through | Go unit | Yes | Pass | No | Real worktree in a temporary repository |
+
+---
+
 ## Verifier restart, member pause wait and queue order — v9.188.17
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -281,7 +292,7 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 |---|---|---|---|---|---|---|---|---|
 | `PATCH /api/autonomous/prds/{id}` `expected_rev` (`409`) | `prd_edit_stale_test.go`, `autonomous_prd_edit_stale_test.go` | `go test ./internal/autonomous ./internal/server` | Stale revision refused, nothing saved | unit | Yes | Pass | No | REST only |
 | `GET /api/autonomous/prds?status=held` | `automata_list_held_test.go`, `autonomous_list_held_test.go` | `go test ./internal/autonomous ./internal/server` | Held Automata selected | unit | Yes | Pass | No | No browser run |
-| Plan holds 2000 linked items | `plan_link_limit_test.go` | `go test ./internal/planrecords` | 2000 accepted, 2001 refused | unit | Yes | Pass | No | No timing at that size |
+| Plan holds 2000 linked items | `TestPlanHolds2000AndTimelineLoadsByLevel` | `go test ./internal/server -run TestPlanHolds2000AndTimelineLoadsByLevel` | 2000 accepted, 2001 refused | unit | Yes | Pass | No | No timing at that size |
 | Reopening sets merge proof aside | `reopen_clears_merge_proof_test.go` | `go test ./internal/autonomous` | Reset no longer reads completed | unit | Yes | Pass | No | No real git landing |
 | Draft first member waits and starts on approval; `return_to_draft` accepts it | `automation_draft_first_member_test.go`, `automation_return_to_draft_test.go` | `go test ./internal/autonomous ./internal/server` | Starts once; other blocked entries stay | unit | Yes | Pass | No | Fake starter; the approval notice text is not asserted |
 | No node grouping on Automata and Automation lists | `app-list-group-by-node.test.js`, `app-automata-list-modes.test.js` | `node --test internal/server/web/` | Option absent, stored choice ignored | unit | Yes | Pass | No | No browser run |
