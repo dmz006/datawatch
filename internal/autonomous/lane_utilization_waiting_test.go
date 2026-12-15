@@ -96,3 +96,86 @@ func TestTaskWaitingWithoutABackoffStillOccupiesItsLane(t *testing.T) {
 		t.Fatalf("claude lane busy %v s, want 10800", c.BusySeconds)
 	}
 }
+
+// Same source: only a task waiting for a slot can be waiting out a back-off.
+func TestOnlyAWaitingTaskLosesItsLaneToABackoff(t *testing.T) {
+	for status, want := range map[TaskStatus]float64{TaskInProgress: 3, TaskQueued: 2} {
+		h := newLaneFillHarness(t, "shadow")
+		bo := NewBackoff()
+		bo.Clock = func() time.Time { return laneUtilNow }
+		bo.Set("claude-code", laneUtilNow.Add(time.Hour), "rate limit", BackoffSourceRateLimit)
+		h.m.SetBackoff(bo)
+		p := h.addPRD("Backend in back-off: "+string(status), PRDRunning, "any", "")
+		utilTaskIn(t, h, p, status, 3, 1)
+
+		c := laneByID(t, h.m.LaneUtilization(24*time.Hour, 6, laneUtilNow), "claude-1")
+		if !near(c.BusySeconds, want*3600) {
+			t.Errorf("%s: claude lane busy %v s, want %v", status, c.BusySeconds, want*3600)
+		}
+	}
+}
+
+// Same source: with no back-off known, a waiting task keeps its lane.
+func TestTaskWaitingWithNoBackoffKnownStillOccupiesItsLane(t *testing.T) {
+	h := newLaneFillHarness(t, "shadow")
+	p := h.addPRD("Waiting for a slot", PRDRunning, "any", "")
+	utilTaskIn(t, h, p, TaskWaitingCapacity, 3, 1)
+
+	c := laneByID(t, h.m.LaneUtilization(24*time.Hour, 6, laneUtilNow), "claude-1")
+	if !near(c.BusySeconds, 3*3600) {
+		t.Fatalf("claude lane busy %v s, want 10800", c.BusySeconds)
+	}
+}
+
+// docs/datawatch-definitions.md, "Usage back-off flag": a flag with held models holds only work on those models.
+func TestOnlyATaskOnAHeldModelLosesItsLaneToABackoff(t *testing.T) {
+	for model, want := range map[string]float64{"opus": 2, "sonnet": 3} {
+		h := newLaneFillHarness(t, "shadow")
+		bo := NewBackoff()
+		bo.Clock = func() time.Time { return laneUtilNow }
+		bo.SetWithModels("claude-code", laneUtilNow.Add(time.Hour), "rate limit", BackoffSourceRateLimit, true, "", []string{"opus"})
+		h.m.SetBackoff(bo)
+		p := h.addPRD("Task on "+model, PRDRunning, "any", "")
+		utilTaskIn(t, h, p, TaskWaitingCapacity, 3, 1)
+		prds := h.m.store.ListPRDs()
+		h.m.store.WithLock(func() {
+			for _, q := range prds {
+				if q.ID == p.ID {
+					q.Story[0].Tasks[0].Model = model
+				}
+			}
+		})
+
+		c := laneByID(t, h.m.LaneUtilization(24*time.Hour, 6, laneUtilNow), "claude-1")
+		if !near(c.BusySeconds, want*3600) {
+			t.Errorf("%s: claude lane busy %v s, want %v", model, c.BusySeconds, want*3600)
+		}
+	}
+}
+
+// docs/datawatch-definitions.md, "Lane utilization": a task that left its lane before the window is not part of it.
+func TestTaskThatLeftItsLaneBeforeTheWindowIsNotRead(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		prd     PRDStatus
+		task    TaskStatus
+		updated float64
+		want    int
+	}{
+		{"backed off before the window", PRDRunning, TaskWaitingCapacity, 25, 0},
+		{"backed off inside the window", PRDRunning, TaskWaitingCapacity, 1, 1},
+		{"Automaton ended before the window", PRDCompleted, TaskInProgress, 25, 0},
+	} {
+		h := newLaneFillHarness(t, "shadow")
+		bo := NewBackoff()
+		bo.Clock = func() time.Time { return laneUtilNow }
+		bo.Set("claude-code", laneUtilNow.Add(time.Hour), "rate limit", BackoffSourceRateLimit)
+		h.m.SetBackoff(bo)
+		p := h.addPRD(tc.name, tc.prd, "any", "")
+		utilTaskIn(t, h, p, tc.task, 30, tc.updated)
+
+		if got := h.m.laneUtilizationTasks(h.m.cfg, ago(24), laneUtilNow); len(got) != tc.want {
+			t.Errorf("%s: %d tasks read, want %d", tc.name, len(got), tc.want)
+		}
+	}
+}
