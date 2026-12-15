@@ -5246,8 +5246,8 @@ const (
 // autonomous.rules_file is unset.
 const defaultProtectedRulesFile = "AGENT.md"
 
-// DefaultProtectedPaths is the list used when protected_paths is unset or empty.
-// It holds only paths any project can have; a project adds its own in its settings.
+// DefaultProtectedPaths holds only paths any project can have, because it is compiled
+// into the product; a project lists its own files in protected_paths.
 func DefaultProtectedPaths(rulesFile string) []string {
 	if strings.TrimSpace(rulesFile) == "" {
 		rulesFile = defaultProtectedRulesFile
