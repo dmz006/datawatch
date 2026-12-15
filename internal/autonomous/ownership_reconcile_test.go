@@ -707,13 +707,20 @@ func TestEachTriageTickReconcilesOwnership(t *testing.T) {
 func TestDaemonStartReconcilesOwnership(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Enabled = true
-	m, err := NewManager(t.TempDir(), cfg, nil)
+	dir, err := os.MkdirTemp("", "reconcile-start-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewManager(dir, cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	w, orphan := wireReconcileFixture(t)
 	m.Start(context.Background())
-	t.Cleanup(m.Stop)
+	t.Cleanup(func() {
+		m.Stop()
+		_ = os.RemoveAll(dir)
+	})
 
 	select {
 	case <-w.notify:
@@ -906,11 +913,11 @@ func TestASlowScanFromTheManagerHoldsTheNextOneBack(t *testing.T) {
 	}
 }
 
-// Source: rules-and-recipes.md rule 12, "Everything datawatch or its sessions create has an owner and an end in the ledger. Something with no owner is a finding."
 type listingLedger struct{ rows []ownership.Row }
 
 func (g listingLedger) All() []ownership.Row { return g.rows }
 
+// Source: rules-and-recipes.md rule 12, "Everything datawatch or its sessions create has an owner and an end in the ledger. Something with no owner is a finding."
 func TestRowListerUsesALedgerThatCanListItsRows(t *testing.T) {
 	if got := rowLister(listingLedger{rows: []ownership.Row{{Name: "a"}}}); got == nil || len(got()) != 1 {
 		t.Error("a ledger that lists its rows was not used")
@@ -942,5 +949,14 @@ func TestReconcileReadsPlacesThatCannotBeRead(t *testing.T) {
 	}
 	if inDatawatchScratch("not-absolute", "/tmp") {
 		t.Error("a relative working folder counted as scratch")
+	}
+}
+
+// Source: rules-and-recipes.md rule 12, "Everything datawatch or its sessions create has an owner and an end in the ledger. Something with no owner is a finding."
+func TestReconcileLooksForProcessesUnderATempRootThatIsNotThere(t *testing.T) {
+	l := reconcileTestLedger(t)
+	missing := filepath.Join(t.TempDir(), "no-such-folder")
+	if got := unownedProcesses(rowIndex{ledger: l}, missing); len(got) != 0 {
+		t.Errorf("processes found under a temp root that is not there: %v", got)
 	}
 }
