@@ -607,7 +607,7 @@ Tools added in v5.9 → v5.26 (catch-up since the last doc sweep):
   ```
 
   An unknown Automaton, or one with no record yet, is a not-found answer. Needs the autonomous read capability when called by a federated peer.
-- **`autonomous_prd_generated_artefact`** — preview one generated artefact (the draft that would be written, its tracked path and whether its switch is on) without writing anything. Same as `GET /api/autonomous/prds/{id}/generated/{kind}`.
+- **`autonomous_prd_generated_artefact`** — preview one generated artefact (the rendered draft, its tracked path and whether its switch is on, which is whether it is written to the project; the draft is returned also while the switch is off) without writing anything. Same as `GET /api/autonomous/prds/{id}/generated/{kind}`.
 
   | Parameter | Required | Description |
   |---|---|---|

@@ -2,13 +2,16 @@ package autonomous
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/changerecord"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/genartifacts"
 )
 
 // readHarness stores a PRD with a merged record under the PRD id.
@@ -74,12 +77,66 @@ func TestGeneratedRead_PreviewDoesNotWrite(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/generated-artefacts.md, "8. Every surface, one example each": a kind that is switched off is still rendered from the stored change record
+func TestGeneratedRead_PreviewRendersEveryKindSwitchedOff(t *testing.T) {
+	off := map[genartifacts.Kind]func(*config.EffectiveGeneratedArtefactsSettings){
+		genartifacts.GateReport:     func(s *config.EffectiveGeneratedArtefactsSettings) { s.GateReport = false },
+		genartifacts.ChangelogDraft: func(s *config.EffectiveGeneratedArtefactsSettings) { s.ChangelogDraft = false },
+		genartifacts.ParityDraft:    func(s *config.EffectiveGeneratedArtefactsSettings) { s.ParityDraft = false },
+		genartifacts.TrackerRows:    func(s *config.EffectiveGeneratedArtefactsSettings) { s.TrackerRows = false },
+		genartifacts.RegistryRow:    func(s *config.EffectiveGeneratedArtefactsSettings) { s.RegistryRow = false },
+	}
+	if len(off) != len(genartifacts.Kinds()) {
+		t.Fatalf("%d kinds have a switch here, %d kinds exist", len(off), len(genartifacts.Kinds()))
+	}
+	files := func(root string) []string {
+		var out []string
+		if err := filepath.WalkDir(root, func(p string, _ fs.DirEntry, err error) error {
+			out = append(out, p)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for _, k := range genartifacts.Kinds() {
+		t.Run(string(k), func(t *testing.T) {
+			m, prd := readHarness(t, allOn(), true)
+			on, err := m.PreviewGeneratedArtefact(prd.ID, string(k))
+			if err != nil || !on.Enabled || on.Content == "" {
+				t.Fatalf("preview while on = %+v, err = %v", on, err)
+			}
+			s := allOn()
+			off[k](&s)
+			m.SetGeneratedArtefacts(func() config.EffectiveGeneratedArtefactsSettings { return s })
+			before := files(prd.ProjectDir)
+			pv, err := m.PreviewGeneratedArtefact(prd.ID, string(k))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if pv.Enabled {
+				t.Error("enabled = true for a kind that is switched off")
+			}
+			if pv.Content != on.Content || pv.Path != on.Path {
+				t.Errorf("preview while off = %+v, want the content and path served while on: %+v", pv, on)
+			}
+			res, err := m.RegenerateGeneratedArtefact(prd.ID, string(k))
+			if err != nil || res.Status != "disabled" {
+				t.Errorf("regenerate while off = %+v, err = %v, want disabled", res, err)
+			}
+			if after := files(prd.ProjectDir); !slices.Equal(before, after) {
+				t.Errorf("project folder changed:\nbefore %v\nafter  %v", before, after)
+			}
+		})
+	}
+}
+
 func TestGeneratedRead_PreviewDisabledKind(t *testing.T) {
 	s := allOn()
 	s.GateReport = false
 	m, prd := readHarness(t, s, true)
 	pv, err := m.PreviewGeneratedArtefact(prd.ID, "gate_report")
-	if err != nil || pv.Enabled || pv.Content != "" {
+	if err != nil || pv.Enabled || pv.Content == "" {
 		t.Fatalf("disabled preview = %+v, err = %v", pv, err)
 	}
 	res, err := m.RegenerateGeneratedArtefact(prd.ID, "gate_report")
