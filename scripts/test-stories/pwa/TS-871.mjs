@@ -17,7 +17,6 @@ await runStory(async (page) => {
   // or the check can pass on a page that has not drawn the tab yet.
   const controlRow = page.locator('.settings-row', { has: page.locator('.settings-label', { hasText: CONTROL_LABEL }) }).first();
   await controlRow.waitFor({ state: 'attached', timeout: 15000 });
-  // The proof screenshot must show the control row, not the top of the tab.
   await controlRow.scrollIntoViewIfNeeded();
 
   const seen = await page.evaluate((removed) => {
