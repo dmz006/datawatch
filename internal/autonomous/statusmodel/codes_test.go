@@ -381,20 +381,22 @@ func TestEveryEngineValueAndWaitCauseHasACode(t *testing.T) {
 	}
 }
 
-// The parsed lists agree with the lists the packages themselves publish.
-// Per the supervisor decision, the profile exemption covers only the profile
-// states: none of them is a plan or backlog state.
+// Operator decision 2026-12-14: profile words are kept and get no status wording.
+// The exemption must therefore never be able to hide a plan or backlog state.
 func TestOnlyProfileStatesTakeNoStatusCode(t *testing.T) {
 	plans := parseConsts(t, planrecordsDir)
 	profile := byNames(t, plans, profileStates...)
 	want := planrecords.States(planrecords.KindProjectProfile)
-	if len(profile) != len(want) {
-		t.Fatalf("profile states %v, planrecords lists %v", profileStates, want)
+	var listed []planrecords.State
+	for _, c := range profile {
+		listed = append(listed, planrecords.State(c.value))
+	}
+	slices.Sort(listed)
+	slices.Sort(want)
+	if !slices.Equal(listed, want) {
+		t.Fatalf("profile states %v, planrecords lists %v", listed, want)
 	}
 	for _, c := range profile {
-		if !slices.Contains(want, planrecords.State(c.value)) {
-			t.Errorf("%s %q is not a project profile state", c.name, c.value)
-		}
 		for _, k := range []planrecords.Kind{planrecords.KindPlan, planrecords.KindRegistryRow} {
 			if planrecords.ValidState(k, planrecords.State(c.value)) {
 				t.Errorf("%s %q is a valid state of %s: a status level would have no code", c.name, c.value, k)
@@ -406,6 +408,7 @@ func TestOnlyProfileStatesTakeNoStatusCode(t *testing.T) {
 	}
 }
 
+// The parsed lists agree with the lists the packages themselves publish.
 func TestParsedStatesCoverThePublishedLists(t *testing.T) {
 	src := readSources(t)
 	inSource := func(level sm.Level, v string) bool {
