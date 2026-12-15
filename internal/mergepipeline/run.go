@@ -1870,8 +1870,8 @@ func (r *Runner) insertChangelog(version, title string) (string, error) {
 	return "inserted the heading for v" + version, nil
 }
 
-// changelogDraft has no version heading of its own. A draft file that is there is the only source,
-// even when it is refused; the stored change record is read only when the file is absent.
+// The record is read only when the draft file is absent: falling back from a refused file would
+// put generated text in place of what a person may have written.
 func (s *runState) changelogDraft() string {
 	id := s.req.AutomatonID
 	if !automatonFileID.MatchString(id) {
