@@ -8863,32 +8863,6 @@ paths:
                   killed_session_ids: {type: array, items: {type: string}, description: "Session IDs a kill was attempted on; always an array, [] when none"}
                   kill_errors: {type: object, additionalProperties: {type: string}, description: "Present only when a kill failed; session ID -> error"}
                   memory_strategy: {type: string, description: "Hard delete only: keep | purge | archive"}
-    patch:
-      summary: Edit a PRD's title and/or spec
-      description: |
-        Edits the PRD-level `title` and/or `spec`; an omitted field is left
-        unchanged. A running Automaton is refused. A changed `title` is kept as
-        typed; resending the same title does not pin it. A `spec` that carries
-        the capped-view truncation marker (`…[truncated: kept N of M bytes]`) is
-        refused with 400: read the full text and edit that.
-      operationId: autonomousPRDEdit
-      tags: [Autonomous]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                title: {type: string, description: "New title; omit to keep the current title. A blank title that is not empty clears the typed mark so planning can name the Automaton again."}
-                spec: {type: string, description: "New spec text; omit to keep the current spec"}
-                actor: {type: string, description: "Defaults to operator"}
-                expected_rev: {type: integer, description: "Optional. The Automaton's `rev` as the caller read it; 0 or omitted skips the check"}
-      responses:
-        "200": {description: Updated PRD}
-        "400": {description: "Bad body, a spec carrying the truncation marker, an unknown id, or the Automaton is running"}
-        "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
-        "409": {description: "The Automaton changed since it was read (its `rev` is no longer `expected_rev`); nothing was saved"}
   /api/autonomous/prds/{id}/plan_coverage/acknowledge:
     post:
       summary: Acknowledge the PRD's failing plan-coverage report
