@@ -4443,13 +4443,11 @@ func automationInput(req automationReq) autonomous.AutomationInput {
 	}
 }
 
-// automationClears lists the keys an update body sends to empty a field: a
-// string sent as "" or budget_policy sent as null. Keys match as JSON does.
+// Keys match as JSON does. The handler has decoded body as an object already,
+// so the error is ignored: null leaves raw nil and nothing is cleared.
 func automationClears(body []byte) []string {
 	var raw map[string]json.RawMessage
-	if json.Unmarshal(body, &raw) != nil {
-		return nil
-	}
+	_ = json.Unmarshal(body, &raw)
 	var keys []string
 	for k, v := range raw {
 		k = strings.ToLower(k)

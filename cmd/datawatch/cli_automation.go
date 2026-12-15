@@ -275,8 +275,8 @@ Auto-tags: --auto-tags on|off switches per-Automation tag assignment, and
 keeps the daemon default; templates may use {date}, {time}, {automation}, {stage}).
 --stage-gate=true holds a staged member until every earlier stage has finished;
 --stage-gate=false makes a stage only a label again. --max-parallel N runs at most
-N members at once; --max-parallel 0 clears the limit. A flag set to "" clears
-that value. To change only the stage gate or the limit on a running Automation,
+N members at once; --max-parallel 0 clears the limit. --description ""
+and --goal "" clear those values; a flag you leave out keeps its value. To change only the stage gate or the limit on a running Automation,
 set-stage-gate and set-max-parallel do just that.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

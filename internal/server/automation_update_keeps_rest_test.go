@@ -10,14 +10,13 @@ import (
 
 // Source: docs/api/openapi.yaml, PUT /api/automations/{id}: "Changes only the keys sent".
 
-// restSettings is the part of an Automation a PUT must not touch unless sent.
 type restSettings struct {
-	Description, ProjectDir, Backend, Model string
-	Effort                                  autonomous.Effort
-	PlanningBackend, PlanningModel          string
-	VerificationBackend, VerificationModel  string
-	VerificationEffort                      autonomous.Effort
-	BudgetPolicy                            *autonomous.BudgetPolicy
+	Goal, Description, ProjectDir, Backend, Model string
+	Effort                                        autonomous.Effort
+	PlanningBackend, PlanningModel                string
+	VerificationBackend, VerificationModel        string
+	VerificationEffort                            autonomous.Effort
+	BudgetPolicy                                  *autonomous.BudgetPolicy
 }
 
 func restSettingsOf(t *testing.T, mgr *autonomous.Manager, id string) restSettings {
@@ -27,7 +26,7 @@ func restSettingsOf(t *testing.T, mgr *autonomous.Manager, id string) restSettin
 		t.Fatalf("automation %s not found", id)
 	}
 	return restSettings{
-		Description: a.Description, ProjectDir: a.ProjectDir, Backend: a.Backend, Model: a.Model, Effort: a.Effort,
+		Goal: a.Goal, Description: a.Description, ProjectDir: a.ProjectDir, Backend: a.Backend, Model: a.Model, Effort: a.Effort,
 		PlanningBackend: a.PlanningBackend, PlanningModel: a.PlanningModel,
 		VerificationBackend: a.VerificationBackend, VerificationModel: a.VerificationModel,
 		VerificationEffort: a.VerificationEffort, BudgetPolicy: a.BudgetPolicy,
@@ -56,7 +55,8 @@ func TestAutomationUpdateKeepsOverREST(t *testing.T) {
 		body  map[string]any
 		clear func(*restSettings)
 	}{
-		{"goal only", map[string]any{"goal": "ship"}, func(*restSettings) {}},
+		{"goal only", map[string]any{"goal": "ship"}, func(r *restSettings) { r.Goal = "ship" }},
+		{"description given", map[string]any{"description": "new"}, func(r *restSettings) { r.Description = "new" }},
 		{"null string keeps", map[string]any{"backend": nil}, func(*restSettings) {}},
 		{"backend and budget", map[string]any{"backend": "", "budget_policy": nil},
 			func(r *restSettings) { r.Backend, r.BudgetPolicy = "", nil }},

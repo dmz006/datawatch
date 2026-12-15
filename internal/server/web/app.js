@@ -23826,10 +23826,8 @@ function automationMilestoneToggleHtml(a) {
   return `<button type="button" class="btn-secondary automation-milestone-toggle" data-milestone="${on ? 'true' : 'false'}" aria-pressed="${on ? 'true' : 'false'}" onclick="automationToggleMilestone('${escJsAttr(a.id)}')">${escHtml(label)}</button>`;
 }
 
-// automationMilestoneBody is the full update body for a milestone change. The
-// update path overwrites the Automation's own settings from the body and keeps
-// only the members, decision assistant, auto tags and milestone when they are
-// absent, so the body echoes every loaded setting back unchanged.
+// automationMilestoneBody is the update body for a milestone change. The body
+// echoes every loaded setting back, so the update changes only the milestone.
 function automationMilestoneBody(a, milestone) {
   return {
     name: a.name || '',

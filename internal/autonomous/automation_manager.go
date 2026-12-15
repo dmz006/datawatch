@@ -56,8 +56,8 @@ type AutomationInput struct {
 
 func (in AutomationInput) clears(key string) bool { return slices.Contains(in.Clear, key) }
 
-// applyGiven stores a given value. A zero value means "not given" and keeps the
-// stored one, unless the field is named to be cleared.
+// A zero value means "not given" and keeps the stored one, unless the field is
+// named to be cleared.
 func applyGiven[T comparable](stored *T, v T, clear bool) {
 	var zero T
 	if v != zero || clear {

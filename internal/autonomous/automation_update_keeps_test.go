@@ -7,7 +7,6 @@ import (
 
 // Source: docs/howto/automation-chains.md, "every other setting stays as it is".
 
-// keptSettings is the part of an Automation an update must not touch unless given.
 type keptSettings struct {
 	Description, ProjectDir, Backend, Model string
 	Effort                                  Effort
@@ -88,5 +87,22 @@ func TestAutomationUpdateKeepsAllButTheNamedClear(t *testing.T) {
 				t.Errorf("clearing %s:\n got %+v\nwant %+v", name, got, want)
 			}
 		})
+	}
+}
+
+// Source: docs/howto/automation-chains.md, an update changes the fields it is given.
+func TestAutomationUpdateAppliesGivenValues(t *testing.T) {
+	m, a := newFullAutomation(t)
+	want := keptSettingsOf(a)
+	want.Description, want.Backend = "new", "ollama"
+	want.BudgetPolicy = &BudgetPolicy{CeilingType: "dollar", CeilingValue: 9, Window: "week", Pacing: "even", OnBreach: "block"}
+	upd, err := m.UpdateAutomation(a.ID, a.Version, AutomationInput{
+		Description: "new", Backend: "ollama", BudgetPolicy: want.BudgetPolicy,
+	}, "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := keptSettingsOf(upd); !reflect.DeepEqual(got, want) {
+		t.Errorf("given values not applied:\n got %+v\nwant %+v", got, want)
 	}
 }

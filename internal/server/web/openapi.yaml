@@ -10938,8 +10938,8 @@ paths:
         `member_id` that is not a fork, is a 400.
 
         The call changes only this field, so unlike `PUT /api/automations/{id}`
-        (which replaces the description, budget and defaults it is not given)
-        it is safe on a running Automation. It is allowed while the Automation
+        (which refuses member edits on a started Automation) it is safe on a
+        running Automation. It is allowed while the Automation
         is `draft`, `active`, `paused` or `blocked`. On an `active` Automation
         it takes effect at once: raising or clearing the limit starts waiting
         members, and lowering it never stops a running member. `actor` and
@@ -10984,7 +10984,8 @@ paths:
         member's `stage` is only a label. `stage_gate` is required.
 
         The call changes only the gate, so unlike `PUT /api/automations/{id}`
-        it is safe on a running Automation. It is allowed while the Automation
+        (which refuses member edits on a started Automation) it is safe on a
+        running Automation. It is allowed while the Automation
         is `draft`, `active`, `paused` or `blocked`. On an `active` Automation
         it takes effect at once: turning the gate off starts held members, and
         turning it on holds members that have not started. `actor` and `reason`
