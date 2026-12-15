@@ -151,8 +151,7 @@ func startRequestFor(req autonomouspkg.SpawnRequest, spec, defaultBackend string
 		start.Resource.ClaudeEffort = mapAutonomousEffortToClaude(req.Effort)
 		if req.WorkerProfileApplied {
 			if profile, err := json.Marshal(req.WorkerProfile); err == nil {
-				text := string(profile)
-				start.Resource.WorkerProfile = &text
+				start.Resource.WorkerProfile = json.RawMessage(profile)
 			}
 		}
 	}
