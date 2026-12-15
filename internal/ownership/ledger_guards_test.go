@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Source: docs/operations.md "Ownership ledger": each row names when it ends, and the days rule needs a day count.
@@ -85,5 +86,106 @@ func TestOnlyRowFilesAreReadFromTheFolder(t *testing.T) {
 
 	if strings.Contains(logged.String(), "skipping") {
 		t.Fatalf("the ledger tried to read a non-row entry: %s", logged.String())
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": a row file that cannot be read is skipped with a log line, and the others still load.
+func TestUnreadableRowFileIsSkippedWithALogLine(t *testing.T) {
+	dir := t.TempDir()
+	owner := Ref{LevelTask, "t5"}
+	l := openLedger(t, dir, nil, nil)
+	register(t, l, worktreeRow("/work/good", owner))
+	root := filepath.Join(dir, "ownership")
+	if err := os.WriteFile(filepath.Join(root, "broken.json"), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	got := openLedger(t, dir, nil, nil).Under(owner.Level, owner.ID)
+	if len(got) != 1 || got[0].Name != "/work/good" {
+		t.Fatalf("after reopen got %d rows, want only /work/good", len(got))
+	}
+	if !strings.Contains(logged.String(), "skipping") || !strings.Contains(logged.String(), "broken.json") {
+		t.Fatalf("log = %q, want a skipping line naming broken.json", logged.String())
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": a row file whose uid does not match its file name is skipped.
+func TestRowFileWithMismatchedUIDIsSkipped(t *testing.T) {
+	dir := t.TempDir()
+	owner := Ref{LevelTask, "t6"}
+	l := openLedger(t, dir, nil, nil)
+	made := register(t, l, worktreeRow("/work/kept", owner))
+	root := filepath.Join(dir, "ownership")
+	raw, err := os.ReadFile(filepath.Join(root, made.UID+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "other-name.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	got := openLedger(t, dir, nil, nil).Under(owner.Level, owner.ID)
+	if len(got) != 1 || got[0].UID != made.UID {
+		t.Fatalf("after reopen got %d rows, want only %s", len(got), made.UID)
+	}
+	if !strings.Contains(logged.String(), "uid does not match the file name") {
+		t.Fatalf("log = %q, want the uid mismatch reason", logged.String())
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": a row needs a name and an owner, or it is refused.
+func TestRegisterRefusesRowWithoutNameOrOwner(t *testing.T) {
+	l := openLedger(t, t.TempDir(), nil, nil)
+	noName := worktreeRow("", Ref{LevelTask, "t7"})
+	if _, err := l.Register(noName); err == nil {
+		t.Fatal("row without a name: want an error")
+	}
+	noOwner := worktreeRow("/work/no-owner", Ref{})
+	if _, err := l.Register(noOwner); err == nil {
+		t.Fatal("row without an owner: want an error")
+	}
+	if got := l.Under(LevelTask, "t7"); len(got) != 0 {
+		t.Fatalf("refused row was kept: %d rows", len(got))
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": ids are made from the uid, and a taken prefix is passed over.
+func TestNewIDFallsBackToTheWholeUIDWhenEveryPrefixIsTaken(t *testing.T) {
+	l := openLedger(t, t.TempDir(), nil, nil)
+	const uid = "0123456789abcdef0123"
+	compact := uid
+	for n := 12; n < len(compact); n += 2 {
+		l.byID["own-"+compact[:n]] = "taken"
+	}
+	if got, want := l.newID(uid), "own-"+compact; got != want {
+		t.Fatalf("newID = %q, want %q when every shorter id is taken", got, want)
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": rows made in the same instant are listed by id, so the order is stable.
+func TestUnderListsRowsMadeTogetherByID(t *testing.T) {
+	l := openLedger(t, t.TempDir(), nil, nil)
+	owner := Ref{LevelTask, "t8"}
+	for _, name := range []string{"/work/c", "/work/a", "/work/b"} {
+		register(t, l, worktreeRow(name, owner))
+	}
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for _, uid := range l.byID {
+		l.byUID[uid].CreatedAt = at
+	}
+	got := l.Under(owner.Level, owner.ID)
+	if len(got) != 3 {
+		t.Fatalf("rows = %d, want 3", len(got))
+	}
+	for i := 1; i < len(got); i++ {
+		if got[i-1].ID >= got[i].ID {
+			t.Fatalf("rows not listed by id: %q then %q", got[i-1].ID, got[i].ID)
+		}
 	}
 }
