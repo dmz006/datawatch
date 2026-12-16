@@ -54,6 +54,11 @@ you choose a scoped value.
   `./internal/server/...`, `./internal/mcp/...`, `./internal/observer/...`,
   `./internal/audit`, `./internal/metrics`.
 
+Scoping works on Go packages. When there is no `go.mod` in the project
+folder or above any changed file (the search stops at the repository root),
+for example in a Python, JavaScript or Rust project, both scoped values run
+the full configured test command and `scope_plan.fallback_reason` says so.
+
 The gate rewrites a `go test` command of the form `go test <flags> ./...`
 into `go test <flags> <the package list>`. Compound or non-Go commands
 cannot be rewritten, and the task then runs the full command instead.
