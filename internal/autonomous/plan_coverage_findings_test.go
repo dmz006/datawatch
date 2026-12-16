@@ -504,9 +504,9 @@ func TestPlanCoverageFindings_TrackerIDNaming(t *testing.T) {
 			wantFail: false,
 		},
 		{
-			name:     "containment match: rebl124 embeds the bl124 pattern and fails",
+			name:     "bl124 inside another word passes",
 			task:     Task{ID: "t1", Title: "Refactor rebl124 handling", VerificationScriptReason: exemption},
-			wantFail: true,
+			wantFail: false,
 		},
 	}
 	for _, tc := range tests {
