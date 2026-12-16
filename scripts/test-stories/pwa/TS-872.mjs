@@ -1,5 +1,5 @@
-// TS-872 — PWA scroll mode on a full-screen session: Page Up and Page Down reach the program, leaving sends no Escape
-// Sandbox daemon only; never touches production ports, and deletes the session it starts.
+// Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
+// Sandbox daemon only: it refuses the production ports and deletes the session it starts.
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,7 +57,6 @@ await runStory(async (page) => {
       (sid) => ((typeof state !== 'undefined' && state.sessions) || []).some((s) => (s.full_id === sid || s.id === sid) && s.state === 'waiting_input'),
       id, { timeout: 45000 });
 
-    // The program: alternate screen on, raw terminal, every byte read is appended to the log.
     const program = `python3 -c "import os,tty;tty.setraw(0);print('\\x1b[?1049hFULLSCREEN-READY',end='',flush=True);f=open('${keysLog}','ab',0);[f.write(os.read(0,64)) for _ in iter(int,1)]"`;
     const sent = await api('/api/sessions/send', { session_id: id, text: program, source: 'api' });
     if (!sent.ok) throw new Error(`typing the program failed: ${sent.status} ${sent.text}`);

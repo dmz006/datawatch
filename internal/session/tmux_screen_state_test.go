@@ -174,3 +174,16 @@ func TestPaneScreenStateUnknownPaneIsAnError(t *testing.T) {
 		t.Fatalf("PaneScreenState = %v %v %v, want false false and an error", alt, mode, err)
 	}
 }
+
+// Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
+func TestPaneScreenStateOddAnswerIsAnError(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "tmux")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if alt, mode, err := (&TmuxManager{}).PaneScreenState("any"); err == nil || alt || mode {
+		t.Fatalf("PaneScreenState = %v %v %v, want false false and an error for a one-field answer", alt, mode, err)
+	}
+}
