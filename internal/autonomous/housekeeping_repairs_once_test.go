@@ -2,6 +2,7 @@ package autonomous
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -203,4 +204,16 @@ func TestRepairReportOnceKeepsTheFailedHold(t *testing.T) {
 	if len(f.applied) != 1 {
 		t.Fatalf("a failed repair was tried again inside its hold: %v", f.applied)
 	}
+}
+
+// Source: review RV-FX-FX-FIX-REPAIR-REPORT-ONCE, change 2: a skip right after a failed repair is news.
+func TestRepairReportOnceFirstSkipAfterFailedRepairAlerts(t *testing.T) {
+	f := &fakeRepair{group: RepairGroupTaskChain, err: errors.New("boom"),
+		findings: []RepairFinding{{Subject: "a", Summary: "stuck"}}}
+	h := onceHarness(t, t.TempDir(), "on", 0, f)
+	h.passes(1)
+	h.wantCounts(t, "failed repair", 1, 1, 0)
+	f.findings = []RepairFinding{{Subject: "a", Summary: "stuck", Unsafe: true, UnsafeReason: "has uncommitted work"}}
+	h.passes(2)
+	h.wantCounts(t, "first skip after a failed repair", 2, 2, 1)
 }

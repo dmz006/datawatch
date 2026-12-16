@@ -399,7 +399,8 @@ because repairing it could lose or overwrite work. Nothing was changed. The
 entry carries the finding text and the reason, and one warning alert is raised
 for that subject until it stops being found; the alert is not repeated each
 pass. A skipped case that goes away and comes back inside the refusal hold is
-recorded again but raises no second warning. It is the same in `report` and `on`: turning a group to `on` never makes
+recorded again but raises no second warning.
+It is the same in `report` and `on`: turning a group to `on` never makes
 an unsafe finding repairable.
 
 How to act on one, by its reason:
