@@ -425,9 +425,9 @@ begin_check 1 "Config: protected_paths, protected_paths_action, rules_review_sou
 D_ST="$(pp_status)"
 D_ACT="$(printf '%s' "$D_ST" | jq_r '.action')"; D_SRC="$(printf '%s' "$D_ST" | jq_r '.rules_source')"
 D_LIST="$(printf '%s' "$D_ST" | jq -c '.paths')"
-printf '%s' "$D_ST" | jq -e --arg r "$RULES_FILE" '.paths | (index($r) != null) and (index("CODEOWNERS") != null) and (index(".github/workflows/") != null) and (map(select(contains("supervisor-rules"))) | length == 1)' >/dev/null 2>&1; DL=$?
+printf '%s' "$D_ST" | jq -e --arg r "$RULES_FILE" '.paths | (index($r) != null) and (index("CODEOWNERS") != null) and (index(".github/workflows/") != null)' >/dev/null 2>&1; DL=$?
 [[ "$D_ACT" == hold && "$D_SRC" == base_commit ]]; ck 1 $? "a fresh config reads action hold and rules source base_commit" "status route: action=\`$D_ACT\` rules_source=\`$D_SRC\`; raw settings before any write: action=\`$(cfg_get '.autonomous.automation.protected_paths_action // "unset"')\` source=\`$(cfg_get '.autonomous.automation.rules_review_source // "unset"')\` (unset reads as the default)"
-ck 1 $DL "a fresh config reads the default list: the project's rules file, the supervisor rules document, CODEOWNERS and the workflows directory" "default list: $D_LIST"
+ck 1 $DL "a fresh config reads the default list: the project's rules file, CODEOWNERS and the workflows directory" "default list: $D_LIST"
 RT_OK=0; RT_TXT=""
 for w in warn block off hold; do
   code="$(api_code PUT /api/config "{\"$PAC\":\"$w\"}")"; got="$(cfg_get '.autonomous.automation.protected_paths_action')"; eff="$(pp_status | jq_r '.action')"

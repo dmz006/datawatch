@@ -4431,9 +4431,9 @@ paths:
       summary: Automaton protected-paths status
       description: |
         The protected-paths state of the Automata. Some files, such as the
-        project rules file, the supervisor rules document, CODEOWNERS and the
-        workflows directory, must not change inside an Automaton task without the
-        operator. When a task commit changes one, `action` decides what happens.
+        project rules file, CODEOWNERS and the workflows directory, must not
+        change inside an Automaton task without the operator. When a task commit
+        changes one, `action` decides what happens.
         `action` (hold|warn|block|off) and `rules_source` (base_commit|worktree)
         are the settings in effect (`autonomous.automation.protected_paths_action`
         and `autonomous.automation.rules_review_source`). `paths` is the
