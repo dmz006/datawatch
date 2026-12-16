@@ -29,8 +29,10 @@ func markManager(t *testing.T, dir, plan string) *Manager {
 func markDecompose(t *testing.T, m *Manager, spec string) *PRD {
 	t.Helper()
 	proj := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(proj, ".datawatch", "verify"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{filepath.Join(".datawatch", "verify"), "docs"} {
+		if err := os.MkdirAll(filepath.Join(proj, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	d, err := m.CreatePRD(spec, proj, "claude-code", "", EffortNormal)
 	if err != nil {

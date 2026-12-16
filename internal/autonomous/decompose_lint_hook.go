@@ -170,6 +170,7 @@ func (m *Manager) decomposeLintHook(prd *PRD, title, raw string, stories []Story
 	if IsMergeOnlySpec(prd.Spec) {
 		log.Printf("[autonomous] prd=%s %s", prd.ID, MergeOnlySpecSkipNote)
 	}
+	m.logTaskTemplatesMissingTheirFiles(prd)
 	findings := func(s []Story) []LintFinding {
 		f := LintTasksIn(prd.ProjectDir, m.daemonModeStories(s), st.rules)
 		f = append(f, RunVerifyScriptPreflight(prd.ProjectDir, s)...)

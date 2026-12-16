@@ -78,7 +78,8 @@ Two companion pieces travel with it:
   parity-issue draft, docs set, bounded load-step rule, final gate, version
   note) appended to every story the planner left incomplete, idempotently —
   the ones the Automata page's Templates tab shows as *standard tasks*
-  (details in §5). Each runs as an LLM session, in the
+  (details in §5). A task whose file or folder the project does not have is
+  [skipped](automata-standard-tasks.md#when-a-standard-task-is-skipped-the-project-has-no-place-for-it). Each runs as an LLM session, in the
   daemon, or not at all; see [daemon task modes and the script gate](automaton-daemon-task-modes.md)
   for the per-task modes, the defaults and the gate settings;
 - **Decompose guidance** — the text handed to the planner *before* it

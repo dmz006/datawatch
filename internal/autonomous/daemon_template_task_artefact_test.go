@@ -83,7 +83,7 @@ func artefactFixture(t *testing.T, modes map[string]string) (*Manager, *PRD, str
 	})
 	m.genArt.now = func() time.Time { return artefactTestNow }
 
-	projectDir := t.TempDir()
+	projectDir := projectWithPaths(t, "CHANGELOG.md", "docs/plans/parity-issues/")
 	prd, err := m.CreatePRD("spec", "/p", "", "", "")
 	if err != nil {
 		t.Fatalf("CreatePRD: %v", err)

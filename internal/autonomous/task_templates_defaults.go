@@ -71,6 +71,7 @@ var (
 	builtInTaskTemplatesOnce  sync.Once
 	builtInTaskTemplatesCache []config.TaskTemplateDef
 	builtInTaskTemplatesErr   error
+	builtInTaskTemplateScopes = map[string][]string{}
 )
 
 // BuiltInTaskTemplates returns the built-in task-template pack fresh
@@ -111,6 +112,7 @@ func resolveBuiltInTaskTemplates() ([]config.TaskTemplateDef, error) {
 		if err != nil {
 			return nil, fmt.Errorf("task %q: %w", rt.Title, err)
 		}
+		builtInTaskTemplateScopes[rt.ID] = rt.FileScopes
 		defs = append(defs, config.TaskTemplateDef{
 			ID:                       rt.ID,
 			Title:                    rt.Title,
