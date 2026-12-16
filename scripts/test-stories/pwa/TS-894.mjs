@@ -1,22 +1,11 @@
-// TS-894 — PWA Settings: the "Dependency update enabled" switch
-//
-// The Automata settings tab carries a toggle for
-// autonomous.automation.dependency_update.enabled. The default is off, so a
-// fresh installation shows the switch off and schedules no run. This story
-// drives the switch in the browser and checks the effect on the daemon:
-//   - the switch row exists with its label and a help title,
-//   - the switch shows the state the daemon reports (off when the key is false),
-//   - switching it on makes GET /api/config read true,
-//   - switching it off again makes GET /api/config read false.
-// Runs against the sandbox daemon only (TEST_HTTP / TEST_TOKEN). The original
-// value is restored at the end.
+// TS-894: the Settings "Dependency update enabled" switch round-trips through GET/PUT /api/config.
+// Runs against the sandbox daemon only; the original value is restored at the end.
 import { runStory, connectToPWA, navigateTo, screenshot, saveLog, env } from './lib.mjs';
 import https from 'node:https';
 
 const sandboxAgent = new https.Agent({ rejectUnauthorized: false });
 const API = env.tls;
 
-// api issues one REST call to the sandbox TLS port and answers { ok, status, json(), text() } like fetch.
 function api(path, { method = 'GET', headers: h = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     if (body) h = { ...h, 'Content-Length': Buffer.byteLength(body) };
@@ -59,7 +48,6 @@ async function waitFor(fn, what, timeout = 8000) {
   throw new Error(`timed out waiting for ${what}`);
 }
 
-// switchRow returns the row element of the Dependency update switch.
 const rowFinder = (label) => {
   for (const l of document.querySelectorAll('.settings-label')) {
     if (l.textContent.trim() === label) return l.closest('.settings-row');
@@ -93,7 +81,6 @@ await runStory(async (page) => {
     if (!info.help) throw new Error('switch row has no help title');
     if (info.checked) throw new Error('switch is on while the daemon reads false');
 
-    // Switch on through the page; the change handler writes the key.
     await page.evaluate((label) => {
       const find = new Function('return ' + rowFinder.toString())();
       find(label).querySelector('input[type="checkbox"]').click();
@@ -101,7 +88,6 @@ await runStory(async (page) => {
     await waitFor(() => readEnabled(), `${KEY} to read true after switching on`);
     await screenshot(page, '02-switch-on');
 
-    // Switch off again; GET /api/config reads false.
     await page.evaluate((label) => {
       const find = new Function('return ' + rowFinder.toString())();
       find(label).querySelector('input[type="checkbox"]').click();
