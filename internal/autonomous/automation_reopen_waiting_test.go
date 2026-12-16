@@ -148,7 +148,7 @@ func lastReopenedNote(a *Automation) string {
 	return note
 }
 
-// Same section: a branch run again while the Automation is blocked for another cause is followed,
+// docs/howto/automation-merged-member.md section 6: a branch run again under another block is followed,
 // the block stays, and after the resume the branch still counts toward its join.
 func TestReopenWaitingJoinFollowsABranchBlockedForAnotherCause(t *testing.T) {
 	for _, tc := range []struct {
@@ -241,7 +241,7 @@ func (g *gateHarness) noStartOf(prdIDs ...string) {
 	}
 }
 
-// Same section: without another cause the Automation is active after the branch is run again.
+// docs/howto/automation-merged-member.md section 6: without another cause the Automation is active after the branch is run again.
 func TestReopenWaitingJoinResumesWithoutAnotherCause(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// decisionReopened is the kind older records already hold, so it is the same whether or not a block stays.
 const decisionReopened = "reopened"
 
 // A branch is followed while its join waits, whatever blocked the Automation: a fired join has moved on without it.
@@ -23,11 +22,8 @@ func reopenable(a *Automation, mem *AutomationMember) bool {
 		return false
 	}
 	if j := joinOf(a, mem.ID); j != nil {
-		if a.Status != AutomationActive && a.Status != AutomationBlocked {
-			return false
-		}
 		if j.Status == MemberRunning {
-			return true
+			return a.Status == AutomationActive || a.Status == AutomationBlocked
 		}
 		return a.Status == AutomationBlocked && j.Status == MemberBlocked && j.Outcome == "not-satisfied"
 	}
