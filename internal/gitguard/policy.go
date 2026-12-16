@@ -30,7 +30,7 @@ type Skip struct {
 type Policy struct {
 	// MaxFileBytes is the per-file staging cap. Zero means no limit.
 	MaxFileBytes int64
-	// IgnoreDirs lists directory components that are not staged, except in a folder the repository tracks.
+	// Not absolute: some repositories keep their source in a folder named build or model.
 	IgnoreDirs []string
 	// IgnorePatterns lists file patterns matched with path.Match against the
 	// base name of each candidate.

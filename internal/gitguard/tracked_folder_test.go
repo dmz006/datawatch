@@ -143,6 +143,13 @@ func TestKeepSkipsAListedDirectoryCandidate(t *testing.T) {
 	wantSkipped(t, Default, repo, "ignore-dir", "build")
 }
 
+func TestKeepSkipsWhenThePathCannotBePlacedUnderTheRoot(t *testing.T) {
+	folders := &trackedFolders{root: "relative"}
+	if folders.allow(Default.IgnoreDirs, filepath.Join(t.TempDir(), "build", "app.js")) {
+		t.Fatal("a path that has no place under the root was allowed")
+	}
+}
+
 func TestKeepOutsideARepositoryIsUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
