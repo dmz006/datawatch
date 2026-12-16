@@ -201,7 +201,7 @@ still has zero e2e coverage and why, rather than leaving that implicit.
 |---|---|---|---|---|
 | TS-787 | BL406 Phase 0: `rules_file`/`context_file`/`upstream_repos` round-trip via PUT/GET /api/config | v9.0.11 | ✅ pass | — |
 | TS-788 | BL406 Phase 1: ProjectRulesScanner `content` rule fires a real finding against a file on disk | v9.0.12 | ✅ pass | mutates+restores global scan config |
-| TS-789 | BL406 Phase 2: default parity-inheritance rule flags a story that drops a named surface | v9.0.13 | ✅ pass | conflict:llm — needs one real decompose to reach `needs_review` |
+| TS-789 | BL406 Phase 2: parity-inheritance rule (added by the story; not in the shipped default) flags a story that drops a named surface | v9.0.13 | ✅ pass | conflict:llm — needs one real decompose to reach `needs_review` |
 | TS-790 | BL406 Phase 3: `project-rules-scan` present in the PWA Guardrails dropdown | v9.0.14 | ✅ pass | static check |
 | TS-791 | v9.0.3: `loadAboutOrphanedTmux` uses `apiFetch`, not a bare `fetch()` (federation-aware) | v9.0.3 | ✅ pass | static check |
 | TS-792 | BL406 Phase 5 (B111): `set_guided_mode` live-applies `guided_mode_source` | v9.0.17 | ✅ pass | — |
