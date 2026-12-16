@@ -7389,8 +7389,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				})
 			// Scope-breadth classifier: off unless autonomous.scope_breadth_enabled.
 			amgr.SetScopeBreadth(func() bool { return cfg.Autonomous.ScopeBreadthEnabled },
-				func(ctx context.Context, text string) autonomouspkg.ScopeBreadthResult {
-					return runScopeBreadth(ctx, text)
+				func(ctx context.Context, backend, model, text string) autonomouspkg.ScopeBreadthResult {
+					return runScopeBreadth(ctx, backend, model, text)
 				})
 			// Worker profiles: the daemon-wide name, role/kind defaults and user
 			// profiles are read from the live config at every launch, so a

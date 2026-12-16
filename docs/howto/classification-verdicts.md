@@ -142,8 +142,22 @@ in the web app. A zero reads as the default.
 ## Optional: scope-breadth check
 
 `autonomous.scope_breadth_enabled: true` makes a task that failed on content get
-one more question: does it bundle several separable units? If so, the failure is
-marked too broad so it can be split. Off by default; it needs classify mode.
+one more question: does it bundle several separable units? Off by default.
+
+- **Which classifier reads it.** The task's own verification LLM, resolved the
+  way the verifier resolves it (task, story, Automaton, then the global
+  verification LLM). That entry must be in classify mode and have a backend. If
+  it is not, or has none, the check does not ask anything: it records a
+  `scope_breadth_infra` decision that says so, and the task goes on as before.
+- **What it records.** Each read that finishes adds one `scope_breadth` decision
+  to the Automaton's decision log, with a note such as
+  `unit=<task id> too_broad=true` (or `false`). The decision log in the
+  Automaton detail already shows every decision kind. When the task finally
+  fails, the failure reason also carries `scope_too_broad`. A read that could not
+  finish (no classifier runtime, no calibration for the scope question, a failed
+  call) records a `scope_breadth_infra` decision with the reason.
+- **What it does not do.** Nothing acts on the answer yet: it never splits,
+  holds or blocks a task. It is recorded for you to read.
 
 See also: [`docs/config-reference.yaml`](../config-reference.yaml) and the
 Classification verdicts section of [`docs/operations.md`](../operations.md).

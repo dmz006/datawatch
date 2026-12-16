@@ -3,6 +3,7 @@ package autonomous
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -44,8 +45,9 @@ type ScopeBreadthResult struct {
 	Scores    map[string]float64
 }
 
-// ScopeBreadthRun runs one read for a failed task's text.
-type ScopeBreadthRun func(ctx context.Context, taskText string) ScopeBreadthResult
+// ScopeBreadthRun runs one read for a failed task's text on the classify-mode
+// verification LLM (backend and model) that serves the task.
+type ScopeBreadthRun func(ctx context.Context, backend, model, taskText string) ScopeBreadthResult
 
 // ClassifyScopeBreadth asks the closed question through rt's classifier. The
 // runtime's Fingerprint must already be the scope fingerprint.
@@ -103,29 +105,64 @@ func (m *Manager) SetScopeBreadth(enabled func() bool, run ScopeBreadthRun) {
 
 // scopeBreadthFor runs the scope-breadth read for a failed verification. It
 // applies only to a content-category failure, only when the key is on, and only
-// when the classifier is wired. It never blocks and never returns an error: a
-// classifier failure yields (false, note) and the note is recorded on the PRD.
+// when the classifier is wired. The read goes to the task's own verification
+// LLM, and only when that entry is in classify mode. It never blocks and never
+// returns an error: a read that could not finish yields (false, note) and the
+// note is recorded on the PRD as a scope_breadth_infra decision; a finished read
+// is recorded as a scope_breadth decision.
 func (m *Manager) scopeBreadthFor(ctx context.Context, prd *PRD, t *Task, vr VerificationResult) (tooBroad bool, note string) {
 	if vr.OK || orContentCategory(vr.Category) != FailureCategoryContent {
 		return false, ""
 	}
 	m.mu.Lock()
 	sb := m.scopeBreadth
+	gc := m.guardrailClassify
+	cfg := m.cfg
 	m.mu.Unlock()
 	if sb == nil || !sb.enabled() {
 		return false, ""
+	}
+	var lookup VerificationModeLookup
+	if gc != nil {
+		lookup = gc.lookup
+	}
+	llm, err := ResolveVerificationLLMWithMode(prd, t, m.AutomationForPRD(prd), cfg, lookup)
+	switch {
+	case err != nil:
+		return m.scopeBreadthInfra(prd, t, "scope-breadth: "+err.Error())
+	case llm.Backend == "":
+		return m.scopeBreadthInfra(prd, t, "scope-breadth: the verification llm has no backend")
+	case llm.Mode != VerifierModeClassify:
+		return m.scopeBreadthInfra(prd, t, "scope-breadth: the verification llm is not in classify mode")
 	}
 	text := strings.TrimSpace(t.Spec)
 	if vr.Summary != "" {
 		text += "\n\nVerification finding: " + vr.Summary
 	}
-	res := sb.run(ctx, text)
+	res := sb.run(ctx, llm.Backend, llm.Model, text)
 	if res.InfraNote != "" {
-		prd.Decisions = append(prd.Decisions, Decision{
-			At: time.Now(), Kind: "scope_breadth_infra", Actor: "autonomous",
-			Note: fmt.Sprintf("unit=%s %s", t.ID, res.InfraNote), FailureCategory: "infra",
-		})
-		return false, res.InfraNote
+		return m.scopeBreadthInfra(prd, t, res.InfraNote)
 	}
+	m.recordScopeBreadthDecision(prd, Decision{
+		At: time.Now(), Kind: "scope_breadth", Actor: "autonomous",
+		Note: fmt.Sprintf("unit=%s too_broad=%t", t.ID, res.TooBroad),
+	})
 	return res.TooBroad, ""
+}
+
+func (m *Manager) scopeBreadthInfra(prd *PRD, t *Task, infraNote string) (bool, string) {
+	m.recordScopeBreadthDecision(prd, Decision{
+		At: time.Now(), Kind: "scope_breadth_infra", Actor: "autonomous",
+		Note: fmt.Sprintf("unit=%s %s", t.ID, infraNote), FailureCategory: "infra",
+	})
+	return false, infraNote
+}
+
+func (m *Manager) recordScopeBreadthDecision(prd *PRD, d Decision) {
+	m.store.WithLock(func() {
+		prd.Decisions = append(prd.Decisions, d)
+	})
+	if err := m.store.SavePRD(prd); err != nil {
+		log.Printf("[autonomous] prd=%s save scope-breadth decision: %v", prd.ID, err)
+	}
 }

@@ -4001,8 +4001,8 @@ autonomous:
   # web app and by `datawatch llm classifier verdicts`.
   verification_record_scores: true
   # Scope-breadth classifier. When true, a task whose verification fails on its
-  # content is asked whether it bundles several separable units, and the failure
-  # is marked scope_too_broad so the split signal can act on it. Needs a
+  # content is asked whether it bundles several separable units, and the answer
+  # is recorded in the decision log (nothing acts on it yet). Needs a
   # classify-mode judge (see the llm verification_mode setting). Default false.
   scope_breadth_enabled: false
   # Judge routing (PRD guardrail, plan-review and other autonomous judges).
