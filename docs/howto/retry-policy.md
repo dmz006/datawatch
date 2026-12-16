@@ -42,7 +42,7 @@ classified and handled differently.
 | `scope` | The spec itself violates a structural constraint before any worker/judge acts on content. Retrying the identical spec unchanged reproduces the identical violation. |
 | `policy` | An operator-configured gate (e.g. a quality-gate regression) deliberately intervened by design. |
 
-There is one more category that appears on planning-failure records but never on a retry budget: **`invalid-response`** — the mechanism produced a response that the daemon could not use, and re-running it the same way would only reproduce it. A decompose whose *output* fails to parse (or is too large to parse) is recorded with source `decompose-parse` and category `invalid-response`: terminal, `retryable: false`, outside the `infra` budget. The contrast that matters for decompose: a decompose **LLM call** that fails before producing output is source `decompose-llm`, category `infra`, and takes the ordinary infra-retry path — the session died, so a healthy one may do better; but a decompose that **wrote a plan the daemon cannot parse** is a written verdict, and the PRD rolls back to `draft` with the raw output kept for inspection (see [decompose-async.md](decompose-async.md) "When the decompose output cannot be parsed").
+There is one more category that appears on planning-failure records but never on a retry budget: **`invalid-response`** — the mechanism produced a response that the daemon could not use, and re-running it the same way would only reproduce it. A decompose whose *output* is too large to parse, is empty, or makes the parser panic is recorded with source `decompose-parse` and category `invalid-response`: terminal, `retryable: false`, outside the `infra` budget, with no retry. A reply that is not valid JSON takes one content retry first (see below) and is recorded the same way only once that retry is spent. The contrast that matters for decompose: a decompose **LLM call** that fails before producing output is source `decompose-llm`, category `infra`, and takes the ordinary infra-retry path — the session died, so a healthy one may do better; but a decompose that **wrote a plan the daemon cannot parse** is a written verdict, and the PRD rolls back to `draft` with the raw output kept for inspection (see [decompose-async.md](decompose-async.md) "When the decompose output cannot be parsed").
 
 ## Default behavior
 
@@ -102,11 +102,12 @@ Same shape as guardrail resolution ([guardrail-library.md](guardrail-library.md)
   ("Your previous attempt failed: ..."), the same single-use-hint
   lifecycle a task's `RetryHint` already uses. The Automaton stays
   visibly `planning` while this happens. A decompose output that **does**
-  come back but fails to parse is different: source `decompose-parse`,
-  category `invalid-response` — terminal, no infra retry — because the
-  model wrote the plan and the daemon simply cannot use it; re-running
-  the identical call would reproduce the identical output. Only a
-  genuinely exhausted
+  come back but cannot be used is different: it is never an infra retry,
+  because the model wrote the plan and the daemon simply cannot use it.
+  An output that is over the size bound, is empty or makes the parser
+  panic is source `decompose-parse`, category `invalid-response` —
+  terminal, no retry. A reply that is not valid JSON takes the content
+  retry described below. Only a genuinely exhausted
   decompose attempt rolls it back to `draft` for an operator to
   revise. `scope`'s default budget of 0 means a verification-script
   violation still fails on the first attempt by default — an
@@ -118,9 +119,16 @@ Same shape as guardrail resolution ([guardrail-library.md](guardrail-library.md)
   that spends the content budget — one retry at the default
   configuration — and the parse error naming the offending field and
   task is the hint carried back to the planner on the next attempt. It
-  is never an infra retry. Output that is not valid JSON, is empty, is
-  over the size bound or makes the parser panic stays the terminal
-  `invalid-response` class and takes no retry. There is no
+  is never an infra retry. A reply that is not valid JSON takes the same
+  content retry: it is retried once within the content budget (one retry
+  at the default configuration), and the retry prompt carries the failure
+  and what is needed (one valid JSON object of the shape the prompt names,
+  with nothing before or after it) back to the planner. When that budget
+  is spent the Automaton fails with category `invalid-response`, source
+  `decompose-parse`, not retryable, rolled back to `draft`. An empty
+  reply, a reply over the size bound and a parser panic stay the terminal
+  `invalid-response` class and take no retry, and a re-attached planner
+  ingest is not retried. There is no
   judgment-verdict auto-fix at this stage (no judgment verdict exists
   there); the content behavior in decompose is the parse retry alone.
 

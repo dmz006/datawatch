@@ -4256,14 +4256,11 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 			// LastDecomposeFailure hint) and let the planner fix it within
 			// the content budget (AutoFixRetries, default 1). Only when the
 			// content budget is spent does the attempt fail.
-			// A DecomposeOutputError (a panic, an over-size or empty output, or
-			// output that is not valid JSON) is terminal: nothing in it names a
-			// field the planner could fix, so it never takes the content retry.
-			// A recovered round is the exception: its parse failure is
-			// recorded as a content failure and ends the attempt, as an
-			// ingested plan always has.
-			if !errors.Is(perr, ErrDecomposeOutputUnparseable) &&
-				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) && !recoveredRound {
+			// A not-valid-JSON output is retried within the content budget with
+			// the failure and what is needed shown to the planner; a panic, an
+			// over-size or empty output is terminal. A recovered round is
+			// never retried: it ends the attempt, as an ingested plan always has.
+			if m.retryDecomposeParseFailure(prd, perr, recoveredRound) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-parse", perr)
@@ -4503,11 +4500,10 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 			// (naming the failing field and task) riding back to the
 			// planner as the next attempt's guidance. Only spent budget
 			// fails the attempt.
-			// A DecomposeOutputError (a panic, an over-size or empty output, or
-			// output that is not valid JSON) is terminal: nothing in it names a
-			// field the planner could fix, so it never takes the content retry.
-			if !errors.Is(perr, ErrDecomposeOutputUnparseable) &&
-				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) {
+			// A not-valid-JSON output is retried within the content budget with
+			// the failure and what is needed shown to the planner; a panic, an
+			// over-size or empty output is terminal.
+			if m.retryDecomposeParseFailure(prd, perr, false) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-parse", perr)

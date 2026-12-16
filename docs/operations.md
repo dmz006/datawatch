@@ -5993,9 +5993,11 @@ process. The full cause analysis is in
   [howto/automaton-decompose-lint.md](howto/automaton-decompose-lint.md).
 - **It is a written verdict, never an infra retry.** The failure is the
   Automaton's planning failure, source `decompose-parse`, category
-  `invalid-response`, `retryable: false`, outside the `infra` budget — a
-  plan the model wrote that the daemon cannot parse, re-run the same way,
-  would only reproduce itself. On a give-up the Automaton rolls back to
+  `invalid-response`, `retryable: false`, outside the `infra` budget. A
+  reply that is not valid JSON is first retried once within the content
+  budget, with the failure and what is needed shown to the planner; an
+  empty reply, a reply over the size bound and a parser panic are not
+  retried, and neither is a re-attached planner ingest. On a give-up the Automaton rolls back to
   `draft` with the exact failure text kept as its last decompose failure
   (`last_decompose_failure`), one warning alert is raised, and the daemon
   keeps running — nothing restarts it. The raw output is kept at
@@ -8250,10 +8252,12 @@ of that category.
   content budget (the auto-fix retries, one at the default configuration),
   carrying the parse error — it names the offending field and task — back to
   the planner as the next attempt's guidance. It never consumes infra retry
-  budget; output that is not valid JSON, is empty, is over the size bound or
-  makes the parser panic stays the terminal invalid-response failure and takes
-  no retry. A spent budget leaves a non-retryable `content` record on the
-  usual alert and question path.
+  budget. A reply that is not valid JSON takes the same retry, and the
+  guidance adds what is needed (one valid JSON object of the shape the prompt
+  names, with nothing around it); once that is spent it ends as the terminal
+  invalid-response failure. An empty reply, a reply over the size bound and a
+  parser panic take no retry. A spent budget on a fixable field leaves a
+  non-retryable `content` record on the usual alert and question path.
   A `verification` value that is a plain string is accepted as an
   unverified result (`ok` false, the string as its summary) rather than
   rejected; a missing value or `null` means "no verification result".

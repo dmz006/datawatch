@@ -387,13 +387,16 @@ const decomposeOutputHeadBytes = 200
 // ErrDecomposeOutputUnparseable is the sentinel every DecomposeOutputError
 // matches with errors.Is: the decompose output could not be parsed, was empty
 // after cleaning, was over MaxDecomposeOutputBytes, or made the parse or the
-// lint pass panic.
+// lint pass panic. Output that is not valid JSON takes the content retry; the
+// other three are terminal.
 var ErrDecomposeOutputUnparseable = errors.New("decompose output unparseable")
 
 // DecomposeOutputError is the typed failure for a decompose output that
 // cannot become a plan. Its text starts with "decompose output unparseable: "
 // followed by the reason. It matches ErrDecomposeOutputUnparseable with
-// errors.Is and can be read with errors.As.
+// errors.Is and can be read with errors.As. A panic, an over-size output and
+// an empty output are terminal; output that is not valid JSON takes the
+// content retry.
 type DecomposeOutputError struct {
 	// Reason says why the output could not be used.
 	Reason string
@@ -401,7 +404,11 @@ type DecomposeOutputError struct {
 	Length int
 	// Head is the first bytes of the raw output, truncated.
 	Head string
+
+	invalidJSON bool
 }
+
+func (e *DecomposeOutputError) retriesAsContent() bool { return e.invalidJSON }
 
 // Error returns "decompose output unparseable: <reason>".
 func (e *DecomposeOutputError) Error() string {
@@ -527,7 +534,9 @@ func ParsePlanning(raw string) (title string, stories []Story, err error) {
 		Stories []storyWire `json:"stories"`
 	}
 	if err := json.Unmarshal([]byte(cleaned), &doc); err != nil {
-		return "", nil, newDecomposeOutputError(fmt.Sprintf("parse: %v", err), cleaned)
+		perr := newDecomposeOutputError(fmt.Sprintf("parse: %v", err), cleaned)
+		perr.invalidJSON = true
+		return "", nil, perr
 	}
 	stories = make([]Story, len(doc.Stories))
 	for si := range doc.Stories {

@@ -179,8 +179,14 @@ daemon as a result:
   `invalid-response`, and error text starting
   `decompose output unparseable: ` (the reason, the output length, and a
   200-byte head), `retryable: false`, outside the `infra` budget — a plan
-  the model wrote that the daemon cannot parse is a content judgment, and
-  re-running the identical call would reproduce the identical output.
+  the model wrote that the daemon cannot parse is a content judgment. A
+  reply that is not valid JSON is retried once within the content budget
+  first (one retry at the default configuration), and the retry prompt
+  carries the failure and what is needed (one valid JSON object of the shape
+  the prompt names, with nothing before or after it) back to the planner;
+  the record above is what is left when that retry is spent. An empty
+  reply, a reply over the size bound and a parser panic are not retried, and
+  neither is a re-attached planner ingest.
   (Contrast: a decompose LLM call that fails *before* producing output is
   source `decompose-llm`, category `infra`, and takes the ordinary
   infra-retry path.) See [retry-policy.md](retry-policy.md) for the

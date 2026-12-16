@@ -370,12 +370,16 @@ func TestDecomposeStreaming_CoreLLMFails_BudgetExhaustFails(t *testing.T) {
 // --- Parse failure give-up on the streaming core (1412-1414) ---
 
 func TestDecomposeStreaming_CoreParseFails_Terminal(t *testing.T) {
-	fn := func(DecomposeRequest) (string, error) { return "{not valid json", nil }
+	calls := 0
+	fn := func(DecomposeRequest) (string, error) { calls++; return "{not valid json", nil }
 	m, prd := newDecomposeCovManager(t, "", DefaultConfig(), fn)
 
 	_, err := m.decomposeStreamingCore(prd.ID, nil)
 	if err == nil || !strings.Contains(err.Error(), "parse") {
 		t.Fatalf("err = %v, want parse failure", err)
+	}
+	if calls != 2 {
+		t.Fatalf("decompose calls = %d, want 2 (one content retry, then the failure)", calls)
 	}
 	requireDecomposeFailureState(t, m, prd.ID, "decompose-parse", "")
 	stored, ok := m.store.GetPRD(prd.ID)
