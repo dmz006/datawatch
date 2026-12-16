@@ -2454,7 +2454,10 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 		if !ok {
 			return fmt.Sprintf("Session %s not found", sessID)
 		}
-		if err := exec.Command("tmux", "copy-mode", "-t", sess.TmuxSession).Run(); err != nil {
+		if alt, inMode, _ := s.manager.PaneScreenState(sess.FullID); alt && !inMode {
+			return fmt.Sprintf("[%s] Full-screen app: Page Up / Page Down go to the app", sessID)
+		}
+		if err := s.manager.EnterCopyMode(sess.FullID); err != nil {
 			return fmt.Sprintf("Error: %v", err)
 		}
 		return fmt.Sprintf("[%s] Copy mode entered", sessID)
@@ -2474,7 +2477,11 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 		if !ok {
 			return fmt.Sprintf("Session %s not found", sessID)
 		}
-		if err := exec.Command("tmux", "send-keys", "-t", sess.TmuxSession, "-X", "page-up").Run(); err != nil {
+		keys := []string{"-X", "page-up"}
+		if alt, inMode, _ := s.manager.PaneScreenState(sess.FullID); alt && !inMode {
+			keys = []string{"PPage"}
+		}
+		if err := s.manager.SendPaneKeys(sess.FullID, keys...); err != nil {
 			return fmt.Sprintf("Error: %v", err)
 		}
 		return fmt.Sprintf("[%s] page-up", sessID)
@@ -2485,10 +2492,29 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 		if !ok {
 			return fmt.Sprintf("Session %s not found", sessID)
 		}
-		if err := exec.Command("tmux", "send-keys", "-t", sess.TmuxSession, "-X", "page-down").Run(); err != nil {
+		keys := []string{"-X", "page-down"}
+		if alt, inMode, _ := s.manager.PaneScreenState(sess.FullID); alt && !inMode {
+			keys = []string{"NPage"}
+		}
+		if err := s.manager.SendPaneKeys(sess.FullID, keys...); err != nil {
 			return fmt.Sprintf("Error: %v", err)
 		}
 		return fmt.Sprintf("[%s] page-down", sessID)
+	}
+
+	if strings.HasPrefix(raw, "tmux-scroll-exit ") {
+		sessID := strings.TrimSpace(raw[len("tmux-scroll-exit "):])
+		sess, ok := s.manager.GetSession(sessID)
+		if !ok {
+			return fmt.Sprintf("Session %s not found", sessID)
+		}
+		if _, inMode, _ := s.manager.PaneScreenState(sess.FullID); !inMode {
+			return fmt.Sprintf("[%s] not in scroll mode", sessID)
+		}
+		if err := s.manager.SendPaneKeys(sess.FullID, "-X", "cancel"); err != nil {
+			return fmt.Sprintf("Error: %v", err)
+		}
+		return fmt.Sprintf("[%s] scroll mode left", sessID)
 	}
 
 	// Handle sendkey command: sends raw tmux key name(s) without appending Enter.

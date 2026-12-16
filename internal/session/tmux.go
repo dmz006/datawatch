@@ -36,6 +36,9 @@ type TmuxAPI interface {
 	PaneCommand(session string) string // foreground command of the pane — "" when unknown
 	ListSessions(prefix string) ([]string, error)
 	DisableAlternateScreen(session string) error
+	PaneScreenState(session string) (alternateOn, inMode bool, err error)
+	EnterCopyMode(session string) error
+	SendPaneKeys(session string, keys ...string) error
 	SendTrustPromptAccept(session string) error
 }
 
@@ -202,6 +205,26 @@ func (t *TmuxManager) SendTrustPromptAccept(session string) error {
 // Used for opencode sessions where the TUI would otherwise hide output from scrollback.
 func (t *TmuxManager) DisableAlternateScreen(session string) error {
 	return TmuxCommand("set-window-option", "-t", session, "alternate-screen", "off").Run()
+}
+
+func (t *TmuxManager) PaneScreenState(session string) (alternateOn, inMode bool, err error) {
+	out, err := TmuxCommand("display-message", "-p", "-t", session, "#{alternate_on} #{pane_in_mode}").Output()
+	if err != nil {
+		return false, false, err
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) != 2 {
+		return false, false, fmt.Errorf("tmux screen state: unexpected answer %q", strings.TrimSpace(string(out)))
+	}
+	return fields[0] == "1", fields[1] == "1", nil
+}
+
+func (t *TmuxManager) EnterCopyMode(session string) error {
+	return TmuxCommand("copy-mode", "-t", session).Run()
+}
+
+func (t *TmuxManager) SendPaneKeys(session string, keys ...string) error {
+	return TmuxCommand(append([]string{"send-keys", "-t", session}, keys...)...).Run()
 }
 
 // SessionExists reports whether a tmux session with the given name exists.

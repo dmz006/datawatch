@@ -740,7 +740,7 @@ The timings are fixed and there is no setting, endpoint or field for them; only 
 
 **Toolbar:**
 - `Aa ▾` font controls — A−, A+, current size, Fit-to-width.
-- `Scroll` — enter tmux scroll mode (Page Up / Page Down / ESC). Ties into tmux's own scroll-back so you see real history.
+- `Scroll` — enter tmux scroll mode (Page Up / Page Down / ESC). Ties into tmux's own scroll-back so you see real history. When the session is showing a full-screen program (one that switches the terminal to its alternate screen, for example Claude Code's agents view), Page Up and Page Down are sent to that program, because tmux keeps no history for it; leaving scroll mode never sends Escape to the program.
 
 **Input bar:** sends text with Enter; the daemon routes it through tmux send-keys and confirms the message was submitted (see [Message submission](#message-submission-paste-wait-and-enter-retry)). State transitions back to `Running` automatically on input (and bumps the channel-event timer so the gap watcher doesn't immediately re-flip).
 

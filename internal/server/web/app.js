@@ -13383,7 +13383,7 @@ function exitScrollMode() {
   if (!state.activeSession) return;
   if (!state._scrollUseClientHistory) {
     // Tmux copy-mode: send Escape to exit, reset refresh window
-    send('command', { text: `sendkey ${state.activeSession}: Escape` });
+    send('command', { text: `tmux-scroll-exit ${state.activeSession}` });
     state._scrollPendingRefresh = 0;
   }
   state._scrollMode = false;

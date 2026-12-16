@@ -4974,6 +4974,44 @@ func (m *Manager) CapturePaneVisible(fullID string) (string, error) {
 	return m.tmux.CapturePaneVisible(sess.TmuxSession)
 }
 
+func (m *Manager) PaneScreenState(fullID string) (alternateOn, inMode bool, err error) {
+	name, err := m.paneTmuxName(fullID)
+	if err != nil {
+		return false, false, err
+	}
+	return m.tmux.PaneScreenState(name)
+}
+
+func (m *Manager) EnterCopyMode(fullID string) error {
+	name, err := m.paneTmuxName(fullID)
+	if err != nil {
+		return err
+	}
+	return m.tmux.EnterCopyMode(name)
+}
+
+func (m *Manager) SendPaneKeys(fullID string, keys ...string) error {
+	name, err := m.paneTmuxName(fullID)
+	if err != nil {
+		return err
+	}
+	return m.tmux.SendPaneKeys(name, keys...)
+}
+
+func (m *Manager) paneTmuxName(fullID string) (string, error) {
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		sess, ok = m.store.GetByShortID(fullID)
+		if !ok {
+			return "", fmt.Errorf("session not found: %s", fullID)
+		}
+	}
+	if sess.TmuxSession == "" {
+		return "", fmt.Errorf("session %s has no tmux pane", fullID)
+	}
+	return sess.TmuxSession, nil
+}
+
 // SendRawKeys sends literal bytes to the tmux session (for interactive terminal).
 // Unlike SendInput, this does not append Enter and uses send-keys -l for literal mode.
 func (m *Manager) SendRawKeys(fullID, data string) error {
