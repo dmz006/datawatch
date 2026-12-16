@@ -906,6 +906,23 @@ browser only. The **Overview** page sub-tab starts with a summary (active
 plans, what is next, counts), and the **Records** page sub-tab lists every
 registry row and finding. The controls call the routes in the next section.
 
+On an open plan, each Automaton, Automation and finding row has **Remove** and
+**Move to another plan**. Registry rows have neither.
+
+- **Remove** detaches the item from the plan, at once and without a confirmation.
+  A refused detach changes nothing.
+- **Move to another plan** offers every plan of the project that is not archived,
+  except the one the item is in, including plans not loaded on the page yet.
+  **Move** detaches the item and then attaches it to the chosen plan. If the
+  detach is refused, nothing is attached.
+- If the chosen plan refuses the item, the item is put back into the plan it came
+  from, an Automaton at its earlier place in the run order, and an Automaton or
+  Automation in its earlier theme. The refusal stays on the page. If putting it
+  back fails too, both messages are shown and say the item is now in no plan.
+- An Automation goes back last in the plan's list of Automations, and an item
+  goes back last in its theme. A finding goes back attached to the plan itself,
+  also when it was attached to one of the plan's Automata before.
+
 For release plans the Plans browser adds, in order: a **Release** badge and the
 release label on each release plan (release plans are listed first); a
 **Themes** section inside an open release plan (add, rename, delete, place,
@@ -919,7 +936,7 @@ in *Release plans and themes* and after it.
 
 ## Ordering and linking plans
 
-Every change below is on REST, CLI, MCP and chat, and in the web app except detaching (reading the ordered list is not in MCP). A plan is named by its id or its title.
+Every change below is on the web app, REST, CLI, MCP and chat (reading the ordered list is not in MCP). A plan is named by its id or its title.
 They need `autonomous:write` for a federated peer and answer 404 while plan
 records are off.
 
@@ -932,7 +949,7 @@ records are off.
 | Reorder plans | up and down buttons | `PUT /api/plans/order` `{plans: [...]}` | `datawatch plans reorder <plan>...` | `plan_reorder` | `autonomous plan move <project> <plan> <position>` |
 | Reorder a plan's Automata | up and down buttons on an open plan | `PUT /api/plans/{ref}/automata/order` `{automata: [...]}` | `datawatch plans reorder-automata <plan> <automaton>...` | `plan_reorder_automata` | `autonomous plan move <plan> automaton <id> <position>` |
 | Attach | **Attach** controls | `POST /api/plans/{ref}/attach` `{kind, id}` | `datawatch plans attach <plan> --automaton\|--automation\|--finding ID` | `plan_attach` | `autonomous plan attach <plan> <kind> <id>` |
-| Detach | (use REST, CLI, MCP or chat) | `POST /api/plans/{ref}/detach` `{kind, id}` | `datawatch plans detach <plan> --automaton\|--automation\|--finding ID` | `plan_detach` | `autonomous plan detach <plan> <kind> <id>` |
+| Detach | **Remove** on a row of an open plan (**Move to another plan** detaches, then attaches) | `POST /api/plans/{ref}/detach` `{kind, id}` | `datawatch plans detach <plan> --automaton\|--automation\|--finding ID` | `plan_detach` | `autonomous plan detach <plan> <kind> <id>` |
 
 Reordering plans: the plans you list take positions 1 to n in that order and
 every other plan follows in its old order. A plan that does not exist, or one

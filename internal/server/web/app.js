@@ -6370,6 +6370,8 @@ function _plansBrowserFresh(project) {
     links: { status: 'idle', rows: [] },
     edit: null,         // the open rename / goal editor: { planId, mode, value, error, busy }
     busy: false,
+    rowMove: null,
+    rowBusy: false,
   };
 }
 let _plansBrowser = _plansBrowserFresh('');
@@ -6570,6 +6572,27 @@ function _plansMoveButtons(fnUp, fnDown, canUp, canDown) {
   return `<span class="plans-browser-move" style="display:inline-flex;gap:2px;">${b('plans-move-up', '↑', 'plans_browser_move_up', fnUp, canUp)}${b('plans-move-down', '↓', 'plans_browser_move_down', fnDown, canDown)}</span>`;
 }
 
+function _plansRowActionsHTML(st, plan, kind, id) {
+  const m = st.rowMove && st.rowMove.planId === plan.id && st.rowMove.kind === kind && st.rowMove.id === id ? st.rowMove : null;
+  const off = st.rowBusy ? ' disabled' : '';
+  const btn = (cls, key, onclick, disabled) => `<button type="button" class="btn-secondary ${cls}" style="font-size:12px;padding:2px 8px;"${disabled ? ' disabled' : off} onclick="${onclick}">${escHtml(t(key))}</button>`;
+  const say = text => `<span style="font-size:12px;color:var(--text2);">${escHtml(text)}</span>`;
+  const cancel = btn('plans-row-move-cancel', 'plans_edit_cancel', 'plansBrowserRowMoveCancel();return false;');
+  let inner;
+  if (!m) {
+    inner = btn('plans-row-remove', 'plans_browser_row_remove', _plansCall('plansBrowserRowRemove', plan.id, kind, id))
+      + btn('plans-row-move', 'plans_browser_row_move', _plansCall('plansBrowserRowMoveOpen', plan.id, kind, id));
+  } else if (m.status === 'loading') inner = say(t('plans_browser_loading')) + cancel;
+  else if (m.status === 'error') inner = `<span role="alert" style="font-size:12px;color:var(--error);overflow-wrap:anywhere;min-width:0;">${escHtml(t('plans_browser_failed', [m.error]))}</span>` + cancel;
+  else if (!m.options.length) inner = say(t('plans_browser_row_move_none')) + cancel;
+  else {
+    const opts = m.options.map(o => `<option value="${escHtml(o.id)}"${o.id === m.to ? ' selected' : ''}>${escHtml(o.title || o.id)}</option>`).join('');
+    inner = `<select class="form-select plans-row-move-select" aria-label="${escHtml(t('plans_browser_row_move_choose'))}" style="font-size:12px;min-width:0;max-width:100%;flex:1 1 140px;"${off} onchange="plansBrowserRowMovePick(this.value)"><option value="">${escHtml(t('plans_browser_row_move_choose'))}</option>${opts}</select>`
+      + btn('plans-row-move-go', 'plans_browser_row_move_go', 'plansBrowserRowMoveGo();return false;', !m.to) + cancel;
+  }
+  return `<span class="plans-browser-row-actions" style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0;max-width:100%;">${inner}</span>`;
+}
+
 function _plansAutomatonRowHTML(st, plan, a, idx, count) {
   const runKey = { completed: 'plans_browser_run_completed', running: 'plans_browser_run_running', next: 'plans_browser_run_next', blocked: 'plans_browser_run_blocked', held: 'plans_browser_run_held' }[a.run];
   const runLabel = runKey ? t(runKey) : String(a.run || '');
@@ -6579,12 +6602,14 @@ function _plansAutomatonRowHTML(st, plan, a, idx, count) {
   return `<div class="plans-browser-automaton" data-automaton="${escHtml(a.id)}" data-run="${escHtml(a.run || '')}" style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:4px 0 4px 12px;">
     <span class="plans-browser-run" style="font-size:12px;color:var(--text2);min-width:64px;">${escHtml(runLabel)}</span>
     <a href="#" class="project-automaton-link" onclick="${escHtml(`_statusOpenAutomaton(${JSON.stringify(a.id)});return false;`)}" style="font-size:14px;">${escHtml(a.title || a.id)}</a>${nextMark}${when}
-    <span style="color:var(--text2);font-size:12px;">${escHtml(_plansPointsText(a.points))}</span>${moves}</div>`;
+    <span style="color:var(--text2);font-size:12px;">${escHtml(_plansPointsText(a.points))}</span>${moves}${_plansRowActionsHTML(st, plan, 'automaton', a.id)}</div>`;
 }
 
-function _plansLinkedRowHTML(r) {
+function _plansLinkedRowHTML(r, actions) {
   const old = r.legacy_number ? `<span style="color:var(--text2);font-size:12px;"> ${escHtml(t('plans_browser_old_row', [r.legacy_number]))}</span>` : '';
-  return `<div class="plans-browser-linked" data-record="${escHtml(r.id)}" style="margin:2px 0 2px 12px;font-size:13px;">${escHtml(r.title || r.id)}${old} <span style="color:var(--text2);font-size:12px;">${escHtml(_plansStateLabel(r.state))}</span></div>`;
+  const text = `${escHtml(r.title || r.id)}${old} <span style="color:var(--text2);font-size:12px;">${escHtml(_plansStateLabel(r.state))}</span>`;
+  const body = actions ? `<span style="min-width:0;overflow-wrap:anywhere;">${text}</span>${actions}` : text;
+  return `<div class="plans-browser-linked" data-record="${escHtml(r.id)}" style="margin:2px 0 2px 12px;font-size:13px;${actions ? 'display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;' : ''}">${body}</div>`;
 }
 
 function _plansAttachFormHTML(st, plan) {
@@ -6671,7 +6696,7 @@ function _plansExpandedHTML(st, plan) {
   const section = (key, inner) => `<div style="font-weight:600;font-size:13px;margin:8px 0 2px 12px;">${escHtml(t(key))}</div>${inner}`;
   const none = key => `<div style="color:var(--text2);font-size:13px;margin-left:12px;">${escHtml(t(key))}</div>`;
   const automationsHtml = section('automation_plans_browser_heading', automations.length
-    ? automations.map(id => `<div class="plans-browser-automation" data-automation="${escHtml(id)}" style="margin:2px 0 2px 12px;font-size:13px;">${escHtml(id)}</div>`).join('')
+    ? automations.map(id => `<div class="plans-browser-automation" data-automation="${escHtml(id)}" style="margin:2px 0 2px 12px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;"><span style="min-width:0;overflow-wrap:anywhere;">${escHtml(id)}</span>${_plansRowActionsHTML(st, plan, 'automation', id)}</div>`).join('')
     : none('automation_plans_browser_none'));
   let automataBody;
   if (d && d.status === 'error') automataBody = `<div role="alert" style="color:var(--error);font-size:13px;margin-left:12px;">${escHtml(t('plans_browser_failed', [d.error]))}</div>`;
@@ -6682,8 +6707,8 @@ function _plansExpandedHTML(st, plan) {
   const fin = linked.filter(r => r.kind === 'finding');
   const rows = linked.filter(r => r.kind !== 'finding');
   return `<div class="plans-browser-expanded">${_plansDetailHeadHTML(st, plan)}${plan.plan_kind === 'release' ? plansReleaseThemesHTML(st, plan) : ''}${automationsHtml}${section('plans_browser_automata', automataBody)}${_plansTasksHTML(st, plan)}
-    ${section('plans_browser_findings', fin.length ? fin.map(_plansLinkedRowHTML).join('') : none('plans_browser_none'))}
-    ${section('plans_browser_rows', rows.length ? rows.map(_plansLinkedRowHTML).join('') : none('plans_browser_none'))}
+    ${section('plans_browser_findings', fin.length ? fin.map(r => _plansLinkedRowHTML(r, _plansRowActionsHTML(st, plan, 'finding', r.id))).join('') : none('plans_browser_none'))}
+    ${section('plans_browser_rows', rows.length ? rows.map(r => _plansLinkedRowHTML(r)).join('') : none('plans_browser_none'))}
     ${_plansAttachFormHTML(st, plan)}</div>`;
 }
 
@@ -7571,6 +7596,153 @@ window.plansBrowserAttach = function(planId, kind, value) {
   value = String(value || '').trim();
   if (!value) { _plansBrowser.notice = t('plans_browser_attach_needs_value'); _plansBrowserPaint(); return Promise.resolve(); }
   return _plansWrite(_plansPath(planId, '/attach'), 'POST', { kind, id: value }).then(r => (r ? _plansReloadAfterWrite(planId) : null));
+};
+
+function _plansLinkWrite(planId, verb, body) {
+  return apiFetch(_plansPath(planId, '/' + verb), { method: 'POST', body: JSON.stringify(body) });
+}
+async function _plansAutomatonIds(planId) {
+  const ids = [];
+  for (;;) {
+    const r = await apiFetch(_plansPath(planId, '/automata?limit=500&offset=' + ids.length));
+    const page = r && Array.isArray(r.automata) ? r.automata : [];
+    ids.push(...page.map(a => a.id));
+    if (!page.length || ids.length >= (Number(((r || {}).page || {}).total) || 0)) return ids;
+  }
+}
+async function _plansItemPlace(st, planId, kind, id) {
+  const place = { index: -1, theme: '' };
+  if (kind === 'finding') return place;
+  if (kind === 'automaton') place.index = (await _plansAutomatonIds(planId)).indexOf(id);
+  const plan = _plansFind(st, planId);
+  if (plan && plan.plan_kind === 'release') {
+    const v = await apiFetch(_plansPath(planId, '/themes'));
+    const th = (v && Array.isArray(v.themes) ? v.themes : []).find(x => (x.items || []).some(m => m.kind === kind && m.id === id));
+    if (th) place.theme = th.id;
+  }
+  return place;
+}
+async function _plansPutBack(planId, kind, id, place, refusal) {
+  const problems = [];
+  try {
+    await _plansLinkWrite(planId, 'attach', place.theme ? { kind, id, theme: place.theme } : { kind, id });
+  } catch (err) {
+    if (!place.theme) return t('plans_browser_row_move_lost', [refusal, _plansErrText(err)]);
+    problems.push(_plansErrText(err));
+    try {
+      await _plansLinkWrite(planId, 'attach', { kind, id });
+    } catch (err2) {
+      return t('plans_browser_row_move_lost', [refusal, _plansErrText(err2)]);
+    }
+  }
+  if (place.index >= 0) {
+    try {
+      const now = await _plansAutomatonIds(planId);
+      const order = now.filter(x => x !== id);
+      order.splice(place.index, 0, id);
+      if (order.join('\n') !== now.join('\n')) {
+        await apiFetch(_plansPath(planId, '/automata/order'), { method: 'PUT', body: JSON.stringify({ automata: order }) });
+      }
+    } catch (err) {
+      problems.push(_plansErrText(err));
+    }
+  }
+  return problems.length
+    ? t('plans_browser_row_move_back_partly', [refusal, problems.join('; ')])
+    : t('plans_browser_row_move_back', [refusal]);
+}
+function _plansReloadAfterRowWrite(st, planIds) {
+  planIds.forEach(pid => {
+    const d = st.detail[pid];
+    if (!d) return;
+    if (!_plansIsOpen(st.project, pid)) { delete st.detail[pid]; return; }
+    d.themesStatus = 'idle';
+    delete d._themeEdits;
+  });
+  const jobs = [_plansReloadAfterWrite(planIds[0]), _plansUnattributedRefresh()];
+  planIds.slice(1).forEach(pid => { if (_plansIsOpen(st.project, pid)) jobs.push(_plansLoadDetail(pid)); });
+  return Promise.all(jobs);
+}
+window.plansBrowserRowRemove = function(planId, kind, id) {
+  const st = _plansBrowser;
+  if (st.rowBusy) return Promise.resolve();
+  st.rowBusy = true;
+  st.rowMove = null;
+  const write = _plansWrite(_plansPath(planId, '/detach'), 'POST', { kind, id });
+  _plansBrowserPaint();
+  return write.then(r => (r && _plansBrowser === st ? _plansReloadAfterRowWrite(st, [planId]) : null)).then(() => {
+    st.rowBusy = false;
+    if (_plansBrowser === st) _plansBrowserPaint();
+  });
+};
+window.plansBrowserRowMoveOpen = async function(planId, kind, id) {
+  const st = _plansBrowser;
+  if (st.rowBusy) return;
+  const m = st.rowMove = { planId, kind, id, status: 'loading', options: [], to: '', error: '' };
+  st.notice = '';
+  _plansBrowserPaint();
+  try {
+    let off = 0, boff = 0, all = [];
+    for (;;) {
+      const r = await apiFetch('/api/projects/' + encodeURIComponent(st.project) + '/plans?limit=500&offset=' + off + '&backlog_offset=' + boff);
+      const plans = r && Array.isArray(r.plans) ? r.plans : [];
+      const back = r && r.backlog && Array.isArray(r.backlog.plans) ? r.backlog.plans : [];
+      all = all.concat(plans, back);
+      off += plans.length;
+      boff += back.length;
+      if (!plans.length && !back.length) break;
+      if (off >= (Number(((r || {}).page || {}).total) || 0) && boff >= (Number((((r || {}).backlog || {}).page || {}).total) || 0)) break;
+    }
+    const seen = new Set([planId]);
+    m.options = all.filter(p => p && p.id && !p.archived && !seen.has(p.id) && seen.add(p.id)).map(p => ({ id: p.id, title: p.title }));
+    m.status = 'ready';
+  } catch (err) {
+    m.status = 'error';
+    m.error = _plansErrText(err);
+  }
+  if (_plansBrowser === st && st.rowMove === m) _plansBrowserPaint();
+};
+window.plansBrowserRowMovePick = function(to) {
+  const m = _plansBrowser.rowMove;
+  if (!m) return;
+  m.to = String(to || '');
+  _plansBrowserPaint();
+};
+window.plansBrowserRowMoveCancel = function() {
+  if (_plansBrowser.rowBusy) return;
+  _plansBrowser.rowMove = null;
+  _plansBrowserPaint();
+};
+window.plansBrowserRowMoveGo = async function() {
+  const st = _plansBrowser;
+  const m = st.rowMove;
+  if (!m || !m.to || st.rowBusy) return;
+  const { planId: from, kind, id, to } = m;
+  st.rowBusy = true;
+  st.notice = '';
+  _plansBrowserPaint();
+  let notice = '', detached = false;
+  try {
+    const place = await _plansItemPlace(st, from, kind, id);
+    await _plansLinkWrite(from, 'detach', { kind, id });
+    detached = true;
+    try {
+      await _plansLinkWrite(to, 'attach', { kind, id });
+    } catch (err) {
+      notice = await _plansPutBack(from, kind, id, place, _plansErrText(err));
+    }
+  } catch (err) {
+    notice = t('plans_browser_action_failed', [_plansErrText(err)]);
+  }
+  st.rowMove = null;
+  if (_plansBrowser !== st) {
+    if (notice) showToast(notice, 'error');
+    return;
+  }
+  if (detached) await _plansReloadAfterRowWrite(st, [from, to]);
+  st.rowBusy = false;
+  st.notice = notice;
+  _plansBrowserPaint();
 };
 
 function _plansEditFocus() {
