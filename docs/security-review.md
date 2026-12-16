@@ -356,7 +356,33 @@ All 33 were sorted one by one and then checked by a second reader. None was judg
 
 The new G123 finding is the pin-only mode in `internal/compute/node_tls.go:91`, not the `internal/agents/tls.go` entry above. Its `VerifyPeerCertificate` check is skipped only on a resumed TLS session, and no Go file sets `ClientSessionCache`, so the client never resumes. Accept.
 
-The release workflow runs its own gosec (latest version, without the package loader of `scripts/pre-tag.sh`) against the same baseline file; its count was not compared here.
+## gosec baseline: one count for the scan that loads every package — 2026-12-15
+
+`.gosec-baseline.json` holds one count, and three scan forms read it:
+
+| Scan form | How it runs gosec | Count on 2026-12-15 |
+|---|---|---|
+| The pre-tag step (`PRE_TAG_ONLY=gosec bash scripts/pre-tag.sh`) | behind the Go stand-in of `scripts/validate_change.py`, so every package loads; it fails on a package it cannot load | 81 |
+| The two workflow jobs `gosec` (security scan and release) | plain `gosec ./...` | 32 to 34, with load errors for about 100 files (`cmd/datawatch` among them) |
+| The merge gate of the supervisor | a copy of the plain workflow command | the same as the plain form |
+
+The counts differ because gosec splits a file list over 16 KB into incomplete packages. The plain form then cannot load `cmd/datawatch` and many others, never looks at those load errors and exits as if nothing was wrong, so a new finding in a package it skipped passes it. Only a scan that loads every package can have a true count.
+
+**Decided:** one scan, so one number. The baseline is the count of the pre-tag step. It is now 81 with no room to spare (it was 83, so two new findings could pass). Only G703 moves, and no finding was fixed, suppressed or re-sorted:
+
+| Rule | Baseline before | Baseline now |
+|---|---|---|
+| G118 | 2 | 2 |
+| G122 | 11 | 11 |
+| G123 | 2 | 2 |
+| G402 | 2 | 2 |
+| G702 | 5 | 5 |
+| G703 | 43 | 41 |
+| G704 | 18 | 18 |
+| **Total** | **83** | **81** |
+
+Until the two workflow jobs run the pre-tag step, the plain form still passes anything up to 81 findings (it counts about 34), so a count from it must not be compared with this file.
+
 
 ## Code-scanning triage
 

@@ -43,6 +43,39 @@ stub_gosec '{"Golang errors":{"scripts/x/testdata/fixture/y.go":[{"line":1,"colu
 run_step
 check "testdata-only load error: exit zero" "$([ "$RC" -eq 0 ]; echo $?)"
 
+stub_count() {
+    local errors="${2-}"
+    [ -n "$errors" ] || errors='{}'
+    stub_gosec "$(python3 -I -c 'import json,sys; n=json.load(open(sys.argv[1]))["total"]+int(sys.argv[2]); print(json.dumps({"Golang errors": json.loads(sys.argv[3]), "Issues": [{"rule_id": "G703", "file": "x.go", "line": "1", "details": "x", "code": "x"}] * n, "Stats": {"files": 5, "lines": 100, "nosec": 0, "found": n}}))' .gosec-baseline.json "$1" "$errors")"
+}
+TOTAL="$(python3 -I -c 'import json; print(json.load(open(".gosec-baseline.json"))["total"])')"
+
+# Source: docs/security-review.md, "gosec baseline: one count for the scan that loads every package": a finding over the baseline fails the step, whichever package it is in
+stub_count 0
+run_step
+check "count at the baseline: exit zero" "$([ "$RC" -eq 0 ]; echo $?)"
+check "count at the baseline: counts equal" "$(printf '%s' "$OUT" | grep -q "live=$TOTAL  baseline=$TOTAL"; echo $?)"
+check "count at the baseline: no net-new and no lowering notice" "$(printf '%s' "$OUT" | grep -qE 'net-new|consider lowering'; [ $? -ne 0 ]; echo $?)"
+
+stub_count 1
+run_step
+check "one more than the baseline: exit non-zero" "$([ "$RC" -ne 0 ]; echo $?)"
+check "one more than the baseline: names the excess" "$(printf '%s' "$OUT" | grep -q "1 net-new findings exceed baseline $TOTAL"; echo $?)"
+
+stub_count 49
+run_step
+check "many more than the baseline: exit non-zero" "$([ "$RC" -ne 0 ]; echo $?)"
+check "many more than the baseline: names the excess" "$(printf '%s' "$OUT" | grep -q "49 net-new findings exceed baseline $TOTAL"; echo $?)"
+
+stub_count -1
+run_step
+check "one fewer than the baseline: exit zero" "$([ "$RC" -eq 0 ]; echo $?)"
+check "one fewer than the baseline: lowering notice" "$(printf '%s' "$OUT" | grep -q 'consider lowering the baseline'; echo $?)"
+
+stub_count 0 '{"cmd/datawatch/main.go":[{"line":3,"column":1,"error":"could not import example.invalid/pkg (no metadata for example.invalid/pkg)"}]}'
+run_step
+check "load error with a count at the baseline: exit non-zero" "$([ "$RC" -ne 0 ]; echo $?)"
+
 # An early return must not leave the report file or the work folder in TMPDIR.
 printf '#!/bin/sh\ncase "$*" in *gosec_go_dir*) exit 1;; esac\nexec "%s" "$@"\n' "$(command -v python3)" > "$TMP/bin/python3"; chmod +x "$TMP/bin/python3"
 mkdir -p "$TMP/leak"
