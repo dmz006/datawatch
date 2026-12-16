@@ -30,7 +30,7 @@ type Skip struct {
 type Policy struct {
 	// MaxFileBytes is the per-file staging cap. Zero means no limit.
 	MaxFileBytes int64
-	// IgnoreDirs lists directory components that may never be staged.
+	// IgnoreDirs lists directory components that are not staged, except in a folder the repository tracks.
 	IgnoreDirs []string
 	// IgnorePatterns lists file patterns matched with path.Match against the
 	// base name of each candidate.
@@ -45,9 +45,8 @@ type Policy struct {
 	Home func() (string, error)
 }
 
-// Default is the operator-facing staging policy: 50 MB per file, cache and
-// build-output directories and model-weight files never staged, and at most
-// 10000 staged files per commit.
+// Default leaves untracked build output out of automatic commits without hiding
+// source that a repository keeps in a folder named build or model.
 var Default = Policy{
 	MaxFileBytes: 50 * 1024 * 1024,
 	IgnoreDirs: []string{
@@ -70,6 +69,8 @@ func (p Policy) Keep(repoDir string, files []string) (kept []string, skipped []S
 	if abs, err := filepath.Abs(repoDir); err == nil {
 		root = abs
 	}
+	tracked := &trackedFolders{root: root, timeout: p.AddTimeout}
+	defer tracked.close()
 	for _, f := range files {
 		full := f
 		if !filepath.IsAbs(full) {
@@ -94,7 +95,7 @@ func (p Policy) Keep(repoDir string, files []string) (kept []string, skipped []S
 			skipped = append(skipped, Skip{File: f, Reason: "size"})
 			continue
 		}
-		if p.inIgnoredDir(root, full, info.IsDir()) {
+		if p.inIgnoredDir(root, full, info.IsDir()) && (info.IsDir() || !tracked.allow(p.IgnoreDirs, full)) {
 			skipped = append(skipped, Skip{File: f, Reason: "ignore-dir"})
 			continue
 		}
