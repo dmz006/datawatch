@@ -389,7 +389,7 @@ func TestPlanLinkGoneFindingIsWontfixAndOthersAreLeft(t *testing.T) {
 	}
 }
 
-// An Automaton store that holds nothing may be one that did not load.
+// docs/howto/plan-records.md:590: nothing is closed while there are no Automata at all, since an empty store may not have loaded.
 func TestPlanLinkGoneClosesNothingWhileTheStoreIsEmpty(t *testing.T) {
 	r := newPlanLinkRig(t)
 	r.wire()

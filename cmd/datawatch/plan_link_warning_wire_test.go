@@ -406,6 +406,48 @@ func TestPlanLinkGoneFindingIsClosedBehindFiftyNewerOpen(t *testing.T) {
 	}
 }
 
+// docs/howto/plan-records.md, the unlinked warning: the daily pass reads every open finding, not the newest 50.
+func TestPlanLinkGoneFindingIsClosedPastOnePage(t *testing.T) {
+	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
+	s := openPlanLinkStack(t, dir, repo, cfg)
+	create := func() string {
+		p, err := s.amgr.CreatePRD("wire work", repo, "", "", autonomouspkg.EffortNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	gone := create()
+	// updated_at has one-second resolution: the newer findings must sort after the old one.
+	time.Sleep(1100 * time.Millisecond)
+	for range planrecordspkg.MaxLimit + 1 {
+		create()
+	}
+	if err := s.amgr.DeletePRD(gone); err != nil {
+		t.Fatal(err)
+	}
+	again := openPlanLinkStack(t, dir, repo, cfg)
+	again.pass()
+	goneTitle := "Automaton " + gone + " is not linked to a plan"
+	var goneState planrecordspkg.State
+	f := planrecordspkg.Filter{Kind: planrecordspkg.KindFinding, Limit: planrecordspkg.MaxLimit}
+	for {
+		recs, total := again.st.List(f)
+		for _, r := range recs {
+			if r.Title == goneTitle {
+				goneState = r.State
+			}
+		}
+		f.Offset += len(recs)
+		if len(recs) == 0 || f.Offset >= total {
+			break
+		}
+	}
+	if goneState != planrecordspkg.StateWontfix {
+		t.Fatalf("deleted Automaton's finding past the first page = %q, want wontfix", goneState)
+	}
+}
+
 // docs/howto/plan-records.md, the unlinked warning: nothing is closed on a store that did not load whole.
 func TestPlanLinkGoneLeavesAFindingWhoseRecordDoesNotLoad(t *testing.T) {
 	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
@@ -437,7 +479,7 @@ func TestPlanLinkGoneLeavesAFindingWhoseRecordDoesNotLoad(t *testing.T) {
 	}
 }
 
-// The actor is not stored on a finding, so it is read from the audit event.
+// docs/howto/plan-records.md, the unlinked warning: the pass closes the finding; its actor is read from the audit event.
 func TestPlanLinkGoneCloseIsAuditedUnderThePassActor(t *testing.T) {
 	dir, repo, cfg := t.TempDir(), t.TempDir(), &config.Config{}
 	s := openPlanLinkStack(t, dir, repo, cfg)
