@@ -1,5 +1,4 @@
-// TS-894: the Settings "Dependency update enabled" switch round-trips through GET/PUT /api/config.
-// Runs against the sandbox daemon only; the original value is restored at the end.
+// Source: docs/howto/automation-dependency-update.md, "How to turn it on".
 import { runStory, connectToPWA, navigateTo, screenshot, saveLog, env } from './lib.mjs';
 import https from 'node:https';
 
@@ -24,7 +23,7 @@ function api(path, { method = 'GET', headers: h = {}, body } = {}) {
 }
 
 const KEY = 'autonomous.automation.dependency_update.enabled';
-const LABEL = 'Dependency update enabled';
+const LABEL = 'Dependency update (weekly Automation on or off)';
 const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${env.token}` };
 
 async function readEnabled() {
@@ -35,7 +34,7 @@ async function readEnabled() {
   return du.enabled === true;
 }
 async function writeEnabled(v) {
-  const body = JSON.stringify({ autonomous: { automation: { dependency_update: { enabled: v } } } });
+  const body = JSON.stringify({ [KEY]: v });
   const r = await api('/api/config', { method: 'PUT', headers, body });
   if (!r.ok) throw new Error(`PUT /api/config ${KEY}=${v} -> ${r.status}`);
 }
@@ -50,7 +49,7 @@ async function waitFor(fn, what, timeout = 8000) {
 
 const rowFinder = (label) => {
   for (const l of document.querySelectorAll('.settings-label')) {
-    if (l.textContent.trim() === label) return l.closest('.settings-row');
+    if (l.textContent.trim().startsWith(label)) return l.closest('.settings-row');
   }
   return null;
 };
@@ -58,8 +57,6 @@ const rowFinder = (label) => {
 await runStory(async (page) => {
   const original = await readEnabled();
   try {
-    await writeEnabled(false);
-
     await page.goto(env.http, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => localStorage.setItem('cs_settings_tab', 'automata'));
     await connectToPWA(page);
@@ -67,31 +64,32 @@ await runStory(async (page) => {
     await page.evaluate(() => window.switchSettingsTab && window.switchSettingsTab('automata'));
 
     await page.waitForFunction(rowFinder, LABEL, { timeout: 10000 }).catch(() => {});
-    const info = await page.evaluate((label) => {
-      const find = new Function('return ' + rowFinder.toString())();
+    const rowSrc = rowFinder.toString();
+    const info = await page.evaluate(({ label, src }) => {
+      const find = new Function('return ' + src)();
       const row = find(label);
       if (!row) return null;
       const label_el = row.querySelector('.settings-label');
       const input = row.querySelector('input[type="checkbox"]');
       return { help: label_el.getAttribute('title') || '', checked: !!(input && input.checked) };
-    }, LABEL);
+    }, { label: LABEL, src: rowSrc });
     await saveLog('switch-row', JSON.stringify(info));
     await screenshot(page, '01-switch-off');
     if (!info) throw new Error(`no settings row labelled "${LABEL}"`);
     if (!info.help) throw new Error('switch row has no help title');
     if (info.checked) throw new Error('switch is on while the daemon reads false');
 
-    await page.evaluate((label) => {
-      const find = new Function('return ' + rowFinder.toString())();
+    await page.evaluate(({ label, src }) => {
+      const find = new Function('return ' + src)();
       find(label).querySelector('input[type="checkbox"]').click();
-    }, LABEL);
+    }, { label: LABEL, src: rowSrc });
     await waitFor(() => readEnabled(), `${KEY} to read true after switching on`);
     await screenshot(page, '02-switch-on');
 
-    await page.evaluate((label) => {
-      const find = new Function('return ' + rowFinder.toString())();
+    await page.evaluate(({ label, src }) => {
+      const find = new Function('return ' + src)();
       find(label).querySelector('input[type="checkbox"]').click();
-    }, LABEL);
+    }, { label: LABEL, src: rowSrc });
     await waitFor(async () => !(await readEnabled()), `${KEY} to read false after switching off`);
     await screenshot(page, '03-switch-off-again');
     await saveLog('result', 'dependency update switch rendered off and round-tripped through GET/PUT /api/config');
