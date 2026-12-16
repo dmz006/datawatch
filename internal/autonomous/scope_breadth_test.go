@@ -208,6 +208,7 @@ func TestScopeBreadthForPassesTheResolvedVerificationLLMToTheRun(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForSkipsAVerificationLLMThatIsNotInClassifyMode(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.VerificationBackend = "gen-llm"
@@ -224,6 +225,7 @@ func TestScopeBreadthForSkipsAVerificationLLMThatIsNotInClassifyMode(t *testing.
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForWithoutAResolvedBackendIsNotRead(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.VerificationBackend = ""
@@ -237,6 +239,7 @@ func TestScopeBreadthForWithoutAResolvedBackendIsNotRead(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForRecordsEachFinishedReadInTheDecisionLog(t *testing.T) {
 	for _, tooBroad := range []bool{true, false} {
 		want := "too_broad=false"
@@ -262,6 +265,7 @@ func TestScopeBreadthForRecordsEachFinishedReadInTheDecisionLog(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForSavesTheDecisionToDisk(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.VerificationBackend = "cls"
@@ -284,6 +288,7 @@ func TestScopeBreadthForSavesTheDecisionToDisk(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForAppendsUnderTheStoreLock(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.VerificationBackend = "cls"
@@ -340,6 +345,7 @@ func TestScopeBreadthForAppendsUnderTheStoreLock(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForReadsThroughTheAutomationsVerificationLLM(t *testing.T) {
 	r := newScopeBreadthRig(t, DefaultConfig(), inference.VerificationModeClassify, ScopeBreadthResult{})
 	if _, err := r.m.CreateAutomation(AutomationInput{
@@ -356,6 +362,7 @@ func TestScopeBreadthForReadsThroughTheAutomationsVerificationLLM(t *testing.T) 
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForRefusesAnUnknownVerificationMode(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.VerificationBackend = "cls"
@@ -369,6 +376,7 @@ func TestScopeBreadthForRefusesAnUnknownVerificationMode(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestScopeBreadthForWithoutAModeLookupIsNotRead(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.VerificationBackend = "cls"

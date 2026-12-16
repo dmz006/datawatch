@@ -34,10 +34,8 @@ func runClassifyVerification(ctx context.Context, node, backend, model, prompt s
 	return autonomouspkg.ClassifyVerify(ctx, rt, prompt, time.Now())
 }
 
-// runScopeBreadth runs the scope-breadth read through the same runtime provider
-// as classify-mode verification, on the task's verification backend and model,
-// with the scope question's own fingerprint. A missing provider or runtime is
-// an infra note, never a block.
+// runScopeBreadth runs the scope-breadth read on the task's verification backend
+// and model. A missing provider or runtime is an infra note, never a block.
 func runScopeBreadth(ctx context.Context, backend, model, text string) autonomouspkg.ScopeBreadthResult {
 	if classifyRuntimeProvider == nil {
 		return autonomouspkg.ScopeBreadthResult{InfraNote: "scope-breadth: no classifier runtime"}

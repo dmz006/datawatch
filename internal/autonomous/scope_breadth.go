@@ -103,13 +103,8 @@ func (m *Manager) SetScopeBreadth(enabled func() bool, run ScopeBreadthRun) {
 	m.scopeBreadth = &scopeBreadth{enabled: enabled, run: run}
 }
 
-// scopeBreadthFor runs the scope-breadth read for a failed verification. It
-// applies only to a content-category failure, only when the key is on, and only
-// when the classifier is wired. The read goes to the task's own verification
-// LLM, and only when that entry is in classify mode. It never blocks and never
-// returns an error: a read that could not finish yields (false, note) and the
-// note is recorded on the PRD as a scope_breadth_infra decision; a finished read
-// is recorded as a scope_breadth decision.
+// scopeBreadthFor reads a content-failed task on its classify-mode verification
+// LLM and records the answer as a decision. It never blocks and never returns an error.
 func (m *Manager) scopeBreadthFor(ctx context.Context, prd *PRD, t *Task, vr VerificationResult) (tooBroad bool, note string) {
 	if vr.OK || orContentCategory(vr.Category) != FailureCategoryContent {
 		return false, ""

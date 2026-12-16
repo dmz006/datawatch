@@ -29,6 +29,7 @@ func TestRunClassifyVerificationFailsClosedWithoutRuntime(t *testing.T) {
 
 type scopeBreadthProviderCall struct{ node, backend, model string }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestRunScopeBreadthHandsTheResolvedBackendAndModelToTheProvider(t *testing.T) {
 	old := classifyRuntimeProvider
 	defer func() { classifyRuntimeProvider = old }()
@@ -46,6 +47,7 @@ func TestRunScopeBreadthHandsTheResolvedBackendAndModelToTheProvider(t *testing.
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestRunScopeBreadthNamesTheBackendWhenTheProviderFails(t *testing.T) {
 	old := classifyRuntimeProvider
 	defer func() { classifyRuntimeProvider = old }()
@@ -58,6 +60,7 @@ func TestRunScopeBreadthNamesTheBackendWhenTheProviderFails(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/classification-verdicts.md, "Optional: scope-breadth check"
 func TestRunScopeBreadthWithoutAProviderIsAnInfraNote(t *testing.T) {
 	old := classifyRuntimeProvider
 	defer func() { classifyRuntimeProvider = old }()
