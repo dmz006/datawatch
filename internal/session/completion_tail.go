@@ -28,7 +28,7 @@ var (
 	restoredFileLine = regexp.MustCompile(`^⎿[\s\x{00a0}]+(Referenced file\b.*|Read \S+( \(\d+( lines\))?)?)$`)
 	// The note's words are matched, not its symbol: Claude Code changes the
 	// symbol between versions and keeps the words.
-	compactionNote = regexp.MustCompile(`^[^\x00-\x7F\s❯⎿][\s\x{00a0}]+(Compacted while idle|Conversation compacted)\b`)
+	compactionNote = regexp.MustCompile(`^(●[\s\x{00a0}]+Compacted while idle|[^\x00-\x7F\s❯⎿●⏺•][\s\x{00a0}]+(Compacted while idle|Conversation compacted))\b`)
 	// shellPromptLine is a bare shell prompt, as left when the agent exits.
 	shellPromptLine = regexp.MustCompile(`^([\w.-]+@[\w.-]+(:[^$#%]*)?)?[$#%]$`)
 )

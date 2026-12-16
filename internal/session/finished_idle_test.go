@@ -178,7 +178,11 @@ func TestFinishedIdle_UnprovenSessionsAreLeft(t *testing.T) {
 				r.t.Fatal(err)
 			}
 		},
-		"answer in the compaction glyph after the marker": pane("DATAWATCH_COMPLETE: done\n\n∷ Continuing with the next job.\n" + box),
+		"answer in the compaction glyph after the marker":  pane("DATAWATCH_COMPLETE: done\n\n∷ Continuing with the next job.\n" + box),
+		"question in ● with the conversation note's words": pane("DATAWATCH_COMPLETE: done\n\n● Conversation compacted. Before I go on: should I push the branch now?\n" + box),
+		"question in ⏺ with the conversation note's words": pane("DATAWATCH_COMPLETE: done\n\n⏺ Conversation compacted. Before I go on: should I push the branch now?\n" + box),
+		"question in ⏺ with the idle note's words":         pane("DATAWATCH_COMPLETE: done\n\n⏺ Compacted while idle containers were running; should I remove them?\n" + box),
+		"question in • with the idle note's words":         pane("DATAWATCH_COMPLETE: done\n\n• Compacted while idle containers were running; should I remove them?\n" + box),
 		"pending scheduled input": func(r *idleRig) {
 			st, err := NewScheduleStore(r.t.TempDir() + "/sched.json")
 			if err != nil {
