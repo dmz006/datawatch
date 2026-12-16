@@ -178,8 +178,9 @@ is expensive to build slows every scoped run.
 - **The gate ran the full suite but I set a scoped scope.** Read the task's
   `scope_plan` — `full_reason` / `fallback_reason` say why: the task was
   the final gate, a module-level file changed, no packages mapped, the
-  test command cannot be scoped, or the package mapping failed. All of
-  these are safe fallbacks, not errors.
+  test command cannot be scoped, the package mapping failed, or the project
+  has no `go.mod` in its folder or above any changed file. All of these are
+  safe fallbacks, not errors.
 - **A regression I expected is not reported.** Check that the package with
   the new failure was in `packages` (or is an importer of one). If it was
   not run, it is deliberately not attributed as a regression.

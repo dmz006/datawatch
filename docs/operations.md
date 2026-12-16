@@ -5582,8 +5582,9 @@ scoped package list; anything it cannot compute, and any command that is
 not a rewritable `go test ... ./...`, falls back to the full command for
 that run and is recorded in `scope_plan` (`full_reason` /
 `fallback_reason`). Module-level files (`go.mod`, `go.sum`, `go.work`,
-`go.work.sum`), changed files outside any Go package, and a mapping failure
-all force the full run. `go vet` runs over the same package set and its
+`go.work.sum`), changed files outside any Go package, a project with no
+`go.mod` in its folder or above any changed file, and a mapping failure all
+force the full run. `go vet` runs over the same package set and its
 new findings count as regressions; pre-existing vet findings, and failures
 in packages that did not run, do not.
 
