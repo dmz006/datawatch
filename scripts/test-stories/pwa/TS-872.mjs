@@ -1,19 +1,5 @@
 // TS-872 — PWA scroll mode on a full-screen session: Page Up and Page Down reach the program, leaving sends no Escape
-//
-// A full-screen program (the alternate screen) keeps no tmux scrollback, so
-// scroll mode must not open tmux copy-mode over it. This story drives that in
-// the browser against the sandbox daemon:
-//   - an interactive shell session runs a small program that switches to the
-//     alternate screen and logs every byte it reads from the terminal,
-//   - the scroll button is clicked: nothing reaches the program,
-//   - Page Up and Page Down are clicked: the program reads exactly the
-//     Page Up and Page Down keys,
-//   - Exit Scroll is clicked: the scroll bar goes away and the program reads
-//     nothing more (in particular no Escape).
-// Runs against the sandbox daemon only (TEST_HTTP / TEST_TOKEN); it refuses
-// ports 8080 and 8443, never starts or stops a daemon, and removes the
-// session it created at the end. TMUX and TMUX_TMPDIR are dropped from this
-// process so nothing inherits them.
+// Sandbox daemon only; never touches production ports, and deletes the session it starts.
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -77,7 +63,7 @@ await runStory(async (page) => {
     if (!sent.ok) throw new Error(`typing the program failed: ${sent.status} ${sent.text}`);
     await waitFor(async () => (await read()) !== null, 'the program to start reading');
 
-    // The daemon sees the alternate screen once it answers a copy-mode request with the full-screen reply.
+    // The full-screen reply to a copy-mode request shows the daemon sees the alternate screen.
     await waitFor(async () => {
       const r = await api('/api/command', { text: `tmux-copy-mode ${shortId}` });
       return /Full-screen app/.test(r.json.result || '');
