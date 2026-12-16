@@ -4299,6 +4299,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 		}
 		wireOwnershipLedger(cfg, encKey, wiredAuditLog)
+		wireOwnershipFindings(cfg, supervisorPlanRecords)
 		// Supervisor set-up, state and corrections routes: without their
 		// dependencies every one answers 503.
 		if supDeps := wireSupervisorSetup(httpServer, cfg, schedStore,

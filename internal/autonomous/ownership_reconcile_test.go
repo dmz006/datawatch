@@ -960,3 +960,22 @@ func TestReconcileLooksForProcessesUnderATempRootThatIsNotThere(t *testing.T) {
 		t.Errorf("processes found under a temp root that is not there: %v", got)
 	}
 }
+
+// Source: docs/howto/automaton-worktree-cleanup.md, "What the ownership pass finds": the pass reads every row of the ledger.
+func TestRowListerReadsTheRealLedger(t *testing.T) {
+	ledger, err := ownership.Open(t.TempDir(), nil, ownership.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registered, err := ledger.Register(ownership.Row{Kind: ownership.KindFolder, Name: "/a", Owner: ownership.Ref{Level: ownership.LevelProduct, ID: "row-lister-test"}, EndsWhen: ownership.EndsWhen{Rule: ownership.EndsWithOwner}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := rowLister(ledger)
+	if got == nil {
+		t.Fatal("the real ledger got no lister")
+	}
+	if rows := got(); len(rows) != 1 || rows[0].ID != registered.ID {
+		t.Fatalf("listed %+v, want the registered row %s", rows, registered.ID)
+	}
+}

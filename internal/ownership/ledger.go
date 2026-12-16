@@ -421,6 +421,10 @@ func (l *Ledger) Named(kind Kind, repository, name string) []Row {
 	})
 }
 
+func (l *Ledger) All() []Row {
+	return l.rows(func(*Row) bool { return true })
+}
+
 func (l *Ledger) rows(match func(*Row) bool) []Row {
 	if l == nil {
 		return nil
