@@ -358,12 +358,13 @@ The new G123 finding is the pin-only mode in `internal/compute/node_tls.go:91`, 
 
 ## gosec baseline: one count for the scan that loads every package — 2026-12-15
 
-`.gosec-baseline.json` holds one count, and three scan forms read it:
+`.gosec-baseline.json` holds one count, and four scan forms read it:
 
 | Scan form | How it runs gosec | Count on 2026-12-15 |
 |---|---|---|
 | The pre-tag step (`PRE_TAG_ONLY=gosec bash scripts/pre-tag.sh`) | behind the Go stand-in of `scripts/validate_change.py`, so every package loads; it fails on a package it cannot load | 81 |
 | The two workflow jobs `gosec` (security scan and release) | plain `gosec ./...` | 32 to 34, with load errors for about 100 files (`cmd/datawatch` among them) |
+| The merge gate in this repository (`gosec_gate` in `scripts/merge/parity-gates.sh`) | plain `gosec ./...`, load errors discarded (`2>/dev/null`) | 32 to 34, the same as the plain form |
 | The merge gate of the supervisor | a copy of the plain workflow command | the same as the plain form |
 
 The counts differ because gosec splits a file list over 16 KB into incomplete packages. The plain form then cannot load `cmd/datawatch` and many others, never looks at those load errors and exits as if nothing was wrong, so a new finding in a package it skipped passes it. Only a scan that loads every package can have a true count.
@@ -381,8 +382,7 @@ The counts differ because gosec splits a file list over 16 KB into incomplete pa
 | G704 | 18 | 18 |
 | **Total** | **83** | **81** |
 
-Until the two workflow jobs run the pre-tag step, the plain form still passes anything up to 81 findings (it counts about 34), so a count from it must not be compared with this file.
-
+Until the two workflow jobs and `scripts/merge/parity-gates.sh` run the pre-tag step, the plain form still passes anything up to 81 findings (it counts 32 to 34), so a count from it must not be compared with this file.
 
 ## Code-scanning triage
 
@@ -408,7 +408,7 @@ Whether to dismiss or keep any code scanning alert for these sites is the operat
 
 ## Procedural changes
 
-- Run `gosec -severity high -confidence medium ./...` and `govulncheck ./...` before every patch. The audit doc is updated only when triage changes (new findings or new mitigations).
+- Run `PRE_TAG_ONLY=gosec bash scripts/pre-tag.sh` and `govulncheck ./...` before every patch. The audit doc is updated only when triage changes (new findings or new mitigations).
 - Run `trivy image --severity HIGH,CRITICAL --ignorefile .trivyignore --exit-code 1` on the agent-base image before every release. CI enforces this automatically. The local pre-tag gate's `docker-agent-base` step does the same: it builds the image and scans it through `scripts/trivy-scan-image.sh`, which exports it with `docker save` and runs the identical `trivy image --input <tar> --severity HIGH,CRITICAL --ignorefile .trivyignore --exit-code 1`. The archive form exists because under docker 29.1.x trivy cannot read image layers from the daemon ("failed to analyze layer").
 - New `//#nosec` annotations must include the rule ID *and* a one-line reason. PRs adding bare `//#nosec` get rejected by review.
 - New `InsecureSkipVerify=true` sites must be paired with pinning (`VerifyPeerCertificate` + a fingerprint check) or get an entry in the G402 table above with an "accept (documented)" verdict and a config gate.
