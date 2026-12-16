@@ -146,3 +146,25 @@ func TestScrollAltUnknownSessionIsNotFound(t *testing.T) {
 		t.Errorf("tmux was called for an unknown session: %v", fake.CallsSnapshot())
 	}
 }
+
+// Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
+func TestScrollAltFailedKeySendIsReportedAsAnError(t *testing.T) {
+	for _, cmd := range []string{"tmux-copy-mode", "tmux-page-up", "tmux-page-down", "tmux-scroll-exit"} {
+		st := session.FakeScreenState{InMode: cmd == "tmux-scroll-exit"}
+		s, fake, id := scrollAltFixture(t, st)
+		fake.FailNextOp = map[string]int{"pane-keys": 1, "copy-mode": 1}
+		if got := scrollAltRun(s, cmd+" "+id); !strings.HasPrefix(got, "Error: ") {
+			t.Errorf("%s reply = %q, want an error", cmd, got)
+		}
+	}
+}
+
+// Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
+func TestScrollAltUnreadableScreenStateKeepsTheCopyModePath(t *testing.T) {
+	s, fake, id := scrollAltFixture(t, session.FakeScreenState{AlternateOn: true})
+	fake.FailNextOp = map[string]int{"screen-state": 1}
+	got := scrollAltRun(s, "tmux-copy-mode "+id)
+	if fake.Count("copy-mode") != 1 || got != "["+id+"] Copy mode entered" {
+		t.Errorf("reply = %q, copy-mode calls = %d, want the copy-mode path", got, fake.Count("copy-mode"))
+	}
+}

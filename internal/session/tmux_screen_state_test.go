@@ -166,3 +166,11 @@ func TestPaneScreenStateManagerResolvesTheSessionAndRefusesOthers(t *testing.T) 
 		t.Errorf("tmux calls = %d, want 2 (refused ids must not reach tmux)", n)
 	}
 }
+
+// Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
+func TestPaneScreenStateUnknownPaneIsAnError(t *testing.T) {
+	screenStateServer(t)
+	if alt, mode, err := (&TmuxManager{}).PaneScreenState("no-such-pane"); err == nil || alt || mode {
+		t.Fatalf("PaneScreenState = %v %v %v, want false false and an error", alt, mode, err)
+	}
+}
