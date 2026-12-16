@@ -8107,6 +8107,10 @@ paths:
         (autonomous_delete_kept_moved_aside). Either way the PRD's worker sessions are
         killed (best-effort) and the response names them so an operator can
         verify no unrelated session was stopped.
+        A permanent delete is refused (400) while work of the Automaton or of a
+        spawned one is not on the default branch and is kept: the error names the
+        branch and what is in it. Nothing is removed by the refusal, and an
+        Automaton that never made a work area is not refused.
       operationId: autonomousPRDCancel
       tags: [Autonomous]
       parameters:
@@ -8114,6 +8118,7 @@ paths:
         - {name: decision, in: query, required: false, schema: {type: string, enum: [keep, drop]}, description: "Finished work must never sit unmerged: with autonomous.finished_work on (default) a cancel is refused (400) while the branch holds commits that are not on the default branch, unless a landing decision is passed. keep records that the branch is kept unmerged on purpose (asked again after 14 days); drop records that the work will not be merged."}
         - {name: reason, in: query, required: false, schema: {type: string}, description: "Why; required with decision"}
       responses:
+        "400": {description: "Refused: the Automaton is running, or a permanent delete found work that is not on the default branch and is kept (the error names the branch and what is in it)"}
         "200":
           description: OK
           content:
