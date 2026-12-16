@@ -112,13 +112,8 @@ func TestRunGuardrailWithInfraRetry_NoOutputInfraVerdict_RetriesOnceThenPasses(t
 }
 
 func TestDecompose_WrittenButUnparseable_ParsesOnce_FailsImmediatelyWithParseReason(t *testing.T) {
-	// The decompose-side twin of the incident: the session DID write an
-	// output file (the fn returns non-empty content, no error), but the
-	// file is not parseable JSON. That is a written verdict, not an
-	// infra failure — it takes the one content retry with the failure
-	// shown to the planner, leaves the infra retry budget untouched, and
-	// once that is spent the returned error must carry ParsePlanning's own
-	// parse reason so the operator sees WHY.
+	// Written but not valid JSON: one content retry, never an infra retry; the
+	// returned error then carries ParsePlanning's own parse reason.
 	cfg := DefaultConfig()
 	calls := 0
 	fn := func(req DecomposeRequest) (string, error) {

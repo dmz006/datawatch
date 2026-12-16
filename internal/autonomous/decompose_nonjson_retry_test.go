@@ -104,6 +104,7 @@ func TestDecomposeNonJSON_ThenAPlanAsksAgainWithTheFailure(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
 func TestDecomposeNonJSON_TwiceFailsAsInvalidResponse(t *testing.T) {
 	for _, entry := range nonJSONEntries() {
 		t.Run(entry.name, func(t *testing.T) {
@@ -124,6 +125,7 @@ func TestDecomposeNonJSON_TwiceFailsAsInvalidResponse(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
 func TestDecomposeNonJSON_BudgetIsTheContentBudget(t *testing.T) {
 	retryPolicy := DefaultConfig()
 	retryPolicy.RetryPolicy = map[string]int{"content": 2}
@@ -151,6 +153,7 @@ func TestDecomposeNonJSON_BudgetIsTheContentBudget(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
 func TestDecomposeNonJSON_WrongShapeIsRetriedTheSameWay(t *testing.T) {
 	for _, entry := range nonJSONEntries() {
 		t.Run(entry.name, func(t *testing.T) {
@@ -170,6 +173,7 @@ func TestDecomposeNonJSON_WrongShapeIsRetriedTheSameWay(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
 func TestDecomposeNonJSON_EmptyAndOversizeStayTerminal(t *testing.T) {
 	oversize := strings.Repeat("a", MaxDecomposeOutputBytes+1)
 	for name, reply := range map[string]string{"Empty": "```json\n```", "Oversize": oversize} {
@@ -192,6 +196,7 @@ func TestDecomposeNonJSON_EmptyAndOversizeStayTerminal(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
 func TestDecomposeNonJSON_RecoveredRoundIsNotRetried(t *testing.T) {
 	m, prd, planner := nonJSONSetup(t, DefaultConfig(), validPlanJSON)
 	stored, _ := m.store.GetPRD(prd.ID)
@@ -212,6 +217,7 @@ func TestDecomposeNonJSON_RecoveredRoundIsNotRetried(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
 func TestDecomposeNonJSON_OnlyNotValidJSONRetriesAsContent(t *testing.T) {
 	_, _, notJSON := ParsePlanning("this is not json at all")
 	_, _, wrongShape := ParsePlanning(`{"stories":"x"}`)
@@ -235,6 +241,7 @@ func TestDecomposeNonJSON_OnlyNotValidJSONRetriesAsContent(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
 func TestDecomposeNonJSON_GuidanceFollowsTheFailureText(t *testing.T) {
 	m, prd, _ := nonJSONSetup(t, DefaultConfig(), validPlanJSON)
 	_, _, perr := ParsePlanning("this is not json at all")
@@ -250,5 +257,74 @@ func TestDecomposeNonJSON_GuidanceFollowsTheFailureText(t *testing.T) {
 	}
 	if rest := strings.TrimPrefix(fr.Detail, perr.Error()); !strings.Contains(rest, "one valid JSON object") || !strings.Contains(rest, "nothing before or after") {
 		t.Errorf("text after the failure = %q, want the sentence about one valid JSON object and nothing around it", rest)
+	}
+}
+
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
+func TestDecomposeNonJSON_AFixableFieldStillTakesTheContentRetry(t *testing.T) {
+	for _, entry := range nonJSONEntries() {
+		t.Run(entry.name, func(t *testing.T) {
+			m, prd, planner := nonJSONSetup(t, DefaultConfig(), badVerificationPlanJSON, validPlanJSON)
+			if err := entry.run(m, prd.ID); err != nil {
+				t.Fatalf("err = %v, want the second reply's plan", err)
+			}
+			if planner.calls() != 2 {
+				t.Fatalf("planner calls = %d, want 2", planner.calls())
+			}
+			if !strings.Contains(planner.specs[1], "Your previous attempt failed: plan field \"verification\"") || strings.Contains(planner.specs[1], "nothing before or after") {
+				t.Errorf("second request = %q, want the parse error naming the field and no JSON-shape guidance", planner.specs[1])
+			}
+			stored, _ := m.store.GetPRD(prd.ID)
+			if got := stored.RetryCountsByCategory["content"]; got != 1 {
+				t.Errorf("content budget spent = %d, want 1", got)
+			}
+		})
+	}
+}
+
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
+func TestDecomposeNonJSON_ARecordClosedDuringPlanningIsLeftAlone(t *testing.T) {
+	_, _, perr := ParsePlanning("this is not json at all")
+	for name, previous := range map[string]*FailureReason{
+		"NoPreviousFailure": nil,
+		"PreviousFailure":   {Category: "content", Source: "decompose-parse", Detail: "an earlier failure", Retryable: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, prd, _ := nonJSONSetup(t, DefaultConfig(), validPlanJSON)
+			stored, _ := m.store.GetPRD(prd.ID)
+			m.store.WithLock(func() { stored.Status = PRDCancelled; stored.LastDecomposeFailure = previous })
+			if m.retryDecomposeParseFailure(stored, perr, false) {
+				t.Fatal("retryDecomposeParseFailure = true for a closed record")
+			}
+			if previous != nil && (previous.Category != "content" || previous.Detail != "an earlier failure") {
+				t.Errorf("earlier record = %+v, want it left as it was", previous)
+			}
+		})
+	}
+}
+
+// Source: docs/howto/retry-policy.md, decompose: a reply that is not valid JSON takes the content retry with the failure and what is needed shown to the planner; empty, over-size and panic stay terminal
+func TestDecomposeNonJSON_AFixableFieldInARecoveredRoundSpendsBudgetAndEnds(t *testing.T) {
+	m, prd, planner := nonJSONSetup(t, DefaultConfig(), validPlanJSON)
+	stored, _ := m.store.GetPRD(prd.ID)
+	stored.Status = PRDPlanning
+	if err := m.store.SavePRD(stored); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.IngestPlannerOutput(prd.ID, badVerificationPlanJSON); err == nil {
+		t.Fatal("err = nil, want the parse error")
+	}
+	if planner.calls() != 0 {
+		t.Fatalf("planner calls = %d, want 0 for a recovered round", planner.calls())
+	}
+	final, _ := m.store.GetPRD(prd.ID)
+	if final.Status != PRDDraft {
+		t.Errorf("status = %s, want draft", final.Status)
+	}
+	if got := final.RetryCountsByCategory["content"]; got != 1 {
+		t.Errorf("content budget spent = %d, want 1", got)
+	}
+	if fr := final.LastDecomposeFailure; fr == nil || fr.Category != "content" || fr.Source != "decompose-parse" {
+		t.Errorf("record = %+v, want content from decompose-parse", fr)
 	}
 }

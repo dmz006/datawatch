@@ -4256,10 +4256,8 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 			// LastDecomposeFailure hint) and let the planner fix it within
 			// the content budget (AutoFixRetries, default 1). Only when the
 			// content budget is spent does the attempt fail.
-			// A not-valid-JSON output is retried within the content budget with
-			// the failure and what is needed shown to the planner; a panic, an
-			// over-size or empty output is terminal. A recovered round is
-			// never retried: it ends the attempt, as an ingested plan always has.
+			// Not-valid-JSON output is retried within the content budget; a
+			// panic, an over-size or empty output and a recovered round are not.
 			if m.retryDecomposeParseFailure(prd, perr, recoveredRound) {
 				continue
 			}
@@ -4500,9 +4498,8 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 			// (naming the failing field and task) riding back to the
 			// planner as the next attempt's guidance. Only spent budget
 			// fails the attempt.
-			// A not-valid-JSON output is retried within the content budget with
-			// the failure and what is needed shown to the planner; a panic, an
-			// over-size or empty output is terminal.
+			// Not-valid-JSON output is retried within the content budget; a
+			// panic, an over-size or empty output is terminal.
 			if m.retryDecomposeParseFailure(prd, perr, false) {
 				continue
 			}

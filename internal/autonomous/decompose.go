@@ -387,16 +387,13 @@ const decomposeOutputHeadBytes = 200
 // ErrDecomposeOutputUnparseable is the sentinel every DecomposeOutputError
 // matches with errors.Is: the decompose output could not be parsed, was empty
 // after cleaning, was over MaxDecomposeOutputBytes, or made the parse or the
-// lint pass panic. Output that is not valid JSON takes the content retry; the
-// other three are terminal.
+// lint pass panic.
 var ErrDecomposeOutputUnparseable = errors.New("decompose output unparseable")
 
 // DecomposeOutputError is the typed failure for a decompose output that
 // cannot become a plan. Its text starts with "decompose output unparseable: "
 // followed by the reason. It matches ErrDecomposeOutputUnparseable with
-// errors.Is and can be read with errors.As. A panic, an over-size output and
-// an empty output are terminal; output that is not valid JSON takes the
-// content retry.
+// errors.Is and can be read with errors.As.
 type DecomposeOutputError struct {
 	// Reason says why the output could not be used.
 	Reason string

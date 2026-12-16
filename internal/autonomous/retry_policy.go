@@ -295,8 +295,7 @@ func (m *Manager) failDecomposeAttempt(prd *PRD, source string, cause error) {
 	// unparseable plan (decompose-parse) is a content judgement — its
 	// content retry already happened before this give-up, so any recorded
 	// trace of it stays content and non-retryable AT THE MOMENT it is
-	// recorded, never infra. A not-valid-JSON output whose retry is spent was
-	// already recorded as invalid-response by retryDecomposeParseFailure.
+	// recorded, never infra.
 	var hasFailure bool
 	m.store.WithLock(func() { hasFailure = prd.LastDecomposeFailure != nil })
 	if !hasFailure {
@@ -306,9 +305,7 @@ func (m *Manager) failDecomposeAttempt(prd *PRD, source string, cause error) {
 		case "decompose-parse":
 			// content (the default above) for a plan whose named field the
 			// planner could fix: its content retry already happened upstream.
-			// A DecomposeOutputError (panic, over-size or empty output, or a
-			// not-valid-JSON output whose retry was not made) is the terminal
-			// invalid-response: never infra, never retryable.
+			// A DecomposeOutputError with no retry is terminal invalid-response, never infra.
 			if errors.Is(cause, ErrDecomposeOutputUnparseable) {
 				category = "invalid-response"
 			}
