@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.22 — compaction note fix, status history, rules requests, trust levels, cache sweep removed, decision history
+
+
 ### Changed
 - The post-ship hook editor no longer offers the retired registry row built-in for a new hook or for a hook whose kind is changed to built-in; a saved hook that already uses it keeps it.
 - A role you add is treated like its base role by scheduled starts, one-shot pass ending, the finished-idle rule and the capacity admission query. Its name, and the names verifier, planner and judge, cannot resume a pause.

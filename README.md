@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.21 (2026-12-15).** The ownership ledger now records the work trees and branches datawatch makes for Automata and tasks (record only, clean-up removes what it removed before); the release workflow runs `go test` on a tag before it builds the release; `make pre-tag` scans every Go package with gosec. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.22 (2026-12-16).** A finished session that ends on Claude Code's idle-compaction note closes again whichever symbol the note starts with; datawatch records status changes in a history file; a rules change makes a rules request for each running session with a launch role; the setting `autonomous.automation.cleanup_shared_cache_sweep` is removed (datawatch deletes only folders it recorded); a finished or waiting Automaton no longer counts as holding a lane. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 
