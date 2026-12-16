@@ -117,6 +117,7 @@ There's also a **Core feature reference matrix** further down, listing which fea
   - [Completed](#completed)
   - [Completed migration](#completed-migration)
 - [Delivery check](#delivery-check)
+- [Trust levels](#trust-levels)
 - [Dashboard](#dashboard)
   - [Network card (work map)](#network-card-work-map)
   - [Lane pulse](#lane-pulse)
@@ -1085,6 +1086,28 @@ All are read live. A hello has its own due time of 1 hour, which `request_due_se
 - **`delivery.reminder_interval_seconds`** (default `900`) — shortest time between two reminders to a session.
 - **`delivery.reminders_per_session_hour`** (default `2`) — reminder lines and typed requests to one session each hour; `0` types neither.
 - **`delivery.reminders_per_host_hour`** (default `20`) — the same on this computer; `0` types neither.
+
+## Trust levels
+
+**Trust level** — how far datawatch may go on its own with one kind of action in one project. A level is kept for each project and kind, and every kind in every project starts at `record_only`. A missing or unreadable file, and an unknown kind, project or level, read as `record_only`. A change keeps the earlier level with the time, the actor and the reason. The levels are kept in `<data dir>/delivery/trust.rec`, sealed with the daemon key when encryption is on; a plain file is sealed at the start that turns encryption on. A file that cannot be read is left as it is and no change is saved. Nothing reads the levels to act yet, and there is no command, setting or screen to change one.
+
+**Kinds of action** (trust level) — the eight kinds that carry a level of their own:
+
+- `start_work` — start work.
+- `retry_or_reset` — retry or reset work.
+- `hold` — put work on hold.
+- `land` — land finished work.
+- `release` — make a release.
+- `remove_work_area` — remove a work area.
+- `close_record` — close a record.
+- `open_paid_lanes` — open lanes that cost money.
+
+**Levels** (trust level) — the four levels, from the least trusted to the most:
+
+- `record_only` — datawatch writes what it would do and changes nothing.
+- `ask_first` — datawatch asks before it does the action.
+- `act_and_tell` — datawatch does the action and tells the operator.
+- `act` — datawatch does the action.
 
 ## Dashboard
 
