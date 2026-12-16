@@ -8983,9 +8983,10 @@ paths:
       summary: Preview a generated artefact without writing it
       description: |
         Renders the artefact from the stored change record and returns the
-        text and its tracked path. Nothing is written. `enabled` is false and
-        `content` empty when the kind is switched off. 404 for an unknown id
-        or kind. Needs the autonomous read capability.
+        text and its tracked path. Nothing is written. `content` is rendered
+        also when the kind is switched off; `enabled` says whether the kind
+        is written to the project. 404 for an unknown id or kind. Needs the
+        autonomous read capability.
       operationId: autonomousPRDGeneratedArtefact
       tags: [Autonomous]
       parameters:
