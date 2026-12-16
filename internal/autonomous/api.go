@@ -1530,7 +1530,6 @@ func (a *API) resumeAfterInfraRecovery(prdID string, before PRDStatus, since tim
 	return a.wakeOrRun(prdID)
 }
 
-// wakeOrRun wakes a live executor to re-scan; with none, it relaunches the run.
 func (a *API) wakeOrRun(prdID string) error {
 	a.runMu.Lock()
 	_, live := a.runCancels[prdID]

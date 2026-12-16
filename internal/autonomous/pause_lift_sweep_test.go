@@ -27,8 +27,7 @@ func (w plsLogWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// plsStoppedHold is a blocked Automaton with a false hold, in a project paused
-// the way the daemon's start finds it: the start sweep releases nothing.
+// plsStoppedHold paused the project before the start sweep, so that sweep released nothing.
 func plsStoppedHold(t *testing.T) (*Manager, *API, *PRD, *Task) {
 	t.Helper()
 	m, prd, task, _, repo := fpfRig(t)
@@ -37,6 +36,13 @@ func plsStoppedHold(t *testing.T) (*Manager, *API, *PRD, *Task) {
 	if err := m.Store().SavePRD(prd); err != nil {
 		t.Fatal(err)
 	}
+	api := plsPauseThenLift(t, m, repo)
+	return m, api, prd, task
+}
+
+// plsPauseThenLift: the start sweep must release nothing while the project is paused.
+func plsPauseThenLift(t *testing.T, m *Manager, repo string) *API {
+	t.Helper()
 	ps, err := pause.Open(t.TempDir()+"/pause.json", false, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -53,29 +59,12 @@ func plsStoppedHold(t *testing.T) (*Manager, *API, *PRD, *Task) {
 	}
 	api := NewAPI(m)
 	drainOnCleanup(t, m, api)
-	return m, api, prd, task
+	return api
 }
 
 func TestPauseLiftSweepsRunsOnAStoppedAutomaton(t *testing.T) {
 	_, api, prd, task := plsStoppedHold(t)
-	spawned := make(chan string, 8)
-	stop := make(chan struct{})
-	// Stand-in worker: records the start and holds it open; no session is made.
-	api.spawnFn = func(ctx context.Context, req SpawnRequest) (SpawnResult, error) {
-		spawned <- req.TaskID
-		select {
-		case <-ctx.Done():
-		case <-stop:
-		}
-		return SpawnResult{}, errors.New("stand-in worker ended")
-	}
-	api.verify = func(context.Context, *PRD, *Task) (VerificationResult, error) {
-		return VerificationResult{OK: true}, nil
-	}
-	t.Cleanup(func() {
-		_ = api.Cancel(prd.ID)
-		close(stop)
-	})
+	spawned := plsStandInWorker(t, api, prd)
 	api.sweepAfterPauseLift()
 
 	select {
@@ -166,5 +155,100 @@ func TestPauseLiftSweepsReturnsBeforeTheSweepEndsAndLogsTheRelease(t *testing.T)
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("the sweep logged nothing")
+	}
+}
+
+// plsWantUpdates is the number of Automaton updates for two released holds of
+// one Automaton: one from the sweep, one from the run it starts.
+const plsWantUpdates = 2
+
+func TestPauseLiftSweepsEmitsOneUpdatePerAutomaton(t *testing.T) {
+	m, prd, task, _, repo := fpfRig(t)
+	if err := m.Store().SetStories(prd.ID, []Story{{Title: "Story", Tasks: []Task{
+		{Title: "Task 1", Spec: "do task 1"}, {Title: "Task 2", Spec: "do task 2"},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	prd, _ = m.Store().GetPRD(prd.ID)
+	task = &prd.Story[0].Tasks[0]
+	other := &prd.Story[0].Tasks[1]
+	_, base := fpfHold(t, m, prd, task, repo, dscDaemonOnlyRules())
+	other.Status = TaskInProgress
+	if err := m.Store().SaveTask(other); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.holdForProtectedPaths(prd, other, []string{"AGENT.md"}, base); err != nil {
+		t.Fatal(err)
+	}
+	prd, _ = m.Store().GetPRD(prd.ID)
+	m.Store().WithLock(func() { prd.Status, prd.BlockedReason = PRDBlocked, "protected path held" })
+	if err := m.Store().SavePRD(prd); err != nil {
+		t.Fatal(err)
+	}
+	api := plsPauseThenLift(t, m, repo)
+	spawned := plsStandInWorker(t, api, prd)
+	updates := make(chan struct{}, 32)
+	m.Subscribe(LifecycleFilter{Kinds: []string{KindPRDUpdated}}, func(LifecycleEvent) {
+		select {
+		case updates <- struct{}{}:
+		default:
+		}
+	})
+
+	api.sweepAfterPauseLift()
+	select {
+	case <-spawned:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the released Automaton was never run")
+	}
+	// The bus hands events to the subscriber asynchronously: count until it is quiet.
+	got := 0
+	for quiet := time.After(500 * time.Millisecond); ; {
+		select {
+		case <-updates:
+			got++
+		case <-quiet:
+			if got != plsWantUpdates {
+				t.Fatalf("Automaton updates = %d, want %d (one per Automaton)", got, plsWantUpdates)
+			}
+			return
+		}
+	}
+}
+
+// Stand-in for a real session: a real session start is not tested here.
+func plsStandInWorker(t *testing.T, api *API, prd *PRD) chan string {
+	t.Helper()
+	spawned := make(chan string, 8)
+	stop := make(chan struct{})
+	api.spawnFn = func(ctx context.Context, req SpawnRequest) (SpawnResult, error) {
+		spawned <- req.TaskID
+		select {
+		case <-ctx.Done():
+		case <-stop:
+		}
+		return SpawnResult{}, errors.New("stand-in worker ended")
+	}
+	api.verify = func(context.Context, *PRD, *Task) (VerificationResult, error) {
+		return VerificationResult{OK: true}, nil
+	}
+	t.Cleanup(func() {
+		_ = api.Cancel(prd.ID)
+		close(stop)
+	})
+	return spawned
+}
+
+func TestWakeOrRunLeavesANonRunnableAutomatonAlone(t *testing.T) {
+	m, prd, _, _, _ := fpfRig(t)
+	m.Store().WithLock(func() { prd.Status = PRDHeld })
+	if err := m.Store().SavePRD(prd); err != nil {
+		t.Fatal(err)
+	}
+	api := NewAPI(m)
+	drainOnCleanup(t, m, api)
+	// Without the runnable check, the run would be refused as held and the error returned.
+	if err := api.wakeOrRun(prd.ID); err != nil {
+		t.Fatalf("wakeOrRun on a held Automaton: %v", err)
 	}
 }

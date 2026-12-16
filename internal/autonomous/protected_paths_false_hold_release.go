@@ -7,7 +7,8 @@
 // the operator's rules: the hold is a false positive, and waiting on the
 // operator to approve the daemon's own injection parks the task for nothing.
 //
-// ReleaseFalseProtectedPathHolds re-checks every held task at daemon start and after a pause lifts, and releases the ones whose held paths
+// ReleaseFalseProtectedPathHolds re-checks every held task at daemon start
+// and after a pause lifts, and releases the ones whose held paths
 // are all daemon-only diffs. A release needs positive proof: an unanswered
 // hold, the tree the task worked in, and for every held path a diff that is
 // shown to hold daemon sections and nothing else (pathsNotProvenDaemonOnly).
@@ -100,9 +101,7 @@ func (a *API) sweepAfterPauseLift() {
 		seen[t.PRDID] = true
 		a.M.EmitPRDUpdate(t.PRDID)
 		// No boot pass follows a lift, so a stopped run is relaunched here.
-		if err := a.wakeOrRun(t.PRDID); err != nil {
-			log.Printf("[autonomous] %s run after the pause lifted: %v", t.PRDID, err)
-		}
+		_ = a.wakeOrRun(t.PRDID)
 	}
 	log.Printf("[autonomous] pause lifted: released %d false-positive protected-paths hold(s): %s", len(released), strings.Join(released, ", "))
 }

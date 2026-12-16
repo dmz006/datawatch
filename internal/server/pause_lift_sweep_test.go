@@ -86,8 +86,6 @@ func plsGit(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// hold blocks one task on the rules file of a new repository at dir, with its
-// open question, as the protected-paths gate leaves it.
 func (r *plsRig) hold(t *testing.T, dir, rules string) *autonomous.Task {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
