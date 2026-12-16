@@ -32,7 +32,6 @@ cfg.Autonomous.Automation.CleanupArchived
 cfg.Autonomous.Automation.CleanupMaxRemovalsPerPass
 cfg.Autonomous.Automation.CleanupMode
 cfg.Autonomous.Automation.CleanupRetentionHours
-cfg.Autonomous.Automation.CleanupSharedCacheSweep
 cfg.Autonomous.Automation.CreateSearchMode
 cfg.Autonomous.Automation.CreateSearchThreshold
 cfg.Autonomous.Automation.DependencyUpdate
