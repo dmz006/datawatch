@@ -197,7 +197,7 @@ func TestSkippedTaskTemplatesLoggedOncePerPlanningRun(t *testing.T) {
 			}
 			got := map[string]int{}
 			for _, line := range strings.Split(buf.String(), "\n") {
-				_, rest, ok := strings.Cut(line, "prd="+prd.ID+" task template ")
+				_, rest, ok := strings.Cut(line, "prd="+prd.ID+" standard task ")
 				if ok {
 					got[rest]++
 				}

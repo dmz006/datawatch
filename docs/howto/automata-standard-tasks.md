@@ -185,7 +185,7 @@ replaces the built-in one whole, so only its own `files` are read.
 
 If the Automaton has no project folder, or the folder is not on the daemon's machine,
 nothing is skipped. Each skipped task is logged once per planning run:
-`task template changelog_entry skipped: the project has no CHANGELOG.md`. To get the task,
+`standard task changelog_entry skipped: the project has no CHANGELOG.md`. To get the task,
 create the file or folder and decompose the Automaton again.
 
 ## Mode: who runs each task

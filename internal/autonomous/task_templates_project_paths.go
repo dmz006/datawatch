@@ -99,6 +99,6 @@ func (m *Manager) logTaskTemplatesMissingTheirFiles(prd *PRD) {
 		if s.id == TemplateDocsSet && IsMergeOnlySpec(prd.Spec) {
 			continue
 		}
-		log.Printf("[autonomous] prd=%s task template %s skipped: the project has no %s", prd.ID, s.id, s.missing)
+		log.Printf("[autonomous] prd=%s standard task %s skipped: the project has no %s", prd.ID, s.id, s.missing)
 	}
 }
