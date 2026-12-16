@@ -6370,8 +6370,6 @@ function _plansBrowserFresh(project) {
     links: { status: 'idle', rows: [] },
     edit: null,         // the open rename / goal editor: { planId, mode, value, error, busy }
     busy: false,
-    rowMove: null,
-    rowBusy: false,
   };
 }
 let _plansBrowser = _plansBrowserFresh('');

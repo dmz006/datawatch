@@ -24,6 +24,7 @@ function load(opts = {}) {
     automata: { src: ['a1', 'a2', 'a3'], dst: [] },
     themes: opts.themes || { themes: [], unplaced: [] },
     fail: opts.fail || (() => null),
+    reply: opts.reply || (() => undefined),
     pageSize: opts.pageSize || 500,
   };
   const calls = [];
@@ -41,6 +42,8 @@ function load(opts = {}) {
     calls.push(call);
     const refused = world.fail(call);
     if (refused) return answer(409, { error: refused });
+    const scripted = world.reply(call);
+    if (scripted !== undefined) return answer(200, scripted);
     let m;
     if (u.includes('/plans?')) {
       const off = Number((u.match(/[?&]offset=(\d+)/) || [])[1] || 0);
@@ -496,4 +499,200 @@ test('the controls are labelled in all five languages, with no missing key and n
       if (lang !== 'en') assert.notEqual(s, bundle('en')[key], `${lang} ${key} is the English text`);
     }
   }
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move to another plan is on each Automaton, Automation and finding row.
+test('an Automation that shares its id with an Automaton does not show the Automaton row chooser', async () => {
+  const rig = load({ plans: [plan('src', { automation_ids: ['a1'] }), plan('dst')] });
+  await open(rig);
+  await click(rig, row(rig, 'data-automaton', 'a1'), 'plans-row-move');
+  assert.match(row(rig, 'data-automaton', 'a1'), /plans-row-move-select/);
+  assert.match(row(rig, 'data-automation', 'a1'), /plans-row-remove/);
+  assert.doesNotMatch(row(rig, 'data-automation', 'a1'), /plans-row-move-select/);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": except the one the item is in.
+test('a chooser opened under one plan does not open on the same item listed under another open plan', async () => {
+  const rig = load({ plans: [plan('src', { automation_ids: ['chain-1'] }), plan('dst', { automation_ids: ['chain-1'] })] });
+  await open(rig);
+  await rig.sb.plansBrowserToggle('dst');
+  await flushAsync();
+  await rig.sb.plansBrowserRowMoveOpen('src', 'automation', 'chain-1');
+  assert.equal((html(rig).match(/plans-row-move-select/g) || []).length, 1);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": A finding goes back attached to the plan itself.
+test('a finding of a release plan is detached without reading themes or the run order first', async () => {
+  const rig = load({ plans: [plan('src', { plan_kind: 'release', release: '10.0' }), plan('dst')] });
+  await open(rig);
+  await click(rig, row(rig, 'data-record', 'f1'), 'plans-row-move');
+  pick(rig, row(rig, 'data-record', 'f1'), 'dst');
+  rig.calls.length = 0;
+  await click(rig, row(rig, 'data-record', 'f1'), 'plans-row-move-go');
+  assert.equal(rig.calls[0].url, '/api/plans/src/detach');
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": an Automaton at its earlier place in the run order.
+test('a complete first page of Automata is not followed by another read', async () => {
+  const rig = load();
+  await open(rig);
+  await click(rig, row(rig, 'data-automaton', 'a2'), 'plans-row-move');
+  pick(rig, row(rig, 'data-automaton', 'a2'), 'dst');
+  rig.calls.length = 0;
+  await click(rig, row(rig, 'data-automaton', 'a2'), 'plans-row-move-go');
+  const before = rig.calls.slice(0, rig.calls.findIndex(c => c.url === '/api/plans/src/detach'));
+  assert.deepEqual(before.map(c => c.url), ['/api/plans/src/automata?limit=500&offset=0']);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move detaches the item and then attaches it to the chosen plan.
+test('a run order that ends before its reported total is read to its end and the Move goes on', async () => {
+  let reads = 0;
+  let scripted = false;
+  const rig = load({ reply: c => {
+    if (!scripted || !c.url.startsWith('/api/plans/src/automata?limit=500&offset=')) return undefined;
+    if (++reads > 5) { scripted = false; return { automata: [{ id: 'runaway' }], page: { total: 0 } }; }
+    return { automata: [], page: { total: 9 } };
+  } });
+  await open(rig);
+  scripted = true;
+  await move(rig, 'data-automaton', 'a2');
+  assert.equal(reads, 1);
+  assert.deepEqual(posts(rig).map(p => p[0]), ['/api/plans/src/detach', '/api/plans/dst/attach']);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move detaches the item and then attaches it to the chosen plan.
+test('an empty answer for the run order does not stop a Move', async () => {
+  let scripted = false;
+  const rig = load({ reply: c => (scripted && c.url.startsWith('/api/plans/src/automata?limit=500&offset=') ? null : undefined) });
+  await open(rig);
+  scripted = true;
+  await move(rig, 'data-automaton', 'a2');
+  assert.equal(notice(rig), '');
+  assert.deepEqual(posts(rig).map(p => p[0]), ['/api/plans/src/detach', '/api/plans/dst/attach']);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move detaches the item and then attaches it to the chosen plan.
+test('a source plan that left the loaded list while the chooser was open can still give up its item', async () => {
+  const rig = load();
+  await open(rig);
+  await click(rig, row(rig, 'data-automation', 'chain-1'), 'plans-row-move');
+  pick(rig, row(rig, 'data-automation', 'chain-1'), 'dst');
+  vm.runInContext('_plansBrowser.plans = []', rig.sb);
+  await rig.sb.plansBrowserRowMoveGo();
+  assert.equal(notice(rig), '');
+  assert.deepEqual(posts(rig).map(p => p[0]), ['/api/plans/src/detach', '/api/plans/dst/attach']);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move detaches the item and then attaches it to the chosen plan.
+test('a destination that is remembered as open but was never read is read after the Move', async () => {
+  const rig = load();
+  await open(rig);
+  vm.runInContext("_plansSetOpen('acme', 'dst', true)", rig.sb);
+  await move(rig, 'data-automaton', 'a2');
+  assert.equal(notice(rig), '');
+  assert.ok(rig.calls.some(c => c.url === '/api/plans/dst/automata?limit=500'));
+  assert.equal(vm.runInContext('_plansBrowser.rowBusy', rig.sb), false);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": A refused detach changes nothing.
+test('a refused Remove repaints the row with usable controls', async () => {
+  const rig = load({ fail: c => (c.url === '/api/plans/src/detach' ? 'no' : null) });
+  await open(rig);
+  await click(rig, row(rig, 'data-record', 'f1'), 'plans-row-remove');
+  assert.match(rig.list.innerHTML, /plans-row-remove/);
+  assert.doesNotMatch(rig.list.innerHTML, / disabled onclick="plansBrowserRowRemove/);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": offers every plan of the project that is not archived.
+test('the chooser is painted on the page once the plans have been read', async () => {
+  const rig = load();
+  await open(rig);
+  await rig.sb.plansBrowserRowMoveOpen('src', 'automaton', 'a1');
+  assert.match(rig.list.innerHTML, /plans-row-move-select/);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": including plans not loaded on the page yet.
+test('the chooser keeps reading the Backlog after the last page of plans', async () => {
+  const rig = load({ plans: [plan('src')], backlog: [plan('b1'), plan('b2'), plan('b3')], pageSize: 1 });
+  await open(rig);
+  rig.world.automata.src = ['a1'];
+  await click(rig, row(rig, 'data-automaton', 'a1'), 'plans-row-move');
+  const values = Array.from(row(rig, 'data-automaton', 'a1').matchAll(/<option value="([^"]*)"/g), m => m[1]);
+  assert.deepEqual(values, ['', 'b1', 'b2', 'b3']);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": offers every plan of the project that is not archived.
+test('a list of plans that fits one page is read once', async () => {
+  const rig = load();
+  await open(rig);
+  await click(rig, row(rig, 'data-automaton', 'a1'), 'plans-row-move');
+  assert.equal(rig.calls.filter(c => c.url.includes('/plans?')).length, 1);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": offers every plan of the project that is not archived.
+test('a list of plans that ends before its reported total is read to its end', async () => {
+  let reads = 0;
+  let scripted = false;
+  const rig = load({ reply: c => {
+    if (!scripted || !c.url.includes('/plans?')) return undefined;
+    if (++reads > 5) return { plans: [], page: { total: 0 }, backlog: { plans: [], page: { total: 0 } } };
+    return { plans: [], page: { total: 9 }, backlog: { plans: [], page: { total: 9 } } };
+  } });
+  await open(rig);
+  scripted = true;
+  await click(rig, row(rig, 'data-automaton', 'a1'), 'plans-row-move');
+  assert.equal(reads, 1);
+  assert.match(row(rig, 'data-automaton', 'a1'), /no other plan/);
+});
+
+for (const [what, body] of [
+  ['an empty answer', null],
+  ['an answer with no Backlog', { plans: [], page: { total: 0 } }],
+]) {
+  // Source: docs/howto/plan-records.md, "The Plans browser": offers every plan of the project that is not archived.
+  test(`${what} from the plans route offers no plan and shows no error`, async () => {
+    let scripted = false;
+    const rig = load({ reply: c => (scripted && c.url.includes('/plans?') ? body : undefined) });
+    await open(rig);
+    scripted = true;
+    await click(rig, row(rig, 'data-automaton', 'a1'), 'plans-row-move');
+    assert.match(row(rig, 'data-automaton', 'a1'), /This project has no other plan to move it to\./);
+  });
+}
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move to another plan offers every plan of the project.
+test('plans that arrive after the chooser was cancelled paint nothing', async () => {
+  const rig = load();
+  await open(rig);
+  let paints = 0;
+  const real = rig.sb._plansBrowserPaint;
+  rig.sb._plansBrowserPaint = () => { paints++; real(); };
+  const pending = rig.sb.plansBrowserRowMoveOpen('src', 'automaton', 'a1');
+  rig.sb.plansBrowserRowMoveCancel();
+  const before = paints;
+  await pending;
+  assert.equal(paints, before);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move to another plan offers every plan of the project.
+test('plans that arrive after the operator left the project paint nothing', async () => {
+  const rig = load();
+  await open(rig);
+  let paints = 0;
+  rig.sb._plansBrowserPaint = () => { paints++; };
+  const pending = rig.sb.plansBrowserRowMoveOpen('src', 'automaton', 'a1');
+  vm.runInContext("globalThis.__old = _plansBrowser; _plansBrowser = _plansBrowserFresh('other')", rig.sb);
+  const before = paints;
+  await pending;
+  assert.equal(vm.runInContext('__old.rowMove.status', rig.sb), 'ready');
+  assert.equal(paints, before);
+});
+
+// Source: docs/howto/plan-records.md, "The Plans browser": Move detaches the item and then attaches it to the chosen plan.
+test('choosing or confirming a plan when no chooser is open does nothing', async () => {
+  const rig = load();
+  await open(rig);
+  assert.doesNotThrow(() => rig.sb.plansBrowserRowMovePick('dst'));
+  await assert.doesNotReject(() => rig.sb.plansBrowserRowMoveGo());
+  assert.deepEqual(rig.calls, []);
 });
