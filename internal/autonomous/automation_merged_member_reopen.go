@@ -8,11 +8,10 @@ import (
 	"time"
 )
 
-// decisionReopened is the Automation Decision kind recorded when a member that
-// ended the chain was run again and the chain resumed.
+// decisionReopened is the kind older records already hold, so it is the same whether or not a block stays.
 const decisionReopened = "reopened"
 
-// An active Automation is followed only while the join waits: a fired join has moved on without the branch.
+// A branch is followed while its join waits, whatever blocked the Automation: a fired join has moved on without it.
 func reopenable(a *Automation, mem *AutomationMember) bool {
 	if mem == nil || (mem.Status != MemberBlocked && mem.Status != MemberFailed) {
 		return false
@@ -24,8 +23,11 @@ func reopenable(a *Automation, mem *AutomationMember) bool {
 		return false
 	}
 	if j := joinOf(a, mem.ID); j != nil {
-		if a.Status == AutomationActive {
-			return j.Status == MemberRunning
+		if a.Status != AutomationActive && a.Status != AutomationBlocked {
+			return false
+		}
+		if j.Status == MemberRunning {
+			return true
 		}
 		return a.Status == AutomationBlocked && j.Status == MemberBlocked && j.Outcome == "not-satisfied"
 	}
@@ -36,6 +38,12 @@ func reopenable(a *Automation, mem *AutomationMember) bool {
 		return a.CurrentMemberID == mem.ID
 	}
 	return mem.EdgeTaken == "" || edgeTarget(mem, mem.EdgeTaken) == ""
+}
+
+// A join that still waits is not what blocked the Automation, so following its branch must lift nothing.
+func blockedForAnotherCause(a *Automation, memID string) bool {
+	j := joinOf(a, memID)
+	return a.Status == AutomationBlocked && j != nil && j.Status == MemberRunning
 }
 
 // rewaitJoin puts a branch's unsatisfied join back to waiting; without this the
@@ -62,12 +70,8 @@ func rewaitJoin(a *Automation, memID string) {
 	}
 }
 
-// onMemberReopened handles a member PRD moving back to running. When the
-// ended member is reopenable, it sets the
-// member running, the Automation active and records a Decision. It starts
-// nothing: the member is already running. The start mark is claimed around the
-// write, so a start the coordinator itself has in flight (whose running event
-// this is) or an overlapping reopen is not treated as a second run.
+// The start mark is claimed around the write, so a start the coordinator itself has in flight
+// (whose running event this is) or an overlapping reopen is not treated as a second run.
 func (c *Coordinator) onMemberReopened(autoID, prdID string) {
 	a, ok := c.m.automations.Get(autoID)
 	if !ok || !reopenable(a, memberByPRD(a, prdID)) {
@@ -96,6 +100,12 @@ func (c *Coordinator) onMemberReopened(autoID, prdID string) {
 			mem.FinishedAt = nil
 			mem.Outcome = ""
 			mem.EdgeTaken = ""
+			then := "the Automation stays blocked for its other cause"
+			if !blockedForAnotherCause(cur, mem.ID) {
+				then = "the chain resumed"
+				cur.Status = AutomationActive
+				cur.IdleSince = nil
+			}
 			rewaitJoin(cur, mem.ID)
 			if !isLiveCursor(cur, mem.ID) {
 				addCursor(cur, mem.ID)
@@ -103,11 +113,9 @@ func (c *Coordinator) onMemberReopened(autoID, prdID string) {
 			if !automationIsLinear(cur) {
 				cur.CurrentMemberID = firstCursor(cur.ActiveCursors)
 			}
-			cur.Status = AutomationActive
-			cur.IdleSince = nil
 			cur.Decisions = trimDecisions(append(cur.Decisions, Decision{
 				At: c.now(), Kind: decisionReopened, Actor: coordinatorActor,
-				Note: fmt.Sprintf("Automaton reopened: member %s was run again after it ended %s; the chain resumed", name, outcome),
+				Note: fmt.Sprintf("Automaton reopened: member %s was run again after it ended %s; %s", name, outcome, then),
 			}))
 			return nil
 		})
