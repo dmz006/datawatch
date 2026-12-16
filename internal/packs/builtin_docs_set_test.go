@@ -221,6 +221,15 @@ func TestBuiltinDocsSetVerification(t *testing.T) {
 			pass: true,
 		},
 		{
+			name:    "no default branch at all, tracked document not edited",
+			tracked: map[string]string{"docs/guide.md": "guide\n"},
+			work: func(p *docsProject) {
+				p.git("branch", "-m", "work", "dev")
+				p.git("branch", "-D", "main")
+			},
+			want: []string{"the change touched nothing under docs/"},
+		},
+		{
 			name: "git-ignored file under docs is not a change",
 			work: func(p *docsProject) {
 				p.write(".gitignore", "docs/gen/\n")
