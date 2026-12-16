@@ -2288,15 +2288,12 @@ other scanner. Five types: `content` (a regex must/must-not match
 within matching files), `consistency` (two files must agree on a
 value — e.g. "these two files' version strings must match"),
 `presence` (a file/pattern must exist), `parity` (built-in, checks
-a story's declared parity surface against its parent plan's — ships
-default-enabled as of v9.0.17, the only rule any operator
-gets without configuring one), and `scope_drift` (built-in, v9.0.17 —
-flags a task spec with code-creation language when
-the parent PRD spec itself declares doc-only/no-code-changes work;
-unlike `parity`, **not** default-enabled — a normal non-doc-only PRD
-saying "Implement X" is expected work, not drift, so this needs an
-explicit opt-in per the example in `docs/config-reference.yaml`). Each
-rule also names a `granularity`
+a story's declared parity surface against its parent plan's), and
+`scope_drift` (built-in, v9.0.17 — flags a task spec with code-creation
+language when the parent PRD spec itself declares doc-only/no-code-changes
+work). No project rule is on by default, including the two built-in
+types: add the ones a project wants, per the examples in
+`docs/config-reference.yaml`. Each rule also names a `granularity`
 (`task_complete` / `story_complete` / `prd_complete` — which
 completion checkpoint it's meant to run at; the checkpoints themselves
 landed in v9.0.17) and an optional `action` (`file_upstream_issue`,

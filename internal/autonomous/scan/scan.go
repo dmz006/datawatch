@@ -72,11 +72,7 @@ const (
 	// mitigation #3) is built in, like RuleTypeParity — no pattern
 	// needed. Flags a task spec containing code-creation language when
 	// the parent PRD spec itself signals doc-only/no-code-changes work.
-	// Not shipped as a DefaultConfig() default (unlike parity-
-	// inheritance): a normal, non-doc-only PRD saying "Implement X" is
-	// expected, not drift, so defaulting this on would false-positive
-	// on the common case. See docs/config-reference.yaml for the
-	// opt-in example.
+	// See docs/config-reference.yaml for the opt-in example.
 	RuleTypeScopeDrift RuleType = "scope_drift"
 )
 
@@ -136,21 +132,6 @@ func DefaultConfig() Config {
 		SecretsEnabled: true,
 		DepsEnabled:    true,
 		FailOnSeverity: SeverityError,
-		// BL406 Phase 2 — the first built-in project rule, on by
-		// default once the engine exists (Phase 1). Warning, not
-		// error: it's a candidate detector (did the story mention this
-		// surface at all), not a final verdict on "was there a stated
-		// reason" — that nuance is RulesGraderEnabled's job, same
-		// grading pipeline every other scanner's findings already go
-		// through. Operators can remove or override it like any other
-		// configured rule.
-		ProjectRules: []ProjectRule{{
-			ID:          "parity-inheritance",
-			Name:        "Story must inherit the parent plan's Parity surface",
-			Type:        RuleTypeParity,
-			Granularity: GranularityStory,
-			Severity:    SeverityWarning,
-		}},
 	}
 }
 

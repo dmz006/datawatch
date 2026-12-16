@@ -6161,8 +6161,8 @@ every surface; there is no separate "source" field to set.
 A built-in `scope_drift` entry in `autonomous.scan.project_rules` flags
 a task spec containing code-creation language ("Implement ...", "Write
 code for ...", "Create .go files ...") whenever the parent PRD's own
-spec declares doc-only/no-code-changes work. Unlike the
-parity-inheritance rule, this is **not** enabled by default — a normal
+spec declares doc-only/no-code-changes work. Like every project rule,
+it is **not** enabled by default — a normal
 PRD with no such constraint saying "Implement X" is expected work, not
 drift, so defaulting it on would false-positive constantly. See
 `docs/config-reference.yaml`'s `scan.project_rules` for the commented-out

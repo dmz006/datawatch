@@ -4749,32 +4749,28 @@ autonomous:
     #  granularity: task_complete|story_complete|prd_complete,
     #  pattern, severity, action: ""|file_upstream_issue, upstream_target}.
     # Full-replace via PUT, not a merge — omit the key entirely to leave
-    # the existing list untouched. Default (shown here) is one built-in
-    # rule, shipped on by default once the engine existed (BL406 Phase
-    # 2): a story must inherit its parent plan's declared Parity
-    # surface — a candidate detector (warning, not error), since "was
-    # there a stated reason" for a narrowed surface needs the
-    # rules_grader_enabled LLM judgment call below, not a regex alone.
-    project_rules:
-      - id: parity-inheritance
-        name: "Story must inherit the parent plan's Parity surface"
-        type: parity
-        granularity: story_complete
-        severity: warning
-      # BL406 Phase 5 / B112, AGENT.md's BL384 mitigation #3 — opt-in,
-      # NOT shipped on by default like parity-inheritance above. Flags
-      # a task spec containing code-creation language ("Implement ...",
-      # "Write code for ...", "Create .go files ...") whenever the
-      # parent PRD spec itself declares doc-only/no-code-changes work.
-      # Deliberately conditional on that PRD-level signal — a normal
-      # PRD with no such constraint saying "Implement X" is expected
-      # work, not drift, so defaulting this rule on would false-positive
-      # on the common case. Uncomment to opt in for doc-only PRDs:
-      # - id: scope-drift
-      #   name: "Task spec must not contain code-creation language in a doc-only PRD"
-      #   type: scope_drift
-      #   granularity: task_complete
-      #   severity: warning
+    # the existing list untouched. No rule ships by default.
+    project_rules: []
+    # Examples a project can add. Replace the line above with the entries you want.
+    #
+    # A story must name the surfaces that its parent plan's "## Parity surface"
+    # section names. A candidate detector (warning, not error): whether a
+    # narrowed surface has a stated reason is for rules_grader_enabled to judge.
+    # project_rules:
+    #   - id: parity-inheritance
+    #     name: "Story must inherit the parent plan's Parity surface"
+    #     type: parity
+    #     granularity: story_complete
+    #     severity: warning
+    #
+    # A task spec with code-creation language ("Implement ...", "Write code
+    # for ...", "Create .go files ...") in an Automaton whose own spec declares
+    # doc-only/no-code-changes work:
+    #   - id: scope-drift
+    #     name: "Task spec must not contain code-creation language in a doc-only PRD"
+    #     type: scope_drift
+    #     granularity: task_complete
+    #     severity: warning
 
   # ── BL406 — project-rules enforcement ──
   # rules_file/context_file are operator-configured paths, never
