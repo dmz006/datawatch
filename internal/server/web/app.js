@@ -13382,7 +13382,7 @@ function scrollPage(dir) {
 function exitScrollMode() {
   if (!state.activeSession) return;
   if (!state._scrollUseClientHistory) {
-    // Tmux copy-mode: send Escape to exit, reset refresh window
+    // Tmux copy-mode: cancel it (only when in it) so no Escape reaches a full-screen app; reset refresh window
     send('command', { text: `tmux-scroll-exit ${state.activeSession}` });
     state._scrollPendingRefresh = 0;
   }
