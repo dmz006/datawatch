@@ -13,8 +13,6 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// projectWithPaths makes a project folder holding the given entries; a name
-// ending in "/" is a folder, any other a file.
 func projectWithPaths(t *testing.T, entries ...string) string {
 	t.Helper()
 	dir := t.TempDir()

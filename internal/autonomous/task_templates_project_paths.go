@@ -46,8 +46,6 @@ func templateFileScopes(cfg *config.Config, id string) []string {
 	return builtInTaskTemplateScopes[id]
 }
 
-// missingTemplatePath returns the first fixed path the entries name when the
-// project has none of them, and "" otherwise.
 func missingTemplatePath(dir string, entries []string) string {
 	first := ""
 	for _, entry := range entries {
