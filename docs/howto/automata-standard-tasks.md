@@ -40,7 +40,9 @@ When a story is decomposed:
 2. The decomposer checks the story against the standard-task list. That list is built from the
    active packs by the pack resolver (see [How the list is resolved](#how-the-list-is-resolved)).
 3. Each standard task the planner did not already produce is appended to the story as a
-   new task. Its **mode** decides who carries it out: `llm` (a model session, like any
+   new task, when the project has the file or folder the task writes (see
+   [When a standard task is skipped](#when-a-standard-task-is-skipped-the-project-has-no-place-for-it)).
+   Its **mode** decides who carries it out: `llm` (a model session, like any
    other task), `daemon` (the daemon completes it with no model session) or `off` (it is
    not appended at all). See [Mode: who runs each task](#mode-who-runs-each-task).
 4. Applying is **idempotent**. A task an earlier apply already added is detected and never
