@@ -265,12 +265,12 @@ func (m *Manager) recordCleanupRows(ctx context.Context, repo string, res Worktr
 		if !m.cleanupFinishedStatus(status) {
 			continue
 		}
-		newlyKept := false
-		for _, r := range ownRows(l, id) {
-			if r.Owner.Level == ownership.LevelAutomaton {
-				newlyKept = newlyKept || (r.State != ownership.StateKeep && r.State != ownership.StateRemoved)
-				markRowKept(l, r, s.Reason+": "+s.Detail)
-			}
+		mine := slices.DeleteFunc(ownRows(l, id), func(r ownership.Row) bool { return r.Owner.Level != ownership.LevelAutomaton })
+		newlyKept := slices.ContainsFunc(mine, func(r ownership.Row) bool {
+			return r.State != ownership.StateKeep && r.State != ownership.StateRemoved
+		})
+		for _, r := range mine {
+			markRowKept(l, r, s.Reason+": "+s.Detail)
 		}
 		if newlyKept && status == PRDCancelled {
 			m.raiseCancelledWorkQuestion(ctx, prd, repo, s)
@@ -323,7 +323,7 @@ func (m *Manager) raiseCancelledWorkQuestion(ctx context.Context, prd *PRD, repo
 
 func keptWorkContents(ctx context.Context, repo string, prd *PRD, s WorktreeCleanupSkipped) string {
 	var parts []string
-	if base := prd.Git.BaseBranch; base != "" && s.Branch != "" {
+	if base := prd.Git.BaseBranch; base != "" {
 		if cmp := CompareBranchToMain(ctx, NewMergeGitRunner(), repo, s.Branch, base); cmp.Ahead > 0 {
 			parts = append(parts, fmt.Sprintf("%d commit(s) are not on %s", cmp.Ahead, base))
 		}

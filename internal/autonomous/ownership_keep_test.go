@@ -1,6 +1,7 @@
 package autonomous
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,7 +96,7 @@ func mustStillBeThere(t *testing.T, repo string, prd *PRD) {
 	}
 }
 
-// Source: the ownership ledger design, move 2 ("Cancelled or abandoned work"): unlanded commits and uncommitted or ignored-path files make the row work to keep and raise one question; nothing is removed
+// Source: docs/datawatch-definitions.md, "Automaton detail": when a cancelled Automaton's work is kept, one question asks what should happen to it; answering it does not remove the work either
 func TestCancelledWorkWithUnlandedCommitsIsKeptAndAskedOnce(t *testing.T) {
 	for _, c := range keepCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -206,7 +207,7 @@ func TestCancelledWorkWithUnlandedCommitsIsKeptAndAskedOnce(t *testing.T) {
 	})
 }
 
-// Source: the ownership ledger design, move 2 and checkpoint 11: delete refuses an Automaton whose work is kept, and never-run work is not refused
+// Source: docs/datawatch-definitions.md, "Automaton detail": a permanent delete is refused while the Automaton's work, or a spawned Automaton's, is not on the default branch and is kept; an Automaton that never made a work area is not refused
 func TestDeleteRefusedWhileWorkIsUnlanded(t *testing.T) {
 	for _, c := range keepCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -298,4 +299,76 @@ func TestDeleteRefusedWhileWorkIsUnlanded(t *testing.T) {
 			t.Fatal("delete was not refused")
 		}
 	})
+}
+
+// Source: docs/datawatch-definitions.md, "Automaton detail": the refusal names the branch and what is in it
+func TestKeptWorkIsNamedFromWhatIsGiven(t *testing.T) {
+	repo, _ := fixtureRepo(t)
+	dirty := filepath.Join(t.TempDir(), "dirty")
+	gitCmd(t, repo, "worktree", "add", "-q", "-b", "named", dirty, "trunk")
+	for _, f := range []string{"a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt"} {
+		keepWrite(t, dirty, f, "unsaved\n")
+	}
+	ctx := context.Background()
+	prd := &PRD{ID: "named", Title: "named", Git: GitWorkflow{BaseBranch: "trunk"}}
+
+	t.Run("seven files are listed as five and a count", func(t *testing.T) {
+		got := keptWorkContents(ctx, repo, prd, WorktreeCleanupSkipped{Branch: "named", Worktree: dirty, Reason: "dirty"})
+		if !strings.Contains(got, "a.txt, b.txt, c.txt, d.txt, e.txt and 2 more") || strings.Contains(got, "f.txt") {
+			t.Fatalf("contents = %q", got)
+		}
+	})
+	t.Run("files the guard named are not mixed with the work tree status", func(t *testing.T) {
+		got := keptWorkContents(ctx, repo, prd, WorktreeCleanupSkipped{Branch: "named", Worktree: dirty, Reason: "dirty", Files: []string{"x.txt"}})
+		if !strings.Contains(got, "x.txt") || strings.Contains(got, "a.txt") {
+			t.Fatalf("contents = %q", got)
+		}
+	})
+	t.Run("the detail is kept", func(t *testing.T) {
+		got := keptWorkContents(ctx, repo, prd, WorktreeCleanupSkipped{Branch: "named", Reason: "dirty", Detail: "the work tree holds real files in an ignored folder"})
+		if !strings.Contains(got, "the work tree holds real files in an ignored folder") {
+			t.Fatalf("contents = %q", got)
+		}
+	})
+	t.Run("nothing but the reason is left to name", func(t *testing.T) {
+		noise := t.TempDir()
+		gitCmd(t, noise, "init", "-q")
+		keepWrite(t, noise, "noise.txt", "in the current folder\n")
+		t.Chdir(noise)
+		if got := keptWorkContents(ctx, repo, &PRD{ID: "bare"}, WorktreeCleanupSkipped{Reason: "held"}); got != "held" {
+			t.Fatalf("contents = %q, want the reason alone", got)
+		}
+	})
+	t.Run("no base branch names no commit count", func(t *testing.T) {
+		gitCmd(t, dirty, "add", ".")
+		gitCmd(t, dirty, "commit", "-q", "-m", "ahead")
+		got := keptWorkContents(ctx, repo, &PRD{ID: "nobase"}, WorktreeCleanupSkipped{Branch: "named", Reason: "held"})
+		if got != "held" {
+			t.Fatalf("contents = %q, want the reason alone", got)
+		}
+	})
+	t.Run("a missing ledger keeps nothing", func(t *testing.T) {
+		prev := ownership.Default()
+		ownership.SetDefault(nil)
+		t.Cleanup(func() { ownership.SetDefault(prev) })
+		if got := keptWork(ctx, "named"); got != "" {
+			t.Fatalf("keptWork = %q, want none", got)
+		}
+	})
+}
+
+// Source: docs/datawatch-definitions.md, "Automaton detail": answering the question does not remove the work either
+func TestCancelledWorkStaysKeptWhenTheQuestionCannotBeSaved(t *testing.T) {
+	r := newKeepRig(t, true)
+	prd := r.automaton(t, "unsaved", PRDCancelled, keepCases[1].mk)
+	dir := filepath.Dir(r.store.path)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, []byte("not a folder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.endPass(prd)
+	mustBeKept(t, r.l, prd.ID, "dirty")
+	mustStillBeThere(t, r.repo, prd)
 }

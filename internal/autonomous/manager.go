@@ -4818,8 +4818,7 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 // any descendants spawned via SpawnPRD. The operator-facing surface
 // for "I'm done with this PRD, remove it from the list". Distinct
 // from Cancel which only flips Status to cancelled. Refuses while
-// the PRD is running OR any descendant PRD is running, or while the work
-// the ownership ledger keeps for it or a descendant is still there — operator
+// the PRD is running OR any descendant PRD is running — operator
 // must Cancel the running ones first (v5.26.8 cascade-aware guard;
 // previously only the top-level was checked, leaving spawned children
 // dangling mid-execution after a hard-delete).
