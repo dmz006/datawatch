@@ -360,8 +360,9 @@ gate with nothing runnable — fails it.
 ## Verification scripts that stay stable
 
 The planner is told to write each verification script so it keeps passing as
-the other tasks of the Automaton land: run `make sync-docs` first in any docs
-check, build one shared allowed-file list from every file the Automaton may
+the other tasks of the Automaton land: a project that wants `make sync-docs`
+run first in its docs checks says so in `autonomous.decompose_guidance`; build
+one shared allowed-file list from every file the Automaton may
 touch (the cumulative allowed-file helper), compare against the merge base,
 write bash and run it with bash, never match CSS hex colours as tracker ids,
 never pipe into `grep -q`, never run a formatter over a whole folder, keep a
