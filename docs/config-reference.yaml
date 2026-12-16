@@ -1992,10 +1992,10 @@ autonomous:
     #   write paths). A run in progress older than this many whole minutes is
     #   reported as hung. Unset reads the 60-minute default.
     # security_workflows: the workflow names to watch for the security signals.
-    #   Unset reads the default list [CodeQL, dependency-review, owasp-zap,
-    #   secret-scan, security-scan]; an explicitly empty list means no security
-    #   workflows are watched. An empty workflow name is refused on the write
-    #   paths.
+    #   No names are shipped: unset and an explicitly empty list both mean that
+    #   no run is treated as a security run, and each recorded run carries a
+    #   note saying none are named. List your repository's own workflow names.
+    #   An empty workflow name is refused on the write paths.
     # delete_superseded: report (default; empty also reads report) or delete —
     #   any other value is refused on the write paths. report only names a
     #   superseded failed run (a later green run of the same workflow on a
@@ -2022,7 +2022,7 @@ autonomous:
       alert_minutes: 30
       tag_count: 5
       hung_after_minutes: 60
-      security_workflows: [CodeQL, dependency-review, owasp-zap, secret-scan, security-scan]
+      security_workflows: []
       delete_superseded: report
     # Dependency update: the weekly Automation that updates every dependency
     # together. Operator docs: docs/howto/automation-dependency-update.md.
@@ -2044,9 +2044,8 @@ autonomous:
     # default is applied in exactly one place (the EffectiveMode accessor),
     # so no call site hard-codes it.
     # The security workflow set is not a key here: it is read from
-    # repo_ci_watch.security_workflows above (unset reads
-    # [CodeQL, dependency-review, owasp-zap, secret-scan, security-scan]),
-    # and the alert time is the existing
+    # repo_ci_watch.security_workflows above (unset names none, so no run
+    # is assessed), and the alert time is the existing
     # autonomous.automation.triage_alert_minutes above.
     # Every key is settable at runtime, with no restart, on every
     # configuration channel:

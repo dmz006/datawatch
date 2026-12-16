@@ -2678,9 +2678,9 @@ for the poll's contract.
   `poll_seconds` (minimum 60, 300 default), `alert_minutes` (0 turns the
   alert off, explicit 0 survives a merge round trip, unset reads the 30-
   minute default), `tag_count` (0 means no tags, unset reads the 5 default),
-  `hung_after_minutes` (minimum 1, 60 default), `security_workflows` (unset
-  reads the default list `CodeQL, dependency-review, owasp-zap, secret-scan,
-  security-scan`; an explicitly empty list means none), `delete_superseded`
+  `hung_after_minutes` (minimum 1, 60 default), `security_workflows` (no
+  shipped names; unset and an explicitly empty list both mean none, and each
+  recorded run then carries a note saying so), `delete_superseded`
   (report, the default, or delete). The per-repository infra retry budget is
   not a key here: unset reads 0, meaning no automatic reruns.
 - **Poll:** the coordinator lists the workflows on the head of main and on
@@ -3043,8 +3043,7 @@ The effective accessors are defined on `config.AutonomousAutomationConfig` and m
 - **Relationship to the other blocks:** the security workflow set is not
   a key here — it is the workflows to watch for the security signals,
   read from `autonomous.automation.repo_ci_watch.security_workflows`
-  (unset reads `CodeQL, dependency-review, owasp-zap, secret-scan,
-  security-scan`), and the alert time is the existing
+  (unset names none, so the pass assesses no run), and the alert time is the existing
   `autonomous.automation.triage_alert_minutes` (unset reads the 30-minute
   default).
 - **Surfaces:** the config block itself. The GET /api/config surface shows

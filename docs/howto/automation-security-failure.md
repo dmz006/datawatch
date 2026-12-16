@@ -43,8 +43,9 @@ The repo CI watch ([automation-repo-ci-watch.md](automation-repo-ci-watch.md))
 keeps one record per CI run and marks a failed run on a security workflow as
 `security`. The security failure pass looks at exactly those records: runs
 that are `failing`, classified `security`, on a workflow named in
-`autonomous.automation.repo_ci_watch.security_workflows` (by default `CodeQL`,
-`dependency-review`, `owasp-zap`, `secret-scan` and `security-scan`).
+`autonomous.automation.repo_ci_watch.security_workflows`. No names are shipped:
+list your repository's own security workflows there. Until you do, the pass
+assesses no run, so having no report does not mean those workflows are green.
 
 For each such run it does this once, and never repeats it for the same run:
 

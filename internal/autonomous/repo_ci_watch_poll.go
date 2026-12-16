@@ -392,6 +392,7 @@ func (p *repoCIWatchPollContext) recordRun(ownerRepo, repoDir string, ref repoCI
 		rec.Security = existing.Security
 	}
 	rec.JudgeVerdict = verdict
+	rec.Notes = withNoSecurityWorkflowsNote(rec.Notes, len(p.cfg.EffectiveSecurityWorkflows()) == 0, p.now)
 	if saved, err := p.m.SaveRepoCIWatchRecord(rec); err != nil {
 		log.Printf("repo ci watch: saving record %s: %v", key, err)
 		return nil

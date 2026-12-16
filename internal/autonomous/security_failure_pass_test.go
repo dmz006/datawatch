@@ -54,7 +54,7 @@ func newSecPassHarness(t *testing.T, mode, registry string) *secPassHarness {
 	if registry != "" {
 		repoDir = writeRiskRepo(t, registry)
 	}
-	m, c, _ := newPollHarness(t, repoDir, RepoCIWatchConfig{Mode: "shadow", Repos: []string{repoDir}, PollSeconds: 60})
+	m, c, _ := newPollHarness(t, repoDir, RepoCIWatchConfig{Mode: "shadow", Repos: []string{repoDir}, PollSeconds: 60, SecurityWorkflows: []string{"security-scan", "secret-scan"}})
 	h := &secPassHarness{t: t, m: m, c: c, actions: &actionCounters{}, logText: secPassDepLog}
 	h.actions.wire(m)
 	cfg := m.Config()

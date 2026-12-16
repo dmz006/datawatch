@@ -6014,15 +6014,8 @@ const (
 	RepoCIWatchMinHungAfterMinutes     = 1
 )
 
-// DefaultRepoCIWatchSecurityWorkflows — the default repo CI watch
-// security workflow names (applies when security_workflows is unset).
-var DefaultRepoCIWatchSecurityWorkflows = []string{
-	"CodeQL",
-	"dependency-review",
-	"owasp-zap",
-	"secret-scan",
-	"security-scan",
-}
+// Empty on purpose: workflow names belong to the watched repository, so none are shipped.
+var DefaultRepoCIWatchSecurityWorkflows = []string{}
 
 // ValidateRepoCIWatchMode accepts the three legal repo CI watch modes
 // (off, shadow, on; case-insensitive, trimmed; empty = unset = off) and
@@ -8738,15 +8731,6 @@ func DefaultConfig() *Config {
 			Automation: AutonomousAutomationConfig{
 				AgentInsertPolicy:  AgentInsertPolicyAllow,
 				TriageAlertMinutes: intPtr(DefaultAutomationTriageAlertMinutes), CreateSearchMode: CreateSearchModeShadow, CreateSearchThreshold: float64Ptr(DefaultAutomationCreateSearchThreshold), MergePendingMode: MergePendingModeOff, MergePendingAlertMinutes: intPtr(DefaultAutomationMergePendingAlertMinutes), MergedMemberPolicy: MergedMemberPolicyCompleted,
-				// The repo CI watch's security workflow list ships populated.
-				// A nil list is saved as an empty list (the field has no
-				// omitempty), and a reload reads an empty list as "watch no
-				// security workflows": the security failure pass then goes
-				// silently off in every mode. Only an operator's explicit
-				// empty list may mean none.
-				RepoCIWatch: RepoCIWatchConfig{
-					SecurityWorkflows: append([]string(nil), DefaultRepoCIWatchSecurityWorkflows...),
-				},
 			},
 			LaneFill:      DefaultAutonomousLaneFill(),
 			DecomposeLint: DefaultDecomposeLint(),

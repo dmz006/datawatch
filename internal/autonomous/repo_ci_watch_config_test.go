@@ -6,7 +6,6 @@
 package autonomous
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -38,15 +37,8 @@ func TestRepoCIWatchConfigDefaults(t *testing.T) {
 	if got := unset.EffectiveHungAfterMinutes(); got != RepoCIWatchDefaultHungAfterMinutes {
 		t.Errorf("effective hung_after_minutes = %d, want %d", got, RepoCIWatchDefaultHungAfterMinutes)
 	}
-	wantWorkflows := []string{
-		"CodeQL",
-		"dependency-review",
-		"owasp-zap",
-		"secret-scan",
-		"security-scan",
-	}
-	if !slices.Equal(unset.EffectiveSecurityWorkflows(), wantWorkflows) {
-		t.Errorf("effective security_workflows = %v, want %v", unset.EffectiveSecurityWorkflows(), wantWorkflows)
+	if got := unset.EffectiveSecurityWorkflows(); len(got) != 0 {
+		t.Errorf("effective security_workflows = %v, want none", got)
 	}
 	if got := unset.EffectiveDeleteSuperseded(); got != RepoCIWatchDeleteSupersededReport {
 		t.Errorf("effective delete_superseded = %q, want %q", got, RepoCIWatchDeleteSupersededReport)
@@ -87,10 +79,9 @@ func TestRepoCIWatchExplicitReposAndSecurityWorkflows(t *testing.T) {
 	if got := c.EffectiveSecurityWorkflows(); len(got) != 0 {
 		t.Errorf("explicit empty security_workflows = %v, want none", got)
 	}
-	// The unset (nil) case reads the default list instead.
 	var unset RepoCIWatchConfig
-	if got := unset.EffectiveSecurityWorkflows(); len(got) != len(DefaultRepoCIWatchSecurityWorkflows) {
-		t.Errorf("unset security_workflows = %v, want the %d-entry default", got, len(DefaultRepoCIWatchSecurityWorkflows))
+	if got := unset.EffectiveSecurityWorkflows(); len(got) != 0 {
+		t.Errorf("unset security_workflows = %v, want none", got)
 	}
 }
 
@@ -225,17 +216,10 @@ func TestDefaultRepoCIWatchConfigCarriesEveryDefault(t *testing.T) {
 	if d.HungAfterMinutes != RepoCIWatchDefaultHungAfterMinutes {
 		t.Errorf("default hung_after_minutes = %d, want %d", d.HungAfterMinutes, RepoCIWatchDefaultHungAfterMinutes)
 	}
-	if !slices.Equal(d.SecurityWorkflows, DefaultRepoCIWatchSecurityWorkflows) {
-		t.Errorf("default security_workflows = %v, want %v", d.SecurityWorkflows, DefaultRepoCIWatchSecurityWorkflows)
+	if len(d.SecurityWorkflows) != 0 {
+		t.Errorf("default security_workflows = %v, want none", d.SecurityWorkflows)
 	}
 	if d.DeleteSuperseded != RepoCIWatchDeleteSupersededReport {
 		t.Errorf("default delete_superseded = %q, want %q", d.DeleteSuperseded, RepoCIWatchDeleteSupersededReport)
-	}
-	// The returned slice must be a copy, not the package default's backing
-	// array: appending to it must not corrupt DefaultRepoCIWatchSecurityWorkflows.
-	orig := len(DefaultRepoCIWatchSecurityWorkflows)
-	d.SecurityWorkflows = append(d.SecurityWorkflows, "mutated")
-	if got := DefaultRepoCIWatchSecurityWorkflows; len(got) != orig || got[orig-1] != "security-scan" {
-		t.Errorf("caller append corrupted the default list: %v", got)
 	}
 }
