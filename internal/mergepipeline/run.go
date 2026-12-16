@@ -1903,6 +1903,8 @@ var automatonFileID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 const maxChangelogDraftBytes = 64 << 10
 
+// insertReleaseEntry writes the release's changelog heading and, under it, the
+// Automaton's drafted entry when the candidate holds one.
 func (s *runState) insertReleaseEntry(version string) (string, error) {
 	note, err := s.r.insertChangelog(version, s.req.Title)
 	if err != nil || !strings.HasPrefix(note, "inserted") {
