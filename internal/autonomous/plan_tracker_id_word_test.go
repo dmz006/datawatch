@@ -26,6 +26,8 @@ func TestPlanStructureTrackerIDMatchesWholeWordsOnly(t *testing.T) {
 		{"bl64encoder.go", ""},
 		{"BL42Thing.go", ""},
 		{"bl7é.md", ""},
+		{"٣bl3.txt", ""},
+		{"bl3٣.txt", ""},
 	}
 	places := []struct {
 		place string
