@@ -5138,7 +5138,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		//                                     (autonomousVerify verifier selection,
 		//                                      via ResolveVerificationLLM + selectVerifierLLM)
 		//   VerificationBackend / VerificationModel (autonomousGuardrail)
-		//   PlanningBackend (BL221 scan-grader askFn)
+		//   PlanningBackend (BL221 rule-editor askFn)
 		// Boot-time-only reads (defaults before NewManager, NewManager's
 		// own construction, the startup amgrCfg.Enabled gate) are
 		// intentionally untouched.
@@ -8457,6 +8457,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				if backend == "" {
 					backend = "ollama"
 				}
+				if err := askBackendRefusal(modelRegistry(), backend); err != nil {
+					return "", err
+				}
 				if err := inference.CheckUse(modelRegistry(), backend, inference.UseCheck); err != nil {
 					return "", err
 				}
@@ -8488,41 +8491,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				}
 				return ans.Answer, nil
 			}
-			scanGrader := func(findings []scanpkg.Finding, projectDir string) (string, string, error) {
-				if len(findings) == 0 {
-					return "pass", "no findings", nil
-				}
-				var lines []string
-				for _, f := range findings {
-					loc := f.File
-					if f.Line > 0 {
-						loc = fmt.Sprintf("%s:%d", f.File, f.Line)
-					}
-					lines = append(lines, fmt.Sprintf("[%s][%s] %s — %s", f.Severity, f.RuleID, loc, f.Message))
-				}
-				prompt := fmt.Sprintf(`You are a security code reviewer. Evaluate these scan findings from project %q.
-Findings:
-%s
-
-Respond ONLY with a JSON object: {"verdict": "pass"|"warn"|"fail", "notes": "<brief explanation>"}`,
-					projectDir, strings.Join(lines, "\n"))
-				answer, err := askFn(prompt)
-				if err != nil {
-					return "fail", "", err
-				}
-				var resp struct {
-					Verdict string `json:"verdict"`
-					Notes   string `json:"notes"`
-				}
-				if err := json.Unmarshal([]byte(extractJSON(answer)), &resp); err != nil {
-					// v8.25.11: unparseable scan grader response = fail, not warn.
-					return "fail", "scan grader: unparseable LLM response", nil
-				}
-				if resp.Verdict == "" {
-					resp.Verdict = "fail"
-				}
-				return resp.Verdict, resp.Notes, nil
-			}
+			scanGrader := scanGraderViaJudge(autonomousGuardrail)
 			amgr.SetScanGrader(scanGrader)
 			amgr.SetRuleEditorFn(newRuleEditor(amgr, askFn))
 			recordReap := amgr.RecordSessionEndReap

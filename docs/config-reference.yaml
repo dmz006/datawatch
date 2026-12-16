@@ -4740,7 +4740,7 @@ autonomous:
     deps_enabled: true
     fail_on_severity: error # info | warning | error | critical
     max_findings: 0 # 0 = unlimited
-    rules_grader_enabled: false # LLM verdict on findings; needs an ask-compatible backend
+    rules_grader_enabled: false # LLM verdict on findings; graded through the judge routing
     fix_loop_enabled: false # auto-create a fix child-PRD on scan failure
     fix_loop_max_retries: 0
     # BL406 — the fourth, operator-defined scan category. Each entry:

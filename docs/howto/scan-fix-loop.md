@@ -251,6 +251,33 @@ disabled loop spends none of it.
   events on each path, so you can tell later which surface started what and
   what it returned.
 
+## The rules grader
+
+`autonomous.scan.rules_grader_enabled` (default `false`) adds one extra model
+call after a scan that has findings: a reviewer reads the findings and answers
+`pass`, `warn` or `fail`. A `fail` flips a passing scan to failing; a `pass`
+never clears a scan that already fails on its findings. A scan with no findings
+never calls the model.
+
+- **Where it runs.** Only on explicit scan requests (the scan, `scan/fix` and
+  `scan/fixloop` calls). The built-in task guardrails never run it.
+- **Which backend answers.** The judge routing, the same choice of judge
+  backends every other autonomous reviewer uses, so a session backend such as
+  `claude-code` works. `autonomous.planning_backend` is not used by the grader
+  and is not changed by it. Earlier, a planning backend of `claude-code` made
+  every grade end as "grader error"; that no longer happens. Each grade costs
+  what one judge call costs on the backend the judge policy picks.
+- **An answer it cannot read** counts as `fail`, with the note "scan grader:
+  unparseable LLM response".
+- **A grader that cannot run** (no judge backend finished, or the judge run
+  failed) leaves the scan's verdict as the scanners decided it and writes a
+  `grader error:` note on the result.
+- **The rule editor is different.** The rule editor that proposes rule changes
+  for the findings still asks through `/api/ask`, which answers only for
+  `ollama` and `openwebui`. It needs `autonomous.planning_backend` set to one
+  of those (or a model entry of one of those kinds), and says so in its error
+  when it is not; nothing is sent in that case.
+
 ## What it is not
 
 - **Not `autonomous.infra_retry`.** Infrastructure retry is about the
@@ -261,7 +288,7 @@ disabled loop spends none of it.
 - **Not the rules grader on its own.** `rules_grader_enabled` lets an LLM grade
   the findings, but it can only fail a scan: a `fail` verdict fails it, and a
   `pass` verdict never clears a failing scan. The loop reacts to the scan's
-  result either way.
+  result either way. See [The rules grader](#the-rules-grader).
 - **Not an approval override.** Approval gates on the corrective task belong to
   the operator, and the loop goes around them by recording the refusal, not by
   bypassing them.
