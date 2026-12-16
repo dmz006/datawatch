@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/planrecords"
 	"github.com/dmz006/datawatch/internal/server"
@@ -74,15 +75,19 @@ func supervisorSpawnTaskHook(cfg *config.Config, d *server.SupervisorSetupDeps) 
 
 // ProjectRulesFilePath is the path of the project rules file.
 func (r supervisorRulesSource) ProjectRulesFilePath(project string) string {
-	name := strings.TrimSpace(r.cfg.Autonomous.RulesContext.RulesFile)
-	if name == "" {
-		name = "AGENT.md"
-	}
 	dir, err := supervisorSessionLayer(r).ProjectDir(project)
 	if err != nil {
-		return name
+		return r.rulesFileName("")
 	}
-	return filepath.Join(dir, name)
+	return filepath.Join(dir, r.rulesFileName(dir))
+}
+
+func (r supervisorRulesSource) rulesFileName(dir string) string {
+	p, err := autonomouspkg.ResolveRulesContext(r.cfg.Autonomous.RulesContext, r.cfg.Autonomous.RulesFile, "", dir)
+	if err != nil {
+		return autonomouspkg.DefaultRulesFile
+	}
+	return p.RulesFile
 }
 
 // supervisorSessionLayer resolves a project name to its registered directory.
@@ -141,11 +146,11 @@ func (r supervisorRulesSource) ProjectPack(project string) (string, bool, error)
 }
 
 func (r supervisorRulesSource) ProjectRulesFile(project string) (string, bool, error) {
-	name := strings.TrimSpace(r.cfg.Autonomous.RulesContext.RulesFile)
-	if name == "" {
-		name = "AGENT.md"
+	dir, err := supervisorSessionLayer(r).ProjectDir(project)
+	if err != nil {
+		return "", false, err
 	}
-	return r.readProjectFile(project, name)
+	return r.readProjectFile(project, r.rulesFileName(dir))
 }
 
 // supervisorPlanSource reads the project's plans from the plan records.
