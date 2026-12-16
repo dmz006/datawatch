@@ -710,3 +710,22 @@ func TestDecisionHistoryRefusedLinkChangeWritesNothingTwice(t *testing.T) {
 	f.save()
 	f.check(1)
 }
+
+// Source: docs/operations.md "Per-PRD records and side files" (decision history): "Each once also holds after a save that failed or was interrupted".
+func TestDecisionHistoryFailedSaveKeepsTheWindowForIdenticalEntries(t *testing.T) {
+	f := newHistoryFixture(t)
+	e := f.entry()
+	f.all = append(f.all, e)
+	f.prd().Decisions = []Decision{e, e}
+	f.add(f.prd(), maxDecisionsPerPRD-2)
+	f.save()
+	heal := f.failRecordWrite()
+	f.addTrimmed(f.prd(), 1)
+	if err := f.s.SavePRD(f.prd()); err == nil {
+		t.Fatal("save succeeded although the record could not be written")
+	}
+	heal()
+	f.addTrimmed(f.prd(), 1)
+	f.save()
+	f.check(2)
+}
