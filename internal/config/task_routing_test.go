@@ -2,6 +2,9 @@ package config
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -21,22 +24,9 @@ func fakeChecks() TaskRoutingChecks {
 func TestTaskRoutingDefaultTable(t *testing.T) {
 	d := DefaultTaskRouting()
 	p := d.Profiles[TaskRoutingDefaultProfile]
-	for _, ty := range []string{TaskTypeDocsSet, TaskTypeChangelogEntry, TaskTypeParityIssueDraft, TaskTypeLocaleStrings, TaskTypeFormattingCleanup, TaskTypeTests, TaskTypeVersionNote, TaskTypeBoundedLoadStep} {
-		if p[ty].WorkerBackend != "pi-prompt" || p[ty].WorkerModel == "" {
-			t.Errorf("%s not on pi-prompt: %+v", ty, p[ty])
-		}
-	}
-	for _, ty := range []string{TaskTypeUICode, TaskTypeDaemonBackendCode, TaskTypeMCPAPISurface, TaskTypeMergeConflictRepair, TaskTypeReviewRepair} {
-		if p[ty].WorkerBackend != "claude-code" || p[ty].WorkerModel != "sonnet" {
-			t.Errorf("%s not on claude-code sonnet: %+v", ty, p[ty])
-		}
-	}
-	if p[TaskTypeFinalGate] != (TaskRoutingRow{}) {
-		t.Errorf("final_gate must follow the global policy: %+v", p[TaskTypeFinalGate])
-	}
 	for ty, r := range p {
-		if isPremiumModelName(r.WorkerModel) || r.VerificationBackend != "" || r.VerificationModel != "" || r.SecondChoice != nil {
-			t.Errorf("%s: unexpected content %+v", ty, r)
+		if r != (TaskRoutingRow{}) {
+			t.Errorf("%s: shipped row is not empty: %+v", ty, r)
 		}
 	}
 	if len(p) != len(TaskRoutingTaskTypes()) {
@@ -86,5 +76,36 @@ func TestTaskRoutingWithDefaults(t *testing.T) {
 	got := TaskRoutingWithDefaults(TaskRoutingConfig{Enabled: true})
 	if !got.Enabled || got.ActiveProfile != "default" || len(got.Profiles) != 1 {
 		t.Errorf("defaults not applied: %+v", got)
+	}
+}
+
+// Source: docs/howto/automata-task-routing.md, "The shipped defaults": every row of the shipped `default` profile is empty; a profile you have saved is not changed
+func TestShippedTaskRoutingRowsOnLoadAreEmptyAndSavedRowsAreKept(t *testing.T) {
+	load := func(t *testing.T, block string) TaskRoutingConfig {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte("autonomous:\n  task_routing:\n"+block), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg.Autonomous.TaskRouting
+	}
+	fresh := load(t, "    enabled: true\n")
+	if !fresh.Enabled || fresh.ActiveProfile != TaskRoutingDefaultProfile {
+		t.Fatalf("routing switched on with no profiles: %+v", fresh)
+	}
+	for _, taskType := range TaskRoutingTaskTypes() {
+		row, ok := fresh.Profiles[TaskRoutingDefaultProfile][taskType]
+		if !ok || row != (TaskRoutingRow{}) {
+			t.Errorf("%s: shipped row present=%v, %+v; want a present, empty row", taskType, ok, row)
+		}
+	}
+	saved := load(t, "    enabled: true\n    active_profile: default\n    profiles:\n      default:\n        docs_set: {worker_backend: my-llm, worker_model: my-model}\n")
+	want := TaskRoutingProfile{TaskTypeDocsSet: {WorkerBackend: "my-llm", WorkerModel: "my-model"}}
+	if !reflect.DeepEqual(saved.Profiles, map[string]TaskRoutingProfile{TaskRoutingDefaultProfile: want}) {
+		t.Errorf("saved profile changed on load: %+v", saved.Profiles)
 	}
 }

@@ -55,8 +55,8 @@ existing resolution chain has run.
 | **Guardrail judge** — the review call | A judge whose PRD and task levels name no model, on a `claude-code` judge backend | `sonnet` |
 | **Planner** — decompose and planning sessions | After the Automaton's planning fields, routing and the global planning model leave it empty on a `claude-code` backend | `sonnet` |
 
-**Mechanical task types.** The eight types the default task-routing table
-routes to the mechanical row: `docs_set`, `changelog_entry`,
+**Mechanical task types.** Eight of the task-routing table's task types,
+whatever the table's rows say: `docs_set`, `changelog_entry`,
 `parity_issue_draft`, `bounded_load_step`, `version_note`, `locale_strings`,
 `formatting_cleanup` and `tests`. Only the worker path uses the mechanical
 `haiku` row: judging, verifying and planning are never mechanical work, so
