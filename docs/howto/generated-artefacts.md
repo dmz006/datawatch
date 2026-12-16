@@ -54,9 +54,9 @@ main after the task started. The record keeps the base it counted from
 (`base_ref`) and how it found it (`base_how`): `merge_base` when the merge
 base resolved, `task_start` when it could not and the record fell back to
 the task-start ref (on that fallback the draft's `Base:` line still reads
-"merge base with main"; `base_how` is what names the base actually used). The changelog,
+"merge base"; `base_how` is what names the base actually used). The changelog,
 parity and tracker drafts name the base with the line
-`Base: merge base with main (<short sha>)`.
+`Base: merge base (<short sha>)`.
 
 **Operator review:** records and drafts written before this change count
 from the task-start ref, so they may count changes that are not the
@@ -171,7 +171,7 @@ never a number, because the release version is taken when the work is merged:
 
 Change from Automaton <id>: 14 files in 5 packages.
 
-Base: merge base with main (abc123456)
+Base: merge base (abc123456)
 
 - 7 new settings: `autonomous.generated_artefacts.gate_report`, ….
 - 4 new routes: `GET /api/…`, ….
@@ -180,24 +180,25 @@ Base: merge base with main (abc123456)
 - 12 tests added.
 ```
 
+The base line reads `Base: merge base (<short sha>)` and names no branch.
 A bullet appears only when its count is above zero.
 
 ### Mobile app parity draft
 
 A draft of the issue for the mobile app, with the sections the app team
-needs:
+needs. The shipped draft names no product, release, app or branch; a project
+that wants its own wording there puts it in
+`.datawatch/templates/parity_draft.tmpl`:
 
 ```
-# [sync] Automaton <id> (datawatch next release)
-
-Parent release: datawatch next release
+# [sync] Automaton <id>
 
 ## What changed
 <one line summary>
 
-Base: merge base with main (abc123456)
+Base: merge base (abc123456)
 
-## Settings to add to the mobile app
+## Settings added
 - `autonomous.generated_artefacts.gate_report`
 
 ## REST contract from routes added
@@ -222,7 +223,7 @@ One row per surface the change touched (web UI, REST API, MCP, CLI, config,
 comm channel), in the column order of the table in `docs/testing-tracker.md`:
 Feature, Test Name, Test Conditions, Description, Test Type, Tested?,
 Pass/Fail?, Validated?, Notes. The rows are preceded by the same
-`Base: merge base with main (<short sha>)` line. The rows come out as
+`Base: merge base (<short sha>)` line. The rows come out as
 `Tested? Yes` when the
 change added tests and `No` when it did not, `Pass/Fail? Pending` and
 `Validated? No`. Validation needs a live run by a person; the draft never
@@ -230,10 +231,11 @@ claims one.
 
 ### Registry row draft
 
-One row for the registry table in `docs/plans/README.md`:
+One row for the registry table in `docs/plans/README.md`. The shipped row
+names no branch:
 
 ```
-| NNN | <title> | draft, version taken at merge (next patch above main) | - |
+| NNN | <title> | draft, version taken at merge (next patch) | - |
 ```
 
 `NNN` is the row number, which a person fills in at merge. The status never

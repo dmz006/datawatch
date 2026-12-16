@@ -1,14 +1,12 @@
-# [sync] {{.Title}} (datawatch next release)
-
-Parent release: datawatch next release
+# [sync] {{.Title}}
 
 ## What changed
 
 {{.Summary}}
 {{if .BaseLine}}
-Base: merge base with main ({{.BaseLine}})
+Base: merge base ({{.BaseLine}})
 {{end}}
-## Settings to add to the mobile app
+## Settings added
 {{if .Settings}}{{range .Settings}}
 - `{{.}}`{{end}}{{else}}
 None.{{end}}

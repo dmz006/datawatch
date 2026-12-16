@@ -19,7 +19,7 @@
 //     version: the release version is taken at merge time as the next patch
 //     above main.
 //   - ParityDraft: markdown with the headings of docs/plans/parity-issues/*.md
-//     (What changed, Settings to add to the mobile app, REST contract from
+//     (What changed, Settings added, REST contract from
 //     routes added, New locale keys with English values, Screens).
 //   - TrackerRows: rows of the table in docs/testing-tracker.md, one per
 //     surface touched.
