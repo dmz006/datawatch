@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// Source: docs/operations.md, "Ownership ledger": one JSON file for each recorded thing; a row file that cannot be read is logged and skipped, and never fails the open.
+// Source: docs/operations.md, "Ownership ledger": when the ledger opens, a folder or a file that does not end in `.json` is ignored.
 func TestOpenIgnoresForeignFolderEntries(t *testing.T) {
 	var logged bytes.Buffer
 	log.SetOutput(&logged)
@@ -39,7 +39,7 @@ func TestOpenIgnoresForeignFolderEntries(t *testing.T) {
 	}
 }
 
-// Source: docs/operations.md, "Ownership ledger": one JSON file for each recorded thing, and with encryption on only the kind, state, ids and dates stay readable — a row file without an id or uid is not a row.
+// Source: docs/operations.md, "Ownership ledger": a row file that cannot be read, has no id or uid, or is not named after its uid plus `.json` is logged and skipped.
 func TestOpenRefusesRowsWithoutAnIDOrUID(t *testing.T) {
 	dir := t.TempDir()
 	openLedger(t, dir, nil, nil)
