@@ -65,7 +65,7 @@ datawatch tells a running session about its rules with a request of kind
 - Only the `supervisor` role, and a role based on it, has rule text: the built-in supervisor rules and,
   when the session's folder is a registered project's folder, that project's
   `packs/build-supervisor/rules.md` (if it differs from the built-in text) and
-  its rules file (`autonomous.rules_context.rules_file`, default `AGENT.md`).
+  its rules file (the project's own entry in `autonomous.rules_context.projects`, then `autonomous.rules_context.rules_file`, then the older `autonomous.rules_file`, default `AGENT.md`).
 - The first look ever makes no request. It records the rules as they are, in
   `<data dir>/delivery-rules/`. A session that was already running then gets a
   request only when its rules change after that.
