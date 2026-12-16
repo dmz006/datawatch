@@ -3889,11 +3889,11 @@ autonomous:
     # Risk classes by name: tags on the Automaton or path globs on the files its
     # tasks touch ("dir/**" matches everything under dir). An entry with a
     # built-in name replaces the built-in. Built-ins are security (tag security;
-    # globs security/**, internal/server/auth*) and design (tags design, ui).
+    # glob security/**) and design (tags design, ui).
     classes:
       security:
         tags: [security]
-        path_globs: ["security/**", "internal/server/auth*"]
+        path_globs: ["security/**"]
       design:
         tags: [design, ui]
   # Task-type routing table: map each task type to a worker and verification LLM

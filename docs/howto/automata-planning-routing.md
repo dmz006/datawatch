@@ -90,7 +90,7 @@ sensitive. Two are built in:
 
 | Class | Tags | Path globs |
 |---|---|---|
-| `security` | `security` | `security/**`, `internal/server/auth*` |
+| `security` | `security` | `security/**` |
 | `design` | `design`, `ui` | none |
 
 An input belongs to a class when **any** of the class's tags is on the

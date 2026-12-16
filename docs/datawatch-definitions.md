@@ -3985,7 +3985,7 @@ A **planning ladder** is the retry budget a planning route uses when a plan fail
 
 ### Risk class
 
-A **risk class** is a named set of tags and path globs that marks an Automaton as sensitive for planning routing. An Automaton belongs to a class when one of the class's tags is on it or a file its tasks touch matches one of the class's globs (`dir/**` matches everything under `dir`). The built-in classes are `security` (tag `security`; globs `security/**` and `internal/server/auth*`) and `design` (tags `design` and `ui`); a class defined under `autonomous.planning_routing.classes` with the same name replaces the built-in. A rule selects on classes with `match.risk_class`, and the scorecard counts decomposes per planner and risk class.
+A **risk class** is a named set of tags and path globs that marks an Automaton as sensitive for planning routing. An Automaton belongs to a class when one of the class's tags is on it or a file its tasks touch matches one of the class's globs (`dir/**` matches everything under `dir`). The built-in classes are `security` (tag `security`; glob `security/**`) and `design` (tags `design` and `ui`); a class defined under `autonomous.planning_routing.classes` with the same name replaces the built-in. A rule selects on classes with `match.risk_class`, and the scorecard counts decomposes per planner and risk class.
 
 ## Plans folder tidy
 
