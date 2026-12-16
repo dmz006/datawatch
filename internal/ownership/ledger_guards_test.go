@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Source: docs/operations.md "Ownership ledger": each row names when it ends, and the days rule needs a day count.
+// Source: docs/operations.md "Ownership ledger": a row ends by its end rule: owner_end, days_after_owner_end (days above zero), automation_completed_or_dropped or operator_releases.
 func TestRegisterAcceptsEachEndRule(t *testing.T) {
 	l := openLedger(t, t.TempDir(), nil, nil)
 	owner := Ref{LevelTask, "t2"}
@@ -187,5 +187,25 @@ func TestUnderListsRowsMadeTogetherByID(t *testing.T) {
 		if got[i-1].ID >= got[i].ID {
 			t.Fatalf("rows not listed by id: %q then %q", got[i-1].ID, got[i].ID)
 		}
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": days_after_owner_end needs the days set above zero, and any other end rule is refused.
+func TestRegisterRefusesTheDaysRuleWithoutDaysAndUnknownRules(t *testing.T) {
+	l := openLedger(t, t.TempDir(), nil, nil)
+	owner := Ref{LevelTask, "t9"}
+	for _, ew := range []EndsWhen{
+		{Rule: EndsDaysAfterOwner},
+		{Rule: EndsDaysAfterOwner, Days: -2},
+		{Rule: EndRule("whenever")},
+	} {
+		in := worktreeRow("/work/bad-rule", owner)
+		in.EndsWhen = ew
+		if _, err := l.Register(in); err == nil {
+			t.Fatalf("rule %+v was accepted, want an error", ew)
+		}
+	}
+	if got := l.Under(owner.Level, owner.ID); len(got) != 0 {
+		t.Fatalf("rows = %d, want none after refused rules", len(got))
 	}
 }
