@@ -49,6 +49,20 @@ func newFullRESTAutomation(t *testing.T) (*Server, *autonomous.Manager, string) 
 	return s, mgr, a.ID
 }
 
+// Source: internal/server/autonomous.go handleAutomations PUT: a body that does not decode is a 400.
+func TestAutomationUpdateRefusesNonObjectBody(t *testing.T) {
+	for name, body := range map[string]any{"array": []int{1}, "string": "x"} {
+		t.Run(name, func(t *testing.T) {
+			s, mgr, id := newFullRESTAutomation(t)
+			want := restSettingsOf(t, mgr, id)
+			doAutomation(t, s, http.MethodPut, "/api/automations/"+id, body, http.StatusBadRequest)
+			if got := restSettingsOf(t, mgr, id); !reflect.DeepEqual(got, want) {
+				t.Errorf("refused PUT changed the settings:\n got %+v\nwant %+v", got, want)
+			}
+		})
+	}
+}
+
 func TestAutomationUpdateKeepsOverREST(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -60,6 +74,10 @@ func TestAutomationUpdateKeepsOverREST(t *testing.T) {
 		{"null string keeps", map[string]any{"backend": nil}, func(*restSettings) {}},
 		{"backend and budget", map[string]any{"backend": "", "budget_policy": nil},
 			func(r *restSettings) { r.Backend, r.BudgetPolicy = "", nil }},
+		{"budget given", map[string]any{"budget_policy": map[string]any{"ceiling_type": "dollar", "ceiling_value": 9, "window": "day", "pacing": "none", "on_breach": "block"}},
+			func(r *restSettings) {
+				r.BudgetPolicy = &autonomous.BudgetPolicy{CeilingType: "dollar", CeilingValue: 9, Window: "day", Pacing: "none", OnBreach: "block"}
+			}},
 		{"description", map[string]any{"description": ""}, func(r *restSettings) { r.Description = "" }},
 		{"project_dir", map[string]any{"project_dir": ""}, func(r *restSettings) { r.ProjectDir = "" }},
 		{"model", map[string]any{"model": ""}, func(r *restSettings) { r.Model = "" }},
