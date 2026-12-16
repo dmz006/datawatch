@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Source: 02-design.md "Nothing in the pack names datawatch" (portability theme T04).
+// Source: card ruling 1, unset means no named security workflows.
 func TestRepoCIWatchSecurityWorkflowsShipEmpty(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	cfg := DefaultConfig()
@@ -25,7 +25,7 @@ func TestRepoCIWatchSecurityWorkflowsShipEmpty(t *testing.T) {
 	}
 }
 
-// Source: 02-design.md "Nothing in the pack names datawatch"; a file without the key names none.
+// Source: card ruling 1, a config file without the key names no security workflows.
 func TestRepoCIWatchSecurityWorkflowsUnsetFileNamesNone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(path, []byte("autonomous:\n  automation:\n    repo_ci_watch:\n      mode: shadow\n"), 0o600); err != nil {
@@ -40,9 +40,7 @@ func TestRepoCIWatchSecurityWorkflowsUnsetFileNamesNone(t *testing.T) {
 	}
 }
 
-// TestRepoCIWatchSecurityWorkflowsExplicitListRoundTrip — an operator's
-// explicit list, including an explicit empty list (= none), is kept exactly
-// across a save and a reload.
+// Source: card ruling 1, a set list behaves as before, so a save and reload must keep it.
 func TestRepoCIWatchSecurityWorkflowsExplicitListRoundTrip(t *testing.T) {
 	cases := map[string][]string{
 		"explicit list":  {"CodeQL", "secret-scan"},

@@ -49,7 +49,7 @@ func (r *noSecurityWorkflowsRig) setNames(names []string) {
 	r.m.SetConfig(cfg)
 }
 
-// Source: 02-design.md "Nothing in the pack names datawatch" (portability theme T04).
+// Source: card ruling 1, unset means no named security workflows.
 func TestRepoCIWatchUnsetSecurityWorkflowsNamesNone(t *testing.T) {
 	if got := (RepoCIWatchConfig{}).EffectiveSecurityWorkflows(); len(got) != 0 {
 		t.Errorf("unset security_workflows = %v, want none", got)
