@@ -160,6 +160,19 @@ func TestScanGraderViaJudgeRemovesTheJudgeOutputFileOnceRead(t *testing.T) {
 	}
 }
 
+func TestScanGraderViaJudgeKeepsTheVerdictWhenTheOutputFileCannotBeRemoved(t *testing.T) {
+	stuck := filepath.Join(t.TempDir(), "judge-out")
+	if err := os.MkdirAll(filepath.Join(stuck, "inner"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var calls []autonomouspkg.GuardrailInvocation
+	grade := scanGraderViaJudge(scanGraderFakeJudge(autonomouspkg.GuardrailVerdict{Outcome: "block", Summary: "bad", JudgeOutputPath: stuck}, nil, &calls))
+	verdict, notes, err := grade(scanGraderTestFindings(), "/work/proj")
+	if err != nil || verdict != "fail" || !strings.Contains(notes, "bad") {
+		t.Fatalf("verdict=%q notes=%q err=%v, want the judge's fail verdict", verdict, notes, err)
+	}
+}
+
 type scanGraderOneFinding struct{}
 
 func (scanGraderOneFinding) Name() string { return "one" }

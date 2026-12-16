@@ -12,8 +12,6 @@ import (
 	"github.com/dmz006/datawatch/internal/inference"
 )
 
-// scanGraderGuardrailName and scanGraderLevel name the scan rules grader in the
-// guardrail invocation it runs under; scanGraderUnitPrefix starts its unit id.
 const (
 	scanGraderGuardrailName = "scan-rules-grader"
 	scanGraderLevel         = "scan"
@@ -22,12 +20,6 @@ const (
 
 var scanGraderSeq atomic.Uint64
 
-// scanGraderViaJudge builds the scan rules grader. Its model call is a
-// guardrail invocation with no pin, so the judge policy picks the backend, a
-// capacity lease is taken and the judge time limit applies, like every other
-// judge. autonomous.planning_backend is not read. A grade has no Automaton id
-// to carry, and its unit id is unique per call so two grades never share a
-// lease.
 func scanGraderViaJudge(judge planReviewJudgeFn) scanpkg.GraderFn {
 	return func(findings []scanpkg.Finding, projectDir string) (string, string, error) {
 		if len(findings) == 0 {
@@ -55,8 +47,6 @@ func scanGraderViaJudge(judge planReviewJudgeFn) scanpkg.GraderFn {
 	}
 }
 
-// buildScanGraderPrompt renders the grader prompt. The findings are data in
-// <user_data> tags; the reply uses the guardrail verdict JSON.
 func buildScanGraderPrompt(findings []scanpkg.Finding, projectDir string) string {
 	lines := make([]string, 0, len(findings))
 	for _, f := range findings {
@@ -76,9 +66,6 @@ Use "block" when the findings are a real problem and "pass" when they are not. i
 		projectDir, neutralizeUserDataCloseTag(strings.Join(lines, "\n")))
 }
 
-// scanGraderVerdictFromJudge turns the judge's verdict into the grader's
-// verdict and notes. A judge that finished on no backend, or failed to run,
-// gave no judgment and is an error; a reply that could not be read is a fail.
 func scanGraderVerdictFromJudge(v autonomouspkg.GuardrailVerdict) (string, string, error) {
 	switch {
 	case autonomouspkg.IsJudgeTimeoutHold(v) || v.Category == "infra":
@@ -96,10 +83,6 @@ func scanGraderVerdictFromJudge(v autonomouspkg.GuardrailVerdict) (string, strin
 	return "pass", notes, nil
 }
 
-// askBackendRefusal returns the error that explains why a call through
-// /api/ask cannot use backend, or nil when it can: that endpoint answers only
-// for ollama and openwebui, so a session backend such as claude-code is
-// refused before anything is sent.
 func askBackendRefusal(reg *inference.Registry, backend string) error {
 	if backend == "" {
 		return nil
