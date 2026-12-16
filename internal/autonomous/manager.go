@@ -4818,7 +4818,8 @@ func (m *Manager) ResetToDraft(id, actor string) (*PRD, error) {
 // any descendants spawned via SpawnPRD. The operator-facing surface
 // for "I'm done with this PRD, remove it from the list". Distinct
 // from Cancel which only flips Status to cancelled. Refuses while
-// the PRD is running OR any descendant PRD is running — operator
+// the PRD is running OR any descendant PRD is running, or while the work
+// the ownership ledger keeps for it or a descendant is still there — operator
 // must Cancel the running ones first (v5.26.8 cascade-aware guard;
 // previously only the top-level was checked, leaving spawned children
 // dangling mid-execution after a hard-delete).
@@ -4838,6 +4839,16 @@ func (m *Manager) DeletePRD(id string) error {
 	for _, running := range descendantsOf(id, all) {
 		if running.Status == PRDRunning {
 			return fmt.Errorf("descendant prd %q is running; cancel it before deleting parent %q", running.ID, id)
+		}
+	}
+	keptCtx, cancelKept := context.WithTimeout(context.Background(), worktreeReleaseGitTimeout)
+	defer cancelKept()
+	if kept := keptWork(keptCtx, id); kept != "" {
+		return fmt.Errorf("prd %q is not deleted: its work is not on the default branch and is kept (%s); nothing has been removed", id, kept)
+	}
+	for _, child := range descendantsOf(id, all) {
+		if kept := keptWork(keptCtx, child.ID); kept != "" {
+			return fmt.Errorf("descendant prd %q is not deleted, so neither is parent %q: its work is not on the default branch and is kept (%s); nothing has been removed", child.ID, id, kept)
 		}
 	}
 	if err := m.store.DeletePRD(id); err != nil {
