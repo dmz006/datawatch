@@ -55,6 +55,8 @@ func TestOutputEndsWithCompletion(t *testing.T) {
 		"plain sentence with the words":            {marker + "\n\nCompacted while idle, then more text\n" + tailBox, false},
 		"no-break space after the glyph":           {marker + "\n\n◆\u00a0Compacted while idle, before the prompt cache expired\n" + tailBox, true},
 		"two spaces after the glyph":               {marker + "\n\n∷  Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"no-break space after the answer glyph":    {marker + "\n\n● Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"two spaces after the answer glyph":        {marker + "\n\n●  Compacted while idle, before the prompt cache expired\n" + tailBox, true},
 		"no space after the glyph":                 {marker + "\n\n∷Compacted while idle, then more text\n" + tailBox, false},
 		"markdown bullet with the words":           {marker + "\n\n- Compacted while idle, then more text\n" + tailBox, false},
 		"longer word after the words":              {marker + "\n\n∷ Compacted while idleness was logged\n" + tailBox, false},
