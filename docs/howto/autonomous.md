@@ -130,7 +130,10 @@ committed work — follow this staging discipline:
      is still a candidate.
 5. **The staging guard still applies** to whatever survives: per-file
    size cap (reason `size`), ignored cache/build directories and
-   model-weight patterns (reasons `ignore-dir`, `pattern`), candidates
+   model-weight patterns (reasons `ignore-dir`, `pattern`; a folder
+   named like build output, such as `build/`, `dist/` or `model/`, is
+   not ignored when the repository already tracks files in it, while
+   cache folders and `node_modules` always are), candidates
    outside the repository (reason `outside-root`), a capped file count
    (an over-sized commit is refused as a whole and nothing is staged),
    and a time-bounded `git add`. See the *Automatic commit staging

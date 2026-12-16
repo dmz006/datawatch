@@ -54,6 +54,11 @@ you choose a scoped value.
   `./internal/server/...`, `./internal/mcp/...`, `./internal/observer/...`,
   `./internal/audit`, `./internal/metrics`.
 
+Scoping works on Go packages. When there is no `go.mod` in the project
+folder or above any changed file (the search stops at the repository root),
+for example in a Python, JavaScript or Rust project, both scoped values run
+the full configured test command and `scope_plan.fallback_reason` says so.
+
 The gate rewrites a `go test` command of the form `go test <flags> ./...`
 into `go test <flags> <the package list>`. Compound or non-Go commands
 cannot be rewritten, and the task then runs the full command instead.
@@ -173,8 +178,9 @@ is expensive to build slows every scoped run.
 - **The gate ran the full suite but I set a scoped scope.** Read the task's
   `scope_plan` — `full_reason` / `fallback_reason` say why: the task was
   the final gate, a module-level file changed, no packages mapped, the
-  test command cannot be scoped, or the package mapping failed. All of
-  these are safe fallbacks, not errors.
+  test command cannot be scoped, the package mapping failed, or the project
+  has no `go.mod` in its folder or above any changed file. All of these are
+  safe fallbacks, not errors.
 - **A regression I expected is not reported.** Check that the package with
   the new failure was in `packages` (or is an importer of one). If it was
   not run, it is deliberately not attributed as a regression.

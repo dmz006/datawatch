@@ -1,13 +1,11 @@
-// The shared-cache sweep removes folders that any process made, so the daemon
-// pass does not run it unless its own switch is on: cleanup_mode alone must
-// leave another program's go-build or scan cache alone. The temp-file sweep
-// beside it reads only the temp folder itself, never inside the folders there.
-
 package autonomous
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,56 +14,42 @@ import (
 	"github.com/dmz006/datawatch/internal/llm/scratch"
 )
 
-// plantForeignCaches makes one stale folder of each cache family under a
-// temp root of the test's own and points the process temp folder at it.
-func plantForeignCaches(t *testing.T) []string {
-	t.Helper()
+// Source: docs/howto/automaton-worktree-cleanup.md, datawatch removes only temp folders it recorded.
+func TestCleanupLeavesFoldersDatawatchDidNotRecord(t *testing.T) {
 	root := tempRoot(t)
 	t.Setenv("TMPDIR", root)
 	old := time.Now().Add(-3 * time.Hour)
-	var out []string
+	var foreign []string
 	for _, name := range []string{"go-build123", "trivy-scan-cache-424242"} {
 		dir := filepath.Join(root, name)
 		writeFile(t, filepath.Join(dir, "marker"))
 		if err := os.Chtimes(dir, old, old); err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, dir)
+		foreign = append(foreign, dir)
 	}
-	return out
-}
-
-func cachePassManager(t *testing.T, mode string) *Manager {
-	t.Helper()
 	cfg := DefaultConfig()
-	cfg.Automation.CleanupMode = mode
+	if err := json.Unmarshal([]byte(`{"automation":{"cleanup_mode":"on","cleanup_shared_cache_sweep":true}}`), &cfg); err != nil {
+		t.Fatal(err)
+	}
 	m, err := NewManager(t.TempDir(), cfg, nil)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
-	return m
-}
+	var events []string
+	m.auditFn = func(action string, _ map[string]any) { events = append(events, action) }
 
-func TestCacheSweepPassLeavesOtherProcessCachesByDefault(t *testing.T) {
-	for _, mode := range []string{config.CleanupModeOn, config.CleanupModeReport} {
-		caches := plantForeignCaches(t)
-		m := cachePassManager(t, mode)
-		var events []string
-		m.auditFn = func(action string, _ map[string]any) { events = append(events, action) }
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	m.run(ctx)
 
-		res := m.SweepCacheFoldersPass()
-
-		for _, c := range caches {
-			if !exists(filepath.Join(c, "marker")) {
-				t.Errorf("mode %s: another process's cache %s was removed (result=%+v)", mode, filepath.Base(c), res)
-			}
+	for _, dir := range foreign {
+		if !exists(filepath.Join(dir, "marker")) {
+			t.Errorf("a folder datawatch did not record was removed: %s", filepath.Base(dir))
 		}
-		if res.Removed != 0 || res.Considered != 0 || len(res.WouldRemove) != 0 {
-			t.Errorf("mode %s: the pass must not look at shared caches with its switch off: %+v", mode, res)
-		}
-		if len(events) != 0 {
-			t.Errorf("mode %s: audit events with the switch off: %v", mode, events)
-		}
+	}
+	if slices.Contains(events, "autonomous_cache_folder_sweep") {
+		t.Errorf("audit events = %v, want no cache folder sweep", events)
 	}
 }
 

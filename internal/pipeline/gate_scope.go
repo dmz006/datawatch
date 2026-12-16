@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -223,6 +224,29 @@ func (gateScopeListRunner) ChangedFiles(dir, baseSHA string) ([]string, error) {
 	return out, nil
 }
 
+func (gateScopeListRunner) hasGoModule(dir string, changed []string) bool {
+	root, _ := filepath.Abs(dir)
+	for _, f := range append([]string{"go.mod"}, changed...) {
+		d := filepath.Dir(filepath.Join(root, filepath.FromSlash(f)))
+		for {
+			if pathExists(filepath.Join(d, "go.mod")) {
+				return true
+			}
+			parent := filepath.Dir(d)
+			if pathExists(filepath.Join(d, ".git")) || parent == d {
+				break
+			}
+			d = parent
+		}
+	}
+	return false
+}
+
+func pathExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
 // GateScopeRequest carries everything PlanGateScope needs.
 type GateScopeRequest struct {
 	Dir           string   // project directory to run in
@@ -313,6 +337,12 @@ func PlanGateScope(runner GateScopeRunner, req GateScopeRequest) GateScopePlan {
 		if base == "go.mod" || base == "go.sum" {
 			return full("a module file (" + base + ") changed, so the full suite runs")
 		}
+	}
+
+	if r, ok := runner.(interface {
+		hasGoModule(dir string, changed []string) bool
+	}); ok && !r.hasGoModule(req.Dir, changed) {
+		return fail("there is no go.mod in the project folder or above any changed file, so the tests cannot be scoped to Go packages")
 	}
 
 	pkgSet := make(map[string]bool)

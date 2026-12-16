@@ -40,8 +40,6 @@ func rulesVersionOf(get func(string) (*session.Session, bool), src rulesTextSour
 	}
 }
 
-// startRequestRules runs one rules pass per delivery interval, once the store
-// is open.
 func startRequestRules(ctx context.Context, d deliveryDeps, reqs delivery.RulesRequests, list *delivery.Engine) {
 	if d.sessions == nil || d.cfg == nil {
 		return

@@ -3733,8 +3733,9 @@ paths:
         override, and the node rows under it — each with the version found, the
         required minimum, and whether it is enabled and flagged); the configured
         automation backends (execution, planning, verification, plus the
-        Claude and local-pool flags); and `missing`, the list of every unmet
-        requirement in words (empty when `ok` is true).
+        Claude and local-pool flags); `verifier_slots`, the verifier capacity
+        now; and `missing`, the list of every unmet requirement in words (empty
+        when `ok` is true).
         With `?format=text` the answer is the plain text every surface shows.
         The report never changes configuration. A federated peer needs the
         autonomous read capability. 503 when the requirements engine is not
@@ -3754,6 +3755,7 @@ paths:
                   generated_at: {type: string, format: date-time}
                   ok: {type: boolean, description: "True when Missing is empty"}
                   missing: {type: array, items: {type: string}, description: "Every unmet requirement, human-readable; empty when ok"}
+                  verifier_slots: {$ref: "#/components/schemas/VerifierSlots"}
                   capabilities:
                     type: array
                     items:
@@ -5061,9 +5063,9 @@ paths:
         seconds and shares, the task runs, the queue wait before work started, whether
         the lane is idle while work it could take is queued, and the busy share of each
         bucket; the backend mix across all busy time; the lane fill mode with the
-        newest decisions; and plan usage in points and tokens (no currency; the
+        newest decisions; plan usage in points and tokens (no currency; the
         points are the weekly figure now whatever the window, the tokens are Claude
-        input and output tokens in the window). `window`
+        input and output tokens in the window); and `verifier_slots`. `window`
         is a duration such as 6h, 24h or 7d. Needs the autonomous read capability when
         called by a federated peer. The MCP tool is `autonomous_lane_utilization`.
       operationId: autonomousLaneUtilization
@@ -7814,10 +7816,6 @@ paths:
                         type: boolean
                         default: true
                         description: "Whether the cleanup treats archived Automata as finished, under the same keep-work rules as completed and cancelled ones (autonomous.automation.cleanup_archived). cleanup_mode still decides whether anything is removed. Only the periodic pass releases archived work, with the retention window and the per-pass limit."
-                      cleanup_shared_cache_sweep:
-                        type: boolean
-                        default: false
-                        description: "Default false (autonomous.automation.cleanup_shared_cache_sweep). Lets the cleanup remove go-build and Trivy scan-cache folders in the temp directory, whichever program made them. With true, cleanup_mode still decides: off does nothing, report lists, on removes. A value that is not a boolean rejects the PUT with 400."
                       cleanup_retention_hours:
                         type: integer
                         default: 24
@@ -8016,10 +8014,6 @@ paths:
                       type: boolean
                       default: true
                       description: "Whether the cleanup treats archived Automata as finished (autonomous.automation.cleanup_archived). PUT /api/config refuses any value that is not true or false with 400."
-                    cleanup_shared_cache_sweep:
-                      type: boolean
-                      default: false
-                      description: "Default false (autonomous.automation.cleanup_shared_cache_sweep). Lets the cleanup remove go-build and Trivy scan-cache folders in the temp directory, whichever program made them. With true, cleanup_mode still decides: off does nothing, report lists, on removes. A value that is not a boolean rejects the PUT with 400."
                     cleanup_retention_hours:
                       type: integer
                       description: "Whole hours >= 1; only finished entries older than this are candidates (autonomous.automation.cleanup_retention_hours). Zero, a negative, a fractional or a non-numeric value rejects the PUT with 400."
@@ -8178,7 +8172,7 @@ paths:
       parameters:
         - {name: tag, in: query, required: false, schema: {type: string}, description: "Only Automata carrying this tag (name or id; a tag nothing knows is a 404, a name several tags share a 400)"}
         - {name: include_sub, in: query, required: false, schema: {type: boolean, default: true}, description: "With tag: also include Automata carrying any descendant tag"}
-        - {name: status, in: query, required: false, description: "A single status, or a comma-separated list of statuses (case-insensitive); an unknown status answers 400 naming the valid statuses", schema: {type: string}}
+        - {name: status, in: query, required: false, description: "A single status, or a comma-separated list of statuses (case-insensitive): draft, planning, needs_review, approved, revisions_asked, running, queued, waiting, waiting_input, completed, rejected, cancelled, archived, blocked, failed, paused, held; legacy decomposing, active and shipped. An unknown status answers 400 naming the valid statuses", schema: {type: string}}
         - name: shipped
           in: query
           required: false
@@ -9514,6 +9508,63 @@ paths:
         "403": {description: "Caller lacks the autonomous:write capability"}
         "404": {description: "No Automaton, or no task with that ID in it"}
         "501": {description: "The daemon does not offer failure escalation operations"}
+  /api/autonomous/prds/{id}/reset_task:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    post:
+      summary: Reset one task to pending so it runs again
+      description: |
+        Resets a failed, blocked or waiting-for-capacity task. `force: true` also
+        requeues a completed or cancelled task: that clears the task's
+        `merge_state` and `merge_commit` and records it in the decision log, so
+        the new run is merged again. A reset that reopens finished or closed work
+        moves the Automaton's old merge proof to `proof_history`. Only the
+        operator can reset a task of a closed Automaton, and a held Automaton is
+        refused.
+      operationId: autonomousPRDResetTask
+      tags: [Autonomous]
+      parameters:
+        - {name: view, in: query, required: false, schema: {type: string, enum: [full, compact], default: full}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id]
+              properties:
+                task_id: {type: string}
+                actor: {type: string, description: "A session or federation caller is named by its credential, whatever this says"}
+                force: {type: boolean, default: false}
+                clean_restart: {type: boolean, default: false, description: "Start the next attempt from the pre-task tree: the preserved work of earlier attempts is not restored for that one attempt"}
+                reason: {type: string, description: "Recorded in the audit log"}
+      responses:
+        "200": {description: "The Automaton, or the compact write view with view=compact"}
+        "400": {description: "Missing task_id, an unknown id, a task or Automaton status that cannot be reset, or a held or closed Automaton"}
+        "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
+  /api/autonomous/prds/{id}/reset_to_draft:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    post:
+      summary: Return an Automaton to draft
+      description: |
+        Removes the plan's stories and tasks and the approval so the Automaton can
+        be planned again. An old merge proof is moved to `proof_history`. Refused
+        while the Automaton is running or planning, and when it is archived.
+      operationId: autonomousPRDResetToDraft
+      tags: [Autonomous]
+      parameters:
+        - {name: view, in: query, required: false, schema: {type: string, enum: [full, compact], default: full}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actor: {type: string, description: "Defaults to operator"}
+      responses:
+        "200": {description: "The Automaton, or the compact write view with view=compact"}
+        "400": {description: "An unknown id, or a status that cannot be reset"}
+        "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
   /api/autonomous/prds/{id}/resolve_task_review:
     post:
       summary: Retry, cancel or accept a task held for operator review
@@ -10195,7 +10246,9 @@ paths:
         Replaces name, description, budget policy, execution and verification
         defaults, `project_dir`, members and the entry member. A blank name
         keeps the existing one. Members and the entry member may only
-        actually change while the Automation is a draft.
+        actually change while the Automation is a draft. The planning
+        backend and model are not part of this body and are kept; set or
+        clear them with `POST /api/automations/{id}/set_llm`.
         Optimistic concurrency: send the last `version` you saw as
         `expected_version`; a stale value is rejected and the record is left
         unchanged.
@@ -12669,7 +12722,7 @@ paths:
         "403": {description: The caller lacks pause:write}
   /api/pause/resume:
     post:
-      summary: Resume paused work, one scope or everything. Only the operator can resume; the daemon refuses it from a session-scoped credential and from any actor naming a worker, watcher, supervisor or model. Needs pause:write. A resume that takes effect and does not carry the web app header X-Datawatch-Client pwa raises one operator alert and a safeguard_action audit entry naming the caller (address, user agent, claimed actor), the scope and the note; audit.safeguard_alert turns the alert off
+      summary: Resume paused work, one scope or everything. Only the operator can resume; the daemon refuses it from a session-scoped credential and from any actor naming a worker, watcher, supervisor, model or any role of the role list (such as planner, verifier or judge). Needs pause:write. A resume that takes effect and does not carry the web app header X-Datawatch-Client pwa raises one operator alert and a safeguard_action audit entry naming the caller (address, user agent, claimed actor), the scope and the note; audit.safeguard_alert turns the alert off
       operationId: pauseResume
       tags: [Singletons]
       requestBody:
@@ -14833,7 +14886,7 @@ paths:
               required: [kind, role, scope]
               properties:
                 kind: {type: string, description: "Request kind, such as ask"}
-                role: {type: string}
+                role: {type: string, description: "A role of the role list, or session with a session scope. Only the supervisor of a project can be given a holder; a request for another role waits with no_holder"}
                 scope: {type: object, required: [kind, id], properties: {kind: {type: string, enum: [task, automaton, automation, project, host, session]}, id: {type: string}}}
                 host: {type: string, description: "Empty or this computer"}
                 key: {type: string, description: "The creator id of this occurrence, kept as operator:<id>; the same key returns the request already made. Empty: a new one"}
@@ -15792,6 +15845,8 @@ components:
       type: object
       description: How the lanes were used over a window, as GET /api/autonomous/lane-utilization returns it.
       properties:
+        verifier_slots:
+          $ref: "#/components/schemas/VerifierSlots"
         window_start: {type: string, format: date-time}
         window_end: {type: string, format: date-time}
         window_seconds: {type: number}
@@ -15932,6 +15987,13 @@ components:
           type: string
           enum: [waiting_review_merge, merge_stalled, no_task_startable]
           description: "The stable code behind wait_reason. waiting_review_merge: every task is completed and merged, and the Automaton waits for the completion review. merge_stalled: a verified task's merge stayed pending past autonomous.lane_fill.stalled_merge_minutes with no progress. no_task_startable: no task can start and no verified work is pending a merge."
+    VerifierSlots:
+      type: object
+      description: "Verifier capacity now, summed over the node-verify pools that have a limit; all zero when there are none"
+      properties:
+        total: {type: integer}
+        in_use: {type: integer, description: "Never more than the pool limit"}
+        free: {type: integer}
     LaneFillLaneCounts:
       type: object
       description: The lane counts of the last poll, per lane kind
@@ -15948,7 +16010,7 @@ components:
           type: string
           enum: [config, llm_caps]
           description: "Where the effective count came from: config (the configured count) or llm_caps (the sum of the in-flight caps of the enabled LLM entries for the lane kind's backend)"
-        reason: {type: string, description: "Why the configured count was used, present when source is config and the caps could not apply"}
+        reason: {type: string, description: "Why the configured count was used, present when source is config and the caps could not apply; or, for gpu with either source, that the count was lowered to the engine slots of the gpu_backend entry's compute nodes"}
     LaneFillLane:
       type: object
       properties:
@@ -17041,7 +17103,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [tmux_restart, daemon_inactive, model_not_resident, task_failed, task_review_needed, automaton_not_merged, idle_lane_eligible_work, worktree_no_gomod, worktree_not_registered, worktree_silent, verify_script_not_executable, main_checkout_dirty, main_checkout_automaton, ci_red, ci_stuck, work_area_fallback]
+          enum: [tmux_restart, daemon_inactive, model_not_resident, task_failed, task_review_needed, automaton_not_merged, archived_unmerged, idle_lane_eligible_work, worktree_no_gomod, worktree_not_registered, worktree_silent, verify_script_not_executable, main_checkout_dirty, main_checkout_automaton, ci_red, ci_stuck, priority_stall, backlog, work_area_fallback]
           description: What the finding is about, one of the stable finding kinds
         subject: {type: string, description: "The stable id the finding is about: an Automaton id, a node name, a lane name, a CI run id, or the main checkout's path"}
         text: {type: string, description: The operator-facing line for the finding; empty when not set}

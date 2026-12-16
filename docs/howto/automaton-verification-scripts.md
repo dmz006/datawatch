@@ -47,10 +47,11 @@ plan that has the problem.
 ## 1. The nine habits
 
 Every script the planner writes — and every one you write by hand — follows
-these. The planner's prompt carries the first four as a shared helper text, and
-the rest are enforced by the decompose-lint rules and the final-gate plan check
-when the plan comes in — a finding feeds the planner a retry with the text to
-fix.
+these. The planner's prompt carries habits 2, 3 and 4 in a shared helper text
+that is the same for every project. Habit 1 is not in that text: a project that
+needs it says so in `autonomous.decompose_guidance`. The decompose-lint rules
+and the final-gate plan check run when the plan comes in — a finding feeds the
+planner a retry with the text to fix.
 
 1. **Run `make sync-docs` first, in any docs check.** A script that checks
    the docs, the embedded docs copy (`internal/server/web/docs`) or how-to
@@ -62,9 +63,9 @@ fix.
    everything the whole Automaton may touch — see
    [the cumulative allowed-file helper](#2-the-cumulative-allowed-file-helper).
    Never build it from one task's own file list.
-3. **Compare against the merge base.** Compare against
-   `git merge-base HEAD main`, never against the working tree, the current
-   `main`, or one task's file list — see
+3. **Compare against the merge base.** Compare against the merge base with the
+   project's default branch, never against the working tree, the current
+   default branch, or one task's file list — see
    [section 3](#3-compare-against-the-merge-base).
 4. **Never run a formatter over a whole folder.** Run `gofmt` (or the
    equivalent) only on the changed files the script lists. A package-wide
@@ -100,8 +101,8 @@ fix.
    fine there; under an `sh` shebang, or when a spec line runs the script with
    `sh`, they break (`verify_script_sh_for_bash`).
 11. **Keep one shared allowed-file list.** Build the allowed list once, from
-   the task's own files plus the standard set (changelog, README, docs,
-   locales, tests), cumulative across stories, or source the shared helper.
+   the task's own files plus the standard set (the project's change log and
+   documents, tests), cumulative across stories, or source the shared helper.
    A short literal list that leaves out the task's own files or the standard
    set rejects correct work (`verify_script_rejects_own_files`).
 12. **No hex-colour patterns, and no pipe into `grep -q`.** A tracker-id
@@ -140,19 +141,21 @@ the `make sync-docs` call in the helper is enough.
 List the files the Automaton changed so far with:
 
 ```bash
-base="$(git merge-base HEAD main)"
+b=${MAIN_BRANCH:-$(h=$(git symbolic-ref -q refs/remotes/origin/HEAD) && echo "${h#refs/remotes/origin/}" || echo main)}
+base=$(git merge-base HEAD "$b")
 { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u
 ```
 
-That is the changed set since the branch left `main`, plus new untracked
-files. Compare *that* against the cumulative allowed list. Three comparisons
+The default branch is `MAIN_BRANCH` when it is set, else the branch of
+`refs/remotes/origin/HEAD`, else `main`. The output is the changed set since the
+branch left the default branch, plus new untracked files. Compare *that* against the cumulative allowed list. Three comparisons
 look right and are not:
 
 | Comparison | Why it drifts |
 |---|---|
 | a literal list equal to the task's own files | fails as soon as an earlier task adds a file that is not in this task's list |
 | `git diff --name-only` / `git status` of the tree alone | depends on what has been committed so far, so the answer changes as tasks land |
-| a diff against the current `main` | moves when `main` moves, so a clean branch starts to fail |
+| a diff against the current default branch | moves when that branch moves, so a clean branch starts to fail |
 
 ## 4. One final gate per Automaton
 
@@ -188,7 +191,7 @@ skipped by the rules below that read a script; the warn rule
 
 | Rule id | Severity | What it means | How to fix it |
 |---|---|---|---|
-| `verify_script_task_files_only` | block | The script compares only against the task's own files (a literal list equal to them, or a file-listing diff of HEAD, the tree or `main`) and never against the merge base. | Compare against `git merge-base HEAD main` — directly, or through a sourced helper — and compare the result with the cumulative allowed list. |
+| `verify_script_task_files_only` | block | The script compares only against the task's own files (a literal list equal to them, or a file-listing diff of HEAD, the tree or `main`) and never against the merge base. | Compare against the merge base with the default branch ([section 3](#3-compare-against-the-merge-base)) — directly, or through a sourced helper — and compare the result with the cumulative allowed list. |
 | `verify_script_docs_without_sync` | block | The script checks docs, the embedded docs copy or how-to coverage but never runs `make sync-docs`. | Add `make sync-docs` as the script's first step, or source a helper that runs it. |
 | `artefact_files_allowed` | block | Runs a changed-file-set check that does not exempt the generated artefacts the daemon writes per Automaton (the changelog draft, the parity issue draft and its hash file, the gate report) — the final gate re-runs the script against the cumulative tree, where exactly those files exist. | Exempt `docs/plans/drafts/`, `docs/plans/parity-issues/`, `docs/plans/reports/` and `CHANGELOG.md` from the unexpected-file computation — in the check itself or in the sourced helper. |
 | `final_gate_artefact_allowed` | block | Asserts the whole changed-file set against a finite list with no guard for the final gate re-running it; the gate runs after every standard task has landed, so a finite whole-set claim can only fail. | Assert only the files this task adds, or guard the claim so it skips when the final gate re-runs the script. |

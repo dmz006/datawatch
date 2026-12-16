@@ -684,17 +684,15 @@ There is no per-project mode — the `mode` map is global, per standard-task id.
 The planner prompt carries one shared helper contract so the scripts it
 writes keep passing after earlier tasks land. A generated script must:
 
-1. run `make sync-docs` itself as its first step when it checks docs, the
-   embedded docs copy (`internal/server/web/docs`) or how-to coverage;
-2. use an allowed-file list that is **cumulative from the start** — every
-   file any story of the Automaton may touch, the standard tasks' generated
-   files (changelog draft, parity-issue draft and its hash file, docs, the
-   registry plan files), gofmt targets and docs files — never one task's own
-   file list;
-3. compare against the **merge base** (`git diff --name-only $(git merge-base
-   HEAD main)` plus untracked files), never the working tree, the current
-   main or one task's own files;
-4. run gofmt only on the listed changed Go files, never a whole package or
+1. use an allowed-file list that is **cumulative from the start** — the
+   task's own files, the project's change log and documents, tests and every
+   file any story of the Automaton may touch — never one task's own file
+   list;
+2. compare against the **merge base** with the project's default branch
+   (`MAIN_BRANCH` when set, else `origin/HEAD`, else `main`), listed with
+   `git diff --name-only` plus untracked files, never the working tree, the
+   current default branch or one task's own files;
+3. run gofmt only on the listed changed Go files, never a whole package or
    directory.
 
 The same rules area pins the planner to **full file paths verbatim**: every

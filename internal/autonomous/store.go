@@ -20,6 +20,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/statuslog"
 )
 
 // Store is the in-memory + JSONL-backed PRD/Story/Task/Learning store.
@@ -50,6 +52,10 @@ type Store struct {
 
 	// rec is the per-PRD record layout state (store_records.go).
 	rec prdRecords
+
+	// Both are guarded by mu; logged is keyed by Automaton id.
+	statusLog *statuslog.Log
+	logged    map[string]map[historyKey]historyObject
 
 	// archiveSessionOpen reports whether a session id names a live session;
 	// the archive refuses an Automaton that has one. archiveHook is test-only:
@@ -331,10 +337,8 @@ func (s *Store) updatePRDFields(id, title, spec string, mark titleMark, expected
 
 // SavePRD upserts.
 //
-// BL291 (v5.5.0) — trim PRD.Decisions to the most recent maxDecisionsPerPRD
-// rows before persisting. Without the cap a PRD that's been re-decomposed
-// + re-run hundreds of times grows multi-MB Decisions slices that bloat
-// every JSONL row + the in-memory store snapshot the loop reads.
+// The record keeps the newest maxDecisionsPerPRD decisions so it cannot grow to
+// megabytes; the rows over the cap are first written to the history file.
 func (s *Store) SavePRD(p *PRD) error {
 	return s.savePRD(p, true)
 }
@@ -362,12 +366,21 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if touch {
 		p.UpdatedAt = time.Now()
 	}
-	p.Decisions = trimDecisions(p.Decisions)
+	window, held := s.rec.decWindow[p.ID]
+	cut, err := s.settleDecisionsLocked(p)
+	if err != nil {
+		return err
+	}
 	clearStaleBlockedReason(p)
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
 	s.prds[p.ID] = p
-	return s.persistPRD(p.ID)
+	if err := s.persistPRD(p.ID); err != nil {
+		// A caller may put its old log back, so the entries cut here are the record's again.
+		s.unsettleDecisionsLocked(p.ID, window, held, cut)
+		return err
+	}
+	return nil
 }
 
 // ErrPRDStale (BL451) is returned by CommitPRDIfRev when the PRD's Rev
@@ -394,7 +407,9 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 		return ErrPRDStale
 	}
 	p.UpdatedAt = time.Now()
-	p.Decisions = trimDecisions(p.Decisions)
+	if _, err := s.settleDecisionsLocked(p); err != nil {
+		return err
+	}
 	clearStaleBlockedReason(p)
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++

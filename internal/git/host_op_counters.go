@@ -22,6 +22,11 @@ const (
 	HostOpMerge       = "merge"
 	HostOpTag         = "tag"
 	HostOpCIRead      = "ci_read"
+
+	HostOpReviewRead       = "review_read"
+	HostOpMergeRead        = "merge_read"
+	HostOpPullRequestClose = "pull_request_close"
+	HostOpBranchDelete     = "branch_delete"
 )
 
 // HostOpWindow is how far back the per-kind counts look.

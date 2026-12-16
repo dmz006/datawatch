@@ -387,6 +387,13 @@ func TestArchiveBackupHoldsOriginalRecords(t *testing.T) {
 func TestArchiveCompactRestoreKeepsLaterWrites(t *testing.T) {
 	s, _ := newArchiveStore(t)
 	id := fatArchiveFixture(t, s, PRDCompleted, 90*24*time.Hour)
+	var first Decision
+	s.WithLock(func() {
+		for i := range s.prds[id].Decisions {
+			s.prds[id].Decisions[i].Note = fmt.Sprintf("entry %03d", i)
+		}
+		first = s.prds[id].Decisions[0]
+	})
 	if _, err := s.ArchiveAutomaton(id, archiveTestNow, archiveTestRetention); err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +404,15 @@ func TestArchiveCompactRestoreKeepsLaterWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ := s.GetPRD(id)
-	if len(p.Decisions) != 201 || p.Decisions[200].Kind != "resume" {
+	if len(p.Decisions) != maxDecisionsPerPRD || p.Decisions[maxDecisionsPerPRD-1].Kind != "resume" {
 		t.Fatalf("decisions after restore: %d", len(p.Decisions))
+	}
+	line, err := json.Marshal(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	history, err := os.ReadFile(filepath.Join(s.recordsDir(), id+".decisions.jsonl"))
+	if err != nil || string(history) != string(line)+"\n" {
+		t.Fatalf("history after restore (err=%v): %.200s", err, history)
 	}
 }

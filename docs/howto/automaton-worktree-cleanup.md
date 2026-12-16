@@ -1,7 +1,7 @@
 ---
 docs:
   index: true
-  topics: [autonomous, automation, automaton, cleanup, worktree, branch, temp files, disk space, disk alert, report mode, retention, unlanded, keep, archive, archived cleanup, cleanup_archived, needed_by_record, recreate worktree, missing worktree, permission denied, read-only files, pending branch alert, unlanded alert threshold, unlanded counts, age band, landing state, branch reaper, branch-reap, branch-reap-run, branch-reap-restore, task sub-branch, backup ref, restore reaped branch, reaped_branch_backup_days, cache folder sweep, go-build, trivy scan-cache, liveness probe, biggest temp folders, live daemon housekeeping routes, autonomous disabled, federation capability]
+  topics: [autonomous, automation, automaton, cleanup, worktree, branch, temp files, disk space, disk alert, report mode, retention, unlanded, keep, archive, archived cleanup, cleanup_archived, needed_by_record, recreate worktree, missing worktree, permission denied, read-only files, pending branch alert, unlanded alert threshold, unlanded counts, age band, landing state, branch reaper, branch-reap, branch-reap-run, branch-reap-restore, task sub-branch, backup ref, restore reaped branch, reaped_branch_backup_days, go-build, trivy scan-cache, liveness probe, biggest temp folders, live daemon housekeeping routes, autonomous disabled, federation capability]
 exec_steps:
   - tool: autonomous_cleanup_status
     description: Read what the cleanup passes did last, the two disk readings, the disk alert and the biggest temp folders while the temp disk is over threshold
@@ -77,13 +77,13 @@ is that project's own default branch, whatever it is called.
 
 ## What it removes
 
-Three safety nets. Two of them — the worktrees pass and the temp sweep — each have their own mode, counts and last-run record. The third, the **cache folders sweep**, is **off by default**: switched on, it removes stale `go-build` and Trivy scan-cache folders directly in your temp directory, whichever program made them; it has no row of its own in the status and you read it in the log and audit stream (**The cache folders sweep** below).
+Two safety nets, the worktrees pass and the temp sweep, each with their own
+mode, counts and last-run record.
 
 | Pass | What it removes | When |
 |---|---|---|
 | **Worktrees** | A finished Automaton's work branch and its worktree, and the task worktrees and task branches of archived Automata | When the Automaton completes or is cancelled, and again on a periodic sweep for anything that was held back or missed. Archived work goes on the periodic sweep only |
 | **Temp files** | The scratch files and directories the daemon's own worker sessions created in the temporary directory | When the session ends, and again on a periodic sweep for anything that refused to go the first time |
-| **Cache folders** | Stale Go build cache (`go-build`) and Trivy scan-cache (`trivy-scan-cache*`) folders directly under your temp directory, at least 60 minutes old, that no live process holds, made by any program. Only with `cleanup_shared_cache_sweep` on | Not at all on the owner path: once at daemon start, and again on a periodic sweep beside the temp sweep |
 
 The first time something is removed is the **owner** path: the Automaton or
 session cleans up after itself the moment it ends. The periodic sweep is the
@@ -190,66 +190,13 @@ record of what the daemon created is kept in memory, scratch left behind by an
 earlier daemon process (one that crashed, or ran before a restart) is not
 attributed and is left alone; remove those by hand if you want them gone.
 
-**The cache folders sweep.** A build or scan can leave cache folders in
-**your temp directory**: Go's build cache folders (`go-build`) and Trivy's
-scan-cache folders (`trivy-scan-cache*`). The temp sweep does not cover them —
-the daemon never recorded creating them, and they do not carry the `datawatch-`
-prefix.
-
-**This sweep is off by default, and `cleanup_mode` alone does not run it.**
-The daemon does not create these folders and has no way to tell who did: the
-sweep removes them **whichever program made them**, including your own builds
-and other users' tools that share the temp directory. A program that is only
-running from such a folder, without an open file or a working directory in it,
-does not hold it. Switch it on only when everything that shares the temp
-directory may lose these caches:
-
-```sh
-datawatch config set autonomous.automation.cleanup_shared_cache_sweep true
-```
-
-With the switch off the daemon does not look at these folders at all: no
-removal, no report line and no audit event. With it off they can fill the temp
-directory; the disk alert still names the biggest folders there.
-
-With the switch on it runs once when the daemon starts, before the first poll,
-and on every coordinator poll beside the temp sweep, unless the mode is `off`.
-It looks only at entries
-directly under the temp directory (a symbolic link there is counted as skipped
-and never followed; a folder inside a subfolder is outside the pass), and
-removes one only if all of these hold:
-
-1. its name is a Go build cache folder (`go-build`, or `go-build` followed by
-   digits) or a Trivy scan-cache folder (a `trivy*` name containing
-   `scan-cache` or `scan_cache`) — anything else is left and counted as
-   skipped;
-2. it is a directory, not a file or a symbolic link;
-3. it is at least **60 minutes** old by its last modification — a fixed
-   retention, not `cleanup_retention_hours` and not a setting you can change;
-   an age the sweep cannot read is not removable; and
-4. no live process holds it: no open handle into the folder, and no live
-   process with its working directory inside it.
-
-Point 4 is the **liveness probe**. On Linux the daemon walks `/proc` for every
-live process and checks its open files and working directory against the
-folder. On a platform without `/proc` — or when `/proc` cannot be read —
-liveness is **unknown**, and unknown is treated as held: the folder is kept.
-In practice the sweep is a no-op on hosts without a readable `/proc`, even in
-`on` mode; it removes nothing it cannot prove safe.
-
-The mode is the same `autonomous.automation.cleanup_mode` as the other passes:
-`off` does nothing, not even a scan; `report` lists the folders that would be
-removed and removes nothing; `on` removes. The per-pass removal limit
-caps the worktrees and temp passes, not this one. Its result — like the temp
-sweep's — always carries the number of folders removed and the bytes of space
-freed. Where you see it: one summary line in the daemon log per pass
-(`cache-folder-sweep`) with the counts, skip reasons and bytes freed, plus the
-audit event `autonomous_cache_folder_sweep`. A removal that errors is left in
-place and recorded in the pass result, like the other passes.
+The daemon removes only temp folders it recorded, so Go build cache
+(`go-build`) and Trivy scan-cache folders in your temp directory are yours to
+remove.
 
 **The scan itself is its own housekeeper.** The pre-tag run's Trivy scan (the
 `docker-agent-base` step; see the Pre-tag run section of
-`docs/operations.md`) does not wait for the sweep at all: before the scan it
+`docs/operations.md`) cleans up after itself: before the scan it
 creates a **throwaway, isolated cache directory** under the operator's temp
 space — `mktemp -d`, never a fixed shared path — and exports it as
 `TRIVY_CACHE_DIR`, and traps on `EXIT`, `INT` and `TERM` remove that directory
@@ -258,8 +205,7 @@ alike** — so the scan neither reuses a warmed shared cache nor leaves a folder
 behind in the temp directory. The cache is fresh on each run, so the scan
 re-fetches what it needs; that is the trade-off for leaving nothing behind. If
 `trivy` is not on PATH the scan is skipped with a message and no cache
-directory is created. The sweep above remains the net for the stray `go-build`
-and Trivy scan-cache folders it could not remove itself.
+directory is created.
 
 ## What cleanup cannot protect
 
@@ -551,8 +497,7 @@ the counts show what a pass found it could remove.
    or failing refresh never leaves the card blank or blocked, and a failed
    refresh is counted in the daemon stats.
 3. The daemon log carries one summary line per
-   pass (`worktree-cleanup`, `temp-sweep` and `cache-folder-sweep`) with the
-   mode and the counts.
+   pass (`worktree-cleanup` and `temp-sweep`) with the mode and the counts.
 
 ### Moving from report to on
 
@@ -576,12 +521,7 @@ key:
 | MCP | `config_set` with `key: autonomous.automation.cleanup_mode` and `value: on` |
 | CLI | `datawatch config set autonomous.automation.cleanup_mode on` |
 | Comm channel | `configure autonomous.automation.cleanup_mode=on` |
-| PWA | Settings → General → the Automata settings: **Automaton cleanup**, **Sweep shared temp caches**, **Automaton cleanup retention**, **Automaton cleanup limit** and **Automata disk alert** |
-
-The shared cache switch is `autonomous.automation.cleanup_shared_cache_sweep`
-(`true` or `false`, default `false`; any other value is refused). It is set the
-same ways; the MCP `autonomous_config_set` tool calls it
-`automation_cleanup_shared_cache_sweep`.
+| PWA | Settings → General → the Automata settings: **Automaton cleanup**, **Automaton cleanup retention**, **Automaton cleanup limit** and **Automata disk alert** |
 
 `GET /api/config` shows the keys under `autonomous.automation`. A key that was
 never set is not shown; it is running on its default.
@@ -596,10 +536,8 @@ lower of that value and the fixed 80 — and when either is at or above its
 threshold the daemon raises one warning alert that names every over-threshold
 disk with its usage. When the temp disk is the one over, the alert body also
 lists the **biggest folders directly in the temp folder** — the top five —
-each with its approximate size and whether a **running process** holds it — its **ownership**, judged by the same `/proc` liveness probe the sweep uses (an open handle into it, or a process working out of it). That list
-is what points you at what is eating the space; often it is stale `go-build`
-and Trivy scan-cache folders, which the daemon removes only with the shared
-cache sweep switched on.
+each with its approximate size and whether a **running process** holds it — its **ownership**, judged by a `/proc` liveness probe (an open handle into it, or a process working out of it). That list
+is what points you at what is eating the space.
 
 - The alert is **rate limited**: while a disk stays above its threshold it
   fires at most once an hour, not once per poll. The time it last fired is kept
@@ -732,14 +670,11 @@ and never deletes a branch with `-D`, never removes anything outside the
 `automaton/` branch namespace or the daemon's own scratch files, and never
 follows a symbolic link. It also does not hide what it leaves: an entry held
 only because of uncommitted work is reported with the exact files holding it
-and the one action that releases it (below). It never removes a cache folder whose age
-it cannot read or whose liveness it cannot prove — on platforms without a
-readable `/proc`, that is all of them — and the disk alert never removes
+and the one action that releases it (below). The disk alert never removes
 anything, in any mode. The no-space gate reason (temporary folder full) is
 only a label on a gate failure plus an infra-retry path; it removes nothing,
 either. In `off` it does not even run git for the
-cleanup, and it does not scan the cache folders either. In no mode does it
-scan or remove the shared cache folders unless you switched that sweep on. The only thing that
+cleanup. The only thing that
 still runs in `off` is the disk reading and its alert. Its status record is
 guarded the same way: the status file path is resolved once inside the data
 directory, a data directory that is not usable leaves the status recorder

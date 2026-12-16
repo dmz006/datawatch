@@ -220,6 +220,7 @@ func (w *deliveryWiring) start(ctx context.Context, d deliveryDeps) (*delivery.E
 		w.tellKeyUnusable(d, w.keyErr)
 		return nil, nil
 	}
+	openTrustLevels(d.cfg, w.key)
 	if !d.cfg.Delivery.EnabledOn() {
 		fmt.Println("[delivery] the check is off (delivery.enabled: false)")
 		if err := w.startOff(d); err != nil {

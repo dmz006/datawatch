@@ -5,6 +5,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The post-ship hook editor no longer offers the retired registry row built-in for a new hook or for a hook whose kind is changed to built-in; a saved hook that already uses it keeps it.
+
+### Added
+- The same daily pass closes, as wontfix, the finding it wrote about an Automaton that has since been deleted. A finding you wrote or rewrote stays open, and nothing is closed while there are no Automata at all.
+- The daily pass reads every open finding, not only the newest 50, so the finding of a deleted Automaton is closed however many newer findings are open.
+
+### Removed
+- The cleanup no longer removes Go build cache (`go-build`) or Trivy scan-cache folders in the temp folder. The setting that switched this on, `autonomous.automation.cleanup_shared_cache_sweep`, is gone from the config file, the API, the MCP tool, the command line, chat and the web settings, and the audit event it wrote no longer appears. datawatch removes only temp folders it recorded.
+
+### Before you upgrade
+- datawatch no longer removes go-build or Trivy scan-cache folders in any cleanup mode. If you had the switch on, remove those folders yourself when they fill the temp disk.
+- A config file that still holds the old key loads, and the key is dropped the next time the file is saved. Setting it with `PUT /api/config`, `config set` or `configure` now answers "no such setting"; `PUT /api/autonomous/config` ignores it, as it does any unknown field.
+
+### Fixed
+- An Automaton that is finished (even with its branch not yet landed), failed, needs_review or held no longer counts as holding a lane in lane utilization, and neither does a task waiting out a back-off.
+- The decision log entries an Automaton's 200-entry cap used to drop are now kept. Before an entry leaves the record it is appended, once and oldest first, to a history file beside the record (autonomous/prds/<id>.decisions.jsonl). Once also holds after a failed or interrupted save; after a restart or a failed append it is checked against the last 400 lines of the file, within the limits the operations guide states. The record and every screen show the same 200 entries as before. Nothing reads the file yet (no screen, command, route or tool), no setting is added, and entries dropped before this change cannot be recovered.
+
 ## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
 
 

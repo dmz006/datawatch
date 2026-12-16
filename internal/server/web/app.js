@@ -27899,7 +27899,6 @@ const GENERAL_CONFIG_FIELDS = [
     // status card in the Automata overview reads GET /api/autonomous/cleanup.
     { key: 'autonomous.automation.cleanup_mode', label: 'Automaton cleanup (off, report or on; default report)', labelKey: 'settings_automation_cleanup_mode', type: 'select', options: ['off', 'report', 'on'], default: 'report' },
     { key: 'autonomous.automation.cleanup_archived', label: 'Clean up archived Automata like other finished ones (default on)', labelKey: 'settings_automation_cleanup_archived', helpKey: 'settings_automation_cleanup_archived_help', type: 'toggle' },
-    { key: 'autonomous.automation.cleanup_shared_cache_sweep', label: 'Sweep shared temp caches (go-build and Trivy scan caches made by any program, also removed when cleanup is on; default off)', labelKey: 'settings_automation_cleanup_shared_cache_sweep', type: 'toggle' },
     { key: 'autonomous.automation.cleanup_retention_hours', label: 'Automaton cleanup retention (hours a finished Automaton worktree is kept before cleanup, whole number, default 24)', labelKey: 'settings_automation_cleanup_retention_hours', type: 'number', placeholder: '24', min: 1, step: 1, default: '24' },
     { key: 'autonomous.automation.cleanup_max_removals_per_pass', label: 'Automaton cleanup limit (most Automaton entries removed in one pass, whole number, default 10)', labelKey: 'settings_automation_cleanup_max_removals_per_pass', type: 'number', placeholder: '10', min: 1, step: 1, default: '10' },
     // Checks and ship steps — each mode is off, shadow (record only) or on (default). The cards in
@@ -31058,7 +31057,7 @@ function _postShipRowHTML(h, i) {
     + `</select>`;
   const action = isBuiltin
     ? `<select class="form-select" style="font-size:11px;width:auto;" onchange="_postShipSetBuiltin(${i}, this.value)">`
-      + POST_SHIP_BUILTINS.map(b => `<option value="${b}"${h.builtin === b ? ' selected' : ''}>${escHtml(POST_SHIP_BUILTIN_LABEL_KEYS[b] ? t(POST_SHIP_BUILTIN_LABEL_KEYS[b]) : b)}</option>`).join('')
+      + POST_SHIP_BUILTINS.filter(b => b !== 'registry_row' || h.builtin === 'registry_row').map(b => `<option value="${b}"${h.builtin === b ? ' selected' : ''}>${escHtml(POST_SHIP_BUILTIN_LABEL_KEYS[b] ? t(POST_SHIP_BUILTIN_LABEL_KEYS[b]) : b)}</option>`).join('')
       + `</select>`
     : `<input type="text" class="form-input" style="font-size:11px;flex:1;min-width:120px;" value="${escHtml(h.command)}" placeholder="${escHtml(t('post_ship_hook_command_placeholder'))}" onchange="_postShipSetCommand(${i}, this.value)" />`;
   return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -31100,7 +31099,7 @@ function addPostShipHook() {
     _postShipHooksStatus(String(t('post_ship_hook_max')).replace('{max}', String(POST_SHIP_HOOKS_MAX)), false);
     return;
   }
-  hooks.push({ name: '', kind: 'builtin', builtin: 'registry_row', command: '', enabled: false });
+  hooks.push({ name: '', kind: 'builtin', builtin: 'parity_issue', command: '', enabled: false });
   window._postShipHooks = hooks;
   _postShipRenderHooks();
 }
@@ -31127,7 +31126,7 @@ function _postShipSetEnabled(i, v) { _postShipSet(i, { enabled: !!v }); }
 function _postShipSetKind(i, v) {
   const hooks = window._postShipHooks || [];
   if (!hooks[i]) return;
-  if (v === 'builtin') hooks[i] = Object.assign({}, hooks[i], { kind: 'builtin', builtin: hooks[i].builtin || 'registry_row' });
+  if (v === 'builtin') hooks[i] = Object.assign({}, hooks[i], { kind: 'builtin', builtin: (hooks[i].builtin && hooks[i].builtin !== 'registry_row') ? hooks[i].builtin : 'parity_issue' });
   else hooks[i] = Object.assign({}, hooks[i], { kind: 'command', command: hooks[i].command || '' });
   window._postShipHooks = hooks;
   _postShipRenderHooks();

@@ -42,6 +42,26 @@ func TestOutputEndsWithCompletion(t *testing.T) {
 		"echoed launch command":                      {"$ claude; echo 'DATAWATCH_COMPLETE: claude done'\n", false},
 		"task text wrapped to start with the marker": {"❯ end with a line that starts with\n  DATAWATCH_COMPLETE: in the report and the message\n\n● Reading the job file.\n" + tailBox, false},
 		"empty": {"", false},
+
+		"new idle compaction note after it": {marker + "\n\n✻ Baked for 1m 45s · done 4:20 PM\n\n∷ Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"new idle compaction note, wrapped": {marker + "\n\n✻ Baked for 1m 45s · done 4:20 PM\n\n∷ Compacted while idle, before the prompt cache expired\n" +
+			"  · turn off with \"idleCompaction\": false in\n  settings.json\n" + tailBox, true},
+		"old conversation-compacted note after it": {marker + "\n\n✻ Conversation compacted\n" + tailBox, true},
+		"other glyph, same words":                  {marker + "\n\n◆ Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"answer in the new glyph":                  {marker + "\n\n∷ Continuing with the next job.\n" + tailBox, false},
+		"answer after the note":                    {marker + "\n\n∷ Compacted while idle, before the prompt cache expired\n\n● Continuing with the next job.\n" + tailBox, false},
+		"input line that quotes the note":          {marker + "\n\n❯ Conversation compacted, please redo it\n" + tailBox, false},
+		"tool result with the words":               {marker + "\n\n  ⎿  Compacted while idle\n" + tailBox, false},
+		"plain sentence with the words":            {marker + "\n\nCompacted while idle, then more text\n" + tailBox, false},
+		"no-break space after the glyph":           {marker + "\n\n◆\u00a0Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"two spaces after the glyph":               {marker + "\n\n∷  Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"no-break space after the answer glyph":    {marker + "\n\n●\u00a0Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"two spaces after the answer glyph":        {marker + "\n\n●  Compacted while idle, before the prompt cache expired\n" + tailBox, true},
+		"no space after the glyph":                 {marker + "\n\n∷Compacted while idle, then more text\n" + tailBox, false},
+		"markdown bullet with the words":           {marker + "\n\n- Compacted while idle, then more text\n" + tailBox, false},
+		"longer word after the words":              {marker + "\n\n∷ Compacted while idleness was logged\n" + tailBox, false},
+		"first words later in a line":              {marker + "\n\nThe lane printed ∷ Compacted while idle and stayed open\n" + tailBox, false},
+		"second words later in a line":             {marker + "\n\nThe log says Conversation compacted twice\n" + tailBox, false},
 	} {
 		if got := OutputEndsWithCompletion(c.pane); got != c.want {
 			t.Errorf("%s: got %v, want %v", name, got, c.want)

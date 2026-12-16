@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path"
@@ -1869,9 +1870,8 @@ func (r *Runner) insertChangelog(version, title string) (string, error) {
 	return "inserted the heading for v" + version, nil
 }
 
-// changelogDraft is the changelog entry the Automaton drafted, as the
-// candidate holds it, without a version heading of its own; "" when there is
-// none.
+// The record is read only when the draft file is absent: falling back from a refused file would
+// put generated text in place of what a person may have written.
 func (s *runState) changelogDraft() string {
 	id := s.req.AutomatonID
 	if !automatonFileID.MatchString(id) {
@@ -1879,6 +1879,9 @@ func (s *runState) changelogDraft() string {
 	}
 	rel := strings.ReplaceAll(genartifacts.DefaultPaths()[genartifacts.ChangelogDraft], genartifacts.IDPlaceholder, id)
 	data, err := s.r.readInside(rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		data, err = s.recordedChangelogDraft(id), nil
+	}
 	if err != nil || len(data) > maxChangelogDraftBytes {
 		return ""
 	}

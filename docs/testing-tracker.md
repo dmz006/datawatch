@@ -86,6 +86,12 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Post-ship hook editor — retired registry row not offered — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Post-ship hook editor built-in picker | `app-post-ship-picker.test.js` (node) | Real `app.js` loaded in a sandbox; add and kind-change paths; saved registry_row hook | New and kind-changed hooks default to parity_issue and do not offer registry_row; a saved registry_row hook keeps it | Node unit | **Yes** | PASS (red before the change) | **No** | Browser not run. |
+
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -186,6 +192,15 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## The daily plan-link pass closes a deleted Automaton's finding
+
+| Feature | Test Name | Tested? | Validated? | Notes |
+|---|---|---|---|---|
+| The pass's own unclosed finding about a deleted Automaton is closed as wontfix; a person's, a closed one and an unreadable record's are left | `TestPlanLinkGone*` | **Yes** (Go, real stores in temp folders) | No | Nothing is closed while there are no Automata |
+| The finding of a deleted Automaton is closed with more than 50 newer open findings | `TestPlanLinkGoneFindingIsClosedBehindFiftyNewerOpen` | **Yes** (Go, real stores in temp folders; red on the branch before the page fix) | No | Creates 52 Automata with a one-second gap |
+
+---
+
 ## Unlinked-Automaton warning — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -203,6 +218,36 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 |---|---|---|---|---|---|---|---|---|
 | `rtk.write_rules_files` is gone: an old config file loads and drops the key at save, the settings routes treat it as unknown, and a session start leaves `AGENT.md` and `CLAUDE.md` unchanged | `TestRemovedRulesWriteKeyStillLoads`, `TestRemovedRulesWriteKeyIsDroppedOnSave`, `TestRemovedRulesWriteSettingOnTheRoutes`, `TestRemovedRulesWriteSessionStartLeavesRulesFiles` | `go test ./internal/config ./internal/server ./internal/session -run RemovedRulesWrite` | Real temp files and a real git repository; the session runs on the fake terminal | Unit | Yes | Pass | No | No daemon or browser run |
 | Each cleanup of old blocks handles a file once and records it; a missing file or an error is tried again; a record that cannot be read changes nothing | `TestCleanupOnce*`, `TestCleanupRecord*` | `go test ./internal/session ./internal/autonomous ./internal/platformcontext -run 'CleanupOnce\|CleanupRecord'` | Real temp folders and git repositories; a fake git for the step failures | Unit | Yes | Pass | No | No daemon run |
+
+---
+
+## The cache folder sweep and its setting are removed (Unreleased)
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| No cleanup pass removes a temp folder datawatch did not record | `TestCleanupLeavesFoldersDatawatchDidNotRecord` | `go test ./internal/autonomous -run '^TestCleanupLeavesFoldersDatawatchDidNotRecord$'` | Stale go-build and Trivy scan-cache folders survive the daemon start pass with cleanup on and the old key set; no sweep audit event | unit | Yes | Pass | No | Not run on a daemon. |
+| A config file holding the old key loads and drops it on save | `TestRemovedCacheSweepKeyStillLoads`, `TestRemovedCacheSweepKeyIsDroppedOnSave` | `go test ./internal/config -run RemovedCacheSweep` | `Load` and `LoadSecure` read the file without error; the saved file no longer holds the key | unit | Yes | Pass | No | Not run on a daemon. |
+| The REST routes neither show nor store the old key | `TestRemovedCacheSweepSettingOnTheRoutes` | `go test ./internal/server -run RemovedCacheSweep` | GET shows no key; PUT /api/config answers 400 naming it unknown and stores the other key; PUT /api/autonomous/config ignores it | unit | Yes | Pass | No | Handler calls, not a running daemon. |
+| autonomous_config_set no longer takes the argument | `TestRemovedCacheSweepToolArgument` | `go test ./internal/mcp -run RemovedCacheSweep` | The argument is not declared and nothing is sent for it | unit | Yes | Pass | No | Stand-in REST server. |
+
+---
+
+## Decision history file for the 200-entry cap (Unreleased)
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Decision history file | `TestDecisionHistoryKeepsTheEntriesTheCapDrops` | `go test ./internal/autonomous -run '^TestDecisionHistoryKeepsTheEntriesTheCapDrops$'` | 250 entries leave the newest 200 in the record and the oldest 50 in the history, in order and each once, also for later appends, `MutatePRD` and `CommitPRDIfRev` | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryBelowTheCapWritesNothing` | `go test ./internal/autonomous -run '^TestDecisionHistoryBelowTheCapWritesNothing$'` | No history file below the cap; entries cut in memory by the add-and-trim shape reach it | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryAfterARestartAddsNoRepeat` | `go test ./internal/autonomous -run '^TestDecisionHistoryAfterARestartAddsNoRepeat$'` | A restart and a replayed crash that drops as many entries again add no repeat | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryWriteFailureKeepsTheEntries` | `go test ./internal/autonomous -run '^TestDecisionHistoryWriteFailureKeepsTheEntries$'` | A history that cannot be written fails the save and loses nothing | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryGoesWithTheAutomaton` | `go test ./internal/autonomous -run '^TestDecisionHistoryGoesWithTheAutomaton$'` | Deleting an Automaton and its child removes their history files; a history that cannot be removed keeps the record | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryArchiveRewriteFailureLosesNothing` | `go test ./internal/autonomous -run '^TestDecisionHistoryArchiveRewriteFailureLosesNothing$'` | An archive whose record rewrite fails loses no entry when the next save cuts | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryRestoreFailureThenRetryWritesOnce` | `go test ./internal/autonomous -run '^TestDecisionHistoryRestoreFailureThenRetryWritesOnce$'` | A restore whose record write fails and is retried writes its surplus once | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryFailedRecordWriteThenSaveAddsNoRepeat` | `go test ./internal/autonomous -run '^TestDecisionHistoryFailedRecordWriteThenSaveAddsNoRepeat$'` | After a failed record write, later saves that cut fewer, as many or more entries add no repeat | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryReplayOfFewerEntriesAddsNoRepeat` | `go test ./internal/autonomous -run '^TestDecisionHistoryReplayOfFewerEntriesAddsNoRepeat$'` | After an interrupted save, also an interrupted restore, smaller and larger cuts add no repeat, also when a save that cuts nothing comes first | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryHalfWrittenLineIsRepaired` | `go test ./internal/autonomous -run '^TestDecisionHistoryHalfWrittenLineIsRepaired$'` | A half-written last line stays on its own line and no whole entry is written twice, after a restart or a failed append | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryIdenticalEntriesAreBothKept` | `go test ./internal/autonomous -run '^TestDecisionHistoryIdenticalEntriesAreBothKept$'` | Two entries identical in every field are both written | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
+| Decision history file | `TestDecisionHistoryReplayBoundAfterARestart` | `go test ./internal/autonomous -run '^TestDecisionHistoryReplayBoundAfterARestart$'` | After a restart an entry differing in any field is written; an identical one, or one more than 400 lines back, behaves as the operations guide states | unit | Yes | Pass | No | Not run on a daemon; the supervisor checks the 14 Automata at the cap after the lander deploys, when the history file appears on their next save |
 
 ---
 
@@ -1717,6 +1762,17 @@ The lane utilization view and the requirements report show the verifier slots: t
 | Verifier slots: lane utilization carries the slots | `TestLaneUtilizationHasVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestLaneUtilizationHasVerifierSlots'` | The lane utilization view and its JSON carry the verifier slot counts from the real capacity ledger | Unit | Yes | Pass | No | |
 | Verifier slots: requirements text shows the slots | `TestRequirementsReportTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestRequirementsReportTextShowsVerifierSlots'` | The capability requirements report text shows the verifier slots line | Unit | Yes | Pass | No | |
 | Verifier slots: CLI text shows the slots | `TestLaneUtilizationTextShowsVerifierSlots` | `env -u TMUX -u TMUX_TMPDIR go test ./cmd/datawatch -count=1 -run 'TestLaneUtilizationTextShowsVerifierSlots'` | The CLI lane utilization text shows the verifier slots line when there are slots | Unit | Yes | Pass | No | |
+
+## Lane occupancy: finished or waiting Automatons and back-off — `GET /api/autonomous/lane-utilization` — unreleased
+
+Lane utilization no longer counts a completed Automaton waiting for its merge, or a task waiting out a backend back-off, as holding a lane. Defect 69cc0001 of feature 08-F038. Operator guide: [howto/lane-utilization.md](howto/lane-utilization.md).
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Lane utilization: a waiting Automaton does not occupy a lane | `TestAutomatonWaitingForMergeDoesNotOccupyALane` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestAutomatonWaitingForMergeDoesNotOccupyALane'` | A completed Automaton with a pending landing shows 7200 s busy, not 10800 s, for a 3 h task | Unit | Yes | Pass | No | Fails on base d5eb7af2a |
+| Lane utilization: a task in back-off does not occupy a lane | `TestAutomatonInBackoffDoesNotOccupyALane` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestAutomatonInBackoffDoesNotOccupyALane'` | A task waiting out a backend back-off does not hold a lane in the busy figure | Unit | Yes | Pass | No | Fails on base d5eb7af2a |
+| Lane utilization: a failed, needs_review or held Automaton does not occupy a lane | `TestAutomatonStoppedForTheOperatorDoesNotOccupyALane` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestAutomatonStoppedForTheOperatorDoesNotOccupyALane'` | A failed, needs_review or held Automaton with a 3 h task shows 7200 s busy, not 10800 s | Unit | Yes | Pass | No | Red when the status case in the lane-use check is removed |
+| Lane utilization: a task waiting without a back-off keeps its lane | `TestTaskWaitingWithoutABackoffStillOccupiesItsLane` | `env -u TMUX -u TMUX_TMPDIR go test ./internal/autonomous -count=1 -run 'TestTaskWaitingWithoutABackoffStillOccupiesItsLane'` | A task waiting for capacity while only another backend is in back-off still shows 10800 s busy | Unit | Yes | Pass | No | Red when the back-off check ignores which backend is backed off |
 
 ## Housekeeping repairs — `GET /api/autonomous/housekeeping-repairs`, `housekeeping_repairs`, `autonomous housekeeping-repairs`, and the `autonomous.housekeeping_repairs.*` settings — unreleased
 

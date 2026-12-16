@@ -261,11 +261,18 @@ func (m *Manager) laneUtilizationTasks(mcfg Config, start, now time.Time) []lane
 		prd    PRD
 		stage  string
 		queued time.Time
+		// ended: the Automaton is finished or waits on review, merge or the
+		// operator, so no task of it uses a lane any more.
+		ended bool
 	}
 	var raws []rawTask
 	prds := m.store.ListPRDs()
+	m.mu.Lock()
+	backoff := m.backoff
+	m.mu.Unlock()
 	m.readLocked(func() {
 		for _, p := range prds {
+			ended := !laneUtilizationAutomatonUsesLane(p.Status)
 			for si := range p.Story {
 				s := &p.Story[si]
 				for ti := range s.Tasks {
@@ -274,6 +281,9 @@ func (m *Manager) laneUtilizationTasks(mcfg Config, start, now time.Time) []lane
 						continue
 					}
 					end := laneUtilizationTaskEnd(t, now)
+					if ended {
+						end = laneUtilizationTaskStopped(t, now)
+					}
 					if end.Before(start) {
 						continue
 					}
@@ -287,6 +297,7 @@ func (m *Manager) laneUtilizationTasks(mcfg Config, start, now time.Time) []lane
 						prd:    PRD{ID: p.ID, Title: p.Title, Backend: p.Backend, Model: p.Model, AutomationID: p.AutomationID, LanePreference: p.LanePreference},
 						stage:  s.Title,
 						queued: q,
+						ended:  ended,
 					})
 				}
 			}
@@ -299,10 +310,13 @@ func (m *Manager) laneUtilizationTasks(mcfg Config, start, now time.Time) []lane
 			auto, _ = m.automations.Get(r.prd.AutomationID)
 		}
 		task, story, prd := r.task, r.story, r.prd
-		backend, _ := admittedWorker(&task, &story, &prd, auto, executionFallbackBackend(mcfg, &prd))
+		backend, model := admittedWorker(&task, &story, &prd, auto, executionFallbackBackend(mcfg, &prd))
 		var end time.Time
-		if !laneFillRunningTask[task.Status] {
-			end = laneUtilizationTaskEnd(&task, now)
+		if !laneFillRunningTask[task.Status] || r.ended || laneUtilizationBackedOff(&task, backoff, backend, model) {
+			end = laneUtilizationTaskStopped(&task, now)
+			if end.Before(start) {
+				continue
+			}
 		}
 		out = append(out, laneUtilizationTask{
 			prdID: prd.ID, title: prd.Title, stage: r.stage, kind: task.Kind,
@@ -319,6 +333,12 @@ func laneUtilizationTaskEnd(t *Task, now time.Time) time.Time {
 	if laneFillRunningTask[t.Status] {
 		return now
 	}
+	return laneUtilizationTaskStopped(t, now)
+}
+
+// laneUtilizationTaskStopped is laneUtilizationTaskEnd for a task that no
+// longer uses its lane whatever its status says.
+func laneUtilizationTaskStopped(t *Task, now time.Time) time.Time {
 	if t.CompletedAt != nil {
 		return *t.CompletedAt
 	}
@@ -329,6 +349,26 @@ func laneUtilizationTaskEnd(t *Task, now time.Time) time.Time {
 		return *t.StartedAt
 	}
 	return now
+}
+
+// laneUtilizationAutomatonUsesLane is false for an Automaton that is finished,
+// even with its branch unlanded, or waits on review or the operator.
+func laneUtilizationAutomatonUsesLane(s PRDStatus) bool {
+	switch NormalizePRDStatus(s) {
+	case PRDFailed, PRDNeedsReview, PRDHeld:
+		return false
+	}
+	return !laneFillTerminal(s)
+}
+
+// laneUtilizationBackedOff says a task waiting for a slot is waiting out its
+// backend's back-off (status code awaiting_backoff_end) and uses no lane.
+func laneUtilizationBackedOff(t *Task, b *Backoff, backend, model string) bool {
+	if b == nil || (t.Status != TaskQueued && t.Status != TaskWaitingCapacity) {
+		return false
+	}
+	blocked, _ := b.BlockedModel(backend, model)
+	return blocked
 }
 
 type laneInterval struct{ start, end time.Time }

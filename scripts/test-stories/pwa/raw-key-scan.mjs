@@ -44,7 +44,7 @@ const RAW_KEY_ALLOW = [
   { text: 'device_aliases', where: 'code [view=settings', reason: 'configuration section name inside a code element' },
   { text: 'retry', where: 'automata-event-kind-retry', reason: 'event kind id on a filter chip' },
   {
-    texts: ['list_schedule_results', 'autonomous_cache_folder_sweep', 'autonomous_temp_sweep', 'cpu_pct', 'mem_pct', 'disk_pct',
+    texts: ['list_schedule_results', 'autonomous_temp_sweep', 'cpu_pct', 'mem_pct', 'disk_pct',
       'gpu_pct', 'uptime_seconds', 'sampled_at_unix_ms', 'plugin_enabled', 'tick_interval_ms', 'process_tree', 'ollama_tap',
       'ebpf_enabled', 'prd_id', 'story_id'],
     where: 'view=observer', reason: 'API field, job and scope names the Observer view shows verbatim',

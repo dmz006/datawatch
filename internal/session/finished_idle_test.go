@@ -104,6 +104,30 @@ func TestFinishedIdle_ProvenSessionIsEndedAndSlotFreed(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/sessions-deep-dive.md, "Ending finished idle sessions": a session whose screen ends on its completion line followed only by turn notes and the input box is ended after the period.
+func TestFinishedIdle_IdleCompactionNoteDoesNotBlockTheClose(t *testing.T) {
+	r := newIdleRig(t)
+	if ended := r.run(6 * time.Minute); len(ended) != 0 {
+		t.Fatalf("ended before the period ran out: %v", ended)
+	}
+	r.fake.Pane["cs-f001"] = strings.Replace(finishedPane, "4m 2s\n",
+		"4m 2s\n\n∷ Compacted while idle, before the prompt cache expired\n", 1)
+	ended := r.run(6 * time.Minute)
+	if len(ended) != 1 || ended[0] != r.sess.FullID {
+		t.Fatalf("ended = %v, want the session 12 minutes after the first check", ended)
+	}
+	got, _ := r.mgr.GetSession(r.sess.FullID)
+	if got.State != StateComplete {
+		t.Errorf("state = %s, want complete", got.State)
+	}
+	if len(r.released) != 1 {
+		t.Errorf("capacity slot releases = %v, want exactly this session", r.released)
+	}
+	if !strings.Contains(got.EndNote, "finished and idle") {
+		t.Errorf("end note = %q, want the reason", got.EndNote)
+	}
+}
+
 func TestFinishedIdle_OffByDefault(t *testing.T) {
 	r := newIdleRig(t)
 	r.mgr.SetConfig(&config.Config{})
@@ -154,6 +178,11 @@ func TestFinishedIdle_UnprovenSessionsAreLeft(t *testing.T) {
 				r.t.Fatal(err)
 			}
 		},
+		"answer in the compaction glyph after the marker":  pane("DATAWATCH_COMPLETE: done\n\n∷ Continuing with the next job.\n" + box),
+		"question in ● with the conversation note's words": pane("DATAWATCH_COMPLETE: done\n\n● Conversation compacted. Before I go on: should I push the branch now?\n" + box),
+		"question in ⏺ with the conversation note's words": pane("DATAWATCH_COMPLETE: done\n\n⏺ Conversation compacted. Before I go on: should I push the branch now?\n" + box),
+		"question in ⏺ with the idle note's words":         pane("DATAWATCH_COMPLETE: done\n\n⏺ Compacted while idle containers were running; should I remove them?\n" + box),
+		"question in • with the idle note's words":         pane("DATAWATCH_COMPLETE: done\n\n• Compacted while idle containers were running; should I remove them?\n" + box),
 		"pending scheduled input": func(r *idleRig) {
 			st, err := NewScheduleStore(r.t.TempDir() + "/sched.json")
 			if err != nil {

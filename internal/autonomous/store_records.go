@@ -94,6 +94,13 @@ type prdRecords struct {
 	deleted  map[string]struct{}
 	allDirty bool
 	hashes   map[string][sha256.Size]byte
+	// decWindow is each record's decision log at its last settle, the only way
+	// to see entries a caller cut in memory since.
+	decWindow map[string][]Decision
+	// decAhead is the lines already in a record's history that the record holds
+	// too. decUnsure marks a record whose history may hold more than is known.
+	decAhead  map[string][][]byte
+	decUnsure map[string]bool
 
 	// lastFlush is when the last Automaton write went through flushPRDsLocked
 	// (not the archive's own rewrites); the background archive pass waits for
@@ -112,6 +119,10 @@ func newPRDRecords() prdRecords {
 		dirty:   map[string]struct{}{},
 		deleted: map[string]struct{}{},
 		hashes:  map[string][sha256.Size]byte{},
+
+		decWindow: map[string][]Decision{},
+		decAhead:  map[string][][]byte{},
+		decUnsure: map[string]bool{},
 	}
 }
 
@@ -188,6 +199,9 @@ func (s *Store) persistDeleted(ids ...string) error {
 	for _, id := range ids {
 		delete(s.rec.dirty, id)
 		delete(s.rec.hashes, id)
+		delete(s.rec.decWindow, id)
+		delete(s.rec.decAhead, id)
+		delete(s.rec.decUnsure, id)
 		s.rec.deleted[id] = struct{}{}
 		s.refreshSummaryLocked(id)
 	}
@@ -200,17 +214,29 @@ func (s *Store) flushPRDsLocked() error {
 	s.rec.lastFlush = time.Now()
 	if !s.rec.active {
 		// Old whole-file format (migration failed or not yet possible).
+		deleted := s.rec.deleted
 		s.rec.dirty = map[string]struct{}{}
 		s.rec.deleted = map[string]struct{}{}
 		s.rec.allDirty = false
-		return writeJSONL(filepath.Join(s.dir, prdLegacyFile), len(s.prds), func(emit func(any) error) error {
+		if err := writeJSONL(filepath.Join(s.dir, prdLegacyFile), len(s.prds), func(emit func(any) error) error {
 			for _, p := range s.prds {
 				if err := emit(p); err != nil {
 					return err
 				}
 			}
 			return nil
-		})
+		}); err != nil {
+			return err
+		}
+		for _, p := range s.prds {
+			s.recordHistoryLocked(p)
+		}
+		for id := range deleted {
+			if _, live := s.prds[id]; !live {
+				s.recordRemovedLocked(id, nil)
+			}
+		}
+		return nil
 	}
 	if s.rec.allDirty {
 		for id := range s.prds {
@@ -231,6 +257,7 @@ func (s *Store) flushPRDsLocked() error {
 			continue
 		}
 		delete(s.rec.deleted, id)
+		s.recordRemovedLocked(id, nil)
 	}
 	for id := range s.rec.dirty {
 		p, ok := s.prds[id]
@@ -251,6 +278,9 @@ func (s *Store) flushPRDsLocked() error {
 
 func (s *Store) removePRDFiles(id string) error {
 	delete(s.rec.hashes, id)
+	delete(s.rec.decWindow, id)
+	delete(s.rec.decAhead, id)
+	delete(s.rec.decUnsure, id)
 	return s.removeRecordFiles(recordName(id))
 }
 
@@ -269,6 +299,14 @@ func (s *Store) removeRecordFiles(name string) error {
 	if err != nil {
 		return err
 	}
+	histFile, err := containedElement(dir, name+decisionHistorySuffix)
+	if err != nil {
+		return err
+	}
+	// First, so a failure leaves the record in place and the delete is retried.
+	if err := os.Remove(histFile); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	if err := os.RemoveAll(filesDir); err != nil {
 		return err
 	}
@@ -281,7 +319,18 @@ func (s *Store) removeRecordFiles(name string) error {
 // writePRDRecord writes one PRD: side files first, then the record, then
 // removal of side files the record no longer references. A PRD whose record
 // bytes equal the last write is skipped.
-func (s *Store) writePRDRecord(p *PRD) error {
+func (s *Store) writePRDRecord(p *PRD) (err error) {
+	window, held := s.rec.decWindow[p.ID]
+	// Writes that skip SavePRD (task saves, MutatePRD, restore) meet the cap here.
+	cut, err := s.settleDecisionsLocked(p)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			s.unsettleDecisionsLocked(p.ID, window, held, cut)
+		}
+	}()
 	rec, sides, truncated, err := s.encodePRDRecord(p)
 	if err != nil {
 		return fmt.Errorf("encode prd %s: %w", p.ID, err)
@@ -319,6 +368,7 @@ func (s *Store) writePRDRecord(p *PRD) error {
 	s.rec.fileWrites++
 	s.rec.truncated += int64(truncated)
 	s.rec.hashes[p.ID] = sum
+	s.recordHistoryLocked(p)
 	// Drop side files this record no longer references.
 	if entries, err := os.ReadDir(filesDir); err == nil {
 		for _, e := range entries {
@@ -491,6 +541,9 @@ func (s *Store) adoptPRD(p *PRD) {
 	p.Status = NormalizePRDStatus(p.Status)
 	migrateGuidedMode(p) // BL406 Phase 5 — B111's real fix
 	s.prds[p.ID] = p
+	s.rec.decWindow[p.ID] = append([]Decision(nil), p.Decisions...)
+	// A save interrupted before this load may have appended to the history.
+	s.rec.decUnsure[p.ID] = true
 	for i := range p.Story {
 		st := &p.Story[i]
 		s.stories[st.ID] = st

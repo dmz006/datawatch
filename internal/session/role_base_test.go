@@ -45,6 +45,17 @@ func TestCustomRoleBasedOnSupervisorOneShotPassEnds(t *testing.T) {
 }
 
 // Decision 2026-12-03: a role added by the operator behaves like its base role.
+func TestCustomRoleBasedOnSupervisorIsNotClosedAsFinishedIdle(t *testing.T) {
+	withRoleBases(t, map[string]string{"night-watch": "supervisor"})
+	r := newIdleRig(t)
+	r.sess.LaunchRole = "night-watch"
+	if err := r.mgr.store.Save(r.sess); err != nil {
+		t.Fatal(err)
+	}
+	r.wantLeft(r.run(40 * time.Minute))
+}
+
+// Decision 2026-12-03: a role added by the operator behaves like its base role.
 func TestBuiltInWordsBehaveAsBefore(t *testing.T) {
 	for _, set := range []bool{false, true} {
 		if set {

@@ -1265,6 +1265,10 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("create session manager: %w", err)
 	}
+	// Deferred before the session manager's close so that it runs after it.
+	statusHistory, closeStatusHistory := openStatusHistory(expandHome(cfg.DataDir), encKey)
+	defer closeStatusHistory()
+	mgr.Store().SetStatusLog(statusHistory)
 	// Session store writes are coalesced by a background writer; flush and
 	// stop it on every exit path.
 	defer func() { _ = mgr.Close() }()
@@ -4307,6 +4311,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				if prErr != nil {
 					fmt.Printf("[warn] plan records store: %v\n", prErr)
 				} else {
+					prStore.SetStatusLog(statusHistory)
 					httpServer.SetPlanRecords(prStore)
 					supervisorPlanRecords = prStore
 					// Daily plan-status reconcile: roll every plan up from its
@@ -5019,9 +5024,6 @@ func runStart(cmd *cobra.Command, _ []string) error {
 				CleanupRetentionHours:     acfgIn.Automation.CleanupRetentionHours,
 				CleanupMaxRemovalsPerPass: acfgIn.Automation.CleanupMaxRemovalsPerPass,
 				DiskAlertPercent:          acfgIn.Automation.DiskAlertPercent,
-				// Off by default: the shared-cache sweep removes caches any
-				// process made.
-				CleanupSharedCacheSweep: acfgIn.Automation.CleanupSharedCacheSweep,
 				// Uncommitted-work keys: raw values; the manager's Effective*
 				// accessors resolve the defaults (hold, task_files).
 				UncommittedWorkPolicy: acfgIn.Automation.UncommittedWorkPolicy,
@@ -7252,6 +7254,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		} else {
 			autonomousMgrRef = amgr // BL244 — expose for plugin context wiring below
 			engineSessions.engine = amgr
+			// Attached before anything below can save, so no change is missed.
+			amgr.Store().SetStatusLog(statusHistory)
+			amgr.AutomationStore().SetStatusLog(statusHistory)
 			// The protected-paths check clears only what the daemon itself
 			// writes into a rules file; the session manager knows the parts
 			// that depend on a session or the configuration. Wired before

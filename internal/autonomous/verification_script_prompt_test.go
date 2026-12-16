@@ -357,7 +357,6 @@ func TestVerifyStable_SuffixCarriesHelperAndPlannerRules(t *testing.T) {
 	got := m.verificationScriptSuffix(&PRD{ProjectDir: t.TempDir()})
 	for _, want := range []string{
 		VerificationScriptHelperText(),
-		"make sync-docs",
 		"git merge-base",
 		"cumulative",
 		"Do not generate a per-story gate.",
@@ -369,10 +368,10 @@ func TestVerifyStable_SuffixCarriesHelperAndPlannerRules(t *testing.T) {
 			t.Errorf("suffix missing %q", want)
 		}
 	}
-	if i, j := strings.Index(got, "make sync-docs"), strings.Index(got, "Do NOT inline"); i < 0 || j < 0 || i > j {
+	if i, j := strings.Index(got, "6. One shared, cumulative allowed-file list"), strings.Index(got, "Do NOT inline"); i < 0 || j < 0 || i > j {
 		t.Errorf("helper rules must precede the Do NOT inline sentence")
 	}
-	if i, j := strings.Index(got, "5. If the listed"), strings.Index(got, "make sync-docs"); i < 0 || i > j {
+	if i, j := strings.Index(got, "5. If the listed"), strings.Index(got, "6. One shared, cumulative allowed-file list"); i < 0 || i > j {
 		t.Errorf("helper rules must follow rule 5")
 	}
 	if regexp.MustCompile(`\bv?\d+\.\d+\.\d+\b`).MatchString(got) {
