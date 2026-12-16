@@ -7,10 +7,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - The post-ship hook editor no longer offers the retired registry row built-in for a new hook or for a hook whose kind is changed to built-in; a saved hook that already uses it keeps it.
+- A role you add is treated like its base role by scheduled starts, one-shot pass ending, the finished-idle rule and the capacity admission query. Its name, and the names verifier, planner and judge, cannot resume a pause.
+- The served API description (`internal/server/web/openapi.yaml`) is brought up to date for the 10.0 blocks; lines whose code is not on main are left out.
 
 ### Added
 - The same daily pass closes, as wontfix, the finding it wrote about an Automaton that has since been deleted. A finding you wrote or rewrote stays open, and nothing is closed while there are no Automata at all.
 - The daily pass reads every open finding, not only the newest 50, so the finding of a deleted Automaton is closed however many newer findings are open.
+- datawatch now records status changes of Automata, stories, tasks, Automations, plans and sessions in `status-history.log` in the data folder (encrypted when encryption is on). No screen, command or API reads it yet, and nothing rotates it.
+- A change to the rules of a running session whose launch role has rules now creates a rules request for it, and an alert is raised when more sessions wait than one pass may serve.
+- A trust level is kept for each kind of action and project (eight kinds, four levels each, all starting at record only), with the time, actor and reason of each change, in `<data dir>/delivery/trust.rec` (sealed when encryption is on). Nothing acts on the levels yet and no command, setting or screen changes one.
+- A landing queue entry of a pull-request landing can carry what is known of its pull request (host, pull request id and address, pushed branch, checks, review, host state, merge method, times), and a repository host interface with a stand-in host for tests exists. No product caller fills these fields yet; an entry written before them reads as before.
 
 ### Removed
 - The cleanup no longer removes Go build cache (`go-build`) or Trivy scan-cache folders in the temp folder. The setting that switched this on, `autonomous.automation.cleanup_shared_cache_sweep`, is gone from the config file, the API, the MCP tool, the command line, chat and the web settings, and the audit event it wrote no longer appears. datawatch removes only temp folders it recorded.
@@ -22,6 +28,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - An Automaton that is finished (even with its branch not yet landed), failed, needs_review or held no longer counts as holding a lane in lane utilization, and neither does a task waiting out a back-off.
 - The decision log entries an Automaton's 200-entry cap used to drop are now kept. Before an entry leaves the record it is appended, once and oldest first, to a history file beside the record (autonomous/prds/<id>.decisions.jsonl). Once also holds after a failed or interrupted save; after a restart or a failed append it is checked against the last 400 lines of the file, within the limits the operations guide states. The record and every screen show the same 200 entries as before. Nothing reads the file yet (no screen, command, route or tool), no setting is added, and entries dropped before this change cannot be recovered.
+- A finished interactive session whose screen ends on Claude Code's idle-compaction note is closed after `session.finished_idle_close_minutes`, whichever symbol the note starts with; before, a note with a new symbol kept the session open.
+- The release changelog entry of a merge run is rendered from the Automaton's stored change record when the merged work holds no `docs/plans/drafts/<id>-changelog.md`. A draft file that is there is used as before, and the 64 KiB limit and the one-release-heading rule apply to the rendered entry too.
+- Automatic commits, attempt snapshots and the uncommitted-work check no longer leave out files in a folder named `go`, `snap`, `model`, `models`, `build`, `dist`, `out` or `target` when the repository already tracks files in that folder. Untracked build output in an untracked folder is still left out, and cache folders (`.cache`, `.ollama`, `.gradle`, `.android`, `node_modules`) are always left out.
+- A quality gate with scope `touched` or `touched-plus-smoke` no longer treats a project that is not Go as one. With no `go.mod` in the project folder or above any changed file, the gate runs the full configured test command and records the reason in `scope_plan.fallback_reason`; before, such a change was recorded as "nothing to run".
+- The verification-script rules given to the planner work in any project: they no longer tell every script to run `make sync-docs` for an embedded docs copy, the allowed-file list is described in general words, and scripts compare against the merge base with the project's default branch (`MAIN_BRANCH` when set, else the branch of `refs/remotes/origin/HEAD`, else `main`) instead of a fixed `main`.
+
+### Internal
+- A test checks that a session start at the defaults leaves AGENT.md and CLAUDE.md of a project as they are.
 
 ## v9.188.21 — ownership ledger rows, adopted worker wait, go test in the release workflow
 
