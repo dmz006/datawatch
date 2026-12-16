@@ -332,7 +332,7 @@ func TestTrustLevelFailedSaveChangesNothing(t *testing.T) {
 	boom := errors.New("boom")
 	t.Run("key cannot be saved", func(t *testing.T) {
 		path := testPath(t)
-		var fail error = boom
+		fail := boom
 		s := Open(path, testKey, false, func() error { return fail })
 		if err := s.Set("alpha", Land, Act, "ana", "r"); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want boom", err)

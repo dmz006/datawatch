@@ -296,7 +296,7 @@ func (q *MergeQueue) move(id string, mv MergeQueueMove) (MergeQueueEntry, MergeQ
 		if mv.MergeCommit != "" {
 			next.MergeCommit = mv.MergeCommit
 		}
-		next.MergeQueuePullRequest.merge(mv.PullRequest)
+		next.merge(mv.PullRequest)
 		if err := checkPullRequestMove(*e, next); err != nil {
 			return MergeQueueEntry{}, "", err
 		}
