@@ -211,6 +211,35 @@ func TestBuiltinDocsSetVerification(t *testing.T) {
 			pass: true,
 		},
 		{
+			name:    "no default branch at all, tracked document edited and not committed",
+			tracked: map[string]string{"docs/guide.md": "guide\n"},
+			work: func(p *docsProject) {
+				p.git("branch", "-m", "work", "dev")
+				p.git("branch", "-D", "main")
+				p.write("docs/guide.md", "edited\n")
+			},
+			pass: true,
+		},
+		{
+			name: "git-ignored file under docs is not a change",
+			work: func(p *docsProject) {
+				p.write(".gitignore", "docs/gen/\n")
+				p.commit("ignore")
+				p.write("docs/gen/x.md", "generated\n")
+			},
+			want: []string{"the change touched nothing under docs/"},
+		},
+		{
+			name: "git-ignored empty file beside a real document",
+			work: func(p *docsProject) {
+				p.write(".gitignore", "docs/gen/\n")
+				p.commit("ignore")
+				p.write("docs/gen/empty.md", "")
+				p.write("docs/guide.md", "guide\n")
+			},
+			pass: true,
+		},
+		{
 			name: "not a git repository",
 			work: func(p *docsProject) {
 				if err := os.RemoveAll(filepath.Join(p.dir, ".git")); err != nil {
