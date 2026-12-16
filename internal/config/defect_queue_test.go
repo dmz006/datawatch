@@ -31,7 +31,7 @@ func TestDefectQueueConfig_Defaults(t *testing.T) {
 	if len(tf.AllowedPathGlobs) == 0 {
 		t.Fatal("allowed_path_globs default empty")
 	}
-	want := []string{"internal/server/web/**", "cmd/**", "internal/server/api.go"}
+	want := []string{"cmd/**"}
 	if !reflect.DeepEqual(tf.OperatorVisiblePathGlobs, want) {
 		t.Fatalf("operator visible: %v", tf.OperatorVisiblePathGlobs)
 	}

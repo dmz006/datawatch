@@ -4983,9 +4983,7 @@ autonomous:
       # Paths whose change is operator-visible; a change touching one is never
       # a tiny fix. Default (shown).
       operator_visible_path_globs:
-        - "internal/server/web/**"
         - "cmd/**"
-        - "internal/server/api.go"
     # Per-project overrides, keyed by project name. An entry may set any batch.*
     # or tiny_fix.* key above (not `enabled`); only the keys it sets replace the
     # block value. Over the API: autonomous.defect_queue.projects.<project>.

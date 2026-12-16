@@ -3258,8 +3258,7 @@ configuration only: it defines, validates and exposes the values.
     `tiny_fix.allowed_path_globs` (test files, docs, scripts, lint / rule
     config), `tiny_fix.allowed_kinds` (`test_only`, `docs_only`,
     `script_only`, `rule_tweak`, `lint_tweak`) and
-    `tiny_fix.operator_visible_path_globs` (`internal/server/web/**`,
-    `cmd/**`, `internal/server/api.go`).
+    `tiny_fix.operator_visible_path_globs` (`cmd/**`).
   - `projects.<name>.{batch,tiny_fix}.*` — per-project overrides of every
     batch and tiny-fix key.
 - **Accessors** — `EffectiveEnabled`, `EffectiveBatch`, `EffectiveTinyFix`

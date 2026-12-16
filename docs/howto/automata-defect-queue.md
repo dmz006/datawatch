@@ -136,11 +136,13 @@ A change qualifies only when **all** of these hold (the `tiny_fix` keys):
 5. Every path matches `tiny_fix.allowed_path_globs`.
 
 **When it refuses an operator-visible change.** An operator-visible change is
-one an operator can see or that changes the contract: the web UI, the command
-line, the API handlers. By default that is `internal/server/web/**`, `cmd/**`
-and `internal/server/api.go`. A change touching any of them is never a tiny
-fix, whatever its declared kind, because it needs the gate, the documentation,
-the changelog and the parity or locale check that only a batch provides. The
+one an operator can see or that changes the contract, such as a web UI, a
+command line or API handlers. Which paths those are depends on the project.
+By default the list holds only `cmd/**`; add your project's own UI and API
+paths to `tiny_fix.operator_visible_path_globs`, for the whole daemon or for
+one project. A change touching a listed path is never a tiny fix, whatever its
+declared kind, because it needs the gate, the documentation, the changelog and
+the parity or locale check that only a batch provides. The
 refusal names the offending paths and sends the change to the normal path: a
 normal single-defect Automaton or a defect batch.
 
@@ -216,22 +218,24 @@ task is added. It never touches batch `batch-D3` even though it shares the
 `backup` area, because the lane is checked first.
 
 **D5 - refused, then `open_batch`.** The reporter calls it a lint tweak, a
-kind the lane allows, but the file is `internal/server/web/app.js`, which is
-under the default operator-visible path `internal/server/web/**`. Running the
-check first shows the refusal:
+kind the lane allows, but the file is `internal/server/web/app.js`, which
+matches none of the default `tiny_fix.allowed_path_globs`. Running the check
+first shows the refusal:
 
 ```
 $ datawatch autonomous defect tiny-fix-check --file internal/server/web/app.js --kind lint_tweak --project webapp
 eligible: false
-reason:   the change touches operator-visible path(s) internal/server/web/app.js
+reason:   path(s) internal/server/web/app.js are outside the allowed tiny-fix paths
 ```
 
 The lane declines, so intake takes the batch route and the defect joins
 `batch-D1`: `area "web-sessions" has open draft batch batch-D1 with 2/5
-stories`. The batch now has three stories, and because a visible file is
-touched, the shared gate, documentation, changelog and parity-or-locale tasks
-all apply to it. This is the rule working: the change a person can see in the web UI
-went through the full set of chores, not the shortcut.
+stories`. The batch now has three stories, and the shared gate, documentation,
+changelog and parity-or-locale tasks all apply to it. This is the rule working:
+a change to product code went through the full set of chores, not the shortcut.
+If `webapp` also adds `internal/server/web/**` to
+`tiny_fix.operator_visible_path_globs`, the file stays out of the lane even when
+the allowed paths are widened to include it.
 
 **Split-out.** `batch-D1` runs. The D2 story's fix fails its test and cannot
 be fixed quickly, while D1 and D5 pass. Rather than hold the batch, you split
@@ -269,7 +273,7 @@ then the default.
 | `autonomous.defect_queue.tiny_fix.max_files` | `3` | Most files a tiny fix may touch (at least 1). |
 | `autonomous.defect_queue.tiny_fix.allowed_path_globs` | test files and `testdata`, `tests/**`, `test/**`, `docs/**`, `**/*.md`, `scripts/**`, `.golangci.yml`, `.golangci.yaml`, `.trivyignore`, `.gitleaks.toml`, `.markdownlint*` | Paths a tiny fix may touch. Every path must match one. |
 | `autonomous.defect_queue.tiny_fix.allowed_kinds` | `test_only, docs_only, script_only, rule_tweak, lint_tweak` | Declared kinds that qualify. |
-| `autonomous.defect_queue.tiny_fix.operator_visible_path_globs` | `internal/server/web/**`, `cmd/**`, `internal/server/api.go` | Paths that make a change operator-visible and so never a tiny fix. |
+| `autonomous.defect_queue.tiny_fix.operator_visible_path_globs` | `cmd/**` | Paths that make a change operator-visible and so never a tiny fix. |
 | `autonomous.defect_queue.projects.<project>.<setting>` | unset | Per-project override of any `batch.*` or `tiny_fix.*` key above, for example `autonomous.defect_queue.projects.webapp.batch.size_cap`. Setting it to null clears the override. |
 
 Example: allow batches of eight defects for one project:
