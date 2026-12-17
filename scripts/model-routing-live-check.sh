@@ -431,7 +431,7 @@ dec_count() { # dec_count <automaton> <kind>
   prd_get "$1" | jq -r --arg k "$2" '[.decisions[]? | select(.kind==$k)] | length' 2>/dev/null
 }
 alerts_named() { # the alerts that carry the model-not-served title, as a JSON array
-  api GET /api/alerts | jq -c --arg t "$ALERT_TITLE" '[(if type=="array" then . else .alerts end)[]? | select(((.title // "") + " " + (.message // "") + " " + (.body // "")) | contains($t))]' 2>/dev/null
+  api GET /api/alerts | jq -c --arg t "$ALERT_TITLE" '[(if type=="array" then . else .alerts end)[]? | select(.code=="external" and ((.args // []) | join(" ") | contains($t)))]' 2>/dev/null
 }
 alerts_count() { alerts_named | jq -r 'length' 2>/dev/null; }
 
@@ -625,7 +625,7 @@ if [[ "$AUT_OK" == 1 ]]; then
   C_ALERTS0="$(alerts_count)"
   C_REF="$(set_task_model "$PIN_NONE")"
   C_MODEL_AFTER="$(tfield "$AID" "$TID" '(.model // "")')"
-  C_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select((.body // "") | contains($m) and contains("was refused"))]')"
+  C_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select((.args[1] // "") | contains($m) and contains("was refused"))]')"
   C_OK="$(set_task_model "$PIN_A")"
   C_MODEL_OK="$(tfield "$AID" "$TID" '(.model // "")')"
   rep_block "\`POST /api/autonomous/prds/$AID/set_task_llm\` with model \`$PIN_NONE\` (served by neither node), HTTP status then body:" "$C_REF"
@@ -650,11 +650,11 @@ if [[ "$AUT_OK" == 1 ]]; then
   D_MODEL="$(tfield "$AID" "$TID" '(.model // "")')"
   D_DEC1="$(dec_count "$AID" model_not_served_warning)"
   D_NOTE="$(prd_get "$AID" | jq -r '[.decisions[]? | select(.kind=="model_not_served_warning")][-1].note // ""')"
-  D_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select((.body // "") | contains($m) and contains("set to warn"))]')"
+  D_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select((.args[1] // "") | contains($m) and contains("set to warn"))]')"
   D_ALERTS1="$(alerts_count)"
   rep_block "With \`refusal_mode\` warn, \`set_task_llm\` with model \`$PIN_NONE\`, HTTP status then body:" "$D_W"
   rep_block "The newest \`model_not_served_warning\` decision note, and the alert the warning raised:" "$D_NOTE
-$(printf '%s' "$D_ALERT_LIST" | jq -c '.[0] | {title,level,body}')"
+$(printf '%s' "$D_ALERT_LIST" | jq -c '.[0] | {code,level,args}')"
   chk "the unserved model is applied: the answer is 200 and the task's model is now \`$PIN_NONE\`" "$([[ "$(code_of "$D_W")" == 200 && "$D_MODEL" == "$PIN_NONE" ]] && echo 1 || echo 0)" "answer $(code_of "$D_W"); task model \`$D_MODEL\`"
   chk "a \`model_not_served_warning\` decision was recorded on the Automaton and names the model and both nodes" "$([[ "$D_DEC1" -gt "$D_DEC0" && "$D_NOTE" == *"$PIN_NONE"* && "$D_NOTE" == *"$NODE_A"* && "$D_NOTE" == *"$NODE_B"* ]] && echo 1 || echo 0)" "decisions of that kind: before $D_DEC0, after $D_DEC1"
   chk "an alert exists on the alerts API, at warning level (the alerts API spells it \`warn\`)" "$([[ "$D_ALERTS1" -gt "$D_ALERTS0" && "$(printf '%s' "$D_ALERT_LIST" | jq -r '.[0].level // .[0].severity // ""')" =~ ^warn(ing)?$ ]] && echo 1 || echo 0)" "alerts with that title: before $D_ALERTS0, after $D_ALERTS1; the warn-mode alert is at level \`$(printf '%s' "$D_ALERT_LIST" | jq -r '.[0].level // .[0].severity // "?"')\`"

@@ -366,7 +366,7 @@ cfg_get() { api GET /api/config | jq_r "$1"; }
 rw() { api GET /api/autonomous/request-watch; }
 obs() { rw | jq -c '[.observations[]?][0] // {}'; }                      # the one observation
 obs_f() { obs | jq_r "$1"; }                                              # one field of it
-alerts_n() { api GET /api/alerts | jq_r --arg t "$ALERT_TITLE" '[.alerts[]? | select(.title==$t)] | length'; }
+alerts_n() { api GET /api/alerts | jq_r --arg t "$ALERT_TITLE" '[.alerts[]? | select(.code=="external" and .args[0]==$t)] | length'; }
 open_q() { api GET "/api/questions?state=open&asker=request-watch&limit=100" | jq -c '[.questions[]? // empty]' 2>/dev/null; }
 open_q_n() { open_q | jq_r 'length'; }
 prd() { api GET "/api/autonomous/prds/$AUTOMATON_ID"; }
@@ -596,9 +596,9 @@ sleep $((POLL_SECONDS * 3 + 2))
 ALERTS_1="$(alerts_n)"; QOPEN_1="$(open_q_n)"
 [[ "$ALERTS_1" == $((ALERTS_0 + 1)) ]]; ck 3 $? "exactly one alert was raised, and a poll later still exactly one" "alerts titled '$ALERT_TITLE': $ALERTS_0 before, $ALERTS_1 after three more polls"
 [[ "$QOPEN_1" == $((QOPEN_0 + 1)) ]]; ck 3 $? "exactly one question was raised, and a poll later still exactly one" "open request-watch questions: $QOPEN_0 before, $QOPEN_1 after"
-ALERT_JSON="$(api GET /api/alerts | jq -c --arg t "$ALERT_TITLE" '[.alerts[]? | select(.title==$t)][0]')"
-rep_block "The alert (\`GET /api/alerts\`):" "$(printf '%s' "$ALERT_JSON" | jq '{level, title, body}')"
-printf '%s' "$ALERT_JSON" | jq -e --arg a "$AUTOMATON_ID" --arg n "$NODE_NAME" '.level=="warn" and (.body|contains($a)) and (.body|contains($n)) and (.body|contains("No progress for: 1 minute (limit 1 minute)"))' >/dev/null 2>&1
+ALERT_JSON="$(api GET /api/alerts | jq -c --arg t "$ALERT_TITLE" '[.alerts[]? | select(.code=="external" and .args[0]==$t)][0]')"
+rep_block "The alert (\`GET /api/alerts\`):" "$(printf '%s' "$ALERT_JSON" | jq '{level, code, args}')"
+printf '%s' "$ALERT_JSON" | jq -e --arg a "$AUTOMATON_ID" --arg n "$NODE_NAME" '.level=="warn" and ((.args[1] // "")|contains($a)) and ((.args[1] // "")|contains($n)) and ((.args[1] // "")|contains("No progress for: 1 minute (limit 1 minute)"))' >/dev/null 2>&1
 ck 3 $? "the alert names the Automaton, the node and the minutes without progress (\"1 minute\", singular)" "level \`$(printf '%s' "$ALERT_JSON" | jq_r '.level')\`"
 Q1="$(open_q | jq -c '.[0] // {}')"; QID="$(printf '%s' "$Q1" | jq_r '.id')"
 QJ="$(api GET "/api/questions/$QID" | jq '.question // .')"

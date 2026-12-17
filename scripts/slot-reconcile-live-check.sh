@@ -122,7 +122,7 @@ R1=1
 if [[ -n "${EARLY:-}" ]] && jq -e '.holder=="'"$HOLDER"'" and (.pools | index("llm:pi-prompt")) != null' <<<"$EARLY" >/dev/null 2>&1; then R1=0; fi
 ck "$R1" \
    "the judge lease is still held on llm:pi-prompt (nothing freed it before grace — the reaper is not in play)" "${EARLY:-<absent>}"
-N0="$(api GET '/api/alerts' | jq '[.alerts[]? | select(.title=="Capacity slot freed")] | length' 2>/dev/null || echo '?')"
+N0="$(api GET '/api/alerts' | jq '[.alerts[]? | select(.code=="external" and .args[0]=="Capacity slot freed")] | length' 2>/dev/null || echo '?')"
 ck "$( [[ "$N0" == "0" ]] && echo 0 || echo 1 )" \
    "no \"Capacity slot freed\" alert yet while the slot is still held"
 
@@ -134,22 +134,22 @@ while ((SECONDS<end)); do
   if [[ -z "$(seed_lease)" && -z "$(seed_lease)" ]]; then freed=yes; break; fi
   sleep 2
 done
-N_FREE="$(api GET '/api/alerts' | jq '[.alerts[]? | select(.title=="Capacity slot freed")] | length' 2>/dev/null)"
+N_FREE="$(api GET '/api/alerts' | jq '[.alerts[]? | select(.code=="external" and .args[0]=="Capacity slot freed")] | length' 2>/dev/null)"
 ck "$( [[ -n "$freed" ]] && echo 0 || echo 1 )" \
    "the judge slot was freed within $((GRACE+30)) s — by the reconcile, which is the only freer left" \
    "lease=$(seed_lease || true) freed-alerts-so-far=${N_FREE:-0}"
 
 echo "== 3. the \"Capacity slot freed\" alert was raised exactly once"
 ALERTS="$(api GET '/api/alerts')"
-N="$(jq '[.alerts[]? | select(.title=="Capacity slot freed")] | length' <<<"$ALERTS" 2>/dev/null)"
-ALERT="$(jq -c '[.alerts[]? | select(.title=="Capacity slot freed")][-1] // empty' <<<"$ALERTS" 2>/dev/null)"
+N="$(jq '[.alerts[]? | select(.code=="external" and .args[0]=="Capacity slot freed")] | length' <<<"$ALERTS" 2>/dev/null)"
+ALERT="$(jq -c '[.alerts[]? | select(.code=="external" and .args[0]=="Capacity slot freed")][-1] // empty' <<<"$ALERTS" 2>/dev/null)"
 ck "$( [[ "$N" == "1" ]] && echo 0 || echo 1 )" \
    "exactly one \"Capacity slot freed\" alert (freed once; subsequent 10s ticks free nothing)" "count=$N"
 # The body humanizes the holder ("Judging: (untitled …)"), so assert on the pool name and the free reason.
 R5=1
 if [[ -n "${ALERT:-}" ]] && jq -e '.level=="warn"
-  and (.body | contains("llm:pi-prompt"))
-  and (.body | contains("no live session and no node lease"))' <<<"$ALERT" >/dev/null 2>&1; then R5=0; fi
+  and ((.args[1] // "") | contains("llm:pi-prompt"))
+  and ((.args[1] // "") | contains("no live session and no node lease"))' <<<"$ALERT" >/dev/null 2>&1; then R5=0; fi
 ck "$R5" \
    "the alert is warn-level, names the pi-prompt pool and the free reason" "${ALERT:-<no alert>}"
 
