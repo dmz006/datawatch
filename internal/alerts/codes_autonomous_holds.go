@@ -51,10 +51,10 @@ var (
 		"automaton", "automaton_title", "held_count", "cap", "tasks")
 
 	CodeAutomatonBootResumeParked = NewCode("automaton_boot_resume_parked", holdsBootTitle,
-		"PRD %1$s \"%2$s\" was left running before the daemon restarted and did not auto-resume. Reason: %3$s. To run it again, "+holdsBootAction+".",
+		"Automaton %1$s \"%2$s\" was left running before the daemon restarted and did not auto-resume. Reason: %3$s. To run it again, "+holdsBootAction+".",
 		"automaton", "automaton_title", "reason")
 	CodeAutomatonBootResumeParkedFailed = NewCode("automaton_boot_resume_parked_failed", holdsBootTitle,
-		"PRD %1$s \"%2$s\" was left running or failed before the daemon restarted and did not auto-resume. Reason: %3$s. To run it again, "+holdsBootAction+".",
+		"Automaton %1$s \"%2$s\" was left running or failed before the daemon restarted and did not auto-resume. Reason: %3$s. To run it again, "+holdsBootAction+".",
 		"automaton", "automaton_title", "reason")
 
 	CodeAutomatonTaskWaitingForDecision = NewCode("automaton_task_waiting_for_decision", "Automaton task waiting for a decision",

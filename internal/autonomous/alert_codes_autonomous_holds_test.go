@@ -154,7 +154,7 @@ func TestAlertSitesHoldsStartPlanningAndBootAlerts(t *testing.T) {
 				t.Fatalf("alertFn took %d notices, want 1", len(got))
 			}
 			requireSiteNotice(t, got[0], tc.code, alerts.LevelWarn, []string{prd.ID, prd.Title, "it was running"}, "Automaton parked at boot resume",
-				"PRD "+prd.ID+" \""+prd.Title+"\" was "+tc.wasText+" before the daemon restarted and did not auto-resume. Reason: it was running. To run it again, resume it with the resume action (REST POST on the automaton resume endpoint, MCP autonomous_prd_resume, CLI, chat command or the PWA Resume button).")
+				"Automaton "+prd.ID+" \""+prd.Title+"\" was "+tc.wasText+" before the daemon restarted and did not auto-resume. Reason: it was running. To run it again, resume it with the resume action (REST POST on the automaton resume endpoint, MCP autonomous_prd_resume, CLI, chat command or the PWA Resume button).")
 		})
 	}
 	t.Run("planning could not be planned", func(t *testing.T) {
