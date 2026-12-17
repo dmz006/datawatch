@@ -26,6 +26,10 @@ func (b *memCountingBackend) ListByRole(string, string, int) ([]memory.Memory, e
 	return []memory.Memory{{ID: 1}}, nil
 }
 
+func (b *memCountingBackend) Save(string, string, string, string, string, []float32) (int64, error) {
+	return 0, nil
+}
+
 func (b *memCountingBackend) Delete(int64) error {
 	b.deletes++
 	return nil
@@ -65,15 +69,18 @@ func TestAutonomousDeleteRefusedLeavesMemoryAlone(t *testing.T) {
 	}
 }
 
-// An accepted purge still runs after the delete, with the project found before it.
+// Source: docs/howto/automaton-worktree-cleanup.md, "Deleting an Automaton": a permanent delete runs the memory strategy the caller chose, after the delete is accepted
 func TestAutonomousDeletePurgesMemoryWhenAccepted(t *testing.T) {
 	cases := []struct {
 		name     string
+		strategy string
 		hasPRD   bool
 		wantList bool
 	}{
-		{"prd found", true, true},
-		{"prd not found", false, false},
+		{"purge, prd found", "purge", true, true},
+		{"archive, prd found", "archive", true, true},
+		{"purge, prd not found", "purge", false, false},
+		{"keep, prd found", "keep", true, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -81,7 +88,7 @@ func TestAutonomousDeletePurgesMemoryWhenAccepted(t *testing.T) {
 			spy := &prdWithProjectAutonomous{hasPRD: tc.hasPRD}
 			s := &Server{autonomousMgr: spy, memoryBackend: mem}
 
-			req := httptest.NewRequest(http.MethodDelete, "/api/autonomous/prds/prd-ok?hard=true&memory_strategy=purge", nil)
+			req := httptest.NewRequest(http.MethodDelete, "/api/autonomous/prds/prd-ok?hard=true&memory_strategy="+tc.strategy, nil)
 			rr := httptest.NewRecorder()
 			s.handleAutonomousPRDs(rr, req)
 

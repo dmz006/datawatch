@@ -1114,7 +1114,6 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				memScope := (memStrat == "purge" || memStrat == "archive") && s.memoryBackend != nil
-				// Look up the PRD for projectDir before deleting it.
 				projectDir, hasPRD := "", false
 				if memScope {
 					if prd, ok := s.autonomousMgr.GetPRD(id); ok {
