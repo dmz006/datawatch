@@ -19,6 +19,8 @@ import (
 	"log"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // reviewSummaryMaxChars bounds the whole review report of one task. Each
@@ -194,7 +196,7 @@ func (m *Manager) raiseReviewAlert(prd *PRD, t *Task, failures int, last *TaskAt
 			"Ways to act: retry the task, change its spec, change its worker, "+
 			"narrow its scope to fewer files, or cancel it.",
 		prd.ID, prd.Title, t.ID, t.Title, failures, worker)
-	alert("error", "Automaton task needs review", body)
+	alert(alerts.ExternalNotice(alerts.LevelError, "Automaton task needs review", body))
 }
 
 // taskOnReview reports whether t is held in TaskReviewNeeded.
@@ -327,8 +329,8 @@ func (m *Manager) settleLostWorker(prd *PRD, t *Task) (settled, toChecks bool) {
 			t.PriorAttemptHint = fmt.Sprintf("This is a fresh run: the earlier worker was cut off before it did anything (%v).", lerr)
 		})
 		log.Printf("[autonomous] prd=%s %s", prd.ID, note)
-		m.alert("warn", "Automaton task run again: its worker was cut off before it did anything", fmt.Sprintf(
-			"Automaton: %s (%s)\nTask: %s (%s)\nIt is run again as a fresh run: %v.", prd.ID, prd.Title, t.ID, t.Title, lerr))
+		m.alert(alerts.ExternalNotice(alerts.LevelWarn, "Automaton task run again: its worker was cut off before it did anything", fmt.Sprintf(
+			"Automaton: %s (%s)\nTask: %s (%s)\nIt is run again as a fresh run: %v.", prd.ID, prd.Title, t.ID, t.Title, lerr)))
 	case done && !attemptRejected(t):
 		m.adoptCapacity(prd, t)
 		m.store.WithLock(func() {
@@ -342,12 +344,12 @@ func (m *Manager) settleLostWorker(prd *PRD, t *Task) (settled, toChecks bool) {
 	return false, false
 }
 
-func (m *Manager) alert(level, title, body string) {
+func (m *Manager) alert(n alerts.Notice) {
 	m.mu.Lock()
 	sink := m.alertSink
 	m.mu.Unlock()
 	if sink != nil {
-		sink(level, title, body)
+		sink(n)
 	}
 }
 
@@ -426,10 +428,10 @@ func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, ru
 	}); err != nil {
 		return err
 	}
-	m.alert("error", "Automaton task paused: its worker lost its terminal", fmt.Sprintf(
+	m.alert(alerts.ExternalNotice(alerts.LevelError, "Automaton task paused: its worker lost its terminal", fmt.Sprintf(
 		"Automaton: %s (%s)\nTask: %s (%s)\nThe task is not verified, completed or run again: %s.\n%s"+
 			"Read the session's output and the project's changes, then: datawatch autonomous resolve-review %s --task %s --action %s",
-		prd.ID, prd.Title, t.ID, t.Title, why, records, prd.ID, t.ID, actions))
+		prd.ID, prd.Title, t.ID, t.Title, why, records, prd.ID, t.ID, actions)))
 	if cut != nil {
 		m.raiseRestartCutOffQuestion(prd, t, sid, cut.Records)
 	}

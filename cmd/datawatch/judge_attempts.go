@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 )
@@ -499,7 +500,7 @@ func judgeTotalElapsed(attempts []judgeAttempt) time.Duration {
 func emitJudgeAlert(mgr *autonomouspkg.Manager, level, title, body string) {
 	if mgr != nil {
 		if sink := mgr.AlertSink(); sink != nil {
-			sink(level, title, body)
+			sink(alerts.ExternalNotice(alerts.ParseLevel(level), title, body))
 			return
 		}
 	}

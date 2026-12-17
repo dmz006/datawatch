@@ -22,6 +22,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // OwedDecision is one blocking question of a task whose decision line has not
@@ -331,9 +333,9 @@ func (m *Manager) noticeOwedOnce(snap Task, e OwedDecision, reason, why string) 
 	if e.WaitingNoticed {
 		return
 	}
-	notice := m.prepareNotice("warn", "Automaton decision not delivered yet", fmt.Sprintf(
+	notice := m.prepareNotice(alerts.ExternalNotice(alerts.LevelWarn, "Automaton decision not delivered yet", fmt.Sprintf(
 		"automaton=%s task=%s question=%s session=%s reason=%s. %s",
-		snap.PRDID, snap.ID, e.QuestionID, e.SessionID, reason, why))
+		snap.PRDID, snap.ID, e.QuestionID, e.SessionID, reason, why)))
 	noted, err := m.store.mutateTaskSaved(snap.ID, func(c *Task) bool {
 		at := owedIndex(c.OwedDecisions, e.QuestionID)
 		if at < 0 || c.OwedDecisions[at].WaitingNoticed {

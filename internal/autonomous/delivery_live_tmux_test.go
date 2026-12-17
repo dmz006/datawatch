@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -198,7 +199,11 @@ func TestLiveWakeSendFailsThenArrivesOnce(t *testing.T) {
 		SendInput: func(id, text string) error {
 			return p.mgr.SendInput(id, text, "supervisor-wake") // as the daemon wires it
 		},
-		Alert: func(level, title, body string) { alerts = append(alerts, level+"|"+title+"|"+body) },
+		Alert: func(n alertspkg.Notice) {
+			title, body := n.Text()
+			level := string(n.Level())
+			alerts = append(alerts, level+"|"+title+"|"+body)
+		},
 	})
 	defer set.Close()
 	sub.emit(LifecycleEvent{Kind: "task.failed", PRDID: "a1", TaskID: "t1"})

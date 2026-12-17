@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -146,7 +147,7 @@ func (m *Manager) recordProtectedPathsEvent(prd *PRD, t *Task, paths []string, b
 	if alertFn != nil {
 		body := "Automaton " + prd.ID + " (" + prd.Title + "), task " + t.ID + " (" + t.Title + "): the commit changed protected paths: " +
 			boundedFileList(paths, protectedPathsQuestionFiles)
-		alertFn("warn", title, body)
+		alertFn(alerts.ExternalNotice(alerts.LevelWarn, title, body))
 	}
 }
 

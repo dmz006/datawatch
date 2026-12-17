@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/federation"
 )
@@ -203,7 +204,9 @@ func newFwdRig(t *testing.T, mutate func(*ForwardSettings)) *fwdRig {
 			defer r.mu.Unlock()
 			r.audits = append(r.audits, fwdAuditRec{action: action, details: details})
 		},
-		RaiseAlert: func(level, title, body string) {
+		RaiseAlert: func(n alerts.Notice) {
+			title, body := n.Text()
+			level := string(n.Level())
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.alerts = append(r.alerts, fwdAlertRec{level: level, title: title, body: body})

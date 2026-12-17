@@ -7662,15 +7662,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						return secretspkg.ResolveRef(ref, secretsStore)
 					},
 					Audit: lifecycleAuditFn,
-					RaiseAlert: func(level, title, body string) {
-						lv := alertspkg.LevelInfo
-						switch level {
-						case "warn":
-							lv = alertspkg.LevelWarn
-						case "error":
-							lv = alertspkg.LevelError
-						}
-						_ = alertStore.AddSystem(lv, title, body)
+					RaiseAlert: func(n alertspkg.Notice) {
+						_ = alertStore.AddSystemNotice(n)
 					},
 				})
 				// The local name is the federation self-name, the same one the
@@ -7685,15 +7678,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// skip-verify behave as on every other peer call.
 					NewClient: multiserver.PeerHTTPClient,
 					Audit:     lifecycleAuditFn,
-					RaiseAlert: func(level, title, body string) {
-						lv := alertspkg.LevelInfo
-						switch level {
-						case "warn":
-							lv = alertspkg.LevelWarn
-						case "error":
-							lv = alertspkg.LevelError
-						}
-						_ = alertStore.AddSystem(lv, title, body)
+					RaiseAlert: func(n alertspkg.Notice) {
+						_ = alertStore.AddSystemNotice(n)
 					},
 				})
 				// Peer event subscriber: reads a registered peer's lifecycle events into
@@ -7709,15 +7695,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						Settings:   lifecycleForwardSettings,
 						NewClient:  multiserver.PeerHTTPClient,
 						Audit:      lifecycleAuditFn,
-						RaiseAlert: func(level, title, body string) {
-							lv := alertspkg.LevelInfo
-							switch level {
-							case "warn":
-								lv = alertspkg.LevelWarn
-							case "error":
-								lv = alertspkg.LevelError
-							}
-							_ = alertStore.AddSystem(lv, title, body)
+						RaiseAlert: func(n alertspkg.Notice) {
+							_ = alertStore.AddSystemNotice(n)
 						},
 					})
 					httpServer.SetPeerEvents(server.NewPeerEventControl(peerEventsCtx, peerSub, func() bool {
@@ -7770,15 +7749,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					SendInput: mgr.SendInput, // source tag "lifecycle-sub" is set by the engine
 					HoldInput: mgr.HoldIfBusy,
 					Comm:      autonomouspkg.CommSinkConfig{Send: lifeSubCommSend, Window: 5 * time.Second},
-					RecordAlert: func(level, title, body string) {
-						lv := alertspkg.LevelInfo
-						switch level {
-						case "warn":
-							lv = alertspkg.LevelWarn
-						case "error":
-							lv = alertspkg.LevelError
-						}
-						_ = alertStore.Add(lv, title, body, "")
+					RecordAlert: func(n alertspkg.Notice) {
+						_ = alertStore.AddNotice(n, "")
 					},
 					PublishTopics: func(topics []string, title, message string) {
 						for _, tp := range topics {
@@ -7988,8 +7960,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						},
 						Audit:  lifecycleAuditFn,
 						Notify: httpServer.NotifyQuestionRaised,
-						FallbackAlert: func(sessionID, title, body string) {
-							alertStore.Add(alertspkg.LevelError, title, body, sessionID)
+						FallbackAlert: func(sessionID string, n alertspkg.Notice) {
+							alertStore.AddNotice(n, sessionID)
 						},
 						Logf: log.Printf,
 					}
@@ -8321,8 +8293,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			aAPI.SetExecutors(gateSpawnUse(modelRegistry, func() string { return cfg.Session.LLMBackend }, autonomousSpawn), autonomousVerify)
 			// B165 — boot-resume gate: alert the operator when a PRD is
 			// parked (stale work or removed project dir) instead of resumed.
-			amgr.SetAlertFn(func(title, body string) {
-				_ = alertStore.AddSystem(alertspkg.LevelWarn, title, body)
+			amgr.SetAlertFn(func(n alertspkg.Notice) {
+				_ = alertStore.AddSystemNotice(n)
 			})
 			// One-time landing migration: archived Automata whose branch is not
 			// on the default branch are marked pending; the count is logged and
@@ -8333,8 +8305,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			recordRestoredBackoff(amgr)
 			// Undeclared-edit detection: raise the operator alert at the
 			// level the manager asks for (warn by default).
-			amgr.SetAlertSink(func(level, title, body string) string {
-				a := alertStore.AddSystem(autonomousAlertLevel(level), title, body)
+			amgr.SetAlertSink(func(n alertspkg.Notice) string {
+				a := alertStore.AddSystemNotice(n)
 				if a == nil {
 					return ""
 				}

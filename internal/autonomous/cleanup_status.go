@@ -36,6 +36,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/gitguard"
 )
@@ -608,7 +609,7 @@ func (m *Manager) alertCleanupDisk(st CleanupStatus) {
 		return
 	}
 	if fn := m.AlertSink(); fn != nil {
-		fn("warn", "Disk almost full (Automaton cleanup)", cleanupDiskAlertBody(st))
+		fn(alerts.ExternalNotice(alerts.LevelWarn, "Disk almost full (Automaton cleanup)", cleanupDiskAlertBody(st)))
 	}
 	m.mu.Lock()
 	auditFn := m.auditFn

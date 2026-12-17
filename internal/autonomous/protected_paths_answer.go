@@ -29,6 +29,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // Kinds of Decision and audit event the protected-paths answer writes.
@@ -400,9 +402,8 @@ func (m *Manager) failProtectedPathsReject(r *protectedPathsAnswer, cause string
 	alertFn := m.alertSink
 	m.mu.Unlock()
 	if alertFn != nil {
-		alertFn("warn", "Protected paths not restored",
-			"Automaton "+prd.ID+" ("+prd.Title+"), task "+t.ID+" ("+t.Title+"): "+cause+
-				". The hold stays. Paths: "+boundedFileList(r.hold.Paths, protectedPathsQuestionFiles))
+		alertFn(alerts.ExternalNotice(alerts.LevelWarn, "Protected paths not restored", "Automaton "+prd.ID+" ("+prd.Title+"), task "+t.ID+" ("+t.Title+"): "+cause+
+			". The hold stays. Paths: "+boundedFileList(r.hold.Paths, protectedPathsQuestionFiles)))
 	}
 
 	questionID := m.raiseProtectedPathsQuestion(prd, t, r.hold.Paths, r.hold.BaseCommit)

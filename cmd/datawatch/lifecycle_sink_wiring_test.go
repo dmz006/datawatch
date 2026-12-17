@@ -34,7 +34,7 @@ func TestLifecycleAlertIsNotSentToCommByTheAlertListener(t *testing.T) {
 		}
 	})
 
-	lifecycleAlertSink(store)("error", "prd.failed", "PRD prd-1: running -> failed")
+	lifecycleAlertSink(store)(alerts.ExternalNotice(alerts.LevelError, "prd.failed", "PRD prd-1: running -> failed"))
 
 	got := store.List()
 	if len(got) != 1 || got[0].Level != alerts.LevelError || got[0].Args[0] != "prd.failed" ||

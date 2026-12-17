@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -198,7 +199,7 @@ func TestPendingItemHoldSurvivesRestartReconcile(t *testing.T) {
 
 	// A fresh coordinator over the same store, as after a daemon restart.
 	restarted := NewCoordinator(h.m, h.fake)
-	restarted.alertFn = func(level, title, body string) string { return "" }
+	restarted.alertFn = func(n alerts.Notice) string { return "" }
 	restarted.auditFn = func(string, map[string]any) {}
 	restarted.reconcile()
 	got := h.get(a)

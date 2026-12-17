@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -137,7 +138,7 @@ func (a *unlandedAlerter) lastAlertDay() string {
 // raises the operator alert. Neither is called on a day already alerted, and
 // list is not called while the alert is off.
 func (a *unlandedAlerter) check(ctx context.Context, enabled bool, threshold int,
-	list func(context.Context) ([]UnlandedBranch, error), alert func(title, body string)) UnlandedAlertResult {
+	list func(context.Context) ([]UnlandedBranch, error), alert func(alerts.Notice)) UnlandedAlertResult {
 	res := UnlandedAlertResult{Threshold: threshold}
 	if !enabled {
 		res.Outcome = UnlandedAlertDisabled
@@ -207,7 +208,7 @@ func (a *unlandedAlerter) check(ctx context.Context, enabled bool, threshold int
 	a.mu.Unlock()
 
 	if alert != nil {
-		alert(unlandedAlertTitle, unlandedAlertBody(res.Pending, threshold, oldest))
+		alert(alerts.ExternalNotice(alerts.LevelWarn, unlandedAlertTitle, unlandedAlertBody(res.Pending, threshold, oldest)))
 	}
 	res.Outcome = UnlandedAlertRaised
 	return res
@@ -273,8 +274,8 @@ func (m *Manager) UnlandedAlertCheck(ctx context.Context) UnlandedAlertResult {
 	if list == nil {
 		list = m.UnlandedWork
 	}
-	return m.unlandedAlert.check(ctx, enabled, threshold, list, func(title, body string) {
-		m.raiseUnlandedAlert(title, body, threshold)
+	return m.unlandedAlert.check(ctx, enabled, threshold, list, func(n alerts.Notice) {
+		m.raiseUnlandedAlert(n, threshold)
 	})
 }
 
@@ -296,9 +297,9 @@ func (m *Manager) startUnlandedAlertCheck(ctx context.Context) {
 
 // raiseUnlandedAlert sends the alert through the operator alert sink and
 // records it in the audit log.
-func (m *Manager) raiseUnlandedAlert(title, body string, threshold int) {
+func (m *Manager) raiseUnlandedAlert(n alerts.Notice, threshold int) {
 	if fn := m.AlertSink(); fn != nil {
-		fn("warn", title, body)
+		fn(n)
 	}
 	m.mu.Lock()
 	auditFn := m.auditFn

@@ -28,6 +28,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -247,7 +249,8 @@ func newPeerDownRig(t *testing.T, timeout time.Duration, attempts int) *peerDown
 			defer r.mu.Unlock()
 			r.audits = append(r.audits, fmt.Sprint(details["outcome"]))
 		},
-		RaiseAlert: func(_, _, body string) {
+		RaiseAlert: func(n alerts.Notice) {
+			_, body := n.Text()
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.alerts = append(r.alerts, body)
@@ -268,7 +271,7 @@ func newPeerDownRig(t *testing.T, timeout time.Duration, attempts int) *peerDown
 	// The built-in sinks: alert and topic in one install, comm in another (a
 	// comm sink coalesces, and with it set the other two are not used).
 	cancelAlertTopic := InstallLifecycleSinks(m, SinkConfig{
-		RecordAlert:   func(_, _, _ string) { r.add("builtin-alert") },
+		RecordAlert:   func(n alerts.Notice) { r.add("builtin-alert") },
 		PublishTopics: func(_ []string, _, _ string) { r.add("builtin-topic") },
 	})
 	cancelComm := InstallLifecycleSinks(m, SinkConfig{
@@ -280,7 +283,7 @@ func newPeerDownRig(t *testing.T, timeout time.Duration, attempts int) *peerDown
 		FindSession:   sessionTable{"worker-1": 0}.find,
 		SendInput:     r.rec.sendInput,
 		Comm:          CommSinkConfig{Send: func(string) { r.add("sub-comm") }, Window: time.Millisecond},
-		RecordAlert:   func(_, _, _ string) { r.add("sub-alert") },
+		RecordAlert:   func(n alerts.Notice) { r.add("sub-alert") },
 		PublishTopics: func(_ []string, _, _ string) { r.add("sub-topic") },
 		PendingQueue:  r.queue,
 		Webhook:       hookRig.sink,
@@ -658,7 +661,7 @@ func TestPeerDownRecovers(t *testing.T) {
 					accepted++
 				}
 			},
-			RaiseAlert: func(_, _, _ string) {
+			RaiseAlert: func(n alerts.Notice) {
 				audits.Lock()
 				defer audits.Unlock()
 				raised++

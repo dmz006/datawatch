@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -69,41 +70,41 @@ type SupervisorWakeConfig struct {
 	Run func(supervisorloop.WakeBatch)
 	// Alert raises an operator alert; nil uses the Subscriber's alert sink
 	// when it has one (the Manager does).
-	Alert func(level, title, body string)
+	Alert func(alerts.Notice)
 }
 
 // alertSource is a subscriber that can raise operator alerts.
 type alertSource interface {
-	AlertSink() func(level, title, body string) (id string)
+	AlertSink() alerts.Sink
 }
 
 // noticeRaiser is a subscriber that holds a notice until it has an alert sink
 // (delivery_notices.go).
 type noticeRaiser interface {
-	deliveryAlert(level, title, body string)
+	deliveryAlert(n alerts.Notice)
 }
 
 // The daemon's subscriber is the Manager: its wake alerts depend on this.
 var _ noticeRaiser = (*Manager)(nil)
 
 // RaiseWakeAlert raises an operator alert the way the wake set does.
-func RaiseWakeAlert(subscriber WakeSubscriber, level, title, body string) {
-	SupervisorWakeConfig{Subscriber: subscriber}.alert(level, title, body)
+func RaiseWakeAlert(subscriber WakeSubscriber, n alerts.Notice) {
+	SupervisorWakeConfig{Subscriber: subscriber}.alert(n)
 }
 
 // alert raises an operator alert, resolving the sink at the time of the alert.
-func (c SupervisorWakeConfig) alert(level, title, body string) {
+func (c SupervisorWakeConfig) alert(n alerts.Notice) {
 	if c.Alert != nil {
-		c.Alert(level, title, body)
+		c.Alert(n)
 		return
 	}
 	if held, ok := c.Subscriber.(noticeRaiser); ok {
-		held.deliveryAlert(level, title, body)
+		held.deliveryAlert(n)
 		return
 	}
 	if src, ok := c.Subscriber.(alertSource); ok {
 		if sink := src.AlertSink(); sink != nil {
-			sink(level, title, body)
+			sink(n)
 		}
 	}
 }
@@ -272,8 +273,8 @@ func (s *SupervisorWakeSet) sendRun(events []supervisorloop.WakeEvent, run strin
 	s.finished(pending)
 	if err != nil {
 		log.Printf("[supervisor-wake] session %s: send failed, not typing it again: %v", sid, err)
-		c.alert("error", "Supervisor wake: review needed", fmt.Sprintf(
-			"review needed: session=%s: %s. datawatch cannot tell that the session got this wake and will not type it again.", sid, line))
+		c.alert(alerts.ExternalNotice(alerts.LevelError, "Supervisor wake: review needed", fmt.Sprintf(
+			"review needed: session=%s: %s. datawatch cannot tell that the session got this wake and will not type it again.", sid, line)))
 	}
 }
 
@@ -287,9 +288,9 @@ func (s *SupervisorWakeSet) count() {
 // wait keeps the pending wakes for a retry and reports the wait once.
 func (s *SupervisorWakeSet) wait(pending []supervisorloop.WakeEvent, why string) {
 	if s.memory.FirstNotice() {
-		s.cfg.alert("warn", "Supervisor wake not delivered yet", fmt.Sprintf(
+		s.cfg.alert(alerts.ExternalNotice(alerts.LevelWarn, "Supervisor wake not delivered yet", fmt.Sprintf(
 			"%s. Nothing was typed; %d wake(s) wait. datawatch keeps trying, into the designated supervisor session only, while the wake is on. Waiting wakes are saved and kept across a daemon restart (a save that fails is logged), the oldest are dropped beyond 200, and nothing is tried while the wake is turned off. First: %s. See datawatch supervisor-loop wake.",
-			why, len(pending), pending[0].Line()))
+			why, len(pending), pending[0].Line())))
 	}
 	if n := s.memory.Dropped(); n > 0 {
 		log.Printf("[supervisor-wake] waiting list is full: %d older wake(s) dropped; the scheduled check still covers them", n)

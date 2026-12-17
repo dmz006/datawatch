@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/mergepipeline"
@@ -36,12 +37,13 @@ func (m *mergeRunSpy) AppendTriageNote(prdID, source, text string) error {
 	m.notes = append(m.notes, mergeRunSpyNote{prdID, source, text})
 	return nil
 }
-func (m *mergeRunSpy) AlertSink() func(level, title, body string) string {
+func (m *mergeRunSpy) AlertSink() alerts.Sink {
 	if m.SinkOff {
 		return nil
 	}
-	return func(level, title, body string) string {
-		m.alerts = append(m.alerts, mergeRunSpyAlert{level, title, body})
+	return func(n alerts.Notice) string {
+		title, body := n.Text()
+		m.alerts = append(m.alerts, mergeRunSpyAlert{string(n.Level()), title, body})
 		return "alert-1"
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -194,7 +195,7 @@ func (m *Manager) raiseInfraHoldAlert(prd *PRD, t *Task, class, cause string, re
 			"Ways to act: retry the task now, which starts it with a fresh set of retries, "+
 			"or cancel it. Answer the operator question for the task, or resolve the task review.",
 		prd.ID, prd.Title, t.ID, t.Title, class, cause, retries)
-	alert("error", "Automaton task held after infrastructure retries", body)
+	alert(alerts.ExternalNotice(alerts.LevelError, "Automaton task held after infrastructure retries", body))
 }
 
 // operatorQuestionChannel returns the question store wired into the Manager

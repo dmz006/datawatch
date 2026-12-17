@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -207,7 +208,7 @@ func (m *Manager) recordUncommittedEvent(prd *PRD, t *Task, files []UncommittedF
 			body += ", task " + t.ID + " (" + t.Title + ")"
 		}
 		body += ": " + cause + ". Files: " + boundedFileList(all, uncommittedQuestionFiles)
-		alertFn("warn", title, body)
+		alertFn(alerts.ExternalNotice(alerts.LevelWarn, title, body))
 	}
 }
 

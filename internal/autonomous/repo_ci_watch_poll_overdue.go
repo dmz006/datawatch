@@ -21,6 +21,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // repoCIWatchOverdueCheck raises the overdue alert when the watch is
@@ -62,7 +64,7 @@ func (c *Coordinator) repoCIWatchOverdueCheck() {
 	last := c.repoCIWatchLastSuccess
 	c.mu.Unlock()
 
-	c.alert("warn", repoCIWatchOverdueTitle(), repoCIWatchOverdueBody(repos, last, since))
+	c.alert(alerts.ExternalNotice(alerts.LevelWarn, repoCIWatchOverdueTitle(), repoCIWatchOverdueBody(repos, last, since)))
 }
 
 // markRepoCIWatchPollSucceeded records a successful poll pass at now and

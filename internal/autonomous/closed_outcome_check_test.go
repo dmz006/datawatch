@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
 
@@ -139,7 +140,8 @@ func coCheckMgr(t *testing.T, check string) (*Manager, *proofGit, *[]string) {
 	m.archivedUnmergedGit = g
 	var alerts []string
 	var mu sync.Mutex
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
 		mu.Lock()
 		alerts = append(alerts, title+"|"+body)
 		mu.Unlock()

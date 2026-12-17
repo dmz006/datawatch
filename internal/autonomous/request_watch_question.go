@@ -20,6 +20,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/requestwatch"
 )
@@ -215,7 +216,7 @@ func (m *Manager) raiseRequestWatchAlert(o requestwatch.Observation, cfg config.
 		}
 		b.WriteString(". This release only reports the situation and performs nothing, so you act by hand.")
 	}
-	alert("warn", requestWatchAlertTitle, b.String())
+	alert(alerts.ExternalNotice(alerts.LevelWarn, requestWatchAlertTitle, b.String()))
 }
 
 // raiseRequestWatchQuestion raises the one non-blocking question for a request

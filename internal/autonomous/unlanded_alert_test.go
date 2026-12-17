@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // fakeAlertClock is a settable clock for the daily check.
@@ -43,7 +45,8 @@ func (f *unlandedAlertFixture) list(context.Context) ([]UnlandedBranch, error) {
 	return f.branches, f.listErr
 }
 
-func (f *unlandedAlertFixture) alert(title, body string) {
+func (f *unlandedAlertFixture) alert(n alertspkg.Notice) {
+	title, body := n.Text()
 	f.alerts = append(f.alerts, title+"\n"+body)
 }
 
@@ -290,7 +293,9 @@ func TestManagerUnlandedAlertConfig(t *testing.T) {
 	branches := pendingBranches(alertDay1, 3)
 	m.unlandedAlertList = func(context.Context) ([]UnlandedBranch, error) { return branches, nil }
 	var alerts []string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, level+"|"+title+"|"+body)
 		return "id"
 	})

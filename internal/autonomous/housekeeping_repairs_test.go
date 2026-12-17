@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -42,8 +43,11 @@ func newHarness(t *testing.T, mode string, reps ...Repair) *repairHarness {
 	h.r = NewRepairer(RepairerHooks{
 		Settings: func() config.HousekeepingRepairsConfig { return h.cfg },
 		Log:      func(l string) { h.logs = append(h.logs, l) },
-		Alert:    func(_, title, _ string) { h.alerts = append(h.alerts, title) },
-		Now:      func() time.Time { return h.now },
+		Alert: func(n alerts.Notice) {
+			title, _ := n.Text()
+			h.alerts = append(h.alerts, title)
+		},
+		Now: func() time.Time { return h.now },
 	}, reps...)
 	return h
 }

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // testEventPrefix labels every test delivery's message text.
@@ -83,7 +85,7 @@ func (e *LifecycleSubscriptionEngine) FireTest(id string) (TestResult, error) {
 		if e.cfg.RecordAlert == nil {
 			err = errSinkUnavailable(sub.Sink.Type)
 		} else {
-			e.cfg.RecordAlert(sinkLevel(ev), ev.Kind, text)
+			e.cfg.RecordAlert(alerts.ExternalNotice(alerts.ParseLevel(sinkLevel(ev)), ev.Kind, text))
 		}
 	case SinkMCPQueue:
 		if e.cfg.PendingQueue == nil {

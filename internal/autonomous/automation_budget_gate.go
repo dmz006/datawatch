@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 )
 
@@ -238,9 +239,9 @@ func (c *Coordinator) afterBudget(a *Automation, eff *budgetEffect) {
 	}
 	c.audit(audit.ActionAutomationBudgetBreach, budgetAuditDetails(a, a.BudgetState, eff.action, coordinatorActor, eff.reason))
 	if eff.action == BudgetActionPaused && a.BudgetState != nil && a.BudgetState.ResumeAt != nil {
-		c.alert("warn", "Automation paused: budget reached", fmt.Sprintf(
+		c.alert(alerts.ExternalNotice(alerts.LevelWarn, "Automation paused: budget reached", fmt.Sprintf(
 			"Automation %q (%s) is paused: %s. It resumes by itself at %s.",
-			a.Name, a.ID, eff.reason, a.BudgetState.ResumeAt.UTC().Format(time.RFC3339)))
+			a.Name, a.ID, eff.reason, a.BudgetState.ResumeAt.UTC().Format(time.RFC3339))))
 	}
 }
 

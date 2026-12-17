@@ -20,6 +20,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -124,7 +126,9 @@ func (m *Manager) saveNoticesLocked() {
 // prepareNotice saves a notice before the change it reports is saved. The
 // caller then calls done: true once the change is saved, which hands the
 // notice over, or false when nothing changed, which drops it.
-func (m *Manager) prepareNotice(level, title, body string) (done func(raise bool)) {
+func (m *Manager) prepareNotice(notice alerts.Notice) (done func(raise bool)) {
+	level := string(notice.Level())
+	title, body := notice.Text()
 	box := &m.notices
 	box.mu.Lock()
 	m.loadNoticesLocked()
@@ -172,8 +176,8 @@ func (m *Manager) dropNoticeLocked(n *deliveryNotice) {
 }
 
 // deliveryAlert raises a notice that reports no saved change.
-func (m *Manager) deliveryAlert(level, title, body string) {
-	m.prepareNotice(level, title, body)(true)
+func (m *Manager) deliveryAlert(n alerts.Notice) {
+	m.prepareNotice(n)(true)
 }
 
 // flushNotices hands every ready notice to the sink, oldest first. It does
@@ -221,7 +225,7 @@ func (m *Manager) flushNotices() {
 		}
 		box.mu.Unlock()
 		// Outside the lock: what the sink calls may raise a notice.
-		sink(n.Level, n.Title, body)
+		sink(alerts.ExternalNotice(alerts.ParseLevel(n.Level), n.Title, body))
 		box.mu.Lock()
 		m.dropNoticeLocked(n)
 		box.mu.Unlock()

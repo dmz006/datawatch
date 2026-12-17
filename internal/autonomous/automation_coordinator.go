@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -55,7 +56,7 @@ type Coordinator struct {
 	// alertFn and auditFn override the Manager's sinks; nil means "use the
 	// Manager's current sink at call time" (main wires those after the
 	// Manager is built).
-	alertFn func(level, title, body string) (id string)
+	alertFn alerts.Sink
 	auditFn func(action string, details map[string]any)
 
 	mu       sync.Mutex
@@ -273,13 +274,13 @@ func (c *Coordinator) markReady() {
 	}
 }
 
-func (c *Coordinator) alert(level, title, body string) {
+func (c *Coordinator) alert(n alerts.Notice) {
 	fn := c.alertFn
 	if fn == nil {
 		fn = c.m.AlertSink()
 	}
 	if fn != nil {
-		fn(level, title, body)
+		fn(n)
 	}
 }
 
@@ -628,7 +629,7 @@ func (c *Coordinator) afterAdvance(a *Automation, eff *stepEffects) {
 		c.blocked(a, eff.blocked, eff.details)
 		c.emitTerminal(a)
 	case eff.completed:
-		c.alert("info", "Automation completed", eff.info)
+		c.alert(alerts.ExternalNotice(alerts.LevelInfo, "Automation completed", eff.info))
 		c.emitTerminal(a)
 	}
 	for _, s := range eff.starts {
@@ -843,7 +844,7 @@ func (c *Coordinator) blocked(a *Automation, reason string, details map[string]a
 	if extra := c.blockedTaskDetails(a); extra != "" {
 		body += "\n\n" + extra
 	}
-	c.alert("warn", "Automation blocked", body)
+	c.alert(alerts.ExternalNotice(alerts.LevelWarn, "Automation blocked", body))
 }
 
 // triagePass runs one poll-time triage pass over every Automaton in the
@@ -1040,11 +1041,11 @@ func (c *Coordinator) triagePass() {
 	// so it is not re-raised every poll while the disk stays full
 	// (cleanup_status.go). It cannot fail the poll.
 	if due, st := c.m.CleanupDiskPass(); due {
-		c.alert("warn", "Disk almost full (Automaton cleanup)", cleanupDiskAlertBody(st))
+		c.alert(alerts.ExternalNotice(alerts.LevelWarn, "Disk almost full (Automaton cleanup)", cleanupDiskAlertBody(st)))
 	}
 
 	for _, d := range due {
-		c.alert(d.level, d.title, d.body)
+		c.alert(alerts.ExternalNotice(alerts.ParseLevel(d.level), d.title, d.body))
 	}
 }
 

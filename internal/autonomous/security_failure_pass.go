@@ -44,6 +44,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // securityFailureWouldDoStop is the action name of the shadow-mode
@@ -202,7 +204,7 @@ func (c *Coordinator) securityFailureRecord(ctx context.Context, mode string, wa
 				name = linked.ID
 			}
 		}
-		c.alert("warn", securityFailureAlertTitle(report, name), securityFailureAlertBody(report, name))
+		c.alert(alerts.ExternalNotice(alerts.LevelWarn, securityFailureAlertTitle(report, name), securityFailureAlertBody(report, name)))
 	}
 }
 

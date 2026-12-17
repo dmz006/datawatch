@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const oneShotText = "Start with the setup section of the task file"
@@ -112,7 +114,9 @@ func newOneShotRig(t *testing.T, errs ...error) *oneShotRig {
 		t.Fatalf("NewSubscriptionStore: %v", err)
 	}
 	r := &oneShotRig{m: m, store: store, errs: errs}
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, level+"|"+title+"|"+body)

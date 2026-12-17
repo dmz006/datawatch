@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/git"
 )
 
@@ -106,7 +107,7 @@ func newStoreRaceFixture(t *testing.T) (*Manager, *PRD, *Task) {
 	t.Helper()
 	m, _ := newFailureEscalationFixture(t, t.TempDir())
 	// Keep the alert paths quiet.
-	m.SetAlertSink(func(string, string, string) string { return "" })
+	m.SetAlertSink(func(n alerts.Notice) string { return "" })
 	prd := newFailureEscalationPRD(t, m, t.TempDir(), nil)
 	saved, ok := m.Store().GetPRD(prd.ID)
 	if !ok {
@@ -229,7 +230,7 @@ func TestStoreRace_PushOutcomeVsSavePRD(t *testing.T) {
 // real rather than through a re-implementation of the step.
 func TestStoreRace_CompletionMetricsVsSavePRD(t *testing.T) {
 	m, api := newFailureEscalationFixture(t, t.TempDir())
-	m.SetAlertSink(func(string, string, string) string { return "" })
+	m.SetAlertSink(func(n alerts.Notice) string { return "" })
 
 	spawn := func(_ context.Context, _ SpawnRequest) (SpawnResult, error) {
 		return SpawnResult{SessionID: "sess-1"}, nil

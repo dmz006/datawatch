@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -198,7 +200,7 @@ func (m *Manager) ReportIDReuse() {
 		fmt.Fprintf(&body, "\n%d more are listed in the daemon log.", extra)
 	}
 	if sink := m.AlertSink(); sink != nil {
-		sink("warn", "An Automaton id was issued more than once", body.String())
+		sink(alerts.ExternalNotice(alerts.LevelWarn, "An Automaton id was issued more than once", body.String()))
 	}
 }
 

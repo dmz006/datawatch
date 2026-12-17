@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // PlanningFailureQuestionAsker is the asker name on the planning question.
@@ -305,7 +307,7 @@ func (m *Manager) onPlanningFailureTerminal(prd *PRD) {
 		alert := m.alertSink
 		m.mu.Unlock()
 		if alert != nil {
-			alert("warn", "Automaton could not be planned: "+planningFailureTitle(prd), planningFailureAlertBody(&fr))
+			alert(alerts.ExternalNotice(alerts.LevelWarn, "Automaton could not be planned: "+planningFailureTitle(prd), planningFailureAlertBody(&fr)))
 		}
 	}
 	if findings := LintSpecText(spec); specAllCorrectable(findings) {

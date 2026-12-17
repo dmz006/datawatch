@@ -57,6 +57,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -129,7 +130,7 @@ type SessionPushConfig struct {
 	// Comm drives comm-sink subscriptions.
 	Comm CommSinkConfig
 	// RecordAlert drives alert-sink subscriptions (nil → disabled).
-	RecordAlert func(level, title, body string)
+	RecordAlert func(alerts.Notice)
 	// PublishTopics drives topic-sink subscriptions (nil → disabled).
 	PublishTopics func(topics []string, title, message string)
 	// PendingQueue drives mcp_queue-sink subscriptions (nil → matching
@@ -575,7 +576,7 @@ func (e *LifecycleSubscriptionEngine) handleEvent(sub Subscription, ev Lifecycle
 		if e.cfg.RecordAlert == nil {
 			return
 		}
-		e.cfg.RecordAlert(sinkLevel(ev), ev.Kind, DescribeLifecycleEvent(ev))
+		e.cfg.RecordAlert(alerts.ExternalNotice(alerts.ParseLevel(sinkLevel(ev)), ev.Kind, DescribeLifecycleEvent(ev)))
 
 	case SinkMCPQueue:
 		if e.cfg.PendingQueue == nil {
@@ -729,9 +730,9 @@ func (e *LifecycleSubscriptionEngine) alertUnsureDelivery(subID, target string) 
 	if e.m == nil {
 		return
 	}
-	e.m.deliveryAlert("error", oneShotReviewTitle, fmt.Sprintf(
+	e.m.deliveryAlert(alerts.ExternalNotice(alerts.LevelError, oneShotReviewTitle, fmt.Sprintf(
 		"review needed: subscription=%s session=%s. The send failed after keys were sent, so datawatch does not send it again. Check the session.",
-		subID, target))
+		subID, target)))
 }
 
 // deliverSessionOnce performs a single delivery: bridge when the

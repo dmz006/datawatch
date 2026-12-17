@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/pause"
 	"log"
@@ -1850,7 +1851,7 @@ type Manager struct {
 	// alertFn: operator-alert hook fired when boot-resume parks a PRD;
 	// wired in main.go to the daemon's alert store, nil = log-only.
 	bootResumeReport []BootResumeEntry
-	alertFn          func(title, body string)
+	alertFn          func(alerts.Notice)
 
 	// BL221 (v6.2.0) Phase 4 — type registry
 	typesMu sync.Mutex
@@ -2143,7 +2144,7 @@ type Manager struct {
 	// Guarded by mu. Nil = alerts silently skipped. It returns the id of
 	// the alert it recorded ("" when it cannot name one) so an emitter
 	// raising a warning alongside the alert can link the event to it.
-	alertSink func(level, title, body string) (id string)
+	alertSink alerts.Sink
 	// planWarn is nil until the unlinked-Automaton warning is wired. Guarded by mu.
 	planWarn *planLinkWarning
 	// resumes are the resumes of worker sessions under way (resume_slot.go).
@@ -2877,7 +2878,7 @@ func (m *Manager) budgetsSummary() []BudgetStatus {
 // SetAlertSink wires the operator-facing alert callback. Nil disables.
 // The sink returns the id of the alert it recorded ("" when it cannot
 // name one). Delivery notices raised before it are handed to it here.
-func (m *Manager) SetAlertSink(fn func(level, title, body string) (id string)) {
+func (m *Manager) SetAlertSink(fn alerts.Sink) {
 	m.mu.Lock()
 	m.alertSink = fn
 	m.mu.Unlock()
@@ -2887,7 +2888,7 @@ func (m *Manager) SetAlertSink(fn func(level, title, body string) (id string)) {
 }
 
 // AlertSink returns the configured alert callback, or nil when unset.
-func (m *Manager) AlertSink() func(level, title, body string) (id string) {
+func (m *Manager) AlertSink() alerts.Sink {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.alertSink

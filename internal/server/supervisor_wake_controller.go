@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -87,7 +88,7 @@ func loadWakeMemory(cfg SupervisorWakeControllerConfig) *supervisorloop.WakeSend
 	}
 	said := func(body string) {
 		log.Printf("[supervisor-wake] %s", body)
-		autonomous.RaiseWakeAlert(cfg.Subscriber, "error", "Supervisor wake: saved wakes could not be read", body)
+		autonomous.RaiseWakeAlert(cfg.Subscriber, alerts.ExternalNotice(alerts.LevelError, "Supervisor wake: saved wakes could not be read", body))
 	}
 	aside, moveErr := supervisorloop.SetAsideWakeMemory(cfg.MemoryPath, time.Now())
 	if moveErr == nil {

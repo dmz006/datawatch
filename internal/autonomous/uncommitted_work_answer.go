@@ -35,6 +35,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -563,7 +564,7 @@ func (m *Manager) failUncommittedAnswer(r *uncommittedAnswer, kind string, files
 		}
 		all, _ := uncommittedFilePaths(files)
 		body += ": " + cause + ". The hold stays. Files: " + boundedFileList(all, uncommittedQuestionFiles)
-		alertFn("warn", "Uncommitted work not resolved", body)
+		alertFn(alerts.ExternalNotice(alerts.LevelWarn, "Uncommitted work not resolved", body))
 	}
 
 	questionID := m.raiseUncommittedQuestion(r.prd, r.t, r.hold.Kind, files, cause)

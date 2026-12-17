@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/pipeline"
 )
@@ -162,7 +163,11 @@ func TestBootWorkerWhoseTerminalWasLostIsPaused(t *testing.T) {
 				m, prd, killed := downPRD(t, status, false, map[string]string{"sess-w": "worker tick 1\n"})
 				m.SetSessionLostFn(func(id string) (bool, error) { return false, WorkerTerminalLostError(id) })
 				var alerts []string
-				m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+				m.SetAlertSink(func(n alertspkg.Notice) string {
+					title, body := n.Text()
+					alerts = append(alerts, title+": "+body)
+					return ""
+				})
 				pass(m, prd)
 				task := &prd.Story[0].Tasks[0]
 				assertPausedForLostTerminal(t, task, alerts)
@@ -188,7 +193,11 @@ func TestBootWorkerLostBeforeItsTaskWasTypedIsRunAgainAndSaysSo(t *testing.T) {
 				return false, LaunchFailureErrorWithReason(id, "claude-code", "failed", "nothing was typed, so nothing was done")
 			})
 			var alerts []string
-			m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+			m.SetAlertSink(func(n alertspkg.Notice) string {
+				title, body := n.Text()
+				alerts = append(alerts, title+": "+body)
+				return ""
+			})
 			pass(m, prd)
 			got, _ := m.Store().GetPRD(prd.ID)
 			if st := got.Story[0].Tasks[0].Status; st != TaskPending {
@@ -266,7 +275,11 @@ func TestAWorkerThatLosesItsTerminalPausesItsTask(t *testing.T) {
 			m.SetSessionAgentStartedFn(func(string) bool { return true })
 			m.SetSessionWaitFn(func(_ context.Context, w AdoptedWait) error { return WorkerTerminalLostError(w.SessionID) })
 			var alerts []string
-			m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+			m.SetAlertSink(func(n alertspkg.Notice) string {
+				title, body := n.Text()
+				alerts = append(alerts, title+": "+body)
+				return ""
+			})
 			if adopted {
 				m.resetInProgressTasksForResume(prd)
 			}
@@ -322,7 +335,11 @@ func TestARestartCutOffAsksAtOnceAndTakesTheThreeAnswers(t *testing.T) {
 				store.SetChangeHook(api.OnQuestionChange)
 				m.SetSessionLostFn(restartCutOff)
 				var alerts []string
-				m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+				m.SetAlertSink(func(n alertspkg.Notice) string {
+					title, body := n.Text()
+					alerts = append(alerts, title+": "+body)
+					return ""
+				})
 				pass(m, prd)
 				task := &prd.Story[0].Tasks[0]
 				assertPausedForLostTerminal(t, task, alerts)
@@ -395,7 +412,11 @@ func TestARestartCutOffIsNeverReadAsFinishedOrRunAgain(t *testing.T) {
 				m, prd, _ := downPRD(t, status, false, map[string]string{"sess-w": "worker tick 1\n"})
 				m.SetSessionLostFn(restartCutOff)
 				var alerts []string
-				m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+				m.SetAlertSink(func(n alertspkg.Notice) string {
+					title, body := n.Text()
+					alerts = append(alerts, title+": "+body)
+					return ""
+				})
 				route(m, prd)
 				assertNotRecordedAsRequeued(t, prd)
 				spawns, verifies := runOnce(t, m, prd, nil)
@@ -423,7 +444,11 @@ func TestAStoppingDaemonLeavesTheWorkerItEndedForTheNextStart(t *testing.T) {
 			}
 			m.SetSessionAgentStartedFn(func(string) bool { return true })
 			var alerts []string
-			m.SetAlertSink(func(_, title, body string) string { alerts = append(alerts, title+": "+body); return "" })
+			m.SetAlertSink(func(n alertspkg.Notice) string {
+				title, body := n.Text()
+				alerts = append(alerts, title+": "+body)
+				return ""
+			})
 			if adopted {
 				m.resetInProgressTasksForResume(prd)
 			}

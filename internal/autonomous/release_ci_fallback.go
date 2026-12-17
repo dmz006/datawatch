@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -80,11 +81,9 @@ func (m *Manager) applyReleaseCIFallback(rec *ReleaseRecord, now time.Time, wind
 	alert := m.alertSink
 	m.mu.Unlock()
 	if alert != nil {
-		alert("error",
-			fmt.Sprintf("Release CI red: %s %s (%s)", rec.Project, rec.Tag, size),
-			fmt.Sprintf("Release %s for project %s went red %d min after the push (commit %s). "+
-				"The %s release approval is now ask for this project.",
-				rec.Tag, rec.Project, int(elapsed.Minutes()), rec.PushedCommit, size))
+		alert(alerts.ExternalNotice(alerts.LevelError, fmt.Sprintf("Release CI red: %s %s (%s)", rec.Project, rec.Tag, size), fmt.Sprintf("Release %s for project %s went red %d min after the push (commit %s). "+
+			"The %s release approval is now ask for this project.",
+			rec.Tag, rec.Project, int(elapsed.Minutes()), rec.PushedCommit, size)))
 	}
 
 	spec := fmt.Sprintf("fix the failing release CI run for %s tag %s: the release CI outcome is red",

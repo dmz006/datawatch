@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // modelUnresponsiveStall is a pi failure line whose output shows a model
@@ -93,7 +95,8 @@ func TestModelUnresponsiveRequeueStopsAtBound(t *testing.T) {
 func TestModelUnresponsivePerNodeCountAndAlert(t *testing.T) {
 	var mu sync.Mutex
 	var bodies []string
-	c := newNodeUnresponsiveCounter(3, func(level, title, body string) string {
+	c := newNodeUnresponsiveCounter(3, func(n alerts.Notice) string {
+		_, body := n.Text()
 		mu.Lock()
 		bodies = append(bodies, body)
 		mu.Unlock()
@@ -136,7 +139,11 @@ func TestModelUnresponsivePerNodeCountAndAlert(t *testing.T) {
 func TestModelUnresponsiveManagerCountsPerNode(t *testing.T) {
 	m := &Manager{}
 	var got []string
-	m.SetAlertSink(func(_, _, body string) string { got = append(got, body); return "" })
+	m.SetAlertSink(func(n alerts.Notice) string {
+		_, body := n.Text()
+		got = append(got, body)
+		return ""
+	})
 	for i := 0; i < DefaultNodeUnresponsiveThreshold; i++ {
 		m.RecordNodeUnresponsive("n1", "mod-1")
 	}

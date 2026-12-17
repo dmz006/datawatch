@@ -46,6 +46,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
@@ -209,7 +210,7 @@ type PeerForwarderConfig struct {
 	// Audit records one JSON-lines + CEF audit entry (the SetAuditFn path).
 	Audit func(action string, details map[string]any)
 	// RaiseAlert records an alert in the alert store.
-	RaiseAlert func(level, title, body string)
+	RaiseAlert func(alerts.Notice)
 
 	// Sleep waits between attempts. Nil waits on a timer that a cancelled
 	// context interrupts.
@@ -596,9 +597,8 @@ func (f *PeerForwarder) dropAfterAttempt(run *forwardRun, attempt int, res webho
 // ErrForwardDelivery.
 func (f *PeerForwarder) drop(run *forwardRun, attempts int, outcome string, text string) error {
 	if f.cfg.RaiseAlert != nil {
-		f.cfg.RaiseAlert(webhookAlertLevel, "Lifecycle peer forward failed",
-			fmt.Sprintf("Subscription %s: forwarding to peer %s was dropped after %d attempt(s): %s",
-				run.subID, run.peer, attempts, text))
+		f.cfg.RaiseAlert(alerts.ExternalNotice(alerts.ParseLevel(webhookAlertLevel), "Lifecycle peer forward failed", fmt.Sprintf("Subscription %s: forwarding to peer %s was dropped after %d attempt(s): %s",
+			run.subID, run.peer, attempts, text)))
 	}
 	sentinel := ErrForwardDelivery
 	if outcome == WebhookOutcomeRefused {

@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -71,7 +72,7 @@ func (c *Coordinator) supervisorWatchPass() {
 	c.mu.Unlock()
 
 	for _, a := range c.m.supervisorWatchPoll(now, cfg) {
-		c.alert(a.level, a.title, a.body)
+		c.alert(alerts.ExternalNotice(alerts.ParseLevel(a.level), a.title, a.body))
 	}
 }
 

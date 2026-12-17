@@ -5,11 +5,17 @@ package autonomous
 import (
 	"strings"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 func alertTitles(h *duHarness) *[]string {
 	var got []string
-	h.c.alertFn = func(_, title, body string) string { got = append(got, title+" | "+body); return "" }
+	h.c.alertFn = func(n alerts.Notice) string {
+		title, body := n.Text()
+		got = append(got, title+" | "+body)
+		return ""
+	}
 	return &got
 }
 

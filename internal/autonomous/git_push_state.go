@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/git"
 )
@@ -98,7 +99,7 @@ func (m *Manager) recordPushOutcome(prd *PRD, res git.PushResult, policy git.Pus
 				scanAuditFn(audit.ActionSecretScanShadow, prd.ID, res.Remote, res.Ref, secretScanAuditFindings(res.SecretFindings))
 			}
 			if alertSink != nil {
-				alertSink("warn", fmt.Sprintf("Automaton %s: %d pre-push secret finding(s) (shadow mode)", prd.ID, len(res.SecretFindings)), shadowSummary)
+				alertSink(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Automaton %s: %d pre-push secret finding(s) (shadow mode)", prd.ID, len(res.SecretFindings)), shadowSummary))
 			}
 			log.Printf("autonomous: prd %s pushed with shadow-mode secret scan findings: %s", prd.ID, shadowSummary)
 		}
@@ -125,7 +126,7 @@ func (m *Manager) recordPushOutcome(prd *PRD, res git.PushResult, policy git.Pus
 			scanAuditFn(audit.ActionSecretScanRefused, prd.ID, res.Remote, res.Ref, secretScanAuditFindings(res.SecretFindings))
 		}
 		if alertSink != nil {
-			alertSink("warn", fmt.Sprintf("Automaton %s not pushed", id), reason)
+			alertSink(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Automaton %s not pushed", id), reason))
 		}
 		log.Printf("autonomous: prd %s push-on-complete (%s) failed: %s", id, policy, reason)
 	}

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func TestIDReuse_StartupCheckReportsArtifactsOlderThanTheRecord(t *testing.T) {
@@ -52,7 +54,13 @@ func TestIDReuse_StartupCheckReportsArtifactsOlderThanTheRecord(t *testing.T) {
 
 	var level, title, body string
 	alerts := 0
-	m.SetAlertSink(func(l, ti, b string) string { level, title, body = l, ti, b; alerts++; return "a1" })
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		ti, b := n.Text()
+		l := string(n.Level())
+		level, title, body = l, ti, b
+		alerts++
+		return "a1"
+	})
 	m.ReportIDReuse()
 	if alerts != 1 || level != "warn" || title == "" || !strings.Contains(body, reused.ID) || strings.Contains(body, clean.ID) {
 		t.Fatalf("alerts=%d level=%q title=%q body=%q", alerts, level, title, body)
@@ -68,7 +76,7 @@ func TestIDReuse_StartupCheckSaysNothingWhenClean(t *testing.T) {
 	m := idTestManager(t, t.TempDir(), DefaultConfig())
 	idTestPRD(t, m.Store(), "x")
 	alerts := 0
-	m.SetAlertSink(func(_, _, _ string) string { alerts++; return "" })
+	m.SetAlertSink(func(n alertspkg.Notice) string { alerts++; return "" })
 	m.ReportIDReuse()
 	if alerts != 0 {
 		t.Fatalf("alerts = %d, want 0", alerts)

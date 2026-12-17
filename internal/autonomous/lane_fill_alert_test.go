@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 type laneFillAlertRecord struct{ level, title, body string }
@@ -14,7 +16,9 @@ type laneFillAlertSink struct {
 	list []laneFillAlertRecord
 }
 
-func (s *laneFillAlertSink) add(level, title, body string) string {
+func (s *laneFillAlertSink) add(n alerts.Notice) string {
+	title, body := n.Text()
+	level := string(n.Level())
 	s.mu.Lock()
 	s.list = append(s.list, laneFillAlertRecord{level, title, body})
 	s.mu.Unlock()

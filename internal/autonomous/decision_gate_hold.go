@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -210,7 +211,7 @@ func (m *Manager) raiseDecisionHoldAlert(prd *PRD, t *Task, reason string) {
 		"Automaton: %s (%s)\nTask: %s (%s)\nWaiting on: %s\n"+
 			"The task starts by itself once the decision is answered.",
 		prd.ID, prd.Title, t.ID, t.Title, reason)
-	alert("warn", "Automaton task waiting for a decision", body)
+	alert(alerts.ExternalNotice(alerts.LevelWarn, "Automaton task waiting for a decision", body))
 }
 
 // decisionWaitPending reports whether the executor should wait for an answer

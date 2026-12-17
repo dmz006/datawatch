@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -361,7 +362,8 @@ func TestMergeRefusesDirtyPRDWorktree(t *testing.T) {
 	f.addTask("t1", nil, "a.txt", "a\n")
 	f.seal()
 	var alerts []string
-	f.m.SetAlertSink(func(level, title, body string) string {
+	f.m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
 		alerts = append(alerts, title+"|"+body)
 		return ""
 	})

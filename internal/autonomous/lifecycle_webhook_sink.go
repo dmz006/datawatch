@@ -49,6 +49,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/config"
 )
@@ -193,7 +194,7 @@ type WebhookSinkConfig struct {
 	// Audit records one JSON-lines + CEF audit entry (the SetAuditFn path).
 	Audit func(action string, details map[string]any)
 	// RaiseAlert records an alert in the alert store.
-	RaiseAlert func(level, title, body string)
+	RaiseAlert func(alerts.Notice)
 
 	// Sleep waits between attempts. Nil waits on a timer that a cancelled
 	// context interrupts.
@@ -667,9 +668,8 @@ func (s *WebhookSink) dropAfterAttempt(run *webhookRun, attempt int, res webhook
 func (s *WebhookSink) drop(run *webhookRun, attempts, status int, outcome, text string) error {
 	s.auditEmit(audit.ActionLifecycleWebhookFailed, s.details(run, attempts, status, outcome, text))
 	if s.cfg.RaiseAlert != nil {
-		s.cfg.RaiseAlert(webhookAlertLevel, "Lifecycle webhook delivery failed",
-			fmt.Sprintf("Subscription %s: delivery to %s was dropped after %d attempt(s): %s",
-				run.subID, run.host, attempts, text))
+		s.cfg.RaiseAlert(alerts.ExternalNotice(alerts.ParseLevel(webhookAlertLevel), "Lifecycle webhook delivery failed", fmt.Sprintf("Subscription %s: delivery to %s was dropped after %d attempt(s): %s",
+			run.subID, run.host, attempts, text)))
 	}
 	return fmt.Errorf("%w: host %s: %s", ErrWebhookDelivery, run.host, text)
 }

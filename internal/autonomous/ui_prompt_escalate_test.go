@@ -11,6 +11,7 @@ import (
 
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/session"
 )
@@ -69,7 +70,8 @@ func (f *upeFakes) deps(store *QuestionStore) UIPromptEscalationDeps {
 			defer f.mu.Unlock()
 			f.notified = append(f.notified, q)
 		},
-		FallbackAlert: func(sessionID, title, body string) {
+		FallbackAlert: func(sessionID string, n alerts.Notice) {
+			title, body := n.Text()
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.alerts = append(f.alerts, sessionID+" "+title)

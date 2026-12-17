@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // (a) A pi failure line in the output log fails the attempt at once.
@@ -53,7 +55,8 @@ func TestGuardRequestTimeoutRequeuesWithoutAttempt(t *testing.T) {
 func TestGuardNodeUnresponsiveCounterAlerts(t *testing.T) {
 	var mu sync.Mutex
 	var bodies []string
-	c := newNodeUnresponsiveCounter(2, func(_, _, body string) string {
+	c := newNodeUnresponsiveCounter(2, func(n alerts.Notice) string {
+		_, body := n.Text()
 		mu.Lock()
 		bodies = append(bodies, body)
 		mu.Unlock()

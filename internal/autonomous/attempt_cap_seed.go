@@ -23,6 +23,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -192,11 +194,11 @@ func (m *Manager) raiseAttemptCapSeedAlert(prd *PRD, held []seedHeldTask) {
 		return
 	}
 	_, maxTotal := m.attemptCapConfig(prd)
-	alert("error", attemptCapSeedAlertTitle, fmt.Sprintf(
+	alert(alerts.ExternalNotice(alerts.LevelError, attemptCapSeedAlertTitle, fmt.Sprintf(
 		"Automaton: %s (%s)\nTasks held: %d (attempt cap %d): %s\n"+
 			"These tasks ran before the cap existed and their history already shows more attempts than the cap allows. "+
 			"Nothing starts them again until you answer the operator question for the Automaton, or force-reset a task.",
-		prd.ID, prd.Title, len(held), maxTotal, seedHeldList(held)))
+		prd.ID, prd.Title, len(held), maxTotal, seedHeldList(held))))
 }
 
 // attemptCapSeedQuestionKey is the dedupe key of the grouped question of one

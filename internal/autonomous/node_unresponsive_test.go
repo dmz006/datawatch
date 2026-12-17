@@ -4,12 +4,15 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func TestNodeUnresponsiveAlertsAtThreshold(t *testing.T) {
 	var mu sync.Mutex
 	var bodies []string
-	c := newNodeUnresponsiveCounter(3, func(level, title, body string) string {
+	c := newNodeUnresponsiveCounter(3, func(n alertspkg.Notice) string {
+		_, body := n.Text()
 		mu.Lock()
 		bodies = append(bodies, body)
 		mu.Unlock()
@@ -40,7 +43,7 @@ func TestNodeUnresponsiveAlertsAtThreshold(t *testing.T) {
 
 func TestNodeUnresponsiveResetAndIsolation(t *testing.T) {
 	alerts := 0
-	c := newNodeUnresponsiveCounter(0, func(_, _, _ string) string { alerts++; return "" })
+	c := newNodeUnresponsiveCounter(0, func(n alertspkg.Notice) string { alerts++; return "" })
 	c.record("a", "m")
 	c.record("a", "m")
 	c.reset("a")
@@ -54,7 +57,11 @@ func TestNodeUnresponsiveResetAndIsolation(t *testing.T) {
 func TestManagerRecordNodeUnresponsiveUsesSink(t *testing.T) {
 	m := &Manager{}
 	var got []string
-	m.SetAlertSink(func(_, title, body string) string { got = append(got, body); return "" })
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		_, body := n.Text()
+		got = append(got, body)
+		return ""
+	})
 	for i := 0; i < DefaultNodeUnresponsiveThreshold; i++ {
 		m.RecordNodeUnresponsive("n1", "mod")
 	}

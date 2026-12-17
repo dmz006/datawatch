@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -34,7 +35,10 @@ func newLeftoverHarness(mode string, ops LeftoverReleaseOps) *leftoverHarness {
 	h.r = NewRepairer(RepairerHooks{
 		Settings: func() config.HousekeepingRepairsConfig { return cfg },
 		Log:      func(l string) { h.logs = append(h.logs, l) },
-		Alert:    func(_, title, _ string) { h.alerts = append(h.alerts, title) },
+		Alert: func(n alerts.Notice) {
+			title, _ := n.Text()
+			h.alerts = append(h.alerts, title)
+		},
 	}, NewLeftoverReleaseRepairs(ops)...)
 	return h
 }

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func landingPRD(t *testing.T, m *Manager, status PRDStatus, branch string) *PRD {
@@ -182,7 +184,10 @@ func TestLandingMigrationOnceAlertsAndMarksDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	var alerts []string
-	m.SetAlertFn(func(title, body string) { alerts = append(alerts, title+": "+body) })
+	m.SetAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		alerts = append(alerts, title+": "+body)
+	})
 	git := newCMGit()
 
 	n, err := m.RunLandingMigrationOnce(context.Background(), LandingMigrationOpts{Repo: "/repo", Git: git})

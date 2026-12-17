@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // gateRepairTestDeps builds fake deps for the engine, recording every call
@@ -87,7 +89,9 @@ func newGateRepairTestDeps(mode string) *gateRepairTestDeps {
 			d.holds = append(d.holds, id)
 			return id, nil
 		},
-		Alert: func(level, title, body string) {
+		Alert: func(n alerts.Notice) {
+			title, _ := n.Text()
+			level := string(n.Level())
 			d.alerts = append(d.alerts, level+": "+title)
 		},
 		Record: func(rec RepairRecord) { d.records = append(d.records, rec) },

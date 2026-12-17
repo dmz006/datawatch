@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // HostLoadMode selects what the check does on a sustained breach.
@@ -139,7 +141,7 @@ type HostLoadCheck struct {
 	Load     func() (float64, error)
 	Cores    func() int
 	Sessions func() []HostLoadSession
-	Alert    func(title, message string)
+	Alert    func(alerts.Notice)
 	Reaper   *OrphanReaper
 	// TopGroups is how many process groups an alert names; 0 means 5.
 	TopGroups int
@@ -243,7 +245,7 @@ func (h *HostLoadCheck) Check() HostLoadResult {
 	}
 	res.Groups = h.topGroups(sessions)
 	if h.Alert != nil {
-		h.Alert("Host load high: Automata may be slowed", hostLoadMessage(res, cfg, h.now().Sub(h.since)))
+		h.Alert(alerts.ExternalNotice(alerts.LevelWarn, "Host load high: Automata may be slowed", hostLoadMessage(res, cfg, h.now().Sub(h.since))))
 	}
 	res.Alerted = true
 	if mode == HostLoadModeReap {

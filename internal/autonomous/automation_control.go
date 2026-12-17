@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 )
 
@@ -730,10 +731,10 @@ func (m *Manager) budgetResumed(c *Coordinator, a *Automation, ep *BudgetState, 
 	body := fmt.Sprintf("Automation %q (%s) resumed by itself: the budget window reset and the %s ceiling no longer stops it.", a.Name, a.ID, ep.Window)
 	switch {
 	case c != nil:
-		c.alert("info", title, body)
+		c.alert(alerts.ExternalNotice(alerts.LevelInfo, title, body))
 	default:
 		if fn := m.AlertSink(); fn != nil {
-			fn("info", title, body)
+			fn(alerts.ExternalNotice(alerts.LevelInfo, title, body))
 		}
 	}
 }

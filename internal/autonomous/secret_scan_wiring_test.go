@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/git"
 )
@@ -184,7 +185,9 @@ func TestRecordPushOutcomeSecretScanShadowFindings(t *testing.T) {
 
 	m, prd := newSecretScanTestPRD(t)
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})
@@ -278,7 +281,9 @@ func TestRecordPushOutcomeSecretScanEnforceRefusal(t *testing.T) {
 
 	m, prd := newSecretScanTestPRD(t)
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})
@@ -325,7 +330,9 @@ func TestRecordPushOutcomeSecretScanEnforceRefusal(t *testing.T) {
 func TestRecordPushOutcomeSecretScanCleanPush(t *testing.T) {
 	m, prd := newSecretScanTestPRD(t)
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})
@@ -410,7 +417,9 @@ func TestRecordPushOutcomeSecretScanAuditEmitsOncePerShadowReport(t *testing.T) 
 
 	m, prd := newSecretScanTestPRD(t)
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})
@@ -467,7 +476,9 @@ func TestRecordPushOutcomeSecretScanAuditEmitsOncePerRefusal(t *testing.T) {
 
 	m, prd := newSecretScanTestPRD(t)
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})
@@ -549,7 +560,9 @@ func TestRecordPushOutcomeSecretScanAuditNilReporterChangesNothing(t *testing.T)
 
 	m, prd := newSecretScanTestPRD(t) // no SetSecretScanAuditFn call at all
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})

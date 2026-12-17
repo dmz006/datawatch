@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -285,8 +286,7 @@ func (m *Manager) recordProtectedPathsCheckSkipped(prd *PRD, t *Task, reason str
 	alertFn := m.alertSink
 	m.mu.Unlock()
 	if alertFn != nil {
-		alertFn("warn", "Protected paths check skipped",
-			"Automaton "+prd.ID+" ("+prd.Title+"), task "+t.ID+" ("+t.Title+"): the protected paths check did not run: "+reason)
+		alertFn(alerts.ExternalNotice(alerts.LevelWarn, "Protected paths check skipped", "Automaton "+prd.ID+" ("+prd.Title+"), task "+t.ID+" ("+t.Title+"): the protected paths check did not run: "+reason))
 	}
 }
 

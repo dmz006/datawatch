@@ -19,6 +19,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -303,9 +304,9 @@ func (m *Manager) sendDecisionLine(prdID, taskID string, q Question, ans *Answer
 	notice := func(bool) {}
 	switch {
 	case refused && first:
-		notice = m.prepareNotice("warn", "Automaton decision not delivered yet", fmt.Sprintf(
+		notice = m.prepareNotice(alerts.ExternalNotice(alerts.LevelWarn, "Automaton decision not delivered yet", fmt.Sprintf(
 			"automaton=%s task=%s question=%s session=%s reason=%s. Nothing was typed because the session shows a prompt or its screen cannot be read. datawatch tries again while the task stays with this worker session and no later question takes over; retries pause while the Automaton is held or the autonomous loop is off. If it stops trying, you get a 'review needed' alert for this question.",
-			prd.ID, taskID, q.ID, sessionID, deliveryPromptOnScreen))
+			prd.ID, taskID, q.ID, sessionID, deliveryPromptOnScreen)))
 	case sendErr != nil && !refused:
 		notice = m.prepareDeliveryReview(prd.ID, taskID, q.ID, sessionID, deliverySendError)
 	}
@@ -374,7 +375,7 @@ func (m *Manager) deliveryNeedsReview(prd *PRD, taskID, questionID, reason strin
 // prepareDeliveryReview saves the review notice of one decision
 // (prepareNotice).
 func (m *Manager) prepareDeliveryReview(prdID, taskID, questionID, sessionID, reason string) func(bool) {
-	return m.prepareNotice("error", "Automaton decision: review needed", fmt.Sprintf(
+	return m.prepareNotice(alerts.ExternalNotice(alerts.LevelError, "Automaton decision: review needed", fmt.Sprintf(
 		"review needed: automaton=%s task=%s question=%s session=%s reason=%s. datawatch cannot tell that this worker got the decision, or must not type it now, and will not type it again. Check the session and send the decision yourself if it is missing.",
-		prdID, taskID, questionID, sessionID, reason))
+		prdID, taskID, questionID, sessionID, reason)))
 }

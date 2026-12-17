@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const defaultIdleTick = time.Minute
@@ -108,6 +110,6 @@ func (c *Coordinator) checkIdle() {
 	c.mu.Unlock()
 
 	for _, p := range toAlert {
-		c.alert("warn", p.title, p.body)
+		c.alert(alerts.ExternalNotice(alerts.LevelWarn, p.title, p.body))
 	}
 }

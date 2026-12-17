@@ -3,6 +3,8 @@ package autonomous
 import (
 	"fmt"
 	"sync"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // DefaultNodeUnresponsiveThreshold is how many consecutive model-unresponsive
@@ -16,10 +18,10 @@ type nodeUnresponsiveCounter struct {
 	counts    map[string]int
 	threshold int
 	// alert creates the operator alert; injected so tests use a fake.
-	alert func(level, title, body string) string
+	alert alerts.Sink
 }
 
-func newNodeUnresponsiveCounter(threshold int, alert func(level, title, body string) string) *nodeUnresponsiveCounter {
+func newNodeUnresponsiveCounter(threshold int, alert alerts.Sink) *nodeUnresponsiveCounter {
 	if threshold <= 0 {
 		threshold = DefaultNodeUnresponsiveThreshold
 	}
@@ -36,8 +38,7 @@ func (c *nodeUnresponsiveCounter) record(node, model string) int {
 	hit := n == c.threshold
 	c.mu.Unlock()
 	if hit && alert != nil {
-		alert("error", "Compute node model unresponsive",
-			fmt.Sprintf("Compute node %s, model %s: %d consecutive unresponsive failures.", node, model, n))
+		alert(alerts.ExternalNotice(alerts.LevelError, "Compute node model unresponsive", fmt.Sprintf("Compute node %s, model %s: %d consecutive unresponsive failures.", node, model, n)))
 	}
 	return n
 }
@@ -62,9 +63,9 @@ func (m *Manager) nodeCounter() *nodeUnresponsiveCounter {
 	defer m.mu.Unlock()
 	if m.nodeUnresponsive == nil {
 		m.nodeUnresponsive = newNodeUnresponsiveCounter(DefaultNodeUnresponsiveThreshold,
-			func(level, title, body string) string {
+			func(n alerts.Notice) string {
 				if sink := m.AlertSink(); sink != nil {
-					return sink(level, title, body)
+					return sink(n)
 				}
 				return ""
 			})

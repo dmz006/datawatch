@@ -39,6 +39,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -246,7 +247,9 @@ func (s *SupervisorLoopSteps) RunWakePass(ctx context.Context, run string) []Sup
 
 // Recover settles the loop work a restart cut off. Call it before any pass.
 func (s *SupervisorLoopSteps) Recover() error {
-	return s.engine.Recover(s.c.m.deliveryAlert)
+	return s.engine.Recover(func(level, title, body string) {
+		s.c.m.deliveryAlert(alerts.ExternalNotice(alerts.ParseLevel(level), title, body))
+	})
 }
 
 func (s *SupervisorLoopSteps) runPass(ctx context.Context, run string) []SupervisorLoopStepResult {

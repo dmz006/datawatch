@@ -30,6 +30,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -108,7 +109,7 @@ type RepairerHooks struct {
 	// Log writes one decision-log line.
 	Log func(line string)
 	// Alert raises one alert.
-	Alert func(level, title, body string)
+	Alert func(alerts.Notice)
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 	// StorePath is the file the record persists to; empty keeps it in memory.
@@ -333,8 +334,7 @@ func (r *Repairer) alertOnce(key, group string, f RepairFinding) {
 	if done || r.hooks.Alert == nil {
 		return
 	}
-	r.hooks.Alert("warn", "Housekeeping repair skipped: "+f.Subject,
-		fmt.Sprintf("The %s repair found a stuck state it will not touch on its own: %s. Reason: %s. A person needs to look at it.", group, f.Summary, f.UnsafeReason))
+	r.hooks.Alert(alerts.ExternalNotice(alerts.LevelWarn, "Housekeeping repair skipped: "+f.Subject, fmt.Sprintf("The %s repair found a stuck state it will not touch on its own: %s. Reason: %s. A person needs to look at it.", group, f.Summary, f.UnsafeReason)))
 }
 
 func (r *Repairer) append(rec RepairRecord) {

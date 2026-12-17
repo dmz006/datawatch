@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -214,9 +216,9 @@ func (m *Manager) CheckPlanLinks() (err error) {
 		return fmt.Errorf("done marker: %w", err)
 	}
 	if sink := m.AlertSink(); sink != nil && unlinked > 0 {
-		sink("warn", planLinkSummaryTitle, fmt.Sprintf(
+		sink(alerts.ExternalNotice(alerts.LevelWarn, planLinkSummaryTitle, fmt.Sprintf(
 			"%d Automata are not linked to a plan. Attach each with: %s. Nothing is held.",
-			unlinked, planLinkAttachCommand("<id>")))
+			unlinked, planLinkAttachCommand("<id>"))))
 	}
 	return nil
 }
@@ -234,8 +236,8 @@ func (m *Manager) warnNewUnlinked(id string) {
 			log.Printf("[autonomous] plan link warning: automaton %s: %v", id, err)
 		}
 		if sink := m.AlertSink(); sink != nil {
-			sink("warn", planLinkAlertTitle, fmt.Sprintf("Automaton %q (%s) is not linked to a plan. Attach it with: %s",
-				a.name, a.id, planLinkAttachCommand(a.id)))
+			sink(alerts.ExternalNotice(alerts.LevelWarn, planLinkAlertTitle, fmt.Sprintf("Automaton %q (%s) is not linked to a plan. Attach it with: %s",
+				a.name, a.id, planLinkAttachCommand(a.id))))
 		}
 		return
 	}

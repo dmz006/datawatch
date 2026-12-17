@@ -50,6 +50,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // repoCIWatchAction* are the three actions the phase can take (and the
@@ -442,7 +444,7 @@ func (p *repoCIWatchPollContext) alertIfDue(rec *RepoCIWatchRecord) *RepoCIWatch
 	}
 	title, body := repoCIWatchAlertTitle(rec), repoCIWatchAlertBody(rec)
 	if p.co != nil {
-		p.co.alert("warn", title, body)
+		p.co.alert(alerts.ExternalNotice(alerts.LevelWarn, title, body))
 	}
 	stamp := p.now
 	rec.AlertedAt = &stamp

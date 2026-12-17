@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // ErrWorktreeIntegrity is the sentinel every *WorktreeIntegrityError
@@ -232,5 +234,5 @@ func (m *Manager) raiseWorktreeIntegrityAlert(prd *PRD, t *Task, dir, reason str
 			"Ways to act: repair the directory, for example by re-adding it with "+
 			"git worktree add, and run the Automaton again.",
 		prd.ID, prd.Title, t.ID, t.Title, dir, reason)
-	alert("error", "Automaton project directory is not a worktree", body)
+	alert(alerts.ExternalNotice(alerts.LevelError, "Automaton project directory is not a worktree", body))
 }

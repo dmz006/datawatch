@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 )
 
@@ -13,7 +14,9 @@ func ceilingTestManager(t *testing.T) (*Manager, *fakeAuditLog, *[][3]string) {
 	fake := &fakeAuditLog{}
 	m.SetAuditFn(fake.fn)
 	var alerts [][3]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, [3]string{level, title, body})
 		return "a1"
 	})

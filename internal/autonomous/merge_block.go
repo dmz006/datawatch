@@ -9,6 +9,8 @@ import (
 	"log"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // Merge block kinds (MergeBlock.Kind).
@@ -239,8 +241,7 @@ func (m *Manager) alertMergeBlocked(t *Task, b *MergeBlock) {
 		return
 	}
 	if fn := m.AlertSink(); fn != nil {
-		fn("warn", "Automaton merge blocked",
-			fmt.Sprintf("Task %q is finished but not merged. %s. %s.", t.Title, b.Reason, b.Action))
+		fn(alerts.ExternalNotice(alerts.LevelWarn, "Automaton merge blocked", fmt.Sprintf("Task %q is finished but not merged. %s. %s.", t.Title, b.Reason, b.Action)))
 	}
 }
 

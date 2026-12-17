@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -182,14 +183,14 @@ func (m *Manager) raiseModelNotServedAlert(prdID, unit, mode, msg string) {
 	if alert == nil {
 		return
 	}
-	level := "error"
+	level := alerts.LevelError
 	outcome := "The pin was refused and nothing changed."
 	if mode == config.ModelRoutingRefusalWarn {
-		level = "warning"
+		level = alerts.LevelWarn
 		outcome = "The pin was applied anyway because model routing is set to warn."
 	}
 	body := fmt.Sprintf("Automaton: %s\nPinned: %s\n%s\n%s", prdID, unit, msg, outcome)
-	alert(level, modelNotServedAlertTitle, body)
+	alert(alerts.ExternalNotice(level, modelNotServedAlertTitle, body))
 }
 
 // recordModelWarning appends the model_not_served_warning Decision to prd when

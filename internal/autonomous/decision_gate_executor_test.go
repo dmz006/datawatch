@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -88,7 +89,7 @@ func newDecisionGateRig(t *testing.T, o decisionGateOpts) *decisionGateRig {
 		defer r.mu.Unlock()
 		return r.cfg
 	})
-	m.SetAlertSink(func(_, _, _ string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
 		r.alerts.Add(1)
 		return ""
 	})

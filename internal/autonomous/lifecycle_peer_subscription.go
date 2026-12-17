@@ -76,6 +76,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/federation"
 )
@@ -141,7 +142,7 @@ type PeerEventSubscriberConfig struct {
 	// Audit records one JSON-lines + CEF audit entry.
 	Audit func(action string, details map[string]any)
 	// RaiseAlert records an alert in the alert store.
-	RaiseAlert func(level, title, body string)
+	RaiseAlert func(alerts.Notice)
 
 	// PollInterval is the wait between successful reads. Zero is
 	// DefaultPeerEventPollInterval.
@@ -571,6 +572,6 @@ func (s *PeerEventSubscriber) audit(run *peerEventRun, details map[string]any) {
 
 func (s *PeerEventSubscriber) alert(run *peerEventRun, body string) {
 	if s.cfg.RaiseAlert != nil {
-		s.cfg.RaiseAlert(webhookAlertLevel, peerEventAlertTitle, body)
+		s.cfg.RaiseAlert(alerts.ExternalNotice(alerts.ParseLevel(webhookAlertLevel), peerEventAlertTitle, body))
 	}
 }

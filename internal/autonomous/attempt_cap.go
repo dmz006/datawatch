@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -261,7 +262,7 @@ func (m *Manager) raiseAttemptCapAlert(prd *PRD, t *Task, total, maxTotal int, l
 			"Nothing starts the task again until you force-reset it, which clears the count. "+
 			"Answer the operator question for the task, or cancel it.",
 		prd.ID, prd.Title, t.ID, t.Title, total, maxTotal, worker)
-	alert("error", attemptCapAlertTitle, body)
+	alert(alerts.ExternalNotice(alerts.LevelError, attemptCapAlertTitle, body))
 }
 
 // attemptCapQuestionKey is the dedupe key of the question for one hold.

@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -80,7 +82,9 @@ func newSecPassHarness(t *testing.T, mode, registry string) *secPassHarness {
 		return h.advResult
 	})
 	t.Cleanup(restore)
-	c.alertFn = func(level, title, body string) string {
+	c.alertFn = func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.alerts = append(h.alerts, level+"|"+title)

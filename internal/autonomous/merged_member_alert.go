@@ -4,7 +4,10 @@
 // raise the blocked alert instead, so they raise nothing here.
 package autonomous
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/dmz006/datawatch/internal/alerts"
+)
 
 // mergedMemberAlert is what the alert names: the member, its branch, the
 // default branch it was proved merged into and the proving commit.
@@ -33,5 +36,5 @@ func (c *Coordinator) afterMergedMember(a *Automation, n *mergedMemberAlert) {
 	if name == "" {
 		name = a.ID
 	}
-	c.alert("info", MergedMemberAlertTitle, MergedMemberAlertBody(name, a.ID, n.member, n.branch, n.base, n.commit))
+	c.alert(alerts.ExternalNotice(alerts.LevelInfo, MergedMemberAlertTitle, MergedMemberAlertBody(name, a.ID, n.member, n.branch, n.base, n.commit)))
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -24,7 +25,9 @@ func newReleaseCIFallbackFixture(t *testing.T) *releaseCIFallbackFixture {
 	fx := &releaseCIFallbackFixture{m: m, fake: &fakeDefectIntake{}, dir: t.TempDir(), pushed: time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)}
 	m.SetDefectIntake(fx.fake)
 	m.SetDefectIntakeAutomation("bugs")
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, _ := n.Text()
+		level := string(n.Level())
 		fx.alerts = append(fx.alerts, level+": "+title)
 		return ""
 	})

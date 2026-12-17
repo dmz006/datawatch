@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/mergeshadow"
 )
 
@@ -84,6 +85,6 @@ func (m *Manager) raiseIntermittentDefectAlerts(defects []mergeshadow.Intermitte
 		return
 	}
 	for _, d := range defects {
-		sink("warn", intermittentAlertTitle(d), intermittentAlertBody(d))
+		sink(alerts.ExternalNotice(alerts.LevelWarn, intermittentAlertTitle(d), intermittentAlertBody(d)))
 	}
 }

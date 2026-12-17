@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func updSub() Subscription {
@@ -129,7 +131,10 @@ func TestSubscriptionFireTestPerSink(t *testing.T) {
 	m, store, e := newEngineForTest(t, rec, sessionTable{"ops": 9013}, 0)
 	_ = m
 	var alerts, topics []string
-	e.cfg.RecordAlert = func(level, title, body string) { alerts = append(alerts, body) }
+	e.cfg.RecordAlert = func(n alertspkg.Notice) {
+		_, body := n.Text()
+		alerts = append(alerts, body)
+	}
 	e.cfg.PublishTopics = func(tp []string, title, msg string) { topics = append(topics, msg) }
 	e.cfg.PendingQueue = NewPendingEventQueue(10)
 

@@ -32,6 +32,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // Settings of autonomous.finished_work.
@@ -863,7 +865,7 @@ func (m *Manager) sendFinishedWorkDigest(sw *FinishedWorkSweep, now time.Time) b
 		}
 		b.WriteString("\n")
 	}
-	sink("warn", fmt.Sprintf("Finished work waiting to land: %d", len(rows)), b.String())
+	sink(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Finished work waiting to land: %d", len(rows)), b.String()))
 	sw.UpdateState(func(s *FinishedWorkState) { s.LastDigest = now.UTC().Format(time.RFC3339) })
 	return true
 }

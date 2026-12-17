@@ -19,6 +19,8 @@ import (
 	"io/fs"
 	"os"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // bootResumeDefaultMaxAgeSeconds is the daemon-wide default resume-max-age
@@ -273,7 +275,7 @@ func decideBootResume(prd *PRD, now time.Time, maxAgeSec int, h bootResumeHooks)
 // operator needs to be told WHY). Wired from main.go to the daemon's
 // existing alert store; nil = log-only. Matches the wireCapacity
 // title/body convention already used for autonomous alerts.
-func (m *Manager) SetAlertFn(fn func(title, body string)) {
+func (m *Manager) SetAlertFn(fn func(alerts.Notice)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.alertFn = fn
@@ -340,8 +342,7 @@ func (m *Manager) parkPRDForBootResume(prd *PRD, prior PRDStatus, reason string)
 			was = "left running or failed"
 		}
 		alert(
-			"Automaton parked at boot resume",
-			fmt.Sprintf("PRD %s %q was %s before the daemon restarted and did not auto-resume. Reason: %s. To run it again, %s.", prd.ID, prd.Title, was, reason, bootResumeActionHint),
+			alerts.ExternalNotice(alerts.LevelWarn, "Automaton parked at boot resume", fmt.Sprintf("PRD %s %q was %s before the daemon restarted and did not auto-resume. Reason: %s. To run it again, %s.", prd.ID, prd.Title, was, reason, bootResumeActionHint)),
 		)
 	}
 	return nil

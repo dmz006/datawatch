@@ -3,6 +3,7 @@ package autonomous
 import (
 	"fmt"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 )
 
@@ -36,9 +37,9 @@ func (m *Manager) RecordCeilingKill(taskID, process string, peakMB, ceilingMB in
 		"reason":     AttemptMemoryKillReason,
 	})
 	if fn := m.AlertSink(); fn != nil {
-		fn("warn", "Task stopped: memory ceiling exceeded", fmt.Sprintf(
+		fn(alerts.ExternalNotice(alerts.LevelWarn, "Task stopped: memory ceiling exceeded", fmt.Sprintf(
 			"Task %s was stopped because %s used %d MB, over the %d MB ceiling.",
-			taskID, process, peakMB, ceilingMB))
+			taskID, process, peakMB, ceilingMB)))
 	}
 }
 

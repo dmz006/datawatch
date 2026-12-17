@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
 
@@ -52,11 +53,12 @@ type alertingSource struct {
 	r *restartedWake
 }
 
-func (s alertingSource) AlertSink() func(string, string, string) string {
-	return func(level, title, body string) string {
+func (s alertingSource) AlertSink() alerts.Sink {
+	return func(n alerts.Notice) string {
+		title, body := n.Text()
 		s.r.mu.Lock()
 		defer s.r.mu.Unlock()
-		s.r.alert = append(s.r.alert, level+"|"+title+"|"+body)
+		s.r.alert = append(s.r.alert, string(n.Level())+"|"+title+"|"+body)
 		return "a1"
 	}
 }

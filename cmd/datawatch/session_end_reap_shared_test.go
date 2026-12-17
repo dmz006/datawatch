@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/session"
@@ -110,7 +111,7 @@ func reapModeCheck(sessions []*session.Session) autonomouspkg.HostLoadResult {
 			return autonomouspkg.Config{HostLoadAlert: config.HostLoadAlertConfig{Mode: "reap", Minutes: 1}}
 		},
 		func() []*session.Session { return sessions },
-		func(string, string) {},
+		func(n alerts.Notice) {},
 	)
 	now := time.Now()
 	check.Now = func() time.Time { return now }

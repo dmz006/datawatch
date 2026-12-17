@@ -23,6 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/session"
 )
@@ -45,7 +46,7 @@ type UIPromptEscalationDeps struct {
 	// FallbackAlert replaces the question when the channel is off or the
 	// raise failed: exactly one high-priority alert (the caller picks the
 	// level and wires the session id; it is called once per failed event).
-	FallbackAlert func(sessionID, title, body string)
+	FallbackAlert func(sessionID string, n alerts.Notice)
 	// Logf receives the one-line diagnostics.
 	Logf func(format string, args ...any)
 }
@@ -192,7 +193,7 @@ func (d UIPromptEscalationDeps) fallback(ev session.UIPromptEscalateEvent, why s
 	if ev.SelectedOption != "" {
 		what = " (cursor on " + ev.SelectedOption + ")"
 	}
-	d.FallbackAlert(ev.SessionFullID,
+	d.FallbackAlert(ev.SessionFullID, alerts.ExternalNotice(alerts.LevelError,
 		"Session "+ev.SessionFullID+" is blocked on a UI prompt and needs operator attention",
 		fmt.Sprintf(
 			"Automaton escalation: session %s (backend %s, task %s) is parked on an interstitial UI prompt of kind %q%s.\n"+
@@ -200,7 +201,7 @@ func (d UIPromptEscalationDeps) fallback(ev session.UIPromptEscalateEvent, why s
 				"Answer the prompt in the session's pane; the daemon will not press any key on it.\n"+
 				"(The question channel could not carry this escalation: %s.)",
 			ev.SessionFullID, ev.Backend, ev.Task, ev.PromptKind, what,
-			daemonActionsLine(ev), why))
+			daemonActionsLine(ev), why)))
 }
 
 func daemonActionsLine(ev session.UIPromptEscalateEvent) string {
