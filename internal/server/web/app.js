@@ -56997,11 +56997,11 @@ function alertSendCmd(sessID, command) {
       .then(r => {
         // A refused send is a successful response whose failed field says so.
         if (r && r.failed === true) showToast(daemonReplyText(r), 'error');
-        else if (r && typeof r.code === 'string') showToast('Sent: ' + command);
+        else if (r && typeof r.code === 'string') showToast(t('alert_send_cmd_sent', [command]));
         else showToast(daemonReplyText({ code: 'command_error', args: [JSON.stringify(r)] }), 'error');
         renderAlertsView();
       })
-      .catch(e => showToast('Error: ' + e.message, 'error'));
+      .catch(e => showToast(t('common_error_detail', [e.message]), 'error'));
   });
 }
 
@@ -57089,7 +57089,7 @@ function loadAcmeHealthCard() {
         dotColor = daysLeft > 14 ? 'var(--success,#10b981)' : 'var(--warning,#f59e0b)';
       }
       const dot = `<span class="obs-dot" style="background:${dotColor};margin-right:6px;"></span>`;
-      const label = d.in_flight ? 'issuing…' : (d.issued ? `expires in ${daysLeft}d` : 'not issued');
+      const label = d.in_flight ? t('load_acme_health_card_issuing') : (d.issued ? t('load_acme_health_card_expires_in', [daysLeft]) : t('load_acme_health_card_not_issued'));
       const err = d.last_error ? ` <span style="color:var(--error);">(${escHtml(d.last_error)})</span>` : '';
       return `<div style="display:flex;align-items:center;padding:2px 0;">${dot}<span>${escHtml(d.domain)}</span> <span style="opacity:0.6;">— ${escHtml(label)}</span>${err}</div>`;
     }).join('');
@@ -57170,15 +57170,15 @@ function loadChannelBridge(targetId) {
   if (!el) return;
   apiFetch('/api/channel/info').then(info => {
     if (!info || typeof info !== 'object') {
-      el.textContent = 'unavailable';
+      el.textContent = t('load_channel_bridge_unavailable');
       return;
     }
     const kindBadge = info.kind === 'go'
       ? '<span style="color:var(--success);font-weight:600;">Go</span>'
-      : '<span style="color:var(--warning);font-weight:600;">JS (fallback)</span>';
+      : '<span style="color:var(--warning);font-weight:600;">' + escHtml(t('load_channel_bridge_js_fallback')) + '</span>';
     const ready = info.ready ? '✓' : '⚠';
     let html = '';
-    html += `<div>Bridge: ${kindBadge} ${ready}</div>`;
+    html += `<div>${t('load_channel_bridge_bridge', [kindBadge, ready])}</div>`;
     if (info.path) {
       html += `<div style="opacity:0.75;word-break:break-all;">${escHtml(info.path)}</div>`;
     }
@@ -57186,7 +57186,7 @@ function loadChannelBridge(targetId) {
       html += `<div style="color:var(--warning);margin-top:4px;">${escHtml(info.hint)}</div>`;
     }
     if (info.kind === 'js' && info.node_path) {
-      html += `<div style="opacity:0.75;margin-top:2px;">node: ${escHtml(info.node_path)}</div>`;
+      html += `<div style="opacity:0.75;margin-top:2px;">${t('load_channel_bridge_node', [escHtml(info.node_path)])}</div>`;
     }
     // v5.28.7 — show MCP mode status (stdio/SSE) so operator can see
     // what's actually running without checking the config page separately.
@@ -57194,14 +57194,14 @@ function loadChannelBridge(targetId) {
       const modes = [];
       if (info.stdio_enabled) modes.push('<span style="color:var(--success);font-weight:500;">stdio</span>');
       if (info.sse_enabled) modes.push('<span style="color:var(--success);font-weight:500;">SSE</span>');
-      html += `<div style="margin-top:4px;">MCP: ${modes.join(' + ')}</div>`;
+      html += `<div style="margin-top:4px;">${t('load_channel_bridge_mcp', [modes.join(' + ')])}</div>`;
     }
     if (Array.isArray(info.stale_mcp_json) && info.stale_mcp_json.length) {
-      html += `<div style="margin-top:6px;color:var(--warning);">Stale .mcp.json files (point at missing channel.js):</div>`;
+      html += `<div style="margin-top:6px;color:var(--warning);">${escHtml(t('load_channel_bridge_stale_mcp_json_files'))}</div>`;
       info.stale_mcp_json.forEach(e => {
         html += `<div style="opacity:0.85;word-break:break-all;">• ${escHtml(e.path)} → ${escHtml(e.missing_channel_js)}</div>`;
       });
-      html += `<div style="opacity:0.7;margin-top:4px;">Run <code>datawatch channel cleanup-stale-mcp-json</code> to remove.</div>`;
+      html += `<div style="opacity:0.7;margin-top:4px;">${t('load_channel_bridge_run_cleanup_stale_mcp_json')}</div>`;
     }
     el.innerHTML = html;
   }).catch(e => {
@@ -57215,10 +57215,10 @@ function loadChannelDiagnostics() {
   const el = document.getElementById('channelDiagStatus');
   if (!el) return;
   apiFetch('/api/channel/diagnostics').then(d => {
-    if (!d || typeof d !== 'object') { el.textContent = 'unavailable'; return; }
+    if (!d || typeof d !== 'object') { el.textContent = t('load_channel_diagnostics_unavailable'); return; }
     let html = '';
     if (!d.sessions || d.sessions.length === 0) {
-      html += '<div style="opacity:0.7;">(no active sessions)</div>';
+      html += '<div style="opacity:0.7;">' + escHtml(t('load_channel_diagnostics_no_active_sessions')) + '</div>';
     } else {
       d.sessions.forEach(sd => {
         const portStr = sd.channel_port > 0 ? `port ${sd.channel_port}` : 'port –';
@@ -57302,14 +57302,14 @@ function loadPeerResourceOverview() {
           }
         });
         const noData = !hostChips && !gpuChips;
-        const chips = noData ? '<span style="opacity:0.5;font-size:10px;">no snapshot</span>' : (hostChips + gpuChips);
+        const chips = noData ? '<span style="opacity:0.5;font-size:10px;">' + escHtml(t('load_peer_resource_overview_no_snapshot')) + '</span>' : (hostChips + gpuChips);
         const shapeTag = `<span style="opacity:0.45;font-size:10px;border:1px solid var(--text2);border-radius:3px;padding:0 3px;margin-right:4px;">${escHtml((peer.shape||'?').toLowerCase())}</span>`;
         return `<div style="padding:4px 0;border-top:1px solid var(--border);display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;">
           <div class="peer-name-cell">${dot}${shapeTag}<strong style="font-size:12px;" title="${escHtml(peer.name)}">${escHtml(peer.name)}</strong></div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;font-size:11px;min-width:0;">${chips}</div>
         </div>`;
       }).join('');
-      el.innerHTML = rows || '<span style="opacity:0.6;">no peer data</span>';
+      el.innerHTML = rows || '<span style="opacity:0.6;">' + escHtml(t('load_peer_resource_overview_no_peer_data')) + '</span>';
     });
   }).catch(e => { el.innerHTML = `<span style="opacity:0.6;">${escHtml(_fedMsg(e, 'unavailable'))}</span>`; });
 }
@@ -57479,7 +57479,7 @@ function loadEBPFStatus() {
   if (!line) return;
   apiFetch('/api/stats?v=2').then(s => {
     const e = (s && s.host && s.host.ebpf) || null;
-    if (!e) { line.innerHTML = '<span style="opacity:0.7;">observer disabled</span>'; return; }
+    if (!e) { line.innerHTML = '<span style="opacity:0.7;">' + escHtml(t('load_ebpf_status_observer_disabled')) + '</span>'; return; }
     const dot = (color, label) => `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;vertical-align:middle;"></span>${label}`;
     let head;
     if (e.kprobes_loaded) {
@@ -57515,12 +57515,12 @@ function loadEBPFNetworkTraffic() {
     const sorted = procs.slice().sort((a, b) => (b.rx_bps + b.tx_bps) - (a.rx_bps + a.tx_bps)).slice(0, 10);
     let html = '<table style="width:100%;border-collapse:collapse;">';
     html += '<tr style="color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:0.3px;">'
-      + '<th style="text-align:left;padding:2px 4px 4px 0;font-weight:500;">Process</th>'
-      + '<th style="text-align:right;padding:2px 4px 4px;font-weight:500;">In</th>'
-      + '<th style="text-align:right;padding:2px 0 4px 4px;font-weight:500;">Out</th>'
+      + '<th style="text-align:left;padding:2px 4px 4px 0;font-weight:500;">' + escHtml(t('load_ebpf_network_traffic_process')) + '</th>'
+      + '<th style="text-align:right;padding:2px 4px 4px;font-weight:500;">' + escHtml(t('load_ebpf_network_traffic_in')) + '</th>'
+      + '<th style="text-align:right;padding:2px 0 4px 4px;font-weight:500;">' + escHtml(t('load_ebpf_network_traffic_out')) + '</th>'
       + '</tr>';
     for (const p of sorted) {
-      const name = escHtml(p.comm || ('PID ' + p.pid));
+      const name = escHtml(p.comm || t('load_ebpf_network_traffic_pid', [p.pid]));
       html += `<tr style="border-top:1px solid var(--border);">
         <td style="padding:3px 4px 3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px;" title="${name}">${name}</td>
         <td style="padding:3px 4px;text-align:right;color:var(--success,#10b981);">${fmtBytesCompact(p.rx_bps || 0)}/s</td>
@@ -57553,7 +57553,7 @@ function loadPluginsStatus() {
       const ver = p.version ? `<span class="plugin-note" style="opacity:0.6;" title="v${escHtml(p.version)}">v${escHtml(p.version)}</span>` : '';
       const desc = p.description ? `<span class="plugin-note" title="${escHtml(p.description)}">${escHtml(p.description)}</span>` : '';
       const msg = p.message ? `<span class="plugin-note" title="${escHtml(p.message)}">${escHtml(p.message)}</span>` : '';
-      return `<div class="plugin-row">${dot}<strong class="plugin-name" title="${escHtml(p.name)}">${escHtml(p.name)}</strong><span class="plugin-tag">native</span>${ver}${desc}${msg}</div>`;
+      return `<div class="plugin-row">${dot}<strong class="plugin-name" title="${escHtml(p.name)}">${escHtml(p.name)}</strong><span class="plugin-tag">${escHtml(t('load_plugins_status_native'))}</span>${ver}${desc}${msg}</div>`;
     }).join('');
     const subRows = plugins.map(p => {
       const on = !!p.enabled;
@@ -57561,12 +57561,12 @@ function loadPluginsStatus() {
       const hooks = Array.isArray(p.hooks) && p.hooks.length
         ? `<span class="plugin-note" title="${escHtml(p.hooks.join(', '))}">${escHtml(p.hooks.join(', '))}</span>` : '';
       const invokes = (typeof p.invoke_count === 'number' && p.invoke_count > 0)
-        ? `<span class="plugin-note" title="invokes: ${p.invoke_count}">${p.invoke_count} invoke${p.invoke_count===1?'':'s'}</span>` : '';
-      const err = p.last_error ? `<span class="plugin-err" title="${escHtml(p.last_error)}">last-error</span>` : '';
-      return `<div class="plugin-row">${dot}<strong class="plugin-name" title="${escHtml(p.name)}">${escHtml(p.name)}</strong>${p.version?`<span class="plugin-note" style="opacity:0.6;" title="v${escHtml(p.version)}">v${escHtml(p.version)}</span>`:''}<span class="plugin-state">${on?'enabled':'disabled'}</span>${hooks}${invokes}${err}</div>`;
+        ? `<span class="plugin-note" title="${escHtml(t('load_plugins_status_invokes_title', [p.invoke_count]))}">${escHtml(t(p.invoke_count===1 ? 'load_plugins_status_invoke_one' : 'load_plugins_status_invoke_other', [p.invoke_count]))}</span>` : '';
+      const err = p.last_error ? `<span class="plugin-err" title="${escHtml(p.last_error)}">${escHtml(t('load_plugins_status_last_error'))}</span>` : '';
+      return `<div class="plugin-row">${dot}<strong class="plugin-name" title="${escHtml(p.name)}">${escHtml(p.name)}</strong>${p.version?`<span class="plugin-note" style="opacity:0.6;" title="v${escHtml(p.version)}">v${escHtml(p.version)}</span>`:''}<span class="plugin-state">${escHtml(on ? t('skills_enabled') : t('skills_disabled'))}</span>${hooks}${invokes}${err}</div>`;
     }).join('');
     if (!nativeRows && !subRows) {
-      list.innerHTML = '<span style="opacity:0.7;">none installed</span> &middot; <a href="/docs/api/plugins.md" style="color:var(--accent2);">plugin docs</a>';
+      list.innerHTML = '<span style="opacity:0.7;">' + escHtml(t('load_plugins_status_none_installed')) + '</span> &middot; <a href="/docs/api/plugins.md" style="color:var(--accent2);">' + escHtml(t('load_plugins_status_plugin_docs')) + '</a>';
       return;
     }
     list.innerHTML = nativeRows + subRows;
@@ -57827,13 +57827,13 @@ function showObserverPeerSnapshot(name) {
     <div class="observer-snapshot-card">
       <div class="observer-snapshot-header">
         <div>
-          <h3 style="margin:0;">Peer snapshot</h3>
-          <div style="opacity:0.7;font-size:12px;" id="observerSnapPeerLine">${escHtml(name)} — loading…</div>
+          <h3 style="margin:0;">${escHtml(t('show_observer_peer_snapshot_peer_snapshot'))}</h3>
+          <div style="opacity:0.7;font-size:12px;" id="observerSnapPeerLine">${t('show_observer_peer_snapshot_loading', [escHtml(name)])}</div>
         </div>
-        <button class="btn-icon" onclick="closeObserverSnapshot()" title="Close" style="font-size:22px;">&times;</button>
+        <button class="btn-icon" onclick="closeObserverSnapshot()" title="${escHtml(t('action_close'))}" style="font-size:22px;">&times;</button>
       </div>
       <div id="observerSnapBody" class="observer-snapshot-body">
-        <div style="color:var(--text2);padding:18px;">Fetching /api/observer/peers/${escHtml(name)}/stats …</div>
+        <div style="color:var(--text2);padding:18px;">${t('show_observer_peer_snapshot_fetching', [escHtml(name)])}</div>
       </div>
     </div>`;
   document.body.appendChild(modal);
@@ -57843,7 +57843,7 @@ function showObserverPeerSnapshot(name) {
     renderObserverSnapshot(name, snap);
   }).catch(err => {
     const body = document.getElementById('observerSnapBody');
-    if (body) body.innerHTML = `<div style="color:var(--error);padding:18px;">Snapshot unavailable: ${escHtml(String(err && err.message || err))}</div>`;
+    if (body) body.innerHTML = `<div style="color:var(--error);padding:18px;">${t('show_observer_peer_snapshot_snapshot_unavailable', [escHtml(String(err && err.message || err))])}</div>`;
   });
 }
 
@@ -57871,21 +57871,21 @@ function renderObserverSnapshot(name, snap) {
     const fds = e.open_fds || 0;
     const procs = e.process_count || 0;
     return `<div class="observer-env-row" id="observerEnvRow-${idx}">
-      <div class="observer-env-summary" onclick='toggleObserverEnvelope(${idx}, ${safeID}, "${escHtml(name)}")' title="Click to drill into process tree">
+      <div class="observer-env-summary" onclick='toggleObserverEnvelope(${idx}, ${safeID}, "${escHtml(name)}")' title="${escHtml(t('render_observer_snapshot_click_drill_process_tree'))}">
         <span class="observer-env-toggle" id="observerEnvToggle-${idx}">&#9656;</span>
         <span class="observer-env-kind">${escHtml(e.kind || '?')}</span>
         <span class="observer-env-id">${escHtml(e.id || '?')}</span>
-        <span class="observer-env-stats">cpu ${cpu}%</span>
-        <span class="observer-env-stats">rss ${rss} MB</span>
-        <span class="observer-env-stats">${procs} procs · ${fds} fds</span>
+        <span class="observer-env-stats">${escHtml(t('render_observer_snapshot_cpu', [cpu]))}</span>
+        <span class="observer-env-stats">${escHtml(t('render_observer_snapshot_rss', [rss]))}</span>
+        <span class="observer-env-stats">${escHtml(t('render_observer_snapshot_procs_fds', [procs, fds]))}</span>
       </div>
       <div class="observer-env-detail" id="observerEnvDetail-${idx}" style="display:none;">
-        <div style="color:var(--text2);padding:8px 24px;">${loadingEyeBlock('Loading process tree…')}</div>
+        <div style="color:var(--text2);padding:8px 24px;">${loadingEyeBlock(t('render_observer_snapshot_loading_process_tree'))}</div>
       </div>
     </div>`;
   }).join('');
-  const headerLine = `<div style="padding:6px 18px;color:var(--text2);font-size:12px;border-bottom:1px solid var(--border);">${env.length} envelope${env.length===1?'':'s'} · click any row to expand its process tree</div>`;
-  body.innerHTML = headerLine + (env.length ? rows : '<div style="padding:18px;color:var(--text2);">No envelopes in this snapshot.</div>');
+  const headerLine = `<div style="padding:6px 18px;color:var(--text2);font-size:12px;border-bottom:1px solid var(--border);">${escHtml(t(env.length===1 ? 'render_observer_snapshot_envelopes_one' : 'render_observer_snapshot_envelopes_other', [env.length]))}</div>`;
+  body.innerHTML = headerLine + (env.length ? rows : '<div style="padding:18px;color:var(--text2);">' + escHtml(t('render_observer_snapshot_no_envelopes_snapshot')) + '</div>');
 }
 
 // toggleObserverEnvelope — expand/collapse the process tree for one
@@ -57907,7 +57907,7 @@ function toggleObserverEnvelope(idx, envID, peerName) {
     detail.dataset.loaded = '1';
     const procs = (env && env.processes) || [];
     if (!procs.length) {
-      detail.innerHTML = '<div style="padding:10px 24px;color:var(--text2);">No process detail for this envelope.</div>';
+      detail.innerHTML = '<div style="padding:10px 24px;color:var(--text2);">' + escHtml(t('toggle_observer_envelope_no_process_detail')) + '</div>';
       return;
     }
     procs.sort((a, b) => (b.cpu_pct || 0) - (a.cpu_pct || 0));
@@ -57922,17 +57922,17 @@ function toggleObserverEnvelope(idx, envID, peerName) {
         <span class="observer-proc-cmd" title="${escHtml(cmd)}">${escHtml(cmd.length > 80 ? cmd.slice(0,80)+'…' : cmd)}</span>
       </div>`;
     }).join('');
-    const more = procs.length > 50 ? `<div style="padding:6px 24px;color:var(--text2);font-size:11px;">+${procs.length-50} more</div>` : '';
+    const more = procs.length > 50 ? `<div style="padding:6px 24px;color:var(--text2);font-size:11px;">${escHtml(t('toggle_observer_envelope_more', [procs.length-50]))}</div>` : '';
     detail.innerHTML = top + more;
   }).catch(err => {
-    detail.innerHTML = `<div style="padding:10px 24px;color:var(--error);">Failed to load envelope: ${escHtml(String(err && err.message || err))}</div>`;
+    detail.innerHTML = `<div style="padding:10px 24px;color:var(--error);">${escHtml(t('toggle_observer_envelope_failed_to_load_envelope', [String(err && err.message || err)]))}</div>`;
   });
 }
 
 // Remove — DELETE /api/observer/peers/{name}. Peer auto-re-registers
 // on the next push, so this effectively rotates its token.
 function removeObserverPeer(name) {
-  if (!confirm(`Remove peer "${name}"?\nIt will auto-re-register on next push (token rotates).`)) return;
+  if (!confirm(t('remove_observer_peer_confirm_remove_peer', [name]))) return;
   const token = localStorage.getItem('cs_token') || '';
   const headers = {};
   if (token) headers['Authorization'] = 'Bearer ' + token;
@@ -57941,13 +57941,13 @@ function removeObserverPeer(name) {
   fetch(_apiPath('/api/observer/peers/' + encodeURIComponent(name)), { method: 'DELETE', headers })
     .then(r => {
       if (r.ok) {
-        showToast(`Removed peer ${name}`, 'info');
+        showToast(t('remove_observer_peer_removed_peer', [name]), 'info');
         loadObserverPeers();
       } else {
-        showToast(`Remove failed: ${r.status}`, 'error');
+        showToast(t('remove_observer_peer_remove_failed_status', [r.status]), 'error');
       }
     })
-    .catch(() => showToast('Remove failed', 'error'));
+    .catch(() => showToast(t('remove_observer_peer_remove_failed'), 'error'));
 }
 
 // BL173 (S12) — cluster nodes from /api/observer/stats. Renders only
@@ -58569,10 +58569,10 @@ function loadDetectionFilters() {
   apiFetch('/api/config').then(cfg => {
     const d = cfg?.detection || {};
     const sections = [
-      { key: 'prompt_patterns', label: 'Prompt Patterns', desc: 'Substrings that indicate waiting for input' },
-      { key: 'completion_patterns', label: 'Completion Patterns', desc: 'Session completed markers' },
-      { key: 'rate_limit_patterns', label: 'Rate Limit Patterns', desc: 'Rate limit hit markers' },
-      { key: 'input_needed_patterns', label: 'Input Needed', desc: 'Explicit input-needed protocol markers' },
+      { key: 'prompt_patterns', label: t('load_detection_filters_prompt_patterns'), desc: t('load_detection_filters_prompt_patterns_desc') },
+      { key: 'completion_patterns', label: t('load_detection_filters_completion_patterns'), desc: t('load_detection_filters_completion_patterns_desc') },
+      { key: 'rate_limit_patterns', label: t('load_detection_filters_rate_limit_patterns'), desc: t('load_detection_filters_rate_limit_patterns_desc') },
+      { key: 'input_needed_patterns', label: t('load_detection_filters_input_needed'), desc: t('load_detection_filters_input_needed_desc') },
     ];
     // Built-in defaults for display when config is empty
     const builtinDefaults = {
@@ -58588,28 +58588,28 @@ function loadDetectionFilters() {
     const cooldown = d.notify_cooldown || 15;
     const alertSettle = d.alert_settle || 45;
     const alertRepeat = d.alert_repeat || 300;
-    let html = '<div style="font-size:10px;color:var(--text2);padding:4px 12px;">Global patterns applied to all backends without structured channels.</div>';
+    let html = '<div style="font-size:10px;color:var(--text2);padding:4px 12px;">' + escHtml(t('load_detection_filters_global_patterns_applied')) + '</div>';
     html += `<div style="padding:6px 12px;border-bottom:1px solid var(--border);">
-      <div style="font-size:11px;color:var(--text2);font-weight:600;margin-bottom:4px;">Timing</div>
+      <div style="font-size:11px;color:var(--text2);font-weight:600;margin-bottom:4px;">${escHtml(t('load_detection_filters_timing'))}</div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
         <label style="font-size:10px;color:var(--text2);display:flex;align-items:center;gap:4px;">
-          Prompt debounce (sec):
+          ${escHtml(t('load_detection_filters_prompt_debounce_sec'))}
           <input type="number" min="0" max="60" value="${debounce}" id="det_prompt_debounce" class="form-input" style="width:50px;font-size:10px;padding:2px 4px;" onchange="saveDetTiming()" />
         </label>
         <label style="font-size:10px;color:var(--text2);display:flex;align-items:center;gap:4px;">
-          Notify cooldown (sec):
+          ${escHtml(t('load_detection_filters_notify_cooldown_sec'))}
           <input type="number" min="0" max="300" value="${cooldown}" id="det_notify_cooldown" class="form-input" style="width:50px;font-size:10px;padding:2px 4px;" onchange="saveDetTiming()" />
         </label>
         <label style="font-size:10px;color:var(--text2);display:flex;align-items:center;gap:4px;">
-          ${escHtml(t('settings_detection_alert_settle')||'Alert settle (sec):')}
+          ${escHtml(t('settings_detection_alert_settle'))}
           <input type="number" min="0" max="600" value="${alertSettle}" id="det_alert_settle" class="form-input" style="width:50px;font-size:10px;padding:2px 4px;" onchange="saveDetTiming()" />
         </label>
         <label style="font-size:10px;color:var(--text2);display:flex;align-items:center;gap:4px;">
-          ${escHtml(t('settings_detection_alert_repeat')||'Alert repeat (sec):')}
+          ${escHtml(t('settings_detection_alert_repeat'))}
           <input type="number" min="0" max="3600" value="${alertRepeat}" id="det_alert_repeat" class="form-input" style="width:60px;font-size:10px;padding:2px 4px;" onchange="saveDetTiming()" />
         </label>
       </div>
-      <div style="font-size:9px;color:var(--text2);margin-top:2px;">Debounce: wait N sec after prompt detected before alerting. Cooldown: min sec between repeat alerts. Settle: session must stay waiting N sec before an alert/push is sent. Repeat: don't re-alert the same prompt within N sec.</div>
+      <div style="font-size:9px;color:var(--text2);margin-top:2px;">${escHtml(t('load_detection_filters_timing_help'))}</div>
     </div>`;
     for (const s of sections) {
       const patterns = d[s.key] || [];
@@ -58632,8 +58632,8 @@ function loadDetectionFilters() {
         ${usesBuiltinTable ? `<div class="det-builtin-hint" style="font-size:9px;color:var(--text2);margin:4px 0;">${escHtml(t('settings_detection_rate_limit_builtin_hint') || 'No list is set, so the built-in per-backend table applies.')}</div>` : ''}
         <div id="${id}" style="max-height:120px;overflow-y:auto;margin:4px 0;">${items}</div>
         <div style="display:flex;gap:4px;margin-top:4px;">
-          <input type="text" class="form-input" id="${id}_add" placeholder="Add pattern..." style="flex:1;font-size:10px;padding:2px 6px;" />
-          <button class="btn-secondary" style="font-size:10px;padding:2px 8px;" onclick="addDetPattern('${s.key}')">Add</button>
+          <input type="text" class="form-input" id="${id}_add" placeholder="${escHtml(t('load_detection_filters_add_pattern'))}" style="flex:1;font-size:10px;padding:2px 6px;" />
+          <button class="btn-secondary" style="font-size:10px;padding:2px 8px;" onclick="addDetPattern('${s.key}')">${escHtml(t('compute_add_btn'))}</button>
         </div>
       </div>`;
     }
@@ -58648,8 +58648,8 @@ function addDetPattern(key) {
     const patterns = (cfg?.detection?.[key] || []).slice();
     patterns.push(input.value.trim());
     return apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ ['detection.' + key]: patterns }) });
-  }).then(() => { showToast('Pattern added', 'success', 1500); loadDetectionFilters(); })
-    .catch(err => showToast('Failed: ' + err.message, 'error'));
+  }).then(() => { showToast(t('add_det_pattern_pattern_added'), 'success', 1500); loadDetectionFilters(); })
+    .catch(err => showToast(t('common_failed_detail', [err.message]), 'error'));
 }
 
 function saveDetTiming() {
@@ -58662,8 +58662,8 @@ function saveDetTiming() {
     'detection.notify_cooldown': cooldown,
     'detection.alert_settle': alertSettle,
     'detection.alert_repeat': alertRepeat,
-  })}).then(() => showToast('Detection timing saved', 'success', 1500))
-    .catch(err => showToast('Failed: ' + err.message, 'error'));
+  })}).then(() => showToast(t('save_det_timing_detection_timing_saved'), 'success', 1500))
+    .catch(err => showToast(t('common_failed_detail', [err.message]), 'error'));
 }
 
 function removeDetPattern(key, index) {
@@ -58671,8 +58671,8 @@ function removeDetPattern(key, index) {
     const patterns = (cfg?.detection?.[key] || []).slice();
     patterns.splice(index, 1);
     return apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ ['detection.' + key]: patterns }) });
-  }).then(() => { showToast('Pattern removed', 'success', 1500); loadDetectionFilters(); })
-    .catch(err => showToast('Failed: ' + err.message, 'error'));
+  }).then(() => { showToast(t('remove_det_pattern_pattern_removed'), 'success', 1500); loadDetectionFilters(); })
+    .catch(err => showToast(t('common_failed_detail', [err.message]), 'error'));
 }
 
 // _scheduleStartedLine names the session a start schedule started, with that
@@ -58720,7 +58720,7 @@ function loadSchedulesList() {
   if (!el) return;
   apiFetch('/api/schedules').then(items => {
     if (!items || items.length === 0) {
-      el.innerHTML = '<div style="color:var(--text2);font-size:12px;padding:8px;">No scheduled events.</div>';
+      el.innerHTML = '<div style="color:var(--text2);font-size:12px;padding:8px;">' + escHtml(t('load_schedules_list_no_scheduled_events')) + '</div>';
       return;
     }
     // Show most recent first, paginated (10 per page)
@@ -58731,15 +58731,15 @@ function loadSchedulesList() {
     const totalPages = Math.ceil(sorted.length / perPage);
     const hasMultiple = pageItems.length > 1;
     let html = hasMultiple ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-bottom:1px solid var(--border);">
-      <label style="font-size:10px;display:flex;align-items:center;gap:4px;color:var(--text2);"><input type="checkbox" id="schedSelectAll" onchange="toggleAllScheduleCheckboxes(this.checked)"> Select all</label>
-      <button class="btn-secondary obs-tap" style="font-size:10px;padding:2px 8px;" onclick="deleteSelectedSchedules()">Delete selected</button>
+      <label style="font-size:10px;display:flex;align-items:center;gap:4px;color:var(--text2);"><input type="checkbox" id="schedSelectAll" onchange="toggleAllScheduleCheckboxes(this.checked)"> ${escHtml(t('skills_select_all'))}</label>
+      <button class="btn-secondary obs-tap" style="font-size:10px;padding:2px 8px;" onclick="deleteSelectedSchedules()">${escHtml(t('sessions_delete_selected'))}</button>
     </div>` : '';
     html += pageItems.map(sc => {
       const when = _fmtScheduleTime(sc.run_at);
       const stateClass = sc.state === 'pending' ? 'color:var(--warning)' : sc.state === 'done' ? 'color:var(--success)' : 'color:var(--text2)';
       const sessionRef = sc.session_name ? escHtml(sc.session_name) : escHtml(sc.session_id);
       const schedRef = sc.schedule_name ? ` [${escHtml(sc.schedule_name)}]` : '';
-      const cronBadge = sc.cron_expr ? ` <span style="font-size:9px;background:var(--bg2);padding:1px 4px;border-radius:2px;" title="Cron: ${escHtml(sc.cron_expr)}">cron</span>` : '';
+      const cronBadge = sc.cron_expr ? ` <span style="font-size:9px;background:var(--bg2);padding:1px 4px;border-radius:2px;" title="${escHtml(t('load_schedules_list_cron_title', [sc.cron_expr]))}">${escHtml(t('load_schedules_list_cron'))}</span>` : '';
       const label = sc.type === 'new_session' && sc.deferred_session
         ? 'NEW: ' + escHtml(sc.deferred_session.name || sc.command)
         : sessionRef + schedRef + ': ' + escHtml(sc.command) + cronBadge;
@@ -58747,9 +58747,9 @@ function loadSchedulesList() {
       const started = _scheduleStartedLine(sc);
       const actions = [];
       if (sc.state === 'pending') {
-        actions.push(`<button class="btn-icon obs-tap" style="font-size:10px;" onclick="editSchedulePrompt('${escJsAttr(sc.id)}','${escJsAttr(sc.command)}','${escJsAttr(sc.run_at||'')}')" title="Edit">&#9998;</button>`);
+        actions.push(`<button class="btn-icon obs-tap" style="font-size:10px;" onclick="editSchedulePrompt('${escJsAttr(sc.id)}','${escJsAttr(sc.command)}','${escJsAttr(sc.run_at||'')}')" title="${escHtml(t('action_edit'))}">&#9998;</button>`);
       }
-      actions.push(`<button class="btn-icon obs-tap" style="font-size:10px;color:var(--error);" onclick="deleteScheduleEntry('${escJsAttr(sc.id)}')" title="Delete">&#128465;</button>`);
+      actions.push(`<button class="btn-icon obs-tap" style="font-size:10px;color:var(--error);" onclick="deleteScheduleEntry('${escJsAttr(sc.id)}')" title="${escHtml(t('action_delete'))}">&#128465;</button>`);
       return `<div class="settings-row obs-sched-row" style="justify-content:space-between;font-size:12px;">
         ${hasMultiple ? `<input type="checkbox" class="sched-checkbox" data-id="${sc.id}" style="margin-right:6px;">` : ''}
         <div style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(sc.command)}">${label}${rearm ? `<div class="obs-sched-rearm" style="font-size:10px;color:${sc.rearm_state === 'gave_up' ? 'var(--error)' : 'var(--text2)'};overflow:hidden;text-overflow:ellipsis;" title="${escHtml(rearm)}">${escHtml(rearm)}</div>` : ''}${started}</div>
@@ -58762,32 +58762,32 @@ function loadSchedulesList() {
     }).join('');
     if (totalPages > 1) {
       html += `<div style="display:flex;justify-content:center;gap:8px;padding:6px;">
-        ${page > 0 ? `<button class="btn-link obs-tap" style="font-size:11px;" onclick="settingsPagination.schedules=${page - 1};loadSchedulesList()">&#9664; Prev</button>` : ''}
-        <span style="font-size:11px;color:var(--text2);">Page ${page + 1}/${totalPages}</span>
-        ${page < totalPages - 1 ? `<button class="btn-link obs-tap" style="font-size:11px;" onclick="settingsPagination.schedules=${page + 1};loadSchedulesList()">Next &#9654;</button>` : ''}
+        ${page > 0 ? `<button class="btn-link obs-tap" style="font-size:11px;" onclick="settingsPagination.schedules=${page - 1};loadSchedulesList()">&#9664; ${escHtml(t('load_schedules_list_prev'))}</button>` : ''}
+        <span style="font-size:11px;color:var(--text2);">${escHtml(t('load_schedules_list_page', [page + 1, totalPages]))}</span>
+        ${page < totalPages - 1 ? `<button class="btn-link obs-tap" style="font-size:11px;" onclick="settingsPagination.schedules=${page + 1};loadSchedulesList()">${escHtml(t('council_wizard_next_btn'))} &#9654;</button>` : ''}
       </div>`;
     }
     el.innerHTML = html;
-  }).catch(() => { el.innerHTML = '<div style="color:var(--error);font-size:12px;padding:8px;">Failed to load schedules.</div>'; });
+  }).catch(() => { el.innerHTML = '<div style="color:var(--error);font-size:12px;padding:8px;">' + escHtml(t('load_schedules_list_failed_to_load_schedules')) + '</div>'; });
 }
 
 function editSchedulePrompt(id, currentCmd, currentRunAt) {
-  const newCmd = prompt('Edit command:', currentCmd);
+  const newCmd = prompt(t('edit_schedule_prompt_edit_command'), currentCmd);
   if (newCmd === null) return; // cancelled
-  const newTime = prompt('New time (ISO, or empty to keep):', currentRunAt || '');
+  const newTime = prompt(t('edit_schedule_prompt_new_time_iso_empty'), currentRunAt || '');
   const body = { id, command: newCmd || currentCmd };
   if (newTime) body.run_at = newTime;
   apiFetch('/api/schedules', {
     method: 'PUT',
     body: JSON.stringify(body),
-  }).then(() => { showToast('Schedule updated', 'success', 1500); loadSchedulesList(); })
-    .catch(e => showToast('Update failed: ' + e.message, 'error'));
+  }).then(() => { showToast(t('edit_schedule_prompt_schedule_updated'), 'success', 1500); loadSchedulesList(); })
+    .catch(e => showToast(t('edit_schedule_prompt_update_failed', [e.message]), 'error'));
 }
 
 function deleteScheduleEntry(id) {
   apiFetch('/api/schedules?id=' + encodeURIComponent(id), { method: 'DELETE' })
-    .then(() => { showToast('Deleted', 'success', 1500); loadSchedulesList(); })
-    .catch(e => showToast('Delete failed: ' + e.message, 'error'));
+    .then(() => { showToast(t('common_deleted'), 'success', 1500); loadSchedulesList(); })
+    .catch(e => showToast(t('common_delete_failed_detail', [e.message]), 'error'));
 }
 
 function toggleAllScheduleCheckboxes(checked) {
@@ -58796,11 +58796,11 @@ function toggleAllScheduleCheckboxes(checked) {
 
 function deleteSelectedSchedules() {
   const ids = Array.from(document.querySelectorAll('.sched-checkbox:checked')).map(cb => cb.dataset.id);
-  if (ids.length === 0) { showToast('No items selected', 'warning'); return; }
-  showConfirmModal(`Delete ${ids.length} scheduled event(s)?`, () => {
+  if (ids.length === 0) { showToast(t('delete_selected_schedules_no_items_selected'), 'warning'); return; }
+  showConfirmModal(t('delete_selected_schedules_delete_scheduled_events', [ids.length]), () => {
     Promise.all(ids.map(id => apiFetch('/api/schedules?id=' + encodeURIComponent(id), { method: 'DELETE' })))
-      .then(() => { showToast(`Deleted ${ids.length} events`, 'success', 1500); loadSchedulesList(); })
-      .catch(e => showToast('Delete failed: ' + e.message, 'error'));
+      .then(() => { showToast(t('delete_selected_schedules_deleted_events', [ids.length]), 'success', 1500); loadSchedulesList(); })
+      .catch(e => showToast(t('common_delete_failed_detail', [e.message]), 'error'));
   });
 }
 
@@ -58811,7 +58811,7 @@ function loadSavedCommands() {
   apiFetch('/api/commands')
     .then(cmds => {
       if (!cmds || cmds.length === 0) {
-        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">No saved commands. Run <code>datawatch seed</code> to populate defaults.</div>';
+        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">' + escHtml(t('load_saved_commands_no_saved_commands')) + '</div>';
         return;
       }
       const ps = getPageSize('cmds');
@@ -58826,17 +58826,17 @@ function loadSavedCommands() {
             <div class="settings-list-info">
               <strong>${escHtml(cmd.name)}</strong>
               <span class="settings-list-detail">${escHtml(cmd.command)}</span>
-              ${cmd.seeded ? '<span class="settings-list-tag">(seeded)</span>' : ''}
+              ${cmd.seeded ? '<span class="settings-list-tag">' + escHtml(t('load_saved_commands_seeded')) + '</span>' : ''}
             </div>
             <div class="settings-list-actions">
-              <button class="btn-icon" title="Edit" onclick="showCmdEdit('${escHtml(cmd.name)}')">✎</button>
-              <button class="btn-icon btn-icon-del" title="Delete" onclick="deleteSavedCmd('${escHtml(cmd.name)}')">✕</button>
+              <button class="btn-icon" title="${escHtml(t('action_edit'))}" onclick="showCmdEdit('${escHtml(cmd.name)}')">✎</button>
+              <button class="btn-icon btn-icon-del" title="${escHtml(t('action_delete'))}" onclick="deleteSavedCmd('${escHtml(cmd.name)}')">✕</button>
             </div>
           </div>
           <div class="settings-list-edit" id="${id}-edit" style="display:none;">
-            <input class="settings-input" id="${id}-name" value="${escHtml(cmd.name)}" placeholder="Name" style="width:120px;" />
-            <input class="settings-input" id="${id}-val" value="${escHtml(cmd.command)}" placeholder="Command" style="flex:1;" />
-            <button class="btn-secondary" style="font-size:12px;" onclick="saveCmdEdit('${escHtml(cmd.name)}','${id}')">Save</button>
+            <input class="settings-input" id="${id}-name" value="${escHtml(cmd.name)}" placeholder="${escHtml(t('compute_field_name_simple'))}" style="width:120px;" />
+            <input class="settings-input" id="${id}-val" value="${escHtml(cmd.command)}" placeholder="${escHtml(t('load_saved_commands_command'))}" style="flex:1;" />
+            <button class="btn-secondary" style="font-size:12px;" onclick="saveCmdEdit('${escHtml(cmd.name)}','${id}')">${escHtml(t('action_save'))}</button>
             <button class="btn-icon" onclick="hideCmdEdit('${id}')">✕</button>
           </div>
         </div>`;
@@ -58849,8 +58849,8 @@ function deleteSavedCmd(name) {
   // Proxy-aware (version-skew audit): _apiPath routes the DELETE to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/commands?name=' + encodeURIComponent(name)), { method: 'DELETE', headers: tokenHeader() })
-    .then(r => r.ok ? loadSavedCommands() : showToast('Delete failed', 'error'))
-    .catch(() => showToast('Delete failed', 'error'));
+    .then(r => r.ok ? loadSavedCommands() : showToast(t('common_delete_failed'), 'error'))
+    .catch(() => showToast(t('common_delete_failed'), 'error'));
 }
 
 function showCmdEdit(name) {
@@ -58876,14 +58876,14 @@ function saveCmdEdit(oldName, id) {
     method: 'PUT',
     body: JSON.stringify({ old_name: oldName, name: nameEl.value.trim(), command: valEl.value.trim() }),
   })
-    .then(() => { loadSavedCommands(); showToast('Command updated', 'success', 2000); })
-    .catch(err => showToast('Update failed: ' + err.message, 'error'));
+    .then(() => { loadSavedCommands(); showToast(t('save_cmd_edit_command_updated'), 'success', 2000); })
+    .catch(err => showToast(t('edit_schedule_prompt_update_failed', [err.message]), 'error'));
 }
 
 function createSavedCmd() {
   const name = (document.getElementById('newCmdName') || {}).value || '';
   const command = (document.getElementById('newCmdValue') || {}).value || '';
-  if (!name || !command) { showToast('Name and command required', 'error'); return; }
+  if (!name || !command) { showToast(t('create_saved_cmd_name_command_required'), 'error'); return; }
   // Proxy-aware (version-skew audit): _apiPath routes the POST to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/commands'), {
@@ -58896,12 +58896,12 @@ function createSavedCmd() {
         document.getElementById('newCmdName').value = '';
         document.getElementById('newCmdValue').value = '';
         loadSavedCommands();
-        showToast('Command saved', 'success', 2000);
+        showToast(t('create_saved_cmd_command_saved'), 'success', 2000);
       } else {
-        r.text().then(t => showToast(t || 'Save failed', 'error'));
+        r.text().then(msg => showToast(msg || t('common_save_failed'), 'error'));
       }
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 // ── Filters (in Settings) ─────────────────────────────────────────────────────
@@ -58918,7 +58918,7 @@ function loadFilters() {
   apiFetch('/api/filters')
     .then(filters => {
       if (!filters || filters.length === 0) {
-        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">No filters. Run <code>datawatch seed</code> to populate defaults.</div>';
+        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">' + escHtml(t('load_filters_no_filters')) + '</div>';
         return;
       }
       const ps = getPageSize('filters');
@@ -58939,15 +58939,15 @@ function loadFilters() {
             </div>
             <div class="settings-list-actions">
               <button class="btn-icon" title="${f.enabled ? 'Disable' : 'Enable'}" onclick="toggleFilter('${escHtml(f.id)}',${!f.enabled})">${f.enabled ? '⏸' : '▶'}</button>
-              <button class="btn-icon" title="Edit" onclick="showFilterEdit('${escHtml(f.id)}')">✎</button>
-              <button class="btn-icon btn-icon-del" title="Delete" onclick="deleteFilter('${escHtml(f.id)}')">✕</button>
+              <button class="btn-icon" title="${escHtml(t('action_edit'))}" onclick="showFilterEdit('${escHtml(f.id)}')">✎</button>
+              <button class="btn-icon btn-icon-del" title="${escHtml(t('action_delete'))}" onclick="deleteFilter('${escHtml(f.id)}')">✕</button>
             </div>
           </div>
           <div class="settings-list-edit" id="${fid}-edit" style="display:none;">
-            <input class="settings-input" id="${fid}-pat" value="${escHtml(f.pattern)}" placeholder="Pattern (regex)" style="flex:2;" />
+            <input class="settings-input" id="${fid}-pat" value="${escHtml(f.pattern)}" placeholder="${escHtml(t('load_filters_pattern_regex'))}" style="flex:2;" />
             <select class="settings-input" id="${fid}-act" style="flex:1;">${actions.map(a => `<option value="${a}"${a===f.action?' selected':''}>${a}</option>`).join('')}</select>
-            <input class="settings-input" id="${fid}-val" value="${escHtml(f.value||'')}" placeholder="Value (optional)" style="flex:1;" />
-            <button class="btn-secondary" style="font-size:12px;" onclick="saveFilterEdit('${escHtml(f.id)}')">Save</button>
+            <input class="settings-input" id="${fid}-val" value="${escHtml(f.value||'')}" placeholder="${escHtml(t('load_filters_value_optional'))}" style="flex:1;" />
+            <button class="btn-secondary" style="font-size:12px;" onclick="saveFilterEdit('${escHtml(f.id)}')">${escHtml(t('action_save'))}</button>
             <button class="btn-icon" onclick="hideFilterEdit('${escHtml(f.id)}')">✕</button>
           </div>
         </div>`;
@@ -58984,16 +58984,16 @@ function toggleFilter(id, enable) {
   // Proxy-aware (version-skew audit): _apiPath routes the PATCH to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/filters'), { method: 'PATCH', headers: { 'Content-Type': 'application/json', ...tokenHeader() }, body: JSON.stringify({ id, enabled: enable }) })
-    .then(r => r.ok ? loadFilters() : r.text().then(msg => showToast(msg || 'Update failed', 'error')))
-    .catch(() => showToast('Update failed', 'error'));
+    .then(r => r.ok ? loadFilters() : r.text().then(msg => showToast(msg || t('toggle_filter_update_failed'), 'error')))
+    .catch(() => showToast(t('toggle_filter_update_failed'), 'error'));
 }
 
 function deleteFilter(id) {
   // Proxy-aware (version-skew audit): _apiPath routes the DELETE to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/filters?id=' + encodeURIComponent(id)), { method: 'DELETE', headers: tokenHeader() })
-    .then(r => r.ok ? loadFilters() : showToast('Delete failed', 'error'))
-    .catch(() => showToast('Delete failed', 'error'));
+    .then(r => r.ok ? loadFilters() : showToast(t('common_delete_failed'), 'error'))
+    .catch(() => showToast(t('common_delete_failed'), 'error'));
 }
 
 function showFilterEdit(id) {
@@ -59017,7 +59017,7 @@ function saveFilterEdit(id) {
   const pattern = (document.getElementById(fid + '-pat') || {}).value || '';
   const action = (document.getElementById(fid + '-act') || {}).value || '';
   const value = (document.getElementById(fid + '-val') || {}).value || '';
-  if (!pattern || !action) { showToast('Pattern and action required', 'error'); return; }
+  if (!pattern || !action) { showToast(t('save_filter_edit_pattern_action_required'), 'error'); return; }
   const consent = confirmInputFilter(action);
   if (!consent) return;
   apiFetch('/api/filters', {
@@ -59026,16 +59026,16 @@ function saveFilterEdit(id) {
   })
     .then(() => {
       loadFilters();
-      showToast(filterTypesInput(action) ? t('filter_saved_off') : 'Filter updated', 'success', 2000);
+      showToast(filterTypesInput(action) ? t('filter_saved_off') : t('save_filter_edit_filter_updated'), 'success', 2000);
     })
-    .catch(err => showToast('Update failed: ' + err.message, 'error'));
+    .catch(err => showToast(t('edit_schedule_prompt_update_failed', [err.message]), 'error'));
 }
 
 function createFilter() {
   const pattern = (document.getElementById('newFilterPattern') || {}).value || '';
   const action = (document.getElementById('newFilterAction') || {}).value || '';
   const value = (document.getElementById('newFilterValue') || {}).value || '';
-  if (!pattern || !action) { showToast('Pattern and action required', 'error'); return; }
+  if (!pattern || !action) { showToast(t('save_filter_edit_pattern_action_required'), 'error'); return; }
   const consent = confirmInputFilter(action);
   if (!consent) return;
   // Proxy-aware (version-skew audit): _apiPath routes the POST to the
@@ -59050,12 +59050,12 @@ function createFilter() {
         document.getElementById('newFilterPattern').value = '';
         document.getElementById('newFilterValue').value = '';
         loadFilters();
-        showToast(filterTypesInput(action) ? t('filter_saved_off') : 'Filter saved', 'success', 2000);
+        showToast(filterTypesInput(action) ? t('filter_saved_off') : t('create_filter_filter_saved'), 'success', 2000);
       } else {
-        r.text().then(t => showToast(t || 'Save failed', 'error'));
+        r.text().then(msg => showToast(msg || t('common_save_failed'), 'error'));
       }
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 // ── Alert Rules (in Settings) ─────────────────────────────────────────────────
@@ -59068,7 +59068,7 @@ function loadAlertRules() {
     .then(data => {
       const rules = (data && data.rules) ? data.rules : (Array.isArray(data) ? data : []);
       if (!rules || rules.length === 0) {
-        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">No alert rules configured.</div>';
+        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">' + escHtml(t('load_alert_rules_no_alert_rules_configured')) + '</div>';
         return;
       }
       el.innerHTML = '<div>' + rules.map(rule => {
@@ -59085,7 +59085,7 @@ function loadAlertRules() {
             </div>
             <div class="settings-list-actions">
               <button class="btn-icon" title="${rule.enabled ? 'Disable' : 'Enable'}" onclick="toggleAlertRule('${escHtml(rule.name)}',${!rule.enabled})">${rule.enabled ? '⏸' : '▶'}</button>
-              <button class="btn-icon btn-icon-del" title="Delete" onclick="deleteAlertRule('${escHtml(rule.name)}')">✕</button>
+              <button class="btn-icon btn-icon-del" title="${escHtml(t('action_delete'))}" onclick="deleteAlertRule('${escHtml(rule.name)}')">✕</button>
             </div>
           </div>
         </div>`;
@@ -59126,8 +59126,8 @@ function toggleAlertRule(name, enable) {
     method: 'POST',
     headers: tokenHeader(),
   })
-    .then(r => r.ok ? loadAlertRules() : showToast('Toggle failed', 'error'))
-    .catch(() => showToast('Toggle failed', 'error'));
+    .then(r => r.ok ? loadAlertRules() : showToast(t('common_toggle_failed'), 'error'))
+    .catch(() => showToast(t('common_toggle_failed'), 'error'));
 }
 
 function deleteAlertRule(name) {
@@ -59137,8 +59137,8 @@ function deleteAlertRule(name) {
     method: 'DELETE',
     headers: tokenHeader(),
   })
-    .then(r => r.ok ? loadAlertRules() : showToast('Delete failed', 'error'))
-    .catch(() => showToast('Delete failed', 'error'));
+    .then(r => r.ok ? loadAlertRules() : showToast(t('common_delete_failed'), 'error'))
+    .catch(() => showToast(t('common_delete_failed'), 'error'));
 }
 
 function createAlertRule() {
@@ -59151,7 +59151,7 @@ function createAlertRule() {
   const window_seconds = parseInt((document.getElementById('newAlertRuleWindow') || {}).value || '60', 10);
   const action_kind = (document.getElementById('newAlertRuleAction') || {}).value || 'alert';
   const cooldown_seconds = parseInt((document.getElementById('newAlertRuleCooldown') || {}).value || '300', 10);
-  if (!name) { showToast('Name required', 'error'); return; }
+  if (!name) { showToast(t('create_alert_rule_name_required'), 'error'); return; }
   const body = {
     name,
     condition: { metric, operator, threshold },
@@ -59178,12 +59178,12 @@ function createAlertRule() {
         document.getElementById('newAlertRuleWindow').value = '60';
         document.getElementById('newAlertRuleCooldown').value = '300';
         loadAlertRules();
-        showToast('Alert rule saved', 'success', 2000);
+        showToast(t('create_alert_rule_alert_rule_saved'), 'success', 2000);
       } else {
-        r.text().then(t => showToast(t || 'Save failed', 'error'));
+        r.text().then(msg => showToast(msg || t('common_save_failed'), 'error'));
       }
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 // ── BL356 Exit Hooks ─────────────────────────────────────────────────────────
@@ -59194,25 +59194,25 @@ function loadExitHooks() {
   apiFetch('/api/exit-hooks')
     .then(hooks => {
       if (!hooks || hooks.length === 0) {
-        el.innerHTML = '<div style="color:var(--text2);font-size:13px;padding:0 16px;">No exit hooks configured.</div>';
+        el.innerHTML = '<div style="color:var(--text2);font-size:13px;padding:0 16px;">' + escHtml(t('load_exit_hooks_no_exit_hooks_configured')) + '</div>';
         return;
       }
       el.innerHTML = '<div>' + hooks.map(h => {
         const hid = 'eh-' + h.id;
         const lastFired = h.last_fired_at && h.last_fired_at !== '0001-01-01T00:00:00Z'
-          ? new Date(h.last_fired_at).toLocaleString() : 'never';
+          ? new Date(h.last_fired_at).toLocaleString() : t('load_exit_hooks_never');
         const detail = h.action === 'notify' && h.notify_session ? ` → ${escHtml(h.notify_session)}` : '';
         return `<div class="settings-list-row">
           <div class="settings-list-view" id="${hid}-view">
             <div class="settings-list-info">
-              <span class="state state-${h.enabled ? 'running' : 'failed'}" style="font-size:10px;margin-right:6px;">${h.enabled ? 'on' : 'off'}</span>
+              <span class="state state-${h.enabled ? 'running' : 'failed'}" style="font-size:10px;margin-right:6px;">${escHtml(h.enabled ? t('project_policy_bool_on') : t('project_policy_bool_off'))}</span>
               <strong>${escHtml(h.name)}</strong>
-              <span class="settings-list-detail">${escHtml(h.action)}${detail}  cooldown:${h.cooldown_seconds}s</span>
-              <span class="settings-list-tag">last: ${escHtml(lastFired)}</span>
+              <span class="settings-list-detail">${escHtml(h.action)}${detail}  ${escHtml(t('load_exit_hooks_cooldown', [h.cooldown_seconds]))}</span>
+              <span class="settings-list-tag">${escHtml(t('load_exit_hooks_last', [lastFired]))}</span>
             </div>
             <div class="settings-list-actions">
               <button class="btn-icon" title="${h.enabled ? 'Disable' : 'Enable'}" onclick="toggleExitHook('${escHtml(h.id)}',${!h.enabled})">${h.enabled ? '⏸' : '▶'}</button>
-              <button class="btn-icon btn-icon-del" title="Delete" onclick="deleteExitHook('${escHtml(h.id)}')">✕</button>
+              <button class="btn-icon btn-icon-del" title="${escHtml(t('action_delete'))}" onclick="deleteExitHook('${escHtml(h.id)}')">✕</button>
             </div>
           </div>
         </div>`;
@@ -59233,7 +59233,7 @@ function createExitHook() {
   const notifySession = (document.getElementById('newExitHookNotifySession') || {}).value || '';
   const notifyMessage = (document.getElementById('newExitHookNotifyMessage') || {}).value || '';
   const cooldown = parseInt((document.getElementById('newExitHookCooldown') || {}).value || '300', 10);
-  if (!name) { showToast('Session name required', 'error'); return; }
+  if (!name) { showToast(t('create_exit_hook_session_name_required'), 'error'); return; }
   const body = { name, action, cooldown_seconds: cooldown };
   if (action === 'notify' && notifySession) {
     body.notify_session = notifySession;
@@ -59253,12 +59253,12 @@ function createExitHook() {
         if (document.getElementById('newExitHookNotifyMessage')) document.getElementById('newExitHookNotifyMessage').value = '';
         if (document.getElementById('newExitHookCooldown')) document.getElementById('newExitHookCooldown').value = '300';
         loadExitHooks();
-        showToast('Exit hook added', 'success', 2000);
+        showToast(t('create_exit_hook_exit_hook_added'), 'success', 2000);
       } else {
-        r.text().then(t => showToast(t || 'Save failed', 'error'));
+        r.text().then(msg => showToast(msg || t('common_save_failed'), 'error'));
       }
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 function toggleExitHook(id, enable) {
@@ -59270,8 +59270,8 @@ function toggleExitHook(id, enable) {
     headers: { 'Content-Type': 'application/json', ...tokenHeader() },
     body: JSON.stringify(updates),
   })
-    .then(r => r.ok ? loadExitHooks() : showToast('Toggle failed', 'error'))
-    .catch(() => showToast('Toggle failed', 'error'));
+    .then(r => r.ok ? loadExitHooks() : showToast(t('common_toggle_failed'), 'error'))
+    .catch(() => showToast(t('common_toggle_failed'), 'error'));
 }
 
 function deleteExitHook(id) {
@@ -59281,8 +59281,8 @@ function deleteExitHook(id) {
     method: 'DELETE',
     headers: tokenHeader(),
   })
-    .then(r => r.ok ? loadExitHooks() : showToast('Delete failed', 'error'))
-    .catch(() => showToast('Delete failed', 'error'));
+    .then(r => r.ok ? loadExitHooks() : showToast(t('common_delete_failed'), 'error'))
+    .catch(() => showToast(t('common_delete_failed'), 'error'));
 }
 
 // ── Visual viewport height tracking (mobile keyboard) ────────────────────────
@@ -59511,13 +59511,13 @@ document.addEventListener('DOMContentLoaded', () => {
           if (splash) {
             if (window._splashStopFn) window._splashStopFn();
             splash.innerHTML = `<div class="splash-content" style="gap:20px;">
-              <div class="splash-title" style="font-size:15px;">Access token required</div>
+              <div class="splash-title" style="font-size:15px;">${escHtml(t('open_add_server_from_picker_access_token_required'))}</div>
               <div style="display:flex;flex-direction:column;gap:8px;width:240px;">
                 <input id="splashTokenInput" type="password" class="form-input"
-                  placeholder="Paste your access token"
+                  placeholder="${escHtml(t('open_add_server_from_picker_paste_your_access_token'))}"
                   style="font-size:12px;"
                   onkeydown="if(event.key==='Enter')window.splashSaveToken()" />
-                <button class="btn-primary" onclick="window.splashSaveToken()" style="font-size:12px;">Connect</button>
+                <button class="btn-primary" onclick="window.splashSaveToken()" style="font-size:12px;">${escHtml(t('skills_btn_connect'))}</button>
               </div>
             </div>`;
             splash.style.visibility = 'visible';
@@ -62015,9 +62015,9 @@ function _dashCardHTML(entry) {
     <div class="dboard-card-hdr">
       <span class="dboard-card-drag">⣿</span>
       <span class="dboard-card-title">🧩 ${escHtml(pw.widget)} <span style="color:var(--text2);font-weight:400;">${escHtml(pw.plugin)}</span></span>
-      <span class="dboard-card-span" onclick="window._dashCycleSpan('${jsId}')" title="Width (click to cycle)">${cs}w</span>
-      <span class="dboard-card-span" onclick="window._dashCycleRows('${jsId}')" title="Height (click to toggle 1/2 rows)">${rs}h</span>
-      <button class="dboard-card-rm" onclick="window._dashRemoveCard('${jsId}')" title="Remove">×</button>
+      <span class="dboard-card-span" onclick="window._dashCycleSpan('${jsId}')" title="${escHtml(t('dash_card_html_width_click_to_cycle'))}">${cs}w</span>
+      <span class="dboard-card-span" onclick="window._dashCycleRows('${jsId}')" title="${escHtml(t('dash_card_html_height_click_toggle_rows'))}">${rs}h</span>
+      <button class="dboard-card-rm" onclick="window._dashRemoveCard('${jsId}')" title="${escHtml(t('dash_card_remove'))}">×</button>
     </div>
     <div class="dboard-card-body"><div class="dboard-plugin-widget" data-plugin-card="${escHtml(entry.id)}" style="height:100%;overflow-y:auto;padding:6px 8px;font-size:11px;">${_pwEmptyState('loading')}</div></div>
   </div>`;
@@ -62033,9 +62033,9 @@ function _dashCardHTML(entry) {
     <div class="dboard-card-hdr">
       <span class="dboard-card-drag">⣿</span>
       <span class="dboard-card-title">${def.icon} ${escHtml(_dashDefLabel(def))}</span>${_dashCardHelpHTML(def.id)}
-      <span class="dboard-card-span" onclick="window._dashCycleSpan('${entry.id}')" title="Width (click to cycle)">${cs}w</span>
-      <span class="dboard-card-span" onclick="window._dashCycleRows('${entry.id}')" title="Height (click to toggle 1/2 rows)">${rs}h</span>
-      <button class="dboard-card-rm" onclick="window._dashRemoveCard('${entry.id}')" title="Remove">×</button>
+      <span class="dboard-card-span" onclick="window._dashCycleSpan('${entry.id}')" title="${escHtml(t('dash_card_html_width_click_to_cycle'))}">${cs}w</span>
+      <span class="dboard-card-span" onclick="window._dashCycleRows('${entry.id}')" title="${escHtml(t('dash_card_html_height_click_toggle_rows'))}">${rs}h</span>
+      <button class="dboard-card-rm" onclick="window._dashRemoveCard('${entry.id}')" title="${escHtml(t('dash_card_remove'))}">×</button>
     </div>
     ${_dashCardPurposeHTML(def.id)}
     <div class="dboard-card-body">${_dashCardBodySafe(def)}</div>
@@ -62118,7 +62118,7 @@ window._dashStartEdit = function() {
   const wrap = document.getElementById('dashboardWrap');
   if (wrap) wrap.classList.add('dboard-editing');
   const btn = document.getElementById('dashEditBtn');
-  if (btn) { btn.textContent = '✓ Done'; btn.onclick = window._dashStopEdit; }
+  if (btn) { btn.textContent = '✓ ' + t('action_done'); btn.onclick = window._dashStopEdit; }
   const addBtn = document.getElementById('dashAddCardBtn');
   if (addBtn) addBtn.style.display = '';
 };
@@ -62128,7 +62128,7 @@ window._dashStopEdit = function() {
   const wrap = document.getElementById('dashboardWrap');
   if (wrap) wrap.classList.remove('dboard-editing');
   const btn = document.getElementById('dashEditBtn');
-  if (btn) { btn.textContent = '✎ Edit'; btn.onclick = window._dashStartEdit; }
+  if (btn) { btn.textContent = '✎ ' + t('action_edit'); btn.onclick = window._dashStartEdit; }
   const addBtn = document.getElementById('dashAddCardBtn');
   if (addBtn) addBtn.style.display = 'none';
   _dashSaveLayout();
@@ -62144,7 +62144,7 @@ window._dashShowAddPanel = function() {
   const existing = (_dash._layout || []).map(c => c.id);
   let html = `<div class="dboard-add-panel" id="dashAddPanel">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-      <span style="font-weight:700;font-size:13px;color:var(--text);">Add Card</span>
+      <span style="font-weight:700;font-size:13px;color:var(--text);">${escHtml(t('dash_build_grid_add_card'))}</span>
       <button onclick="document.getElementById('dashAddPanel').remove()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:18px;line-height:1;">×</button>
     </div>
     <div class="dboard-add-grid">`;
@@ -62447,7 +62447,7 @@ function _dashFetchHeatmap() {
     soft(apiFetch('/api/autonomous/release-tags')),
   ]).then(([trend, counts, tags]) => {
     if (!trend && !counts && !tags) {
-      _dashSetFedError('heatmap', new Error('Failed to load'));
+      _dashSetFedError('heatmap', new Error(t('dash_fetch_heatmap_failed_to_load')));
       return;
     }
     _dash._heatmapData = _heatmapActivityDays(
@@ -62594,7 +62594,7 @@ function _dashRenderGuardrails() {
   }
   const total = block + warn + pass;
   if (total === 0) {
-    el.innerHTML = `<div style="color:var(--text2);font-size:10px;padding:4px 0;">No verdicts yet</div>`;
+    el.innerHTML = `<div style="color:var(--text2);font-size:10px;padding:4px 0;">${escHtml(t('dash_render_guardrails_no_verdicts_yet'))}</div>`;
     return;
   }
   let html = `<div style="display:flex;gap:10px;margin-bottom:6px;">
@@ -62651,7 +62651,7 @@ function _dashRenderMemoryScope() {
   const maxN = Math.max(1, ...scopeRows.map(r => r.n));
   let html = `<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:6px;">
     <span style="font-size:16px;font-weight:700;color:var(--text);">${total}</span>
-    <span style="font-size:9px;color:var(--text2);">total entries</span>
+    <span style="font-size:9px;color:var(--text2);">${escHtml(t('dash_render_memory_scope_total_entries'))}</span>
   </div>`;
   for (const { key, n } of scopeRows) {
     const pct = Math.round(n / maxN * 100);
@@ -62913,7 +62913,7 @@ window._costReportRefresh = function() {
   apiFetch(query ? '/api/cost/report?' + query : '/api/cost/report').then(rep => {
     c.report = (rep && typeof rep === 'object') ? rep : null;
     c.error = null;
-  }).catch(e => { c.error = (e && e.message) ? new Error(e.message) : new Error('cost report unavailable'); })
+  }).catch(e => { c.error = (e && e.message) ? new Error(e.message) : new Error(t('dash_fetch_cost_report_cost_report_unavailable')); })
     .finally(() => {
       c.loading = false;
       _dashRenderCostReport();
@@ -63087,7 +63087,7 @@ function _integRow(item) {
 function _integHowtoLink() {
   const label = escHtml(t('dash_integ_empty_link', [])
     ? t('dash_integ_empty_link') : 'See the result endpoint in the API reference');
-  return `<a href="/api/openapi.yaml" target="_blank" rel="noopener" style="color:var(--accent2,#60a5fa);text-decoration:underline;" title="API reference — POST /api/sessions/{session_id}/result">${label}</a>`;
+  return `<a href="/api/openapi.yaml" target="_blank" rel="noopener" style="color:var(--accent2,#60a5fa);text-decoration:underline;" title="${escHtml(t('integ_howto_link_api_reference_post_result'))}">${label}</a>`;
 }
 
 function _integEmptyHTML() {
@@ -63200,7 +63200,7 @@ function _dashRenderSmoke() {
   const smokePurpose = `<div class="dash-smoke-purpose" style="color:var(--text2);padding:4px 8px;font-size:10px;opacity:0.7;flex-shrink:0;">${escHtml(t('dash_card_smoke_purpose') || 'Progress of release smoke and end-to-end test runs.')}</div>`;
   const envelopes = _dash._smokeEnvelopes || [];
   if (envelopes.length === 0) {
-    el.innerHTML = smokePurpose + `<div style="padding:12px;color:var(--text2);font-size:11px;">No runs — start <code>release-smoke.sh</code> or <code>run-tests.sh</code></div>`;
+    el.innerHTML = smokePurpose + `<div style="padding:12px;color:var(--text2);font-size:11px;">${t('dash_render_smoke_no_runs')}</div>`;
     return;
   }
 
@@ -63224,14 +63224,14 @@ function _dashRenderSmoke() {
       <div style="width:36px;height:4px;background:var(--border);border-radius:2px;flex-shrink:0;">
         <div style="height:100%;width:${pct}%;background:${barCol};border-radius:2px;"></div>
       </div>
-      <button onclick="event.stopPropagation();_smokeDeleteRun('${escHtml(e.id)}')" title="Delete" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:0 2px;flex-shrink:0;">✕</button>
+      <button onclick="event.stopPropagation();_smokeDeleteRun('${escHtml(e.id)}')" title="${escHtml(t('action_delete'))}" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:11px;padding:0 2px;flex-shrink:0;">✕</button>
     </div>`;
   };
 
   const listHeight = envelopes.length > 1 ? Math.min(envelopes.length * 38, 120) : 38;
   const envListHtml = `<div style="flex-shrink:0;border-bottom:2px solid var(--border);overflow-y:auto;max-height:${listHeight}px;">
     ${envelopes.map(envRow).join('')}
-    ${envelopes.length > 1 ? `<div style="padding:2px 8px;display:flex;justify-content:flex-end;"><button onclick="_smokeDeleteAll()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:9px;padding:2px 4px;">Clear all</button></div>` : ''}
+    ${envelopes.length > 1 ? `<div style="padding:2px 8px;display:flex;justify-content:flex-end;"><button onclick="_smokeDeleteAll()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:9px;padding:2px 4px;">${escHtml(t('sessions_filters_tag_clear_all'))}</button></div>` : ''}
   </div>`;
 
   // ── Expanded detail panel ────────────────────────────────────────────────
@@ -63259,9 +63259,9 @@ function _dashRenderSmoke() {
 
       // When sections is empty but pass/fail/skip counts exist, create synthetic rows for filtering
       if (secs.length === 0 && (pass > 0 || fail > 0 || skip > 0)) {
-        if (pass > 0) allRows.push({ id: '_pass', name: `${pass} tests passed`, result: 'pass' });
-        if (fail > 0) allRows.push({ id: '_fail', name: `${fail} tests failed`, result: 'fail' });
-        if (skip > 0) allRows.push({ id: '_skip', name: `${skip} tests skipped`, result: 'skip' });
+        if (pass > 0) allRows.push({ id: '_pass', name: t('dash_render_smoke_tests_passed', [pass]), result: 'pass' });
+        if (fail > 0) allRows.push({ id: '_fail', name: t('dash_render_smoke_tests_failed', [fail]), result: 'fail' });
+        if (skip > 0) allRows.push({ id: '_skip', name: t('dash_render_smoke_tests_skipped', [skip]), result: 'skip' });
       }
 
       let filtered;
@@ -63282,11 +63282,11 @@ function _dashRenderSmoke() {
       };
 
       let rowsHtml;
-      if (filt === 'pending' && remaining > 0) rowsHtml = `<div style="padding:8px;color:var(--text2);font-size:10px;">⏳ ${remaining} pending</div>`;
-      else if (filtered.length === 0) rowsHtml = `<div style="padding:8px;color:var(--text2);font-size:10px;">— none —</div>`;
+      if (filt === 'pending' && remaining > 0) rowsHtml = `<div style="padding:8px;color:var(--text2);font-size:10px;">⏳ ${escHtml(t('dash_render_smoke_pending', [remaining]))}</div>`;
+      else if (filtered.length === 0) rowsHtml = `<div style="padding:8px;color:var(--text2);font-size:10px;">${escHtml(t('dash_render_smoke_none'))}</div>`;
       else {
         rowsHtml = filtered.map(sRow).join('');
-        if (filt === 'all' && remaining > 0) rowsHtml += `<div style="padding:4px 8px;color:var(--text2);font-size:10px;font-style:italic;">⏳ ${remaining} pending</div>`;
+        if (filt === 'all' && remaining > 0) rowsHtml += `<div style="padding:4px 8px;color:var(--text2);font-size:10px;font-style:italic;">⏳ ${escHtml(t('dash_render_smoke_pending', [remaining]))}</div>`;
       }
 
       // Issue #99 — narrow smoke card mobile layout
@@ -63302,7 +63302,7 @@ function _dashRenderSmoke() {
       detailHtml = `
         <div style="padding:5px 8px 3px;flex-shrink:0;border-bottom:1px solid var(--border);">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-            <span style="font-size:10px;font-weight:700;">${d.active?'🔄 Running':fail>0?'❌ Failed':'✅ Done'}</span>
+            <span style="font-size:10px;font-weight:700;">${escHtml(d.active ? '🔄 ' + t('projects_gantt_status_running') : fail > 0 ? '❌ ' + t('projects_gantt_status_failed') : '✅ ' + t('action_done'))}</span>
             <span style="font-size:9px;color:var(--text2);">${done}/${total} · ${pct}%</span>
             <span style="margin-left:auto;font-size:9px;color:var(--text2);">${pass}✓ ${fail}✗ ${skip}⏭</span>
           </div>
@@ -63330,7 +63330,7 @@ function _dashRenderSmoke() {
     : 'flex:1;min-height:0;display:flex;flex-direction:column;';
   el.innerHTML = smokePurpose + envListHtml + (_dash._smokeExpandedId
     ? `<div style="${_smokePaneStyle}">${detailHtml}</div>`
-    : `<div style="padding:10px 8px;color:var(--text2);font-size:10px;">↑ Click a run to expand</div>`);
+    : `<div style="padding:10px 8px;color:var(--text2);font-size:10px;">↑ ${escHtml(t('dash_render_smoke_click_run_to_expand'))}</div>`);
 }
 
 // Node click — session → session-detail, PRD → automata view ————————————————
@@ -63445,17 +63445,17 @@ function renderDashboardView() {
   viewEl.innerHTML = `
     <div class="dboard-cards phone-page" id="dashboardWrap">
       <div class="dboard-stat-bar">
-        <span style="font-weight:700;letter-spacing:0.7px;color:var(--accent);font-size:11px;">⬡ DASHBOARD</span>
+        <span style="font-weight:700;letter-spacing:0.7px;color:var(--accent);font-size:11px;">⬡ ${escHtml(t('render_dashboard_view_dashboard'))}</span>
         <span id="dashStatSessions" style="color:var(--text2);">—</span>
         <span id="dashStatTasks" style="color:var(--text2);"></span>
         <span id="dashStatGuardrails" style="color:var(--text2);"></span>
         <span id="dashStatBurnRate" style="display:none;color:var(--text2);font-size:10px;font-family:monospace;border-left:1px solid var(--border);padding-left:8px;margin-left:2px;"></span>
         <span id="dashPlacementFilter" style="display:none;align-items:center;gap:3px;border:1px solid var(--border);border-radius:4px;padding:1px 6px;margin-left:6px;" title="${escHtml(_tagT('dash_filter_placement_tip', 'Filter the dashboard, tree and Gantt to one placement (system) tag, or to a whole axis (compute:*)'))}"><span style="font-size:11px;">⚙️</span><select id="dashPlacementSelect" onchange="dashSetPlacementTag(this.value)" style="border:none;background:transparent;color:var(--text);font-size:11px;padding:0;max-width:180px;cursor:pointer;"></select></span>
         <span style="flex:1;"></span>
-        <span style="color:var(--text2);opacity:0.4;font-size:9px;font-family:monospace;">live · ws</span>
-        <a href="/diagrams.html#docs/howto/dashboard.md" target="_blank" rel="noopener" title="${escHtml(t('dashboard_help_tip')||'Open the Dashboard howto — explains cards, editing, and adding new ones')}" aria-label="Help" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:4px;">?</a>
-        <button id="dashAddCardBtn" onclick="window._dashShowAddPanel()" style="display:none;background:none;border:1px solid var(--border);border-radius:4px;color:var(--accent);font-size:10px;padding:2px 8px;cursor:pointer;margin-left:6px;">+ Card</button>
-        <button id="dashEditBtn" onclick="window._dashStartEdit()" style="background:none;border:1px solid var(--border);border-radius:4px;color:var(--text2);font-size:10px;padding:2px 8px;cursor:pointer;margin-left:4px;">✎ Edit</button>
+        <span style="color:var(--text2);opacity:0.4;font-size:9px;font-family:monospace;">${escHtml(t('render_dashboard_view_live_ws'))}</span>
+        <a href="/diagrams.html#docs/howto/dashboard.md" target="_blank" rel="noopener" title="${escHtml(t('dashboard_help_tip'))}" aria-label="${escHtml(t('progress_help_label'))}" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:4px;">?</a>
+        <button id="dashAddCardBtn" onclick="window._dashShowAddPanel()" style="display:none;background:none;border:1px solid var(--border);border-radius:4px;color:var(--accent);font-size:10px;padding:2px 8px;cursor:pointer;margin-left:6px;">+ ${escHtml(t('render_dashboard_view_card'))}</button>
+        <button id="dashEditBtn" onclick="window._dashStartEdit()" style="background:none;border:1px solid var(--border);border-radius:4px;color:var(--text2);font-size:10px;padding:2px 8px;cursor:pointer;margin-left:4px;">✎ ${escHtml(t('action_edit'))}</button>
       </div>
       <div id="dashFedErrorBanner"></div>
       <div id="dashTagFilter" class="dboard-tag-filter"></div>
@@ -63663,9 +63663,9 @@ function _dashRenderTree() {
   const el = document.getElementById('dashTree');
   if (!el) return;
   const prds = _dashPlacedPrds();
-  let html = `<div style="padding:5px 10px 3px;font-size:9px;font-weight:700;color:var(--text2);letter-spacing:0.8px;text-transform:uppercase;">Automata</div>`;
+  let html = `<div style="padding:5px 10px 3px;font-size:9px;font-weight:700;color:var(--text2);letter-spacing:0.8px;text-transform:uppercase;">${escHtml(t('nav_automata'))}</div>`;
   if (prds.length === 0) {
-    html += `<div style="color:var(--text2);padding:5px 10px;font-size:10px;opacity:0.7;">no active automata</div>`;
+    html += `<div style="color:var(--text2);padding:5px 10px;font-size:10px;opacity:0.7;">${escHtml(t('dash_render_tree_no_active_automata'))}</div>`;
   } else {
     for (const prd of prds) {
       const stories = prd.stories || [];
@@ -63701,7 +63701,7 @@ function _dashRenderTree() {
   const activeSessions = (state.sessions || []).filter(s =>
     s.state === 'running' || s.state === 'generating' || s.state === 'waiting_input');
   if (activeSessions.length > 0) {
-    html += `<div style="margin-top:10px;padding:5px 10px 3px;font-size:9px;font-weight:700;color:var(--text2);letter-spacing:0.8px;text-transform:uppercase;">Active Sessions</div>`;
+    html += `<div style="margin-top:10px;padding:5px 10px 3px;font-size:9px;font-weight:700;color:var(--text2);letter-spacing:0.8px;text-transform:uppercase;">${escHtml(t('dash_render_tree_active_sessions'))}</div>`;
     for (const s of activeSessions.slice(0, 8)) {
       const sc2 = { running: 'var(--accent)', generating: 'var(--accent)', waiting_input: 'var(--warning)' }[s.state] || 'var(--text2)';
       const board2 = _dash._boards[s.full_id || s.id];
@@ -63895,7 +63895,7 @@ function _drawGantt() {
   }
   const nowX = tsX(now);
   html += `<line x1="${nowX.toFixed(1)}" y1="0" x2="${nowX.toFixed(1)}" y2="${totalH}" stroke="${acc}" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.6"/>`;
-  html += `<text x="${nowX.toFixed(1)}" y="10" text-anchor="middle" font-size="8" fill="${acc}" font-weight="bold">NOW</text>`;
+  html += `<text x="${nowX.toFixed(1)}" y="10" text-anchor="middle" font-size="8" fill="${acc}" font-weight="bold">${escHtml(t('draw_gantt_now'))}</text>`;
   if (groups.length === 0 && laneRows.length === 0) {
     html += `<text x="${W / 2}" y="${HEADER_H + 40}" text-anchor="middle" font-size="12" fill="${txt2}" opacity="0.7">${escHtml(t('dash_card_off_gantt_reason'))}</text>`;
   }
