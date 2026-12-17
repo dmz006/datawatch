@@ -61,3 +61,19 @@ func TestAlertNoticeLifecycleAndHostLoadSinksStoreTheNoticeAsGiven(t *testing.T)
 		t.Fatalf("host load alert = %+v", a)
 	}
 }
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertNoticeSystemAlertSinkStoresOneExternalAlertAndReturnsItsID(t *testing.T) {
+	store, err := alertspkg.NewStore(filepath.Join(t.TempDir(), "alerts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := systemAlertSink(store)(alertspkg.ExternalNotice(alertspkg.LevelError, "Gate held", "the gate failed twice"))
+	all := store.List()
+	if len(all) != 1 || id == "" || all[0].ID != id {
+		t.Fatalf("id %q, stored %+v; want one alert with that id", id, all)
+	}
+	if a := all[0]; a.Code != "external" || a.Level != alertspkg.LevelError || a.SessionID != "" || !reflect.DeepEqual(a.Args, []string{"Gate held", "the gate failed twice"}) {
+		t.Fatalf("stored alert = %+v", a)
+	}
+}

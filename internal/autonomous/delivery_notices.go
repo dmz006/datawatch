@@ -225,7 +225,7 @@ func (m *Manager) flushNotices() {
 		}
 		box.mu.Unlock()
 		// Outside the lock: what the sink calls may raise a notice.
-		sink(alerts.ExternalNotice(alerts.ParseLevel(n.Level), n.Title, body))
+		sink(wordNotice(n.Level, n.Title, body))
 		box.mu.Lock()
 		m.dropNoticeLocked(n)
 		box.mu.Unlock()

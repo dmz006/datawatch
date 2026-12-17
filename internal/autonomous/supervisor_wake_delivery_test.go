@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -81,11 +82,12 @@ type wakeDeliveryRig struct {
 }
 
 // AlertSink lets the set raise operator alerts, as the Manager does.
-func (r *wakeDeliveryRig) AlertSink() func(level, title, body string) string {
-	return func(level, title, body string) string {
+func (r *wakeDeliveryRig) AlertSink() alerts.Sink {
+	return func(n alerts.Notice) string {
+		title, body := n.Text()
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.alerts = append(r.alerts, level+"|"+title+"|"+body)
+		r.alerts = append(r.alerts, string(n.Level())+"|"+title+"|"+body)
 		return "a"
 	}
 }

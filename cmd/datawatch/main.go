@@ -8305,13 +8305,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			recordRestoredBackoff(amgr)
 			// Undeclared-edit detection: raise the operator alert at the
 			// level the manager asks for (warn by default).
-			amgr.SetAlertSink(func(n alertspkg.Notice) string {
-				a := alertStore.AddSystemNotice(n)
-				if a == nil {
-					return ""
-				}
-				return a.ID
-			})
+			amgr.SetAlertSink(systemAlertSink(alertStore))
 			// After the alert sink: the first pass raises its summary alert through it.
 			wirePlanLinkWarning(ctx, cfg, amgr, supervisorPlanRecords)
 			// Report records whose id already had a branch or worktree folder
@@ -20591,5 +20585,15 @@ func commConfigureFunc(cfg *config.Config) func(key, value string) error {
 			return errors.New(key + " " + config.PutConfigSkippedNote(raw))
 		}
 		return nil
+	}
+}
+
+func systemAlertSink(store *alertspkg.Store) alertspkg.Sink {
+	return func(n alertspkg.Notice) string {
+		a := store.AddSystemNotice(n)
+		if a == nil {
+			return ""
+		}
+		return a.ID
 	}
 }

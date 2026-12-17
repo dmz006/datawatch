@@ -2,6 +2,7 @@ package autonomous
 
 import (
 	"context"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
 
 type noticeCatcher struct {
@@ -185,4 +187,32 @@ func TestAlertNoticeWakeAlertReachesTheSubscriberSinkUnchanged(t *testing.T) {
 		t.Fatalf("config Alert took %d notices, want 1", len(direct))
 	}
 	requireExternalNotice(t, direct[0], alerts.LevelWarn, "A", "B")
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertNoticeSupervisorLoopRecoveryAlertKeepsItsWarnLevel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "j.json")
+	var deploys int32
+	h, steps, _ := restartDeployRig(t, path, &deploys, true)
+	if _, err := h.m.RecordPRDShipped(h.prds[0].ID, "v1.2.3", time.Now(), "abc", ShippedSourceBackfill); err != nil {
+		t.Fatal(err)
+	}
+	steps.RunPass(supervisorloop.WithPass(context.Background(), ""))
+
+	h2, steps2, _ := restartDeployRig(t, path, &deploys, false)
+	c := &noticeCatcher{}
+	h2.m.SetAlertSink(c.sink)
+	if err := steps2.Recover(); err != nil {
+		t.Fatal(err)
+	}
+	got := c.take()
+	if len(got) != 1 {
+		t.Fatalf("recovery raised %d notices, want 1", len(got))
+	}
+	if got[0].Code() != "external" || got[0].Level() != alerts.LevelWarn {
+		t.Fatalf("notice = %q %q, want external warn", got[0].Code(), got[0].Level())
+	}
+	if title, _ := got[0].Text(); title != "Supervisor loop: review needed" {
+		t.Fatalf("title = %q", title)
+	}
 }
