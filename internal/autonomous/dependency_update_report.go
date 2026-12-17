@@ -143,7 +143,7 @@ func (a *DependencyUpdateAlerter) Raise(runKey, runTitle string, r DependencyUpd
 	if r.Outcome == DependencyUpdateUpdated {
 		level = "info"
 	}
-	a.Alert(alerts.ExternalNotice(alerts.ParseLevel(level), "Dependency update: "+runTitle+" — "+r.Summary, fmt.Sprintf("The weekly dependency update Automaton %q finished with outcome %s (%s). Open it to review the change or answer its question.", runTitle, r.Outcome, r.Summary)))
+	a.Alert(alerts.CodeDependencyUpdateReport.Notice(alerts.ParseLevel(level), runTitle, r.Summary, string(r.Outcome)))
 	return true
 }
 

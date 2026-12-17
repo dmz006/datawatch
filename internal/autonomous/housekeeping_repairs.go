@@ -334,7 +334,7 @@ func (r *Repairer) alertOnce(key, group string, f RepairFinding) {
 	if done || r.hooks.Alert == nil {
 		return
 	}
-	r.hooks.Alert(alerts.ExternalNotice(alerts.LevelWarn, "Housekeeping repair skipped: "+f.Subject, fmt.Sprintf("The %s repair found a stuck state it will not touch on its own: %s. Reason: %s. A person needs to look at it.", group, f.Summary, f.UnsafeReason)))
+	r.hooks.Alert(alerts.CodeHousekeepingRepairSkipped.Notice(alerts.LevelWarn, f.Subject, group, f.Summary, f.UnsafeReason))
 }
 
 func (r *Repairer) append(rec RepairRecord) {

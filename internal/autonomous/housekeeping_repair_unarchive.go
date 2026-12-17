@@ -20,6 +20,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -387,7 +388,7 @@ func (o ManagerUnarchiveOps) Restore(ctx context.Context, c UnarchiveCandidate) 
 		title = p.ID
 	}
 	if sink := m.AlertSink(); sink != nil {
-		sink(alerts.ExternalNotice(alerts.LevelInfo, "Housekeeping repair unarchived an Automaton", fmt.Sprintf("%q was archived while branch %s still carried %d unlanded commit(s); it is back at %s. To undo, archive it again as the operator.", title, c.Branch, c.Commits, c.RestoreTo)))
+		sink(alerts.CodeHousekeepingRepairUnarchived.Notice(alerts.LevelInfo, title, c.Branch, strconv.Itoa(c.Commits), string(c.RestoreTo)))
 	}
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,8 +17,6 @@ import (
 
 const (
 	planLinkWarningDoneFile = "plan_link_warning.done"
-	planLinkAlertTitle      = "Automaton not linked to a plan"
-	planLinkSummaryTitle    = "Automata not linked to a plan"
 )
 
 // PlanLinkFindingState is what the warning needs to know of a finding's state.
@@ -216,9 +215,7 @@ func (m *Manager) CheckPlanLinks() (err error) {
 		return fmt.Errorf("done marker: %w", err)
 	}
 	if sink := m.AlertSink(); sink != nil && unlinked > 0 {
-		sink(alerts.ExternalNotice(alerts.LevelWarn, planLinkSummaryTitle, fmt.Sprintf(
-			"%d Automata are not linked to a plan. Attach each with: %s. Nothing is held.",
-			unlinked, planLinkAttachCommand("<id>"))))
+		sink(alerts.CodeAutomataNotLinkedToPlan.Notice(alerts.LevelWarn, strconv.Itoa(unlinked), planLinkAttachCommand("<id>")))
 	}
 	return nil
 }
@@ -236,8 +233,7 @@ func (m *Manager) warnNewUnlinked(id string) {
 			log.Printf("[autonomous] plan link warning: automaton %s: %v", id, err)
 		}
 		if sink := m.AlertSink(); sink != nil {
-			sink(alerts.ExternalNotice(alerts.LevelWarn, planLinkAlertTitle, fmt.Sprintf("Automaton %q (%s) is not linked to a plan. Attach it with: %s",
-				a.name, a.id, planLinkAttachCommand(a.id))))
+			sink(alerts.CodeAutomatonNotLinkedToPlan.Notice(alerts.LevelWarn, a.name, a.id, planLinkAttachCommand(a.id)))
 		}
 		return
 	}

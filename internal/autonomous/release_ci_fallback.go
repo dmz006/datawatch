@@ -20,6 +20,7 @@ package autonomous
 import (
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,9 +82,7 @@ func (m *Manager) applyReleaseCIFallback(rec *ReleaseRecord, now time.Time, wind
 	alert := m.alertSink
 	m.mu.Unlock()
 	if alert != nil {
-		alert(alerts.ExternalNotice(alerts.LevelError, fmt.Sprintf("Release CI red: %s %s (%s)", rec.Project, rec.Tag, size), fmt.Sprintf("Release %s for project %s went red %d min after the push (commit %s). "+
-			"The %s release approval is now ask for this project.",
-			rec.Tag, rec.Project, int(elapsed.Minutes()), rec.PushedCommit, size)))
+		alert(alerts.CodeReleaseCIRed.Notice(alerts.LevelError, rec.Project, rec.Tag, size, strconv.Itoa(int(elapsed.Minutes())), rec.PushedCommit))
 	}
 
 	spec := fmt.Sprintf("fix the failing release CI run for %s tag %s: the release CI outcome is red",
