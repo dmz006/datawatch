@@ -32357,12 +32357,12 @@ function loadProxySettings() {
   apiFetch('/api/config').then(cfg => {
     const p = cfg?.proxy || {};
     const fields = [
-      { key: 'proxy.enabled', label: 'Enabled', val: p.enabled || false, type: 'bool', desc: 'Enable proxy aggregation mode' },
-      { key: 'proxy.health_interval', label: 'Health Interval', val: p.health_interval || 30, type: 'num', desc: 'Seconds between health checks' },
-      { key: 'proxy.request_timeout', label: 'Request Timeout', val: p.request_timeout || 10, type: 'num', desc: 'Seconds per request' },
-      { key: 'proxy.offline_queue_size', label: 'Queue Size', val: p.offline_queue_size || 100, type: 'num', desc: 'Max queued commands per server' },
-      { key: 'proxy.circuit_breaker_threshold', label: 'CB Threshold', val: p.circuit_breaker_threshold || 3, type: 'num', desc: 'Failures before breaker trips' },
-      { key: 'proxy.circuit_breaker_reset', label: 'CB Reset', val: p.circuit_breaker_reset || 30, type: 'num', desc: 'Seconds before retry' },
+      { key: 'proxy.enabled', label: t('server_enabled_label'), val: p.enabled || false, type: 'bool', desc: t('load_proxy_settings_enable_proxy_aggregation_mode') },
+      { key: 'proxy.health_interval', label: t('load_proxy_settings_health_interval'), val: p.health_interval || 30, type: 'num', desc: t('load_proxy_settings_seconds_between_health_checks') },
+      { key: 'proxy.request_timeout', label: t('load_proxy_settings_request_timeout'), val: p.request_timeout || 10, type: 'num', desc: t('load_proxy_settings_seconds_per_request') },
+      { key: 'proxy.offline_queue_size', label: t('load_proxy_settings_queue_size'), val: p.offline_queue_size || 100, type: 'num', desc: t('load_proxy_settings_max_queued_commands_per_server') },
+      { key: 'proxy.circuit_breaker_threshold', label: t('load_proxy_settings_cb_threshold'), val: p.circuit_breaker_threshold || 3, type: 'num', desc: t('load_proxy_settings_failures_before_breaker_trips') },
+      { key: 'proxy.circuit_breaker_reset', label: t('load_proxy_settings_cb_reset'), val: p.circuit_breaker_reset || 30, type: 'num', desc: t('load_proxy_settings_seconds_before_retry') },
     ];
     let html = '<div style="font-size:10px;color:var(--text2);padding:0 0 6px;">' + escHtml(t('load_proxy_settings_connection_pooling_circuit_breaker_and')) + '</div>';
     for (const f of fields) {
@@ -32579,7 +32579,7 @@ function memorySweepStale(dryRun) {
     body: JSON.stringify({ older_than_days: days, dry_run: !!dryRun }),
   }).then(d => {
     out.textContent = t(dryRun ? 'memory_sweep_stale_dry_run_candidates_deleted' : 'memory_sweep_stale_applied_candidates_deleted', [d.candidates, d.deleted || 0]);
-  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]) || ('Failed: ' + e.message); });
+  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]); });
 }
 window.memorySweepStale = memorySweepStale;
 
@@ -32596,7 +32596,7 @@ function memorySpellCheck() {
     out.innerHTML = (d.suggestions || []).map(s =>
       `<code style="background:rgba(96,165,250,0.08);padding:1px 4px;margin-right:4px;border-radius:3px;">${escHtml(s.original)} → ${escHtml(s.proposed)}</code>`
     ).join('');
-  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]) || ('Failed: ' + e.message); });
+  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]); });
 }
 window.memorySpellCheck = memorySpellCheck;
 
@@ -32613,7 +32613,7 @@ function memoryExtractFacts() {
     out.innerHTML = (d.triples || []).map(triple =>
       `<code style="background:rgba(124,58,237,0.08);padding:1px 4px;margin-right:4px;border-radius:3px;">(${escHtml(triple.subject)} ${escHtml(triple.predicate)} ${escHtml(triple.object)}) <span style="opacity:0.6;">${escHtml(triple.source)} ${(triple.confidence||0).toFixed(2)}</span></code>`
     ).join('');
-  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]) || ('Failed: ' + e.message); });
+  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]); });
 }
 window.memoryExtractFacts = memoryExtractFacts;
 
@@ -32625,7 +32625,7 @@ function memorySchemaVersion() {
   // operator can read directly.
   apiFetch('/api/memory/stats').then(d => {
     out.textContent = t('memory_schema_version_schema_version', [d.schema_version || t('memory_schema_version_not_reported_by_this_backend')]);
-  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]) || ('Failed: ' + e.message); });
+  }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]); });
 }
 window.memorySchemaVersion = memorySchemaVersion;
 
@@ -35057,7 +35057,7 @@ function renderProfileEditor(kind, name, profileList) {
   // Strip the "Edit X profile:" prefix; show profile name as the heading
   // for existing profiles. New profiles still get a "New <kind> profile"
   // label since they have no name yet.
-  const title = isNew ? ('New ' + kind + ' profile') : name;
+  const title = isNew ? t('render_profile_editor_new_profile', [kind]) : name;
   const body = yaml
     ? renderProfileEditorYAML(kind, existing)
     : (kind === 'project' ? renderProjectEditorForm(existing) : renderClusterEditorForm(existing));
@@ -35066,7 +35066,7 @@ function renderProfileEditor(kind, name, profileList) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
         <strong style="font-size:14px;color:var(--text);">${escHtml(title)}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn-secondary" style="font-size:11px;" onclick="toggleProfileYaml('${kind}')">${yaml ? 'Form view' : 'YAML view'}</button>
+          <button class="btn-secondary" style="font-size:11px;" onclick="toggleProfileYaml('${kind}')">${escHtml(t(yaml ? 'form_edit_form_view' : 'form_edit_yaml_view'))}</button>
           <button class="btn-secondary" style="font-size:11px;" onclick="cancelProfileEditor('${kind}')">${escHtml(t('btn_cancel'))}</button>
           <button class="btn-success" style="font-size:11px;" onclick="saveProfileEditor('${kind}',${isNew?'true':'false'},'${escHtml(isNew?'':name)}')">${escHtml(t('btn_save'))}</button>
         </div>
@@ -35089,7 +35089,7 @@ function renderProjectEditorForm(existing) {
     <div class="settings-row" style="justify-content:space-between;">
       <div class="settings-label">${label}</div>
       <select class="form-select profile-field" id="pp_${id}">
-        ${options.map(o => `<option value="${escHtml(o)}" ${o===val?'selected':''}>${escHtml(o||'(none)')}</option>`).join('')}
+        ${options.map(o => `<option value="${escHtml(o)}" ${o===val?'selected':''}>${escHtml(o||t('compute_observer_none'))}</option>`).join('')}
       </select>
     </div>`;
   const chk = (id, label, val) => `
@@ -35098,22 +35098,22 @@ function renderProjectEditorForm(existing) {
       <input type="checkbox" class="profile-field" id="pp_${id}" ${val?'checked':''} />
     </div>`;
   return `
-    ${inp('name','Name', p.name, 'dns-label like: my-proj')}
-    ${inp('description','Description', p.description, 'optional')}
-    ${inp('git_url','Git URL', p.git.url, 'https://github.com/user/repo')}
-    ${inp('git_branch','Git branch', p.git.branch, 'defaults to repo default')}
-    ${sel('git_provider','Git provider', p.git.provider || '', _profileKnown.gitProviders.concat(['']))}
-    ${sel('agent','Agent image', (p.image_pair && p.image_pair.agent) || '', _profileKnown.agents)}
-    ${sel('sidecar','Sidecar image', (p.image_pair && p.image_pair.sidecar) || '', _profileKnown.sidecars)}
-    ${sel('memory_mode','Memory mode', (p.memory && p.memory.mode) || 'sync-back', _profileKnown.memoryModes)}
-    ${inp('memory_namespace','Memory namespace', p.memory && p.memory.namespace, 'defaults to project-<name>')}
+    ${inp('name', escHtml(t('compute_field_name_simple')), p.name, t('render_project_editor_form_dns_label_like_my_proj'))}
+    ${inp('description', escHtml(t('automata_tmpl_field_desc')), p.description, t('render_project_editor_form_optional'))}
+    ${inp('git_url', escHtml(t('skills_field_url')), p.git.url, 'https://github.com/user/repo')}
+    ${inp('git_branch', escHtml(t('render_project_editor_form_git_branch')), p.git.branch, t('render_project_editor_form_defaults_to_repo_default'))}
+    ${sel('git_provider', escHtml(t('render_project_editor_form_git_provider')), p.git.provider || '', _profileKnown.gitProviders.concat(['']))}
+    ${sel('agent', escHtml(t('render_project_editor_form_agent_image')), (p.image_pair && p.image_pair.agent) || '', _profileKnown.agents)}
+    ${sel('sidecar', escHtml(t('tailscale_image_label')), (p.image_pair && p.image_pair.sidecar) || '', _profileKnown.sidecars)}
+    ${sel('memory_mode', escHtml(t('render_project_editor_form_memory_mode')), (p.memory && p.memory.mode) || 'sync-back', _profileKnown.memoryModes)}
+    ${inp('memory_namespace', escHtml(t('render_project_editor_form_memory_namespace')), p.memory && p.memory.namespace, t('render_project_editor_form_defaults_to_project_name'))}
     <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
       <div class="settings-label">${escHtml(t('render_project_editor_form_memory_shared_with'))}</div>
-      ${renderBadgeInput('pp_memory_shared_with', (p.memory && p.memory.shared_with || []).join(', '), { freeform: true, placeholder: 'peer profiles must reciprocate' })}
+      ${renderBadgeInput('pp_memory_shared_with', (p.memory && p.memory.shared_with || []).join(', '), { freeform: true, placeholder: t('render_project_editor_form_peer_profiles_must_reciprocate') })}
     </div>
-    ${chk('allow_spawn','Allow spawn children', !!p.allow_spawn_children)}
-    ${inp('spawn_total','Spawn budget (total)', p.spawn_budget_total, 'e.g. 10', 'number')}
-    ${inp('spawn_per_min','Spawn budget per minute', p.spawn_budget_per_minute, 'e.g. 2', 'number')}
+    ${chk('allow_spawn', escHtml(t('render_project_editor_form_allow_spawn_children')), !!p.allow_spawn_children)}
+    ${inp('spawn_total', escHtml(t('render_project_editor_form_spawn_budget_total')), p.spawn_budget_total, 'e.g. 10', 'number')}
+    ${inp('spawn_per_min', escHtml(t('render_project_editor_form_spawn_budget_per_minute')), p.spawn_budget_per_minute, 'e.g. 2', 'number')}
     <div style="margin-top:8px;font-size:11px;font-weight:600;color:var(--text2);">${t('profile_agent_settings_section')}</div>
     ${inp('as_claude_key_secret', t('profile_claude_key_secret_label'),
           (p.agent_settings && p.agent_settings.claude_auth_key_secret) || '',
@@ -35152,15 +35152,15 @@ function renderClusterEditorForm(existing) {
       </select>
     </div>`;
   return `
-    ${inp('name','Name', c.name, 'dns-label like: test-k8s')}
-    ${inp('description','Description', c.description, 'optional')}
-    ${sel('kind','Kind', c.kind || 'k8s', _profileKnown.clusterKinds)}
-    ${inp('context','Context', c.context, 'kubectl context name')}
-    ${inp('endpoint','Endpoint (override)', c.endpoint, 'https://... (optional)')}
-    ${inp('namespace','Namespace', c.namespace, 'default')}
-    ${inp('registry','Image registry', c.image_registry, 'registry.example.com/datawatch')}
-    ${inp('pull_secret','Pull secret', c.image_pull_secret, 'k8s secret name (optional)')}
-    ${inp('parent_cb','Parent callback URL', c.parent_callback_url, 'auto-detect if empty')}
+    ${inp('name', escHtml(t('compute_field_name_simple')), c.name, t('render_cluster_editor_form_dns_label_like_test_k8s'))}
+    ${inp('description', escHtml(t('automata_tmpl_field_desc')), c.description, t('render_project_editor_form_optional'))}
+    ${sel('kind', escHtml(t('compute_field_kind')), c.kind || 'k8s', _profileKnown.clusterKinds)}
+    ${inp('context', escHtml(t('render_cluster_editor_form_context')), c.context, t('render_cluster_editor_form_kubectl_context_name'))}
+    ${inp('endpoint', escHtml(t('render_cluster_editor_form_endpoint_override')), c.endpoint, t('render_cluster_editor_form_https_optional'))}
+    ${inp('namespace', escHtml(t('render_cluster_editor_form_namespace')), c.namespace, 'default')}
+    ${inp('registry', escHtml(t('render_cluster_editor_form_image_registry')), c.image_registry, 'registry.example.com/datawatch')}
+    ${inp('pull_secret', escHtml(t('render_cluster_editor_form_pull_secret')), c.image_pull_secret, t('render_cluster_editor_form_k8s_secret_name_optional'))}
+    ${inp('parent_cb', escHtml(t('render_cluster_editor_form_parent_callback_url')), c.parent_callback_url, t('render_cluster_editor_form_auto_detect_if_empty'))}
   `;
 }
 
