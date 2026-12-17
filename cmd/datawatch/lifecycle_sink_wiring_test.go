@@ -37,8 +37,8 @@ func TestLifecycleAlertIsNotSentToCommByTheAlertListener(t *testing.T) {
 	lifecycleAlertSink(store)("error", "prd.failed", "PRD prd-1: running -> failed")
 
 	got := store.List()
-	if len(got) != 1 || got[0].Level != alerts.LevelError || got[0].Title != "prd.failed" ||
-		got[0].Body != "PRD prd-1: running -> failed" || got[0].SessionID != "" {
+	if len(got) != 1 || got[0].Level != alerts.LevelError || got[0].Args[0] != "prd.failed" ||
+		got[0].Args[1] != "PRD prd-1: running -> failed" || got[0].SessionID != "" {
 		t.Fatalf("stored alerts = %+v, want the one lifecycle alert", got)
 	}
 	// The web app and the other alert consumers still hear about it.

@@ -106,7 +106,7 @@ type recordingNodeAlerts struct {
 func (r *recordingNodeAlerts) Add(level alerts.Level, title, body, sessionID string) *alerts.Alert {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	a := alerts.Alert{Level: level, Title: title, Body: body, SessionID: sessionID}
+	a := alerts.Alert{Level: level, Code: "external", Args: []string{title, body}, SessionID: sessionID}
 	r.raised = append(r.raised, a)
 	return &a
 }
@@ -227,8 +227,8 @@ func TestNodeLoadFailureRaisesAlertAndFailsOver(t *testing.T) {
 		t.Errorf("alert level = %q, want error", a.Level)
 	}
 	for _, want := range []string{"alpha", nodeLoadModel, "requires more system memory"} {
-		if !strings.Contains(a.Title+" "+a.Body, want) {
-			t.Errorf("alert %q / %q does not name %q", a.Title, a.Body, want)
+		if !strings.Contains(a.Args[0]+" "+a.Args[1], want) {
+			t.Errorf("alert %q / %q does not name %q", a.Args[0], a.Args[1], want)
 		}
 	}
 	if _, loads := alpha.counts(); loads != 1 {

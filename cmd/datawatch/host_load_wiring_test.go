@@ -119,7 +119,7 @@ func TestHostLoadWiring_AlertSinkRaisesWarning(t *testing.T) {
 	}
 	hostLoadAlertSink(store)("Host load high", "details")
 	all := store.List()
-	if len(all) != 1 || all[0].Level != alertspkg.LevelWarn || all[0].Title != "Host load high" {
+	if len(all) != 1 || all[0].Level != alertspkg.LevelWarn || all[0].Args[0] != "Host load high" {
 		t.Fatalf("alerts = %+v", all)
 	}
 }

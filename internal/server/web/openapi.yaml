@@ -7485,6 +7485,51 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/alerts/create:
+    post:
+      summary: Create an alert
+      description: |
+        Raises an alert from an outside caller (a monitor or a webhook). The
+        caller writes the text; the alert is stored with the code `external`
+        and the title and body as its two args, source `system`. The new alert
+        is answered in full. Needs the alerts write capability, which no
+        built-in group holds by default.
+      operationId: createAlert
+      tags: [Alerts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                level:
+                  type: string
+                  enum: [info, warn, error]
+                  description: Alert level. Empty reads as `info`.
+                title:
+                  type: string
+                  description: Title text. Required.
+                body:
+                  type: string
+                  description: Body text.
+      responses:
+        "201":
+          description: The stored alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "400":
+          description: Invalid JSON, missing title, or a level other than info, warn or error
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Federation peer lacks the alerts write capability
+        "503":
+          description: Alert store not available
+
   /api/alerts/count:
     get:
       summary: Alert counts

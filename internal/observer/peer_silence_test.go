@@ -12,7 +12,7 @@ import (
 type silenceSink struct{ got []*alerts.Alert }
 
 func (s *silenceSink) AddSystem(l alerts.Level, title, body string) *alerts.Alert {
-	a := &alerts.Alert{Level: l, Title: title, Body: body}
+	a := &alerts.Alert{Level: l, Code: "external", Args: []string{title, body}}
 	s.got = append(s.got, a)
 	return a
 }
@@ -44,7 +44,7 @@ func TestPeerSilenceAboveThresholdOneAlert(t *testing.T) {
 		t.Fatalf("alerts: %d", len(s.got))
 	}
 	a := s.got[0]
-	if !strings.Contains(a.Title, "a") || !strings.Contains(a.Body, "25m0s") || !strings.Contains(a.Body, "2026-01-01T12:00:00Z") {
+	if !strings.Contains(a.Args[0], "a") || !strings.Contains(a.Args[1], "25m0s") || !strings.Contains(a.Args[1], "2026-01-01T12:00:00Z") {
 		t.Fatalf("bad alert: %+v", a)
 	}
 }
@@ -65,7 +65,7 @@ func TestPeerSilenceRecovery(t *testing.T) {
 	reg.peers["a"].LastPushAt = silenceT0.Add(21 * time.Minute)
 	w.Check(silenceT0.Add(22 * time.Minute))
 	w.Check(silenceT0.Add(23 * time.Minute))
-	if len(s.got) != 2 || s.got[1].Level != alerts.LevelInfo || !strings.Contains(s.got[1].Title, "recovered") {
+	if len(s.got) != 2 || s.got[1].Level != alerts.LevelInfo || !strings.Contains(s.got[1].Args[0], "recovered") {
 		t.Fatalf("alerts: %+v", s.got)
 	}
 }
@@ -96,7 +96,7 @@ func TestPeerSilenceNeverPushedPeer(t *testing.T) {
 		t.Fatal("alerted too early")
 	}
 	w.Check(silenceT0.Add(15 * time.Minute))
-	if len(s.got) != 1 || !strings.Contains(s.got[0].Body, "never") {
+	if len(s.got) != 1 || !strings.Contains(s.got[0].Args[1], "never") {
 		t.Fatalf("alerts: %+v", s.got)
 	}
 }
