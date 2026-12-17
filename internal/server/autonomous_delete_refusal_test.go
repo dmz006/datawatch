@@ -10,7 +10,6 @@ import (
 	"github.com/dmz006/datawatch/internal/memory"
 )
 
-// memCountingBackend records what the delete's memory step does to the backend.
 type memCountingBackend struct {
 	memory.Backend
 	lists   int
