@@ -61,6 +61,7 @@ type startupVariant struct {
 	flags       []string
 	webhookPort bool
 	upLine      string
+	tempFolders []string
 	extraYAML   string
 	seed        func(dataDir string)
 }
@@ -94,6 +95,11 @@ func startStartupDaemonOnce(t *testing.T, bin string, v startupVariant, mcpList 
 	for _, name := range []string{"home", "data", "tmp", "mux", "bin"} {
 		dirs[name] = filepath.Join(root, name)
 		if err := os.MkdirAll(dirs[name], 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range v.tempFolders {
+		if err := os.MkdirAll(filepath.Join(dirs["tmp"], name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
