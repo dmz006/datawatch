@@ -44,9 +44,8 @@ func (m *Manager) SetPushBeforeTeardown(fn func() bool) {
 	m.pushBeforeTeardown = fn
 }
 
-// SetPushAlertFn wires the operator-alert sink for one-shot push
-// failures. Each call carries a notice with its own level. Pass nil to
-// suppress alerts (state is still recorded).
+// SetPushAlertFn wires the operator-alert sink for one-shot push failures;
+// nil suppresses alerts (state is still recorded).
 func (m *Manager) SetPushAlertFn(fn func(n alerts.Notice)) {
 	m.pushAlertFn = fn
 }

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -254,5 +255,22 @@ func TestAlertNoticeOtherWiredScheduleRearmStoresTheFailureAlertAsAWarning(t *te
 	}
 	if a := all[0]; a.Code != "external" || a.Level != level || a.Source != "system" || !reflect.DeepEqual(a.Args, []string{title, body}) {
 		t.Fatalf("alert = %+v, want external %q [%q %q] from the system", a, level, title, body)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertNoticeOtherLazySessionSinkWaitsForTheStoreThenKeepsTheSession(t *testing.T) {
+	var holder atomic.Pointer[alertspkg.Store]
+	sink := lazySessionNoticeSink(&holder)
+	sink("host-ab12", alertspkg.ExternalNotice(alertspkg.LevelWarn, "before", "no store yet"))
+	store := otherNoticeStore(t)
+	holder.Store(store)
+	sink("host-ab12", alertspkg.ExternalNotice(alertspkg.LevelWarn, "Rate-limit fallback not started", "no profile"))
+	all := store.List()
+	if len(all) != 1 {
+		t.Fatalf("store holds %d alerts, want 1 (the one raised after the store was set)", len(all))
+	}
+	if a := all[0]; a.Code != "external" || a.Level != alertspkg.LevelWarn || a.SessionID != "host-ab12" || !reflect.DeepEqual(a.Args, []string{"Rate-limit fallback not started", "no profile"}) {
+		t.Fatalf("alert = %+v", a)
 	}
 }

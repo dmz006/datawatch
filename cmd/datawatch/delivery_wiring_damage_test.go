@@ -217,7 +217,7 @@ func TestReqWireDaemonStartsOverADamagedStore(t *testing.T) {
 	for _, want := range []string{
 		"loadConfigDeriveKeys(deliveryWire.openKeyAtStart)",
 		"deliveryWire.openKeyAtStart(cfg, nil)",
-		"alertStore.AddSystem(alertspkg.LevelError, title, body)\n\t\t\t}, queue: queueStore}); err != nil {",
+		"alert: systemNoticeSink(alertStore), queue: queueStore}); err != nil {",
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("main.go lacks %q", want)

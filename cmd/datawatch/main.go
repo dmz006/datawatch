@@ -2106,11 +2106,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	var modelListSettled atomic.Bool
 	mgr.SetUseCheck(startUseCheck(fallbackRegistry.Load, modelListSettled.Load))
 	var fallbackAlerts atomic.Pointer[alertspkg.Store]
-	fallbackAlert := func(sessionID string, n alertspkg.Notice) {
-		if st := fallbackAlerts.Load(); st != nil {
-			st.AddNotice(n, sessionID)
-		}
-	}
+	fallbackAlert := lazySessionNoticeSink(&fallbackAlerts)
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
 		mgr.SetOnRateLimitFallback(rateLimitFallback(cfg, claudeFallbackChain,
 			fallbackRegistry.Load, fallbackAlert, fallbackSessions{
