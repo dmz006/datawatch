@@ -2117,7 +2117,7 @@ func alertLongWaits(waiting []capacity.Waiter, alerted map[string]bool, alertFn 
 		seen[w.Holder] = true
 		if time.Since(w.Since) >= threshold && !alerted[w.Holder] {
 			alerted[w.Holder] = true
-			alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Automata waiting for capacity", fmt.Sprintf("Task %s (PRD %s) has waited %s: %s", w.Holder, w.PRDID, time.Since(w.Since).Round(time.Minute), w.Reason)))
+			alertFn(alertspkg.CodeAutomataWaitingForCapacity.Notice(alertspkg.LevelWarn, w.Holder, w.PRDID, time.Since(w.Since).Round(time.Minute).String(), w.Reason))
 		}
 	}
 	for h := range alerted {

@@ -2682,6 +2682,8 @@
   "settings_planning_effort": "Planning effort",
   "settings_verification_effort": "Verification effort",
   "settings_task_override_statuses": "Statuts d'automate qui acceptent les écrasements LLM",
+  "daemon_alert_automata_waiting_for_capacity_title": "Automates en attente de capacité",
+  "daemon_alert_automata_waiting_for_capacity_body": "La tâche %1$s (automate %2$s) attend depuis %3$s : %4$s",
   "daemon_alert_capacity_operator_over_limit_title": "Session d'opérateur démarrée au-dessus d'une limite de capacité",
   "daemon_alert_capacity_operator_over_limit_body": "La session %1$s a été admise comme démarrage d'opérateur : %2$s. Le travail autonome attend que le pool repasse sous sa limite.",
   "daemon_alert_capacity_operator_over_session_cap_title": "Session d'opérateur démarrée au-dessus du plafond de sessions",

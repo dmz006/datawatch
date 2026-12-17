@@ -294,9 +294,10 @@ func TestAlertNoticeOtherLongCapacityWaitRaisesOneWarningUntilTheWaiterLeaves(t 
 		t.Fatalf("raised %d notices, want 1 (the long waiter once)", len(got))
 	}
 	title, body := got[0].Text()
-	if got[0].Code() != "external" || got[0].Level() != alertspkg.LevelWarn || title != "Automata waiting for capacity" ||
-		body != "Task task-long (PRD prd-1) has waited 45m0s: no free slot" {
-		t.Fatalf("notice = code %q level %q %q / %q", got[0].Code(), got[0].Level(), title, body)
+	if got[0].Code() != "automata_waiting_for_capacity" || got[0].Level() != alertspkg.LevelWarn ||
+		!reflect.DeepEqual(got[0].Args(), []string{"task-long", "prd-1", "45m0s", "no free slot"}) ||
+		title != "Automata waiting for capacity" || body != "Task task-long (Automaton prd-1) has waited 45m0s: no free slot" {
+		t.Fatalf("notice = code %q level %q args %q %q / %q", got[0].Code(), got[0].Level(), got[0].Args(), title, body)
 	}
 	alertLongWaits(nil, alerted, sink)
 	if len(alerted) != 0 {

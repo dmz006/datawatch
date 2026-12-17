@@ -92,6 +92,9 @@ func oldCmdOtherAlerts() []oldCmdOtherAlert {
 		{CodeScheduleSpawnFailedRearmed, []string{"nightly", "s1", "2", "tmux exploded", "2026-12-18 09:30"},
 			"Scheduled spawn failed: nightly",
 			"Schedule s1 could not start its session (2 in a row): tmux exploded — it will retry at 2026-12-18 09:30."},
+		{CodeAutomataWaitingForCapacity, []string{"task-long", "au1", "45m0s", "no free slot"},
+			"Automata waiting for capacity",
+			"Task task-long (Automaton au1) has waited 45m0s: no free slot"},
 		{CodeCapacityOperatorOverLimit, []string{"start-1", "llm:claude-code is 1 over its limit of 1; node:a is 2 over its limit of 4"},
 			"Operator session started over a capacity limit",
 			"Session start-1 was admitted as an operator start: llm:claude-code is 1 over its limit of 1; node:a is 2 over its limit of 4. Autonomous work waits until the pool is back under its limit."},
@@ -140,8 +143,8 @@ func oldCmdOtherAlerts() []oldCmdOtherAlert {
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 func TestCmdOtherCodesRenderTheOldText(t *testing.T) {
 	old := oldCmdOtherAlerts()
-	if len(old) != 38 {
-		t.Fatalf("the old-text table holds %d codes, want 38", len(old))
+	if len(old) != 39 {
+		t.Fatalf("the old-text table holds %d codes, want 39", len(old))
 	}
 	for _, o := range old {
 		title, body, ok := Render(o.code.Name(), o.args)
@@ -176,8 +179,8 @@ func TestCmdOtherPromptFlagFollowsTheOldTitlePattern(t *testing.T) {
 			prompts++
 		}
 	}
-	if prompts != 5 {
-		t.Errorf("%d codes match the pattern, want 5 (schedule message waiting x2, waiting for a session, spawn gave up waiting, spawn waiting)", prompts)
+	if prompts != 6 {
+		t.Errorf("%d codes match the pattern, want 6 (schedule message waiting x2, waiting for a session, spawn gave up waiting, spawn waiting, Automata waiting for capacity)", prompts)
 	}
 }
 
@@ -193,7 +196,7 @@ func TestCmdOtherCodeNamesAreStable(t *testing.T) {
 		}
 	}
 	want := []string{
-		"capacity_operator_over_limit", "capacity_operator_over_session_cap",
+		"automata_waiting_for_capacity", "capacity_operator_over_limit", "capacity_operator_over_session_cap",
 		"capacity_pool_over_limit_after_restart", "capacity_slot_freed", "capacity_slot_freed_pi_prompt",
 		"delivery_request_store_repaired", "delivery_requests_off", "delivery_requests_off_key", "judge_held_timed_out",
 		"judge_held_unfinished", "judge_timed_out_retry", "judge_timed_out_retry_waited", "judge_timed_out_review",
@@ -205,8 +208,8 @@ func TestCmdOtherCodeNamesAreStable(t *testing.T) {
 		"schedule_waiting_for_session", "supervisor_loop_review_needed", "supervisor_spawn_failed",
 		"supervisor_spawn_failed_no_detail", "verifier_session_idle",
 	}
-	if len(want) != 38 {
-		t.Fatalf("the name list holds %d names, want 38", len(want))
+	if len(want) != 39 {
+		t.Fatalf("the name list holds %d names, want 39", len(want))
 	}
 	for _, name := range want {
 		if !registered[name] {

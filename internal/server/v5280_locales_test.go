@@ -656,6 +656,7 @@ func TestLocales_CommonNavKeysPresent(t *testing.T) {
 		"settings_plugin_services_no_services",
 		// v9.5.5 — autonomous settings card field for task_override_statuses.
 		"settings_task_override_statuses",
+		"daemon_alert_automata_waiting_for_capacity_title",
 		"daemon_alert_capacity_operator_over_limit_title",
 		"daemon_alert_capacity_operator_over_session_cap_title",
 		"daemon_alert_capacity_pool_over_limit_after_restart_title",

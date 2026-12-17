@@ -2682,6 +2682,8 @@
   "settings_planning_effort": "Planning effort",
   "settings_verification_effort": "Verification effort",
   "settings_task_override_statuses": "LLMオーバーライドを許可するオートマトンのステータス",
+  "daemon_alert_automata_waiting_for_capacity_title": "オートマタがキャパシティを待っています",
+  "daemon_alert_automata_waiting_for_capacity_body": "タスク %1$s（オートマタ %2$s）は %3$s 待機しています: %4$s",
   "daemon_alert_capacity_operator_over_limit_title": "オペレーターのセッションがキャパシティ上限を超えて開始されました",
   "daemon_alert_capacity_operator_over_limit_body": "セッション %1$s はオペレーターによる開始として受け入れられました: %2$s。プールが上限内に戻るまで自律的な作業は待機します。",
   "daemon_alert_capacity_operator_over_session_cap_title": "オペレーターのセッションがセッション上限を超えて開始されました",

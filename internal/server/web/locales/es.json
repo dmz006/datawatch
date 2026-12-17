@@ -2682,6 +2682,8 @@
   "settings_planning_effort": "Planning effort",
   "settings_verification_effort": "Verification effort",
   "settings_task_override_statuses": "Estados de autómata que aceptan anulación de LLM",
+  "daemon_alert_automata_waiting_for_capacity_title": "Autómatas en espera de capacidad",
+  "daemon_alert_automata_waiting_for_capacity_body": "La tarea %1$s (autómata %2$s) lleva esperando %3$s: %4$s",
   "daemon_alert_capacity_operator_over_limit_title": "Sesión de operador iniciada por encima de un límite de capacidad",
   "daemon_alert_capacity_operator_over_limit_body": "La sesión %1$s se admitió como inicio de operador: %2$s. El trabajo autónomo espera hasta que el pool vuelva a estar por debajo de su límite.",
   "daemon_alert_capacity_operator_over_session_cap_title": "Sesión de operador iniciada por encima del máximo de sesiones",

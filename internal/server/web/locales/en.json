@@ -2668,6 +2668,8 @@
   "settings_planning_effort": "Planning effort",
   "settings_verification_effort": "Verification effort",
   "settings_task_override_statuses": "Automaton statuses that accept LLM overrides",
+  "daemon_alert_automata_waiting_for_capacity_title": "Automata waiting for capacity",
+  "daemon_alert_automata_waiting_for_capacity_body": "Task %1$s (Automaton %2$s) has waited %3$s: %4$s",
   "daemon_alert_capacity_operator_over_limit_title": "Operator session started over a capacity limit",
   "daemon_alert_capacity_operator_over_limit_body": "Session %1$s was admitted as an operator start: %2$s. Autonomous work waits until the pool is back under its limit.",
   "daemon_alert_capacity_operator_over_session_cap_title": "Operator session started above the session cap",

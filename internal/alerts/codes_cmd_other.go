@@ -1,6 +1,7 @@
 package alerts
 
 var (
+	CodeAutomataWaitingForCapacity        = NewCode("automata_waiting_for_capacity", "Automata waiting for capacity", "Task %1$s (Automaton %2$s) has waited %3$s: %4$s", "holder", "automaton", "waited", "reason").AsPrompt()
 	CodeCapacityOperatorOverLimit         = NewCode("capacity_operator_over_limit", "Operator session started over a capacity limit", "Session %1$s was admitted as an operator start: %2$s. Autonomous work waits until the pool is back under its limit.", "holder", "overages")
 	CodeCapacityOperatorOverSessionCap    = NewCode("capacity_operator_over_session_cap", "Operator session started above the session cap", "An operator session started %1$s above session.max_sessions (%2$s), using the operator allowance of %3$s slots (autonomous.capacity_operator_reserve_host). Autonomous work does not use it and waits.", "over_by", "max_sessions", "reserve")
 	CodeCapacityPoolOverLimitAfterRestart = NewCode("capacity_pool_over_limit_after_restart", "Pool over its limit after the restart", "%1$s holds %2$s sessions against a limit of %3$s after the restart re-adopted running work. The sessions keep running; new work waits until the pool is back under its limit.", "pool", "held", "limit")

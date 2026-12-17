@@ -2678,6 +2678,8 @@
   "settings_planning_effort": "Planning effort",
   "settings_verification_effort": "Verification effort",
   "settings_task_override_statuses": "Automaten-Status, die LLM-Überschreibungen akzeptieren",
+  "daemon_alert_automata_waiting_for_capacity_title": "Automaten warten auf Kapazität",
+  "daemon_alert_automata_waiting_for_capacity_body": "Aufgabe %1$s (Automat %2$s) wartet seit %3$s: %4$s",
   "daemon_alert_capacity_operator_over_limit_title": "Operator-Sitzung über einem Kapazitätslimit gestartet",
   "daemon_alert_capacity_operator_over_limit_body": "Sitzung %1$s wurde als Operator-Start zugelassen: %2$s. Autonome Arbeit wartet, bis der Pool wieder unter seinem Limit liegt.",
   "daemon_alert_capacity_operator_over_session_cap_title": "Operator-Sitzung über der Sitzungsobergrenze gestartet",
