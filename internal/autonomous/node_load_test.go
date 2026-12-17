@@ -103,10 +103,10 @@ type recordingNodeAlerts struct {
 	raised []alerts.Alert
 }
 
-func (r *recordingNodeAlerts) Add(level alerts.Level, title, body, sessionID string) *alerts.Alert {
+func (r *recordingNodeAlerts) AddSystemNotice(n alerts.Notice) *alerts.Alert {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	a := alerts.Alert{Level: level, Code: "external", Args: []string{title, body}, SessionID: sessionID}
+	a := alerts.Alert{Level: n.Level(), Code: n.Code(), Args: n.Args()}
 	r.raised = append(r.raised, a)
 	return &a
 }
@@ -226,10 +226,8 @@ func TestNodeLoadFailureRaisesAlertAndFailsOver(t *testing.T) {
 	if a.Level != alerts.LevelError {
 		t.Errorf("alert level = %q, want error", a.Level)
 	}
-	for _, want := range []string{"alpha", nodeLoadModel, "requires more system memory"} {
-		if !strings.Contains(a.Args[0]+" "+a.Args[1], want) {
-			t.Errorf("alert %q / %q does not name %q", a.Args[0], a.Args[1], want)
-		}
+	if a.Code != "node_model_load_failed" || len(a.Args) != 3 || a.Args[0] != nodeLoadModel || a.Args[1] != "alpha" || !strings.Contains(a.Args[2], "requires more system memory") {
+		t.Errorf("alert = code %q args %q, want node_model_load_failed with the model, alpha and the load error", a.Code, a.Args)
 	}
 	if _, loads := alpha.counts(); loads != 1 {
 		t.Errorf("alpha should have been asked to load once, got %d", loads)

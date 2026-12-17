@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"log"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -331,7 +332,7 @@ func (c *Coordinator) taskMergeStallAlert(prd *PRD, t *Task, age time.Duration, 
 		c.lf.alerts = c.lf.alerts[:laneFillAlertCap]
 	}
 	c.lf.mu.Unlock()
-	c.alert(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Task merge stalled: %s", taskName), msg))
+	c.alert(alerts.CodeTaskMergeStalled.Notice(alerts.LevelWarn, taskName, prdName, age.Round(time.Minute).String(), strconv.Itoa(thresholdMinutes), capitalizeFirst(result)))
 }
 
 // taskMergeStallRecord is shadow mode: the stalled merge is recorded as a

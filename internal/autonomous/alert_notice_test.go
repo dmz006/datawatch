@@ -2,9 +2,12 @@ package autonomous
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +16,7 @@ import (
 	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/git"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -39,6 +43,16 @@ func requireExternalNotice(t *testing.T, n alerts.Notice, level alerts.Level, ti
 	t.Helper()
 	if n.Code() != "external" || n.Level() != level || !reflect.DeepEqual(n.Args(), []string{title, body}) {
 		t.Fatalf("notice = code %q level %q args %q, want external %q [%q %q]", n.Code(), n.Level(), n.Args(), level, title, body)
+	}
+	if gt, gb := n.Text(); gt != title || gb != body {
+		t.Fatalf("Text() = %q, %q, want %q, %q", gt, gb, title, body)
+	}
+}
+
+func requireCodedNotice(t *testing.T, n alerts.Notice, code string, level alerts.Level, args []string, title, body string) {
+	t.Helper()
+	if n.Code() != code || n.Level() != level || !reflect.DeepEqual(n.Args(), args) {
+		t.Fatalf("notice = code %q level %q args %q, want %q %q %q", n.Code(), n.Level(), n.Args(), code, level, args)
 	}
 	if gt, gb := n.Text(); gt != title || gb != body {
 		t.Fatalf("Text() = %q, %q, want %q, %q", gt, gb, title, body)
@@ -80,7 +94,7 @@ func TestAlertNoticeLandingMigrationRaisesWarnThroughTheAlertFn(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("alertFn took %d notices, want 1", len(got))
 	}
-	requireExternalNotice(t, got[0], alerts.LevelWarn, "Archived Automata with unlanded branches",
+	requireCodedNotice(t, got[0], "automaton_landing_migration_pending", alerts.LevelWarn, []string{"1"}, "Archived Automata with unlanded branches",
 		"The landing migration marked 1 archived Automata pending: their branch is not on the default branch. Merge each branch, or record keep or drop for its landing.")
 }
 
@@ -104,8 +118,14 @@ func TestAlertNoticeHostLoadAlertIsWarn(t *testing.T) {
 	if r := check.Check(); !r.Alerted {
 		t.Fatalf("no alert after a sustained breach: %+v", r)
 	}
-	if len(got) != 1 || got[0].Code() != "external" || got[0].Level() != alerts.LevelWarn {
-		t.Fatalf("host load notices = %d, first %+v", len(got), got)
+	if len(got) != 1 {
+		t.Fatalf("host load notices = %d, want 1", len(got))
+	}
+	if c := got[0].Code(); (c != "host_load_high" && c != "host_load_high_groups") || got[0].Level() != alerts.LevelWarn {
+		t.Fatalf("notice = %q %q, want a host_load_high code at warn", c, got[0].Level())
+	}
+	if args := got[0].Args(); !reflect.DeepEqual(args[:5], []string{"7.00", "6.00", "1.5", "11", "alert"}) {
+		t.Fatalf("args = %q", args)
 	}
 	if title, _ := got[0].Text(); title != "Host load high: Automata may be slowed" {
 		t.Fatalf("title = %q", title)
@@ -122,11 +142,11 @@ func TestAlertNoticeUnlandedAlertIsWarnWithItsTitle(t *testing.T) {
 	if res.Outcome != UnlandedAlertRaised || len(got) != 1 {
 		t.Fatalf("outcome %q, notices %d", res.Outcome, len(got))
 	}
-	if got[0].Code() != "external" || got[0].Level() != alerts.LevelWarn {
+	if got[0].Code() != "unlanded_branches_over_threshold_oldest" || got[0].Level() != alerts.LevelWarn {
 		t.Fatalf("notice = %q %q", got[0].Code(), got[0].Level())
 	}
-	if title, _ := got[0].Text(); title != unlandedAlertTitle {
-		t.Fatalf("title = %q, want %q", title, unlandedAlertTitle)
+	if title, _ := got[0].Text(); title != "Pending Automaton branches above threshold" {
+		t.Fatalf("title = %q", title)
 	}
 }
 
@@ -164,10 +184,14 @@ func TestAlertNoticeModelNotServedLevelFollowsTheRoutingMode(t *testing.T) {
 		if len(got) != 1 {
 			t.Fatalf("%s: sink took %d notices, want 1", mode, len(got))
 		}
-		if got[0].Code() != "external" || got[0].Level() != want {
-			t.Fatalf("%s: notice = %q %q, want external %q", mode, got[0].Code(), got[0].Level(), want)
+		wantCode := "automaton_model_not_served_refused"
+		if mode == config.ModelRoutingRefusalWarn {
+			wantCode = "automaton_model_not_served_applied"
 		}
-		if title, _ := got[0].Text(); title != modelNotServedAlertTitle {
+		if got[0].Code() != wantCode || got[0].Level() != want {
+			t.Fatalf("%s: notice = %q %q, want %s %q", mode, got[0].Code(), got[0].Level(), wantCode, want)
+		}
+		if title, _ := got[0].Text(); title != "Automaton model not served by any node" {
 			t.Fatalf("%s: title = %q", mode, title)
 		}
 	}
@@ -258,7 +282,7 @@ func TestAlertNoticeLevelOfTheManagerHoldAndStartAlerts(t *testing.T) {
 		{"infra hold", func() { m.raiseInfraHoldAlert(prd, task, "spawn_error", "no disk", 3) }, alerts.LevelError, "Automaton task held after infrastructure retries"},
 		{"verifier fault", func() { m.raiseVerifierFaultAlert(prd, task, "no verdict", 2) }, alerts.LevelError, "Automaton task held: no verdict from the verifier"},
 		{"cleanup disk", func() { m.alertCleanupDisk(CleanupStatus{}) }, alerts.LevelWarn, "Disk almost full (Automaton cleanup)"},
-		{"merge blocked", func() { m.alertMergeBlocked(task, &MergeBlock{Reason: "conflict", Action: "resolve it"}) }, alerts.LevelWarn, "Automaton merge blocked"},
+		{"merge blocked", func() { m.alertMergeBlocked(task, &MergeBlock{Kind: MergeBlockKindMergeFailed, Reason: "conflict"}) }, alerts.LevelWarn, "Automaton merge blocked"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -650,4 +674,335 @@ func TestAlertNoticeLevelOfTheRepoWatchAndSecurityAlerts(t *testing.T) {
 			t.Fatalf("alerts = %q, want one warn", h.alerts)
 		}
 	})
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertCodeCapacityAndNodeSitesPassTheirCodeAndValues(t *testing.T) {
+	t.Run("session leased from another backend", func(t *testing.T) {
+		m, c := levelFixture(t)
+		m.noteAdoptMismatch(capacity.New(capacity.Options{}), &PRD{ID: "p1", Title: "Plan"}, &Task{ID: "t1", SessionID: "s1"}, "claude-code", "opencode", nil)
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_session_lease_backend_changed", alerts.LevelWarn, []string{"t1", "s1", "claude-code", "opencode"},
+			"Resumed session leased from a different backend",
+			"Automaton task t1: session s1 was leased on backend claude-code but runs backend opencode. The lease now follows the backend the session runs.")
+	})
+	t.Run("memory ceiling", func(t *testing.T) {
+		m, c := levelFixture(t)
+		m.RecordCeilingKill("t9", "node", 900, 512)
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_task_memory_ceiling", alerts.LevelWarn, []string{"t9", "node", "900", "512"},
+			"Task stopped: memory ceiling exceeded",
+			"Task t9 was stopped because node used 900 MB, over the 512 MB ceiling.")
+	})
+	t.Run("node unresponsive", func(t *testing.T) {
+		c := &noticeCatcher{}
+		counter := newNodeUnresponsiveCounter(2, c.sink)
+		counter.record("n1", "m1")
+		counter.record("n1", "m1")
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "compute_node_model_unresponsive", alerts.LevelError, []string{"n1", "m1", "2"},
+			"Compute node model unresponsive",
+			"Compute node n1, model m1: 2 consecutive unresponsive failures.")
+	})
+	t.Run("node load failed", func(t *testing.T) {
+		sink := &recordingNodeAlerts{}
+		raiseNodeLoadAlert(sink, "alpha", "llama3", errors.New("out of memory"))
+		got := sink.snapshot()
+		if len(got) != 1 || got[0].Code != "node_model_load_failed" || got[0].Level != alerts.LevelError || !reflect.DeepEqual(got[0].Args, []string{"llama3", "alpha", "out of memory"}) {
+			t.Fatalf("alerts = %+v, want node_model_load_failed error [llama3 alpha out of memory]", got)
+		}
+		title, body, _ := alerts.Render(got[0].Code, got[0].Args)
+		if title != "Model llama3 failed to load on node alpha" || body != "Node alpha could not make llama3 resident: out of memory. The task moves to another node of this LLM entry, or fails when no other node is left." {
+			t.Fatalf("rendered = %q, %q", title, body)
+		}
+	})
+	t.Run("placement deferred in each shape", func(t *testing.T) {
+		const lead = "Placement declined loading m1 on n1 (missing_model policy \"refuse\")."
+		const end = " The task fails from here; raise the node's memory or disk, set the model size in compute_placement, or switch missing_model to auto_load to let admission load it anyway."
+		cases := []struct {
+			name    string
+			refused PlacementRefused
+			code    string
+			args    []string
+			body    string
+		}{
+			{"neither", PlacementRefused{Node: "n1", Model: "m1", Policy: "refuse"}, "task_placement_deferred", []string{"m1", "n1", "refuse"}, lead + end},
+			{"planner", PlacementRefused{Node: "n1", Model: "m1", Policy: "refuse", Refused: []string{"a: no disk", "b: no memory"}}, "task_placement_deferred_planner",
+				[]string{"m1", "n1", "refuse", "a: no disk | b: no memory"}, lead + " Planner: a: no disk | b: no memory" + end},
+			{"question", PlacementRefused{Node: "n1", Model: "m1", Policy: "refuse", QuestionID: "q-1"}, "task_placement_deferred_question",
+				[]string{"m1", "n1", "refuse", "q-1"}, lead + end + " The operator's question is q-1."},
+			{"both", PlacementRefused{Node: "n1", Model: "m1", Policy: "refuse", Refused: []string{"a: no disk"}, QuestionID: "q-1"}, "task_placement_deferred_planner_question",
+				[]string{"m1", "n1", "refuse", "a: no disk", "q-1"}, lead + " Planner: a: no disk" + end + " The operator's question is q-1."},
+		}
+		for _, tc := range cases {
+			sink := &recordingNodeAlerts{}
+			raisePlacementAlert(sink, &tc.refused)
+			got := sink.snapshot()
+			if len(got) != 1 || got[0].Code != tc.code || got[0].Level != alerts.LevelWarn || !reflect.DeepEqual(got[0].Args, tc.args) {
+				t.Fatalf("%s: alerts = %+v, want %s %q", tc.name, got, tc.code, tc.args)
+			}
+			title, body, _ := alerts.Render(got[0].Code, got[0].Args)
+			if title != "Task deferred: model m1 was not loaded on node n1" || body != tc.body {
+				t.Fatalf("%s: rendered = %q, %q", tc.name, title, body)
+			}
+		}
+	})
+	t.Run("back-off restored", func(t *testing.T) {
+		m := cmFixture(t)
+		var got []alerts.Notice
+		m.SetAlertFn(func(n alerts.Notice) { got = append(got, n) })
+		until := time.Date(2026, 12, 1, 15, 4, 0, 0, time.Local)
+		m.RecordBackoffRestored([]Entry{{Backend: "opencode", Until: until}})
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "backend_backoff_restored", alerts.LevelWarn, []string{"opencode", "15:04 Dec 1"},
+			"Back-off restored after restart",
+			"Backend opencode is still backed off until 15:04 Dec 1. Automaton work for it waits for the flag to clear; sessions already running on it were not touched.")
+	})
+	t.Run("model not served in both modes", func(t *testing.T) {
+		for _, mode := range []string{config.ModelRoutingRefusalWarn, "refuse"} {
+			m, c := levelFixture(t)
+			m.raiseModelNotServedAlert("prd-1", "unit-a", mode, "no node serves it")
+			got := c.take()
+			if len(got) != 1 {
+				t.Fatalf("%s: notices = %d, want 1", mode, len(got))
+			}
+			if mode == config.ModelRoutingRefusalWarn {
+				requireCodedNotice(t, got[0], "automaton_model_not_served_applied", alerts.LevelWarn, []string{"prd-1", "unit-a", "no node serves it"},
+					"Automaton model not served by any node",
+					"Automaton: prd-1\nPinned: unit-a\nno node serves it\nThe pin was applied anyway because model routing is set to warn.")
+				continue
+			}
+			requireCodedNotice(t, got[0], "automaton_model_not_served_refused", alerts.LevelError, []string{"prd-1", "unit-a", "no node serves it"},
+				"Automaton model not served by any node",
+				"Automaton: prd-1\nPinned: unit-a\nno node serves it\nThe pin was refused and nothing changed.")
+		}
+	})
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertCodeMergeSitesPassTheirCodeAndValues(t *testing.T) {
+	t.Run("merge blocked by a failed merge", func(t *testing.T) {
+		m, c := levelFixture(t)
+		m.alertMergeBlocked(&Task{Title: "Write it"}, &MergeBlock{Kind: MergeBlockKindMergeFailed, Reason: "conflict in a.go"})
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_merge_blocked_failed", alerts.LevelWarn, []string{"Write it", "conflict in a.go"},
+			"Automaton merge blocked",
+			"Task \"Write it\" is finished but not merged. conflict in a.go. Fix the cause named above; the merge is retried automatically.")
+	})
+	t.Run("merge blocked by a dirty worktree", func(t *testing.T) {
+		m, c := levelFixture(t)
+		blk := &MergeBlock{Kind: MergeBlockKindDirtyWorktree, Reason: dirtyWorktreeReason("/w/dir", "a.go, b.go and 3 more")}
+		m.alertMergeBlocked(&Task{Title: "Write it"}, blk)
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_merge_blocked_dirty_worktree", alerts.LevelWarn, []string{"Write it", "/w/dir", "a.go, b.go and 3 more"},
+			"Automaton merge blocked",
+			"Task \"Write it\" is finished but not merged. The Automaton worktree /w/dir has uncommitted edits to a.go, b.go and 3 more, so finished task branches cannot be merged into it. Commit or discard those edits in the worktree, then the merge is retried automatically.")
+	})
+	t.Run("merge blocked by a worktree git finds dirty", func(t *testing.T) {
+		dir := newTestRepo(t)
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, dir, "add", "a.txt")
+		gitRun(t, dir, "commit", "-q", "-m", "first")
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("two\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		blk := dirtyWorktreeBlock(context.Background(), dir)
+		if blk == nil || blk.Reason != "The Automaton worktree "+dir+" has uncommitted edits to a.txt, so finished task branches cannot be merged into it" {
+			t.Fatalf("block = %+v", blk)
+		}
+		m, c := levelFixture(t)
+		m.alertMergeBlocked(&Task{Title: "Write it"}, blk)
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_merge_blocked_dirty_worktree", alerts.LevelWarn, []string{"Write it", dir, "a.txt"},
+			"Automaton merge blocked",
+			"Task \"Write it\" is finished but not merged. The Automaton worktree "+dir+" has uncommitted edits to a.txt, so finished task branches cannot be merged into it. Commit or discard those edits in the worktree, then the merge is retried automatically.")
+	})
+	t.Run("a dirty worktree block whose reason has another shape is told as a failed merge", func(t *testing.T) {
+		for _, reason := range []string{"something else", "The Automaton worktree /w has no sign of the tail", "The Automaton worktree /w has uncommitted edits to a.go and then more text", "A worktree /w has uncommitted edits to a.go, so finished task branches cannot be merged into it"} {
+			n := mergeBlockedNotice("Write it", &MergeBlock{Kind: MergeBlockKindDirtyWorktree, Reason: reason})
+			if n.Code() != "automaton_merge_blocked_failed" || !reflect.DeepEqual(n.Args(), []string{"Write it", reason}) {
+				t.Errorf("reason %q: notice = %q %q, want automaton_merge_blocked_failed with the reason as detail", reason, n.Code(), n.Args())
+			}
+		}
+	})
+	t.Run("merged member advance", func(t *testing.T) {
+		c := &noticeCatcher{}
+		co := &Coordinator{alertFn: c.sink}
+		co.afterMergedMember(&Automation{ID: "a1", Name: "Ship"}, &mergedMemberAlert{member: "alpha", branch: "automaton/x", base: "main", commit: "abc1234"})
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_advanced_on_merged_member", alerts.LevelInfo, []string{"Ship", "alpha", "automaton/x", "main", "abc1234", "a1"},
+			"Automaton advanced on a merged member",
+			"Automaton \"Ship\" moved on past member \"alpha\": its branch automaton/x is already merged on main (proving commit abc1234), so the cancelled member counts as completed. Read the decisions with: autonomous merged-members a1.")
+	})
+	t.Run("task merge stalled", func(t *testing.T) {
+		h := newStallHarness(t, "on")
+		c := &noticeCatcher{}
+		h.c.alertFn = c.sink
+		h.c.taskMergeStallAlert(h.prd, h.task, 31*time.Minute, 30, "retry merged 1 task(s)", h.base)
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "task_merge_stalled", alerts.LevelWarn,
+			[]string{"write the thing", "stalled automaton", "31m0s", "30", "Retry merged 1 task(s)"},
+			"Task merge stalled: write the thing",
+			"Automaton \"stalled automaton\": the merge of task \"write the thing\" into its Automaton branch has been pending 31m0s, past the 30-minute stalled-merge threshold. Retry merged 1 task(s).")
+	})
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertCodeHostLoadLandingAndPushSitesPassTheirCodeAndValues(t *testing.T) {
+	t.Run("host load names its process groups", func(t *testing.T) {
+		res := HostLoadResult{Load: 7, Limit: 4, Groups: []HostLoadGroup{
+			{PGID: 10, Procs: 2, Command: "go", Owner: ""},
+			{PGID: 11, Procs: 1, Command: "node", Owner: "worktree", Session: "s1", Running: true},
+			{PGID: 12, Procs: 3, Command: "make", Owner: "scratch", Session: "s2"},
+		}}
+		n := hostLoadNotice(res, HostLoadConfig{}, 11*time.Minute)
+		groups := "\n- group 10 (2 process(es), go): not in any Automaton worktree or scratch folder" +
+			"\n- group 11 (1 process(es), node): worktree folder of running Automaton session s1" +
+			"\n- group 12 (3 process(es), make): scratch folder of ended Automaton session s2"
+		requireCodedNotice(t, n, "host_load_high_groups", alerts.LevelWarn, []string{"7.00", "4.00", "1.5", "11", "alert", groups},
+			"Host load high: Automata may be slowed",
+			"Load average 7.00 is above 4.00 (1.5 x cores) for 11 minute(s). Mode: alert."+groups)
+	})
+	t.Run("host load with no process group read", func(t *testing.T) {
+		n := hostLoadNotice(HostLoadResult{Load: 7, Limit: 4}, HostLoadConfig{}, 11*time.Minute)
+		requireCodedNotice(t, n, "host_load_high", alerts.LevelWarn, []string{"7.00", "4.00", "1.5", "11", "alert"},
+			"Host load high: Automata may be slowed",
+			"Load average 7.00 is above 4.00 (1.5 x cores) for 11 minute(s). Mode: alert. No process groups could be read.")
+	})
+	t.Run("push of an Automaton refused", func(t *testing.T) {
+		m := newGitPushTestManager(t)
+		prd, _ := m.CreatePRD("spec", "", "", "", "")
+		c := &noticeCatcher{}
+		m.SetAlertSink(c.sink)
+		m.recordPushOutcome(prd, git.PushResult{Remote: "origin", Ref: "refs/heads/prd/p1", Kind: git.PushFailAuth, Reason: "authentication failed for origin"}, git.PushBranch)
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_not_pushed", alerts.LevelWarn, []string{prd.ID, "authentication failed for origin"},
+			"Automaton "+prd.ID+" not pushed", "authentication failed for origin")
+	})
+	t.Run("push found secrets in shadow mode", func(t *testing.T) {
+		m, prd := newSecretScanTestPRD(t)
+		findings, _ := secretScanFindings()
+		summary := git.RedactedFindingsSummary(findings)
+		c := &noticeCatcher{}
+		m.SetAlertSink(c.sink)
+		m.recordPushOutcome(prd, git.PushResult{Pushed: true, Remote: "origin", Ref: "refs/heads/prd/p1", SHA: "abc123", SecretFindings: findings}, git.PushBranch)
+		got := c.take()
+		if len(got) != 1 {
+			t.Fatalf("notices = %d, want 1", len(got))
+		}
+		requireCodedNotice(t, got[0], "automaton_push_secret_findings_shadow", alerts.LevelWarn, []string{prd.ID, "2", summary},
+			"Automaton "+prd.ID+": 2 pre-push secret finding(s) (shadow mode)", summary)
+	})
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertCodeUnlandedAndFinishedWorkSitesPassTheirCodeAndValues(t *testing.T) {
+	const end = " Review them under unlanded work in Housekeeping, or with `datawatch autonomous unlanded-work`."
+	const title = "Pending Automaton branches above threshold"
+	oldest := &UnlandedOldestPending{Branch: "automaton/e", Title: "Work e", AgeText: "5d 0h"}
+	plain := &UnlandedOldestPending{Branch: "automaton/e", AgeText: "5d 0h"}
+	cases := []struct {
+		name    string
+		pending int
+		oldest  *UnlandedOldestPending
+		code    string
+		args    []string
+		body    string
+	}{
+		{"many, none oldest", 5, nil, "unlanded_branches_over_threshold", []string{"5", "3"}, "5 pending Automaton branches wait for cleanup (threshold 3)." + end},
+		{"many, oldest with title", 5, oldest, "unlanded_branches_over_threshold_oldest", []string{"5", "3", "automaton/e (Work e)", "5d 0h"},
+			"5 pending Automaton branches wait for cleanup (threshold 3). The oldest is automaton/e (Work e), last commit 5d 0h ago." + end},
+		{"many, oldest titled like its branch", 5, &UnlandedOldestPending{Branch: "automaton/e", Title: "automaton/e", AgeText: "5d 0h"}, "unlanded_branches_over_threshold_oldest",
+			[]string{"5", "3", "automaton/e", "5d 0h"},
+			"5 pending Automaton branches wait for cleanup (threshold 3). The oldest is automaton/e, last commit 5d 0h ago." + end},
+		{"one, none oldest", 1, nil, "unlanded_branch_over_threshold", []string{"1", "3"}, "1 pending Automaton branch wait for cleanup (threshold 3)." + end},
+		{"one, oldest without title", 1, plain, "unlanded_branch_over_threshold_oldest", []string{"1", "3", "automaton/e", "5d 0h"},
+			"1 pending Automaton branch wait for cleanup (threshold 3). The oldest is automaton/e, last commit 5d 0h ago." + end},
+	}
+	for _, tc := range cases {
+		t.Run("unlanded "+tc.name, func(t *testing.T) {
+			requireCodedNotice(t, unlandedAlertNotice(tc.pending, 3, tc.oldest), tc.code, alerts.LevelWarn, tc.args, title, tc.body)
+		})
+	}
+	t.Run("finished work digest without and with an overflow line", func(t *testing.T) {
+		requireCodedNotice(t, finishedWorkNotice(2, "- a\n- b\n", 0), "finished_work_waiting", alerts.LevelWarn, []string{"2", "- a\n- b\n"},
+			"Finished work waiting to land: 2",
+			"2 Automaton(s) have finished work that is not on the default branch:\n- a\n- b\n")
+		requireCodedNotice(t, finishedWorkNotice(17, "- a\n", 2), "finished_work_waiting_more", alerts.LevelWarn, []string{"17", "- a\n", "2"},
+			"Finished work waiting to land: 17",
+			"17 Automaton(s) have finished work that is not on the default branch:\n- a\n... and 2 more (datawatch autonomous finished-work lists them all)\n")
+	})
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertCodeFinishedWorkDigestNamesHowManyRowsItLeftOut(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		n        int
+		code     string
+		lastArgs []string
+	}{
+		{"one row", 1, "finished_work_waiting", nil},
+		{"more rows than the digest lists", finishedWorkDigestRows + 2, "finished_work_waiting_more", []string{"2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ahead := map[string]string{}
+			for i := 0; i < tc.n; i++ {
+				ahead[fmt.Sprintf("work/b%d", i)] = "7\n"
+			}
+			r := newFWRig(t, &aumGit{ahead: ahead}, tc.n)
+			c := &noticeCatcher{}
+			r.h.m.SetAlertSink(c.sink)
+			for i := 0; i < tc.n; i++ {
+				r.finish(t, i, PRDCompleted, fmt.Sprintf("work/b%d", i), r.at.Add(-30*time.Hour))
+			}
+			r.h.m.RunFinishedWorkSweep(context.Background(), r.at)
+			got := c.take()
+			if len(got) != 1 {
+				t.Fatalf("notices = %d, want 1", len(got))
+			}
+			args := got[0].Args()
+			if got[0].Code() != tc.code || got[0].Level() != alerts.LevelWarn || args[0] != strconv.Itoa(tc.n) || strings.Join(args[2:], "|") != strings.Join(tc.lastArgs, "|") {
+				t.Fatalf("notice = %q %q %q, want %s for %d rows", got[0].Code(), got[0].Level(), args, tc.code, tc.n)
+			}
+			title, _ := got[0].Text()
+			if title != "Finished work waiting to land: "+strconv.Itoa(tc.n) {
+				t.Errorf("title = %q", title)
+			}
+			if rows := strings.Count(args[1], "\n"); rows != min(tc.n, finishedWorkDigestRows) {
+				t.Errorf("rows text holds %d lines, want %d", rows, min(tc.n, finishedWorkDigestRows))
+			}
+		})
+	}
 }

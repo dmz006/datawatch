@@ -43,7 +43,7 @@ func (m *Manager) RecordBackoffRestored(entries []Entry) {
 		reason := fmt.Sprintf("back-off for backend %s restored after the restart, active until %s (%s): new Automaton work for that backend waits for the flag to clear, and sessions already running on it are left alone", e.Backend, until, e.Reason)
 		m.recordBootResume(BootResumeEntry{Outcome: bootResumeBackoffRestored, Reason: reason, At: now})
 		if alert != nil {
-			alert(alerts.ExternalNotice(alerts.LevelWarn, "Back-off restored after restart", fmt.Sprintf("Backend %s is still backed off until %s. Automaton work for it waits for the flag to clear; sessions already running on it were not touched.", e.Backend, until)))
+			alert(alerts.CodeBackendBackoffRestored.Notice(alerts.LevelWarn, e.Backend, until))
 		}
 		capAudit.BackoffRestored(e)
 	}

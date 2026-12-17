@@ -120,7 +120,7 @@ func TestUnlandedAlertAboveThresholdOncePerDay(t *testing.T) {
 		t.Fatalf("branch lists on day 1 = %d, want 1 (an alerted day must not list again)", f.lists)
 	}
 	got := f.alerts[0]
-	for _, want := range []string{unlandedAlertTitle, "5 pending Automaton branches", "threshold 3", "automaton/e (Work e)", "5d 0h"} {
+	for _, want := range []string{"Pending Automaton branches above threshold", "5 pending Automaton branches", "threshold 3", "automaton/e (Work e)", "5d 0h"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("alert %q lacks %q", got, want)
 		}
@@ -321,7 +321,7 @@ func TestManagerUnlandedAlertConfig(t *testing.T) {
 	if res := m.UnlandedAlertCheck(context.Background()); res.Outcome != UnlandedAlertRaised || res.Threshold != 2 {
 		t.Fatalf("enabled: %+v", res)
 	}
-	if len(alerts) != 1 || !strings.HasPrefix(alerts[0], "warn|"+unlandedAlertTitle+"|3 pending Automaton branches") {
+	if len(alerts) != 1 || !strings.HasPrefix(alerts[0], "warn|"+"Pending Automaton branches above threshold"+"|3 pending Automaton branches") {
 		t.Fatalf("alerts = %v", alerts)
 	}
 	if len(audits) != 1 || audits[0] != "autonomous_unlanded_alert" {

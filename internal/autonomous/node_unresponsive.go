@@ -1,7 +1,7 @@
 package autonomous
 
 import (
-	"fmt"
+	"strconv"
 	"sync"
 
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -38,7 +38,7 @@ func (c *nodeUnresponsiveCounter) record(node, model string) int {
 	hit := n == c.threshold
 	c.mu.Unlock()
 	if hit && alert != nil {
-		alert(alerts.ExternalNotice(alerts.LevelError, "Compute node model unresponsive", fmt.Sprintf("Compute node %s, model %s: %d consecutive unresponsive failures.", node, model, n)))
+		alert(alerts.CodeComputeNodeModelUnresponsive.Notice(alerts.LevelError, node, model, strconv.Itoa(n)))
 	}
 	return n
 }

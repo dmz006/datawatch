@@ -1132,7 +1132,7 @@ func (m *Manager) noteAdoptMismatch(led *capacity.Ledger, prd *PRD, t *Task, con
 	}
 	log.Printf("[autonomous] adopt: task=%s session=%s runs backend=%s but was configured for %s; leased from the session", t.ID, t.SessionID, actual, configured)
 	if fn := m.AlertSink(); fn != nil {
-		fn(alerts.ExternalNotice(alerts.LevelWarn, "Resumed session leased from a different backend", fmt.Sprintf("Automaton task %s: session %s was leased on backend %s but runs backend %s. The lease now follows the backend the session runs.", t.ID, t.SessionID, configured, actual)))
+		fn(alerts.CodeAutomatonSessionLeaseBackendChanged.Notice(alerts.LevelWarn, t.ID, t.SessionID, configured, actual))
 	}
 }
 

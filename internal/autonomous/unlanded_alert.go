@@ -20,6 +20,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -48,7 +49,6 @@ const (
 	UnlandedAlertNotDue         = "not_due"
 	UnlandedAlertAtOrBelow      = "at_or_below_threshold"
 	UnlandedAlertListFailed     = "list_failed"
-	unlandedAlertTitle          = "Pending Automaton branches above threshold"
 	unlandedAlertUnknownAgeText = "an unknown time"
 )
 
@@ -208,28 +208,29 @@ func (a *unlandedAlerter) check(ctx context.Context, enabled bool, threshold int
 	a.mu.Unlock()
 
 	if alert != nil {
-		alert(alerts.ExternalNotice(alerts.LevelWarn, unlandedAlertTitle, unlandedAlertBody(res.Pending, threshold, oldest)))
+		alert(unlandedAlertNotice(res.Pending, threshold, oldest))
 	}
 	res.Outcome = UnlandedAlertRaised
 	return res
 }
 
-// unlandedAlertBody renders the operator-facing alert text.
-func unlandedAlertBody(pending, threshold int, oldest *UnlandedOldestPending) string {
-	noun := "branches"
-	if pending == 1 {
-		noun = "branch"
-	}
-	body := fmt.Sprintf("%d pending Automaton %s wait for cleanup (threshold %d).", pending, noun, threshold)
-	if oldest != nil {
-		name := oldest.Branch
-		if oldest.Title != "" && oldest.Title != oldest.Branch {
-			name = fmt.Sprintf("%s (%s)", oldest.Branch, oldest.Title)
+func unlandedAlertNotice(pending, threshold int, oldest *UnlandedOldestPending) alerts.Notice {
+	args := []string{strconv.Itoa(pending), strconv.Itoa(threshold)}
+	if oldest == nil {
+		if pending == 1 {
+			return alerts.CodeUnlandedBranchOverThreshold.Notice(alerts.LevelWarn, args...)
 		}
-		body += fmt.Sprintf(" The oldest is %s, last commit %s ago.", name, oldest.AgeText)
+		return alerts.CodeUnlandedBranchesOverThreshold.Notice(alerts.LevelWarn, args...)
 	}
-	body += " Review them under unlanded work in Housekeeping, or with `datawatch autonomous unlanded-work`."
-	return body
+	name := oldest.Branch
+	if oldest.Title != "" && oldest.Title != oldest.Branch {
+		name = fmt.Sprintf("%s (%s)", oldest.Branch, oldest.Title)
+	}
+	args = append(args, name, oldest.AgeText)
+	if pending == 1 {
+		return alerts.CodeUnlandedBranchOverThresholdOldest.Notice(alerts.LevelWarn, args...)
+	}
+	return alerts.CodeUnlandedBranchesOverThresholdOldest.Notice(alerts.LevelWarn, args...)
 }
 
 // validateUnlandedAlertPatch checks the two keys of an autonomous config

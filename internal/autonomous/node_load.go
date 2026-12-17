@@ -19,7 +19,7 @@ type NodeLoader func(ctx context.Context, node, model string, wait func(reason s
 // NodeLoadAlerts receives the error alert raised when a node fails to load a
 // model. *alerts.Store satisfies it.
 type NodeLoadAlerts interface {
-	Add(level alerts.Level, title, body, sessionID string) *alerts.Alert
+	AddSystemNotice(n alerts.Notice) *alerts.Alert
 }
 
 // loadWorkerNode runs right after a worker lease is granted. For an LLM entry
@@ -90,9 +90,7 @@ func raiseNodeLoadAlert(sink NodeLoadAlerts, node, model string, cause error) {
 	if sink == nil {
 		return
 	}
-	title := fmt.Sprintf("Model %s failed to load on node %s", model, node)
-	body := fmt.Sprintf("Node %s could not make %s resident: %v. The task moves to another node of this LLM entry, or fails when no other node is left.", node, model, cause)
-	sink.Add(alerts.LevelError, title, body, "")
+	sink.AddSystemNotice(alerts.CodeNodeModelLoadFailed.Notice(alerts.LevelError, model, node, fmt.Sprint(cause)))
 }
 
 // nodeLeft reports whether any candidate node is not yet excluded. The ledger
