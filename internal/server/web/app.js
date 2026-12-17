@@ -2162,7 +2162,16 @@ function handleMessage(msg) {
   }
 }
 
+function alertText(a) {
+  if (!a || typeof a.code !== 'string' || !a.code) return null;
+  const args = Array.isArray(a.args) ? a.args : [];
+  const key = 'daemon_alert_' + a.code;
+  return { title: t(key + '_title', args), body: t(key + '_body', args) };
+}
+
 function handleAlert(a) {
+  const text = alertText(a);
+  if (!text) return;
   state.alertUnread++;
   if (a.source === 'system' || !a.session_id) state.alertSystemUnread++;
   // GH#192 D61a — tracked alongside the flat total so updateAlertBadge can
@@ -2178,7 +2187,7 @@ function handleAlert(a) {
   // the session-detail alert pill to never update. Mute (🔕) is still respected
   // by showToast → pushToAlertDock.
   const level = a.level === 'error' ? 'error' : a.level === 'warn' ? 'error' : 'info';
-  const toastMsg = a.title.length > 60 ? a.title.slice(0, 57) + '…' : a.title;
+  const toastMsg = text.title.length > 60 ? text.title.slice(0, 57) + '…' : text.title;
   showToast(toastMsg, level, 4000);
 }
 
@@ -56399,7 +56408,7 @@ function _pollForDeepLinkedAlert(alertId, attempt) {
 // _alertsBuildHtml closure) so the counts helper — and the categorization
 // behind it — is directly unit-testable (app-alerts-counts.test.js).
 function _alertCategory(a, sessState) {
-  if (sessState === 'waiting_input' || /\b(needs input|prompt|waiting)\b/i.test((a && a.title) || '')) return 'prompt';
+  if (sessState === 'waiting_input' || (a && a.prompt === true)) return 'prompt';
   if (a && a.level === 'error') return 'error';
   if (a && a.level === 'warn') return 'warn';
   return 'info';
@@ -56423,16 +56432,17 @@ function _alertsCounts(entries, system) {
 }
 
 // _alertDecisionWaitQuestionId returns the id of the operator question named by
-// the "Automation waiting for you" alert a decision wait member raises (its body
-// reads "... waiting for your answer to question <id>: <text>"), or ''.
+// the "Automation waiting for you" alert a decision wait member raises (code
+// automation_waiting_for_you, question id in args[3]), or ''.
 function _alertDecisionWaitQuestionId(a) {
-  if (!a || !/waiting for you/i.test(String(a.title || ''))) return '';
-  const m = /answer to question ([^\s:]+):/.exec(String(a.body || ''));
-  return m ? m[1] : '';
+  if (!a || a.code !== 'automation_waiting_for_you' || !Array.isArray(a.args) || typeof a.args[3] !== 'string') return '';
+  return a.args[3];
 }
 window._alertDecisionWaitQuestionId = _alertDecisionWaitQuestionId;
 
 function renderAlertCard(a, sessState, isFirst, cmds) {
+  const text = alertText(a);
+  if (!text) return '';
   const levelColor = a.level === 'error' ? 'var(--error)' : a.level === 'warn' ? 'var(--warning,#f59e0b)' : 'var(--text2)';
   const isWaiting = sessState === 'waiting_input';
 
@@ -56470,8 +56480,8 @@ function renderAlertCard(a, sessState, isFirst, cmds) {
       </span>
       <span style="font-size:11px;color:var(--text2);">${timeAgo(a.created_at)}</span>
     </div>
-    <div class="alert-row-title" style="font-weight:500;font-size:13px;">${escHtml(a.title)}</div>
-    <div class="alert-row-body" style="font-size:12px;color:var(--text2);margin-top:2px;">${escHtml(a.body)}</div>
+    <div class="alert-row-title" style="font-weight:500;font-size:13px;">${escHtml(text.title)}</div>
+    ${text.body ? `<div class="alert-row-body" style="font-size:12px;color:var(--text2);margin-top:2px;">${escHtml(text.body)}</div>` : ''}
     ${waitLink}${sessNavBtn}${replyBtns}
   </div>`;
   el.classList.add('alert-deep-link-highlight');
@@ -56727,7 +56737,8 @@ function _alertsBuildHtml(result) {
     if (filt.active !== 'all' && catOf(a, sessState) !== filt.active) return false;
     if (filt.search) {
       const s = filt.search.toLowerCase();
-      const hay = (a.title + ' ' + (a.body || '')).toLowerCase();
+      const text = alertText(a);
+      const hay = text ? (text.title + ' ' + text.body).toLowerCase() : '';
       if (!hay.includes(s)) return false;
     }
     return true;
@@ -56771,6 +56782,8 @@ function _alertsBuildHtml(result) {
 
   // Per-session card render with prompts highlighted distinctly.
   const renderRow = (a, sessState) => {
+    const text = alertText(a);
+    if (!text) return '';
     const cat = catOf(a, sessState);
     const time = new Date(a.created_at).toLocaleTimeString('en-GB', { hour12: false });
     let kindBadge, borderColor, bg;
@@ -56799,9 +56812,9 @@ function _alertsBuildHtml(result) {
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:2px;flex-wrap:wrap;">
         ${kindBadge}
         <span style="opacity:0.55;font-family:var(--mono,monospace);font-size:11px;">${time}</span>
-        <span class="alert-row-title" style="font-weight:600;font-size:13px;">${escHtml(a.title)}</span>
+        <span class="alert-row-title" style="font-weight:600;font-size:13px;">${escHtml(text.title)}</span>
       </div>
-      ${a.body ? `<div class="alert-row-body" style="font-size:12px;color:var(--text2);">${escHtml(a.body)}</div>` : ''}
+      ${text.body ? `<div class="alert-row-body" style="font-size:12px;color:var(--text2);">${escHtml(text.body)}</div>` : ''}
       ${replyBtns}
     </div>`;
   };

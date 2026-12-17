@@ -66,7 +66,7 @@ func TestSendAlert_TriageRecordBodyIntact(t *testing.T) {
 		mu.Unlock()
 	}}
 
-	a := &alerts.Alert{Level: alerts.LevelWarn, Title: "Triage", Body: body}
+	a := &alerts.Alert{Level: alerts.LevelWarn, Code: "external", Args: []string{"Triage", body}}
 	r.SendAlert(a)
 
 	deadline := time.Now().Add(2 * time.Second)
@@ -116,7 +116,7 @@ func TestSendAlert_TriageRecordBodyIntact(t *testing.T) {
 // text and the router text are the same format for the same alert.
 func TestAlertText_PackageAndRouterAgree(t *testing.T) {
 	r := NewRouter("host", "g1", nil, nil, 0, nil)
-	a := &alerts.Alert{Level: alerts.LevelWarn, Title: "Triage", Body: "line-one\nline-two"}
+	a := &alerts.Alert{Level: alerts.LevelWarn, Code: "external", Args: []string{"Triage", "line-one\nline-two"}}
 	if got, want := AlertText("host", a), r.AlertText(a); got != want {
 		t.Errorf("package and router alert text disagree\ngot:\n%s\nwant:\n%s", got, want)
 	}
@@ -125,7 +125,54 @@ func TestAlertText_PackageAndRouterAgree(t *testing.T) {
 		t.Errorf("alert text format = %q, want %q", got, want)
 	}
 	// No body: header only, no dangling separator.
-	if got, want := r.AlertText(&alerts.Alert{Level: alerts.LevelInfo, Title: "Ping"}), "[host] ALERT [INFO] Ping"; got != want {
+	if got, want := r.AlertText(&alerts.Alert{Level: alerts.LevelInfo, Code: "external", Args: []string{"Ping", ""}}), "[host] ALERT [INFO] Ping"; got != want {
 		t.Errorf("bodyless alert text = %q, want %q", got, want)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertTextOfACodedAlertIsTheEnglishOfTheCatalog(t *testing.T) {
+	store, err := alerts.NewStore(t.TempDir() + "/alerts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := store.AddSystemNotice(alerts.ExternalNotice(alerts.LevelError, "Disk full", "on /data"))
+	if got, want := AlertText("host", a), "[host] ALERT [ERROR] Disk full\non /data"; got != want {
+		t.Errorf("AlertText = %q, want %q", got, want)
+	}
+	b := store.AddSystemNotice(alerts.ExternalNotice(alerts.LevelInfo, "Ping", ""))
+	if got, want := AlertText("host", b), "[host] ALERT [INFO] Ping"; got != want {
+		t.Errorf("AlertText with no body = %q, want %q", got, want)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestChatVerbAlertsListsTheEnglishTitleAndACutBody(t *testing.T) {
+	store, err := alerts.NewStore(t.TempDir() + "/alerts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("x", 150)
+	store.AddSystemNotice(alerts.ExternalNotice(alerts.LevelWarn, "Long one", long))
+	store.AddSystemNotice(alerts.ExternalNotice(alerts.LevelInfo, "Short one", ""))
+	r := NewRouter("host", "g1", nil, nil, 0, nil)
+	r.SetAlertStore(store)
+	got := make(chan string, 1)
+	r.backend = &captureBackend{name: "chat", capture: func(m string) { got <- m }}
+	r.handleAlerts(Command{Type: CmdAlerts})
+	var out string
+	select {
+	case out = <-got:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no chat reply")
+	}
+	if !strings.Contains(out, "INFO — Short one\n") || strings.Contains(out, "INFO — Short one\n    ") {
+		t.Errorf("a bodyless alert must print no body line:\n%s", out)
+	}
+	if !strings.Contains(out, "WARN — Long one\n    "+strings.Repeat("x", 100)+"...\n") {
+		t.Errorf("the body is not cut at 100 characters:\n%s", out)
+	}
+	if strings.Contains(out, "external") {
+		t.Errorf("the code leaked into the chat text:\n%s", out)
 	}
 }

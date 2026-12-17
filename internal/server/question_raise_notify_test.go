@@ -208,8 +208,8 @@ func TestQuestionRaiseNotify_AlertOnlyWhenHighPriority(t *testing.T) {
 		if len(list) != 1 {
 			t.Fatalf("alert store has %d alert(s) for high priority, want exactly one", len(list))
 		}
-		if !strings.Contains(list[0].Title, "q-fake-raised") {
-			t.Fatalf("alert title %q does not name the question id", list[0].Title)
+		if !strings.Contains(list[0].Args[0], "q-fake-raised") {
+			t.Fatalf("alert title %q does not name the question id", list[0].Args[0])
 		}
 
 		frames := drainHubFrames(t, hub, 150*time.Millisecond)

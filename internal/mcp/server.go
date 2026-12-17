@@ -3329,6 +3329,7 @@ func (s *Server) handleGetAlerts(_ context.Context, req mcpsdk.CallToolRequest) 
 		if a.SessionID != "" {
 			sessLabel = fmt.Sprintf(" [%s]", a.SessionID)
 		}
+		title, body := a.Text()
 		fmt.Fprintf(&sb, "[%s] %s %s%s%s%s — %s\n  %s\n\n",
 			a.ID,
 			a.CreatedAt.Format("15:04:05"),
@@ -3336,8 +3337,8 @@ func (s *Server) handleGetAlerts(_ context.Context, req mcpsdk.CallToolRequest) 
 			srcLabel,
 			sessLabel,
 			readMark,
-			a.Title,
-			a.Body,
+			title,
+			body,
 		)
 		count++
 	}
@@ -3369,7 +3370,7 @@ func (s *Server) handleCreateAlert(_ context.Context, req mcpsdk.CallToolRequest
 	default:
 		return toolErrorf("create_alert", "level must be info, warn, or error"), nil
 	}
-	a := s.alertStore.AddSystem(level, title, req.GetString("body", ""))
+	a := s.alertStore.AddExternal(level, title, req.GetString("body", ""))
 	return mcpsdk.NewToolResultText(fmt.Sprintf("Alert %s created.", a.ID)), nil
 }
 

@@ -561,7 +561,7 @@ function prdFullJSON(i) {
   return JSON.stringify(row);
 }
 
-const ALERT_ROWS = Array.from({ length: SEED.alerts }, (_, i) => ({ id: 'a' + i, level: 'info', title: 'perf alert ' + i, body: textOf(300), created_at: '2026-10-23T01:00:00Z', source: 'system', read: i % 2 === 0 }));
+const ALERT_ROWS = Array.from({ length: SEED.alerts }, (_, i) => ({ id: 'a' + i, level: 'info', code: 'external', args: ['perf alert ', ''] + i, body: textOf(300), created_at: '2026-10-23T01:00:00Z', source: 'system', read: i % 2 === 0 }));
 
 // answer maps a request URL to a response body string, the way the server
 // answers it for the seeded data set. Unknown endpoints answer an empty object.

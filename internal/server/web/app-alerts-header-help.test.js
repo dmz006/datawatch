@@ -29,8 +29,8 @@ const LOCALE = (code) => JSON.parse(fs.readFileSync(path.join(__dirname, 'locale
 const HOWTO_HREF = '/diagrams.html#docs/howto/alerts-and-notifications.md';
 
 const SAMPLE = [
-  { id: 'al-hh-1', level: 'warn', title: 'disk filling up', body: 'usage 91% on /data', session_id: 'local-hh', created_at: '2026-01-01T00:00:05Z' },
-  { id: 'sys-hh-1', level: 'error', title: 'pipeline failed', body: '', source: 'system', created_at: '2026-01-01T00:00:06Z' },
+  { id: 'al-hh-1', level: 'warn', code: 'external', args: ['disk filling up', 'usage 91% on /data'], session_id: 'local-hh', created_at: '2026-01-01T00:00:05Z' },
+  { id: 'sys-hh-1', level: 'error', code: 'external', args: ['pipeline failed', ''], source: 'system', created_at: '2026-01-01T00:00:06Z' },
 ];
 
 function boot(bundle) {

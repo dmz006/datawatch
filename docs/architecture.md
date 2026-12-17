@@ -303,6 +303,8 @@ By default every server-to-client message is broadcast to every connected client
 
 A `notification` frame carries `code` and `args` and no sentence. The client shows its own translation of `daemon_reply_<code>` filled with `args`. `POST /api/command` answers `code`, `args` and `failed`. A reply that is data, such as the help text or a list of sessions, uses the code `command_output` with the data as its one arg.
 
+An alert is a `code`, `args` and a `prompt` flag and carries no sentence. The web app shows `daemon_alert_<code>_title` and `daemon_alert_<code>_body` filled with `args`. The chat channels, ntfy, email, the push payload, MCP `get_alerts` and the command line cannot translate, so they print the English of the same catalog. The code `external` carries a title and body that an outside caller wrote.
+
 See [docs/pwa-setup.md](pwa-setup.md) for deployment and usage instructions.
 
 ---

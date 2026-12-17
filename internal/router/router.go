@@ -1755,10 +1755,11 @@ func (r *Router) handleAlerts(cmd Command) {
 			parts := strings.Split(a.SessionID, "-")
 			sessLabel = fmt.Sprintf("[%s] ", parts[len(parts)-1])
 		}
+		title, body := a.Text()
 		fmt.Fprintf(&sb, "  %s%s %s — %s\n",
-			sessLabel, a.CreatedAt.Format("15:04:05"), strings.ToUpper(string(a.Level)), a.Title)
-		if a.Body != "" {
-			fmt.Fprintf(&sb, "    %s\n", truncate(a.Body, 100))
+			sessLabel, a.CreatedAt.Format("15:04:05"), strings.ToUpper(string(a.Level)), title)
+		if body != "" {
+			fmt.Fprintf(&sb, "    %s\n", truncate(body, 100))
 		}
 		if i < n-1 {
 			sb.WriteString("  ────\n")
@@ -1773,9 +1774,10 @@ func (r *Router) handleAlerts(cmd Command) {
 // alert's body is the shared triage record text, and it must reach
 // the chat sink intact.
 func AlertText(hostname string, a *alerts.Alert) string {
-	out := fmt.Sprintf("[%s] ALERT [%s] %s", hostname, strings.ToUpper(string(a.Level)), a.Title)
-	if a.Body != "" {
-		out += "\n" + a.Body
+	title, body := a.Text()
+	out := fmt.Sprintf("[%s] ALERT [%s] %s", hostname, strings.ToUpper(string(a.Level)), title)
+	if body != "" {
+		out += "\n" + body
 	}
 	return out
 }

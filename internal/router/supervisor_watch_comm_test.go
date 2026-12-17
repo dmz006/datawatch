@@ -232,9 +232,8 @@ func TestSupervisorWatchComm_AlertReachesChatThroughFanOut(t *testing.T) {
 		backend:  &captureBackend{name: "test", capture: func(s string) { got <- s }},
 	}
 	a := &alerts.Alert{
-		Level:  alerts.LevelWarn,
-		Title:  "supervisor watch: task_failed — a1b2c3d4",
-		Body:   "The supervisor watch (mode on) has an open finding:\na task in Automaton a1b2c3d4 failed\nopen for 31 minute(s), first seen 2026-10-29 09:40:00.",
+		Level: alerts.LevelWarn,
+		Code:  "external", Args: []string{"supervisor watch: task_failed — a1b2c3d4", "The supervisor watch (mode on) has an open finding:\na task in Automaton a1b2c3d4 failed\nopen for 31 minute(s), first seen 2026-10-29 09:40:00."},
 		Source: "system",
 	}
 	r.SendAlert(a)

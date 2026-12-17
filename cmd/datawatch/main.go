@@ -10008,7 +10008,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						unread := alertStore.UnreadCount()
 						err := apnsDispatcher.Send(ctx, token, apnspkg.Payload{
 							Aps: apnspkg.ApsPayload{
-								Alert:            &apnspkg.AlertPayload{Title: a.Title, Body: a.Body},
+								Alert:            apnsAlertPayload(a),
 								ContentAvailable: 1,
 								Badge:            &unread,
 							},
@@ -12223,17 +12223,11 @@ func newAlertsCmd() *cobra.Command {
 			}
 			defer resp.Body.Close() //nolint:errcheck
 			var data struct {
-				Alerts []struct {
-					ID        string `json:"id"`
-					Level     string `json:"level"`
-					Message   string `json:"message"`
-					CreatedAt string `json:"created_at"`
-					Read      bool   `json:"read"`
-				} `json:"alerts"`
-				UnreadCount int    `json:"unread_count"`
-				Total       int    `json:"total"`
-				HasMore     bool   `json:"has_more"`
-				NextBefore  string `json:"next_before"`
+				Alerts      []alertRow `json:"alerts"`
+				UnreadCount int        `json:"unread_count"`
+				Total       int        `json:"total"`
+				HasMore     bool       `json:"has_more"`
+				NextBefore  string     `json:"next_before"`
 			}
 			if resp.StatusCode != http.StatusOK {
 				b, _ := io.ReadAll(resp.Body)
@@ -12251,20 +12245,8 @@ func newAlertsCmd() *cobra.Command {
 			} else {
 				fmt.Printf("%d alerts (%d unread):\n\n", len(data.Alerts), data.UnreadCount)
 			}
-			for _, a := range data.Alerts {
-				marker := " "
-				if !a.Read {
-					marker = "*"
-				}
-				ts := a.CreatedAt
-				if len(ts) > 19 {
-					ts = ts[:19]
-				}
-				msg := a.Message
-				if msg == "" {
-					msg = "(state change)"
-				}
-				fmt.Printf(" %s [%s] %s — %s\n", marker, a.Level, ts, msg)
+			if err := printAlertRows(os.Stdout, data.Alerts); err != nil {
+				return err
 			}
 			if data.HasMore {
 				fmt.Printf("\nMore alerts are older than %s.\n", data.NextBefore)

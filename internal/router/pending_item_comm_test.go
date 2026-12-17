@@ -368,7 +368,7 @@ func TestPendingItemCommHoldAlertCarriesAttachHint(t *testing.T) {
 	r := NewRouter("host", "g1", nil, nil, 0, nil)
 	got := make(chan string, 4)
 	r.backend = &captureBackend{name: "chat", capture: func(m string) { got <- m }}
-	r.SendAlert(&alerts.Alert{Level: alerts.LevelWarn, Title: "Automation blocked", Body: body})
+	r.SendAlert(&alerts.Alert{Level: alerts.LevelWarn, Code: "external", Args: []string{"Automation blocked", body}})
 
 	var msg string
 	select {

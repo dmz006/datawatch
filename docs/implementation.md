@@ -1262,7 +1262,7 @@ All messages use a common envelope:
 | `error` | Command or protocol error | `{"message": "Session not found: zz99"}` |
 | `hello_ack` | Reply to `hello` | `{"session_list": "delta", "session_view": "summary", "output": "subscribed", "capabilities": ["ws.hello", ...]}` — the modes now in effect |
 | `session_removed` | A session left the list (`session_list=delta` clients only) | `{"session_id": "myhost-a3f2"}` |
-| `alert` | A new system alert | `<Alert>` — `{"id": "...", "level": "warn", "title": "...", "body": "...", "read": false, ...}` |
+| `alert` | A new system alert | `<Alert>` — `{"id": "...", "level": "warn", "code": "external", "args": ["...", "..."], "prompt": false, "read": false, ...}` |
 | `alerts_read` | Alerts were marked read on any client | `{"ids": ["..."], "unread_count": 2}` or `{"all": true, "unread_count": 0}` |
 
 With `session_view=summary`, `session_state` carries the compact

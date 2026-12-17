@@ -7525,7 +7525,7 @@ paths:
         | `output` | New output lines from a session |
         | `needs_input` | Session is waiting for user input |
         | `notification` | General text notification |
-        | `alert` | New system alert pushed to Web UI clients |
+        | `alert` | New system alert pushed to Web UI clients: `{"id": "...", "level": "warn", "code": "external", "args": ["...", "..."], "prompt": false, "read": false, "created_at": "..."}`, plus `session_id` and `source` when set. It carries a code and values, not a sentence |
         | `alerts_read` | Alerts were marked read: `{"ids": ["..."], "unread_count": N}` or `{"all": true, "unread_count": 0}` |
         | `hello_ack` | Reply to `hello`: `{"session_list": "full"\|"delta", "session_view": "full"\|"summary", "output": "all"\|"subscribed", "capabilities": [...]}` — the modes now in effect |
         | `session_removed` | `session_list=delta` clients only: `{"session_id": "..."}` — a session left the list |
@@ -18455,17 +18455,33 @@ components:
 
     Alert:
       type: object
+      required: [id, level, code, args, prompt, read, created_at]
       properties:
         id:
           type: string
           description: Unique alert identifier
-        message:
-          type: string
-          description: Alert message text
         level:
           type: string
-          enum: [info, warning, error]
-          example: "warning"
+          enum: [info, warn, error]
+          example: "warn"
+        code:
+          type: string
+          description: Stable id of the alert. The web app shows its translation of `daemon_alert_<code>_title` and `daemon_alert_<code>_body`; an alert carries no sentence.
+          example: "external"
+        args:
+          type: array
+          items:
+            type: string
+          description: The values for the placeholders of the alert, in order.
+        prompt:
+          type: boolean
+          description: The alert asks a person for input.
+        session_id:
+          type: string
+          description: The session the alert belongs to; omitted for a system alert.
+        source:
+          type: string
+          description: "`system` for an alert that belongs to no session; omitted otherwise."
         read:
           type: boolean
           default: false

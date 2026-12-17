@@ -60,7 +60,7 @@ test('the all-servers sessions list has no Load more', () => {
   assert.equal(vm.runInContext('_sessionsLoadMoreHtml()', sandbox), '');
 });
 
-const ALERT = { id: 'a1', level: 'info', title: 'Hello', body: 'b', created_at: '2026-10-23T01:00:00Z', source: 'system' };
+const ALERT = { id: 'a1', level: 'info', code: 'external', args: ['Hello', 'b'], created_at: '2026-10-23T01:00:00Z', source: 'system' };
 
 test('Alerts tab requests a limit window and shows Load more only while more exist', async () => {
   const urls = [];

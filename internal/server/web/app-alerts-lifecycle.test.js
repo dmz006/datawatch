@@ -10,8 +10,8 @@ const { vm, buildSandbox, loadScript } = require('./testutil_browser_stub');
 const EN = require('./locales/en.json');
 
 const ALERTS = [
-  { id: 'l1', level: 'error', title: 'prd.blocked', body: 'PRD prd-1: running -> blocked', read: false, created_at: '2026-01-01T00:00:02Z' },
-  { id: 'l2', level: 'warn', title: 'prd.completed', body: 'PRD prd-2: running -> completed', read: false, created_at: '2026-01-01T00:00:01Z' },
+  { id: 'l1', level: 'error', code: 'external', args: ['prd.blocked', 'PRD prd-1: running -> blocked'], read: false, created_at: '2026-01-01T00:00:02Z' },
+  { id: 'l2', level: 'warn', code: 'external', args: ['prd.completed', 'PRD prd-2: running -> completed'], read: false, created_at: '2026-01-01T00:00:01Z' },
 ];
 
 function render(tab, sort) {

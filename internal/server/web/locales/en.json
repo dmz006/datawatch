@@ -159,6 +159,8 @@
   "automata_parent_link_tip": "Open parent automaton",
   "automata_sg_decomposed": "Decomposed",
   "automata_sg_no_stories": "No stories yet — decomposition in progress…",
+  "daemon_alert_external_title": "%1$s",
+  "daemon_alert_external_body": "%2$s",
   "automata_sg_progress": "Progress",
   "automata_sg_stories": "stories",
   "automata_sg_tasks": "tasks",

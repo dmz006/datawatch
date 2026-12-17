@@ -98,7 +98,7 @@ func broadcastSessionTraffic(h *Hub, id string) {
 	h.BroadcastResponse(id, "resp "+id)
 	h.BroadcastNeedsInput(id, "prompt "+id)
 	h.BroadcastSessionState(testSession(strings.TrimPrefix(id, "testhost-"), "n", session.StateRunning))
-	h.BroadcastAlert(&alerts.Alert{ID: "al-" + id, SessionID: id, Title: "t"})
+	h.BroadcastAlert(&alerts.Alert{ID: "al-" + id, SessionID: id, Code: "external", Args: []string{"t", ""}})
 }
 
 // frameSessions maps frame type → session IDs it carried.

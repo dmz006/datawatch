@@ -217,6 +217,8 @@
   "automata_selected": "%1$d seleccionado(s)",
   "automata_sg_decomposed": "Descompuesto",
   "automata_sg_no_stories": "Aún no hay historias — descomposición en curso…",
+  "daemon_alert_external_title": "%1$s",
+  "daemon_alert_external_body": "%2$s",
   "automata_sg_progress": "Progreso",
   "automata_sg_stories": "historias",
   "automata_sg_tasks": "tareas",

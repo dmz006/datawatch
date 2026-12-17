@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+func titleOf(a *Alert) string {
+	title, _ := a.Text()
+	return title
+}
+
+func bodyOf(a *Alert) string {
+	_, body := a.Text()
+	return body
+}
+
 func tempStore(t *testing.T) *Store {
 	t.Helper()
 	dir := t.TempDir()
@@ -40,11 +50,11 @@ func TestStore_Add(t *testing.T) {
 	if a.Level != LevelInfo {
 		t.Errorf("expected level info, got %s", a.Level)
 	}
-	if a.Title != "test alert" {
-		t.Errorf("expected title 'test alert', got %q", a.Title)
+	if titleOf(a) != "test alert" {
+		t.Errorf("expected title 'test alert', got %q", titleOf(a))
 	}
-	if a.Body != "body text" {
-		t.Errorf("expected body 'body text', got %q", a.Body)
+	if bodyOf(a) != "body text" {
+		t.Errorf("expected body 'body text', got %q", bodyOf(a))
 	}
 	if a.SessionID != "sess-123" {
 		t.Errorf("expected session 'sess-123', got %q", a.SessionID)
@@ -122,8 +132,8 @@ func TestStore_Persistence(t *testing.T) {
 	if len(alerts) != 1 {
 		t.Fatalf("expected 1 persisted alert, got %d", len(alerts))
 	}
-	if alerts[0].Title != "persisted" {
-		t.Errorf("expected 'persisted', got %q", alerts[0].Title)
+	if titleOf(alerts[0]) != "persisted" {
+		t.Errorf("expected 'persisted', got %q", titleOf(alerts[0]))
 	}
 }
 
@@ -155,8 +165,8 @@ func TestStore_AddListener(t *testing.T) {
 	if received == nil {
 		t.Fatal("listener not called")
 	}
-	if received.Title != "listened" {
-		t.Errorf("expected 'listened', got %q", received.Title)
+	if titleOf(received) != "listened" {
+		t.Errorf("expected 'listened', got %q", titleOf(received))
 	}
 }
 

@@ -61,7 +61,7 @@ func TestVaultHealthSingleAlertNoRepeatRecoveryAndNewOutage(t *testing.T) {
 		t.Fatalf("alerts at threshold = %d, want 1", h.count())
 	}
 	a := h.store.List()[0]
-	if a.Level != alerts.LevelError || !strings.Contains(a.Body, "https://vault.example:8200") || !strings.Contains(a.Body, "connection refused") {
+	if a.Level != alerts.LevelError || !strings.Contains(a.Args[1], "https://vault.example:8200") || !strings.Contains(a.Args[1], "connection refused") {
 		t.Fatalf("bad alert: %+v", a)
 	}
 	h.advance(10 * time.Minute)
@@ -112,7 +112,7 @@ func TestVaultHealthAlertRedactsTokens(t *testing.T) {
 		t.Fatalf("alerts = %d", h.count())
 	}
 	a := h.store.List()[0]
-	txt := a.Title + a.Body
+	txt := a.Args[0] + a.Args[1]
 	for _, bad := range []string{"hvs.CAESIFAKE", "s.abcdefghijkl", "supersecretvalue99"} {
 		if strings.Contains(txt, bad) {
 			t.Fatalf("alert leaks %q: %s", bad, txt)

@@ -78,7 +78,7 @@ func TestSafeguardAlert_ScriptResumeRaisesOneAlertNamingTheCaller(t *testing.T) 
 	if a.Level != alerts.LevelWarn || a.Source != "system" {
 		t.Errorf("alert level/source = %s/%s, want warn/system", a.Level, a.Source)
 	}
-	text := a.Title + "\n" + a.Body
+	text := a.Args[0] + "\n" + a.Args[1]
 	for _, want := range []string{"127.0.0.1:41234", "curl/8.5.0", "nightly-script", "resume", "global", "freeze is over"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("alert text lacks %q:\n%s", want, text)
@@ -117,7 +117,7 @@ func TestSafeguardAlert_ResumeAllAlertsOnceAndNamesTheScope(t *testing.T) {
 	_, _ = ps.Pause(pause.ScopeProject, "/work/web", "b", "operator")
 	resumeWith(s, scriptCall(http.MethodPost, "/api/pause/resume", `{"all":true}`))
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Title+got[0].Body, "all") {
+	if len(got) != 1 || !strings.Contains(got[0].Args[0]+got[0].Args[1], "all") {
 		t.Fatalf("resume all alerts = %+v, want one naming all", got)
 	}
 }
@@ -183,7 +183,7 @@ func TestSafeguardAlert_FederationPeerIsNamedAndAlerts(t *testing.T) {
 		t.Fatalf("peer resume = %d %s", rr.Code, rr.Body.String())
 	}
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Title+got[0].Body, "peer:lab-2") {
+	if len(got) != 1 || !strings.Contains(got[0].Args[0]+got[0].Args[1], "peer:lab-2") {
 		t.Fatalf("peer alert = %+v, want one naming peer:lab-2", got)
 	}
 }
@@ -265,7 +265,7 @@ func TestSafeguardAlert_ScriptForceResetRaisesOneAlert(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("alerts = %d, want 1: %+v", len(got), got)
 	}
-	text := got[0].Title + "\n" + got[0].Body
+	text := got[0].Args[0] + "\n" + got[0].Args[1]
 	for _, want := range []string{"127.0.0.1:41234", "curl/8.5.0", "operator", "prd-7", "task-3", "flaky node, retrying by hand", "attempt"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("alert text lacks %q:\n%s", want, text)
@@ -281,7 +281,7 @@ func TestSafeguardAlert_ForceResetWithoutAReasonSaysSo(t *testing.T) {
 	s, as, _, _ := resetFixture(t)
 	resetWith(s, scriptCall(http.MethodPost, "/api/autonomous/prds/prd-7/reset_task", `{"task_id":"task-3","force":true}`))
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Body, "no reason given") {
+	if len(got) != 1 || !strings.Contains(got[0].Args[1], "no reason given") {
 		t.Fatalf("alerts = %+v, want one that says no reason given", got)
 	}
 }
@@ -348,7 +348,7 @@ func TestSafeguardAlert_HelperIsTheSharedEntryPoint(t *testing.T) {
 		Action: safeguardShippedForceRun, Target: "automaton prd-9", Actor: "operator", Reason: "re-run the landing",
 	})
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Title+got[0].Body, "prd-9") || !strings.Contains(got[0].Body, "re-run the landing") {
+	if len(got) != 1 || !strings.Contains(got[0].Args[0]+got[0].Args[1], "prd-9") || !strings.Contains(got[0].Args[1], "re-run the landing") {
 		t.Fatalf("alerts = %+v", got)
 	}
 	if ents := safeguardEntries(t, al); len(ents) != 1 || ents[0].Details["action"] != "shipped_work_force_run" {
@@ -381,11 +381,11 @@ func TestSafeguardAlert_CallerTextCannotForgeLinesOrFlood(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("alerts = %d", len(got))
 	}
-	if n := strings.Count(got[0].Body, "\nReason:"); n != 1 {
-		t.Errorf("a user agent or note forged a line; body:\n%s", got[0].Body)
+	if n := strings.Count(got[0].Args[1], "\nReason:"); n != 1 {
+		t.Errorf("a user agent or note forged a line; body:\n%s", got[0].Args[1])
 	}
-	if len(got[0].Body) > 2000 {
-		t.Errorf("alert body is %d bytes; caller text must be bounded", len(got[0].Body))
+	if len(got[0].Args[1]) > 2000 {
+		t.Errorf("alert body is %d bytes; caller text must be bounded", len(got[0].Args[1]))
 	}
 	if ents := safeguardEntries(t, al); len(ents) != 1 || len(ents[0].Details["user_agent"].(string)) > 210 {
 		t.Errorf("audit user agent not bounded: %+v", ents)

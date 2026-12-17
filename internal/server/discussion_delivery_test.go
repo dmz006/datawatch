@@ -170,7 +170,7 @@ func TestDiscussionSyncFailureIsReportedOnce(t *testing.T) {
 	s, al := syncRig(t, p)
 	syncOnce(t, s, "sib")
 	a := waitAlerts(t, al, 1)[0]
-	text := a.Title + " " + a.Body
+	text := a.Args[0] + " " + a.Args[1]
 	if !strings.Contains(text, "d1") || !strings.Contains(text, "sib") || !strings.Contains(text, "500") {
 		t.Errorf("alert %q does not name the discussion, the peer and the status", text)
 	}
@@ -190,8 +190,8 @@ func TestDiscussionSyncFailureIsReportedOnce(t *testing.T) {
 func TestDiscussionSyncToAnUnknownPeerIsReported(t *testing.T) {
 	s, al := syncRig(t, &discussionPeer{})
 	syncOnce(t, s, "nobody")
-	if a := waitAlerts(t, al, 1)[0]; !strings.Contains(a.Body, "nobody") {
-		t.Errorf("alert %q does not name the peer", a.Body)
+	if a := waitAlerts(t, al, 1)[0]; !strings.Contains(a.Args[1], "nobody") {
+		t.Errorf("alert %q does not name the peer", a.Args[1])
 	}
 }
 
@@ -211,8 +211,8 @@ func TestSecureDiscussionContentIsNotSentToAPeerThatDoesNotSeal(t *testing.T) {
 			if n := p.posted(); n != 0 {
 				t.Fatalf("%d posts to a peer that did not say it seals", n)
 			}
-			if !strings.Contains(a.Body, "seal") || strings.Contains(a.Title+a.Body, discussionSecret) {
-				t.Errorf("alert = %q %q", a.Title, a.Body)
+			if !strings.Contains(a.Args[1], "seal") || strings.Contains(a.Args[0]+a.Args[1], discussionSecret) {
+				t.Errorf("alert = %q %q", a.Args[0], a.Args[1])
 			}
 		})
 	}
