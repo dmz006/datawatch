@@ -201,3 +201,40 @@ test('with the German bundle the toast, the prompt and the labels of the story d
   assert.ok(h.mounts[1].html.includes(de.open_prd_set_story_profile_modal_inherit_automaton_default));
   assert.ok(h.mounts[1].html.includes('Story S-7'));
 });
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('with the German bundle every failure toast of the story and task dialogs shows its full text with the error', async () => {
+  const h = boot(bundle('de'));
+  h.reply(() => Promise.reject(new Error('a1')));
+  h.sb._prdTaskApprove('p', 't');
+  h.sb.openPRDEditStoryFilesModal('p', 's', ['x']);
+  h.mounts[0].onSubmit();
+  h.sb.openPRDEditTaskFilesModal('p', 't', ['x']);
+  h.mounts[1].onSubmit();
+  h.sb.openPRDSetStoryProfileModal('p', 's', '');
+  h.mounts[2].onSubmit();
+  h.sb.openPRDEditStoryModal('p', 's', 'old', 'old');
+  h.mounts[3].onSubmit();
+  h.sb.openPRDAddStoryModal('p');
+  h.ids.prdAddStoryTitle.value = 'a story';
+  h.mounts[4].onSubmit();
+  h.sb.openPRDAddTaskModal('p', 's');
+  h.ids.prdAddTaskTitle.value = 'a task';
+  h.mounts[5].onSubmit();
+  await new Promise(r => setImmediate(r));
+  const save = 'Speichern fehlgeschlagen: Error: a1';
+  const expected = [
+    'Genehmigen fehlgeschlagen: Error: a1', save, save, save, save,
+    'Hinzufügen fehlgeschlagen: Error: a1', 'Hinzufügen fehlgeschlagen: Error: a1',
+  ];
+  assert.deepEqual(h.toasts.map(x => x.msg).sort(), expected.slice().sort());
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('with the German bundle the add task dialog refuses an empty title with the German text', () => {
+  const h = boot(bundle('de'));
+  h.sb.openPRDAddTaskModal('p', 's');
+  h.mounts[0].onSubmit();
+  assert.deepEqual(h.toasts.map(x => x.msg), ['Titel erforderlich']);
+  assert.deepEqual(h.calls, []);
+});
