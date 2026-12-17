@@ -24715,8 +24715,8 @@ function _prdStoryApprove(prdID, storyID) {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ story_id: storyID, actor: 'operator' }),
   })
-    .then(() => { showToast('Story approved', 'success', 1500); _refreshAutomataOrPRD(); })
-    .catch(err => showToast('Approve failed: ' + String(err), 'error', 3000));
+    .then(() => { showToast(t('prd_story_approve_story_approved'), 'success', 1500); _refreshAutomataOrPRD(); })
+    .catch(err => showToast(t('prd_story_approve_approve_failed', [String(err)]), 'error', 3000));
 }
 window._prdStoryApprove = _prdStoryApprove;
 
@@ -24726,20 +24726,20 @@ function _prdTaskApprove(prdID, taskID) {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ task_id: taskID, actor: 'operator' }),
   })
-    .then(() => { showToast('Task approved', 'success', 1500); _refreshAutomataOrPRD(); })
-    .catch(err => showToast('Approve failed: ' + String(err), 'error', 3000));
+    .then(() => { showToast(t('prd_task_approve_task_approved'), 'success', 1500); _refreshAutomataOrPRD(); })
+    .catch(err => showToast(t('prd_story_approve_approve_failed', [String(err)]), 'error', 3000));
 }
 window._prdTaskApprove = _prdTaskApprove;
 
 function _prdStoryReject(prdID, storyID) {
-  const reason = prompt('Reject reason (required):');
+  const reason = prompt(t('prd_story_reject_reject_reason_required'));
   if (!reason || !reason.trim()) return;
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdID) + '/reject_story', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ story_id: storyID, actor: 'operator', reason: reason.trim() }),
   })
-    .then(() => { showToast('Story rejected', 'success', 1500); _refreshAutomataOrPRD(); })
-    .catch(err => showToast('Reject failed: ' + String(err), 'error', 3000));
+    .then(() => { showToast(t('prd_story_reject_story_rejected'), 'success', 1500); _refreshAutomataOrPRD(); })
+    .catch(err => showToast(t('prd_story_reject_reject_failed', [String(err)]), 'error', 3000));
 }
 window._prdStoryReject = _prdStoryReject;
 
@@ -24750,18 +24750,18 @@ function openPRDEditStoryFilesModal(prdID, storyID, currentFiles) {
   const initial = (currentFiles || []).join('\n');
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_edit_story_files_title')||'Edit story files'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_edit_story_files_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
       <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">
-        Repo-relative paths, one per line. ${micButtonHTML('prdStoryFilesText')}
+        ${escHtml(t('open_prd_edit_story_files_modal_repo_relative_paths'))}${micButtonHTML('prdStoryFilesText')}
       </label>
       <textarea id="prdStoryFilesText" class="form-input" rows="8" style="resize:vertical;font-family:monospace;font-size:11px;">${escHtml(initial)}</textarea>
-      <div style="font-size:10px;color:var(--text2);">${t('prd_edit_files_hint_story')||'Up to 50 paths. Empty lines + leading/trailing whitespace get stripped.'}</div>
+      <div style="font-size:10px;color:var(--text2);">${t('prd_edit_files_hint_story')}</div>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -24771,8 +24771,8 @@ function openPRDEditStoryFilesModal(prdID, storyID, currentFiles) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ story_id: storyID, files, actor: 'operator' }),
     })
-      .then(() => { showToast('Story files saved', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+      .then(() => { showToast(t('open_prd_edit_story_files_modal_story_files_saved'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
   });
 }
 window.openPRDEditStoryFilesModal = openPRDEditStoryFilesModal;
@@ -24782,18 +24782,18 @@ function openPRDEditTaskFilesModal(prdID, taskID, currentFiles) {
   const initial = (currentFiles || []).join('\n');
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_edit_task_files_title')||'Edit task files'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_edit_task_files_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
       <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">
-        Repo-relative paths, one per line. ${micButtonHTML('prdTaskFilesText')}
+        ${escHtml(t('open_prd_edit_story_files_modal_repo_relative_paths'))}${micButtonHTML('prdTaskFilesText')}
       </label>
       <textarea id="prdTaskFilesText" class="form-input" rows="8" style="resize:vertical;font-family:monospace;font-size:11px;">${escHtml(initial)}</textarea>
-      <div style="font-size:10px;color:var(--text2);">${t('prd_edit_files_hint_task')||'Up to 50 paths.'}</div>
+      <div style="font-size:10px;color:var(--text2);">${t('prd_edit_files_hint_task')}</div>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -24803,8 +24803,8 @@ function openPRDEditTaskFilesModal(prdID, taskID, currentFiles) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ task_id: taskID, files, actor: 'operator' }),
     })
-      .then(() => { showToast('Task files saved', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+      .then(() => { showToast(t('open_prd_edit_task_files_modal_task_files_saved'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
   });
 }
 window.openPRDEditTaskFilesModal = openPRDEditTaskFilesModal;
@@ -24812,21 +24812,21 @@ window.openPRDEditTaskFilesModal = openPRDEditTaskFilesModal;
 function openPRDSetStoryProfileModal(prdID, storyID, currentProfile) {
   // Profile dropdown: "(inherit PRD default)" + every configured
   // project profile by name.
-  const opts = ['<option value="">(inherit automaton default)</option>']
+  const opts = ['<option value="">' + escHtml(t('open_prd_set_story_profile_modal_inherit_automaton_default')) + '</option>']
     .concat((state._prdProjectProfiles || []).map(n =>
       `<option value="${escHtml(n)}" ${currentProfile === n ? 'selected' : ''}>${escHtml(n)}</option>`));
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_set_story_profile_title')||'Override execution profile'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_set_story_profile_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);">Story ${escHtml(storyID)}</label>
+      <label style="font-size:11px;color:var(--text2);">${escHtml(t('open_prd_set_story_profile_modal_story_id', [storyID]))}</label>
       <select id="prdSetStoryProfile" class="form-select" style="font-size:11px;padding:1px 4px;">${opts.join('')}</select>
-      <div style="font-size:10px;color:var(--text2);">${t('prd_set_story_profile_hint')||'Empty = inherit the Automaton\'s default execution profile. A name overrides for this story only.'}</div>
+      <div style="font-size:10px;color:var(--text2);">${t('prd_set_story_profile_hint')}</div>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -24835,8 +24835,8 @@ function openPRDSetStoryProfileModal(prdID, storyID, currentProfile) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ story_id: storyID, profile: next, actor: 'operator' }),
     })
-      .then(() => { showToast('Story profile saved', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+      .then(() => { showToast(t('open_prd_set_story_profile_modal_story_profile_saved'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
   });
 }
 window.openPRDSetStoryProfileModal = openPRDSetStoryProfileModal;
@@ -26558,17 +26558,17 @@ window.openPRDEditTaskModal = openPRDEditTaskModal;
 function openPRDEditStoryModal(prdID, storyID, currentTitle, currentDescription) {
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_edit_story_title_prefix')||'Edit story'} ${escHtml(storyID)}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_edit_story_title_prefix')} ${escHtml(storyID)}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);">${t('prd_story_title_label')||'Title'}</label>
+      <label style="font-size:11px;color:var(--text2);">${t('prd_story_title_label')}</label>
       <input id="prdEditStoryTitle" type="text" class="form-input" value="${escHtml(currentTitle || '')}" />
-      <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_story_desc_label')||'Description'} ${micButtonHTML('prdEditStoryDesc')}</label>
+      <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_story_desc_label')} ${micButtonHTML('prdEditStoryDesc')}</label>
       <textarea id="prdEditStoryDesc" class="form-input" rows="5" style="resize:vertical;font-family:inherit;">${escHtml(currentDescription || '')}</textarea>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -26579,7 +26579,7 @@ function openPRDEditStoryModal(prdID, storyID, currentTitle, currentDescription)
       return;
     }
     if (!newTitle && !newDesc) {
-      showToast('Story needs at least a title or description', 'error', 2000);
+      showToast(t('open_prd_edit_story_modal_needs_title_or_description'), 'error', 2000);
       return;
     }
     apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdID) + '/edit_story', {
@@ -26591,8 +26591,8 @@ function openPRDEditStoryModal(prdID, storyID, currentTitle, currentDescription)
         actor: 'operator',
       }),
     })
-      .then(() => { showToast('Story updated', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+      .then(() => { showToast(t('open_prd_edit_story_modal_story_updated'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
   });
 }
 window.openPRDEditStoryModal = openPRDEditStoryModal;
@@ -26604,29 +26604,29 @@ window.openPRDEditStoryModal = openPRDEditStoryModal;
 function openPRDAddStoryModal(prdID) {
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_add_story_title')||'Add story'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_add_story_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);">${t('prd_new_title_label')||'Title'}</label>
-      <input id="prdAddStoryTitle" type="text" class="form-input" placeholder="${t('prd_add_story_title_ph')||'Short story title'}" />
-      <label style="font-size:11px;color:var(--text2);">${t('prd_story_desc_label')||'Description'}</label>
+      <label style="font-size:11px;color:var(--text2);">${t('prd_new_title_label')}</label>
+      <input id="prdAddStoryTitle" type="text" class="form-input" placeholder="${t('prd_add_story_title_ph')}" />
+      <label style="font-size:11px;color:var(--text2);">${t('prd_story_desc_label')}</label>
       <textarea id="prdAddStoryDesc" class="form-input" rows="4" style="resize:vertical;font-family:inherit;"></textarea>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_add')||'Add'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_add')}</button>
       </div>
     </form>
   `, () => {
     const title = document.getElementById('prdAddStoryTitle').value.trim();
     const description = document.getElementById('prdAddStoryDesc').value;
-    if (!title) { showToast('Title required', 'error', 2000); return; }
+    if (!title) { showToast(t('open_prd_add_story_modal_title_required'), 'error', 2000); return; }
     apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdID) + '/add_story', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title, description, actor: 'operator' }),
     })
-      .then(() => { showToast('Story added', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Add failed: ' + String(err), 'error', 3000));
+      .then(() => { showToast(t('open_prd_add_story_modal_story_added'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('open_prd_add_story_modal_add_failed', [String(err)]), 'error', 3000));
   });
 }
 window.openPRDAddStoryModal = openPRDAddStoryModal;
@@ -26634,31 +26634,31 @@ window.openPRDAddStoryModal = openPRDAddStoryModal;
 function openPRDAddTaskModal(prdID, storyID) {
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_add_task_title')||'Add task'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_add_task_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);">${t('prd_new_title_label')||'Title'}</label>
-      <input id="prdAddTaskTitle" type="text" class="form-input" placeholder="${t('prd_add_task_title_ph')||'Short task title'}" />
-      <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_spec_label')||'Spec'} ${micButtonHTML('prdAddTaskSpec')}</label>
-      <textarea id="prdAddTaskSpec" class="form-input" rows="6" style="resize:vertical;font-family:inherit;" placeholder="${t('prd_add_task_spec_ph')||'Concrete instructions for the worker session — include file paths and context'}"></textarea>
+      <label style="font-size:11px;color:var(--text2);">${t('prd_new_title_label')}</label>
+      <input id="prdAddTaskTitle" type="text" class="form-input" placeholder="${t('prd_add_task_title_ph')}" />
+      <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_spec_label')} ${micButtonHTML('prdAddTaskSpec')}</label>
+      <textarea id="prdAddTaskSpec" class="form-input" rows="6" style="resize:vertical;font-family:inherit;" placeholder="${t('prd_add_task_spec_ph')}"></textarea>
       ${_prdTaskReadOnlyFieldHTML('prdAddTaskReadOnly', false)}
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_add')||'Add'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_add')}</button>
       </div>
     </form>
   `, () => {
     const title = document.getElementById('prdAddTaskTitle').value.trim();
     const spec = document.getElementById('prdAddTaskSpec').value;
     const addReadOnly = !!(document.getElementById('prdAddTaskReadOnly') || {}).checked;
-    if (!title) { showToast('Title required', 'error', 2000); return; }
+    if (!title) { showToast(t('open_prd_add_story_modal_title_required'), 'error', 2000); return; }
     apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdID) + '/add_task', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(Object.assign({ story_id: storyID, title, spec, actor: 'operator' }, addReadOnly ? { read_only: true } : {})),
     })
-      .then(() => { showToast('Task added', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Add failed: ' + String(err), 'error', 3000));
+      .then(() => { showToast(t('open_prd_add_task_modal_task_added'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('open_prd_add_story_modal_add_failed', [String(err)]), 'error', 3000));
   });
 }
 window.openPRDAddTaskModal = openPRDAddTaskModal;
