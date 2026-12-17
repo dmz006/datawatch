@@ -138,7 +138,7 @@ func TestSeededSessionAlerts(t *testing.T) {
 		t.Fatal(err)
 	} else {
 		raw, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			t.Fatalf("start: %d %s", resp.StatusCode, raw)
 		}
@@ -195,7 +195,7 @@ func TestSeededSessionAlerts(t *testing.T) {
 		t.Fatal(err)
 	} else {
 		raw, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			t.Fatalf("kill: %d %s", resp.StatusCode, raw)
 		}
