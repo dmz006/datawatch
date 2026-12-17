@@ -115,6 +115,16 @@ test('the alert rows show the translation and draw no row for a record without a
 });
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+test('an alert row with an empty body draws its title and no body line', () => {
+  const s = load(DE);
+  s.__data = { alerts: [{ id: 'e1', level: 'info', code: 'external', args: ['Nur Titel', ''], prompt: false, source: 'system', read: false, created_at: '2026-01-01T00:00:00Z' }] };
+  run(s, "state.sessions = []; window._alertsTabSel = 'system'; _alertsCurrentFilter().search = '';");
+  const html = run(s, '_alertsBuildHtml({ data: __data, cmds: [], hasMore: false, total: 1 })');
+  assert.match(html, /Nur Titel/);
+  assert.doesNotMatch(html, /alert-row-body/);
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 test('the search box matches the translated title and body, not the English catalog', () => {
   const s = load(DE);
   const german = systemTab(s, 'festplatte');

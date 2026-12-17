@@ -48,6 +48,9 @@ func TestGH201Phase5_CreateAlert_DefaultsToInfoLevel(t *testing.T) {
 	if got.Args[0] != "disk space low" {
 		t.Errorf("title = %q", got.Args[0])
 	}
+	if got.Code != "external" || len(got.Args) != 2 || got.Args[1] != "/data is 95% full" {
+		t.Errorf("code %q args %v, want external with the title and the body", got.Code, got.Args)
+	}
 }
 
 func TestGH201Phase5_CreateAlert_ExplicitLevel(t *testing.T) {

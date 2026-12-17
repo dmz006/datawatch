@@ -263,8 +263,9 @@ Response schema (per alert):
 {
   "id":         "string",
   "level":      "info|warn|error|success",
-  "title":      "string",
-  "body":       "string",
+  "code":       "string",
+  "args":       ["string"],
+  "prompt":     false,
   "source":     "string",
   "session_id": "string",
   "created_at": "2026-05-10T14:03:11Z",
@@ -308,7 +309,8 @@ curl -sk -X POST -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"level":"warn","title":"disk space low","body":"/data is 95% full"}' \
   "$BASE/api/alerts/create"
-#  → 201 {"id":"...", "level":"warn", "title":"disk space low", ...}
+#  → 201 {"id":"...", "level":"warn", "code":"external", "args":["disk space low","/data is 95% full"], ...}
+# The request keeps "title" and "body"; the answer shows the stored code and its values.
 ```
 
 Requires the `alerts:write` capability — **not** granted to any

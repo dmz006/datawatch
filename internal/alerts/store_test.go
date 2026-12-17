@@ -180,6 +180,21 @@ func TestAWrongArgCountInAStoredRecordIsNotLoaded(t *testing.T) {
 }
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestANullEntryInAStoredFileIsSkippedAndTheRestLoad(t *testing.T) {
+	withNull := `[null,
+ {"id":"gone2","level":"info","code":"no_such_code","args":[],"prompt":false,"read":false,"created_at":"2026-01-03T00:00:00Z"},
+ {"id":"ok1","level":"warn","code":"test_host_down","args":["w","t"],"prompt":false,"read":false,"created_at":"2026-01-02T00:00:00Z"}
+]`
+	s, err := NewStore(writeStoreFile(t, withNull))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Count() != 1 || s.List()[0].ID != "ok1" {
+		t.Errorf("loaded %d alerts, want only ok1", s.Count())
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 func TestCodedAlertsReloadFromDiskWithTheirFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "alerts.json")
 	s, _ := NewStore(path)

@@ -109,8 +109,12 @@ func (s *Store) load() error {
 	s.alerts = nil
 	skipped := 0
 	for _, a := range all {
+		if a == nil {
+			skipped++
+			continue
+		}
 		c, ok := lookupCode(a.Code)
-		if a == nil || !ok || len(a.Args) != len(c.argNames) {
+		if !ok || len(a.Args) != len(c.argNames) {
 			skipped++
 			continue
 		}

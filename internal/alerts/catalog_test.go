@@ -56,6 +56,14 @@ func TestNewCodeRefusesABadDeclaration(t *testing.T) {
 }
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestNewCodeRefusesADollarSWithoutAPercent(t *testing.T) {
+	mustPanic(t, "a $s with no % before it", func() { NewCode("test_dollar_s", "cost $s", "") })
+	if _, _, ok := Render("test_dollar_s", nil); ok {
+		t.Error("refused code test_dollar_s was registered")
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 func TestNewCodeAcceptsPlaceholdersSpreadOverTitleAndBody(t *testing.T) {
 	c := NewCode("test_spread_ok", "Title %1$s", "Body %2$s and %1$s again", "a", "b")
 	if c.Name() != "test_spread_ok" || c.Title() != "Title %1$s" || c.Body() != "Body %2$s and %1$s again" {

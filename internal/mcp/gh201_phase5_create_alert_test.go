@@ -4,6 +4,7 @@ package mcp
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -42,6 +43,9 @@ func TestGH201Phase5_HandleCreateAlert_DefaultsToInfo(t *testing.T) {
 	}
 	if all[0].Level != alerts.LevelInfo {
 		t.Errorf("level = %q, want info (default)", all[0].Level)
+	}
+	if all[0].Code != "external" || !reflect.DeepEqual(all[0].Args, []string{"disk space low", ""}) {
+		t.Errorf("code %q args %v, want external with the title and an empty body", all[0].Code, all[0].Args)
 	}
 }
 
