@@ -38846,7 +38846,7 @@ function renderPRDDetailView(prdId, breadcrumbAppend) {
 
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId))
     .then(prd => {
-      if (!prd || !prd.id) throw new Error('PRD not found');
+      if (!prd || !prd.id) throw new Error(t('render_prd_detail_view_automaton_not_found'));
       const limitRead = _infraRetryLoadMax(prd);
       if (limitRead) return limitRead.then(() => _renderDetailContent(prd));
       _renderDetailContent(prd);

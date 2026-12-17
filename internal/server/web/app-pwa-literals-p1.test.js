@@ -100,6 +100,7 @@ const NEW = {
  "render_new_session_view_project_directory_local_checkout": "— project directory (local checkout) —",
  "render_new_session_view_resume_previous_session": "Resume previous session",
  "render_new_session_view_task_description_optional": "+ Task description (optional)",
+ "render_prd_detail_view_automaton_not_found": "Automaton not found",
  "render_prd_detail_view_failed_to_load": "Failed to load: %1$s",
  "render_progress_bar_failed": "%1$s failed",
  "render_progress_bar_tasks": "%1$s/%2$s tasks",
@@ -1431,6 +1432,13 @@ const SCENARIOS = [
     await flushAsync(20);
     a.drawn.push(a.els.automataDetailBody ? a.els.automataDetailBody.innerHTML : '');
   } },
+  { name: 'Automaton detail: the daemon sends no Automaton', run: async (a) => {
+    a.sb.history = { state: null, pushState() {} };
+    a.sb.apiFetch = () => Promise.resolve({});
+    a.sb.renderPRDDetailView('p1');
+    await flushAsync(20);
+    a.drawn.push(a.els.automataDetailBody.innerHTML);
+  } },
   { name: 'Automaton detail header per status', run: (a) => {
     for (const status of ['draft', 'planning', 'needs_review', 'approved', 'running', 'revisions_asked', 'rejected']) {
       try { a.drawn.push(a.sb._renderDetailHeader({ id: 'p1', status, title: '', spec: 's', tasks: [] }, '', '')); } catch (e) { a.drawn.push(''); }
@@ -1766,4 +1774,25 @@ test('one real language: the German bundle is shown, with the arguments in the r
   a = await toastOf((x) => { x.missing.add('channelHelpPopup'); x.sb.showChannelHelp(); });
   assert.match(a.out(), /<b>Kanal<\/b>|<b>Channel<\/b>/);
   assert.match(a.out(), /Der Tab <b>[^<]+<\/b> kommuniziert über MCP-Tool-Aufrufe/);
+  a = await toastOf((x) => {
+    x.sb.history = { state: null, pushState() {} };
+    x.sb.apiFetch = () => Promise.resolve({});
+    x.sb.renderPRDDetailView('p1');
+  });
+  assert.match(a.els.automataDetailBody.innerHTML, /Laden fehlgeschlagen: Error: Automat nicht gefunden/);
+  assert.doesNotMatch(a.els.automataDetailBody.innerHTML, /PRD/);
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('an Automaton the daemon does not send is shown as Automaton not found in every language, never as PRD', async () => {
+  const want = { en: 'Failed to load: Error: Automaton not found', de: 'Laden fehlgeschlagen: Error: Automat nicht gefunden', es: 'Error al cargar: Error: Autómata no encontrado', fr: 'Échec du chargement : Error: Automate introuvable', ja: '読み込みに失敗しました: Error: オートマトンが見つかりません' };
+  for (const loc of LOCALES) {
+    const a = makeApp(BUNDLES[loc]);
+    a.sb.history = { state: null, pushState() {} };
+    a.sb.apiFetch = () => Promise.resolve({});
+    a.sb.renderPRDDetailView('p1');
+    await flushAsync(20);
+    assert.equal(a.els.automataDetailBody.innerHTML.replace(/<[^>]*>/g, ''), want[loc], loc);
+    assert.doesNotMatch(a.els.automataDetailBody.innerHTML, /PRD/, loc);
+  }
 });

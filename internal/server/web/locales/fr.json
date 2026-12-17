@@ -4674,6 +4674,7 @@
   "render_new_session_view_project_directory_local_checkout": "— répertoire du projet (copie locale) —",
   "render_new_session_view_resume_previous_session": "Reprendre la session précédente",
   "render_new_session_view_task_description_optional": "+ Description de la tâche (facultatif)",
+  "render_prd_detail_view_automaton_not_found": "Automate introuvable",
   "render_prd_detail_view_failed_to_load": "Échec du chargement : %1$s",
   "render_progress_bar_failed": "%1$s en échec",
   "render_progress_bar_tasks": "%1$s/%2$s tâches",

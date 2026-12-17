@@ -4674,6 +4674,7 @@
   "render_new_session_view_project_directory_local_checkout": "— directorio del proyecto (copia local) —",
   "render_new_session_view_resume_previous_session": "Reanudar sesión anterior",
   "render_new_session_view_task_description_optional": "+ Descripción de la tarea (opcional)",
+  "render_prd_detail_view_automaton_not_found": "Autómata no encontrado",
   "render_prd_detail_view_failed_to_load": "Error al cargar: %1$s",
   "render_progress_bar_failed": "%1$s fallidas",
   "render_progress_bar_tasks": "%1$s/%2$s tareas",

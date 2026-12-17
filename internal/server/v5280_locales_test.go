@@ -1183,6 +1183,7 @@ func TestLocales_CommonNavKeysPresent(t *testing.T) {
 		"render_new_session_view_project_directory_local_checkout",
 		"render_new_session_view_resume_previous_session",
 		"render_new_session_view_task_description_optional",
+		"render_prd_detail_view_automaton_not_found",
 		"render_session_detail_answer_the_input_prompt_below_first",
 		"render_session_detail_click_to_change_state",
 		"render_session_detail_dismiss_use_tmux_only",
