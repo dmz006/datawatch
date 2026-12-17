@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
@@ -656,5 +658,50 @@ func TestDaemonReplyWebSocketStartedAndFinishingRefusalNoticesHaveOnlyCodeAndArg
 	}
 	if got := noticeText(t, fconn); !strings.HasPrefix(got, "Error: not delivered") {
 		t.Errorf("raw send notice = %q", got)
+	}
+}
+
+func fakeTmuxOnPath(t *testing.T, exit string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tmux"), []byte("#!/bin/sh\nexit "+exit+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestDaemonReplyTmuxFailuresAreCodedErrorsAndTheKeyFailureIsOutput(t *testing.T) {
+	fakeTmuxOnPath(t, "1")
+	s := newTestServer(t, nil, nil)
+	seedSession(t, s, "pr1", "testhost-pr1", "")
+	for _, raw := range []string{"tmux-copy-mode testhost-pr1", "tmux-page-up testhost-pr1", "tmux-page-down testhost-pr1"} {
+		r := replyOf(s, raw)
+		if r.Code != "command_error" || !r.Failed || len(r.Args) != 1 || r.Args[0] != "exit status 1" {
+			t.Errorf("%s = %+v", raw, r)
+		}
+	}
+	r := replyOf(s, "sendkey testhost-pr1: Up")
+	if r.Code != "command_output" || r.Failed || len(r.Args) != 1 || r.Args[0] != `Error sending key "Up": exit status 1` {
+		t.Errorf("sendkey failure = %+v", r)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestDaemonReplyTmuxSuccessSentencesStayCommandOutput(t *testing.T) {
+	fakeTmuxOnPath(t, "0")
+	s := newTestServer(t, nil, nil)
+	seedSession(t, s, "pr1", "testhost-pr1", "")
+	want := map[string]string{
+		"tmux-copy-mode testhost-pr1": "[testhost-pr1] Copy mode entered",
+		"tmux-page-up testhost-pr1":   "[testhost-pr1] page-up",
+		"tmux-page-down testhost-pr1": "[testhost-pr1] page-down",
+		"sendkey testhost-pr1: Up":    "[testhost-pr1] Key sent: Up",
+	}
+	for raw, sentence := range want {
+		r := replyOf(s, raw)
+		if r.Code != "command_output" || r.Failed || len(r.Args) != 1 || r.Args[0] != sentence {
+			t.Errorf("%s = %+v, want command_output %q", raw, r, sentence)
+		}
 	}
 }
