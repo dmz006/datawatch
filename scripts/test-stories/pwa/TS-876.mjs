@@ -1,6 +1,5 @@
 // TS-876 — PWA: the update overlay and the About update line read the active locale bundle
-// Source: recorded decision q-18f1d907fc124bc28106 (2026-12-16): code and value, translated in every language;
-// card FX-TR-UPDATE-RESTART: the update screens get a non-English browser story, and an unknown phase passes through untranslated.
+// Source: recorded decision q-18f1d907fc124bc28106 (2026-12-16): the update screens read the active locale bundle.
 import https from 'node:https';
 import { runStory, connectToPWA, navigateTo, waitForSplash, screenshot, env, sandboxTlsAgent } from './lib.mjs';
 
@@ -25,7 +24,6 @@ function getJson(pathname) {
   });
 }
 
-// The story computes expected strings itself, filling the %N$s slots the way the app's t() does (app.js:258).
 function fill(s, vars) {
   return s.replace(/%(\d+)\$[sd]/g, (_, n) => String(vars[Number(n) - 1]));
 }
@@ -76,7 +74,6 @@ await runStory(async (page) => {
       `the ${LANG} bundle matches English; the story needs a real translation`);
     await screenshot(page, '01-overlay-downloading');
 
-    // app.js:2348 — an unknown phase passes through untranslated; no locale key is invented for it.
     const weirdPhase = await page.evaluate(() => {
       handleUpdateProgress({ version: '1', phase: 'weird' });
       return document.getElementById('updPhase')?.textContent;
