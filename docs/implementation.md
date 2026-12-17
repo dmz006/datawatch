@@ -1258,7 +1258,7 @@ All messages use a common envelope:
 | `session_state` | When one session's state changes | `{"session": <Session>}` |
 | `output` | New output lines from a monitored session | `{"session_id": "a3f2", "lines": ["line1", "line2"]}` |
 | `needs_input` | Session enters `waiting_input` | `{"session_id": "a3f2", "prompt": "Do you want to continue? [y/N]"}` |
-| `notification` | General informational message | `{"code": "command_output", "args": ["[a3f2] Killed."]}` |
+| `notification` | General informational message | `{"code": "session_killed", "args": ["a3f2"]}` |
 | `error` | Command or protocol error | `{"message": "Session not found: zz99"}` |
 | `hello_ack` | Reply to `hello` | `{"session_list": "delta", "session_view": "summary", "output": "subscribed", "capabilities": ["ws.hello", ...]}` — the modes now in effect |
 | `session_removed` | A session left the list (`session_list=delta` clients only) | `{"session_id": "myhost-a3f2"}` |
