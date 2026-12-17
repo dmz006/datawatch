@@ -669,7 +669,7 @@ func (m *Manager) checkUndeclaredEdits(ctx context.Context, prd *PRD, t *Task) (
 	}
 	alertID := ""
 	if alertFn != nil {
-		alertID = alertFn(alerts.ExternalNotice(alerts.LevelWarn, "Undeclared edit detected", "prd "+prd.ID+" task "+t.ID+": "+joined))
+		alertID = alertFn(alerts.CodeUndeclaredEditDetected.Notice(alerts.LevelWarn, prd.ID, t.ID, joined))
 	}
 	log.Printf("[autonomous] WARNING %s/%s undeclared edit: task edited file(s) not in its planned or generated files: %s", prd.ID, t.ID, joined)
 	// Opt-in KindScopeWarning at exactly the point the "Undeclared edit

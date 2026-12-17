@@ -131,7 +131,7 @@ func (m *Manager) raiseProtectedPathsQuestion(prd *PRD, t *Task, paths []string,
 
 // recordProtectedPathsEvent audits and alerts one protected-paths event, both
 // nil-safe.
-func (m *Manager) recordProtectedPathsEvent(prd *PRD, t *Task, paths []string, baseCommit, action, title string) {
+func (m *Manager) recordProtectedPathsEvent(prd *PRD, t *Task, paths []string, baseCommit, action string, code *alerts.Code) {
 	m.mu.Lock()
 	auditFn := m.auditFn
 	alertFn := m.alertSink
@@ -145,9 +145,7 @@ func (m *Manager) recordProtectedPathsEvent(prd *PRD, t *Task, paths []string, b
 		})
 	}
 	if alertFn != nil {
-		body := "Automaton " + prd.ID + " (" + prd.Title + "), task " + t.ID + " (" + t.Title + "): the commit changed protected paths: " +
-			boundedFileList(paths, protectedPathsQuestionFiles)
-		alertFn(alerts.ExternalNotice(alerts.LevelWarn, title, body))
+		alertFn(code.Notice(alerts.LevelWarn, prd.ID, prd.Title, t.ID, t.Title, boundedFileList(paths, protectedPathsQuestionFiles)))
 	}
 }
 
@@ -196,7 +194,7 @@ func (m *Manager) holdForProtectedPaths(prd *PRD, t *Task, paths []string, baseC
 	if err := m.store.SavePRD(prd); err != nil {
 		log.Printf("[autonomous] %s/%s protected-paths: save Automaton: %v", prd.ID, t.ID, err)
 	}
-	m.recordProtectedPathsEvent(prd, t, sorted, baseCommit, protectedPathsHeldAuditAction, "Protected paths held")
+	m.recordProtectedPathsEvent(prd, t, sorted, baseCommit, protectedPathsHeldAuditAction, alerts.CodeProtectedPathsHeld)
 	log.Printf("[autonomous] WARNING %s/%s held: protected paths changed: %s", prd.ID, t.ID, boundedFileList(sorted, protectedPathsErrorFiles))
 	if err := m.store.SaveTask(t); err != nil {
 		return err
@@ -214,7 +212,7 @@ func (m *Manager) warnProtectedPaths(prd *PRD, t *Task, paths []string, baseComm
 	if err := m.store.SavePRD(prd); err != nil {
 		log.Printf("[autonomous] %s/%s protected-paths: save Automaton: %v", prd.ID, t.ID, err)
 	}
-	m.recordProtectedPathsEvent(prd, t, sorted, baseCommit, protectedPathsWarnedAuditAction, "Protected paths warning")
+	m.recordProtectedPathsEvent(prd, t, sorted, baseCommit, protectedPathsWarnedAuditAction, alerts.CodeProtectedPathsWarning)
 	log.Printf("[autonomous] WARNING %s/%s protected paths changed: %s", prd.ID, t.ID, boundedFileList(sorted, protectedPathsErrorFiles))
 }
 
@@ -234,7 +232,7 @@ func (m *Manager) blockProtectedPaths(prd *PRD, t *Task, paths []string, baseCom
 	if err := m.store.SavePRD(prd); err != nil {
 		log.Printf("[autonomous] %s/%s protected-paths: save Automaton: %v", prd.ID, t.ID, err)
 	}
-	m.recordProtectedPathsEvent(prd, t, sorted, baseCommit, protectedPathsBlockedAuditAction, "Protected paths blocked")
+	m.recordProtectedPathsEvent(prd, t, sorted, baseCommit, protectedPathsBlockedAuditAction, alerts.CodeProtectedPathsBlocked)
 	log.Printf("[autonomous] WARNING %s/%s blocked: protected paths changed: %s", prd.ID, t.ID, boundedFileList(sorted, protectedPathsErrorFiles))
 	if err := m.store.SaveTask(t); err != nil {
 		return err

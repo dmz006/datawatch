@@ -20,7 +20,6 @@ package autonomous
 
 import (
 	"context"
-	"fmt"
 	"log"
 
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -309,8 +308,7 @@ func (m *Manager) noticeOwedWaiting(store *QuestionStore, snap Task, e OwedDecis
 	if q, ok := store.Get(parkedOn); !ok || q.State != QuestionOpen {
 		return
 	}
-	m.noticeOwedOnce(snap, e, deliveryOtherQuestionOpen, fmt.Sprintf(
-		"The task also waits for question %s, which is still open. This decision is typed after that one is decided or expires, or listed as 'review needed' if the worker can no longer get it. Answer or withdraw that question.", parkedOn))
+	m.noticeOwedOnce(snap, e, alerts.CodeAutomatonDecisionOtherQuestionOpen, parkedOn)
 }
 
 // noticeOwedBehindLine tells the operator, once for each, which other
@@ -323,19 +321,20 @@ func (m *Manager) noticeOwedBehindLine(store *QuestionStore, taskID, earlier str
 	owed, _ := m.decidedOwed(store, snap)
 	for _, e := range owed {
 		if e.QuestionID != earlier {
-			m.noticeOwedOnce(snap, e, deliveryEarlierUnfinished, fmt.Sprintf(
-				"The line for question %s is not typed yet. This decision is typed after it, or listed as 'review needed' if the worker can no longer get it.", earlier))
+			m.noticeOwedOnce(snap, e, alerts.CodeAutomatonDecisionEarlierLineUnfinished, earlier)
 		}
 	}
 }
 
-func (m *Manager) noticeOwedOnce(snap Task, e OwedDecision, reason, why string) {
+func owedWaitingNotice(snap Task, e OwedDecision, code *alerts.Code, otherQuestion string) alerts.Notice {
+	return code.Notice(alerts.LevelWarn, snap.PRDID, snap.ID, e.QuestionID, e.SessionID, otherQuestion)
+}
+
+func (m *Manager) noticeOwedOnce(snap Task, e OwedDecision, code *alerts.Code, otherQuestion string) {
 	if e.WaitingNoticed {
 		return
 	}
-	notice := m.prepareNotice(alerts.ExternalNotice(alerts.LevelWarn, "Automaton decision not delivered yet", fmt.Sprintf(
-		"automaton=%s task=%s question=%s session=%s reason=%s. %s",
-		snap.PRDID, snap.ID, e.QuestionID, e.SessionID, reason, why)))
+	notice := m.prepareNotice(owedWaitingNotice(snap, e, code, otherQuestion))
 	noted, err := m.store.mutateTaskSaved(snap.ID, func(c *Task) bool {
 		at := owedIndex(c.OwedDecisions, e.QuestionID)
 		if at < 0 || c.OwedDecisions[at].WaitingNoticed {

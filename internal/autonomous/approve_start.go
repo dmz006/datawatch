@@ -248,6 +248,6 @@ func (m *Manager) noteStartProblem(id, kind, reason string) {
 		log.Printf("[autonomous] %s: save %s record: %v", id, kind, err)
 	}
 	if alert := m.AlertSink(); alert != nil {
-		alert(alerts.ExternalNotice(alerts.LevelWarn, "Automaton not running", fmt.Sprintf("Automaton %s: %s", id, reason)))
+		alert(alerts.CodeAutomatonNotRunning.Notice(alerts.LevelWarn, id, reason))
 	}
 }

@@ -193,15 +193,8 @@ func (d UIPromptEscalationDeps) fallback(ev session.UIPromptEscalateEvent, why s
 	if ev.SelectedOption != "" {
 		what = " (cursor on " + ev.SelectedOption + ")"
 	}
-	d.FallbackAlert(ev.SessionFullID, alerts.ExternalNotice(alerts.LevelError,
-		"Session "+ev.SessionFullID+" is blocked on a UI prompt and needs operator attention",
-		fmt.Sprintf(
-			"Automaton escalation: session %s (backend %s, task %s) is parked on an interstitial UI prompt of kind %q%s.\n"+
-				"What the daemon did: %s\n"+
-				"Answer the prompt in the session's pane; the daemon will not press any key on it.\n"+
-				"(The question channel could not carry this escalation: %s.)",
-			ev.SessionFullID, ev.Backend, ev.Task, ev.PromptKind, what,
-			daemonActionsLine(ev), why)))
+	d.FallbackAlert(ev.SessionFullID, alerts.CodeSessionUIPromptBlocked.Notice(alerts.LevelError,
+		ev.SessionFullID, ev.Backend, ev.Task, ev.PromptKind, what, daemonActionsLine(ev), why))
 }
 
 func daemonActionsLine(ev session.UIPromptEscalateEvent) string {

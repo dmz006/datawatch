@@ -337,13 +337,11 @@ func (m *Manager) parkPRDForBootResume(prd *PRD, prior PRDStatus, reason string)
 	m.emitPRDStatus(prd, prior, m.lastDecisionLocked(prd, bootResumeParkedKind), nil)
 	m.EmitPRDUpdate(prd.ID)
 	if alert != nil {
-		was := "left running"
+		code := alerts.CodeAutomatonBootResumeParked
 		if prior == PRDFailed {
-			was = "left running or failed"
+			code = alerts.CodeAutomatonBootResumeParkedFailed
 		}
-		alert(
-			alerts.ExternalNotice(alerts.LevelWarn, "Automaton parked at boot resume", fmt.Sprintf("PRD %s %q was %s before the daemon restarted and did not auto-resume. Reason: %s. To run it again, %s.", prd.ID, prd.Title, was, reason, bootResumeActionHint)),
-		)
+		alert(code.Notice(alerts.LevelWarn, prd.ID, prd.Title, reason))
 	}
 	return nil
 }

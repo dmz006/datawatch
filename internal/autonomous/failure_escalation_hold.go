@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -187,16 +188,12 @@ func (m *Manager) raiseReviewAlert(prd *PRD, t *Task, failures int, last *TaskAt
 	if alert == nil {
 		return
 	}
-	worker := "none recorded"
-	if last != nil {
-		worker = escalationWorkerLabel(*last)
+	args := []string{prd.ID, prd.Title, t.ID, t.Title, strconv.Itoa(failures)}
+	if last == nil {
+		alert(alerts.CodeAutomatonTaskNeedsReviewNoWorker.Notice(alerts.LevelError, args...))
+		return
 	}
-	body := fmt.Sprintf(
-		"Automaton: %s (%s)\nTask: %s (%s)\nFailed attempts: %d\nLast worker: %s\n"+
-			"Ways to act: retry the task, change its spec, change its worker, "+
-			"narrow its scope to fewer files, or cancel it.",
-		prd.ID, prd.Title, t.ID, t.Title, failures, worker)
-	alert(alerts.ExternalNotice(alerts.LevelError, "Automaton task needs review", body))
+	alert(alerts.CodeAutomatonTaskNeedsReview.Notice(alerts.LevelError, append(args, escalationWorkerLabel(*last))...))
 }
 
 // taskOnReview reports whether t is held in TaskReviewNeeded.
@@ -329,8 +326,7 @@ func (m *Manager) settleLostWorker(prd *PRD, t *Task) (settled, toChecks bool) {
 			t.PriorAttemptHint = fmt.Sprintf("This is a fresh run: the earlier worker was cut off before it did anything (%v).", lerr)
 		})
 		log.Printf("[autonomous] prd=%s %s", prd.ID, note)
-		m.alert(alerts.ExternalNotice(alerts.LevelWarn, "Automaton task run again: its worker was cut off before it did anything", fmt.Sprintf(
-			"Automaton: %s (%s)\nTask: %s (%s)\nIt is run again as a fresh run: %v.", prd.ID, prd.Title, t.ID, t.Title, lerr)))
+		m.alert(alerts.CodeAutomatonTaskRunAgain.Notice(alerts.LevelWarn, prd.ID, prd.Title, t.ID, t.Title, lerr.Error()))
 	case done && !attemptRejected(t):
 		m.adoptCapacity(prd, t)
 		m.store.WithLock(func() {
@@ -399,11 +395,11 @@ func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, ru
 		t.AdoptedSession = false
 	})
 	var cut *RestartCutOff
-	source, how, records, actions := terminalLostHoldSource, "", "", "retry|cancel"
+	source, how, records := terminalLostHoldSource, "", ""
 	if errors.As(cause, &cut) {
 		source, how, records = restartCutOffHoldSource, " in a restart", cut.Records
-		actions = "accept (it already happened: mark it done) | retry (run it again) | cancel"
 	}
+	cutRecords := records
 	why := fmt.Sprintf("the worker's terminal was lost%s before it reported a result (session %s); running it again could repeat what it already did", how, sid)
 	if records != "" {
 		records = "What datawatch recorded: " + records + ".\n"
@@ -428,10 +424,15 @@ func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, ru
 	}); err != nil {
 		return err
 	}
-	m.alert(alerts.ExternalNotice(alerts.LevelError, "Automaton task paused: its worker lost its terminal", fmt.Sprintf(
-		"Automaton: %s (%s)\nTask: %s (%s)\nThe task is not verified, completed or run again: %s.\n%s"+
-			"Read the session's output and the project's changes, then: datawatch autonomous resolve-review %s --task %s --action %s",
-		prd.ID, prd.Title, t.ID, t.Title, why, records, prd.ID, t.ID, actions)))
+	lostArgs := []string{prd.ID, prd.Title, t.ID, t.Title, sid}
+	switch {
+	case cut == nil:
+		m.alert(alerts.CodeAutomatonTaskTerminalLost.Notice(alerts.LevelError, lostArgs...))
+	case cutRecords == "":
+		m.alert(alerts.CodeAutomatonTaskRestartCutOffNoRecords.Notice(alerts.LevelError, lostArgs...))
+	default:
+		m.alert(alerts.CodeAutomatonTaskRestartCutOff.Notice(alerts.LevelError, append(lostArgs, cutRecords)...))
+	}
 	if cut != nil {
 		m.raiseRestartCutOffQuestion(prd, t, sid, cut.Records)
 	}

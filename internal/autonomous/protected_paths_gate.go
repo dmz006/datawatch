@@ -286,7 +286,7 @@ func (m *Manager) recordProtectedPathsCheckSkipped(prd *PRD, t *Task, reason str
 	alertFn := m.alertSink
 	m.mu.Unlock()
 	if alertFn != nil {
-		alertFn(alerts.ExternalNotice(alerts.LevelWarn, "Protected paths check skipped", "Automaton "+prd.ID+" ("+prd.Title+"), task "+t.ID+" ("+t.Title+"): the protected paths check did not run: "+reason))
+		alertFn(alerts.CodeProtectedPathsCheckSkipped.Notice(alerts.LevelWarn, prd.ID, prd.Title, t.ID, t.Title, reason))
 	}
 }
 

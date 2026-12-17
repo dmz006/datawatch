@@ -229,10 +229,5 @@ func (m *Manager) raiseWorktreeIntegrityAlert(prd *PRD, t *Task, dir, reason str
 	if alert == nil {
 		return
 	}
-	body := fmt.Sprintf(
-		"Automaton: %s (%s)\nTask: %s (%s)\nProject directory: %s\nFailed check: %s\n"+
-			"Ways to act: repair the directory, for example by re-adding it with "+
-			"git worktree add, and run the Automaton again.",
-		prd.ID, prd.Title, t.ID, t.Title, dir, reason)
-	alert(alerts.ExternalNotice(alerts.LevelError, "Automaton project directory is not a worktree", body))
+	alert(alerts.CodeAutomatonProjectDirNotWorktree.Notice(alerts.LevelError, prd.ID, prd.Title, t.ID, t.Title, dir, reason))
 }

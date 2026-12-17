@@ -252,8 +252,8 @@ func TestAlertNoticeLevelOfTheManagerHoldAndStartAlerts(t *testing.T) {
 		level alerts.Level
 		title string
 	}{
-		{"attempt cap", func() { m.raiseAttemptCapAlert(prd, task, 5, 4, nil) }, alerts.LevelError, attemptCapAlertTitle},
-		{"attempt cap seed", func() { m.raiseAttemptCapSeedAlert(prd, []seedHeldTask{{id: "t1", title: "Task", total: 5}}) }, alerts.LevelError, attemptCapSeedAlertTitle},
+		{"attempt cap", func() { m.raiseAttemptCapAlert(prd, task, 5, 4, nil) }, alerts.LevelError, "Automaton task reached its attempt cap"},
+		{"attempt cap seed", func() { m.raiseAttemptCapSeedAlert(prd, []seedHeldTask{{id: "t1", title: "Task", total: 5}}) }, alerts.LevelError, "Automaton tasks held at the attempt cap"},
 		{"decision hold", func() { m.raiseDecisionHoldAlert(prd, task, "an answer") }, alerts.LevelWarn, "Automaton task waiting for a decision"},
 		{"infra hold", func() { m.raiseInfraHoldAlert(prd, task, "spawn_error", "no disk", 3) }, alerts.LevelError, "Automaton task held after infrastructure retries"},
 		{"verifier fault", func() { m.raiseVerifierFaultAlert(prd, task, "no verdict", 2) }, alerts.LevelError, "Automaton task held: no verdict from the verifier"},

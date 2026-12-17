@@ -274,17 +274,17 @@ func (m *Manager) answerProtectedPathsReject(ctx context.Context, r *protectedPa
 	prd, t := r.prd, r.t
 	base := r.hold.BaseCommit
 	if r.dir == "" {
-		return m.failProtectedPathsReject(r, "the paths were not restored: the task has no directory")
+		return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreNoDirectory, "")
 	}
 	if base == "" {
-		return m.failProtectedPathsReject(r, "the paths were not restored: the hold has no base commit")
+		return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreNoBaseCommit, "")
 	}
 	paths := sortedProtectedPaths(r.hold.Paths)
 	for _, p := range paths {
 		// Nothing is touched when any listed path is not inside the task
 		// directory.
 		if _, err := resolveInsideDir(r.dir, p); err != nil {
-			return m.failProtectedPathsReject(r, "the paths were not restored: "+err.Error())
+			return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreFailed, err.Error())
 		}
 	}
 
@@ -295,12 +295,12 @@ func (m *Manager) answerProtectedPathsReject(ctx context.Context, r *protectedPa
 	for _, p := range paths {
 		inBase, err := pathInTree(ctx, run, r.dir, base, p)
 		if err != nil {
-			return m.failProtectedPathsReject(r, "the paths were not restored: "+protectedPathsCause(err))
+			return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreFailed, protectedPathsCause(err))
 		}
 		if inBase {
 			// The path existed at the base commit: put its content back.
 			if _, err := run(ctx, r.dir, "checkout", base, "--", p); err != nil {
-				return m.failProtectedPathsReject(r, "the paths were not restored: "+protectedPathsCause(err))
+				return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreFailed, protectedPathsCause(err))
 			}
 			toCommit = append(toCommit, p)
 			continue
@@ -308,16 +308,16 @@ func (m *Manager) answerProtectedPathsReject(ctx context.Context, r *protectedPa
 		// The task added the path: remove it from the index and the tree.
 		inHead, err := pathInTree(ctx, run, r.dir, "HEAD", p)
 		if err != nil {
-			return m.failProtectedPathsReject(r, "the paths were not restored: "+protectedPathsCause(err))
+			return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreFailed, protectedPathsCause(err))
 		}
 		if _, err := run(ctx, r.dir, "rm", "-q", "--ignore-unmatch", "--", p); err != nil {
-			return m.failProtectedPathsReject(r, "the paths were not restored: "+protectedPathsCause(err))
+			return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreFailed, protectedPathsCause(err))
 		}
 		// An added file that was never committed is not in the index, so git
 		// leaves it; take it off disk as well. It is no change to commit.
 		if full, perr := resolveInsideDir(r.dir, p); perr == nil {
 			if rerr := os.Remove(full); rerr != nil && !os.IsNotExist(rerr) {
-				return m.failProtectedPathsReject(r, "the paths were not restored: "+protectedPathsCause(rerr))
+				return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreFailed, protectedPathsCause(rerr))
 			}
 		}
 		if inHead {
@@ -337,7 +337,7 @@ func (m *Manager) answerProtectedPathsReject(ctx context.Context, r *protectedPa
 		sha, err = m.restoreCommitFn()(ctx, r.dir, toCommit, protectedPathsRestoreMessage(prd))
 		if err != nil {
 			log.Printf("[autonomous] WARNING %s/%s protected-paths: restore commit failed: %v", prd.ID, t.ID, err)
-			return m.failProtectedPathsReject(r, "the restore could not be committed: "+protectedPathsCause(err))
+			return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreCommitFailed, protectedPathsCause(err))
 		}
 	}
 
@@ -346,7 +346,7 @@ func (m *Manager) answerProtectedPathsReject(ctx context.Context, r *protectedPa
 	// back the task's retry count: the rejection consumes no auto-fix budget.
 	if _, err := m.resetTask(prd.ID, t.ID, r.actor, false, false, nil); err != nil {
 		log.Printf("[autonomous] WARNING %s/%s protected-paths: reset task: %v", prd.ID, t.ID, err)
-		return m.failProtectedPathsReject(r, "the task could not be run again: "+protectedPathsCause(err))
+		return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreRerunFailed, protectedPathsCause(err))
 	}
 	list := boundedFileList(paths, protectedPathsQuestionFiles)
 	m.store.WithLock(func() {
@@ -389,12 +389,27 @@ func pathInTree(ctx context.Context, run driftGitRunner, dir, rev, path string) 
 	return strings.TrimSpace(out) != "", nil
 }
 
+func protectedRestoreCause(code *alerts.Code, detail string) string {
+	switch code {
+	case alerts.CodeProtectedPathsRestoreNoDirectory:
+		return "the paths were not restored: the task has no directory"
+	case alerts.CodeProtectedPathsRestoreNoBaseCommit:
+		return "the paths were not restored: the hold has no base commit"
+	case alerts.CodeProtectedPathsRestoreFailed:
+		return "the paths were not restored: " + detail
+	case alerts.CodeProtectedPathsRestoreCommitFailed:
+		return "the restore could not be committed: " + detail
+	}
+	return "the task could not be run again: " + detail
+}
+
 // failProtectedPathsReject keeps the hold after a restore that did not happen.
 // It records the reason on the hold and in the decision log, raises the warn
 // alert and, so the operator can answer again, raises one fresh question that
 // the hold then names. It always reports false: the task is not released.
-func (m *Manager) failProtectedPathsReject(r *protectedPathsAnswer, cause string) bool {
+func (m *Manager) failProtectedPathsReject(r *protectedPathsAnswer, code *alerts.Code, detail string) bool {
 	prd, t := r.prd, r.t
+	cause := protectedRestoreCause(code, detail)
 	m.appendProtectedPathsDecision(r, protectedPathsRejectedDecisionKind,
 		"task "+t.ID+": "+cause+"; the hold stays")
 
@@ -402,8 +417,11 @@ func (m *Manager) failProtectedPathsReject(r *protectedPathsAnswer, cause string
 	alertFn := m.alertSink
 	m.mu.Unlock()
 	if alertFn != nil {
-		alertFn(alerts.ExternalNotice(alerts.LevelWarn, "Protected paths not restored", "Automaton "+prd.ID+" ("+prd.Title+"), task "+t.ID+" ("+t.Title+"): "+cause+
-			". The hold stays. Paths: "+boundedFileList(r.hold.Paths, protectedPathsQuestionFiles)))
+		args := []string{prd.ID, prd.Title, t.ID, t.Title}
+		if len(code.ArgNames()) == 6 {
+			args = append(args, detail)
+		}
+		alertFn(code.Notice(alerts.LevelWarn, append(args, boundedFileList(r.hold.Paths, protectedPathsQuestionFiles))...))
 	}
 
 	questionID := m.raiseProtectedPathsQuestion(prd, t, r.hold.Paths, r.hold.BaseCommit)
