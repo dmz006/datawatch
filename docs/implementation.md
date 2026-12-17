@@ -659,15 +659,18 @@ The classification settings are reachable on every surface (see [parity-status.m
 
 On a content-category task-verification failure, before the retry decision, the executor asks the classifier
 the closed question "A) one coherent change, B) bundles multiple separable units"
-(`internal/autonomous/scope_breadth.go`). It is a separate call site, not a guardrail, and does not depend on
-the verdict wiring. The answer is written to the additive `FailureReason.scope_too_broad` field; no existing
+(`internal/autonomous/scope_breadth.go`). It is a separate call site, not a guardrail, and uses the same
+verification-mode lookup that `SetGuardrailClassify` receives: the read is made on the task's own verification
+LLM, which must be in classify mode and have a backend (otherwise the `scope_breadth_infra` decision says so).
+The answer is written to the additive `FailureReason.scope_too_broad` field; no existing
 category changes. The read has its own calibration set: its fingerprint hashes the scope question
 (`ScopeBreadthFingerprint`), so a verifier calibration is never reused. `scope_too_broad` is true only when B
 wins and A is below the calibrated threshold.
 
 It never blocks. Missing runtime, stale calibration, missing scores, abstain, timeout or transport error leave
 `scope_too_broad` false, set `FailureReason.scope_breadth_note`, and append a `scope_breadth_infra` decision to
-the PRD. The consumer (auto-split) is not part of this feature.
+the PRD. Each completed read appends a `scope_breadth` decision (`unit=<task id> too_broad=<true|false>`) to
+the PRD decision log. The consumer (auto-split) is not part of this feature.
 
 | Key | Default | Meaning |
 |---|---|---|
