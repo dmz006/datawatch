@@ -224,17 +224,15 @@ function _i18nPending() {
   const i = window._i18n;
   return i.loading === true && !i.ready;
 }
+// Only these attributes are written, so a page attribute cannot name a script,
+// a link or a style.
+const _I18N_ATTRS_ALLOWED = ['title', 'aria-label', 'placeholder', 'alt'];
 // applyI18nDOM walks elements with `data-i18n="<key>"` and replaces their
 // textContent with t(key). Variants:
 //   data-i18n-attr="title"   → updates the named attribute instead of text
-//   data-i18n-attrs="title:key_a;aria-label:key_b"
-//                            → sets several attributes of one element, each from
-//                              its own key; it combines with data-i18n (the text)
+//   data-i18n-attrs="title:key_a;aria-label:key_b" → one key per attribute
 // A translation is never written as markup: the key is read back from the page
-// and t() returns it unchanged when no bundle holds it. Only the attributes in
-// _I18N_ATTRS_ALLOWED are written, so a page attribute cannot point at a
-// script, a link or a style.
-const _I18N_ATTRS_ALLOWED = ['title', 'aria-label', 'placeholder', 'alt'];
+// and t() returns it unchanged when no bundle holds it.
 function applyI18nDOM(root) {
   if (!root) return;
   const els = root.querySelectorAll('[data-i18n], [data-i18n-attrs]');

@@ -364,6 +364,10 @@ test('the server button label and unreachable suffix are written from the Spanis
   sb.renderServerDropdown();
   assert.equal(byId.serverPickerBtn.attrs['aria-label'], 'Servidor: Peer One ' + es.server_dropdown_unreachable);
   assert.equal(byId.serverPickerBtn.attrs.title, 'Peer One ' + es.server_dropdown_unreachable);
+  vm.runInContext("state.activeServer = ''; _localHostname = 'box1';", sb);
+  sb.renderServerDropdown();
+  assert.equal(byId.serverPickerBtn.attrs.title, 'box1');
+  assert.equal(byId.serverPickerName.text, 'box1');
   vm.runInContext("state.activeServer = 'all';", sb);
   sb.renderServerDropdown();
   assert.equal(byId.serverPickerBtn.attrs.title, es.server_dropdown_all);
