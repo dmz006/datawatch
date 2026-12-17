@@ -139,8 +139,8 @@ func TestADamagedWakeMemoryIsKeptAsideSaidAndSavingGoesOn(t *testing.T) {
 		t.Fatalf("the damaged file was changed: %q %v", data, err)
 	}
 	_, _, alerts := first.got()
-	if len(alerts) != 1 || !strings.Contains(alerts[0], aside[0]) {
-		t.Fatalf("alerts %q, want one naming the file kept aside", alerts)
+	if len(alerts) != 1 || !strings.HasPrefix(alerts[0], "error|") || !strings.Contains(alerts[0], aside[0]) {
+		t.Fatalf("alerts %q, want one error naming the file kept aside", alerts)
 	}
 	if !strings.Contains(logged.String(), aside[0]) {
 		t.Fatalf("the log does not name the file kept aside:\n%s", logged.String())
