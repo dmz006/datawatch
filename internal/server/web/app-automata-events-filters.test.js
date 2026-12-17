@@ -19,6 +19,7 @@ function loadAppSandbox(pages = []) {
   const sandbox = buildSandbox({ byId: {} });
   vm.createContext(sandbox);
   loadScript(path.join(__dirname, 'app.js'), sandbox);
+  sandbox.window._i18n.bundle = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
   const urls = [];
   sandbox.apiFetch = async (url) => {
     urls.push(url);

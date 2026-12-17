@@ -27055,7 +27055,7 @@ function openPRDSettingsModal(prdID) {
             <div class="wizard-field" style="margin-top:2px;">
               <label class="wizard-label">${escHtml(t('prd_settings_concurrency_label'))}</label>
               <input type="number" id="prdSettingsConcurrency" class="form-input" min="0" max="32" value="${cur.max_concurrent_tasks}" placeholder="0" style="width:80px;" />
-              <div style="font-size:10px;color:var(--text2);margin-top:2px;">0 or 1 = sequential · 2+ = fan out independent tasks in parallel</div>
+              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('open_prdsettings_modal_0_or_1_sequential_2'))}</div>
             </div>
             <div class="wizard-field" style="margin-top:2px;" id="prdSettingsProjectField">
               <label class="wizard-label" for="prdSettingsProject">${escHtml(t('automaton_project_label'))}</label>
@@ -28730,7 +28730,7 @@ function loadCommsConfig() {
           // multi-select with the connected-iface protection.
           const currentVals = String(val || '0.0.0.0').split(',').map(s => s.trim());
           const ifaces = (interfaces && interfaces.length > 0) ? interfaces : [
-            { addr: '0.0.0.0', label: '0.0.0.0 (all interfaces)' },
+            { addr: '0.0.0.0', label: t('load_comms_config_0_0_0_0_all') },
             { addr: '127.0.0.1', label: '127.0.0.1 (localhost)' },
           ];
           const connIf = typeof _resolveConnectedInterface === 'function' ? _resolveConnectedInterface() : null;
@@ -28738,7 +28738,7 @@ function loadCommsConfig() {
             const checked = currentVals.includes(iface.addr);
             const isConnected = connIf && iface.addr === connIf.addr;
             const badge = isConnected
-              ? ' <span style="color:var(--success);font-size:10px;">(connected — auto-protected)</span>'
+              ? ' <span style="color:var(--success);font-size:10px;">' + escHtml(t('load_comms_config_connected_auto_protected')) + '</span>'
               : '';
             return `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:3px 0;">
               <input type="checkbox" ${checked ? 'checked' : ''} value="${escHtml(iface.addr)}"
@@ -28984,7 +28984,7 @@ function loadLLMTabConfig() {
           if (embedderProvider === 'openai') {
             const displayVal = val !== undefined && val !== null ? String(val) : '';
             html += `<div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">${escHtml(f.label)} (URL)</div>
+              <div class="settings-label">${escHtml(t('load_llmtab_config_url', [f.label]))}</div>
               <input type="text" class="form-input general-cfg-input" value="${escHtml(displayVal)}"
                 placeholder="https://api.openai.com"
                 onchange="saveGeneralField('${f.key}', this.value)" />
@@ -29074,7 +29074,7 @@ function loadWebSearchProvidersList() {
     el.innerHTML = list.slice().sort((a,b) => (a.priority||0)-(b.priority||0)).map(p => `
       <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
         <div style="flex:1;min-width:0;">
-          <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(p.name)} <span style="color:var(--text2);font-weight:400;">(${escHtml(p.type)}, priority ${p.priority||0})</span></div>
+          <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(p.name)} <span style="color:var(--text2);font-weight:400;">${escHtml(t('load_web_search_providers_list_priority', [p.type, p.priority||0]))}</span></div>
           <div style="font-size:11px;color:var(--text-dim,#888);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.type==='searxng' ? escHtml(p.url||'') + ' · engine: ' + escHtml(p.engine||'bing') : (t('websearch_provider_apikey_set'))}</div>
         </div>
         <span style="font-size:11px;padding:2px 6px;border-radius:10px;background:${p.enabled?'var(--accent2,#4f8)':'var(--bg3,#2d3148)'};color:${p.enabled?'#fff':'var(--text-dim,#888)'};">${p.enabled?(t('on_label')):(t('off_label'))}</span>
@@ -29414,7 +29414,7 @@ function loadGeneralConfig() {
             // Multi-select for network interfaces — current value may be comma-separated
             const currentVals = String(val || '0.0.0.0').split(',').map(s => s.trim());
             const ifaces = (interfaces && interfaces.length > 0) ? interfaces : [
-              { addr: '0.0.0.0', label: '0.0.0.0 (all interfaces)' },
+              { addr: '0.0.0.0', label: t('load_comms_config_0_0_0_0_all') },
               { addr: '127.0.0.1', label: '127.0.0.1 (localhost)' },
             ];
             // Detect which interface the browser is connected through
@@ -29424,7 +29424,7 @@ function loadGeneralConfig() {
               const isConnected = connIf && iface.addr === connIf.addr;
               let badge = '';
               if (f.key === 'server.host' && isConnected) {
-                badge = ' <span style="color:var(--success);font-size:10px;">(connected)</span>';
+                badge = ' <span style="color:var(--success);font-size:10px;">' + escHtml(t('load_general_config_connected')) + '</span>';
               }
               return `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:3px 0;">
                 <input type="checkbox" ${checked ? 'checked' : ''} value="${escHtml(iface.addr)}"
@@ -29514,7 +29514,7 @@ function loadGeneralConfig() {
             const inputId = 'gcfg-llmbk-' + f.key.replace(/\W+/g,'-');
             const modelSelector = f.pairedModelKey ? `'gcfg-llmbk-${f.pairedModelKey.replace(/\W+/g,'-')}-wrap'` : "''";
             const modelInner = f.pairedModelKey ? `'gcfg-llmbk-${f.pairedModelKey.replace(/\W+/g,'-')}-inner'` : "''";
-            const opts = ['<option value="">(inherit)</option>'];
+            const opts = ['<option value="">' + escHtml(t('new_prd_inherit')) + '</option>'];
             (state._prdBackends || enabledBackends.map(n => ({name:n, disabled:false}))).forEach(b => {
               const name = (typeof b === 'string') ? b : (b && b.name);
               if (!name) return;
@@ -29523,7 +29523,7 @@ function loadGeneralConfig() {
               opts.push(`<option value="${escHtml(name)}" ${String(val) === name ? 'selected' : ''}>${escHtml(name)}</option>`);
             });
             if (val && !opts.some(o => o.includes(`value="${escHtml(String(val))}"`))) {
-              opts.push(`<option value="${escHtml(String(val))}" selected>${escHtml(String(val))} (not configured)</option>`);
+              opts.push(`<option value="${escHtml(String(val))}" selected>${escHtml(t('load_general_config_not_configured', [String(val)]))}</option>`);
             }
             const backendCurrent = JSON.stringify(String(val || ''));
             const onchange = `saveGeneralField('${f.key}', this.value); refreshLLMModelField(${modelSelector}, ${modelInner}, '${inputId}', '');`;
@@ -29593,7 +29593,7 @@ function loadGeneralConfig() {
               <div class="settings-label">${escHtml(fLabel)}</div>
               <div style="flex:0 0 200px;display:flex;flex-direction:column;gap:2px;">
                 <input id="${inputId}" list="${listId}" class="form-input" style="font-size:12px;width:100%;"
-                  value="${escHtml(savedModel)}" placeholder="(backend default)"
+                  value="${escHtml(savedModel)}" placeholder="${escHtml(t('new_prd_backend_default'))}"
                   onchange="saveGeneralField('${f.key}', this.value); if(window._testSummarizerLLM) window._testSummarizerLLM();" />
                 <datalist id="${listId}"></datalist>
                 <div id="sum-model-hint" style="font-size:10px;color:var(--text2);"></div>
@@ -29646,7 +29646,7 @@ function loadGeneralConfig() {
                     const hintEl = document.getElementById('sum-model-hint');
                     if (inp && hintEl) {
                       const h = summarizerModelHint(inp.value);
-                      hintEl.textContent = h || (inp.value ? '' : 'Type a model name or pick from suggestions');
+                      hintEl.textContent = h || (inp.value ? '' : t('load_general_config_type_a_model_name_or'));
                       inp.addEventListener('input', () => {
                         hintEl.textContent = summarizerModelHint(inp.value) || '';
                       }, { once: false });
@@ -30050,12 +30050,12 @@ function saveInterfaceField(key, listEl, changedEl) {
 // Used in the summarizer model dropdown to help operators pick the right model.
 function summarizerModelHint(modelName) {
   const m = (modelName || '').toLowerCase();
-  if (/[:\-_]1(\.[0-9])?b/.test(m))                return '⚡ basic / very fast';
-  if (/[:\-_]3b/.test(m))                           return '⚡ light / fast';
-  if (/[:\-_](7b|8b)/.test(m))                      return '★ good / fast';
-  if (/[:\-_](10b|11b|12b|13b|14b)/.test(m))        return '★★ very good / medium';
-  if (/[:\-_](20b|24b|27b|30b|32b)/.test(m))        return '★★★ excellent / slower';
-  if (/[:\-_](70b|72b|90b)/.test(m))                return '★★★ best / slow';
+  if (/[:\-_]1(\.[0-9])?b/.test(m))                return t('summarizer_model_hint_basic_very_fast');
+  if (/[:\-_]3b/.test(m))                           return t('summarizer_model_hint_light_fast');
+  if (/[:\-_](7b|8b)/.test(m))                      return t('summarizer_model_hint_good_fast');
+  if (/[:\-_](10b|11b|12b|13b|14b)/.test(m))        return t('summarizer_model_hint_very_good_medium');
+  if (/[:\-_](20b|24b|27b|30b|32b)/.test(m))        return t('summarizer_model_hint_excellent_slower');
+  if (/[:\-_](70b|72b|90b)/.test(m))                return t('summarizer_model_hint_best_slow');
   return '';
 }
 
@@ -30170,7 +30170,7 @@ window.settingsDecomposeLintSave = function (pid) {
 
   const maxRet = parseInt(val(pid + '-maxretries'), 10);
   if (Number.isNaN(maxRet)) {
-    setFeedback('max retries must be a number (0-5)', true);
+    setFeedback(t('settings_decompose_lint_save_max_retries_must_be_a'), true);
     return;
   }
   const body = {
@@ -31722,14 +31722,14 @@ function tokenHeader() {
 
 // Category definitions for BL302 S2 categorized resource panel.
 var _mcpResourceCategories = [
-  {key: 'system',  label: 'System',           prefixes: ['datawatch://version','datawatch://config','datawatch://channel/info']},
-  {key: 'docs',    label: 'Docs',             prefixes: ['datawatch://docs']},
-  {key: 'sessions',label: 'Sessions',         prefixes: ['datawatch://sessions']},
-  {key: 'stats',   label: 'Stats & Alerts',   prefixes: ['datawatch://stats','datawatch://alerts']},
-  {key: 'memory',  label: 'Memory',           prefixes: ['datawatch://memory']},
-  {key: 'automata',label: 'Automata',         prefixes: ['datawatch://automata']},
-  {key: 'council', label: 'Council',          prefixes: ['datawatch://council']},
-  {key: 'kg',      label: 'Knowledge Graph',  prefixes: ['datawatch://kg']},
+  {key: 'system',  labelKey: 'load_mcpresources_group_system',           prefixes: ['datawatch://version','datawatch://config','datawatch://channel/info']},
+  {key: 'docs',    labelKey: 'load_mcpresources_group_docs',             prefixes: ['datawatch://docs']},
+  {key: 'sessions',labelKey: 'load_mcpresources_group_sessions',         prefixes: ['datawatch://sessions']},
+  {key: 'stats',   labelKey: 'load_mcpresources_group_stats_alerts',   prefixes: ['datawatch://stats','datawatch://alerts']},
+  {key: 'memory',  labelKey: 'load_mcpresources_group_memory',           prefixes: ['datawatch://memory']},
+  {key: 'automata',labelKey: 'load_mcpresources_group_automata',         prefixes: ['datawatch://automata']},
+  {key: 'council', labelKey: 'load_mcpresources_group_council',          prefixes: ['datawatch://council']},
+  {key: 'kg',      labelKey: 'load_mcpresources_group_knowledge_graph',  prefixes: ['datawatch://kg']},
 ];
 
 function _mcpCategoryForURI(uri) {
@@ -31741,7 +31741,7 @@ function _mcpCategoryForURI(uri) {
       }
     }
   }
-  return {key: 'other', label: 'Other'};
+  return {key: 'other', labelKey: 'mcp_category_for_uri_other'};
 }
 
 function loadMCPResources() {
@@ -31757,14 +31757,14 @@ function loadMCPResources() {
       const resources = d.resources || [];
       if (!listEl) return;
       if (resources.length === 0) {
-        listEl.innerHTML = '<span style="color:var(--text2)">' + (window._t && window._t('mcp.resources.empty') || 'No resources registered') + '</span>';
+        listEl.innerHTML = '<span style="color:var(--text2)">' + t('mcp.resources.empty') + '</span>';
         return;
       }
       // Group resources by category (BL302 S2).
       const byCategory = {};
       resources.forEach(function(r) {
         const cat = _mcpCategoryForURI(r.uri);
-        if (!byCategory[cat.key]) byCategory[cat.key] = {label: cat.label, items: []};
+        if (!byCategory[cat.key]) byCategory[cat.key] = {label: t(cat.labelKey), items: []};
         byCategory[cat.key].items.push(r);
       });
       let html = '';
@@ -31780,7 +31780,7 @@ function loadMCPResources() {
             '<code style="color:var(--accent2);font-size:10px;">' + escHtml(r.uri) + '</code>' +
             '<span style="color:var(--text2);font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(r.description||'') + '</span>' +
             '<button onclick="readMCPResource('+JSON.stringify(r.uri)+')" style="background:var(--bg);border:1px solid var(--border);padding:2px 6px;border-radius:3px;cursor:pointer;font-size:10px;flex-shrink:0;">' +
-            (window._t && window._t('mcp.resources.read') || 'Read') + '</button></div>';
+            t('mcp.resources.read') + '</button></div>';
         }).join('');
         html += '</div>';
       });
@@ -31793,7 +31793,7 @@ function loadMCPResources() {
             '<code style="color:var(--accent2);font-size:10px;">' + escHtml(r.uri) + '</code>' +
             '<span style="color:var(--text2);font-size:10px;flex:1;">' + escHtml(r.description||'') + '</span>' +
             '<button onclick="readMCPResource('+JSON.stringify(r.uri)+')" style="background:var(--bg);border:1px solid var(--border);padding:2px 6px;border-radius:3px;cursor:pointer;font-size:10px;flex-shrink:0;">' +
-            (window._t && window._t('mcp.resources.read') || 'Read') + '</button></div>';
+            t('mcp.resources.read') + '</button></div>';
         }).join('');
         html += '</div>';
       }
@@ -31850,7 +31850,7 @@ function loadMCPSamplingLog() {
       const contents = d.contents || [];
       if (!contents.length) {
         listEl.innerHTML = '<span style="color:var(--text2);font-size:11px;">' +
-          (window._t && window._t('mcp.sampling.empty') || 'No sampling requests recorded') + '</span>';
+          t('mcp.sampling.empty') + '</span>';
         return;
       }
       let data = {};
@@ -31858,7 +31858,7 @@ function loadMCPSamplingLog() {
       const log = data.sampling_log || [];
       if (!log.length) {
         listEl.innerHTML = '<span style="color:var(--text2);font-size:11px;">' +
-          (window._t && window._t('mcp.sampling.empty') || 'No sampling requests recorded') + '</span>';
+          t('mcp.sampling.empty') + '</span>';
         return;
       }
       // Reverse to show newest first.
@@ -31872,7 +31872,7 @@ function loadMCPSamplingLog() {
         return '<div style="margin:3px 0;padding:4px 6px;background:var(--bg);border-radius:4px;font-size:10px;' + errStyle + '">' +
           '<span style="color:var(--text2);margin-right:6px;">' + ts + '</span>' +
           '<span style="font-weight:600;color:var(--accent2);margin-right:6px;">' + trigger + '</span>' +
-          '<span style="color:var(--text2);margin-right:4px;">' + (window._t && window._t('mcp.sampling.latency') || 'latency') + ':' + latency + '</span>' +
+          '<span style="color:var(--text2);margin-right:4px;">' + t('load_mcpsampling_log_latency') + ':' + latency + '</span>' +
           '<div style="margin-top:2px;color:var(--text);">' + preview + '</div>' +
           (result ? '<div style="margin-top:1px;color:var(--text2);">→ ' + result + '</div>' : '') +
           '</div>';
@@ -31899,7 +31899,7 @@ function loadMCPPrompts() {
       var prompts = d.prompts || [];
       if (!prompts.length) {
         listEl.innerHTML = '<span style="color:var(--text2);font-size:11px;">' +
-          (window._t && window._t('mcp.prompts.empty') || 'No prompts registered') + '</span>';
+          t('mcp.prompts.empty') + '</span>';
         return;
       }
       var rows = prompts.map(function(p) {
@@ -31920,7 +31920,7 @@ function loadMCPPrompts() {
           '<span style="font-size:10px;color:var(--text2);flex:1;">' + escHtml(p.description || '') + '</span>' +
           '<button onclick="getMCPPrompt(\'' + escHtml(p.name) + '\', this)" ' +
           'style="background:var(--accent2);color:#fff;border:none;padding:2px 8px;border-radius:3px;cursor:pointer;font-size:10px;">' +
-          (window._t && window._t('mcp.prompts.get') || 'Get') + '</button>' +
+          t('mcp.prompts.get') + '</button>' +
           '</div>' + argHtml + '</div>';
       });
       listEl.innerHTML = rows.join('');
@@ -31955,7 +31955,7 @@ function getMCPPrompt(name, btn) {
     .then(function(d) {
       if (!resultEl || !bodyEl) return;
       resultEl.style.display = '';
-      if (labelEl) labelEl.textContent = (window._t && window._t('mcp.prompts.name') || 'Prompt') + ': ' + name;
+      if (labelEl) labelEl.textContent = t('get_mcpprompt_prompt') + ': ' + name;
       if (d.error) {
         bodyEl.textContent = t('common_error_detail', [d.error]);
         return;
@@ -31977,7 +31977,7 @@ function copyMCPPromptResult() {
   var text = bodyEl.textContent || '';
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function() {
-      showToast((window._t && window._t('mcp.prompts.copy') || 'Copy') + ' ✔', 'success', 1500);
+      showToast(t('mcp.prompts.copy') + ' ✔', 'success', 1500);
     });
   } else {
     var ta = document.createElement('textarea');
@@ -31986,7 +31986,7 @@ function copyMCPPromptResult() {
     ta.select();
     document.execCommand('copy');
     document.body.removeChild(ta);
-    showToast((window._t && window._t('mcp.prompts.copy') || 'Copy') + ' ✔', 'success', 1500);
+    showToast(t('mcp.prompts.copy') + ' ✔', 'success', 1500);
   }
 }
 
@@ -32143,7 +32143,7 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
   const label = displayName || service.replace(/_/g, ' ');
   const fieldsHtml = fields.map(f => {
     const val = currentValues[f.key] && currentValues[f.key] !== '***' ? currentValues[f.key] : '';
-    const ph = currentValues[f.key] === '***' ? '(configured — enter to change)' : (f.placeholder || '');
+    const ph = currentValues[f.key] === '***' ? t('show_backend_config_popup_configured_enter_to_change') : (f.placeholder || '');
     if (f.type === 'ollama_model_select' || f.type === 'openwebui_model_select') {
       return `<div class="popup-field">
         <label class="popup-field-label">${escHtml(f.label)}</label>
@@ -32860,7 +32860,7 @@ function loadServers() {
     Promise.all(servers.map(async sv => {
       const auth = sv.has_auth ? '🔒' : '🔓';
       const isActive = effectiveActive === sv.name;
-      const activeLabel = isActive ? ' <span style="color:var(--accent);font-size:11px;">(active)</span>' : '';
+      const activeLabel = isActive ? ' <span style="color:var(--accent);font-size:11px;">' + escHtml(t('load_servers_active')) + '</span>' : '';
       // Health badge for remote servers
       const h = healthMap[sv.name];
       let healthBadge = '';
@@ -32868,12 +32868,12 @@ function loadServers() {
         if (h.breaker_open) {
           healthBadge = ' <span style="color:#ef4444;font-size:11px;" title="' + escHtml(t('load_servers_circuit_breaker_open', [h.last_error || ''])) + '">&#9679; ' + escHtml(t('plugin_service_down')) + '</span>';
         } else if (h.healthy) {
-          healthBadge = ' <span style="color:#10b981;font-size:11px;">&#9679; healthy</span>';
+          healthBadge = ' <span style="color:#10b981;font-size:11px;">&#9679; ' + escHtml(t('load_servers_healthy')) + '</span>';
         } else {
-          healthBadge = ' <span style="color:#f59e0b;font-size:11px;" title="' + escHtml(h.last_error || '') + '">&#9679; degraded</span>';
+          healthBadge = ' <span style="color:#f59e0b;font-size:11px;" title="' + escHtml(h.last_error || '') + '">&#9679; ' + escHtml(t('load_servers_degraded')) + '</span>';
         }
         if (h.queued_cmds > 0) {
-          healthBadge += ` <span style="color:var(--text2);font-size:10px;">(${h.queued_cmds} queued)</span>`;
+          healthBadge += ` <span style="color:var(--text2);font-size:10px;">${escHtml(t('load_servers_queued', [h.queued_cmds]))}</span>`;
         }
       }
       // Remote PWA link for non-local servers — pwaOrigin (above) points
@@ -33138,14 +33138,14 @@ function saveServer() {
   const path = isEdit ? `/api/servers/${encodeURIComponent(editName)}` : '/api/servers';
   apiFetch(path, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) })
     .then(d => { _surfaceResponseWarnings(d); closeServerForm(); loadServersList(); })
-    .catch(e => { if (errEl) errEl.textContent = e.message || 'Save failed.'; });
+    .catch(e => { if (errEl) errEl.textContent = e.message || t('save_failed'); });
 }
 
 function deleteServer(name) {
   if (!confirm(t('delete_server_delete_server', [name]))) return;
   apiFetch(`/api/servers/${encodeURIComponent(name)}`, { method: 'DELETE' })
     .then(() => loadServersList())
-    .catch(e => showToast(e.message || 'Delete failed', 'error'));
+    .catch(e => showToast(e.message || t('common_delete_failed'), 'error'));
 }
 
 function testServerEntry(name, btnEl) {
@@ -33863,14 +33863,14 @@ function showResponseViewer(sessionId) {
   }
   apiFetch(`/api/sessions/response?id=${encodeURIComponent(sessionId)}`)
     .then(data => {
-      const fresh = data.response || `(no response captured${data.reason ? ': ' + data.reason : ''})`;
+      const fresh = data.response || (data.reason ? t('show_response_viewer_no_response_captured', [data.reason]) : t('format_response_content_no_response_captured'));
       // Update the cache so the next click is also fresh.
       state.lastResponse = state.lastResponse || {};
       state.lastResponse[sessionId] = fresh;
       renderResponseModal(sessionId, fresh, /* loading= */ false);
     })
     .catch(() => {
-      if (!cached) renderResponseModal(sessionId, '(failed to load response)', false);
+      if (!cached) renderResponseModal(sessionId, t('show_response_viewer_failed_to_load_response'), false);
     });
 }
 
@@ -33893,7 +33893,7 @@ function renderResponseModal(sessionId, content, loading) {
   const sess = state.sessions.find(s => s.full_id === sessionId || s.id === sessionId);
   const label = sess ? (sess.name || sess.id) : sessionId;
   const staleBadge = loading
-    ? `<span id="responseStaleBadge" style="font-size:10px;color:var(--text2);margin-left:8px;">(updating…)</span>`
+    ? `<span id="responseStaleBadge" style="font-size:10px;color:var(--text2);margin-left:8px;">${escHtml(t('render_response_modal_updating'))}</span>`
     : '';
 
   const modal = document.createElement('div');
@@ -33914,7 +33914,7 @@ function renderResponseModal(sessionId, content, loading) {
 }
 
 function formatResponseContent(text) {
-  if (!text) return '<em style="color:var(--text2);">(no response captured)</em>';
+  if (!text) return '<em style="color:var(--text2);">' + escHtml(t('format_response_content_no_response_captured')) + '</em>';
   // Basic rich formatting: code blocks, bold, links
   let html = escHtml(text);
   // Code blocks: ```...```
@@ -34302,7 +34302,7 @@ function updateStatusDot() {
         dot.parentNode.insertBefore(chip, dot);
       }
       if (chip) {
-        chip.textContent = st === 'offline' ? 'Offline' : 'Retry #' + Math.max(1, attempt | 0);
+        chip.textContent = st === 'offline' ? t('ws_state_label_offline') : t('update_status_dot_retry', [Math.max(1, attempt | 0)]);
         chip.className = 'ws-state-chip ' + st;
       }
     }
@@ -34319,9 +34319,9 @@ function checkV7MigrationStatus() {
   apiFetch('/api/migration/status').then(d => {
     if (!d || d.show !== true) return;
     const list = (d.migrated || []).join(', ');
-    const notice = d.notice || `v7 unification: ${(d.migrated||[]).length} LLM(s) migrated from v6 cfg blocks.`;
+    const notice = d.notice || t('check_v7_migration_status_v7_unification_llm_s_migrated', [(d.migrated||[]).length]);
     const howto = d.howto || '/docs/howto/v7-compute-migration.md';
-    showError(notice + '\nMigrated: ' + list + '\n\nOpen the howto for details: ' + howto);
+    showError(notice + '\n' + t('check_v7_migration_status_migrated', [list]) + '\n\n' + t('check_v7_migration_status_open_the_howto_for_details', [howto]));
     localStorage.setItem('cs_v7_migration_dismissed', '1');
     // Server-side dismiss too so it doesn't re-fire on next browser.
     fetch('/api/migration/status', { method: 'DELETE', headers: tokenHeader() }).catch(() => {});
@@ -34450,7 +34450,7 @@ function showDebugPanel() {
       <strong style="color:var(--text);">${escHtml(t('show_debug_panel_diagnostic_console'))}</strong>
       <button class="btn-icon" onclick="document.getElementById('debugPanel').remove()">&#10005;</button>
     </div>
-    <div style="font-size:10px;color:var(--text2);margin-bottom:8px;">Last ${Math.min(50, window._debugLog.length)} events. Access full log: window._debugLog</div>
+    <div style="font-size:10px;color:var(--text2);margin-bottom:8px;">${escHtml(t('show_debug_panel_last_events_access_full_log', [Math.min(50, window._debugLog.length)]))}</div>
     ${entries || '<div style="color:var(--text2);font-size:11px;">' + escHtml(t('show_debug_panel_no_diagnostic_events_captured')) + '</div>'}
     <div style="margin-top:8px;display:flex;gap:6px;">
       <button class="btn-secondary" style="font-size:10px;" onclick="window._debugLog=[];showDebugPanel();">${escHtml(t('show_debug_panel_clear'))}</button>
@@ -34468,13 +34468,13 @@ function timeAgo(ts) {
   const d = new Date(ts);
   const now = new Date();
   const secs = Math.floor((now - d) / 1000);
-  if (secs < 5) return 'just now';
-  if (secs < 60) return `${secs}s ago`;
+  if (secs < 5) return t('projects_age_now');
+  if (secs < 60) return t('time_ago_s_ago', [secs]);
   const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return t('projects_age_minutes', [mins]);
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return t('projects_age_hours', [hrs]);
+  return t('projects_age_days', [Math.floor(hrs / 24)]);
 }
 
 // BL383 — live elapsed clock for active sessions
@@ -34790,7 +34790,7 @@ window._showRemotePWAViewer = async function(name) {
   modal.className = 'confirm-modal-overlay';
   modal.innerHTML = `<div class="response-modal" id="remotePWAViewerPanel" style="max-width:min(1200px,95vw);max-height:92vh;width:95vw;">
     <div class="response-modal-header">
-      <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;" title="${escHtml(name)}">${escHtml(name)} — remote PWA</span>
+      <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;" title="${escHtml(name)}">${escHtml(t('show_remote_pwaviewer_remote_pwa', [name]))}</span>
       <div style="display:flex;gap:6px;flex-shrink:0;margin-left:10px;">
         <button class="btn-icon" id="remotePWAViewerExpandBtn" onclick="_toggleRemotePWAViewerExpand()" title="${escHtml(t('toggle_file_viewer_expand_expand_to_use_more_of'))}">&#9974;</button>
         ${pwaURL ? `<a href="${escHtml(pwaURL)}" target="_blank" style="text-decoration:none;font-size:12px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;color:var(--text);background:var(--bg2);display:inline-flex;align-items:center;gap:3px;" title="${escHtml(t('show_remote_pwaviewer_open_in_a_new_tab'))}">&#8599; ${escHtml(t('show_remote_pwaviewer_new_tab'))}</a>` : ''}
@@ -34935,7 +34935,7 @@ window._showFileViewer = async function(path) {
     })
     .catch(err => {
       const el = document.getElementById('fileViewerContent');
-      if (el) el.innerHTML = `<span style="color:var(--error);">Failed to load: ${escHtml(String(err))}</span>`;
+      if (el) el.innerHTML = `<span style="color:var(--error);">${escHtml(t('show_file_viewer_failed_to_load', [String(err)]))}</span>`;
     });
 };
 
@@ -34989,7 +34989,7 @@ function loadProfiles(kind) {
       panel.innerHTML = renderProfilesPanel(kind, profiles);
     })
     .catch(err => {
-      panel.innerHTML = `<div style="color:var(--error);font-size:13px;">Error loading profiles: ${escHtml(err && err.message ? err.message : String(err))}</div>`;
+      panel.innerHTML = `<div style="color:var(--error);font-size:13px;">${escHtml(t('load_profiles_error_loading_profiles', [err && err.message ? err.message : String(err)]))}</div>`;
     });
 }
 
@@ -35002,9 +35002,9 @@ function renderProfilesPanel(kind, profiles) {
   }
   const listHtml = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-      <span style="font-size:12px;color:var(--text2);">${profiles.length} profile${profiles.length===1?'':'s'}</span>
+      <span style="font-size:12px;color:var(--text2);">${escHtml(t(profiles.length === 1 ? 'render_profiles_panel_count_one' : 'render_profiles_panel_count_other', [profiles.length]))}</span>
       ${editing ? '' :
-        `<button class="btn-success" style="font-size:11px;" onclick="openProfileEditor('${kind}','__new__')">+ Add</button>`}
+        `<button class="btn-success" style="font-size:11px;" onclick="openProfileEditor('${kind}','__new__')">${escHtml(t('render_profiles_panel_add'))}</button>`}
     </div>
     ${rows}
   `;
@@ -35383,7 +35383,7 @@ function smokeProfile(kind, name) {
   .then(r => r.json().then(j => ({ status: r.status, body: j })))
   .then(({status, body}) => {
     const passed = status === 200 && (!body.errors || body.errors.length === 0);
-    const lines = ['Smoke: ' + (passed ? 'PASS' : 'FAIL')];
+    const lines = [t(passed ? 'smoke_profile_smoke_pass' : 'smoke_profile_smoke_fail')];
     (body.checks || []).forEach(c => lines.push('  ✓ ' + c));
     (body.errors || []).forEach(e => lines.push('  ✗ ' + e));
     (body.warnings || []).forEach(w => lines.push('  ⚠ ' + w));
@@ -35639,17 +35639,13 @@ function renderAboutLoadedVersionNotice() {
   const pageVer = _aboutLoadedPageVersion();
   const daemonVer = (typeof state !== 'undefined' && state && state._daemonVersion) ? String(state._daemonVersion).trim() : '';
   if (pageVer && daemonVer && pageVer !== daemonVer) {
-    el.textContent = t('about_loaded_version_skew', [pageVer, daemonVer])
-      || `This page was loaded with v${pageVer}, a different release than v${daemonVer}, the one the daemon reports. Reset browser state clears this browser's copies of the app and reloads it fresh.`;
+    el.textContent = t('about_loaded_version_skew', [pageVer, daemonVer]);
   } else if (pageVer && daemonVer) {
-    el.textContent = t('about_loaded_version_match', [pageVer, daemonVer])
-      || `Loaded with v${pageVer} — the daemon reports the same release, v${daemonVer}.`;
+    el.textContent = t('about_loaded_version_match', [pageVer, daemonVer]);
   } else if (pageVer) {
-    el.textContent = t('about_loaded_version_daemon_unknown', [pageVer])
-      || `Loaded with v${pageVer}. The daemon version is not recorded yet.`;
+    el.textContent = t('about_loaded_version_daemon_unknown', [pageVer]);
   } else {
-    el.textContent = t('about_loaded_version_pending')
-      || 'Version information appears here once the page and daemon versions are known.';
+    el.textContent = t('about_loaded_version_pending');
   }
 }
 window.renderAboutLoadedVersionNotice = renderAboutLoadedVersionNotice;
@@ -36087,10 +36083,10 @@ function _automataRenderBatchBar() {
   };
   const tooltipFor = (action) => {
     const list = selectedPrds.filter(eligibilityByAction[action]);
-    if (list.length === 0) return `No selected items match "${action}"`;
+    if (list.length === 0) return t('batch_automata_action_no_selected_items_match', [action]);
     const head = list.slice(0, 8).map(p => `${p.id} — ${(p.title||'').slice(0,30)}`).join('\n');
-    const more = list.length > 8 ? `\n…and ${list.length - 8} more` : '';
-    return `${action}: ${list.length} item(s)\n${head}${more}`;
+    const more = list.length > 8 ? '\n' + t('automata_render_batch_bar_and_more', [list.length - 8]) : '';
+    return `${t('automata_render_batch_bar_item_s', [action, list.length])}\n${head}${more}`;
   };
   const countFor = (action) => selectedPrds.filter(eligibilityByAction[action]).length;
   const actionBtn = (action, label, extraClass) => {
@@ -36101,7 +36097,7 @@ function _automataRenderBatchBar() {
     return `<button class="${cls}" ${onclick} title="${escHtml(tooltipFor(action))}"${disabled}>${label} <span style="opacity:0.6;">(${n})</span></button>`;
   };
 
-  const allBtn = `<button class="select-bar-btn" onclick="toggleAutomataSelectAll(${!allSelected})" title="${allSelected ? 'Deselect all visible' : 'Select all ' + visible.length + ' visible (state-aware actions will scope appropriately)'}">&#9745; ${allSelected ? 'None' : 'All'} <span style="opacity:0.6;">(${visible.length})</span></button>`;
+  const allBtn = `<button class="select-bar-btn" onclick="toggleAutomataSelectAll(${!allSelected})" title="${escHtml(allSelected ? t('automata_render_batch_bar_deselect_all_visible') : t('automata_render_batch_bar_select_all_visible_state_aware', [visible.length]))}">&#9745; ${escHtml(allSelected ? t('skills_select_none') : t('autonomous_filter_all'))} <span style="opacity:0.6;">(${visible.length})</span></button>`;
   const html = [
     allBtn,
     actionBtn('run',     escHtml(t('automata_batch_run'))),
@@ -36268,7 +36264,7 @@ function renderProgressBar(prd) {
   const pct = Math.round((done / total) * 100);
   const fillClass = pct === 100 ? 'automata-progress-fill complete' : 'automata-progress-fill';
   return `<div class="automata-progress-wrap"><div class="${fillClass}" style="width:${escHtml(pct)}%;"></div></div>
-          <div style="font-size:10px;color:var(--text2);">${escHtml(done)}/${escHtml(total)} tasks · ${escHtml(pct)}%${_prdHeldBadgeHTML(prd) ? ' ' + _prdHeldBadgeHTML(prd) : ''}</div>`;
+          <div style="font-size:10px;color:var(--text2);">${escHtml(t('render_progress_bar_tasks', [done, total, pct]))}${_prdHeldBadgeHTML(prd) ? ' ' + _prdHeldBadgeHTML(prd) : ''}</div>`;
 }
 
 function renderCurrentPosition(prd) {
@@ -36284,7 +36280,7 @@ function renderCurrentPosition(prd) {
       if (tst === 'in_progress' || tst === 'verifying' || tst === 'running_tests') {
         const stateIcon = tst === 'verifying' ? '⟳' : tst === 'running_tests' ? '🧪' : '▶';
         const stateLabel = tst === 'verifying' ? ' (verifying)' : tst === 'running_tests' ? ' (testing)' : '';
-        return `<div style="font-size:10px;color:var(--accent);margin-top:2px;">${stateIcon} Story ${si+1}: ${escHtml(st.title||'?')} · Task ${ti+1}: ${escHtml(tasks[ti].title||'?')}${stateLabel}</div>`;
+        return `<div style="font-size:10px;color:var(--accent);margin-top:2px;">${stateIcon} ${escHtml(t('render_current_position_story_task', [si + 1, st.title || '?', ti + 1, tasks[ti].title || '?']))}${stateLabel}</div>`;
       }
     }
   }
@@ -36314,7 +36310,7 @@ window.planProjectValueHtml = planProjectValueHtml;
 
 function renderAutomataCard(prd, alsoInHtml) {
   const id = prd.id || '';
-  const title = prd.title || '(no title)';
+  const title = prd.title || t('render_automata_card_no_title');
   const status = prd.status || 'draft';
   const type = prd.type || '';
   const isChecked = _automataState.selected.has(id);
@@ -36990,7 +36986,7 @@ function loadAutomataTemplatesPanel() {
       _automataRenderTemplates();
     })
     .catch(err => {
-      if (panel) panel.innerHTML = `<span style="color:var(--error);">Load failed: ${escHtml(err.message || String(err))}</span>`;
+      if (panel) panel.innerHTML = `<span style="color:var(--error);">${escHtml(t('load_automata_templates_panel_load_failed', [err.message || String(err)]))}</span>`;
     });
 }
 window.loadAutomataTemplatesPanel = loadAutomataTemplatesPanel;
@@ -37187,10 +37183,10 @@ function renderTemplateCard(tmpl) {
   const tags = (tmpl.tags || []).map(tag => `<span style="font-size:10px;padding:1px 6px;border-radius:10px;background:var(--bg2);border:1px solid var(--border);color:var(--text2);">${escHtml(tag)}</span>`).join('');
   const varCount = (tmpl.vars || []).length;
   const varInfo = varCount > 0
-    ? `<span style="font-size:10px;color:var(--text2);">${varCount} var${varCount === 1 ? '' : 's'}</span>`
+    ? `<span style="font-size:10px;color:var(--text2);">${escHtml(t(varCount === 1 ? 'render_template_card_vars_one' : 'render_template_card_vars_other', [varCount]))}</span>`
     : '';
   const useCount = tmpl.use_count > 0
-    ? `<span style="font-size:10px;color:var(--text2);">Used ${tmpl.use_count}×</span>`
+    ? `<span style="font-size:10px;color:var(--text2);">${escHtml(t('render_template_card_used', [tmpl.use_count]))}</span>`
     : '';
   const builtinBadge = tmpl.is_builtin
     ? `<span style="font-size:10px;padding:1px 6px;border-radius:10px;background:var(--bg2);border:1px solid var(--border);color:var(--text2);">${escHtml(t('automata_type_registry_builtin'))}</span>`
@@ -37300,12 +37296,12 @@ window.deleteTemplate = function(id) {
 
 window.openCloneToTemplateModal = function(prdId) {
   showModal({
-    title: 'Clone to Template',
+    title: t('open_clone_to_template_modal_clone_to_template'),
     body: `<div style="display:flex;flex-direction:column;gap:8px;">
       <div style="font-size:12px;color:var(--text2);">${escHtml(t('open_clone_to_template_modal_creates_a_reusable_template_from'))}</div>
       <input id="cloneTmplDesc" type="text" class="form-input" placeholder="${escHtml(t('automata_type_registry_description'))}" style="font-size:13px;">
     </div>`,
-    confirmLabel: 'Clone',
+    confirmLabel: t('open_clone_to_template_modal_clone'),
     onConfirm: () => {
       const description = (document.getElementById('cloneTmplDesc')||{}).value||'';
       apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId) + '/clone_to_template', {
@@ -37578,8 +37574,8 @@ function _automataEventsText(key, fallback) {
 // (the parent) and/or an Automaton (the child). Each carries its own label.
 function automataEventOwners(ev) {
   const owners = [];
-  if (ev.automation) owners.push({ label: _automataEventsText('automata_events_label_automation', 'Automation'), name: ev.automation });
-  if (ev.automaton) owners.push({ label: _automataEventsText('automata_events_label_automaton', 'Automaton'), name: ev.automaton });
+  if (ev.automation) owners.push({ label: t('automata_events_label_automation'), name: ev.automation });
+  if (ev.automaton) owners.push({ label: t('automata_events_label_automaton'), name: ev.automaton });
   return owners;
 }
 
@@ -37609,10 +37605,10 @@ function automataEventQuietHtml(ev) {
 // clicking it does not expand a row.
 function automataEventErrorHtml(ev) {
   const red = 'var(--error,#ef4444)';
-  const reasonLabel = _automataEventsText('automata_events_reason', 'Reason');
-  const nextLabel = _automataEventsText('automata_events_next_action', 'Next action');
-  const happened = _automataEventsText('automata_events_error_happened', 'What happened');
-  const fixText = ev.next_action || _automataEventsText('automata_events_error_fix_default', 'Open and fix');
+  const reasonLabel = t('automata_events_reason');
+  const nextLabel = t('automata_events_next_action');
+  const happened = t('automata_events_error_happened');
+  const fixText = ev.next_action || t('automata_events_error_fix_default');
   const tab = automataEventFixTab(ev);
   return `<div class="automata-event-error" role="alert" style="margin:6px 0;padding:8px 10px;border:1px solid ${red};border-left:4px solid ${red};border-radius:6px;background:var(--bg2,transparent);">`
     + `<div style="font-size:11px;color:${red};font-weight:600;">${escHtml(happened)}</div>`
@@ -37644,9 +37640,9 @@ function automataEventRowHtml(ev, expanded) {
   let body = '';
   if (expanded) {
     body = `<div class="automata-event-detail" style="margin-top:6px;font-size:12px;white-space:pre-wrap;word-break:break-word;">`
-      + (ev.detail ? `<div><strong>${escHtml(_automataEventsText('automata_events_detail', 'Detail'))}:</strong> ${escHtml(ev.detail)}</div>` : '')
-      + `<div><strong>${escHtml(_automataEventsText('automata_events_reason', 'Reason'))}:</strong> ${escHtml(ev.reason || '')}</div>`
-      + (ev.next_action ? `<div><strong>${escHtml(_automataEventsText('automata_events_next_action', 'Next action'))}:</strong> ${escHtml(ev.next_action)}</div>` : '')
+      + (ev.detail ? `<div><strong>${escHtml(t('automata_events_detail'))}:</strong> ${escHtml(ev.detail)}</div>` : '')
+      + `<div><strong>${escHtml(t('automata_events_reason'))}:</strong> ${escHtml(ev.reason || '')}</div>`
+      + (ev.next_action ? `<div><strong>${escHtml(t('automata_events_next_action'))}:</strong> ${escHtml(ev.next_action)}</div>` : '')
       + `</div>`;
   }
   // Each moved card (supervisor watch, recent decisions, infrastructure
@@ -37658,7 +37654,7 @@ function automataEventRowHtml(ev, expanded) {
     + `<span>${escHtml(when)}</span>`
     + `<span class="automata-event-kind automata-event-kind-${kind}" style="border:1px solid var(--border);border-radius:10px;padding:0 6px;">${kind}</span>`
     + (cardHelp ? automataEventsHelpLink(cardHelp) : '')
-    + (ev.project ? `<span class="automata-event-project">${escHtml(_automataEventsText('automata_events_project', 'Project'))}: <strong>${escHtml(ev.project)}</strong></span>` : '')
+    + (ev.project ? `<span class="automata-event-project">${escHtml(t('automata_events_project'))}: <strong>${escHtml(ev.project)}</strong></span>` : '')
     + `</div>`
     + `<div style="margin-top:4px;">${owners}</div>`
     + `<div class="automata-event-summary" style="font-size:13px;">${escHtml(ev.summary || '')}</div>`
@@ -37720,7 +37716,7 @@ function paintAutomataEvents(events, errorText) {
   // drawn, so a full page is never shown with the plan's rows missing.
   events = (events || []).filter(_eventsRowInScope);
   if (!events.length) {
-    list.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(_automataEventsText('automata_events_empty', 'No events yet.'))}</div>`;
+    list.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('automata_events_empty'))}</div>`;
     return;
   }
   list.innerHTML = events.map(ev => automataEventRowHtml(ev, _automataEventsState.expanded.has(String(ev.id)))).join('');
@@ -37752,12 +37748,12 @@ function renderAutomataEventsPanel() {
   if (!panel) return;
   panel.innerHTML = `<div id="automataEventsPanel" style="padding:24px 8px;">
     ${_automataScopeNoteHtml()}
-    <h3 style="margin:0 0 8px;font-size:15px;">${escHtml(_automataEventsText('automata_events_tab', 'Events'))}${automataEventsHelpLink('automata_events_help_tip')}</h3>
+    <h3 style="margin:0 0 8px;font-size:15px;">${escHtml(t('automata_events_tab'))}${automataEventsHelpLink('automata_events_help_tip')}</h3>
     ${automataEventsFilterHtml()}
     ${automataEventsStatusHtml()}
-    <div id="automataEventsList" style="color:var(--text2);font-size:12px;">${escHtml(_automataEventsText('automata_events_loading', 'Loading events…'))}</div>
+    <div id="automataEventsList" style="color:var(--text2);font-size:12px;">${escHtml(t('automata_events_loading'))}</div>
     <div id="automataEventsMoreWrap" style="margin-top:8px;">
-      <button type="button" id="automataEventsMore" data-events-more class="btn-secondary" style="font-size:12px;padding:4px 12px;display:none;">${escHtml(_automataEventsText('automata_events_load_more', 'Load more'))}</button>
+      <button type="button" id="automataEventsMore" data-events-more class="btn-secondary" style="font-size:12px;padding:4px 12px;display:none;">${escHtml(t('automata_events_load_more'))}</button>
       <span id="automataEventsMoreError" style="color:var(--error,#ef4444);font-size:12px;margin-left:8px;"></span>
     </div>
     <div id="automataEventsCards" class="automata-events-cards" style="margin-top:12px;">
@@ -37800,7 +37796,7 @@ function renderAutomataEventsPanel() {
 const _AUTOMATA_EVENTS_STATUS_IDS = ['automationOnboardingReportCard', 'automationSupervisorLoopCard', 'automationMergeShadowCard', 'automationReleaseReadinessCard', 'automationRequestWatchCard'];
 function automataEventsStatusHtml() {
   const slots = _AUTOMATA_EVENTS_STATUS_IDS.map(id => `<div id="${id}" class="prd-capacity-slot" style="display:none;margin:6px 0 0;"></div>`).join('');
-  const link = `<div style="font-size:11px;margin-top:6px;"><a href="#" onclick="event.preventDefault();navigate('settings');return false;" style="color:var(--accent2,#60a5fa);">${escHtml(_automataEventsText('automata_events_config_in_settings', 'Automata configuration is in Settings under Automata'))}</a></div>`;
+  const link = `<div style="font-size:11px;margin-top:6px;"><a href="#" onclick="event.preventDefault();navigate('settings');return false;" style="color:var(--accent2,#60a5fa);">${escHtml(t('automata_events_config_in_settings'))}</a></div>`;
   return `<div id="automataEventsStatus" style="margin-bottom:8px;">${slots}${link}</div>`;
 }
 // Show a slot only once its card drew content; hide it while it is empty.
@@ -37827,7 +37823,7 @@ function automataEventsStatusStop() {
 // its filters and each moved card. It follows the session_tag_help_tip pattern
 // and opens the Automata events howto; the title comes from the locale key.
 function automataEventsHelpLink(key) {
-  return `<a href="/diagrams.html#docs/howto/automata-events.md" target="_blank" rel="noopener" title="${escHtml(_automataEventsText(key, ''))}" aria-label="${escHtml(t('progress_help_label'))}" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:4px;">?</a>`;
+  return `<a href="/diagrams.html#docs/howto/automata-events.md" target="_blank" rel="noopener" title="${escHtml(t(key))}" aria-label="${escHtml(t('progress_help_label'))}" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:4px;">?</a>`;
 }
 
 // automataEventsCardHelpKey returns the locale key of the '?' help anchor for
@@ -37860,9 +37856,9 @@ function automataEventsFilterHtml() {
     const on = st.kinds.has(k);
     return `<button type="button" class="automata-events-chip automata-event-kind-${k}${on ? ' active' : ''}" data-events-kind="${k}" aria-pressed="${on ? 'true' : 'false'}" style="border:1px solid var(--border);border-radius:10px;padding:0 8px;font-size:11px;background:${on ? 'var(--accent2,#60a5fa)' : 'transparent'};color:${on ? 'var(--bg)' : 'var(--text2)'};cursor:pointer;">${escHtml(k)}</button>`;
   }).join('');
-  const kindLabel = _automataEventsText('automata_events_filter_kind', 'Kind');
-  const projectLabel = _automataEventsText('automata_events_filter_project', 'Project');
-  const searchLabel = _automataEventsText('automata_events_filter_search', 'Search events');
+  const kindLabel = t('automata_events_filter_kind');
+  const projectLabel = t('automata_events_filter_project');
+  const searchLabel = t('automata_events_filter_search');
   return `<div id="automataEventsFilters" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;">`
     + `<div class="automata-events-kinds" role="group" aria-label="${escHtml(kindLabel)}" style="display:flex;flex-wrap:wrap;gap:4px;">${chips}</div>`
     + `<select id="automataEventsProject" aria-label="${escHtml(projectLabel)}" style="font-size:12px;">${automataEventsProjectOptions()}</select>`
@@ -37878,7 +37874,7 @@ function automataEventsProjectOptions() {
   const sel = _eventsEffectiveProject();
   const names = new Set(st.projects);
   if (sel) names.add(sel);
-  const opts = [`<option value=""${sel ? '' : ' selected'}>${escHtml(_automataEventsText('automata_events_filter_all_projects', 'All projects'))}</option>`];
+  const opts = [`<option value=""${sel ? '' : ' selected'}>${escHtml(t('automata_events_filter_all_projects'))}</option>`];
   Array.from(names).sort().forEach(p => {
     opts.push(`<option value="${escHtml(p)}"${p === sel ? ' selected' : ''}>${escHtml(p)}</option>`);
   });
@@ -37914,7 +37910,7 @@ function automataEventsReload() {
   st.lastEvents = [];
   st.autoFill = 0;
   const list = document.getElementById('automataEventsList');
-  if (list) list.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(_automataEventsText('automata_events_loading', 'Loading events…'))}</div>`;
+  if (list) list.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('automata_events_loading'))}</div>`;
   const err = document.getElementById('automataEventsMoreError');
   if (err) err.textContent = '';
   automataEventsSyncControls();
@@ -37949,7 +37945,7 @@ function automataEventsLoad(append) {
     })
     .catch(err => {
       if (gen !== st.gen || !document.getElementById('automataEventsList')) return;
-      const msg = (_automataEventsText('automata_events_failed', 'Could not load events')) + ': ' + ((err && err.message) || String(err));
+      const msg = (t('automata_events_failed')) + ': ' + ((err && err.message) || String(err));
       if (append) {
         const more = document.getElementById('automataEventsMoreError');
         if (more) more.textContent = msg;
@@ -38119,7 +38115,7 @@ function openLaunchAutomatonWizard() {
     state._prdClusterProfiles = toArr(clusters, ['clusters','profiles']);
   });
   Promise.all([ensureBackends, ensureProfiles]).then(() => {
-    const profileOpts = ['<option value="__dir__">— project directory —</option>']
+    const profileOpts = ['<option value="__dir__">' + escHtml(t('open_launch_automaton_wizard_project_directory')) + '</option>']
       .concat((state._prdProjectProfiles || []).map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`));
     const types = ['software','research','operational','personal'];
     const typeBtns = types.map(tp =>
@@ -38142,7 +38138,7 @@ function openLaunchAutomatonWizard() {
       <div class="response-modal-header" style="display:flex;align-items:center;gap:8px;">
         <strong>⚡ ${escHtml(t('automata_wizard_title'))}</strong>
         <span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;">
-          <a href="/diagrams.html#docs/datawatch-definitions.md#launch-automaton-form" target="_blank" rel="noopener" title="${escHtml(t('automata_wizard_help_tip'))}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;" aria-label="Help">?</a>
+          <a href="/diagrams.html#docs/datawatch-definitions.md#launch-automaton-form" target="_blank" rel="noopener" title="${escHtml(t('automata_wizard_help_tip'))}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;" aria-label="${escHtml(t('progress_help_label'))}">?</a>
           <button class="btn-icon" onclick="_prdCloseModal()" title="${escHtml(t('btn_close'))}">&#10005;</button>
         </span>
       </div>
@@ -38186,7 +38182,7 @@ function openLaunchAutomatonWizard() {
 
         <!-- Title (optional) — full-width with mic. -->
         <div class="wizard-field">
-          <label class="wizard-label">${escHtml(t('automata_wizard_title_label'))} <span style="opacity:0.5;font-size:10px;">(optional)</span></label>
+          <label class="wizard-label">${escHtml(t('automata_wizard_title_label'))} <span style="opacity:0.5;font-size:10px;">${escHtml(t('open_launch_automaton_wizard_optional'))}</span></label>
           <div class="wizard-input-with-mic">
             <input id="wizardTitle" type="text" class="form-input"
               placeholder="${escHtml(t('automata_wizard_title_placeholder'))}" />
@@ -38319,7 +38315,7 @@ window._wizardBackendChanged = function() {
       modelWrap.innerHTML = renderModelSelect('wizardModel', '', '', backend);
       return;
     }
-    const opts = ['<option value="">(inherit)</option>']
+    const opts = ['<option value="">' + escHtml(t('new_prd_inherit')) + '</option>']
       .concat(models.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`));
     modelWrap.innerHTML = `<select id="wizardModel" class="form-select">${opts.join('')}</select>`;
   };
@@ -38646,22 +38642,22 @@ function renderDetailStoriesTree(prd) {
   return stories.map((st, si) => {
     const tasks = st.tasks || st.Tasks || [];
     const done = tasks.filter(t => (t.status || t.Status) === 'completed').length;
-    const taskRows = tasks.map((t, ti) => {
-      const sts = t.status || t.Status || 'pending';
+    const taskRows = tasks.map((tk, ti) => {
+      const sts = tk.status || tk.Status || 'pending';
       const icon = _taskStatusIcon(sts);
       const iconColor = { completed: 'var(--success)', in_progress: 'var(--accent)', running: 'var(--accent)', verifying: 'var(--accent)', running_tests: 'var(--accent)', waiting_capacity: 'var(--warning,#f59e0b)', waiting_decision: 'var(--warning,#f59e0b)', failed: 'var(--error)', blocked: 'var(--error)', review_needed: 'var(--warning,#f59e0b)' }[sts] || 'var(--text2)';
-      const sessionLink = t.session_id
-        ? `<span class="prd-task-session" onclick="event.stopPropagation();navigate('session-detail','${escHtml(t.session_id)}')" title="${escHtml(t('render_detail_stories_tree_go_to_session'))}">${escHtml(t('render_detail_stories_tree_session'))}</span>`
+      const sessionLink = tk.session_id
+        ? `<span class="prd-task-session" onclick="event.stopPropagation();navigate('session-detail','${escHtml(tk.session_id)}')" title="${escHtml(t('render_detail_stories_tree_go_to_session'))}">${escHtml(t('render_detail_stories_tree_session'))}</span>`
         : '';
-      const childPRD = t.child_prd_id
-        ? `<span class="prd-task-session" onclick="renderPRDDetailView(${escHtml(JSON.stringify(t.child_prd_id))})" title="${escHtml(t('render_detail_stories_tree_open_child_automaton'))}">${escHtml(t('render_detail_stories_tree_child_automaton'))}</span>`
+      const childPRD = tk.child_prd_id
+        ? `<span class="prd-task-session" onclick="renderPRDDetailView(${escHtml(JSON.stringify(tk.child_prd_id))})" title="${escHtml(t('render_detail_stories_tree_open_child_automaton'))}">${escHtml(t('render_detail_stories_tree_child_automaton'))}</span>`
         : '';
       return `<div class="prd-task-row" onclick="event.stopPropagation()">
         <span class="prd-task-icon" style="color:${iconColor};">${icon}</span>
-        <span class="prd-task-title">${escHtml(t.title || t.Title || '(task ' + (ti+1) + ')')}</span>
+        <span class="prd-task-title">${escHtml(tk.title || tk.Title || '(task ' + (ti+1) + ')')}</span>
         <span class="prd-task-status">${escHtml(sts)}</span>
         ${sessionLink}${childPRD}
-      </div>${renderTaskGateScopePlan(t)}${renderTaskFileDrift(t)}${renderTaskUndeclaredEdits(t)}`;
+      </div>${renderTaskGateScopePlan(tk)}${renderTaskFileDrift(tk)}${renderTaskUndeclaredEdits(tk)}`;
     }).join('');
     const verdicts = renderVerdicts(st.verdicts);
     // B99: same effective-status override as _renderStatusGraphs — if any task is
@@ -38678,7 +38674,7 @@ function renderDetailStoriesTree(prd) {
       <div class="prd-story-header" onclick="document.getElementById('${stId}-tasks').classList.toggle('hidden')">
         <span style="color:${stColor};font-size:14px;">${stIcon}</span>
         <span style="font-weight:600;color:var(--text);flex:1;">${escHtml(st.title || st.Title || 'Story ' + (si+1))}</span>
-        <span style="font-size:10px;color:var(--text2);">${done}/${tasks.length} tasks</span>
+        <span style="font-size:10px;color:var(--text2);">${escHtml(t('render_detail_stories_tree_tasks', [done, tasks.length]))}</span>
         ${verdicts}
       </div>
       <div id="${stId}-tasks" class="prd-story-tasks">${taskRows || `<em style="color:var(--text2);font-size:11px;">${t('prd_no_tasks')}</em>`}</div>
