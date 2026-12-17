@@ -1086,6 +1086,8 @@
   "daemon_alert_automation_budget_paused_body": "Automation „%1$s“ (%2$s) ist pausiert: %3$s. Sie wird um %4$s von selbst fortgesetzt.",
   "daemon_alert_automation_budget_resumed_title": "Automation fortgesetzt: Budget verfügbar",
   "daemon_alert_automation_budget_resumed_body": "Automation „%1$s“ (%2$s) wurde von selbst fortgesetzt: Das Budgetfenster wurde zurückgesetzt, und das %3$s-Limit hält sie nicht mehr an.",
+  "daemon_alert_automation_completed_title": "Automation abgeschlossen",
+  "daemon_alert_automation_completed_body": "Automation „%1$s“ abgeschlossen: %2$s ist ohne on_complete-Kante beendet.",
   "daemon_alert_automation_idle_title": "Automation %1$s im Leerlauf",
   "daemon_alert_automation_idle_body": "Automation %1$s (%2$s) ist seit %3$s Minuten im Leerlauf, ohne dass ein Mitglied läuft.",
   "daemon_alert_automation_waiting_for_you_title": "Automation wartet auf dich",

@@ -629,7 +629,7 @@ func (c *Coordinator) afterAdvance(a *Automation, eff *stepEffects) {
 		c.blocked(a, eff.blocked, eff.details)
 		c.emitTerminal(a)
 	case eff.completed:
-		c.alert(alerts.ExternalNotice(alerts.LevelInfo, "Automation completed", eff.info))
+		c.alert(alerts.CodeAutomationCompleted.Notice(alerts.LevelInfo, a.Name, eff.completedMember))
 		c.emitTerminal(a)
 	}
 	for _, s := range eff.starts {

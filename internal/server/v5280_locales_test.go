@@ -704,6 +704,7 @@ func TestLocales_CommonNavKeysPresent(t *testing.T) {
 		"daemon_alert_automation_blocked_task_title",
 		"daemon_alert_automation_budget_paused_title",
 		"daemon_alert_automation_budget_resumed_title",
+		"daemon_alert_automation_completed_title",
 		"daemon_alert_automation_idle_title",
 		"daemon_alert_automation_waiting_for_you_title",
 		"daemon_alert_automaton_cleanup_disk_full_title",

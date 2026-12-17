@@ -1086,6 +1086,8 @@
   "daemon_alert_automation_budget_paused_body": "Automation「%1$s」(%2$s) は一時停止中です: %3$s。%4$s に自動的に再開します。",
   "daemon_alert_automation_budget_resumed_title": "Automation を再開: 予算が利用可能になりました",
   "daemon_alert_automation_budget_resumed_body": "Automation「%1$s」(%2$s) が自動的に再開しました: 予算ウィンドウがリセットされ、%3$s の上限で停止しなくなりました。",
+  "daemon_alert_automation_completed_title": "Automation が完了しました",
+  "daemon_alert_automation_completed_body": "Automation「%1$s」が完了しました: %2$s は on_complete のエッジなしで終了しました。",
   "daemon_alert_automation_idle_title": "Automation %1$s がアイドル",
   "daemon_alert_automation_idle_body": "Automation %1$s (%2$s) は %3$s 分間アイドル状態で、実行中のメンバーがいません。",
   "daemon_alert_automation_waiting_for_you_title": "Automation があなたの回答を待っています",

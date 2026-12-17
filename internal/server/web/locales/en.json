@@ -1051,6 +1051,8 @@
   "daemon_alert_automation_budget_paused_body": "Automation \"%1$s\" (%2$s) is paused: %3$s. It resumes by itself at %4$s.",
   "daemon_alert_automation_budget_resumed_title": "Automation resumed: budget available",
   "daemon_alert_automation_budget_resumed_body": "Automation \"%1$s\" (%2$s) resumed by itself: the budget window reset and the %3$s ceiling no longer stops it.",
+  "daemon_alert_automation_completed_title": "Automation completed",
+  "daemon_alert_automation_completed_body": "Automation \"%1$s\" completed: %2$s finished with no on_complete edge",
   "daemon_alert_automation_idle_title": "Automation %1$s idle",
   "daemon_alert_automation_idle_body": "Automation %1$s (%2$s) has been idle for %3$s minutes with no member running.",
   "daemon_alert_automation_waiting_for_you_title": "Automation waiting for you",

@@ -1086,6 +1086,8 @@
   "daemon_alert_automation_budget_paused_body": "L'Automation « %1$s » (%2$s) est en pause : %3$s. Elle reprend d'elle-même à %4$s.",
   "daemon_alert_automation_budget_resumed_title": "Automation reprise : budget disponible",
   "daemon_alert_automation_budget_resumed_body": "L'Automation « %1$s » (%2$s) a repris d'elle-même : la fenêtre de budget a été réinitialisée et le plafond %3$s ne l'arrête plus.",
+  "daemon_alert_automation_completed_title": "Automation terminée",
+  "daemon_alert_automation_completed_body": "L'Automation « %1$s » est terminée : %2$s s'est achevé sans arête on_complete.",
   "daemon_alert_automation_idle_title": "Automation %1$s inactive",
   "daemon_alert_automation_idle_body": "L'Automation %1$s (%2$s) est inactive depuis %3$s minutes, sans aucun membre en cours d'exécution.",
   "daemon_alert_automation_waiting_for_you_title": "Automation en attente de votre réponse",
