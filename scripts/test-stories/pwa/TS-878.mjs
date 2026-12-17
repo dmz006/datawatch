@@ -47,12 +47,14 @@ await runStory(async (page) => {
   const bad = [];
   const seen = [];
   const same = (what, got, key, args) => {
+    if (typeof de[key] !== 'string') { bad.push(`${what}: ${key} is not in the German bundle`); return; }
     const want = fill(de[key], args).trim();
     seen.push({ what, key, got });
     if (got !== want) bad.push(`${what}: shows "${got}", want the German "${want}" (${key})`);
     else if (de[key] === en[key] && !SAME_IN_GERMAN.includes(key)) bad.push(`${what}: ${key} is the English text in de`);
   };
   const starts = (what, got, key) => {
+    if (typeof de[key] !== 'string') { bad.push(`${what}: ${key} is not in the German bundle`); return; }
     const prefix = de[key].split('%1$s')[0];
     seen.push({ what, key, got });
     if (!got.startsWith(prefix) || prefix === en[key].split('%1$s')[0]) bad.push(`${what}: shows "${got}", want it to start with the German "${prefix}" (${key})`);
