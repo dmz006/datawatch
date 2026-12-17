@@ -82,13 +82,14 @@ func TestAutonomousDeletePurgesMemoryWhenAccepted(t *testing.T) {
 		wantList  bool
 		wantSaves int
 		wantRole  string
+		wantDir   string
 	}{
-		{"purge, prd found", "&memory_strategy=purge", true, true, 0, "prd/prd-ok"},
-		{"archive, prd found", "&memory_strategy=archive", true, true, 1, "prd/prd-ok"},
-		{"archive, role filter", "&memory_strategy=archive&archive_role_filter=coder", true, true, 1, "coder"},
-		{"archive, explicit target", "&memory_strategy=archive&archive_to_scope=project-shared", true, true, 1, "prd/prd-ok"},
-		{"purge, prd not found", "&memory_strategy=purge", false, false, 0, ""},
-		{"keep, prd found", "&memory_strategy=keep", true, false, 0, ""},
+		{"purge, prd found", "&memory_strategy=purge", true, true, 0, "prd/prd-ok", "/proj"},
+		{"archive, prd found", "&memory_strategy=archive", true, true, 1, "prd/prd-ok", "/proj"},
+		{"archive, role filter", "&memory_strategy=archive&archive_role_filter=coder", true, true, 1, "coder", "/proj"},
+		{"archive, explicit target", "&memory_strategy=archive&archive_to_scope=persona-global", true, true, 1, "prd/prd-ok", ""},
+		{"purge, prd not found", "&memory_strategy=purge", false, false, 0, "", ""},
+		{"keep, prd found", "&memory_strategy=keep", true, false, 0, "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -112,8 +113,8 @@ func TestAutonomousDeletePurgesMemoryWhenAccepted(t *testing.T) {
 			if len(mem.saves) != tc.wantSaves {
 				t.Errorf("archive saves=%d, want %d", len(mem.saves), tc.wantSaves)
 			}
-			if tc.wantSaves > 0 && (len(mem.saves) == 0 || mem.saves[0] != "/proj") {
-				t.Errorf("archive target dir=%v, want [/proj]", mem.saves)
+			if tc.wantSaves > 0 && (len(mem.saves) == 0 || mem.saves[0] != tc.wantDir) {
+				t.Errorf("archive target dir=%v, want [%s]", mem.saves, tc.wantDir)
 			}
 			if tc.wantList && (len(mem.roles) == 0 || mem.roles[0] != tc.wantRole) {
 				t.Errorf("first list role=%v, want %q", mem.roles, tc.wantRole)
