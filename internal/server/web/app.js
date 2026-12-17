@@ -227,21 +227,38 @@ function _i18nPending() {
 // applyI18nDOM walks elements with `data-i18n="<key>"` and replaces their
 // textContent with t(key). Variants:
 //   data-i18n-attr="title"   → updates the named attribute instead of text
+//   data-i18n-attrs="title:key_a;aria-label:key_b"
+//                            → sets several attributes of one element, each from
+//                              its own key; it combines with data-i18n (the text)
 // A translation is never written as markup: the key is read back from the page
-// and t() returns it unchanged when no bundle holds it.
+// and t() returns it unchanged when no bundle holds it. Only the attributes in
+// _I18N_ATTRS_ALLOWED are written, so a page attribute cannot point at a
+// script, a link or a style.
+const _I18N_ATTRS_ALLOWED = ['title', 'aria-label', 'placeholder', 'alt'];
 function applyI18nDOM(root) {
   if (!root) return;
-  const els = root.querySelectorAll('[data-i18n]');
+  const els = root.querySelectorAll('[data-i18n], [data-i18n-attrs]');
   els.forEach(el => {
     const key = el.getAttribute('data-i18n');
-    if (!key) return;
-    const val = t(key);
-    const attr = el.getAttribute('data-i18n-attr');
-    if (attr) {
-      el.setAttribute(attr, val);
-    } else {
-      el.textContent = val;
+    if (key) {
+      const val = t(key);
+      const attr = el.getAttribute('data-i18n-attr');
+      if (attr) {
+        el.setAttribute(attr, val);
+      } else {
+        el.textContent = val;
+      }
     }
+    const pairs = el.getAttribute('data-i18n-attrs');
+    if (!pairs) return;
+    pairs.split(';').forEach(part => {
+      const i = part.indexOf(':');
+      if (i < 0) return;
+      const name = part.slice(0, i).trim();
+      const attrKey = part.slice(i + 1).trim();
+      if (!attrKey || !_I18N_ATTRS_ALLOWED.includes(name)) return;
+      el.setAttribute(name, t(attrKey));
+    });
   });
 }
 window.applyI18nDOM = applyI18nDOM;
@@ -3211,8 +3228,8 @@ function navigate(view, sessionId, fromPopstate) {
   if (fab) {
     if (view === 'sessions') {
       fab.textContent = '+';
-      fab.title = t('fab_new_session')||'Start a new session';
-      fab.setAttribute('aria-label', 'New session');
+      fab.title = t('fab_new_session');
+      fab.setAttribute('aria-label', t('sessions_fab_new'));
       fab.onclick = openNewSessionModal;
       fab.classList.remove('hidden');
     } else if (view === 'autonomous') {
@@ -3232,7 +3249,7 @@ function navigate(view, sessionId, fromPopstate) {
     headerSearchBtn.style.display =
       (view === 'sessions' || view === 'autonomous') ? 'inline-flex' : 'none';
     headerSearchBtn.title =
-      view === 'autonomous' ? 'Toggle Automata filters' : 'Toggle search & filters';
+      view === 'autonomous' ? t('navigate_toggle_automata_filters') : t('navigate_toggle_search_filters');
   }
   // v6.12.0 — operator-directed: ? help icon left of search.
   // Visible on Sessions list and inside Session detail (with anchor for
@@ -3263,8 +3280,8 @@ function navigate(view, sessionId, fromPopstate) {
       // Per-view tooltip: Alerts names its own howto; the generic title
       // (the index.html default) goes back to every other view.
       helpLink.title = view === 'alerts'
-        ? (t('alerts_help_tip') || 'Open the Alerts howto — explains alert rules, quick replies, and notifications')
-        : 'Open documentation for this view';
+        ? t('alerts_help_tip')
+        : t('navigate_open_documentation_for_view');
       helpLink.style.display = 'inline-flex';
     } else {
       helpLink.style.display = 'none';
@@ -8543,7 +8560,7 @@ function renderScopeButton() {
   const btn = document.getElementById('headerScopeBtn');
   if (!btn) return;
   const label = _scopeLabel();
-  const text = t('header_scope_button_label', [label]) || ('Scope: ' + label);
+  const text = t('header_scope_button_label', [label]);
   btn.setAttribute('aria-label', text);
   btn.setAttribute('title', text);
   btn.setAttribute('aria-expanded', _headerModalIsOpen(_SCOPE_MODAL_ID) ? 'true' : 'false');
@@ -33568,10 +33585,10 @@ function _serverShortName(name) {
 function _serverButtonInfo() {
   const active = state.activeServer;
   if (active === 'all') {
-    return { kind: 'all', name: t('server_dropdown_all') || 'All servers', short: t('server_all_label') || 'All', unreachable: false };
+    return { kind: 'all', name: t('server_dropdown_all'), short: t('server_all_label'), unreachable: false };
   }
   if (!active) {
-    const local = _localHostname || t('server_local_label') || 'This server';
+    const local = _localHostname || t('server_local_label');
     return { kind: 'local', name: local, short: local, unreachable: false };
   }
   const peer = _pickerServers().find(s => s.name === active);
@@ -33588,8 +33605,8 @@ function renderServerDropdown() {
     const btn = document.getElementById('serverPickerBtn');
     if (!btn) return;
     const info = _serverButtonInfo();
-    const full = info.name + (info.unreachable ? ' ' + (t('server_dropdown_unreachable') || '(unreachable)') : '');
-    const label = t('header_server_button_label', [full]) || ('Server: ' + full);
+    const full = info.name + (info.unreachable ? ' ' + t('server_dropdown_unreachable') : '');
+    const label = t('header_server_button_label', [full]);
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', full);
     btn.setAttribute('aria-expanded', _headerModalIsOpen('serverPickerModal') ? 'true' : 'false');
@@ -34258,9 +34275,9 @@ function _wsConnState(connected, attempt, online) {
 }
 
 function _wsStateLabel(st, attempt) {
-  if (st === 'connected') return 'Connected';
-  if (st === 'offline') return 'Offline';
-  return 'Reconnecting (attempt ' + Math.max(1, attempt | 0) + ')';
+  if (st === 'connected') return t('status_connected');
+  if (st === 'offline') return t('ws_state_label_offline');
+  return t('ws_state_label_reconnecting_attempt', [Math.max(1, attempt | 0)]);
 }
 
 function updateStatusDot() {
@@ -37408,13 +37425,13 @@ function _automataSyncFab(tab) {
     // The Templates tab reuses the same shared FAB the Sessions and Automata
     // views repurpose per view.
     fab.textContent = '+';
-    fab.title = t('fab_new_template')||'New template';
-    fab.setAttribute('aria-label', 'New template');
+    fab.title = t('fab_new_template');
+    fab.setAttribute('aria-label', t('automata_sync_fab_new_template'));
     fab.onclick = openTemplateCreateModal;
   } else {
     fab.textContent = '⚡';
-    fab.title = t('fab_launch_auto')||'Launch Automaton';
-    fab.setAttribute('aria-label', t('fab_launch_auto')||'Launch Automaton');
+    fab.title = t('fab_launch_auto');
+    fab.setAttribute('aria-label', t('fab_launch_auto'));
     fab.onclick = openLaunchAutomatonWizard;
   }
   fab.classList.remove('hidden');
@@ -71897,9 +71914,9 @@ function _applyPwaExpanded() {
   document.documentElement.classList.toggle('pwa-expanded', _pwaExpanded);
   const btn = document.getElementById('headerFullscreenBtn');
   if (_pwaExpanded) {
-    if (btn) { btn.innerHTML = '&#9645;'; btn.title = 'Restore window size'; btn.style.opacity = '1'; }
+    if (btn) { btn.innerHTML = '&#9645;'; btn.title = tOr('apply_pwa_expanded_restore_window_size', 'Restore window size'); btn.style.opacity = '1'; }
   } else {
-    if (btn) { btn.innerHTML = '&#9974;'; btn.title = 'Expand window'; btn.style.opacity = '0.7'; }
+    if (btn) { btn.innerHTML = '&#9974;'; btn.title = tOr('apply_pwa_expanded_expand_window', 'Expand window'); btn.style.opacity = '0.7'; }
   }
 }
 // Restore on load -- #headerFullscreenBtn is static markup in index.html,
@@ -71907,6 +71924,7 @@ function _applyPwaExpanded() {
 // body) script runs, same assumption every other top-level
 // getElementById call in this file already makes.
 _applyPwaExpanded();
+onI18nReady(_applyPwaExpanded);
 
 function toggleFullscreen() {
   _pwaExpanded = !_pwaExpanded;
