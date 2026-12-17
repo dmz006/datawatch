@@ -69,7 +69,7 @@ func TestDaemonStartWiring(t *testing.T) {
 	if n := strings.Count(src, "mgr.AddOnSessionStart("); n != 2 {
 		t.Errorf("start callbacks added = %d, want 2", n)
 	}
-	if n := strings.Count(src, `"%s: started (%s)"`); n != 1 {
+	if n := strings.Count(src, "alertStore.AddNotice(sessionStartedNotice(sess), sess.FullID)"); n != 1 {
 		t.Errorf("start alerts = %d, want 1", n)
 	}
 	listener, report := strings.Index(src, "alertStore.AddListener(func"), strings.Index(src, "reportSessionNotices(mgr)")

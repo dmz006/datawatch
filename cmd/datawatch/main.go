@@ -2646,18 +2646,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// git.push_on_complete policy ("never" skips the step entirely)
 	// and surface a push that did not land as a warn-level system
 	// alert. The hook runs inline inside Terminate and must be fast;
-	// alertStore.AddSystem is a local mutex-guarded append, which it
+	// alertStore.AddSystemNotice is a local mutex-guarded append, which it
 	// is.
 	agentMgr.PushPolicy = func() string { return cfg.Git.EffectivePushOnComplete() }
 	agentMgr.OnTeardownPushFailure = func(a *agentspkg.Agent, rep agentspkg.TeardownPushReport) {
-		reason := rep.Reason
-		if reason == "" {
-			reason = "unknown reason"
-		}
-		body := fmt.Sprintf(
-			"agent %s (project %s): teardown push did not land (attempted=%t, branch=%q, unpushed=%d) — %s",
-			a.ID, a.ProjectProfile, rep.Attempted, rep.Branch, rep.Count, reason)
-		alertStore.AddSystem(alertspkg.LevelWarn, "Agent teardown push failed", body)
+		alertStore.AddSystemNotice(teardownPushFailedNotice(a, rep))
 		fmt.Fprintf(os.Stderr, "[agents] teardown push for agent %s: %v\n", a.ID, rep)
 	}
 
@@ -2800,11 +2793,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}))
 	// Create an alert when any session starts so it appears in alerts view for all backends
 	mgr.AddOnSessionStart(func(sess *session.Session) {
-		alertStore.Add(alertspkg.LevelInfo,
-			fmt.Sprintf("%s: started (%s)", sessionLabel(sess), sess.BackendFamily),
-			truncate(sess.Task, 100),
-			sess.FullID,
-		)
+		alertStore.AddNotice(sessionStartedNotice(sess), sess.FullID)
 		// alpha.34a #202 — auto-install Claude Code hook scripts so the
 		// Status sub-tab lights up. Default ON; YAML opt-out via
 		// session.auto_install_hooks=false. Best-effort: failures don't
@@ -3880,12 +3869,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					// alert, at most once per peer per daemon run (the
 					// one-line warning itself is also logged and surfaced in
 					// create/update responses).
-					tlsWarnTracker := server.NewTLSPeerWarnTracker(func(peerName, warning string) {
-						alertStore.AddSystem(
-							alertspkg.LevelWarn,
-							"Peer certificate not verified",
-							warning,
-						)
+					tlsWarnTracker := server.NewTLSPeerWarnTracker(func(peerName, _ string) {
+						alertStore.AddSystemNotice(alertspkg.CodePeerCertificateNotVerified.Notice(alertspkg.LevelWarn, peerName))
 					})
 					httpServer.SetTLSPeerWarnTracker(tlsWarnTracker)
 					// Startup sweep: a seeded/stored peer whose certificate
@@ -5800,8 +5785,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 								// normal budget and finally fails the task with it.
 								log.Printf("[autonomous] attempt limit hit for session %s task %s/%s: %v",
 									task.SessionID, task.PRDID, task.ID, limErr)
-								alertspkg.EmitSystem(alertspkg.LevelError, "Task attempt limit hit",
-									fmt.Sprintf("session=%s prd=%s task=%s: %v", task.SessionID, prd.ID, task.Title, limErr))
+								alertspkg.EmitNotice(alertspkg.CodeTaskAttemptLimitHit.Notice(alertspkg.LevelError,
+									task.SessionID, prd.ID, task.Title, limErr.Error()))
 								stallErr = limErr
 								break waitLoop
 							}
@@ -5990,8 +5975,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 										autonomousMgrRef.SetTaskRunnerEvidence(task, newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model))
 									}
 									_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerIdleDetector, Reason: idleDetectorEndReason(idleObs)})
-									alertspkg.EmitSystem(alertspkg.LevelError, "Task session idle without completion",
-										fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, idleReason))
+									alertspkg.EmitNotice(alertspkg.CodeTaskSessionIdle.Notice(alertspkg.LevelError,
+										prd.ID, task.Title, idleReason))
 									stallErr = withRunnerExitStatus(autonomouspkg.SessionIdleError(idleObs), task.RunnerEvidence)
 									break waitLoop
 								}
@@ -6018,8 +6003,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 								log.Printf("[autonomous] pi failure line found for session %s task %s/%s; failing the attempt at once",
 									task.SessionID, task.PRDID, task.ID)
 								_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerExitSilence, Reason: exitSilenceEndReason(reason)})
-								alertspkg.EmitSystem(alertspkg.LevelError, "Task session failed",
-									fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, reason))
+								alertspkg.EmitNotice(alertspkg.CodeTaskSessionFailed.Notice(alertspkg.LevelError,
+									prd.ID, task.Title, reason))
 								stallErr = withRunnerExitStatus(autonomouspkg.ExitSilenceError(reason), task.RunnerEvidence)
 								break waitLoop
 							}
@@ -6046,8 +6031,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									autonomousMgrRef.SetTaskRunnerEvidence(task, newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model))
 								}
 								_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerExitSilence, Reason: exitSilenceEndReason(reason)})
-								alertspkg.EmitSystem(alertspkg.LevelError, "Task session exited silently",
-									fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, reason))
+								alertspkg.EmitNotice(alertspkg.CodeTaskSessionExitedSilently.Notice(alertspkg.LevelError,
+									prd.ID, task.Title, reason))
 								stallErr = withRunnerExitStatus(autonomouspkg.ExitSilenceError(reason), task.RunnerEvidence)
 								break waitLoop
 							}
@@ -6113,8 +6098,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 											appendDescendantEvidence(ev, descendantEvidenceLines(ended))
 											appendDescendantEvidence(ev, descendantEvidenceLines(survivors))
 										})
-										alertspkg.EmitSystem(alertspkg.LevelError, "Task worker descendant-only stall",
-											fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, reason))
+										alertspkg.EmitNotice(alertspkg.CodeTaskWorkerDescendantStall.Notice(alertspkg.LevelError,
+											prd.ID, task.Title, reason))
 										stallErr = withRunnerExitStatus(autonomouspkg.DescendantStallError(reason), task.RunnerEvidence)
 										break waitLoop
 									}
@@ -7956,10 +7941,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						defer func() {
 							if r := recover(); r != nil {
 								log.Printf("[autonomous] ui prompt escalation handler panic for %s: %v", ev.SessionFullID, r)
-								alertStore.Add(alertspkg.LevelError,
-									"ui prompt escalation for "+ev.SessionFullID+" failed",
-									fmt.Sprintf("the escalation handler panicked: %v", r),
-									ev.SessionFullID)
+								alertStore.AddNotice(uiPromptEscalationFailedNotice(ev.SessionFullID, r), ev.SessionFullID)
 							}
 						}()
 						q, _, err := autonomouspkg.RaiseUIPromptEscalation(uiPromptEscalationDeps, ev)
@@ -10590,16 +10572,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		}
 		// Local alert store: skip running↔waiting_input oscillation to reduce noise
 		if !isPromptOscillation {
-			level := alertspkg.LevelInfo
-			if sess.State == session.StateKilled || sess.State == session.StateFailed {
-				level = alertspkg.LevelWarn
-			}
 			body, _ := stateAlertText(sess, old, event)
-			alertStore.Add(level,
-				fmt.Sprintf("%s: %s → %s", sessionLabel(sess), old, sess.State),
-				body,
-				sess.FullID,
-			)
+			alertStore.AddNotice(sessionStateChangedNotice(sess, old, body), sess.FullID)
 		}
 		// BL346 / GH#117 — publish FCM/push lifecycle events for terminal-state and start transitions.
 		// Skip oscillation AND waiting_input (NeedsInputHandler sends richer content for that).
@@ -10733,11 +10707,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		}
 		remoteBundleMu.Unlock()
 		// Local alert store
-		alertStore.Add(alertspkg.LevelInfo,
-			fmt.Sprintf("%s: waiting for input", sessionLabel(sess)),
-			alertBody,
-			sess.FullID,
-		)
+		alertStore.AddNotice(alertspkg.CodeSessionWaitingForInput.Notice(alertspkg.LevelInfo, sessionLabel(sess), alertBody), sess.FullID)
 		fireInputSchedules(schedStore, mgr, sess)
 	}
 	// Alert gate: a needs-input detection becomes a real alert only after the
@@ -10779,11 +10749,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 
 	// BL355: zombie detection — alert when Claude process dies in active session.
 	mgr.SetClaudeAliveChangeHandler(func(sess *session.Session) {
-		alertStore.Add(alertspkg.LevelWarn,
-			fmt.Sprintf("%s: Claude process exited", sessionLabel(sess)),
-			fmt.Sprintf("Session %q appears active but the Claude process is no longer running in the tmux pane.", sess.Name),
-			sess.FullID,
-		)
+		alertStore.AddNotice(alertspkg.CodeSessionClaudeProcessExited.Notice(alertspkg.LevelWarn, sessionLabel(sess), sess.Name), sess.FullID)
 		server.PublishToTopic("alerts", server.PushEvent{
 			Title:   sessionLabel(sess) + " · zombie",
 			Message: fmt.Sprintf("Session %q: Claude process exited but session is still active.", sess.Name),
@@ -13663,6 +13629,31 @@ func sessionLabel(sess *session.Session) string {
 		return fmt.Sprintf("%s: %s [%s]", sess.Hostname, sess.Name, sess.ID)
 	}
 	return fmt.Sprintf("%s: %s", sess.Hostname, sess.ID)
+}
+
+func teardownPushFailedNotice(a *agentspkg.Agent, rep agentspkg.TeardownPushReport) alertspkg.Notice {
+	reason := rep.Reason
+	if reason == "" {
+		reason = "unknown reason"
+	}
+	return alertspkg.CodeAgentTeardownPushFailed.Notice(alertspkg.LevelWarn,
+		a.ID, a.ProjectProfile, strconv.FormatBool(rep.Attempted), rep.Branch, strconv.Itoa(rep.Count), reason)
+}
+
+func sessionStartedNotice(sess *session.Session) alertspkg.Notice {
+	return alertspkg.CodeSessionStarted.Notice(alertspkg.LevelInfo, sessionLabel(sess), sess.BackendFamily, truncate(sess.Task, 100))
+}
+
+func uiPromptEscalationFailedNotice(sessionFullID string, recovered any) alertspkg.Notice {
+	return alertspkg.CodeSessionUIPromptEscalationFailed.Notice(alertspkg.LevelError, sessionFullID, fmt.Sprint(recovered))
+}
+
+func sessionStateChangedNotice(sess *session.Session, old session.State, detail string) alertspkg.Notice {
+	level := alertspkg.LevelInfo
+	if sess.State == session.StateKilled || sess.State == session.StateFailed {
+		level = alertspkg.LevelWarn
+	}
+	return alertspkg.CodeSessionStateChanged.Notice(level, sessionLabel(sess), string(old), string(sess.State), detail)
 }
 
 // truncate shortens a string to at most n runes, appending "..." if truncated.
