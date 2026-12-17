@@ -66121,24 +66121,24 @@ function loadPushPanel() {
     if (!panel) return;
     const regs = (data && data.registrations) || [];
     const statusText = regs.length > 0
-      ? `${t('push_registered') || 'Push notifications active'} (${regs.length})`
-      : (t('push_not_registered') || 'Push notifications not configured');
+      ? `${t('push_registered')} (${regs.length})`
+      : t('push_not_registered');
     const statusColor = regs.length > 0 ? 'var(--success,#10b981)' : 'var(--text2)';
     panel.innerHTML = `
       <div style="margin-bottom:10px;font-size:13px;color:${statusColor};">${escHtml(statusText)}</div>
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">Register endpoint</div>
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('load_push_panel_register_endpoint'))}</div>
         <input id="pushEndpointInput" type="url" placeholder="https://up.example.com/UP?token=…"
           style="width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="pushRegister()">Register</button>
+        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="pushRegister()">${escHtml(t('load_push_panel_register'))}</button>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
         <button class="btn-secondary" style="font-size:12px;padding:6px 14px;" onclick="pushSendTest()">
-          ${t('push_test_btn') || 'Send test notification'}
+          ${escHtml(t('push_test_btn'))}
         </button>
       </div>
       ${regs.length > 0 ? `
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">Registrations (${regs.length})</div>
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('load_push_panel_registrations', [regs.length]))}</div>
       ${regs.map(r => `<div style="padding:8px 0;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;">
         <div style="flex:1;font-size:12px;word-break:break-all;opacity:0.8;">${escHtml(r.endpoint||r.id||'')}</div>
         <button class="btn-icon" style="font-size:13px;color:var(--error);flex-shrink:0;" onclick="${escHtml(`pushUnregister(${JSON.stringify(r.id)})`)}">&times;</button>
@@ -66153,21 +66153,21 @@ window.loadPushPanel = loadPushPanel;
 
 window.pushRegister = function() {
   const endpoint = (document.getElementById('pushEndpointInput')||{}).value||'';
-  if (!endpoint) { showToast('Endpoint URL required', 'error'); return; }
+  if (!endpoint) { showToast(t('push_register_endpoint_url_required'), 'error'); return; }
   apiFetch('/api/push/register', { method: 'POST', body: JSON.stringify({ endpoint }) })
-    .then(() => { showToast('Registered', 'success', 2000); loadPushPanel(); })
+    .then(() => { showToast(t('push_register_registered'), 'success', 2000); loadPushPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
 window.pushUnregister = function(id) {
   apiFetch('/api/push/unregister', { method: 'DELETE', body: JSON.stringify({ id }) })
-    .then(() => { showToast('Unregistered', 'success', 2000); loadPushPanel(); })
+    .then(() => { showToast(t('push_unregister_unregistered'), 'success', 2000); loadPushPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
 window.pushSendTest = function() {
   apiFetch('/api/push/notify', { method: 'POST', body: JSON.stringify({ title: 'datawatch test', message: 'Push notification test from Settings' }) })
-    .then(() => showToast('Test notification sent', 'success', 2000))
+    .then(() => showToast(t('push_send_test_test_notification_sent'), 'success', 2000))
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
@@ -69767,35 +69767,35 @@ window.smokeProfile = smokeProfile;
 window.deleteProfile = deleteProfile;
 
 function testMemoryConnection() {
-  showToast('Testing Ollama embedding…', 'info', 2000);
+  showToast(t('test_memory_connection_testing_ollama_embedding'), 'info', 2000);
   apiFetch('/api/memory/test')
     .then(data => {
       if (data.success) {
-        showToast(`Ollama OK: ${data.model} (${data.dimensions}d vectors)`, 'success', 4000);
+        showToast(t('test_memory_connection_ollama_ok', [data.model, data.dimensions]), 'success', 4000);
       } else {
-        showToast(`Ollama test failed: ${data.error}`, 'error', 6000);
+        showToast(t('test_memory_connection_ollama_test_failed', [data.error]), 'error', 6000);
       }
     })
-    .catch(e => showToast('Test failed: ' + e.message, 'error'));
+    .catch(e => showToast(t('test_memory_connection_test_failed', [e.message]), 'error'));
 }
 
 function testAndEnableMemory(checkbox) {
   if (checkbox.checked) {
     // Enabling — test first
-    showToast('Testing Ollama before enabling memory…', 'info', 2000);
+    showToast(t('test_and_enable_memory_testing_before_enabling'), 'info', 2000);
     apiFetch('/api/memory/test')
       .then(data => {
         if (data.success) {
           saveGeneralField('memory.enabled', true);
-          showToast(`Memory enabled (${data.model}, ${data.dimensions}d)`, 'success', 3000);
+          showToast(t('test_and_enable_memory_memory_enabled', [data.model, data.dimensions]), 'success', 3000);
         } else {
           checkbox.checked = false;
-          showToast(`Cannot enable memory: ${data.error}`, 'error', 6000);
+          showToast(t('test_and_enable_memory_cannot_enable', [data.error]), 'error', 6000);
         }
       })
       .catch(e => {
         checkbox.checked = false;
-        showToast('Cannot enable memory: ' + e.message, 'error');
+        showToast(t('test_and_enable_memory_cannot_enable', [e.message]), 'error');
       });
   } else {
     // Disabling — no test needed
@@ -70308,15 +70308,15 @@ function loadDeviceAliasesPanel() {
     // other Settings cards (project standard: 6px 12px).
     el.innerHTML = `<div style="padding:6px 12px;">
       <details style="margin-bottom:8px;">
-        <summary style="cursor:pointer;font-size:11px;font-weight:600;color:var(--accent);padding:4px 0;">+ Add alias</summary>
+        <summary style="cursor:pointer;font-size:11px;font-weight:600;color:var(--accent);padding:4px 0;">${escHtml(t('load_device_aliases_panel_add_alias'))}</summary>
         <div style="display:flex;gap:4px;flex-wrap:wrap;padding:6px 0;">
-          <input id="aliasName" type="text" placeholder="Alias (short name)" style="flex:1;min-width:80px;font-size:11px;padding:4px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
-          <input id="aliasServer" type="text" placeholder="Server name" style="flex:1;min-width:80px;font-size:11px;padding:4px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
-          <button class="btn-primary" style="font-size:11px;padding:4px 12px;" onclick="aliasCreate()">Add</button>
+          <input id="aliasName" type="text" placeholder="${escHtml(t('load_device_aliases_panel_alias_short_name'))}" style="flex:1;min-width:80px;font-size:11px;padding:4px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
+          <input id="aliasServer" type="text" placeholder="${escHtml(t('load_device_aliases_panel_server_name'))}" style="flex:1;min-width:80px;font-size:11px;padding:4px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
+          <button class="btn-primary" style="font-size:11px;padding:4px 12px;" onclick="aliasCreate()">${escHtml(t('load_device_aliases_panel_add'))}</button>
         </div>
       </details>
       ${aliases.length === 0
-        ? '<div style="opacity:0.7;font-size:12px;">No aliases — add one above or via YAML <code>device_aliases</code>.</div>'
+        ? `<div style="opacity:0.7;font-size:12px;">${escHtml(t('load_device_aliases_panel_no_aliases', ['\u0001'])).replace('\u0001', '<code>device_aliases</code>')}</div>`
         : aliases.map(a => {
             const safeAlias = JSON.stringify(a.alias||'');
             return `<div style="padding:5px 0;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;">
@@ -70326,20 +70326,20 @@ function loadDeviceAliasesPanel() {
             </div>`;
           }).join('')}
     </div>`;
-  }).catch(() => { el.innerHTML = '<div style="padding:6px 12px;"><span style="color:var(--error);font-size:12px;">Failed to load device aliases.</span></div>'; });
+  }).catch(() => { el.innerHTML = `<div style="padding:6px 12px;"><span style="color:var(--error);font-size:12px;">${escHtml(t('load_device_aliases_panel_failed_to_load'))}</span></div>`; });
 }
 window.loadDeviceAliasesPanel = loadDeviceAliasesPanel;
 window.aliasCreate = function() {
   const alias = (document.getElementById('aliasName')||{}).value||'';
   const server = (document.getElementById('aliasServer')||{}).value||'';
-  if (!alias || !server) { showToast('Alias and server are required', 'error'); return; }
+  if (!alias || !server) { showToast(t('alias_create_alias_and_server_required'), 'error'); return; }
   apiFetch('/api/device-aliases', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ alias, server }) })
-    .then(() => { showToast('Alias created', 'success', 2000); loadDeviceAliasesPanel(); })
+    .then(() => { showToast(t('alias_create_alias_created'), 'success', 2000); loadDeviceAliasesPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 window.aliasDelete = function(alias) {
   apiFetch(`/api/device-aliases/${encodeURIComponent(alias)}`, { method: 'DELETE' })
-    .then(() => { showToast('Alias deleted', 'success', 2000); loadDeviceAliasesPanel(); })
+    .then(() => { showToast(t('alias_delete_alias_deleted'), 'success', 2000); loadDeviceAliasesPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
@@ -70584,14 +70584,14 @@ function loadKgPanel() {
     el._init = true;
     el.innerHTML = `
       <div class="obs-row obs-row-flush" style="margin-bottom:8px;">
-        <input id="kgEntityInput" type="text" placeholder="Entity to query…" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
-        <button class="btn-primary obs-tap" style="font-size:11px;" onclick="kgQuery()">Query</button>
+        <input id="kgEntityInput" type="text" placeholder="${escHtml(t('load_kg_panel_entity_to_query'))}" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
+        <button class="btn-primary obs-tap" style="font-size:11px;" onclick="kgQuery()">${escHtml(t('load_kg_panel_query'))}</button>
       </div>
       <div class="obs-row obs-row-flush" style="margin-bottom:10px;">
-        <input id="kgSubject" type="text" placeholder="Subject" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
-        <input id="kgPredicate" type="text" placeholder="Predicate" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
-        <input id="kgObject" type="text" placeholder="Object" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
-        <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="kgAddTriple()">Add triple</button>
+        <input id="kgSubject" type="text" placeholder="${escHtml(t('load_kg_panel_subject'))}" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
+        <input id="kgPredicate" type="text" placeholder="${escHtml(t('load_kg_panel_predicate'))}" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
+        <input id="kgObject" type="text" placeholder="${escHtml(t('load_kg_panel_object'))}" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" />
+        <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="kgAddTriple()">${escHtml(t('load_kg_panel_add_triple'))}</button>
       </div>
       <div id="kgResults" class="obs-kg-results" style="font-size:11px;color:var(--text2);"></div>`;
   }
@@ -70601,12 +70601,12 @@ window.kgQuery = function() {
   const entity = (document.getElementById('kgEntityInput')||{}).value||'';
   if (!entity) return;
   const res = document.getElementById('kgResults');
-  if (res) res.textContent = t('state_querying') || 'Querying…';
+  if (res) res.textContent = t('state_querying');
   apiFetch(`/api/memory/kg/query?entity=${encodeURIComponent(entity)}`).then(data => {
     if (!res) return;
     const triples = Array.isArray(data) ? data : (data?.triples || []);
-    if (triples.length === 0) { res.textContent = t('kg_no_triples_for_entity') || 'No triples found for this entity.'; return; }
-    res.innerHTML = `<div style="font-size:10px;opacity:0.6;margin-bottom:4px;">${triples.length} triple${triples.length===1?'':'s'}</div>`
+    if (triples.length === 0) { res.textContent = t('kg_no_triples_for_entity'); return; }
+    res.innerHTML = `<div style="font-size:10px;opacity:0.6;margin-bottom:4px;">${escHtml(t(triples.length === 1 ? 'kg_query_triples_one' : 'kg_query_triples_other', [triples.length]))}</div>`
       + triples.map(t => `<div class="obs-kg-triple" style="padding:3px 0;border-top:1px solid var(--border);font-family:monospace;">
         <span style="color:var(--accent);">${escHtml(t.subject||'')}</span>
         <span style="opacity:0.6;margin:0 4px;">${escHtml(t.predicate||'')}</span>
@@ -70619,10 +70619,10 @@ window.kgAddTriple = function() {
   const subject = (document.getElementById('kgSubject')||{}).value||'';
   const predicate = (document.getElementById('kgPredicate')||{}).value||'';
   const object = (document.getElementById('kgObject')||{}).value||'';
-  if (!subject || !predicate || !object) { showToast('Subject, predicate, object all required', 'error'); return; }
+  if (!subject || !predicate || !object) { showToast(t('kg_add_triple_all_required'), 'error'); return; }
   apiFetch('/api/memory/kg/add', { method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ subject, predicate, object, source: 'pwa' }) })
-    .then(() => { showToast('Triple added', 'success', 2000); kgQuery(); })
+    .then(() => { showToast(t('kg_add_triple_triple_added'), 'success', 2000); kgQuery(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
