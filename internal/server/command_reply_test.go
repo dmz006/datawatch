@@ -569,10 +569,12 @@ func TestDaemonReplyRestartNoticesHaveOnlyCodeAndArgs(t *testing.T) {
 	settleWS(t, conn)
 
 	s.handleRestart(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/restart", nil))
-	if got := noticeText(t, conn); !strings.HasPrefix(got, "Warning: eBPF enabled but CAP_BPF missing") {
-		t.Errorf("first notice = %q, want the eBPF warning", got)
+	exe, _ := os.Executable()
+	wantEbpf, _ := renderReply("ebpf_cap_missing", []string{exe})
+	if got := noticeRendered(t, conn, "ebpf_cap_missing"); got != wantEbpf || !strings.HasPrefix(got, "Warning: eBPF enabled but CAP_BPF missing") {
+		t.Errorf("first notice = %q, want the eBPF warning naming %s", got, exe)
 	}
-	if got := noticeText(t, conn); got != "Daemon restarting…" {
+	if got := noticeRendered(t, conn, "daemon_restarting"); got != "Daemon restarting…" {
 		t.Errorf("second notice = %q", got)
 	}
 }
@@ -588,21 +590,21 @@ func TestDaemonReplyUpdateNoticesHaveOnlyCodeAndArgs(t *testing.T) {
 
 	s.installUpdate = func(string, func(int64, int64)) error { return errors.New("boom") }
 	s.handleUpdate(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/update", nil))
-	for _, want := range []string{"[update] Downloading v99.0.0…", "[update] Install failed: boom"} {
-		if got := noticeText(t, conn); got != want {
-			t.Errorf("notice = %q, want %q", got, want)
+	for _, w := range [][2]string{{"update_downloading", "[update] Downloading v99.0.0…"}, {"update_failed", "[update] Install failed: boom"}} {
+		if got := noticeRendered(t, conn, w[0]); got != w[1] {
+			t.Errorf("notice = %q, want %q", got, w[1])
 		}
 	}
 
 	s.installUpdate = func(string, func(int64, int64)) error { return nil }
 	s.handleUpdate(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/update", nil))
-	for _, want := range []string{
-		"[update] Downloading v99.0.0…",
-		"[update] Installed v99.0.0. Daemon restarting…",
-		"[update] Installed v99.0.0. Restart deferred: running work would be interrupted. Restart with force to apply.",
+	for _, w := range [][2]string{
+		{"update_downloading", "[update] Downloading v99.0.0…"},
+		{"update_installed_restarting", "[update] Installed v99.0.0. Daemon restarting…"},
+		{"update_restart_deferred", "[update] Installed v99.0.0. Restart deferred: running work would be interrupted. Restart with force to apply."},
 	} {
-		if got := noticeText(t, conn); got != want {
-			t.Errorf("notice = %q, want %q", got, want)
+		if got := noticeRendered(t, conn, w[0]); got != w[1] {
+			t.Errorf("notice = %q, want %q", got, w[1])
 		}
 	}
 }
@@ -628,7 +630,7 @@ func TestDaemonReplyWebSocketCapabilityRefusalsHaveOnlyCodeAndArgs(t *testing.T)
 		if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
 			t.Fatal(err)
 		}
-		if got := noticeText(t, conn); got != want {
+		if got := noticeRendered(t, conn, "peer_lacks_capability"); got != want {
 			t.Errorf("%s: notice = %q, want %q", frame, got, want)
 		}
 	}
@@ -656,7 +658,7 @@ func TestDaemonReplyWebSocketStartedAndFinishingRefusalNoticesHaveOnlyCodeAndArg
 	if err := fconn.WriteMessage(websocket.TextMessage, raw); err != nil {
 		t.Fatal(err)
 	}
-	if got := noticeText(t, fconn); !strings.HasPrefix(got, "Error: not delivered") {
+	if got := noticeRendered(t, fconn, "command_error"); !strings.HasPrefix(got, "Error: not delivered") {
 		t.Errorf("raw send notice = %q", got)
 	}
 }
