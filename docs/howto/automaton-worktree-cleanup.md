@@ -432,6 +432,12 @@ what is left in it and the files, up to 500 names with the full count. Remove
 the folder yourself when you no longer need it. `cleanup_mode` does not change
 this.
 
+A permanent delete is refused with HTTP 400 while the Automaton's work, or a
+spawned Automaton's, is kept and not on the default branch. The message names
+the branch and what is in it. The refusal removes nothing: the worktree, the
+branch and the memories stay as they were, and the memory strategy (`purge` or
+`archive`) is not run.
+
 ## The three modes
 
 The mode is one key: `autonomous.automation.cleanup_mode`.
