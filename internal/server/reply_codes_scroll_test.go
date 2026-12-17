@@ -115,9 +115,9 @@ func TestScrollRepliesCatalogTextIsTheOldSentenceAndTheEnglishBundle(t *testing.
 }
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
-func TestScrollRepliesCopyModeAcknowledgementStaysCommandOutput(t *testing.T) {
+func TestScrollRepliesCopyModeAcknowledgementIsItsOwnCode(t *testing.T) {
 	got, _, id := scrollReply(t, session.FakeScreenState{}, "tmux-copy-mode")
-	if got.Code != "command_output" || !reflect.DeepEqual(got.Args, []string{"[" + id + "] Copy mode entered"}) {
+	if got.Code != "copy_mode_entered" || !reflect.DeepEqual(got.Args, []string{id}) {
 		t.Errorf("reply = %+v", got)
 	}
 }

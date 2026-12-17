@@ -2459,7 +2459,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 		if err := s.manager.EnterCopyMode(sess.FullID); err != nil {
 			return replyCommandError.reply(err.Error())
 		}
-		return replyCommandOutput.reply(fmt.Sprintf("[%s] Copy mode entered", sessID))
+		return replyCopyModeEntered.reply(sessID)
 	}
 
 	// v6.11.8 — explicit copy-mode page-up / page-down using `send-keys
@@ -2483,7 +2483,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 		if err := s.manager.SendPaneKeys(sess.FullID, keys...); err != nil {
 			return replyCommandError.reply(err.Error())
 		}
-		return replyCommandOutput.reply(fmt.Sprintf("[%s] page-up", sessID))
+		return replyPageUpSent.reply(sessID)
 	}
 	if strings.HasPrefix(raw, "tmux-page-down ") {
 		sessID := strings.TrimSpace(raw[len("tmux-page-down "):])
@@ -2498,7 +2498,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 		if err := s.manager.SendPaneKeys(sess.FullID, keys...); err != nil {
 			return replyCommandError.reply(err.Error())
 		}
-		return replyCommandOutput.reply(fmt.Sprintf("[%s] page-down", sessID))
+		return replyPageDownSent.reply(sessID)
 	}
 
 	if strings.HasPrefix(raw, "tmux-scroll-exit ") {
@@ -2536,10 +2536,10 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 			keys := strings.Fields(keyName)
 			for _, k := range keys {
 				if err := exec.Command("tmux", "send-keys", "-t", sess.TmuxSession, k).Run(); err != nil {
-					return replyCommandOutput.reply(fmt.Sprintf("Error sending key %q: %v", k, err))
+					return replyKeySendFailed.reply(k, err.Error())
 				}
 			}
-			return replyCommandOutput.reply(fmt.Sprintf("[%s] Key sent: %s", sessID, keyName))
+			return replyKeySent.reply(sessID, keyName)
 		}
 	}
 
