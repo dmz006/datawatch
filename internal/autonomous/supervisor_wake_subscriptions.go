@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -209,7 +210,7 @@ func (s *SupervisorWakeSet) sendRun(events []supervisorloop.WakeEvent, run strin
 		if fresh {
 			s.memory.Owe()
 		}
-		s.wait(pending, "no supervisor session can take input now")
+		s.wait(pending, alerts.CodeSupervisorWakeWaitingNoSession)
 		return
 	}
 	c := s.cfg
@@ -241,7 +242,7 @@ func (s *SupervisorWakeSet) sendRun(events []supervisorloop.WakeEvent, run strin
 	if run != "" {
 		if sent, err = c.Journal.Track(run, supervisorloop.WakeLineStep, now); err != nil {
 			log.Printf("[supervisor-wake] session %s: nothing typed, cannot save that the send started: %v", sid, err)
-			s.wait(pending, "datawatch cannot save its work under way")
+			s.wait(pending, alerts.CodeSupervisorWakeWaitingCannotSave)
 			return
 		}
 	}
@@ -255,11 +256,11 @@ func (s *SupervisorWakeSet) sendRun(events []supervisorloop.WakeEvent, run strin
 		if fresh {
 			s.memory.Owe()
 		}
-		why := "session " + sid + " shows a prompt or its screen cannot be read"
 		if finishing {
-			why = "session " + sid + " has said it is finished"
+			s.wait(pending, alerts.CodeSupervisorWakeWaitingSessionFinished, sid)
+			return
 		}
-		s.wait(pending, why)
+		s.wait(pending, alerts.CodeSupervisorWakeWaitingSessionPrompt, sid)
 		return
 	}
 	// Sent, or possibly in the session already: either way it is not typed
@@ -273,8 +274,7 @@ func (s *SupervisorWakeSet) sendRun(events []supervisorloop.WakeEvent, run strin
 	s.finished(pending)
 	if err != nil {
 		log.Printf("[supervisor-wake] session %s: send failed, not typing it again: %v", sid, err)
-		c.alert(alerts.ExternalNotice(alerts.LevelError, "Supervisor wake: review needed", fmt.Sprintf(
-			"review needed: session=%s: %s. datawatch cannot tell that the session got this wake and will not type it again.", sid, line)))
+		c.alert(alerts.CodeSupervisorWakeReviewNeeded.Notice(alerts.LevelError, sid, line))
 	}
 }
 
@@ -286,11 +286,9 @@ func (s *SupervisorWakeSet) count() {
 }
 
 // wait keeps the pending wakes for a retry and reports the wait once.
-func (s *SupervisorWakeSet) wait(pending []supervisorloop.WakeEvent, why string) {
+func (s *SupervisorWakeSet) wait(pending []supervisorloop.WakeEvent, code *alerts.Code, lead ...string) {
 	if s.memory.FirstNotice() {
-		s.cfg.alert(alerts.ExternalNotice(alerts.LevelWarn, "Supervisor wake not delivered yet", fmt.Sprintf(
-			"%s. Nothing was typed; %d wake(s) wait. datawatch keeps trying, into the designated supervisor session only, while the wake is on. Waiting wakes are saved and kept across a daemon restart (a save that fails is logged), the oldest are dropped beyond 200, and nothing is tried while the wake is turned off. First: %s. See datawatch supervisor-loop wake.",
-			why, len(pending), pending[0].Line())))
+		s.cfg.alert(code.Notice(alerts.LevelWarn, append(lead, strconv.Itoa(len(pending)), pending[0].Line())...))
 	}
 	if n := s.memory.Dropped(); n > 0 {
 		log.Printf("[supervisor-wake] waiting list is full: %d older wake(s) dropped; the scheduled check still covers them", n)

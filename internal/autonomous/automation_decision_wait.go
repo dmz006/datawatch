@@ -338,8 +338,8 @@ func (c *Coordinator) ensureDecisionWaitQuestion(autoID, memID string) {
 // began waiting. It says the Automation is waiting for the operator, not that
 // it is blocked: the blocked alert is never used for this member.
 func (c *Coordinator) decisionWaitAlert(a *Automation, mem *AutomationMember, q Question) {
-	c.alert(alerts.ExternalNotice(alerts.LevelWarn, "Automation waiting for you", fmt.Sprintf("Automation %q (%s): member %s is waiting for your answer to question %s: %s\nOnly this branch waits; the Automation is not blocked and its other branches keep running.",
-		a.Name, a.ID, mem.ID, q.ID, truncateRunes(mem.Question, decisionWaitNoteMax))))
+	c.alert(alerts.CodeAutomationWaitingForYou.Notice(alerts.LevelWarn,
+		a.Name, a.ID, mem.ID, q.ID, truncateRunes(mem.Question, decisionWaitNoteMax)))
 }
 
 // failDecisionWait ends a waiting member as failed with reason. A member on a

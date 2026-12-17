@@ -609,7 +609,7 @@ func (m *Manager) alertCleanupDisk(st CleanupStatus) {
 		return
 	}
 	if fn := m.AlertSink(); fn != nil {
-		fn(alerts.ExternalNotice(alerts.LevelWarn, "Disk almost full (Automaton cleanup)", cleanupDiskAlertBody(st)))
+		fn(cleanupDiskNotice(st))
 	}
 	m.mu.Lock()
 	auditFn := m.auditFn
@@ -633,6 +633,11 @@ func (m *Manager) alertCleanupDisk(st CleanupStatus) {
 // wording never promises a removal: the alert raises, the cleanup
 // paths remove.
 func cleanupDiskAlertBody(st CleanupStatus) string {
+	_, body := cleanupDiskNotice(st).Text()
+	return body
+}
+
+func cleanupDiskNotice(st CleanupStatus) alerts.Notice {
 	hot := make([]string, 0, 2)
 	for _, c := range []*CleanupDiskCheck{st.WorktreeDisk, st.TempDisk} {
 		if c == nil || c.Percent == nil || !c.Alert {
@@ -649,16 +654,17 @@ func cleanupDiskAlertBody(st CleanupStatus) string {
 		hot = append(hot, fmt.Sprintf("%s%s is at %d%%%s", note, c.Path, *c.Percent, suffix))
 	}
 	if len(hot) == 0 {
-		return "Automaton cleanup: a disk the Automaton worktrees and the daemon's temp folder live on is at or above its low-space threshold; free space there. The alert never removes anything — the cleanup paths do."
+		return alerts.CodeAutomatonCleanupDiskUnnamed.Notice(alerts.LevelWarn)
 	}
-	body := "Automaton cleanup: " + joinStrings(hot, "; and ") + ". Free space on that disk; the alert never removes anything — the Automaton cleanup paths (worktrees, session temp files) are the ones that remove."
+	readings := joinStrings(hot, "; and ")
 	if st.TempDisk != nil && st.TempDisk.Alert && len(st.BiggestTempFolders) > 0 {
-		body += " The biggest folders inside the temp folder right now:"
+		folders := ""
 		for _, f := range st.BiggestTempFolders {
-			body += fmt.Sprintf(" %s — about %s — %s;", f.Path, humanSize(f.Size), folderLivenessText(f))
+			folders += fmt.Sprintf(" %s — about %s — %s;", f.Path, humanSize(f.Size), folderLivenessText(f))
 		}
+		return alerts.CodeAutomatonCleanupDiskFullFolders.Notice(alerts.LevelWarn, readings, folders)
 	}
-	return body
+	return alerts.CodeAutomatonCleanupDiskFull.Notice(alerts.LevelWarn, readings)
 }
 
 // folderLivenessText says, for one named temp-folder entry, whether a

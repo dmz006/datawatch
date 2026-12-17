@@ -730,9 +730,7 @@ func (e *LifecycleSubscriptionEngine) alertUnsureDelivery(subID, target string) 
 	if e.m == nil {
 		return
 	}
-	e.m.deliveryAlert(alerts.ExternalNotice(alerts.LevelError, oneShotReviewTitle, fmt.Sprintf(
-		"review needed: subscription=%s session=%s. The send failed after keys were sent, so datawatch does not send it again. Check the session.",
-		subID, target)))
+	e.m.deliveryAlert(alerts.CodeLifecycleSessionUnsure.Notice(alerts.LevelError, subID, target))
 }
 
 // deliverSessionOnce performs a single delivery: bridge when the

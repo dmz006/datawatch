@@ -727,14 +727,13 @@ func (m *Manager) budgetResumed(c *Coordinator, a *Automation, ep *BudgetState, 
 	if actor != budgetActor {
 		return
 	}
-	title := "Automation resumed: budget available"
-	body := fmt.Sprintf("Automation %q (%s) resumed by itself: the budget window reset and the %s ceiling no longer stops it.", a.Name, a.ID, ep.Window)
+	notice := alerts.CodeAutomationBudgetResumed.Notice(alerts.LevelInfo, a.Name, a.ID, ep.Window)
 	switch {
 	case c != nil:
-		c.alert(alerts.ExternalNotice(alerts.LevelInfo, title, body))
+		c.alert(notice)
 	default:
 		if fn := m.AlertSink(); fn != nil {
-			fn(alerts.ExternalNotice(alerts.LevelInfo, title, body))
+			fn(notice)
 		}
 	}
 }

@@ -367,7 +367,7 @@ const WAIT_ALERT = {
 };
 const WAIT_BUNDLE = {
   daemon_alert_automation_waiting_for_you_title: 'Automation waiting for you',
-  daemon_alert_automation_waiting_for_you_body: 'Automation "%1$s" (%2$s): member %3$s is waiting for your answer to question %4$s: %5$s',
+  daemon_alert_automation_waiting_for_you_body: 'Automation "%1$s" (%2$s): member %3$s is waiting for your answer to question %4$s: %5$s\nOnly this branch waits; the Automation is not blocked and its other branches keep running.',
   daemon_alert_external_title: '%1$s',
   daemon_alert_external_body: '%2$s',
 };

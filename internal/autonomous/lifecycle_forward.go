@@ -43,6 +43,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -597,8 +598,8 @@ func (f *PeerForwarder) dropAfterAttempt(run *forwardRun, attempt int, res webho
 // ErrForwardDelivery.
 func (f *PeerForwarder) drop(run *forwardRun, attempts int, outcome string, text string) error {
 	if f.cfg.RaiseAlert != nil {
-		f.cfg.RaiseAlert(alerts.ExternalNotice(alerts.ParseLevel(webhookAlertLevel), "Lifecycle peer forward failed", fmt.Sprintf("Subscription %s: forwarding to peer %s was dropped after %d attempt(s): %s",
-			run.subID, run.peer, attempts, text)))
+		f.cfg.RaiseAlert(alerts.CodeLifecyclePeerForwardFailed.Notice(alerts.ParseLevel(webhookAlertLevel),
+			run.subID, run.peer, strconv.Itoa(attempts), text))
 	}
 	sentinel := ErrForwardDelivery
 	if outcome == WebhookOutcomeRefused {

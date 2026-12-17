@@ -15,7 +15,7 @@ func TestTheWaitingWakeAlertSaysWaitingWakesAreKeptAcrossARestart(t *testing.T) 
 		_, b := n.Text()
 		body = b
 	}
-	set.wait([]supervisorloop.WakeEvent{{Kind: "task_held", AutomatonID: "a1"}}, "no supervisor session can take input now")
+	set.wait([]supervisorloop.WakeEvent{{Kind: "task_held", AutomatonID: "a1"}}, alerts.CodeSupervisorWakeWaitingNoSession)
 	if strings.Contains(body, "a restart drops") || !strings.Contains(body, "kept across a daemon restart") {
 		t.Fatalf("alert text: %q", body)
 	}

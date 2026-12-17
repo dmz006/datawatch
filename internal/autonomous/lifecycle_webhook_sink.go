@@ -668,8 +668,8 @@ func (s *WebhookSink) dropAfterAttempt(run *webhookRun, attempt int, res webhook
 func (s *WebhookSink) drop(run *webhookRun, attempts, status int, outcome, text string) error {
 	s.auditEmit(audit.ActionLifecycleWebhookFailed, s.details(run, attempts, status, outcome, text))
 	if s.cfg.RaiseAlert != nil {
-		s.cfg.RaiseAlert(alerts.ExternalNotice(alerts.ParseLevel(webhookAlertLevel), "Lifecycle webhook delivery failed", fmt.Sprintf("Subscription %s: delivery to %s was dropped after %d attempt(s): %s",
-			run.subID, run.host, attempts, text)))
+		s.cfg.RaiseAlert(alerts.CodeLifecycleWebhookFailed.Notice(alerts.ParseLevel(webhookAlertLevel),
+			run.subID, run.host, strconv.Itoa(attempts), text))
 	}
 	return fmt.Errorf("%w: host %s: %s", ErrWebhookDelivery, run.host, text)
 }

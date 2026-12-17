@@ -5,7 +5,7 @@ package autonomous
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -77,8 +77,7 @@ func (c *Coordinator) checkIdle() {
 	}
 	threshold := time.Duration(c.m.Config().Automation.IdleAlertMinutes) * time.Minute
 	now := c.now()
-	type pending struct{ title, body string }
-	var toAlert []pending
+	var toAlert []alerts.Notice
 
 	autos := c.m.automations.List()
 	c.mu.Lock()
@@ -96,11 +95,8 @@ func (c *Coordinator) checkIdle() {
 			continue
 		}
 		c.alerted[a.ID] = *a.IdleSince
-		toAlert = append(toAlert, pending{
-			title: fmt.Sprintf("Automation %s idle", a.Name),
-			body: fmt.Sprintf("Automation %s (%s) has been idle for %d minutes with no member running.",
-				a.Name, a.ID, int(now.Sub(*a.IdleSince)/time.Minute)),
-		})
+		toAlert = append(toAlert, alerts.CodeAutomationIdle.Notice(alerts.LevelWarn,
+			a.Name, a.ID, strconv.Itoa(int(now.Sub(*a.IdleSince)/time.Minute))))
 	}
 	for id := range c.alerted {
 		if _, ok := seen[id]; !ok {
@@ -109,7 +105,7 @@ func (c *Coordinator) checkIdle() {
 	}
 	c.mu.Unlock()
 
-	for _, p := range toAlert {
-		c.alert(alerts.ExternalNotice(alerts.LevelWarn, p.title, p.body))
+	for _, n := range toAlert {
+		c.alert(n)
 	}
 }

@@ -496,9 +496,12 @@ func TestAlertNoticeLevelOfTheLifecycleAlerts(t *testing.T) {
 	t.Run("peer subscriber", func(t *testing.T) {
 		var got []alerts.Notice
 		s := &PeerEventSubscriber{cfg: PeerEventSubscriberConfig{RaiseAlert: func(n alerts.Notice) { got = append(got, n) }}}
-		s.alert(nil, "peer lost")
-		if len(got) != 1 || got[0].Level() != alerts.LevelError {
-			t.Fatalf("notices = %v, want one error", got)
+		s.alert(alerts.CodeLifecyclePeerEventRefused, "peer-a", "peer lost")
+		if len(got) != 1 || got[0].Level() != alerts.LevelError || got[0].Code() != "lifecycle_peer_event_refused" {
+			t.Fatalf("notices = %v, want one error with the refused code", got)
+		}
+		if title, body := got[0].Text(); title != "Lifecycle peer subscription failed" || body != "Reading events from peer peer-a was refused: peer lost" {
+			t.Fatalf("Text() = %q, %q", title, body)
 		}
 	})
 }

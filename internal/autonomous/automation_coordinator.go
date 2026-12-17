@@ -840,11 +840,11 @@ func (c *Coordinator) blocked(a *Automation, reason string, details map[string]a
 	}
 	d["automation_id"], d["reason"], d["actor"] = a.ID, reason, coordinatorActor
 	c.audit("automation_blocked", d)
-	body := fmt.Sprintf("Automation %q (%s): %s", a.Name, a.ID, reason)
 	if extra := c.blockedTaskDetails(a); extra != "" {
-		body += "\n\n" + extra
+		c.alert(alerts.CodeAutomationBlockedTask.Notice(alerts.LevelWarn, a.Name, a.ID, reason, extra))
+		return
 	}
-	c.alert(alerts.ExternalNotice(alerts.LevelWarn, "Automation blocked", body))
+	c.alert(alerts.CodeAutomationBlocked.Notice(alerts.LevelWarn, a.Name, a.ID, reason))
 }
 
 // triagePass runs one poll-time triage pass over every Automaton in the
@@ -1041,7 +1041,7 @@ func (c *Coordinator) triagePass() {
 	// so it is not re-raised every poll while the disk stays full
 	// (cleanup_status.go). It cannot fail the poll.
 	if due, st := c.m.CleanupDiskPass(); due {
-		c.alert(alerts.ExternalNotice(alerts.LevelWarn, "Disk almost full (Automaton cleanup)", cleanupDiskAlertBody(st)))
+		c.alert(cleanupDiskNotice(st))
 	}
 
 	for _, d := range due {
