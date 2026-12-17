@@ -134,7 +134,7 @@ test('the composer banner (no blocking overlay) is the display surface', () => {
   // a status line above the composer, which never disables the input or
   // the terminal.
   assert.ok(
-    APP_JS_SRC.includes("_composerBanner(t('image_send_pending') || 'Sending image…');"),
+    APP_JS_SRC.includes("_composerBanner(t('image_send_pending'));"),
     'indicator must render through the composer banner with the new locale key');
   assert.ok(
     APP_JS_SRC.includes('if (!state._imageSendPending) return;\n  state._imageSendPending = false;\n  _composerBanner(null);'),

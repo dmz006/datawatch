@@ -187,7 +187,7 @@ test('taskWaitHtml shows a readable wait reason and the task name before the raw
   assert.equal(wait(s, { status: 'waiting_capacity', wait_reason: 'pool host is full' }), 'pool host is full');
 });
 
-test('all capacity_name_ keys exist in every locale bundle and the English fallback is coded', () => {
+test('all capacity_name_ keys exist in every locale bundle and the English value is the untitled label', () => {
   const keys = ['capacity_name_untitled', 'capacity_name_prd'];
   for (const loc of LOCALES) {
     const b = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', loc + '.json'), 'utf8'));
@@ -200,5 +200,6 @@ test('all capacity_name_ keys exist in every locale bundle and the English fallb
   const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
   assert.ok(src.includes("t('capacity_name_untitled')"), 'app.js must use the capacity_name_untitled key');
   assert.ok(src.includes("t('capacity_name_prd')"), 'app.js must use the capacity_name_prd key');
-  assert.ok(src.includes("'(untitled {id})'"), 'English fallback literal for the untitled label must be coded');
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
+  assert.equal(en.capacity_name_untitled, '(untitled {id})');
 });

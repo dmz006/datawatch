@@ -111,8 +111,8 @@ function _renderNotifyKindOptions(current, inheritOn) {
   const optInSet = new Set(NOTIFY_EVENT_OPT_IN);
   const row = k => {
     const marks = [];
-    if (defaultSet.has(k)) marks.push(t('notify_events_default_marker')||'default');
-    if (optInSet.has(k)) marks.push(t('notify_events_opt_in_marker')||'opt-in');
+    if (defaultSet.has(k)) marks.push(t('notify_events_default_marker'));
+    if (optInSet.has(k)) marks.push(t('notify_events_opt_in_marker'));
     const mark = marks.length
       ? ` <span style="color:var(--text2);font-size:10px;">(${escHtml(marks.join(' / '))})</span>`
       : '';
@@ -129,7 +129,7 @@ function _renderNotifyKindOptions(current, inheritOn) {
   return header('Automaton') + prdKinds.map(row).join('')
     + header('Task')    + taskKinds.map(row).join('')
     + header('Session') + sessionKinds.map(row).join('')
-    + header(t('notify_events_group_warnings')||'Warnings') + warningKinds.map(row).join('');
+    + header(t('notify_events_group_warnings')) + warningKinds.map(row).join('');
 }
 
 // Inherit checkbox toggle: disables the kind checkboxes and shows the
@@ -616,16 +616,16 @@ function buildWsUrl() {
 // no longer only about capabilities.)
 function _fedFetchError(resp) {
   if (resp.status === 401) {
-    return Promise.reject(new Error(t('fed_conn_error_auth') || 'Authentication failed — this server has no valid token configured'));
+    return Promise.reject(new Error(t('fed_conn_error_auth')));
   }
   if (resp.status === 403) {
     return resp.text().then(body => Promise.reject(new Error(
-      (body && body.trim()) || t('fed_conn_error_forbidden') || 'This server does not grant the capability this needs'
+      (body && body.trim()) || t('fed_conn_error_forbidden')
     )));
   }
   if (resp.status === 502) {
     return resp.text().then(body => Promise.reject(new Error(
-      (body && body.trim()) || t('fed_conn_error_unreachable') || 'Could not reach this server'
+      (body && body.trim()) || t('fed_conn_error_unreachable')
     )));
   }
   return Promise.reject(new Error('HTTP ' + resp.status));
@@ -824,10 +824,10 @@ function _showUpdateBanner() {
   bar.setAttribute('role', 'status');
   bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:10000;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 16px;background:var(--accent,#7c3aed);color:#fff;font-size:14px;';
   const label = document.createElement('span');
-  label.textContent = 'Update available — tap to reload';
+  label.textContent = t('show_update_banner_update_available_tap_to_reload');
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.textContent = 'Reload';
+  btn.textContent = t('settings_reload_btn');
   btn.style.cssText = 'padding:4px 12px;border-radius:4px;border:0;cursor:pointer;';
   // Explicit operator tap; the banner is only ever created by _onDaemonVersionChange (a real build change).
   btn.addEventListener('click', () => { _hideUpdateBanner(); location.reload(); });
@@ -1102,14 +1102,14 @@ function connect() {
     if (connInd) {
       connInd.querySelector('.dot')?.classList.add('connected');
       const span = connInd.querySelector('span');
-      if (span) span.textContent = t('status_connected') || 'Connected';
+      if (span) span.textContent = t('status_connected');
     }
     // Dismiss splash screen — only show once per 24h unless version changed
     const splash = document.getElementById('splash');
     if (splash) {
       // GH#172 D59 — status line update, same moment the fade-out decision fires.
       const statusEl = document.getElementById('splashStatus');
-      if (statusEl) statusEl.textContent = t('splash_status_connected') || 'Connected';
+      if (statusEl) statusEl.textContent = t('splash_status_connected');
       const lastSplashTime = parseInt(localStorage.getItem('cs_splash_time') || '0', 10);
       // A hold that a navigation cut short (a release change: the new worker
       // navigates the page a fraction of a second in) never finished, so it is
@@ -1188,7 +1188,7 @@ function connect() {
           }
         });
     }
-    showToast('Connected', 'success', 2000);
+    showToast(t('status_connected'), 'success', 2000);
     if (!isReconnect) _loadUiConfig();
     if (isReconnect) {
       _resyncAfterReconnect();
@@ -1299,7 +1299,7 @@ function connect() {
     if (connInd2) {
       connInd2.querySelector('.dot')?.classList.remove('connected');
       const span2 = connInd2.querySelector('span');
-      if (span2) span2.textContent = t('status_disconnected') || 'Disconnected';
+      if (span2) span2.textContent = t('status_disconnected');
     }
     scheduleReconnect();
   });
@@ -1397,7 +1397,7 @@ function send(type, data) {
     // At most once per outage; cleared in the ws 'open' handler.
     if (!state._wsOutageToastShown) {
       state._wsOutageToastShown = true;
-      showError('Not connected — daemon link is down. Reconnecting…', '__RECONNECT_BUTTON__');
+      showError(t('send_not_connected_daemon_link_is_down'), '__RECONNECT_BUTTON__');
     }
     return false;
   }
@@ -1709,7 +1709,7 @@ function listLoader(opts) {
       }).catch(err => {
         if (mySeq !== st.seq) return;
         st.loading = false; st.loadedOnce = true;
-        st.error = timedOut ? 'timeout (' + Math.round(timeoutMs / 1000) + ' s)'
+        st.error = timedOut ? t('list_loader_timeout', [Math.round(timeoutMs / 1000)])
           : (opts.errorText ? opts.errorText(err) : ((err && err.message) || String(err)));
       }).then(() => {
         if (timer) clearTimeout(timer);
@@ -2014,7 +2014,7 @@ function handleMessage(msg) {
     case 'session_aware':
       if (msg.data && msg.data.summary) {
         // Show session awareness notification (don't suppress if viewing that session)
-        showToast('Session update: ' + msg.data.summary.slice(0, 100), 'info', 5000);
+        showToast(t('handle_message_session_update', [msg.data.summary.slice(0, 100)]), 'info', 5000);
       }
       break;
     case 'needs_input':
@@ -2049,7 +2049,7 @@ function handleMessage(msg) {
       break;
     case 'channel_notify':
       if (msg.data && msg.data.text) {
-        showToast(`Channel: ${msg.data.text.slice(0, 80)}`, 'info', 4000);
+        showToast(t('handle_message_channel', [msg.data.text.slice(0, 80)]), 'info', 4000);
         // Also add to channel replies for the channel tab
         handleChannelReply({ text: `[notify] ${msg.data.text}`, session_id: msg.data.session_id || '', direction: 'notify' });
       }
@@ -2214,8 +2214,8 @@ function dismissConnBanner(sessionId) {
   const inputBar = document.getElementById('inputBar');
   if (inputBar) inputBar.classList.remove('input-disabled');
   const inputField = document.getElementById('sessionInput');
-  if (inputField) { inputField.disabled = false; inputField.placeholder = t('input_ph_command')||'Send command or input…'; }
-  showToast('MCP connection skipped — using tmux only', 'info', 3000);
+  if (inputField) { inputField.disabled = false; inputField.placeholder = t('input_ph_command'); }
+  showToast(t('dismiss_conn_banner_mcp_connection_skipped'), 'info', 3000);
 }
 
 // GH#172 D67 — dismiss the rate-limit inline notice for this session.
@@ -2461,7 +2461,7 @@ function handleChannelReadyEvent(sessionId) {
     const inputBar = document.getElementById('inputBar');
     if (inputBar) inputBar.classList.remove('input-disabled');
     const inputField = document.getElementById('sessionInput');
-    if (inputField) { inputField.disabled = false; inputField.placeholder = t('input_ph_message')||'Send message…'; }
+    if (inputField) { inputField.disabled = false; inputField.placeholder = t('input_ph_message'); }
   }
 }
 
@@ -2488,7 +2488,7 @@ function handleChatMessage(data) {
         bubble.className = 'chat-bubble chat-assistant chat-streaming';
         bubble.innerHTML = `<div class="chat-header">
           <span class="chat-avatar">AI</span>
-          <span class="chat-role">Assistant</span>
+          <span class="chat-role">${escHtml(t('chat_role_assistant'))}</span>
           <span class="typing-indicator"></span>
         </div><div class="chat-content"></div>`;
         chatArea.appendChild(bubble);
@@ -2537,7 +2537,7 @@ function handleChatMessage(data) {
       if (chatArea) {
         const div = document.createElement('div');
         div.className = 'chat-bubble chat-system chat-thinking-bubble';
-        div.innerHTML = `<div class="chat-header"><span class="chat-avatar">S</span><span class="chat-role">${t('chat_role_thinking')||'Thinking'}</span></div>
+        div.innerHTML = `<div class="chat-header"><span class="chat-avatar">S</span><span class="chat-role">${t('chat_role_thinking')}</span></div>
           <div class="chat-content"><span class="chat-thinking-line">&#129504; ${escHtml(thinkMatch[1])}</span></div>`;
         chatArea.appendChild(div);
         chatArea.scrollTop = chatArea.scrollHeight;
@@ -2558,7 +2558,7 @@ function handleChatMessage(data) {
           const ind = document.createElement('div');
           ind.id = 'chatStatusIndicator';
           ind.className = 'chat-bubble chat-system chat-status-transient';
-          ind.innerHTML = `<div class="chat-header"><span class="chat-avatar">S</span><span class="chat-role">System</span></div>
+          ind.innerHTML = `<div class="chat-header"><span class="chat-avatar">S</span><span class="chat-role">${escHtml(t('chat_role_system'))}</span></div>
             <div class="chat-content"><span class="typing-indicator"></span> ${escHtml(content)}</div>`;
           chatArea.appendChild(ind);
           chatArea.scrollTop = chatArea.scrollHeight;
@@ -2586,15 +2586,15 @@ function appendChatBubble(sessionId, role, content) {
   const wasAtBottom = chatArea.scrollHeight - chatArea.scrollTop <= chatArea.clientHeight + 40;
   const div = document.createElement('div');
   div.className = 'chat-bubble chat-' + role;
-  const avatars = { user: 'U', assistant: t('chat_avatar_ai')||'AI', system: 'S' };
-  const labels = { user: t('chat_role_user')||'You', assistant: t('chat_role_assistant')||'Assistant', system: t('chat_role_system')||'System' };
+  const avatars = { user: 'U', assistant: t('chat_avatar_ai'), system: 'S' };
+  const labels = { user: t('chat_role_user'), assistant: t('chat_role_assistant'), system: t('chat_role_system') };
   const now = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
   const rendered = role === 'assistant' ? renderChatMarkdown(content) : escHtml(content);
   let actions = '';
   if (role === 'assistant' && content.length > 10) {
     actions = `<div class="chat-actions">
-      <button class="chat-action-btn" onclick="navigator.clipboard.writeText(this.closest('.chat-bubble').querySelector('.chat-content').innerText);showToast('Copied','success',1000)">Copy</button>
-      <button class="chat-action-btn" onclick="chatRememberContent(this)">Remember</button>
+      <button class="chat-action-btn" onclick="navigator.clipboard.writeText(this.closest('.chat-bubble').querySelector('.chat-content').innerText);showToast(window.t('common_copied'),'success',1000)">${escHtml(t('append_chat_bubble_copy'))}</button>
+      <button class="chat-action-btn" onclick="chatRememberContent(this)">${escHtml(t('append_chat_bubble_remember'))}</button>
     </div>`;
   }
   div.innerHTML = `<div class="chat-header">
@@ -2613,7 +2613,7 @@ function chatRememberContent(btn) {
   if (!text || !state.activeSession) return;
   const truncated = text.length > 300 ? text.slice(0, 300) + '...' : text;
   send('send_input', { session_id: state.activeSession, text: 'remember: ' + truncated });
-  showToast('Saving to memory...', 'info', 1500);
+  showToast(t('chat_remember_content_saving_to_memory'), 'info', 1500);
 }
 
 // renderChatMarkdown converts markdown to HTML for chat bubbles.
@@ -2624,11 +2624,11 @@ function renderChatMarkdown(text) {
 
   // Thinking/reasoning blocks: <think>...</think> or <thinking>...</thinking>
   html = html.replace(/&lt;think(?:ing)?&gt;([\s\S]*?)&lt;\/think(?:ing)?&gt;/g,
-    '<details class="chat-thinking"><summary>&#129504; Thinking...</summary><div class="chat-thinking-content">$1</div></details>');
+    '<details class="chat-thinking"><summary>&#129504; ' + escHtml(t('render_chat_markdown_thinking')) + '</summary><div class="chat-thinking-content">$1</div></details>');
 
   // Mermaid diagrams: ```mermaid\n...\n```
   html = html.replace(/```mermaid\n([\s\S]*?)```/g,
-    `<div class="chat-mermaid" title="${t('mermaid_title')||'Mermaid diagram'}"><pre class="chat-code-block"><code>$1</code></pre><div style="font-size:9px;color:var(--text2);text-align:center;">${t('mermaid_render_hint')||'Mermaid diagram (render in docs)'}</div></div>`);
+    `<div class="chat-mermaid" title="${t('mermaid_title')}"><pre class="chat-code-block"><code>$1</code></pre><div style="font-size:9px;color:var(--text2);text-align:center;">${t('mermaid_render_hint')}</div></div>`);
 
   // Code blocks: ```lang\n...\n```
   html = html.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre class="chat-code-block"><code>$2</code></pre>');
@@ -2827,7 +2827,7 @@ function appendOutput(sessionId, lines) {
         const inputField = document.getElementById('sessionInput');
         if (inputField) {
           inputField.disabled = false;
-          inputField.placeholder = t('input_ph_message')||'Send message…';
+          inputField.placeholder = t('input_ph_message');
         }
         // Re-render send button
         const sess = state.sessions.find(s => s.full_id === sessionId || s.id === sessionId);
@@ -2839,8 +2839,8 @@ function appendOutput(sessionId, lines) {
           btnSpan.id = 'sendBtnWrap';
           if (mode === 'channel') {
             btnSpan.innerHTML = state.activeOutputTab === 'channel'
-              ? `<button class="send-btn send-btn-channel" onclick="sendChannelMessage()" title="${t('send_via_channel_title')||'Send via MCP channel'}">&#9654; ch</button>`
-              : `<button class="send-btn send-btn-tmux" onclick="sendSessionInputDirect()" title="${t('btn_send_tmux')||'Send via tmux'}">&#9654;</button>`;
+              ? `<button class="send-btn send-btn-channel" onclick="sendChannelMessage()" title="${t('send_via_channel_title')}">&#9654; ch</button>`
+              : `<button class="send-btn send-btn-tmux" onclick="sendSessionInputDirect()" title="${t('btn_send_tmux')}">&#9654;</button>`;
           } else {
             btnSpan.innerHTML = `<button class="send-btn" onclick="sendSessionInput()">&#9658;</button>`;
           }
@@ -2945,7 +2945,7 @@ function handleNeedsInput(sessionId, prompt) {
   // Show toast notification
   if (!isMuted) {
     const sessLabel = sess ? sess.id : sessionId;
-    showToast(`[${sessLabel}] needs input`, 'info', 5000);
+    showToast(t('handle_needs_input_needs_input', [sessLabel]), 'info', 5000);
   }
 }
 
@@ -3006,7 +3006,7 @@ window.maybeReplayPendingNeedsInputPopup = function(sessionId) {
   if (Date.now() - pending.ts > 60 * 60 * 1000) return;
   const sess = state.sessions.find(s => s.full_id === sessionId || s.id === sessionId);
   const sessLabel = sess ? sess.id : sessionId;
-  showToast(`[${sessLabel}] needs input — ${pending.prompt.slice(0, 80)}`, 'info', 6000);
+  showToast(t('maybe_replay_pending_needs_input_popup_needs_input', [sessLabel, pending.prompt.slice(0, 80)]), 'info', 6000);
   // Also highlight the input bar.
   const bar = document.querySelector('.input-bar');
   if (bar) bar.classList.add('needs-input');
@@ -3029,16 +3029,16 @@ function updateSessionDetailButtons(sessionId) {
   if (badge) {
     // v6.11.24 (BL266) — preserve the stale-dot child + data attributes
     // so the 1 s scanner can tag this badge when comms go silent.
-    badge.innerHTML = escHtml(stateText) + `<span class="stale-dot" title="${t('session_stale_comms')||'No channel activity for >2 s'}"></span>`;
+    badge.innerHTML = escHtml(stateText) + `<span class="stale-dot" title="${t('session_stale_comms')}"></span>`;
     badge.className = `state detail-state-badge state-badge-${stateText}`;
     badge.setAttribute('data-state', stateText);
     badge.setAttribute('data-channel-evt', sess.last_channel_event_at ? Date.parse(sess.last_channel_event_at) : '');
   }
   const btnContainer = document.getElementById('actionBtns');
   if (btnContainer) {
-    const restartBtn = `<button class="btn-restart" onclick="restartSession('${escHtml(sessionId)}')" title="${t('btn_restart_session')||'Restart with same task'}">&#8635;<span class="btn-label"> ${escHtml(t('action_restart')||'Restart')}</span></button>`;
-    const stopBtn = `<button class="btn-stop" onclick="killSession('${escHtml(sessionId)}')" title="${t('btn_stop_session')||'Stop session'}">&#9632;<span class="btn-label"> ${escHtml(t('action_stop')||'Stop')}</span></button>`;
-    const deleteBtn = `<button class="btn-delete" onclick="deleteSession('${escHtml(sessionId)}')" title="${t('btn_delete_session')||'Delete session'}">&#128465;<span class="btn-label"> ${escHtml(t('action_delete')||'Delete')}</span></button>`;
+    const restartBtn = `<button class="btn-restart" onclick="restartSession('${escHtml(sessionId)}')" title="${t('btn_restart_session')}">&#8635;<span class="btn-label"> ${escHtml(t('action_restart'))}</span></button>`;
+    const stopBtn = `<button class="btn-stop" onclick="killSession('${escHtml(sessionId)}')" title="${t('btn_stop_session')}">&#9632;<span class="btn-label"> ${escHtml(t('action_stop'))}</span></button>`;
+    const deleteBtn = `<button class="btn-delete" onclick="deleteSession('${escHtml(sessionId)}')" title="${t('btn_delete_session')}">&#128465;<span class="btn-label"> ${escHtml(t('action_delete'))}</span></button>`;
     if (isActive) {
       btnContainer.innerHTML = stopBtn;
     } else if (isDone) {
@@ -3360,16 +3360,16 @@ function navigate(view, sessionId, fromPopstate) {
       _showHeaderRefreshSpinner();
     }
     if (view === 'sessions') {
-      headerTitle.textContent = t('nav_home')||'datawatch';
+      headerTitle.textContent = t('nav_home');
       renderSessionsView();
     } else if (view === 'new') {
-      headerTitle.textContent = t('nav_new_session')||'New Session';
+      headerTitle.textContent = t('nav_new_session');
       renderNewSessionView();
     } else if (view === 'settings') {
-      headerTitle.textContent = t('nav_settings')||'Settings';
+      headerTitle.textContent = t('nav_settings');
       renderSettingsView();
     } else if (view === 'alerts') {
-      headerTitle.textContent = t('nav_alerts')||'Alerts';
+      headerTitle.textContent = t('nav_alerts');
       renderAlertsView();
     } else if (view === 'autonomous') {
       headerTitle.textContent = _automataHeaderTitle();
@@ -3380,34 +3380,34 @@ function navigate(view, sessionId, fromPopstate) {
       renderAutonomousView();
     } else if (view === 'dashboard') {
       // BL303 S4 — /dashboard Mission Control.
-      headerTitle.textContent = t('nav_dashboard') || 'Dashboard';
+      headerTitle.textContent = t('nav_dashboard');
       renderDashboardView();
     } else if (view === 'observer') {
       // BL247-followup v6.7.3 — Observer is a real top-level view that
       // hosts the (former) Monitor sub-tab cards plus a Federated Peers
       // card at the bottom.
-      headerTitle.textContent = t('nav_observer') || 'Observer';
+      headerTitle.textContent = t('nav_observer');
       renderObserverView();
     } else if (view === 'plugins') {
       // BL238 — redirect to Settings → Plugins sub-tab
       _settingsTab = 'plugins';
       localStorage.setItem('cs_settings_tab', 'plugins');
       state.activeView = 'settings';
-      headerTitle.textContent = t('nav_settings')||'Settings';
+      headerTitle.textContent = t('nav_settings');
       renderSettingsView();
     } else if (view === 'routing') {
       // BL247 — routing is now a card in Comms tab (was standalone Routing tab)
       _settingsTab = 'comms';
       localStorage.setItem('cs_settings_tab', 'comms');
       state.activeView = 'settings';
-      headerTitle.textContent = t('nav_settings')||'Settings';
+      headerTitle.textContent = t('nav_settings');
       renderSettingsView();
     } else if (view === 'orchestrator') {
       // BL247 — orchestrator is now a card in Automata tab (was standalone Orchestrator tab)
       _settingsTab = 'automata';
       localStorage.setItem('cs_settings_tab', 'automata');
       state.activeView = 'settings';
-      headerTitle.textContent = t('nav_settings')||'Settings';
+      headerTitle.textContent = t('nav_settings');
       renderSettingsView();
     }
   }
@@ -3607,7 +3607,7 @@ function _projectsPaint() {
   const err = _projectsState.error;
   if (list && list.length === 0 && !err) {
     view.innerHTML = `<div id="projectsView" class="phone-page phone-page-inset-lg">
-      <div id="projectsNone" style="color:var(--text2);font-size:14px;line-height:1.5;margin-bottom:12px;">${escHtml(t('projects_none') || 'No projects yet.')}</div>
+      <div id="projectsNone" style="color:var(--text2);font-size:14px;line-height:1.5;margin-bottom:12px;">${escHtml(t('projects_none'))}</div>
       ${_projectsManageHTML([])}</div>`;
     return;
   }
@@ -3783,7 +3783,7 @@ function _projectsCardAgeInfo(age, nowMs) {
 function _projectsCardAgeText(age, nowMs) {
   const a = _projectsCardAgeInfo(age, nowMs);
   if (!a) return '';
-  if (a.unit === 'now') return _stx('projects_age_now', 'just now');
+  if (a.unit === 'now') return t('projects_age_now');
   const def = {
     minutes: ['projects_age_minutes', 'm ago'],
     hours: ['projects_age_hours', 'h ago'],
@@ -3913,14 +3913,14 @@ function renderProjectCards(items, mode) {
 function renderProjectsCardToggle(mode) {
   const m = _projectsCardModeNormalize(mode) || _projectsCardMode();
   const defs = [
-    { key: 'cards', label: _stx('projects_view_cards', 'Cards'), icon: '▭' },
-    { key: 'tiles', label: _stx('projects_view_tiles', 'Tiles'), icon: '▦' },
-    { key: 'compact', label: _stx('projects_view_compact', 'Compact'), icon: '▤' },
+    { key: 'cards', label: t('projects_view_cards'), icon: '▭' },
+    { key: 'tiles', label: t('projects_view_tiles'), icon: '▦' },
+    { key: 'compact', label: t('projects_view_compact'), icon: '▤' },
   ];
   const btns = defs.map(d =>
     `<button type="button" class="sessions-mode-btn${m === d.key ? ' active' : ''}" data-icon="${d.icon}" aria-label="${escHtml(d.label)}" title="${escHtml(d.label)}" onclick="projectsSetViewMode('${d.key}')">${d.icon} ${escHtml(d.label)}</button>`
   ).join('');
-  return `<div class="sessions-mode-toggle" role="group" aria-label="${escHtml(_stx('projects_view_toggle', 'Projects view mode'))}">${btns}</div>`;
+  return `<div class="sessions-mode-toggle" role="group" aria-label="${escHtml(t('projects_view_toggle'))}">${btns}</div>`;
 }
 
 // _projectCardItemsFromList maps the picker's project records to card items:
@@ -3984,16 +3984,16 @@ window._projectCardItemsFromList = _projectCardItemsFromList;
 window._projectsCardSectionHTML = _projectsCardSectionHTML;
 
 function _projectsPickerHTML(list, selected, err) {
-  const opts = [`<option value="" ${selected === _PROJECTS_OVERVIEW ? 'selected' : ''}>${escHtml(t('projects_overview') || 'Overview')}</option>`]
+  const opts = [`<option value="" ${selected === _PROJECTS_OVERVIEW ? 'selected' : ''}>${escHtml(t('projects_overview'))}</option>`]
     .concat(list.map(p => `<option value="${escHtml(p.name)}" ${p.name === selected ? 'selected' : ''}>${escHtml(p.name)}</option>`));
-  const errLine = err ? `<div style="color:var(--error,#ef4444);font-size:13px;margin-bottom:8px;">${escHtml((t('projects_load_failed') || 'Could not load projects:') + ' ' + err)}</div>` : '';
+  const errLine = err ? `<div style="color:var(--error,#ef4444);font-size:13px;margin-bottom:8px;">${escHtml(t('projects_load_failed') + ' ' + err)}</div>` : '';
   return `<div id="projectsView" class="projects-view phone-page phone-page-inset" style="padding:12px 16px;">${errLine}
     <div class="projects-toolbar" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
-      <label for="projectsPicker" style="font-size:13px;color:var(--text2);">${escHtml(t('projects_picker_label') || 'Project')}</label>
+      <label for="projectsPicker" style="font-size:13px;color:var(--text2);">${escHtml(t('projects_picker_label'))}</label>
       <select id="projectsPicker" class="projects-picker" onchange="selectProjectsView(this.value)" style="flex:1;max-width:360px;">${opts.join('')}</select>
       <label for="projectsShowEmpty" class="projects-show-empty" title="${escHtml(t('projects_show_empty_help') || '')}" style="display:flex;gap:4px;align-items:center;font-size:13px;color:var(--text2);">
         <input type="checkbox" id="projectsShowEmpty" ${_projectsShowEmpty() ? 'checked' : ''} title="${escHtml(t('projects_show_empty_help') || '')}" onchange="toggleProjectsShowEmpty(this.checked)">
-        ${escHtml(t('projects_show_empty') || 'Show empty')}
+        ${escHtml(t('projects_show_empty'))}
       </label>
     </div>
     ${_projectsManageHTML(list)}`;
@@ -8286,7 +8286,7 @@ function _scopePlanLabel(project, id) {
 // 'projectName / planLabel'.
 function _scopeLabel() {
   const s = _scopeEnsure();
-  if (!s.project) return t('header_scope_all') || 'All';
+  if (!s.project) return t('header_scope_all');
   return s.plan ? s.project + ' / ' + _scopePlanLabel(s.project, s.plan) : s.project;
 }
 
@@ -8429,9 +8429,9 @@ function _scopePlanPrdIds() {
 // the page is filtered to, with a Clear button.
 function _scopeBannerHTML() {
   if (!_scopeActive()) return '';
-  const text = t('header_scope_banner', [_scopeLabel()]) || ('Filtered to ' + _scopeLabel());
+  const text = t('header_scope_banner', [_scopeLabel()]);
   return `<div class="scope-banner" role="status"><span class="scope-banner-text">${escHtml(text)}</span>` +
-    `<button type="button" class="btn-secondary scope-banner-clear" onclick="clearScope()">${escHtml(t('header_scope_clear') || 'Clear')}</button></div>`;
+    `<button type="button" class="btn-secondary scope-banner-clear" onclick="clearScope()">${escHtml(t('header_scope_clear'))}</button></div>`;
 }
 
 // ── Projects page filters ────────────────────────────────────────────────────
@@ -8566,7 +8566,7 @@ function renderScopeButton() {
   if (badge) {
     if (_scopeActive()) {
       badge.style.display = '';
-      badge.innerHTML = `<span class="header-scope-badge-text">${escHtml(t('header_scope_badge_label') || 'Filter active')}</span>`;
+      badge.innerHTML = `<span class="header-scope-badge-text">${escHtml(t('header_scope_badge_label'))}</span>`;
     } else {
       badge.style.display = 'none';
       badge.innerHTML = '';
@@ -8587,11 +8587,11 @@ function _scopeModalBodyHTML() {
   }
   const s = _scopeEnsure();
   let html = '';
-  if (err) html += `<div class="scope-modal-error" role="alert">${escHtml((t('projects_load_failed') || 'Could not load projects:') + ' ' + err)}</div>`;
+  if (err) html += `<div class="scope-modal-error" role="alert">${escHtml(t('projects_load_failed') + ' ' + err)}</div>`;
   html += `<div class="scope-modal-list" role="group" aria-labelledby="scopeModalTitle">`;
-  html += _scopeModalRow('is-all', t('header_scope_all') || 'All', 'clearScope();closeScopeModal();', !s.project, ' data-scope-all="1"');
+  html += _scopeModalRow('is-all', t('header_scope_all'), 'clearScope();closeScopeModal();', !s.project, ' data-scope-all="1"');
   if (list.length) {
-    html += `<div class="scope-modal-heading">${escHtml(t('header_scope_project_heading') || 'Project')}</div>`;
+    html += `<div class="scope-modal-heading">${escHtml(t('header_scope_project_heading'))}</div>`;
     list.forEach(p => {
       const open = _scopeModalProject === p.name;
       const call = (Array.isArray(p.arcs) && p.arcs.length)
@@ -8602,9 +8602,9 @@ function _scopeModalBodyHTML() {
   }
   const sel = list.find(p => p.name === _scopeModalProject);
   if (sel) {
-    html += `<div class="scope-modal-heading">${escHtml(t('header_scope_plan_heading') || 'Plan')}</div>`;
+    html += `<div class="scope-modal-heading">${escHtml(t('header_scope_plan_heading'))}</div>`;
     const here = s.project === sel.name;
-    html += _scopeModalRow('', t('header_scope_all_plans') || 'All plans', `setScope(${JSON.stringify(sel.name)},'');closeScopeModal();`, here && !s.plan, ' data-scope-all-plans="1"');
+    html += _scopeModalRow('', t('header_scope_all_plans'), `setScope(${JSON.stringify(sel.name)},'');closeScopeModal();`, here && !s.plan, ' data-scope-all-plans="1"');
     (Array.isArray(sel.arcs) ? sel.arcs : []).forEach(a => {
       if (!a || !a.automation_id) return;
       html += _scopeModalRow('', _scopePlanLabel(sel.name, a.automation_id),
@@ -8613,7 +8613,7 @@ function _scopeModalBodyHTML() {
     });
   }
   html += `</div>`;
-  html += `<div class="scope-modal-note">${escHtml(t('header_scope_templates_note') || 'Templates are shown for every project.')}</div>`;
+  html += `<div class="scope-modal-note">${escHtml(t('header_scope_templates_note'))}</div>`;
   return html;
 }
 
@@ -8637,7 +8637,7 @@ function _scopeModalPickProject(name) {
 window._scopeModalPickProject = _scopeModalPickProject;
 
 function _scopeHelpLink() {
-  const label = t('header_scope_help_label') || 'Help: scope';
+  const label = t('header_scope_help_label');
   return `<a class="header-modal-help" href="/diagrams.html#docs/howto/projects-tab.md" target="_blank" rel="noopener" title="${escHtml(label)}" aria-label="${escHtml(label)}">?</a>`;
 }
 
@@ -8662,7 +8662,7 @@ function openScopeModal() {
   _headerModalShow({
     id: _SCOPE_MODAL_ID,
     titleId: 'scopeModalTitle',
-    titleText: t('header_scope_modal_title') || 'Scope',
+    titleText: t('header_scope_modal_title'),
     titleExtraHtml: _scopeHelpLink(),
     bodyHtml: `<div id="scopeModalBody">${_scopeModalBodyHTML()}</div>`,
     closeOnclick: 'closeScopeModal()',
@@ -8707,7 +8707,7 @@ function updateHeaderSessName(sessionId) {
   const shortId = sess ? (sess.id || (sessionId || '').split('-').pop() || '') : (sessionId || '').split('-').pop();
   const taskSnip = sess ? (sess.task || '') : '';
   const displayName = sessName || (taskSnip.length > 28 ? taskSnip.slice(0, 28) + '…' : taskSnip) || shortId;
-  titleEl.innerHTML = `<span class="header-sess-name" onclick="startHeaderRename('${escHtml(sessionId)}')" title="Click to rename">${escHtml(displayName)}</span><span class="header-id">#${escHtml(shortId)}</span><button class="btn-icon header-edit-btn" onclick="startHeaderRename('${escHtml(sessionId)}')" title="Rename">✎</button>`;
+  titleEl.innerHTML = `<span class="header-sess-name" onclick="startHeaderRename('${escHtml(sessionId)}')" title="${escHtml(t('update_header_sess_name_click_to_rename'))}">${escHtml(displayName)}</span><span class="header-id">#${escHtml(shortId)}</span><button class="btn-icon header-edit-btn" onclick="startHeaderRename('${escHtml(sessionId)}')" title="${escHtml(t('update_header_sess_name_rename'))}">✎</button>`;
 }
 
 function startHeaderRename(sessionId) {
@@ -8715,7 +8715,7 @@ function startHeaderRename(sessionId) {
   if (!titleEl) return;
   const sess = state.sessions.find(s => s.full_id === sessionId || s.id === sessionId);
   const currentName = sess ? (sess.name || '') : '';
-  titleEl.innerHTML = `<input type="text" id="headerRenameInput" class="header-rename-input" value="${escHtml(currentName)}" placeholder="Session name…" /><button class="btn-icon" onclick="confirmHeaderRename('${escHtml(sessionId)}')">✓</button><button class="btn-icon" onclick="cancelHeaderRename('${escHtml(sessionId)}')">✕</button>`;
+  titleEl.innerHTML = `<input type="text" id="headerRenameInput" class="header-rename-input" value="${escHtml(currentName)}" placeholder="${escHtml(t('start_header_rename_session_name'))}" /><button class="btn-icon" onclick="confirmHeaderRename('${escHtml(sessionId)}')">✓</button><button class="btn-icon" onclick="cancelHeaderRename('${escHtml(sessionId)}')">✕</button>`;
   const input = document.getElementById('headerRenameInput');
   if (input) {
     input.focus();
@@ -8736,9 +8736,9 @@ function confirmHeaderRename(sessionId) {
       const sess = state.sessions.find(s => s.full_id === sessionId || s.id === sessionId);
       if (sess) sess.name = name;
       updateHeaderSessName(sessionId);
-      showToast('Session renamed', 'success', 2000);
+      showToast(t('confirm_header_rename_session_renamed'), 'success', 2000);
     })
-    .catch(e => showToast('Rename failed: ' + e.message, 'error'));
+    .catch(e => showToast(t('confirm_header_rename_rename_failed', [e.message]), 'error'));
 }
 
 function cancelHeaderRename(sessionId) {
@@ -9131,7 +9131,7 @@ function _sessionsChipLabel(name, id) {
   name = String((name == null) ? '' : name).trim();
   id = String((id == null) ? '' : id).trim();
   if (!name || name === id) {
-    return { primary: _stx('sessions_filters_unnamed', 'unnamed'), secondary: id ? id.slice(0, 8) : '' };
+    return { primary: t('sessions_filters_unnamed'), secondary: id ? id.slice(0, 8) : '' };
   }
   return { primary: name, secondary: id };
 }
@@ -9303,7 +9303,7 @@ function _sessionTagResultsHTML() {
   const searching = !!String(ui.q || '').trim();
   const groups = _sessionTagVisibleGroups();
   if (!groups.length) {
-    return `<div class="sessions-tag-empty">${escHtml(searching ? _stx('sessions_filters_tag_none', 'No tags match your search') : _stx('sessions_filters_tag_empty', 'No tags to filter by'))}</div>`;
+    return `<div class="sessions-tag-empty">${escHtml(searching ? t('sessions_filters_tag_none') : t('sessions_filters_tag_empty'))}</div>`;
   }
   return groups.map(g => {
     const open = searching || !ui.collapsed[g.key];
@@ -9311,11 +9311,11 @@ function _sessionTagResultsHTML() {
     const sel = _sessionTagSelection();
     const shown = all ? g.entries : g.entries.filter((x, i) => i < SESSION_TAG_AXIS_PREVIEW || sel.indexOf(x.entry.tag) >= 0);
     const label = _stx(_SESSION_TAG_GROUP_LABELS[g.key][0], _SESSION_TAG_GROUP_LABELS[g.key][1]);
-    const tip = _stx(open ? 'sessions_tags_collapse_tip' : 'sessions_tags_expand_tip', open ? 'Collapse' : 'Expand');
+    const tip = open ? t('sessions_tags_collapse_tip') : t('sessions_tags_expand_tip');
     const head = `<button type="button" class="sessions-tag-axis-head" aria-expanded="${open ? 'true' : 'false'}" title="${escHtml(tip)}" onclick="sessionTagAxisToggle('${g.key}')"><span class="sessions-tag-caret" aria-hidden="true">${open ? '&#9662;' : '&#9656;'}</span><span class="sessions-tag-axis-name">${escHtml(label)}</span><span class="badge-count">${g.entries.length}</span></button>`;
     if (!open) return `<div class="sessions-tag-axis" data-axis="${g.key}">${head}</div>`;
     const more = (!searching && g.entries.length > SESSION_TAG_AXIS_PREVIEW)
-      ? `<button type="button" class="sessions-tag-more" aria-expanded="${ui.expanded[g.key] ? 'true' : 'false'}" onclick="sessionTagAxisShowAll('${g.key}')">${escHtml(ui.expanded[g.key] ? _stx('sessions_filters_tag_show_fewer', 'Show fewer') : _stx('sessions_filters_tag_show_all', 'Show all (%1$s)').replace('%1$s', String(g.entries.length)))}</button>`
+      ? `<button type="button" class="sessions-tag-more" aria-expanded="${ui.expanded[g.key] ? 'true' : 'false'}" onclick="sessionTagAxisShowAll('${g.key}')">${escHtml(ui.expanded[g.key] ? t('sessions_filters_tag_show_fewer') : t('sessions_filters_tag_show_all').replace('%1$s', String(g.entries.length)))}</button>`
       : '';
     return `<div class="sessions-tag-axis" data-axis="${g.key}">${head}<div class="sessions-tag-chips">${shown.map(_sessionTagChipHTML).join('')}${more}</div></div>`;
   }).join('');
@@ -9362,7 +9362,7 @@ function _sessionTagAutomatonRows() {
 // the id's first 8 characters when no title is known.
 function _sessionTagAutomatonResultsHTML() {
   const rows = _sessionTagAutomatonRows();
-  if (!rows.length) return `<div class="sessions-tag-empty">${escHtml(_stx('sessions_filters_tag_automaton_none', 'No Automaton matches'))}</div>`;
+  if (!rows.length) return `<div class="sessions-tag-empty">${escHtml(t('sessions_filters_tag_automaton_none'))}</div>`;
   const sel = _sessionTagSelection();
   return rows.slice(0, Math.max(SESSION_TAG_PICKER_LIMIT, rows.filter(r => sel.indexOf(r.tag) >= 0).length)).map(r => {
     const on = sel.indexOf(r.tag) >= 0;
@@ -9386,11 +9386,11 @@ function _sessionTagFilterPanelHTML() {
   if (!entries.length && !_sessionsComputeGroupEntries('').length) return '';
   const ui = _sessionTagUI();
   const sel = _sessionTagSelection();
-  const phTags = _stx('sessions_filters_tag_search_ph', 'Search tags');
-  const phAuto = _stx('sessions_filters_tag_automaton_ph', 'Find an Automaton');
+  const phTags = t('sessions_filters_tag_search_ph');
+  const phAuto = t('sessions_filters_tag_automaton_ph');
   const hasAutomatons = entries.some(e => e && e.tag && _sessionTagAxisOf(e) === 'automaton');
   const picker = hasAutomatons
-    ? `<div class="sessions-tag-sub">${escHtml(_stx('sessions_filters_tag_automaton', 'Automaton'))}</div>
+    ? `<div class="sessions-tag-sub">${escHtml(t('sessions_filters_tag_automaton'))}</div>
        <input type="search" class="sessions-tag-search" id="sessionTagAutoSearch" value="${escHtml(ui.autoQ || '')}" placeholder="${escHtml(phAuto)}" aria-label="${escHtml(phAuto)}" autocomplete="off" oninput="sessionTagAutomatonSearch(this.value)">
        <div class="sessions-tag-picker" id="sessionTagAutoResults" role="listbox">${_sessionTagAutomatonResultsHTML()}</div>`
     : '';
@@ -9625,11 +9625,11 @@ function _sessionTagSelectedSummaryHTML() {
   let chips = '';
   stateSel.forEach(key => {
     const shown = _sessionStateChipLabel(key);
-    const rm = _stx('sessions_filters_status_remove', 'Remove %1$s').replace('%1$s', shown);
+    const rm = t('sessions_filters_status_remove').replace('%1$s', shown);
     chips += `<span class="sessions-tag-sel-chip" data-filter-chip="status:${escHtml(key)}"><span class="sessions-tag-sel-text">${escHtml(shown)}</span><button type="button" class="sessions-tag-sel-x" title="${escHtml(rm)}" aria-label="${escHtml(rm)}" aria-pressed="true" onclick="setSessionStateChip('${escJsAttr(key)}')">&#10005;</button></span>`;
   });
   backendSel.forEach(bt => {
-    const rm = _stx('sessions_filters_backend_remove', 'Remove %1$s').replace('%1$s', bt);
+    const rm = t('sessions_filters_backend_remove').replace('%1$s', bt);
     chips += `<span class="sessions-tag-sel-chip" data-filter-chip="backend:${escHtml(bt)}"><span class="sessions-tag-sel-text">${escHtml(bt)}</span><button type="button" class="sessions-tag-sel-x" title="${escHtml(rm)}" aria-label="${escHtml(rm)}" aria-pressed="true" onclick="setBackendFilter('${escJsAttr(bt)}')">&#10005;</button></span>`;
   });
   tagSel.forEach(tag => {
@@ -9638,12 +9638,12 @@ function _sessionTagSelectedSummaryHTML() {
     // The tooltip names the tag by its name; the id rides in parentheses
     // after it so a bare id never leads a tooltip.
     const tipName = idText ? (lbl.primary + ' (' + idText + ')') : lbl.primary;
-    const rm = _stx('sessions_filters_tag_remove', 'Remove %1$s').replace('%1$s', tipName);
+    const rm = t('sessions_filters_tag_remove').replace('%1$s', tipName);
     const idHtml = idText ? `<span class="sessions-chip-id">${escHtml(idText)}</span>` : '';
     chips += `<span class="sessions-tag-sel-chip" data-tag="${escHtml(tag)}"><span class="sessions-tag-sel-text">${escHtml(lbl.primary)}</span>${idHtml}<button type="button" class="sessions-tag-sel-x" title="${escHtml(rm)}" aria-label="${escHtml(rm)}" aria-pressed="true" onclick="sessionTagChipToggle('${escJsAttr(tag)}')">&#10005;</button></span>`;
   });
-  const clear = _stx('sessions_filters_tag_clear_all', 'Clear all');
-  return `<div class="sessions-tag-selected" role="group" aria-label="${escHtml(_stx('sessions_filters_tag_selected', 'Selected filters'))}">${chips}<button type="button" class="sessions-tag-sel-clear" onclick="sessionsSummaryClearAll()">${escHtml(clear)}</button></div>`;
+  const clear = t('sessions_filters_tag_clear_all');
+  return `<div class="sessions-tag-selected" role="group" aria-label="${escHtml(t('sessions_filters_tag_selected'))}">${chips}<button type="button" class="sessions-tag-sel-clear" onclick="sessionsSummaryClearAll()">${escHtml(clear)}</button></div>`;
 }
 
 // sessionTagChipToggle flips one inventory tag in the session tag selection.
@@ -9668,7 +9668,7 @@ function renderSessionsView() {
   // operator knows the list below may be stale.
   const disconnectedBannerHtml = _sessionsStale()
     ? `<div class="sessions-disconnected-banner" style="background:rgba(239,68,68,0.12);border:1px solid var(--error,#ef4444);color:var(--error,#ef4444);border-radius:6px;padding:8px 12px;margin:0 12px 10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;">
-        <span>&#9888;</span><span>${escHtml(t('sessions_disconnected_banner')||'Not connected to the server — this list may be stale.')}</span>
+        <span>&#9888;</span><span>${escHtml(t('sessions_disconnected_banner'))}</span>
       </div>`
     : '';
 
@@ -9820,22 +9820,22 @@ function renderSessionsView() {
   const tagInvEntries = tagInvLoaded ? (tagInv.entries || []) : [];
   let tagHelpLink = '', tagFilterPanelHtml = '';
   if (tagInvLoaded && tagInvEntries.length > 0) {
-    tagHelpLink = `<a href="/diagrams.html#docs/howto/automata-tags.md" target="_blank" rel="noopener" title="${escHtml(t('session_tag_help_tip'))}" aria-label="Help" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;">?</a>`;
+    tagHelpLink = `<a href="/diagrams.html#docs/howto/automata-tags.md" target="_blank" rel="noopener" title="${escHtml(t('session_tag_help_tip'))}" aria-label="${escHtml(t('new_session_mount_panel_help'))}" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;">?</a>`;
     tagFilterPanelHtml = `<div class="tag-filter-chips sessions-tag-wrap">${_sessionTagFilterPanelHTML()}</div>`;
     if (state._sessionsSheetOpen) _sessionsGroupTitlesEnsure({ axis: 'automaton' });
   }
 
   const toolbarBody = collapsed ? '' : `<div class="sessions-toolbar">
-    ${state.activeServer && state.activeServer !== 'local' ? `<span class="server-indicator" style="font-size:10px;padding:2px 6px;border-radius:4px;background:var(--accent2);color:var(--bg);cursor:pointer;" onclick="selectServer(null)" title="${escHtml(t('server_indicator_return_tip', [_localHostname || (t('server_local_label') || 'this server')]) || 'Click to return')}">&#127760; ${escHtml(state.activeServer)}</span>` : ''}
+    ${state.activeServer && state.activeServer !== 'local' ? `<span class="server-indicator" style="font-size:10px;padding:2px 6px;border-radius:4px;background:var(--accent2);color:var(--bg);cursor:pointer;" onclick="selectServer(null)" title="${escHtml(t('server_indicator_return_tip', [_localHostname || t('server_local_label')]))}">&#127760; ${escHtml(state.activeServer)}</span>` : ''}
     <span id="schedBadge" style="display:none;"></span>
-    <button class="btn-toggle-history ${state.sessionTreeView ? 'active' : ''}" onclick="toggleSessionTreeView()" title="${t('session_tree_view_tip')||'Toggle tree view — groups sessions by parent/child lineage'}">
-      ${t('session_tree_btn')||'Tree'}
+    <button class="btn-toggle-history ${state.sessionTreeView ? 'active' : ''}" onclick="toggleSessionTreeView()" title="${t('session_tree_view_tip')}">
+      ${t('session_tree_btn')}
     </button>
     <button class="btn-toggle-history ${state.showHistory ? 'active' : ''}" onclick="toggleHistory()">
       History (${history.length})
     </button>
     ${state.showHistory && history.length > 0 ? `
-      <button class="btn-icon" style="font-size:14px;padding:4px 6px;opacity:${state.selectMode ? '1' : '0.5'};" onclick="toggleSelectMode()" title="${t('session_select_title')||'Select sessions'}">&#9745;</button>
+      <button class="btn-icon" style="font-size:14px;padding:4px 6px;opacity:${state.selectMode ? '1' : '0.5'};" onclick="toggleSelectMode()" title="${t('session_select_title')}">&#9745;</button>
     ` : ''}
   </div>`;
   const toggleBtn = `<div class="sessions-toolbar-row">${filterToggle}</div>${toolbarBody}`;
@@ -9865,9 +9865,9 @@ function renderSessionsView() {
           <div class="view-content phone-page" style="position:relative;">
             <div class="empty-state">
               <span class="empty-state-icon">⚠️</span>
-              <h3>${escHtml(t('fed_conn_error_title') || 'Could not reach this server')}</h3>
-              <p>${escHtml(t('fed_conn_error_body', [state.activeServer, fcs.message]) || `${state.activeServer}: ${fcs.message}`)}</p>
-              <button class="btn-primary" onclick="selectServer(null)" style="margin-top:10px;">${escHtml(t('fed_conn_back_to_local', [_localHostname || (t('server_local_label') || 'this server')]) || `Back to ${_localHostname || 'this server'}`)}</button>
+              <h3>${escHtml(t('fed_conn_error_title'))}</h3>
+              <p>${escHtml(t('fed_conn_error_body', [state.activeServer, fcs.message]) )}</p>
+              <button class="btn-primary" onclick="selectServer(null)" style="margin-top:10px;">${escHtml(t('fed_conn_back_to_local', [_localHostname || t('server_local_label')]) )}</button>
             </div>
           </div>`);
         return;
@@ -9882,8 +9882,8 @@ function renderSessionsView() {
       // background logo had nothing to recede behind and dominated the
       // whole page) -- a dedicated status view doesn't need it.
       const fcsLabel = fcs.phase === 'loading_sessions'
-        ? (t('fed_conn_loading_sessions', [state.activeServer]) || `Loading sessions from ${state.activeServer}…`)
-        : (t('fed_conn_connecting', [state.activeServer]) || `Connecting to ${state.activeServer}…`);
+        ? (t('fed_conn_loading_sessions', [state.activeServer]) )
+        : (t('fed_conn_connecting', [state.activeServer]) );
       paint(`
         <div class="view-content phone-page" style="position:relative;">
           ${loadingEyeBlock(fcsLabel, 'panel')}
@@ -9917,8 +9917,8 @@ function renderSessionsView() {
         ${_sessionTagSelectedSummaryHTML()}
         <div class="empty-state">
           <span class="empty-state-icon">💬</span>
-          <h3>${t('sessions_no_active')||'No active sessions'}</h3>
-          <p>Tap the <strong>+</strong> button to start a session,<br>or send commands via Signal.</p>
+          <h3>${t('sessions_no_active')}</h3>
+          <p>${escHtml(t('render_sessions_view_tap_the_button_to_start', ['\u0001'])).replace('\u0001', '<strong>+</strong>')}<br>${escHtml(t('render_sessions_view_or_send_commands_via_signal'))}</p>
         </div>
         ${sheetHtml}
       </div>`);
@@ -9994,10 +9994,10 @@ function renderSessionsView() {
     const inactive = state._visibleDone || [];
     const allSelected = inactive.length > 0 && inactive.every(s => state.selectedSessions.has(s.full_id));
     selectBar.innerHTML = `
-      <button class="select-bar-btn" onclick="selectAllInactive()">&#9745; ${allSelected ? 'None' : 'All'} <span style="opacity:0.6;">(${inactive.length})</span></button>
-      <button class="select-bar-btn select-bar-delete" onclick="deleteSelectedSessions()" ${state.selectedSessions.size === 0 ? 'disabled' : ''}>&#128465; Delete <span style="opacity:0.6;">(${state.selectedSessions.size})</span></button>
-      <button class="select-bar-btn" onclick="batchTagSelectedSessions()" ${state.selectedSessions.size === 0 ? 'disabled' : ''}>&#127991; ${escHtml(_tagT('tag_batch', 'Tag'))} <span style="opacity:0.6;">(${state.selectedSessions.size})</span></button>
-      <button class="select-bar-btn" onclick="toggleSelectMode()">Cancel</button>
+      <button class="select-bar-btn" onclick="selectAllInactive()">&#9745; ${escHtml(allSelected ? t('skills_select_none') : t('sessions_filters_all'))} <span style="opacity:0.6;">(${inactive.length})</span></button>
+      <button class="select-bar-btn select-bar-delete" onclick="deleteSelectedSessions()" ${state.selectedSessions.size === 0 ? 'disabled' : ''}>&#128465; ${escHtml(t('action_delete'))} <span style="opacity:0.6;">(${state.selectedSessions.size})</span></button>
+      <button class="select-bar-btn" onclick="batchTagSelectedSessions()" ${state.selectedSessions.size === 0 ? 'disabled' : ''}>&#127991; ${escHtml(t('tag_batch'))} <span style="opacity:0.6;">(${state.selectedSessions.size})</span></button>
+      <button class="select-bar-btn" onclick="toggleSelectMode()">${escHtml(t('action_cancel'))}</button>
     `;
   } else if (selectBar) {
     selectBar.remove();
@@ -10145,12 +10145,12 @@ function sessionsSearchClear() {
 }
 
 function renderSessionsSearchRow(filterVal) {
-  const ph = escHtml(_stx('sessions_search_placeholder', 'Search sessions…'));
-  const clrTip = escHtml(_stx('sessions_search_clear', 'Clear search'));
+  const ph = escHtml(t('sessions_search_placeholder'));
+  const clrTip = escHtml(t('sessions_search_clear'));
   return `<div class="sessions-search-row">
     <div class="session-filter-wrap">
       <input type="text" class="session-filter-input" id="sessionFilterInput" autocomplete="off" spellcheck="false"
-        placeholder="${ph}" aria-label="${escHtml(_stx('sessions_search_label', 'Search sessions'))}" title="${escHtml(_stx('sessions_search_tip', 'Matches name, id, backend, tags and state'))}" value="${filterVal}"
+        placeholder="${ph}" aria-label="${escHtml(t('sessions_search_label'))}" title="${escHtml(t('sessions_search_tip'))}" value="${filterVal}"
         oninput="sessionsSearchInput(this)" />
       <button type="button" class="session-filter-clear" id="sessionsSearchClear" onclick="sessionsSearchClear()" title="${clrTip}" aria-label="${clrTip}"${filterVal ? '' : ' hidden'}>&#10005;</button>
     </div>
@@ -10437,10 +10437,10 @@ window._sessionModelOn = _sessionModelOn;
 // omitted when empty). Kept out of sessionCard/renderSessionTile so both
 // print byte-identical labels and titles from one source.
 function _sessionPlacementFactsHTML(sess, labelClass) {
-  const runsLbl = _stx('sessions_runs_on', 'Runs on');
-  const modelLbl = _stx('sessions_model_on', 'Model on');
-  const runsTip = _stx('sessions_runs_on_tip', 'The host running the terminal of this session, or its peer name when the session is federated');
-  const modelTip = _stx('sessions_model_on_tip', 'The compute node serving the model of this session, or Anthropic cloud for a Claude session');
+  const runsLbl = t('sessions_runs_on');
+  const modelLbl = t('sessions_model_on');
+  const runsTip = t('sessions_runs_on_tip');
+  const modelTip = t('sessions_model_on_tip');
   const runsOn = _sessionRunsOn(sess);
   const modelOn = _sessionModelOn(sess);
   const facts = [];
@@ -10504,7 +10504,7 @@ function _sessionsGroupKeyFor(sess, by) {
 // registry tag name when known, raw key otherwise; 'Ungrouped' for the
 // unmatched bucket.
 function _sessionsGroupLabel(key, by) {
-  if (key === SESSIONS_GROUP_UNGROUPED) return _stx('sessions_group_ungrouped', 'Ungrouped');
+  if (key === SESSIONS_GROUP_UNGROUPED) return t('sessions_group_ungrouped');
   if (by && by.axis === 'tag') {
     let name = '';
     try {
@@ -10701,14 +10701,14 @@ function _sessionsFoldControlHTML(pool, by) {
   const keys = _sessionsFoldKeys(pool, by);
   if (!keys.length) return '';
   const folded = _sessionsAllFolded(keys);
-  const tip = folded ? _stx('sessions_unfold_all_tip', 'Unfold every group') : _stx('sessions_fold_all_tip', 'Fold every group');
+  const tip = folded ? t('sessions_unfold_all_tip') : t('sessions_fold_all_tip');
   // One-line toolbar control: a compact icon button. The tooltip carries the
   // actionable short verb; aria-label uses the shorter verb (never an
   // icon-only button) and aria-pressed carries the fold state — folded =
   // every group is currently collapsed. Only painted while grouping is
   // active and the visible pool has foldable groups (the caller gates on
   // groupBy; an ungrouped pool yields no fold keys anyway).
-  const name = folded ? _stx('sessions_unfold_all', 'Unfold all') : _stx('sessions_fold_all', 'Fold all');
+  const name = folded ? t('sessions_unfold_all') : t('sessions_fold_all');
   const glyph = folded ? '&#8862;' : '&#8857;'; // ⊞ (unfold) / ⊟ (fold)
   return `<button type="button" class="sessions-fold-all" onclick="_sessionsFoldAllToggle()" title="${escHtml(tip)}" aria-label="${escHtml(name)}" aria-pressed="${folded}">${glyph}</button>`;
 }
@@ -10758,7 +10758,7 @@ function _sessionsGroupBodyMode(viewMode) {
 function _sessionsGroupBody(mode, sessList, nowMs) {
   const list = Array.isArray(sessList) ? sessList : [];
   if (!list.length) {
-    return `<div class="sessions-group-empty">${escHtml(_stx('sessions_group_empty', 'No sessions'))}</div>`;
+    return `<div class="sessions-group-empty">${escHtml(t('sessions_group_empty'))}</div>`;
   }
   if (mode === 'list') return list.map((s, i) => sessionCard(s, i, list.length)).join('');
   return renderSessionTileGrid(list.map(s => renderSessionTile(s, nowMs)).join(''), mode);
@@ -10774,7 +10774,7 @@ function _sessionsGroupMixHTML(mix) {
 function _sessionsGroupShowMoreInGroupHTML(ck, paging) {
   if (!paging || !paging.hasMore) return '';
   return `<div class="sgp-paging">
-    <button type="button" class="btn-secondary sgp-more" onclick="_sessionsGroupShowMore('${escHtml(encodeURIComponent(ck))}')">${escHtml(_stx('sessions_group_show_more', 'Show more'))} ${escHtml(paging.shownCount)}/${escHtml(paging.total)}</button>
+    <button type="button" class="btn-secondary sgp-more" onclick="_sessionsGroupShowMore('${escHtml(encodeURIComponent(ck))}')">${escHtml(t('sessions_group_show_more'))} ${escHtml(paging.shownCount)}/${escHtml(paging.total)}</button>
   </div>`;
 }
 
@@ -10794,7 +10794,7 @@ function _sessionsSgpHeaderHTML(ck, label, count, mix, collapsed, cssClass, idTe
 function renderSessionsGrouped(pool, by, nowMs, viewMode) {
   const groups = _sessionsGroupSessions(pool, by);
   if (!groups.length) {
-    return `<div class="sessions-groups"><div class="sessions-group-empty">${escHtml(_stx('sessions_group_none_view', 'No sessions in this view'))}</div></div>`;
+    return `<div class="sessions-groups"><div class="sessions-group-empty">${escHtml(t('sessions_group_none_view'))}</div></div>`;
   }
   const collapsed = {};
   try {
@@ -10861,7 +10861,7 @@ function renderSessionsAutomaton(pool, nowMs, viewMode) {
     const storyHtml = stories.map(st => {
       const sCk = 'automaton|::' + b.key + '::' + st.key;
       const sCol = !!collapsed[sCk];
-      const stLabel = (st.key === 'root') ? _stx('sessions_auto_story_root', 'Story') : st.key;
+      const stLabel = (st.key === 'root') ? t('sessions_auto_story_root') : st.key;
       return `<section class="story-block${sCol ? ' collapsed' : ''}" data-story-block="${escHtml(sCk)}">
         ${_sessionsSgpHeaderHTML(sCk, stLabel, st.sessions.length, _sessionsGroupStateMix(st.sessions), sCol, 'story-header')}
         ${sCol ? '' : `<div class="story-body">${_sessionsGroupBody(mode, st.sessions, nowMs)}</div>`}
@@ -10871,7 +10871,7 @@ function renderSessionsAutomaton(pool, nowMs, viewMode) {
     const bCol = !!collapsed[bCk];
     const aInfo = _sessionsGroupTitleInfo(b.key, { axis: 'automaton' }, b.sessions);
     const autoLabel = (b.key === SESSIONS_GROUP_UNGROUPED)
-      ? _stx('sessions_auto_ungrouped', 'Not part of an Automaton') : (aInfo.title || b.key);
+      ? t('sessions_auto_ungrouped') : (aInfo.title || b.key);
     return `<section class="automaton-block${bCol ? ' collapsed' : ''}" data-automaton-block="${escHtml(bCk)}">
       ${_sessionsSgpHeaderHTML(bCk, autoLabel, b.sessions.length, _sessionsGroupStateMix(b.sessions), bCol, 'automaton-header', aInfo.title ? aInfo.id : '')}
       ${bCol ? '' : `<div class="automaton-body">${storyHtml}</div>`}
@@ -10909,12 +10909,12 @@ function renderSessionsGroupPicker(by) {
   const curV = cur ? ((cur.axis === 'tag' && cur.tagPrefix) ? 'tag|' + cur.tagPrefix : cur.axis) : '';
   const opt = (v, label) => `<option value="${escHtml(v)}"${v === curV ? ' selected' : ''}>${escHtml(label)}</option>`;
   const axisLabel = (axis) => ({
-    state: _stx('sessions_group_state', 'State'),
-    node: _stx('sessions_group_node', 'Node'),
-    model: _stx('sessions_group_model', 'Model node'),
-    project: _stx('sessions_group_project', 'Project'),
-    tag: _stx('sessions_group_tag', 'Tag'),
-    automaton: _stx('sessions_group_automaton', 'Automaton'),
+    state: t('sessions_group_state'),
+    node: t('sessions_group_node'),
+    model: t('sessions_group_model'),
+    project: t('sessions_group_project'),
+    tag: t('sessions_group_tag'),
+    automaton: t('sessions_group_automaton'),
   }[axis] || axis);
   let prefixOpts = '';
   let prefixes = _sessionsGroupPrefixOptions();
@@ -10938,14 +10938,14 @@ function renderSessionsGroupPicker(by) {
     prefixes.sort();
   }
   if (prefixes.length) {
-    prefixOpts = `<optgroup label="${escHtml(_stx('sessions_group_tag_prefixes', 'Tag prefix'))}">
+    prefixOpts = `<optgroup label="${escHtml(t('sessions_group_tag_prefixes'))}">
       ${prefixes.map(p => opt('tag|' + p, axisLabel('tag') + ': ' + p.replace(/:$/, ''))).join('')}
     </optgroup>`;
   }
-  return `<div class="sessions-group-picker" role="group" aria-label="${escHtml(_stx('sessions_group_by', 'Group by'))}">
-    <label class="sgp-label-static" for="sessions-group-select">${escHtml(_stx('sessions_group_by', 'Group by'))}</label>
+  return `<div class="sessions-group-picker" role="group" aria-label="${escHtml(t('sessions_group_by'))}">
+    <label class="sgp-label-static" for="sessions-group-select">${escHtml(t('sessions_group_by'))}</label>
     <select id="sessions-group-select" class="sgp-select" onchange="setSessionGroupBy(this.value)">
-      ${opt('', _stx('sessions_group_none', 'No grouping'))}
+      ${opt('', t('sessions_group_none'))}
       ${opt('state', axisLabel('state'))}
       ${opt('node', axisLabel('node'))}
       ${opt('model', axisLabel('model'))}
@@ -11147,13 +11147,13 @@ function _savedViewsChipsHTML(list) {
   return (Array.isArray(list) ? list : []).map(v => {
     const id = String(v.id);
     return `<span class="svs-chip" data-saved-view="${escHtml(id)}">
-      <button type="button" class="svs-apply" title="${escHtml(_stx('sessions_view_apply', 'Apply'))}" onclick="applySavedView('${escHtml(id)}')">${escHtml(v.name)}</button>
-      <button type="button" class="svs-rename" title="${escHtml(_stx('sessions_view_rename', 'Rename'))}" onclick="toggleSavedViewRename('${escHtml(id)}')">✎</button>
+      <button type="button" class="svs-apply" title="${escHtml(t('sessions_view_apply'))}" onclick="applySavedView('${escHtml(id)}')">${escHtml(v.name)}</button>
+      <button type="button" class="svs-rename" title="${escHtml(t('sessions_view_rename'))}" onclick="toggleSavedViewRename('${escHtml(id)}')">✎</button>
       <span class="svs-rename-row" data-svs-rename-row="${escHtml(id)}" style="display:none;">
         <input type="text" class="svs-input" data-saved-view-id="${escHtml(id)}" value="${escHtml(v.name)}" maxlength="${SESSIONS_VIEW_NAME_MAX}">
-        <button type="button" class="svs-save" onclick="submitSavedViewRename('${escHtml(id)}')">${escHtml(_stx('sessions_view_ok', 'OK'))}</button>
+        <button type="button" class="svs-save" onclick="submitSavedViewRename('${escHtml(id)}')">${escHtml(t('sessions_view_ok'))}</button>
       </span>
-      <button type="button" class="svs-delete" title="${escHtml(_stx('sessions_view_delete', 'Delete'))}" onclick="deleteSavedView('${escHtml(id)}')">✕</button>
+      <button type="button" class="svs-delete" title="${escHtml(t('sessions_view_delete'))}" onclick="deleteSavedView('${escHtml(id)}')">✕</button>
     </span>`;
   }).join('');
 }
@@ -11162,10 +11162,10 @@ function renderSessionsViewsBar(views) {
   const list = Array.isArray(views) ? views : _savedViews();
   const chips = _savedViewsChipsHTML(list);
   return `<div class="sessions-saved-views">
-    <span class="svs-title">${escHtml(_stx('sessions_view_title', 'Views'))}</span>
+    <span class="svs-title">${escHtml(t('sessions_view_title'))}</span>
     <span class="svs-save-row" data-svs-save-row>
-      <input type="text" class="svs-input" data-saved-view-name="new" maxlength="${SESSIONS_VIEW_NAME_MAX}" placeholder="${escHtml(_stx('sessions_view_name_ph', 'View name'))}">
-      <button type="button" class="svs-save" onclick="submitSavedViewSave()">+ ${escHtml(_stx('sessions_view_new', 'New view'))}</button>
+      <input type="text" class="svs-input" data-saved-view-name="new" maxlength="${SESSIONS_VIEW_NAME_MAX}" placeholder="${escHtml(t('sessions_view_name_ph'))}">
+      <button type="button" class="svs-save" onclick="submitSavedViewSave()">+ ${escHtml(t('sessions_view_new'))}</button>
     </span>
     <span id="sessionsSavedViewsChips">${chips}</span>
   </div>`;
@@ -11196,11 +11196,11 @@ window.SESSIONS_GROUP_UNGROUPED = SESSIONS_GROUP_UNGROUPED;
 // synthetic click is cancelled by preventing the touchend's default action.
 function _sessionsViewSelectHTML(mode) {
   const m = (SESSIONS_VIEW_MODES.indexOf(mode) >= 0) ? mode : _sessionsViewMode();
-  const label = _stx('sessions_view_dropdown', _stx('sessions_view_toggle', 'Sessions view mode'));
+  const label = _stx('sessions_view_dropdown', t('sessions_view_toggle'));
   const defs = [
-    { key: 'list', glyph: '&#9776;', label: _stx('sessions_view_list', 'List') },
-    { key: 'tiles', glyph: '&#8862;', label: _stx('sessions_view_tiles', 'Tiles') },
-    { key: 'compact', glyph: '&#9636;', label: _stx('sessions_view_compact', 'Compact') },
+    { key: 'list', glyph: '&#9776;', label: t('sessions_view_list') },
+    { key: 'tiles', glyph: '&#8862;', label: t('sessions_view_tiles') },
+    { key: 'compact', glyph: '&#9636;', label: t('sessions_view_compact') },
   ];
   const btns = defs.map(d => {
     const on = d.key === m;
@@ -11555,7 +11555,7 @@ function createStateChipSet(opts) {
       persist(sel); emit(sel);
     },
     html: function () {
-      const allLabel = _stx('state_chips_all', 'All');
+      const allLabel = t('state_chips_all');
       const hasTotal = (o.total != null) && o.total >= 0;
       const allActive = sel.length === 0;
       const allTitle = hasTotal ? `${allLabel} (${o.total})` : allLabel;
@@ -11578,11 +11578,11 @@ function createStateChipSet(opts) {
       items.forEach(it => { byKey[it.key] = it; });
       const selChips = sel.map(k => {
         const it = byKey[k] || { label: k, color: '', count: null };
-        const removeTitle = _stx('state_chips_remove', 'Remove %1$s').replace('%1$s', it.label);
+        const removeTitle = t('state_chips_remove').replace('%1$s', it.label);
         return `<button class="backend-filter-badge active" type="button" onclick="stateChipsToggle('${escJsAttr(name)}','${escJsAttr(k)}')" title="${escAttr(removeTitle)}">${chipInner(it)}<span aria-hidden="true">✕</span></button>`;
       }).join('');
-      const label = _stx('state_chips_selected', 'Selected filters');
-      const clearBtn = `<button type="button" class="state-chip-clear-all" onclick="stateChipsClear('${escJsAttr(name)}')">${escHtml(_stx('state_chips_clear_all', 'Clear all'))}</button>`;
+      const label = t('state_chips_selected');
+      const clearBtn = `<button type="button" class="state-chip-clear-all" onclick="stateChipsClear('${escJsAttr(name)}')">${escHtml(t('state_chips_clear_all'))}</button>`;
       return `<div class="state-chip-summary"><span class="state-chip-label">${escHtml(label)}:</span>${selChips}${clearBtn}</div>`;
     },
   };
@@ -11619,13 +11619,13 @@ function _stateChipsReconcile(chips, csv) {
 // byte-for-byte (the patch skips the write when they already do).
 function _sessionsSheetWatchBtnHTML() {
   const watchOn = !!state.sessionWatchFilter;
-  return `<button type="button" class="backend-filter-badge ${watchOn ? 'active' : ''}" onclick="toggleSessionWatchFilter()" title="${escHtml(_stx('session_watch_filter_tip', 'Show watched only'))}" aria-pressed="${watchOn ? 'true' : 'false'}">&#128065; ${state.watchedSessions ? state.watchedSessions.size : 0}</button>`;
+  return `<button type="button" class="backend-filter-badge ${watchOn ? 'active' : ''}" onclick="toggleSessionWatchFilter()" title="${escHtml(t('session_watch_filter_tip'))}" aria-pressed="${watchOn ? 'true' : 'false'}">&#128065; ${state.watchedSessions ? state.watchedSessions.size : 0}</button>`;
 }
 
 function _sessionsSheetStateChips() {
   const sessions = Array.isArray(state.sessions) ? state.sessions : [];
   const sel = _sessionStateSel();
-  const allLabel = _stx('sessions_filters_all', 'All');
+  const allLabel = t('sessions_filters_all');
   // State badges — every real state, not just buckets (item 4).
   const realStateChips = [
     {key: 'all',          label: t('session_chip_all'),          color: 'var(--text2)'},
@@ -11661,7 +11661,7 @@ function _sessionsSheetLlmChips() {
   // Unique backend families, same order as the pre-refactor renderer.
   const types = [...new Set(sessions.map(s => s.backend_family).filter(Boolean))].sort();
   const sel = _sessionBackendSel();
-  const allLabel = _stx('sessions_filters_all', 'All');
+  const allLabel = t('sessions_filters_all');
   const backendShort = {
     'claude-code': 'claude', 'opencode': 'oc', 'opencode-acp': 'acp',
     'opencode-prompt': 'oc-p', 'openwebui': 'owui', 'ollama': 'olla',
@@ -11752,9 +11752,9 @@ function _sessionsActiveFilterCount() {
 
 function _sessionsFiltersButtonHTML() {
   const n = _sessionsActiveFilterCount();
-  const label = _stx('sessions_filters_btn', 'Filters');
+  const label = t('sessions_filters_btn');
   const badge = n > 0 ? `<span class="sessions-filters-badge" id="sessionsFiltersBadge">${n}</span>` : '';
-  const tip = _stx('sessions_filters_tip', 'Group, saved views and status filters');
+  const tip = t('sessions_filters_tip');
   return `<button type="button" class="sessions-filters-btn${n > 0 ? ' active' : ''}" id="sessionsFiltersBtn" onclick="sessionsFiltersToggle()" title="${escHtml(tip)}" aria-label="${escHtml(label)}" aria-haspopup="dialog" aria-expanded="${state._sessionsSheetOpen ? 'true' : 'false'}"><span aria-hidden="true">&#9776;</span><span class="sessions-filters-label">${escHtml(label)}</span>${badge}</button>`;
 }
 
@@ -11801,23 +11801,23 @@ function _sessionsFiltersButtonHTML() {
 function _sessionsSheetHTML(parts) {
   if (!state._sessionsSheetOpen) return '';
   const p = parts || {};
-  const title = _stx('sessions_filters_title', 'Filters');
-  const close = _stx('sessions_filters_close', 'Close');
+  const title = t('sessions_filters_title');
+  const close = t('sessions_filters_close');
   const sec = (h, body) => body ? `<section class="sessions-sheet-sec"><h4>${escHtml(h)}</h4>${body}</section>` : '';
   // Stable container ids: while the sheet is open, a refresh patches these
   // nodes in place (_sessionsSheetLivePatch) instead of rebuilding the
   // sheet, so an open select / focused input is never destroyed.
   const statusBody = `<div class="state-filter-chips sessions-sheet-chips" id="sessionsSheetStateChips">${p.stateBadges || ''}${_sessionsSheetWatchBtnHTML()}</div>`
-    + (p.llmBadges ? `<div class="sessions-sheet-sub">${escHtml(_stx('sessions_filters_backend', 'Backend'))}</div><div class="backend-filter-badges sessions-sheet-chips" id="sessionsSheetLlmChips">${p.llmBadges}</div>` : '')
-    + (p.tagPanel ? `<div class="sessions-sheet-sub">${escHtml(_stx('sessions_filters_tags', 'Tags'))} ${p.tagHelp || ''}</div>${p.tagPanel}` : '');
+    + (p.llmBadges ? `<div class="sessions-sheet-sub">${escHtml(t('sessions_filters_backend'))}</div><div class="backend-filter-badges sessions-sheet-chips" id="sessionsSheetLlmChips">${p.llmBadges}</div>` : '')
+    + (p.tagPanel ? `<div class="sessions-sheet-sub">${escHtml(t('sessions_filters_tags'))} ${p.tagHelp || ''}</div>${p.tagPanel}` : '');
   const groupBody = renderSessionsGroupPicker(p.groupBy);
   return `<div class="sessions-sheet-backdrop" id="sessionsSheetBackdrop" onclick="sessionsFiltersBackdrop(event)">
     <div class="sessions-sheet" role="dialog" aria-modal="true" aria-label="${escHtml(title)}">
       <div class="sessions-sheet-head"><strong>${escHtml(title)}</strong><button type="button" class="sessions-sheet-close" onclick="sessionsFiltersClose()" title="${escHtml(close)}" aria-label="${escHtml(close)}">&#10005;</button></div>
       <div class="sessions-sheet-body">
-        ${sec(_stx('sessions_group_by', 'Group by'), groupBody)}
-        ${sec(_stx('sessions_view_title', 'Views'), _sessionsRenderGuard('saved views', renderSessionsViewsBar) || '')}
-        ${sec(_stx('sessions_filters_status', 'Status'), statusBody)}
+        ${sec(t('sessions_group_by'), groupBody)}
+        ${sec(t('sessions_view_title'), _sessionsRenderGuard('saved views', renderSessionsViewsBar) || '')}
+        ${sec(t('sessions_filters_status'), statusBody)}
       </div>
     </div>
   </div>`;
@@ -11918,19 +11918,19 @@ function renderSessionTile(sess, nowMs) {
   const backend = [sess.backend_family, sess.llm_ref].filter(Boolean).join(' · ');
   let menu = '';
   if (isActive) {
-    menu += _tileMenuItem('■', _stx('sessions_tile_stop', 'Stop'), `killSession('${escHtml(fullId)}')`);
+    menu += _tileMenuItem('■', t('sessions_tile_stop'), `killSession('${escHtml(fullId)}')`);
     if (sess.state === 'waiting_input') {
-      menu += _tileMenuItem('⌨', _stx('sessions_quick_commands', 'Commands'), `showCardCmds('${escHtml(fullId)}')`);
+      menu += _tileMenuItem('⌨', t('sessions_quick_commands'), `showCardCmds('${escHtml(fullId)}')`);
     }
   } else {
-    menu += _tileMenuItem('↻', _stx('sessions_tile_restart', 'Restart'), `restartSession('${escHtml(fullId)}')`);
-    menu += _tileMenuItem('✕', _stx('sessions_tile_delete', 'Delete'), `deleteSession('${escHtml(fullId)}')`);
+    menu += _tileMenuItem('↻', t('sessions_tile_restart'), `restartSession('${escHtml(fullId)}')`);
+    menu += _tileMenuItem('✕', t('sessions_tile_delete'), `deleteSession('${escHtml(fullId)}')`);
   }
   if (state._summarizerEnabled) {
-    menu += _tileMenuItem('🧠', _stx('sessions_tile_summary', 'Summary'), `manualSummarize('${escHtml(fullId)}')`);
+    menu += _tileMenuItem('🧠', t('sessions_tile_summary'), `manualSummarize('${escHtml(fullId)}')`);
   }
-  menu += _tileMenuItem('👁', _stx('session_action_watch', 'Watch for updates'), `toggleSessionWatch('${escHtml(fullId)}')`);
-  menu += _tileMenuItem('🔕', _stx('session_action_mute', 'Mute notifications'), `toggleSessionMute('${escHtml(fullId)}')`);
+  menu += _tileMenuItem('👁', t('session_action_watch'), `toggleSessionWatch('${escHtml(fullId)}')`);
+  menu += _tileMenuItem('🔕', t('session_action_mute'), `toggleSessionMute('${escHtml(fullId)}')`);
   // Two placement facts, not one guessed node: where the session's terminal
   // runs (never the word local, the peer's name when federated) and where
   // its model is served (the compute node for pi/Ollama, 'Anthropic cloud'
@@ -11970,7 +11970,7 @@ window.renderSessionTileGrid = renderSessionTileGrid;
 
 function _sessionsShowMoreHTML(paging) {
   if (!paging.hasMore) return '';
-  return `<div class="sessions-show-more"><button type="button" class="btn-secondary" onclick="_sessionsShowMore()">${escHtml(_stx('sessions_show_more', 'Show more'))} (${paging.shownCount}/${paging.total})</button></div>`;
+  return `<div class="sessions-show-more"><button type="button" class="btn-secondary" onclick="_sessionsShowMore()">${escHtml(t('sessions_show_more'))} (${paging.shownCount}/${paging.total})</button></div>`;
 }
 
 function _sessionsLoadMoreHtml() {
@@ -11979,7 +11979,7 @@ function _sessionsLoadMoreHtml() {
   let h = '';
   if (l.error) h += `<div class="list-state-failed" role="alert"><span class="list-state-failed-msg">${escHtml(t('load_failed'))}: ${escHtml(l.error)}</span><button type="button" class="btn-secondary list-state-retry" onclick="loadSessionsList()">${escHtml(t('retry'))}</button></div>`;
   if (l.next && state.sessions.length < l.total) {
-    const label = `${t('load_more') || 'Load more'} (${state.sessions.length}/${l.total})`;
+    const label = `${t('load_more')} (${state.sessions.length}/${l.total})`;
     h += `<div class="list-load-more" style="text-align:center;padding:8px;"><button type="button" class="btn-secondary" id="sessionsLoadMore" ${l.loadingMore ? 'disabled' : ''} onclick="sessionsLoadMore()">${escHtml(l.loadingMore ? t('loading') : label)}</button>` +
       (l.moreError ? ` <span class="list-state-failed-msg">${escHtml(t('load_failed'))}: ${escHtml(l.moreError)}</span>` : '') + '</div>';
   }
@@ -11998,7 +11998,7 @@ function loadGlobalScheduleBadge() {
       return;
     }
     badge.style.display = 'inline';
-    badge.innerHTML = `<button class="backend-filter-badge" onclick="toggleGlobalScheduleDropdown()" title="Pending schedules" style="position:relative;">
+    badge.innerHTML = `<button class="backend-filter-badge" onclick="toggleGlobalScheduleDropdown()" title="${escHtml(t('load_global_schedule_badge_pending_schedules'))}" style="position:relative;">
       &#128339; ${items.length}
     </button>
     <div id="globalSchedDropdown" style="display:none;position:absolute;right:0;top:100%;z-index:50;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px;min-width:280px;max-height:200px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
@@ -12089,7 +12089,7 @@ function renderSessionsAsTree(sessions) {
   });
   function renderNode(sess, depth) {
     const isOrphaned = sess.parent_id && !byId[sess.parent_id];
-    const orphanBadge = isOrphaned ? `<div style="font-size:10px;color:var(--warning,#f59e0b);margin-bottom:2px;">⚠ ${t('session_tree_orphaned')||'orphaned — parent no longer exists'}</div>` : '';
+    const orphanBadge = isOrphaned ? `<div style="font-size:10px;color:var(--warning,#f59e0b);margin-bottom:2px;">⚠ ${t('session_tree_orphaned')}</div>` : '';
     const allIdx = sessions.indexOf(sess);
     const card = sessionCard(sess, allIdx, sessions.length);
     const kids = childrenOf[sess.full_id] || [];
@@ -12144,7 +12144,8 @@ function deleteSelectedSessions() {
     )).then(() => {
       state.selectMode = false;
       state.selectedSessions.clear();
-      showToast(`Deleted ${done} session${done !== 1 ? 's' : ''}${failed ? ', ' + failed + ' failed' : ''}`, done ? 'success' : 'error', 3000);
+      const deletedKey = 'delete_selected_sessions_deleted_' + (done === 1 ? 'one' : 'other') + (failed ? '_failed' : '');
+      showToast(t(deletedKey, [done, failed]), done ? 'success' : 'error', 3000);
       renderSessionsView();
     });
   });
@@ -12259,7 +12260,7 @@ function sessionCard(sess, idx, total) {
   const badgeClass = `state-badge-${sess.state}`;
   const ago = timeAgo(sess.updated_at);
   const displayText = sess.name || sess.task || '';
-  const taskText = displayText.length > 80 ? displayText.slice(0, 80) + '…' : (displayText || '(no task)');
+  const taskText = displayText.length > 80 ? displayText.slice(0, 80) + '…' : (displayText || t('sessions_no_task'));
   const shortId = sess.id || (sess.full_id || '').split('-').pop() || '????';
   const hostname = sess.hostname || '';
   const fullId = sess.full_id || sess.id || '';
@@ -12281,23 +12282,23 @@ function sessionCard(sess, idx, total) {
   let actions = '';
   const btnStyle = 'border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:4px;font-size:11px;padding:3px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;line-height:1;';
   if (isActive) {
-    actions += `<button onclick="event.stopPropagation();killSession('${escHtml(fullId)}')" title="Stop session" style="${btnStyle}border-color:var(--error);color:var(--error);">&#9632; Stop</button>`;
+    actions += `<button onclick="event.stopPropagation();killSession('${escHtml(fullId)}')" title="${escHtml(t('btn_stop_session'))}" style="${btnStyle}border-color:var(--error);color:var(--error);">&#9632; ${escHtml(t('action_stop'))}</button>`;
     if (isWaiting) {
-      actions += `<button onclick="event.stopPropagation();showCardCmds('${escHtml(fullId)}')" title="Quick commands" style="${btnStyle}">&#9654;</button>`;
+      actions += `<button onclick="event.stopPropagation();showCardCmds('${escHtml(fullId)}')" title="${escHtml(t('sessions_quick_commands_sheet'))}" style="${btnStyle}">&#9654;</button>`;
     }
   } else if (DONE_STATES.has(sess.state)) {
-    actions += `<button onclick="event.stopPropagation();restartSession('${escHtml(fullId)}')" title="Restart" style="${btnStyle}">&#8635; Restart</button>`;
-    actions += `<button onclick="event.stopPropagation();deleteSession('${escHtml(fullId)}')" title="Delete" style="${btnStyle}border-color:var(--error);color:var(--error);">&#128465;</button>`;
+    actions += `<button onclick="event.stopPropagation();restartSession('${escHtml(fullId)}')" title="${escHtml(t('action_restart'))}" style="${btnStyle}">&#8635; ${escHtml(t('action_restart'))}</button>`;
+    actions += `<button onclick="event.stopPropagation();deleteSession('${escHtml(fullId)}')" title="${escHtml(t('action_delete'))}" style="${btnStyle}border-color:var(--error);color:var(--error);">&#128465;</button>`;
   }
   // Manual summarize button — only show when summarizer is enabled in config.
   // When enabled, show for all sessions (running sessions call fetchCurrentStatus instead of /summarize).
   if (state._summarizerEnabled) {
     const isSummarizing = !!(state._summarizing && state._summarizing[fullId]);
-    const summaryLabel = isSummarizing ? '&#9203; Summarizing…' : '&#129302; Summary';
-    actions += `<button onclick="event.stopPropagation();manualSummarize('${escHtml(fullId)}')" title="Re-summarize with AI" style="${btnStyle}font-size:10px;" ${isSummarizing ? 'disabled' : ''}>${summaryLabel}</button>`;
+    const summaryLabel = isSummarizing ? '&#9203; ' + escHtml(t('session_card_summarizing')) : '&#129302; ' + escHtml(t('sessions_tile_summary'));
+    actions += `<button onclick="event.stopPropagation();manualSummarize('${escHtml(fullId)}')" title="${escHtml(t('session_card_resummarize_with_ai'))}" style="${btnStyle}font-size:10px;" ${isSummarizing ? 'disabled' : ''}>${summaryLabel}</button>`;
   }
   // BL303 S4 T10 — maximize button opens session in dashboard expand mode.
-  actions += `<button class="sess-maximize-btn" onclick="event.stopPropagation();window.openDashExpand('${escHtml(fullId)}')" title="${escHtml(t('dash_expand_session') || 'Open in Dashboard')}">&#9783;</button>`;
+  actions += `<button class="sess-maximize-btn" onclick="event.stopPropagation();window.openDashExpand('${escHtml(fullId)}')" title="${escHtml(t('dash_expand_session'))}">&#9783;</button>`;
 
   // Last-response button — operator follow-up: bottom-right next to the
   // time, not with action buttons. Different action (view what session
@@ -12316,7 +12317,7 @@ function sessionCard(sess, idx, total) {
       : (sess.last_prompt ? [stripAnsi(sess.last_prompt).trim()] : []);
     const promptHtml = ctxLines.length > 0
       ? ctxLines.slice(-4).map(l => `<div>${escHtml(l.length > 100 ? l.slice(0,100) + '…' : l)}</div>`).join('')
-      : '<div>Input needed</div>';
+      : '<div>' + escHtml(t('session_card_input_needed')) + '</div>';
     // Short summary (last_response) with optional envelope expand for long summary
     const longExpanded = state.summaryLongExpanded && state.summaryLongExpanded[fullId];
     const hasLong = !!sess.last_summary_long;
@@ -12326,10 +12327,10 @@ function sessionCard(sess, idx, total) {
       <span class="card-waiting-label">${promptHtml}</span>
       ${lrText ? `<div style="font-size:10px;color:var(--text2);margin-top:4px;">
         <span style="font-style:italic;">${escHtml(lrText.slice(0, 180) + (lrText.length > 180 ? '…' : ''))}</span>
-        ${hasLong ? `<button onclick="event.stopPropagation();toggleSummaryLong('${escHtml(fullId)}')" title="${longExpanded ? 'Collapse details' : 'Show details'}" style="${envelopeBtnStyle}">${longExpanded ? '▲' : '▼'}</button>` : ''}
-        ${summaryAge ? `<span style="font-size:9px;color:var(--text2);opacity:0.7;margin-left:4px;">AI ${escHtml(summaryAge)}</span>` : ''}
+        ${hasLong ? `<button onclick="event.stopPropagation();toggleSummaryLong('${escHtml(fullId)}')" title="${escHtml(longExpanded ? t('session_card_collapse_details') : t('session_card_show_details'))}" style="${envelopeBtnStyle}">${longExpanded ? '▲' : '▼'}</button>` : ''}
+        ${summaryAge ? `<span style="font-size:9px;color:var(--text2);opacity:0.7;margin-left:4px;">${escHtml(t('session_card_ai_summary_age', [summaryAge]))}</span>` : ''}
       </div>` : ''}
-      ${hasLong && longExpanded ? `<div style="font-size:10px;color:var(--text2);margin-top:6px;padding:6px 8px 6px 8px;background:var(--bg3,#1f2937);border-radius:4px;border-left:2px solid var(--accent2,#60a5fa);line-height:1.5;position:relative;padding-right:22px;">${escHtml(sess.last_summary_long)}<button onclick="event.stopPropagation();toggleSummaryLong('${escHtml(fullId)}')" title="Collapse" style="position:absolute;top:3px;right:4px;border:none;background:transparent;cursor:pointer;color:var(--text2);font-size:12px;line-height:1;padding:1px 3px;opacity:0.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.7">✕</button></div>` : ''}
+      ${hasLong && longExpanded ? `<div style="font-size:10px;color:var(--text2);margin-top:6px;padding:6px 8px 6px 8px;background:var(--bg3,#1f2937);border-radius:4px;border-left:2px solid var(--accent2,#60a5fa);line-height:1.5;position:relative;padding-right:22px;">${escHtml(sess.last_summary_long)}<button onclick="event.stopPropagation();toggleSummaryLong('${escHtml(fullId)}')" title="${escHtml(t('session_card_collapse'))}" style="position:absolute;top:3px;right:4px;border:none;background:transparent;cursor:pointer;color:var(--text2);font-size:12px;line-height:1;padding:1px 3px;opacity:0.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.7">✕</button></div>` : ''}
     </div>
     <div id="cardCmds-${escHtml(shortId)}" class="card-cmds-popup" style="display:none;" onclick="event.stopPropagation()"></div>`;
   } else if (isActive) {
@@ -12337,7 +12338,7 @@ function sessionCard(sess, idx, total) {
     const cs = state.currentStatus[fullId];
     const csSmall = 'font-size:10px;color:var(--text2);';
     if (cs && cs.loading) {
-      waitingRow = `<div class="card-waiting-row"><span style="${csSmall}">Summarizing…</span></div>`;
+      waitingRow = `<div class="card-waiting-row"><span style="${csSmall}">${escHtml(t('session_card_summarizing'))}</span></div>`;
     } else if (cs && cs.text) {
       const csAgo = cs.generatedAt ? timeAgo(cs.generatedAt) : '';
       const csLongExpanded = cs.longExpanded;
@@ -12345,14 +12346,14 @@ function sessionCard(sess, idx, total) {
       waitingRow = `<div class="card-waiting-row" onclick="event.stopPropagation()">
         <div style="${csSmall}">
           <span>${escHtml(cs.text)}</span>
-          ${csHasLong ? `<button onclick="event.stopPropagation();toggleCurrentStatusLong('${escHtml(fullId)}')" title="${csLongExpanded ? 'Collapse details' : 'Show details'}" style="${envelopeBtnStyle}">${csLongExpanded ? '▲' : '▼'}</button>` : ''}
-          <button onclick="event.stopPropagation();fetchCurrentStatus('${escHtml(fullId)}')" title="Refresh" style="border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:10px;margin-left:4px;">&#8635; ${escHtml(csAgo)}</button>
+          ${csHasLong ? `<button onclick="event.stopPropagation();toggleCurrentStatusLong('${escHtml(fullId)}')" title="${escHtml(csLongExpanded ? t('session_card_collapse_details') : t('session_card_show_details'))}" style="${envelopeBtnStyle}">${csLongExpanded ? '▲' : '▼'}</button>` : ''}
+          <button onclick="event.stopPropagation();fetchCurrentStatus('${escHtml(fullId)}')" title="${escHtml(t('alerts_refresh_btn'))}" style="border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:10px;margin-left:4px;">&#8635; ${escHtml(csAgo)}</button>
         </div>
-        ${csHasLong && csLongExpanded ? `<div style="font-size:10px;color:var(--text2);margin-top:6px;padding:6px 8px 6px 8px;background:var(--bg3,#1f2937);border-radius:4px;border-left:2px solid var(--accent2,#60a5fa);line-height:1.5;position:relative;padding-right:22px;">${escHtml(cs.longText)}<button onclick="event.stopPropagation();toggleCurrentStatusLong('${escHtml(fullId)}')" title="Collapse" style="position:absolute;top:3px;right:4px;border:none;background:transparent;cursor:pointer;color:var(--text2);font-size:12px;line-height:1;padding:1px 3px;opacity:0.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.7">✕</button></div>` : ''}
+        ${csHasLong && csLongExpanded ? `<div style="font-size:10px;color:var(--text2);margin-top:6px;padding:6px 8px 6px 8px;background:var(--bg3,#1f2937);border-radius:4px;border-left:2px solid var(--accent2,#60a5fa);line-height:1.5;position:relative;padding-right:22px;">${escHtml(cs.longText)}<button onclick="event.stopPropagation();toggleCurrentStatusLong('${escHtml(fullId)}')" title="${escHtml(t('session_card_collapse'))}" style="position:absolute;top:3px;right:4px;border:none;background:transparent;cursor:pointer;color:var(--text2);font-size:12px;line-height:1;padding:1px 3px;opacity:0.7;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.7">✕</button></div>` : ''}
       </div>`;
     } else {
       waitingRow = `<div class="card-waiting-row" onclick="event.stopPropagation()">
-        <button onclick="event.stopPropagation();fetchCurrentStatus('${escHtml(fullId)}')" title="Summarize current activity" style="border:1px solid var(--border);background:var(--bg2);color:var(--text2);border-radius:4px;font-size:10px;padding:2px 6px;cursor:pointer;">&#9654; What's it doing?</button>
+        <button onclick="event.stopPropagation();fetchCurrentStatus('${escHtml(fullId)}')" title="${escHtml(t('session_card_summarize_current_activity'))}" style="border:1px solid var(--border);background:var(--bg2);color:var(--text2);border-radius:4px;font-size:10px;padding:2px 6px;cursor:pointer;">&#9654; ${escHtml(t('session_card_what_is_it_doing'))}</button>
       </div>`;
     }
   }
@@ -12380,27 +12381,27 @@ function sessionCard(sess, idx, total) {
             <span class="task" style="font-weight:600;font-size:13px;color:var(--text);flex:1;min-width:0;">${escHtml(taskText)}</span>
             <span class="card-actions" onclick="event.stopPropagation()" style="display:inline-flex;gap:4px;align-items:center;flex-shrink:0;">${actions}</span>
             ${actions ? '<span style="color:var(--text2);opacity:0.5;flex-shrink:0;">|</span>' : ''}
-            <span class="state ${badgeClass}" data-state="${escHtml(sess.state || '')}" data-channel-evt="${sess.last_channel_event_at ? Date.parse(sess.last_channel_event_at) : ''}" style="border:1px solid currentColor;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;flex-shrink:0;">${escHtml(sess.state || 'unknown')}<span class="stale-dot" title="${t('session_stale_comms')||'No channel activity for >2 s — may be going to WaitingInput'}"></span></span>
-            <button class="btn-icon" onclick="event.stopPropagation();toggleSessionWatch('${escHtml(fullId)}')" style="font-size:14px;padding:0 2px;background:transparent;border:none;cursor:pointer;flex-shrink:0;${state.watchedSessions.has(fullId)?'color:var(--accent2,#60a5fa);':'opacity:0.4;'}" title="${escHtml(state.watchedSessions.has(fullId) ? (t('session_action_unwatch')||'Stop watching') : (t('session_action_watch')||'Watch for updates'))}">👁</button>
-            <button class="btn-icon" onclick="event.stopPropagation();toggleSessionMute('${escHtml(fullId)}')" style="font-size:14px;padding:0 2px;background:transparent;border:none;cursor:pointer;flex-shrink:0;${state.mutedSessions.has(fullId)?'color:var(--warning,#f59e0b);':'opacity:0.4;'}" title="${escHtml(state.mutedSessions.has(fullId) ? (t('session_action_unmute')||'Unmute notifications') : (t('session_action_mute')||'Mute notifications for this session'))}">${state.mutedSessions.has(fullId)?'🔕':'🔔'}</button>
-            <span class="drag-handle" onclick="event.stopPropagation()" title="Drag to reorder" style="cursor:grab;color:var(--text2);font-size:14px;">&#8942;&#8942;</span>
+            <span class="state ${badgeClass}" data-state="${escHtml(sess.state || '')}" data-channel-evt="${sess.last_channel_event_at ? Date.parse(sess.last_channel_event_at) : ''}" style="border:1px solid currentColor;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;flex-shrink:0;">${escHtml(sess.state || 'unknown')}<span class="stale-dot" title="${t('session_stale_comms')}"></span></span>
+            <button class="btn-icon" onclick="event.stopPropagation();toggleSessionWatch('${escHtml(fullId)}')" style="font-size:14px;padding:0 2px;background:transparent;border:none;cursor:pointer;flex-shrink:0;${state.watchedSessions.has(fullId)?'color:var(--accent2,#60a5fa);':'opacity:0.4;'}" title="${escHtml(state.watchedSessions.has(fullId) ? t('session_action_unwatch') : t('session_action_watch'))}">👁</button>
+            <button class="btn-icon" onclick="event.stopPropagation();toggleSessionMute('${escHtml(fullId)}')" style="font-size:14px;padding:0 2px;background:transparent;border:none;cursor:pointer;flex-shrink:0;${state.mutedSessions.has(fullId)?'color:var(--warning,#f59e0b);':'opacity:0.4;'}" title="${escHtml(state.mutedSessions.has(fullId) ? t('session_action_unmute') : t('session_action_mute'))}">${state.mutedSessions.has(fullId)?'🔕':'🔔'}</button>
+            <span class="drag-handle" onclick="event.stopPropagation()" title="${escHtml(t('session_card_drag_to_reorder'))}" style="cursor:grab;color:var(--text2);font-size:14px;">&#8942;&#8942;</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);flex-wrap:wrap;">
-            <span class="id" style="font-family:var(--mono,monospace);font-size:11px;background:var(--bg3,#1f2937);color:var(--text);padding:2px 7px;border-radius:4px;border:1px solid var(--border);font-weight:600;letter-spacing:0.3px;" title="Session ID">${escHtml(shortId)}</span>
+            <span class="id" style="font-family:var(--mono,monospace);font-size:11px;background:var(--bg3,#1f2937);color:var(--text);padding:2px 7px;border-radius:4px;border:1px solid var(--border);font-weight:600;letter-spacing:0.3px;" title="${escHtml(t('session_card_session_id'))}">${escHtml(shortId)}</span>
             ${_sessionPlacementFactsHTML(sess, 'card-fact')}
-            ${isCouncil ? `<span class="council-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid #f59e0b;color:#f59e0b;background:rgba(245,158,11,0.12);font-weight:600;" title="${escHtml(t('session_council_badge_tip')||'Council debate persona session')}">🎭 ${escHtml(t('session_council_badge')||'Council')}</span>` : ''}
-            ${llmDisplay ? `<span class="backend-badge" style="font-size:10px;border:1px solid var(--accent2,#60a5fa);padding:2px 7px;border-radius:8px;background:rgba(96,165,250,0.12);color:var(--accent2,#60a5fa);font-weight:600;" title="LLM/backend: ${escHtml(llmDisplay)}">${escHtml(llmDisplay)}</span>` : ''}
-            ${sess.server && sess.server !== 'local' ? `<span class="server-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(96,165,250,0.12);font-weight:600;" title="Server: ${escHtml(sess.server)}">${escHtml(sess.server)}</span>` : ''}
-            ${sess.agent_id ? `<span class="agent-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(124,58,237,0.15);font-weight:600;" title="Container worker (agent ${escHtml(sess.agent_id)})">⬡ ${escHtml(sess.agent_id)}</span>` : ''}
-            ${sess.chrome_enabled ? `<span class="chrome-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--success,#22c55e);color:var(--success,#22c55e);background:rgba(34,197,94,0.12);font-weight:600;" title="${escHtml(t('session_chrome_badge_tip')||'Chrome DevTools Protocol browser automation enabled')}">${escHtml(t('session_chrome_badge')||'Chrome')}</span>` : ''}
+            ${isCouncil ? `<span class="council-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid #f59e0b;color:#f59e0b;background:rgba(245,158,11,0.12);font-weight:600;" title="${escHtml(t('session_council_badge_tip'))}">🎭 ${escHtml(t('session_council_badge'))}</span>` : ''}
+            ${llmDisplay ? `<span class="backend-badge" style="font-size:10px;border:1px solid var(--accent2,#60a5fa);padding:2px 7px;border-radius:8px;background:rgba(96,165,250,0.12);color:var(--accent2,#60a5fa);font-weight:600;" title="${escHtml(t('session_card_llm_backend', [llmDisplay]))}">${escHtml(llmDisplay)}</span>` : ''}
+            ${sess.server && sess.server !== 'local' ? `<span class="server-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(96,165,250,0.12);font-weight:600;" title="${escHtml(t('header_server_button_label', [sess.server]))}">${escHtml(sess.server)}</span>` : ''}
+            ${sess.agent_id ? `<span class="agent-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(124,58,237,0.15);font-weight:600;" title="${escHtml(t('session_card_container_worker', [sess.agent_id]))}">⬡ ${escHtml(sess.agent_id)}</span>` : ''}
+            ${sess.chrome_enabled ? `<span class="chrome-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--success,#22c55e);color:var(--success,#22c55e);background:rgba(34,197,94,0.12);font-weight:600;" title="${escHtml(t('session_chrome_badge_tip'))}">${escHtml(t('session_chrome_badge'))}</span>` : ''}
             ${prioBadge}
             ${window.requestWatchChipHtml(sess.model_request)}
             ${_sessionCardTagChipsHTML(sess, fullId)}
-            ${sess.parent_id ? `<span class="parent-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--text2);color:var(--text2);opacity:0.7;font-weight:500;" title="${t('session_child_of')||'Child of'} ${escHtml(sess.parent_id)}">↳ ${t('session_child_of')||'child of'} [${escHtml(sess.parent_id.split('-')[0])}]</span>` : ''}
-            ${(sess.claude_alive === false) ? '<span style="color:#f59e0b;font-size:11px;padding:2px 7px;border-radius:8px;border:1px solid #f59e0b;background:rgba(245,158,11,0.12);font-weight:600;" title="Claude process not running — session may be a zombie">⚠ zombie</span>' : ''}
+            ${sess.parent_id ? `<span class="parent-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--text2);color:var(--text2);opacity:0.7;font-weight:500;" title="${t('session_child_of')} ${escHtml(sess.parent_id)}">↳ ${t('session_child_of')} [${escHtml(sess.parent_id.split('-')[0])}]</span>` : ''}
+            ${(sess.claude_alive === false) ? '<span style="color:#f59e0b;font-size:11px;padding:2px 7px;border-radius:8px;border:1px solid #f59e0b;background:rgba(245,158,11,0.12);font-weight:600;" title="' + escHtml(t('session_card_zombie_tip')) + '">⚠ ' + escHtml(t('session_card_zombie')) + '</span>' : ''}
             <span style="margin-left:auto;display:inline-flex;align-items:center;gap:8px;">
-              ${sess.last_response ? `<button onclick="event.stopPropagation();showResponseViewer('${escHtml(fullId)}')" title="View last response" style="border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:4px;font-size:10px;padding:2px 6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;line-height:1;">&#128196; Response</button>` : ''}
-              ${isActive && sess.created_at ? `<span class="session-elapsed" data-started-at="${escHtml(sess.created_at)}" style="font-variant-numeric:tabular-nums;font-size:10px;color:var(--accent2,#60a5fa);opacity:0.85;" title="Session elapsed time"></span>` : ''}
+              ${sess.last_response ? `<button onclick="event.stopPropagation();showResponseViewer('${escHtml(fullId)}')" title="${escHtml(t('session_card_view_last_response'))}" style="border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:4px;font-size:10px;padding:2px 6px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;line-height:1;">&#128196; ${escHtml(t('btn_response'))}</button>` : ''}
+              ${isActive && sess.created_at ? `<span class="session-elapsed" data-started-at="${escHtml(sess.created_at)}" style="font-variant-numeric:tabular-nums;font-size:10px;color:var(--accent2,#60a5fa);opacity:0.85;" title="${escHtml(t('session_card_session_elapsed_time'))}"></span>` : ''}
               <span class="time">${escHtml(ago)}</span>
             </span>
           </div>
@@ -12421,7 +12422,7 @@ function fetchCurrentStatus(fullId) {
       // locale-bundle value.
       if (!data || data.no_change) {
         state.currentStatus[fullId] = {
-          text: '(' + (t('no_change_since_last_refresh') || 'no change since last refresh') + ')',
+          text: '(' + t('no_change_since_last_refresh') + ')',
           longText: '',
           generatedAt: new Date().toISOString(),
           loading: false,
@@ -12439,7 +12440,7 @@ function fetchCurrentStatus(fullId) {
       renderSessionsView();
     })
     .catch(err => {
-      state.currentStatus[fullId] = { text: '(' + (err.message || 'unavailable') + ')', longText: '', generatedAt: new Date().toISOString(), loading: false, longExpanded: false };
+      state.currentStatus[fullId] = { text: '(' + (err.message || t('about_mcp_tools_unavailable')) + ')', longText: '', generatedAt: new Date().toISOString(), loading: false, longExpanded: false };
       renderSessionsView();
     });
 }
@@ -12509,29 +12510,29 @@ function showCardCmds(fullId) {
     .then(cmds => {
       const eid = escHtml(fullId);
       // System commands
-      let optHtml = '<optgroup label="System">';
-      optHtml += `<option value="yes">approve</option><option value="no">reject</option>`;
-      optHtml += `<option value="continue">continue</option><option value="skip">skip</option>`;
+      let optHtml = '<optgroup label="' + escHtml(t('sessions_cmd_system')) + '">';
+      optHtml += `<option value="yes">${escHtml(t('show_card_cmds_approve'))}</option><option value="no">${escHtml(t('show_card_cmds_reject'))}</option>`;
+      optHtml += `<option value="continue">${escHtml(t('show_card_cmds_continue'))}</option><option value="skip">${escHtml(t('show_card_cmds_skip'))}</option>`;
       optHtml += `<option value="__esc__">ESC</option>`;
-      optHtml += `<option value="__ctrlb__">tmux prefix (Ctrl-b)</option>`;
-      optHtml += `<option value="/exit">quit</option>`;
+      optHtml += `<option value="__ctrlb__">${escHtml(t('show_card_cmds_tmux_prefix_ctrl_b'))}</option>`;
+      optHtml += `<option value="/exit">${escHtml(t('show_card_cmds_quit'))}</option>`;
       optHtml += '</optgroup>';
       if (cmds && cmds.length) {
-        optHtml += '<optgroup label="Saved">';
+        optHtml += '<optgroup label="' + escHtml(t('sessions_cmd_saved')) + '">';
         optHtml += cmds.map(c => `<option value="${escHtml(c.command)}">${escHtml(c.name)}</option>`).join('');
         optHtml += '</optgroup>';
       }
-      optHtml += '<optgroup label=""><option value="__custom__">Custom…</option></optgroup>';
-      html += `<select class="quick-cmd-select" onchange="cardHandleQuickCmd(this,'${eid}')"><option value="">Commands…</option>${optHtml}</select>`;
+      optHtml += '<optgroup label=""><option value="__custom__">' + escHtml(t('show_card_cmds_custom')) + '</option></optgroup>';
+      html += `<select class="quick-cmd-select" onchange="cardHandleQuickCmd(this,'${eid}')"><option value="">${escHtml(t('show_card_cmds_commands'))}</option>${optHtml}</select>`;
       html += `<div id="cardCustom-${escHtml(shortId)}" class="custom-cmd-wrap" style="display:none;" onclick="event.stopPropagation()">` +
-        `<input type="text" id="cardCustomInput-${escHtml(shortId)}" class="custom-cmd-input" placeholder="Type…" onkeydown="if(event.key==='Enter'){cardSendCustom('${eid}','${escHtml(shortId)}');event.preventDefault();}">` +
+        `<input type="text" id="cardCustomInput-${escHtml(shortId)}" class="custom-cmd-input" placeholder="${escHtml(t('show_card_cmds_type'))}" onkeydown="if(event.key==='Enter'){cardSendCustom('${eid}','${escHtml(shortId)}');event.preventDefault();}">` +
         // GH#172 D63 — Whisper 🎤 voice reply in quick commands (Android
         // already has this); micButtonHTML is the same generic helper
         // used for every PRD spec/description field, targeting this
         // input by id.
         `${micButtonHTML('cardCustomInput-' + escHtml(shortId))}` +
-        `<button class="quick-btn" onclick="event.stopPropagation();cardSendCustom('${eid}','${escHtml(shortId)}')" title="Send">&#10148;</button>` +
-        `<button class="quick-btn" onclick="event.stopPropagation();document.getElementById('cardCustom-${escHtml(shortId)}').style.display='none'" title="Cancel">&#10005;</button></div>`;
+        `<button class="quick-btn" onclick="event.stopPropagation();cardSendCustom('${eid}','${escHtml(shortId)}')" title="${escHtml(t('action_send'))}">&#10148;</button>` +
+        `<button class="quick-btn" onclick="event.stopPropagation();document.getElementById('cardCustom-${escHtml(shortId)}').style.display='none'" title="${escHtml(t('action_cancel'))}">&#10005;</button></div>`;
       el.innerHTML = html;
       el.style.display = '';
     });
@@ -12565,7 +12566,7 @@ function cardSendCustom(fullId, shortId) {
 
 function cardSendKey(fullId, keyName) {
   send('command', { text: `sendkey ${fullId}: ${keyName}` });
-  showToast('Sent: ' + keyName, 'success', 1500);
+  showToast(t('card_send_key_sent', [keyName]), 'success', 1500);
 }
 
 function cardSendCmd(fullId, cmd, label) {
@@ -12595,7 +12596,7 @@ function cardSendCmd(fullId, cmd, label) {
     });
     return;
   }
-  showToast('Sent', 'success', 1500);
+  showToast(t('card_send_cmd_sent'), 'success', 1500);
 }
 
 // ── Session detail view ───────────────────────────────────────────────────────
@@ -12668,7 +12669,7 @@ function renderSessionDetail(sessionId) {
   }).join('');
 
   const nameText = sess ? (sess.name || '') : '';
-  const displayTitle = nameText || taskText || '(no task)';
+  const displayTitle = nameText || taskText || t('sessions_no_task');
   const backendText = sess ? (sess.backend_family || '') : '';
   // v7.0.0-alpha.22 — surface v7 LLMRef + ComputeNodeRef when the session
   // was launched via the new picker. These are persisted on the session
@@ -12708,11 +12709,11 @@ function renderSessionDetail(sessionId) {
       // connect until the user answers — say so explicitly so the spinner
       // doesn't appear to be a defect.
       const blockedNote = isWaiting
-        ? ' <span style="opacity:0.85;">— answer the input prompt below first</span>'
+        ? ' <span style="opacity:0.85;">' + escHtml(t('render_session_detail_answer_the_input_prompt_below_first')) + '</span>'
         : '';
       connBanner = `<div class="conn-status-banner" id="connBanner">
-        <span class="conn-spinner"></span> Waiting for ${modeLabel}…${blockedNote}
-        <button class="btn-icon" style="margin-left:auto;font-size:11px;opacity:0.7;" onclick="dismissConnBanner('${escHtml(sessionId)}')" title="Dismiss — use tmux only">✕</button>
+        <span class="conn-spinner"></span> ${escHtml(t('render_session_detail_waiting_for', [modeLabel]))}${blockedNote}
+        <button class="btn-icon" style="margin-left:auto;font-size:11px;opacity:0.7;" onclick="dismissConnBanner('${escHtml(sessionId)}')" title="${escHtml(t('render_session_detail_dismiss_use_tmux_only'))}">✕</button>
       </div>`;
       if (isWaiting) connReady = true; // allow input for consent prompts
     }
@@ -12725,19 +12726,19 @@ function renderSessionDetail(sessionId) {
   if (stateText === 'rate_limited' && !(state._dismissedRateLimitBanner && state._dismissedRateLimitBanner[sessionId])) {
     const resetAt = sess && sess.rate_limit_reset_at ? new Date(sess.rate_limit_reset_at) : null;
     const resetText = resetAt && !isNaN(resetAt.getTime())
-      ? (t('rate_limit_resets_at') || 'Resets at') + ' ' + resetAt.toLocaleTimeString('en-GB', { hour12: false })
-      : (t('rate_limit_no_reset_time') || 'Waiting for the limit to clear');
+      ? t('rate_limit_resets_at') + ' ' + resetAt.toLocaleTimeString('en-GB', { hour12: false })
+      : t('rate_limit_no_reset_time');
     rateLimitBanner = `<div class="rate-limit-banner" id="rateLimitBanner" style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:rgba(245,158,11,.15);border:1px solid var(--warning,#f59e0b);border-radius:6px;margin:0 0 10px;font-size:12px;color:var(--warning,#f59e0b);">
       <span>&#9888;</span>
-      <span style="flex:1;">${escHtml(t('rate_limit_banner_text') || 'Rate limited')} — ${escHtml(resetText)}</span>
-      <button class="btn-icon" style="opacity:0.7;" onclick="dismissRateLimitBanner('${escHtml(sessionId)}')" title="${escHtml(t('btn_dismiss') || 'Dismiss')}">✕</button>
+      <span style="flex:1;">${escHtml(t('rate_limit_banner_text'))} — ${escHtml(resetText)}</span>
+      <button class="btn-icon" style="opacity:0.7;" onclick="dismissRateLimitBanner('${escHtml(sessionId)}')" title="${escHtml(t('btn_dismiss'))}">✕</button>
     </div>`;
   }
 
   // btn-label spans allow CSS to hide text on narrow screens (mobile).
-  const _restartBtn = `<button class="btn-restart" onclick="restartSession('${escHtml(sessionId)}')" title="${t('btn_restart_session')||'Restart with same task'}">&#8635;<span class="btn-label"> ${escHtml(t('action_restart')||'Restart')}</span></button>`;
-  const _stopBtn = `<button class="btn-stop" onclick="killSession('${escHtml(sessionId)}')" title="${t('btn_stop_session')||'Stop session'}">&#9632;<span class="btn-label"> ${escHtml(t('action_stop')||'Stop')}</span></button>`;
-  const _deleteBtn = `<button class="btn-delete" onclick="deleteSession('${escHtml(sessionId)}')" title="${t('btn_delete_session')||'Delete session'}">&#128465;<span class="btn-label"> ${escHtml(t('action_delete')||'Delete')}</span></button>`;
+  const _restartBtn = `<button class="btn-restart" onclick="restartSession('${escHtml(sessionId)}')" title="${t('btn_restart_session')}">&#8635;<span class="btn-label"> ${escHtml(t('action_restart'))}</span></button>`;
+  const _stopBtn = `<button class="btn-stop" onclick="killSession('${escHtml(sessionId)}')" title="${t('btn_stop_session')}">&#9632;<span class="btn-label"> ${escHtml(t('action_stop'))}</span></button>`;
+  const _deleteBtn = `<button class="btn-delete" onclick="deleteSession('${escHtml(sessionId)}')" title="${t('btn_delete_session')}">&#128465;<span class="btn-label"> ${escHtml(t('action_delete'))}</span></button>`;
   const actionButtons = isActive
     ? _stopBtn
     : isDone
@@ -12759,12 +12760,12 @@ function renderSessionDetail(sessionId) {
   const curFontSize = parseInt(localStorage.getItem('cs_term_font_size')||'9');
   const fontCtrl = `<div class="term-toolbar">
     <div class="term-font-dropdown">
-      <button class="term-tool-btn" id="termFontBtn" onclick="toggleTermFontDropdown(event)" title="${t('term_font_title')||'Font controls'}">Aa &#9662;</button>
+      <button class="term-tool-btn" id="termFontBtn" onclick="toggleTermFontDropdown(event)" title="${t('term_font_title')}">Aa &#9662;</button>
       <div class="term-font-menu" id="termFontMenu" style="display:none;">
-        <button class="term-tool-btn" onclick="changeTermFontSize(-1)" title="${t('term_font_decrease_title')||'Decrease font size'}">A&minus;</button>
+        <button class="term-tool-btn" onclick="changeTermFontSize(-1)" title="${t('term_font_decrease_title')}">A&minus;</button>
         <span class="term-font-size" id="termFontSizeLabel">${curFontSize}px</span>
-        <button class="term-tool-btn" onclick="changeTermFontSize(1)" title="${t('term_font_increase_title')||'Increase font size'}">A+</button>
-        <button class="term-tool-btn" onclick="termFitToWidth();closeTermFontDropdown();" title="${t('term_fit_title')||'Fit terminal to screen width'}">Fit</button>
+        <button class="term-tool-btn" onclick="changeTermFontSize(1)" title="${t('term_font_increase_title')}">A+</button>
+        <button class="term-tool-btn" onclick="termFitToWidth();closeTermFontDropdown();" title="${t('term_fit_title')}">${escHtml(t('render_session_detail_fit'))}</button>
       </div>
     </div>
     <!-- GATE alpha.36 (operator 2026-05-10): drop the | separator and
@@ -12772,7 +12773,7 @@ function renderSessionDetail(sessionId) {
          U+2912 ⤒ (UPWARDS ARROW TO BAR — iTerm/Warp convention for
          scroll-back-to-top), bumped font size + bold so it reads
          prominently against the toolbar. -->
-    <button class="term-tool-btn" id="scrollModeBtn" onclick="toggleScrollMode()" title="${t('term_scroll_title')||'Enter tmux scroll mode (Ctrl-b [)'}" aria-label="${t('term_scroll_title')||'Scroll back through history'}" style="font-size:18px;font-weight:700;line-height:1;padding:0 8px;">&#10514;</button>
+    <button class="term-tool-btn" id="scrollModeBtn" onclick="toggleScrollMode()" title="${t('term_scroll_title')}" aria-label="${t('term_scroll_title')}" style="font-size:18px;font-weight:700;line-height:1;padding:0 8px;">&#10514;</button>
   </div>`;
   const isChatMode = (sess?.output_mode === 'chat');
   // v6.11.21 — Stats tab added per operator: "The mobile app sessions
@@ -12785,11 +12786,11 @@ function renderSessionDetail(sessionId) {
   // tabStatus so existing handlers + badge code keep working.
   const outputAreaHtml = showChannel
     ? `<div class="output-tabs tab-strip-scroll">
-        <button class="output-tab active" id="tabTmux" onclick="switchOutputTab('tmux')">${isChatMode ? (t('session_detail_tab_chat')||'Chat') : (t('session_detail_tab_tmux')||'Tmux')}</button>
-        <button class="output-tab" id="tabChannel" onclick="switchOutputTab('channel')">${t('session_detail_tab_channel')||'Channel'}</button>
-        <button class="output-tab" id="tabStatus" onclick="switchOutputTab('status')">${t('session_detail_tab_status')||'Status'} <span id="tabStatusBadge" style="display:none;"></span></button>
+        <button class="output-tab active" id="tabTmux" onclick="switchOutputTab('tmux')">${isChatMode ? t('session_detail_tab_chat') : t('session_detail_tab_tmux')}</button>
+        <button class="output-tab" id="tabChannel" onclick="switchOutputTab('channel')">${t('session_detail_tab_channel')}</button>
+        <button class="output-tab" id="tabStatus" onclick="switchOutputTab('status')">${t('session_detail_tab_status')} <span id="tabStatusBadge" style="display:none;"></span></button>
         <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;">
-          <button class="btn-icon" id="channelHelpBtn" style="font-size:12px;opacity:0.6;display:none;" onclick="showChannelHelp()" title="${t('channel_help_title')||'Channel commands'}">?</button>
+          <button class="btn-icon" id="channelHelpBtn" style="font-size:12px;opacity:0.6;display:none;" onclick="showChannelHelp()" title="${t('channel_help_title')}">?</button>
           ${isChatMode ? '' : fontCtrl}
         </span>
       </div>
@@ -12798,9 +12799,9 @@ function renderSessionDetail(sessionId) {
       <!-- Combined Status panel hosts Status + Stats sub-tabs internally. -->
       <div class="output-area output-area-status" id="outputAreaStatus" style="display:none;padding:0;overflow:auto;">
         <div class="status-subtabs" style="display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--bg2);padding:0 4px;">
-          <button class="status-subtab active" id="statusSubtabStatus" onclick="switchStatusSubtab('status')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid var(--accent2,#60a5fa);color:var(--text);cursor:pointer;font-weight:600;">${t('session_detail_tab_status')||'Status'}</button>
-          <button class="status-subtab" id="statusSubtabStats" onclick="switchStatusSubtab('stats')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('session_detail_tab_stats')||'Stats'}</button>
-          <button class="status-subtab" id="statusSubtabTrace" onclick="switchStatusSubtab('trace')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('trace_card_title')||'Trace'}</button>
+          <button class="status-subtab active" id="statusSubtabStatus" onclick="switchStatusSubtab('status')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid var(--accent2,#60a5fa);color:var(--text);cursor:pointer;font-weight:600;">${t('session_detail_tab_status')}</button>
+          <button class="status-subtab" id="statusSubtabStats" onclick="switchStatusSubtab('stats')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('session_detail_tab_stats')}</button>
+          <button class="status-subtab" id="statusSubtabTrace" onclick="switchStatusSubtab('trace')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('trace_card_title')}</button>
         </div>
         <div id="statusSubpaneStatus" style="padding:12px;"></div>
         <div id="statusSubpaneStats" style="padding:12px;display:none;"></div>
@@ -12820,17 +12821,17 @@ function renderSessionDetail(sessionId) {
     : (sess?.output_mode === 'chat'
        ? `<div class="output-area chat-mode" id="chatArea"></div>`
        : `<div class="output-tabs tab-strip-scroll">
-            <button class="output-tab active" id="tabTmux" onclick="switchOutputTab('tmux')">${t('session_detail_tab_tmux')||'Tmux'}</button>
-            <button class="output-tab" id="tabStatus" onclick="switchOutputTab('status')">${t('session_detail_tab_status')||'Status'} <span id="tabStatusBadge" style="display:none;"></span></button>
+            <button class="output-tab active" id="tabTmux" onclick="switchOutputTab('tmux')">${t('session_detail_tab_tmux')}</button>
+            <button class="output-tab" id="tabStatus" onclick="switchOutputTab('status')">${t('session_detail_tab_status')} <span id="tabStatusBadge" style="display:none;"></span></button>
             <span style="margin-left:auto;"></span>
             ${fontCtrl}
           </div>
           <div class="output-area output-area-tmux" id="outputAreaTmux"></div>
           <div class="output-area output-area-status" id="outputAreaStatus" style="display:none;padding:0;overflow:auto;">
             <div class="status-subtabs" style="display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--bg2);padding:0 4px;">
-              <button class="status-subtab active" id="statusSubtabStatus" onclick="switchStatusSubtab('status')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid var(--accent2,#60a5fa);color:var(--text);cursor:pointer;font-weight:600;">${t('session_detail_tab_status')||'Status'}</button>
-              <button class="status-subtab" id="statusSubtabStats" onclick="switchStatusSubtab('stats')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('session_detail_tab_stats')||'Stats'}</button>
-              <button class="status-subtab" id="statusSubtabTrace" onclick="switchStatusSubtab('trace')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('trace_card_title')||'Trace'}</button>
+              <button class="status-subtab active" id="statusSubtabStatus" onclick="switchStatusSubtab('status')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid var(--accent2,#60a5fa);color:var(--text);cursor:pointer;font-weight:600;">${t('session_detail_tab_status')}</button>
+              <button class="status-subtab" id="statusSubtabStats" onclick="switchStatusSubtab('stats')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('session_detail_tab_stats')}</button>
+              <button class="status-subtab" id="statusSubtabTrace" onclick="switchStatusSubtab('trace')" style="padding:6px 14px;font-size:12px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text2);cursor:pointer;">${t('trace_card_title')}</button>
             </div>
             <div id="statusSubpaneStatus" style="padding:12px;"></div>
             <div id="statusSubpaneStats" style="padding:12px;display:none;"></div>
@@ -12842,13 +12843,13 @@ function renderSessionDetail(sessionId) {
   const sendBtnHtml = isActive
     ? (showChannel && !isWaiting
       ? `<span id="sendBtnWrap">${state.activeOutputTab === 'channel'
-          ? `<button class="send-btn send-btn-channel" onclick="sendChannelMessage()" title="${t('send_via_channel_title')||'Send via MCP channel'}">&#9654; ch</button>`
-          : `<button class="send-btn send-btn-tmux" onclick="sendSessionInputDirect()" title="${t('btn_send_tmux')||'Send via tmux'}">&#9654;</button>`
+          ? `<button class="send-btn send-btn-channel" onclick="sendChannelMessage()" title="${t('send_via_channel_title')}">&#9654; ch</button>`
+          : `<button class="send-btn send-btn-tmux" onclick="sendSessionInputDirect()" title="${t('btn_send_tmux')}">&#9654;</button>`
         }</span>`
       : `<button class="send-btn" onclick="sendSessionInput()">&#9658;</button>`)
-    + (isActive ? `<button class="btn-icon sched-input-btn" onclick="showScheduleInputPopup('${escHtml(sessionId)}')" title="${t('btn_schedule_input')||'Schedule input for later'}">&#128339;</button>` : '')
-    + (isActive && state._whisperEnabled ? `<button class="btn-icon voice-input-btn" id="voiceInputBtn" onclick="toggleVoiceInput('${escHtml(sessionId)}')" title="Hold to record / click to start-stop voice input">&#127908;</button>` : '')
-    + (isActive ? `<label for="sessionImageInput" class="btn-icon" title="${escHtml(t('btn_attach_image')||'Attach image or take photo')}" style="font-size:15px;cursor:pointer;">&#128247;</label><input type="file" id="sessionImageInput" accept="image/*" multiple style="display:none;" onchange="onSessionImageSelected(this)" />` : '')
+    + (isActive ? `<button class="btn-icon sched-input-btn" onclick="showScheduleInputPopup('${escHtml(sessionId)}')" title="${t('btn_schedule_input')}">&#128339;</button>` : '')
+    + (isActive && state._whisperEnabled ? `<button class="btn-icon voice-input-btn" id="voiceInputBtn" onclick="toggleVoiceInput('${escHtml(sessionId)}')" title="${escHtml(t('render_session_detail_hold_to_record_click_to'))}">&#127908;</button>` : '')
+    + (isActive ? `<label for="sessionImageInput" class="btn-icon" title="${escHtml(t('btn_attach_image'))}" style="font-size:15px;cursor:pointer;">&#128247;</label><input type="file" id="sessionImageInput" accept="image/*" multiple style="display:none;" onchange="onSessionImageSelected(this)" />` : '')
     : '';
 
   _sessionDetailHeaderOpen = '';
@@ -12856,19 +12857,19 @@ function renderSessionDetail(sessionId) {
     <div class="session-detail">
       <div class="session-info-bar">
         <div class="meta">
-          ${(llmRefText || backendText) ? (() => { const label = llmRefText || backendText; const isV7 = !!llmRefText; const style = isV7 ? 'border:1px solid var(--success,#22c55e);background:rgba(34,197,94,0.12);color:var(--success,#22c55e);' : 'border:1px solid var(--border);background:var(--bg2);color:var(--text2);'; const tip = isV7 ? (t('session_llm_ref_title')||'v7 LLM registry name') : `LLM/backend: ${label}`; return `<span class="backend-badge" style="font-size:11px;${style}padding:2px 8px;border-radius:8px;font-weight:600;" title="${escHtml(tip)}">${backendIcon(label)} ${escHtml(label)}</span>`; })() : ''}
-          ${computeRefText ? `<span class="backend-badge" style="font-size:11px;border:1px solid var(--accent,#a855f7);padding:2px 8px;border-radius:8px;background:rgba(168,85,247,0.15);color:var(--accent,#a855f7);font-weight:600;" title="${escHtml(t('session_compute_ref_title')||'v7 Compute Node')}">⚙ ${escHtml(computeRefText)}</span>` : ''}
+          ${(llmRefText || backendText) ? (() => { const label = llmRefText || backendText; const isV7 = !!llmRefText; const style = isV7 ? 'border:1px solid var(--success,#22c55e);background:rgba(34,197,94,0.12);color:var(--success,#22c55e);' : 'border:1px solid var(--border);background:var(--bg2);color:var(--text2);'; const tip = isV7 ? t('session_llm_ref_title') : `LLM/backend: ${label}`; return `<span class="backend-badge" style="font-size:11px;${style}padding:2px 8px;border-radius:8px;font-weight:600;" title="${escHtml(tip)}">${backendIcon(label)} ${escHtml(label)}</span>`; })() : ''}
+          ${computeRefText ? `<span class="backend-badge" style="font-size:11px;border:1px solid var(--accent,#a855f7);padding:2px 8px;border-radius:8px;background:rgba(168,85,247,0.15);color:var(--accent,#a855f7);font-weight:600;" title="${escHtml(t('session_compute_ref_title'))}">⚙ ${escHtml(computeRefText)}</span>` : ''}
           <!-- datawatch-app parity (D66a, 2026-10-06 gap list rows 7-8):
                Agent/Chrome badges previously only on the list card. -->
           ${window.requestWatchChipHtml(sess && sess.model_request)}
-          ${sess?.agent_id ? `<span class="agent-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(124,58,237,0.15);font-weight:600;" title="Container worker (agent ${escHtml(sess.agent_id)})">⬡ ${escHtml(sess.agent_id)}</span>` : ''}
-          ${sess?.chrome_enabled ? `<span class="chrome-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--success,#22c55e);color:var(--success,#22c55e);background:rgba(34,197,94,0.12);font-weight:600;" title="${escHtml(t('session_chrome_badge_tip')||'Chrome DevTools Protocol browser automation enabled')}">${escHtml(t('session_chrome_badge')||'Chrome')}</span>` : ''}
+          ${sess?.agent_id ? `<span class="agent-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(124,58,237,0.15);font-weight:600;" title="${escHtml(t('session_card_container_worker', [sess.agent_id]))}">⬡ ${escHtml(sess.agent_id)}</span>` : ''}
+          ${sess?.chrome_enabled ? `<span class="chrome-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--success,#22c55e);color:var(--success,#22c55e);background:rgba(34,197,94,0.12);font-weight:600;" title="${escHtml(t('session_chrome_badge_tip'))}">${escHtml(t('session_chrome_badge'))}</span>` : ''}
           ${/* v5.23.0 — operator-reported: drop the channel/acp mode
               badge here since the Channel/ACP tab below already conveys
               the mode. Keep tmux mode-badge so plain tmux sessions
               still show their mode (no tab system in tmux-only mode). */
             sessionMode === 'tmux' ? `<span class="mode-badge mode-${sessionMode}">${sessionMode}</span>` : ''}
-          <span class="state detail-state-badge ${badgeClass}" onclick="showStateOverride('${escHtml(sessionId)}',this)" style="cursor:pointer;" title="Click to change state">${escHtml(stateText)}</span>
+          <span class="state detail-state-badge ${badgeClass}" onclick="showStateOverride('${escHtml(sessionId)}',this)" style="cursor:pointer;" title="${escHtml(t('render_session_detail_click_to_change_state'))}">${escHtml(stateText)}</span>
           <span id="actionBtns">${actionButtons}</span>
           <!-- GATE alpha.36 (operator 2026-05-10): Timeline + Response
                are icon-only on narrow / phone screens — labels were
@@ -12886,8 +12887,8 @@ function renderSessionDetail(sessionId) {
                either fit together on the first line or wrap together. -->
           <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0;">
             <span id="sessionDetailHeaderIcons" class="session-detail-header-icons"></span>
-            <button class="detail-pill-btn detail-pill-icon" onclick="toggleSessionTimeline('${escHtml(sessionId)}')" title="${t('btn_show_timeline')||'Show event timeline'}" aria-label="${t('btn_timeline')||'Timeline'}">&#128336;</button>
-            <button class="detail-pill-btn detail-pill-icon" onclick="showResponseViewer('${escHtml(sessionId)}')" title="${t('btn_view_last_response')||'View last response'}" aria-label="${t('btn_response')||'Response'}">&#128196;</button>
+            <button class="detail-pill-btn detail-pill-icon" onclick="toggleSessionTimeline('${escHtml(sessionId)}')" title="${t('btn_show_timeline')}" aria-label="${t('btn_timeline')}">&#128336;</button>
+            <button class="detail-pill-btn detail-pill-icon" onclick="showResponseViewer('${escHtml(sessionId)}')" title="${t('btn_view_last_response')}" aria-label="${t('btn_response')}">&#128196;</button>
           </span>
         </div>
       </div>
@@ -12899,16 +12900,16 @@ function renderSessionDetail(sessionId) {
       ${connBanner}
       ${rateLimitBanner}
       ${outputAreaHtml}
-      ${isActive && (sess?.input_mode || 'tmux') !== 'none' ? `<div id="savedCmdsQuick" class="saved-cmds-quick"><span class="tmux-arrow-group" style="display:inline-flex;gap:2px;margin-left:auto;align-items:center;flex-shrink:0;" title="${t('send_arrow_title')||'Send arrow key to tmux'}">
-          <button class="btn-icon tmux-arrow-btn" onclick="sendTmuxKey('${escHtml(sessionId)}','\\x1b')" title="${escHtml(t('send_esc_title')||'ESC')}">␛</button>
-          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[A')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[A',event)" ontouchend="stopArrowRepeat()" title="Up (hold to repeat)">&uarr;</button>
-          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[B')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[B',event)" ontouchend="stopArrowRepeat()" title="Down (hold to repeat)">&darr;</button>
-          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[D')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[D',event)" ontouchend="stopArrowRepeat()" title="Left (hold to repeat)">&larr;</button>
-          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[C')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[C',event)" ontouchend="stopArrowRepeat()" title="Right (hold to repeat)">&rarr;</button>
-          <button class="btn-icon tmux-arrow-btn" onclick="sendTmuxKey('${escHtml(sessionId)}','\\r')" title="${escHtml(t('send_enter_title')||'ENTER')}">⏎</button>
+      ${isActive && (sess?.input_mode || 'tmux') !== 'none' ? `<div id="savedCmdsQuick" class="saved-cmds-quick"><span class="tmux-arrow-group" style="display:inline-flex;gap:2px;margin-left:auto;align-items:center;flex-shrink:0;" title="${t('send_arrow_title')}">
+          <button class="btn-icon tmux-arrow-btn" onclick="sendTmuxKey('${escHtml(sessionId)}','\\x1b')" title="${escHtml(t('send_esc_title'))}">␛</button>
+          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[A')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[A',event)" ontouchend="stopArrowRepeat()" title="${escHtml(t('render_session_detail_up_hold_to_repeat'))}">&uarr;</button>
+          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[B')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[B',event)" ontouchend="stopArrowRepeat()" title="${escHtml(t('render_session_detail_down_hold_to_repeat'))}">&darr;</button>
+          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[D')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[D',event)" ontouchend="stopArrowRepeat()" title="${escHtml(t('render_session_detail_left_hold_to_repeat'))}">&larr;</button>
+          <button class="btn-icon tmux-arrow-btn" onmousedown="startArrowRepeat('${escHtml(sessionId)}','\\x1b[C')" onmouseup="stopArrowRepeat()" onmouseleave="stopArrowRepeat()" ontouchstart="startArrowRepeat('${escHtml(sessionId)}','\\x1b[C',event)" ontouchend="stopArrowRepeat()" title="${escHtml(t('render_session_detail_right_hold_to_repeat'))}">&rarr;</button>
+          <button class="btn-icon tmux-arrow-btn" onclick="sendTmuxKey('${escHtml(sessionId)}','\\r')" title="${escHtml(t('send_enter_title'))}">⏎</button>
         </span></div>` : ''}
       ${isActive && isWaiting && connReady ? `<div class="chat-quick-reply-row" style="display:flex;gap:6px;padding:0 10px 6px;flex-wrap:wrap;">
-          ${['Yes','No','Stop'].map(label => `<button class="btn-secondary chat-quick-reply-chip" style="font-size:12px;padding:3px 12px;border-radius:14px;" onclick="chatQuickReply(${escHtml(JSON.stringify(label))})">${escHtml(t('chat_quick_reply_' + label.toLowerCase())||label)}</button>`).join('')}
+          ${['Yes','No','Stop'].map(label => `<button class="btn-secondary chat-quick-reply-chip" style="font-size:12px;padding:3px 12px;border-radius:14px;" onclick="chatQuickReply(${escHtml(JSON.stringify(label))})">${escHtml(t('chat_quick_reply_' + label.toLowerCase()))}</button>`).join('')}
         </div>` : ''}
       ${isActive && (sess?.input_mode || 'tmux') !== 'none' ? `<div class="input-bar${isWaiting ? ' needs-input' : ''}${!connReady ? ' input-disabled' : ''}" id="inputBar">
         <div class="input-field-wrap">
@@ -12918,7 +12919,7 @@ function renderSessionDetail(sessionId) {
             type="text"
             class="input-field"
             id="sessionInput"
-            placeholder="${!connReady ? (t('input_ph_waiting')||'Waiting for connection…') : isWaiting ? (t('input_ph_response')||'Type your response…') : sessionMode === 'channel' ? (t('input_ph_message')||'Send message…') : (t('input_ph_command')||'Send command or input…')}"
+            placeholder="${!connReady ? t('input_ph_waiting') : isWaiting ? t('input_ph_response') : sessionMode === 'channel' ? t('input_ph_message') : t('input_ph_command')}"
             autocomplete="off"
             autocorrect="off"
             spellcheck="false"
@@ -12954,7 +12955,7 @@ function renderSessionDetail(sessionId) {
     state._termSplashMountedAt = Date.now();
     tmuxArea.innerHTML = `<div id="termLoadingSplash" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;color:var(--text2);gap:8px;">
       <canvas id="termLoadingCanvas" style="width:100%;height:100%;position:absolute;inset:0;"></canvas>
-      <div style="position:relative;font-size:12px;font-weight:600;letter-spacing:2px;color:#00E5A0;" id="termLoadingText">${(t('term_connecting')||'Connecting to session…').toUpperCase()}</div>
+      <div style="position:relative;font-size:12px;font-weight:600;letter-spacing:2px;color:#00E5A0;" id="termLoadingText">${t('term_connecting').toUpperCase()}</div>
       <div style="position:relative;font-size:10px;color:var(--text2);opacity:0.6;" id="termLoadingRetry"></div>
     </div>`;
     // Session-connect animated splash (eye + matrix rain + lightning bolt) —
@@ -12971,7 +12972,7 @@ function renderSessionDetail(sessionId) {
     setTimeout(() => {
       if (state._termHasContent || state._termSessionId !== sessionId) return;
       const textEl = document.getElementById('termLoadingText');
-      if (textEl) textEl.textContent = (t('term_waiting_for_terminal') || 'Waiting for terminal…').toUpperCase();
+      if (textEl) textEl.textContent = t('term_waiting_for_terminal').toUpperCase();
     }, 1200);
     // Retry/failure-budget watchdog — type-aware total (see
     // startTermConnectWatchdog): 15s for a cold-starting new session,
@@ -12987,8 +12988,8 @@ function renderSessionDetail(sessionId) {
     if (chatArea) {
       // Render existing chat history
       const msgs = state.chatMessages[sessionId] || [];
-      const avatars = { user: 'U', assistant: t('chat_avatar_ai')||'AI', system: 'S' };
-      const labels = { user: t('chat_role_user')||'You', assistant: t('chat_role_assistant')||'Assistant', system: t('chat_role_system')||'System' };
+      const avatars = { user: 'U', assistant: t('chat_avatar_ai'), system: 'S' };
+      const labels = { user: t('chat_role_user'), assistant: t('chat_role_assistant'), system: t('chat_role_system') };
 
       // BL82: Group older messages into collapsible threads when >6 messages
       let renderedMsgs = '';
@@ -12996,7 +12997,7 @@ function renderSessionDetail(sessionId) {
         const older = msgs.slice(0, -4);
         const recent = msgs.slice(-4);
         renderedMsgs += `<details class="chat-thread">
-          <summary class="chat-thread-header">&#128172; ${older.length} earlier messages (click to expand)</summary>`;
+          <summary class="chat-thread-header">&#128172; ${escHtml(t('render_session_detail_earlier_messages', [older.length]))}</summary>`;
         for (const m of older) {
           const rendered = m.role === 'assistant' ? renderChatMarkdown(m.content) : escHtml(m.content);
           const ts = m.ts ? new Date(m.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
@@ -13031,8 +13032,8 @@ function renderSessionDetail(sessionId) {
       if (!msgs.length) {
         chatArea.innerHTML = `<div class="chat-empty">
           <div style="font-size:36px;opacity:0.3;">&#128172;</div>
-          <div style="font-size:13px;">${t('chat_empty_hint')||'Send a message to begin the conversation'}</div>
-          <div style="font-size:11px;color:var(--text2);">${t('chat_memory_hint')||'Memory commands work here: remember, recall, kg, research'}</div>
+          <div style="font-size:13px;">${t('chat_empty_hint')}</div>
+          <div style="font-size:11px;color:var(--text2);">${t('chat_memory_hint')}</div>
         </div>` + chatArea.innerHTML;
       }
       chatArea.scrollTop = chatArea.scrollHeight;
@@ -13127,15 +13128,15 @@ function startTermConnectWatchdog(sessionId) {
     const textEl = document.getElementById('termLoadingText');
     if (state._termConnectRetries > MAX_RETRIES) {
       // Max retries exceeded — show error
-      if (textEl) textEl.textContent = t('term_connect_failed')||'Unable to connect to session terminal';
-      if (retryEl) retryEl.innerHTML = `<span style="color:var(--error);">${t('term_connect_retries_failed')||'Connection failed after'} ${MAX_RETRIES} ${t('term_retries')||'retries'}.</span><br/>
-        <button class="btn-secondary" style="margin-top:8px;font-size:11px;" onclick="retryTermConnect('${escHtml(sessionId)}')">${t('action_retry')||'Retry'}</button>
-        <button class="btn-secondary" style="margin-top:8px;font-size:11px;margin-left:6px;" onclick="dismissTermSplash()">${t('term_use_without')||'Use without terminal'}</button>`;
+      if (textEl) textEl.textContent = t('term_connect_failed');
+      if (retryEl) retryEl.innerHTML = `<span style="color:var(--error);">${t('term_connect_retries_failed')} ${MAX_RETRIES} ${t('term_retries')}.</span><br/>
+        <button class="btn-secondary" style="margin-top:8px;font-size:11px;" onclick="retryTermConnect('${escHtml(sessionId)}')">${t('action_retry')}</button>
+        <button class="btn-secondary" style="margin-top:8px;font-size:11px;margin-left:6px;" onclick="dismissTermSplash()">${t('term_use_without')}</button>`;
       return;
     }
     // Retry: re-subscribe
-    if (textEl) textEl.textContent = t('term_reconnecting')||'Reconnecting to session…';
-    if (retryEl) retryEl.textContent = `${t('term_attempt')||'Attempt'} ${state._termConnectRetries} ${t('term_of')||'of'} ${MAX_RETRIES}`;
+    if (textEl) textEl.textContent = t('term_reconnecting');
+    if (retryEl) retryEl.textContent = t('start_term_connect_watchdog_attempt_of', [state._termConnectRetries, MAX_RETRIES]);
     send('subscribe', { session_id: sessionId });
     startTermConnectWatchdog(sessionId); // schedule next check
   }, TIMEOUT_MS);
@@ -13145,7 +13146,7 @@ function retryTermConnect(sessionId) {
   state._termConnectRetries = 0;
   const textEl = document.getElementById('termLoadingText');
   const retryEl = document.getElementById('termLoadingRetry');
-  if (textEl) textEl.textContent = (t('term_connecting') || 'Connecting to session…').toUpperCase();
+  if (textEl) textEl.textContent = t('term_connecting').toUpperCase();
   if (retryEl) retryEl.textContent = '';
   send('subscribe', { session_id: sessionId });
   startTermConnectWatchdog(sessionId);
@@ -13371,9 +13372,9 @@ function toggleScrollMode() {
     scrollBar.id = 'scrollBar';
     scrollBar.className = 'input-bar scroll-bar-active';
     scrollBar.innerHTML = `
-      <button class="scroll-bar-btn" onclick="scrollPage('up')">&#9650; Page Up</button>
-      <button class="scroll-bar-btn" onclick="scrollPage('down')">&#9660; Page Down</button>
-      <button class="scroll-bar-btn scroll-bar-esc" onclick="exitScrollMode()">ESC — Exit Scroll</button>
+      <button class="scroll-bar-btn" onclick="scrollPage('up')">&#9650; ${escHtml(t('toggle_scroll_mode_page_up'))}</button>
+      <button class="scroll-bar-btn" onclick="scrollPage('down')">&#9660; ${escHtml(t('toggle_scroll_mode_page_down'))}</button>
+      <button class="scroll-bar-btn scroll-bar-esc" onclick="exitScrollMode()">${escHtml(t('toggle_scroll_mode_esc_exit_scroll'))}</button>
     `;
     if (inputBar) inputBar.parentNode.insertBefore(scrollBar, inputBar.nextSibling);
     else document.querySelector('.session-detail')?.appendChild(scrollBar);
@@ -13388,8 +13389,8 @@ function toggleScrollMode() {
   if (btn) {
     btn.innerHTML = '&#10514;';
     btn.classList.add('term-tool-btn-active');
-    btn.title = t('term_scroll_exit_title')||'Exit scroll mode';
-    btn.setAttribute('aria-label', t('term_scroll_exit_title')||'Exit scroll mode');
+    btn.title = t('term_scroll_exit_title');
+    btn.setAttribute('aria-label', t('term_scroll_exit_title'));
     btn.onclick = exitScrollMode;
   }
 }
@@ -13444,8 +13445,8 @@ function restoreInputBar() {
   if (btn) {
     btn.innerHTML = '&#10514;';
     btn.classList.remove('term-tool-btn-active');
-    btn.title = t('term_scroll_title')||'Enter tmux scroll mode (Ctrl-b [)';
-    btn.setAttribute('aria-label', t('term_scroll_title')||'Scroll back through history');
+    btn.title = t('term_scroll_title');
+    btn.setAttribute('aria-label', t('term_scroll_title'));
     btn.onclick = toggleScrollMode;
   }
   state._scrollMode = false;
@@ -13518,7 +13519,7 @@ function _paneShowJumpToLive(show) {
     if (!host) return;
     btn = document.createElement('button');
     btn.id = 'termJumpLive';
-    btn.textContent = '\u2193 Jump to live';
+    btn.textContent = '\u2193 ' + t('pane_show_jump_to_live_jump_to_live');
     btn.style.cssText = 'position:absolute;right:12px;bottom:12px;z-index:5;padding:4px 10px;border-radius:12px;border:0;background:var(--accent,#7c3aed);color:#fff;cursor:pointer;';
     btn.addEventListener('click', _paneJumpToLive);
     host.appendChild(btn);
@@ -13974,32 +13975,32 @@ function loadSessionStats(sessionId) {
         const netTxDisplay = netTx > 1000000 ? (netTx/1000000).toFixed(1)+'MB/s' : (netTx/1000).toFixed(0)+'KB/s';
         el.innerHTML = `<div class="session-stats-bar">
           <div class="stat-group">
-            <span class="stat-label">CPU</span>
+            <span class="stat-label">${escHtml(t('stats_row_cpu'))}</span>
             <span class="stat-value" style="color:${cpuColor};">${cpu.toFixed(1)}%</span>
           </div>
           <div class="stat-divider"></div>
           <div class="stat-group">
-            <span class="stat-label">RAM</span>
+            <span class="stat-label">${escHtml(t('prd_res_ram'))}</span>
             <span class="stat-value">${rssDisplay}</span>
           </div>
           <div class="stat-divider"></div>
           <div class="stat-group">
-            <span class="stat-label">Threads</span>
+            <span class="stat-label">${escHtml(t('load_session_stats_threads'))}</span>
             <span class="stat-value">${threads}</span>
           </div>
           <div class="stat-divider"></div>
           <div class="stat-group">
-            <span class="stat-label">FDs</span>
+            <span class="stat-label">${escHtml(t('load_session_stats_fds'))}</span>
             <span class="stat-value">${fds}</span>
           </div>
           ${netRx > 0 || netTx > 0 ? `<div class="stat-divider"></div>
           <div class="stat-group">
-            <span class="stat-label">Net</span>
+            <span class="stat-label">${escHtml(t('load_session_stats_net'))}</span>
             <span class="stat-value" style="font-size:10px;">↓${netRxDisplay} ↑${netTxDisplay}</span>
           </div>` : ''}
           ${gpu > 0 ? `<div class="stat-divider"></div>
           <div class="stat-group">
-            <span class="stat-label">GPU</span>
+            <span class="stat-label">${escHtml(t('load_session_stats_gpu'))}</span>
             <span class="stat-value">${gpu.toFixed(1)}%${gpuMem ? ' / '+(gpuMem/1000000000).toFixed(1)+'GB' : ''}</span>
           </div>` : ''}
         </div>`;
@@ -14193,10 +14194,10 @@ function _renderSessionSchedules(sessionId) {
     return `<div class="sched-item" style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-size:11px;">
           <span style="color:var(--text2);">${escHtml(when)}</span>
           <span style="flex:1;margin:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(sc.command)}${extraHtml}</span>
-          <button class="btn-icon" style="font-size:10px;color:var(--error);" onclick="cancelSchedule('${sc.id}','${escHtml(sessionId)}')" title="Cancel">&#10005;</button>
+          <button class="btn-icon" style="font-size:10px;color:var(--error);" onclick="cancelSchedule('${sc.id}','${escHtml(sessionId)}')" title="${escHtml(t('action_cancel'))}">&#10005;</button>
         </div>`;
   }).join('');
-  const head = _stx('session_detail_scheduled_summary', 'Scheduled');
+  const head = t('session_detail_scheduled_summary');
   if (!_sessionsPhoneWidth()) {
     el.innerHTML = `<div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;padding:4px 10px;border-bottom:1px solid var(--border);">${escHtml(head)} (${items.length})</div>${rows}`;
     return;
@@ -14216,44 +14217,44 @@ function showScheduleInputPopup(sessionId) {
   popup.className = 'backend-config-overlay';
   popup.innerHTML = `<div class="backend-config-popup" style="max-width:360px;">
     <div class="backend-config-header">
-      <strong>${t('sched_input_title')||'Schedule Input'}</strong>
+      <strong>${t('sched_input_title')}</strong>
       <button class="btn-icon" onclick="document.getElementById('schedInputPopup').remove()">&#10005;</button>
     </div>
     <div class="backend-config-body" style="padding:12px;">
       <div class="form-group">
-        <label style="font-size:11px;color:var(--text2);">${t('sched_input_cmd_label')||'Command to send'}</label>
-        <input type="text" id="schedInputText" class="form-input" value="${escHtml(prefill)}" placeholder="e.g. continue" />
+        <label style="font-size:11px;color:var(--text2);">${t('sched_input_cmd_label')}</label>
+        <input type="text" id="schedInputText" class="form-input" value="${escHtml(prefill)}" placeholder="${escHtml(t('show_schedule_input_popup_e_g_continue'))}" />
       </div>
       <div class="form-group" style="margin-top:8px;">
-        <label style="font-size:11px;color:var(--text2);">${t('sched_input_when_label')||'When'}</label>
-        <input type="text" id="schedInputTime" class="form-input" placeholder="${t('sched_input_when_ph')||'in 30 minutes'}" />
-        <div style="font-size:9px;color:var(--text2);margin-top:2px;">${t('sched_input_when_hint')||'Examples: in 30m, at 14:00, tomorrow at 9am, next monday at 10:00'}</div>
+        <label style="font-size:11px;color:var(--text2);">${t('sched_input_when_label')}</label>
+        <input type="text" id="schedInputTime" class="form-input" placeholder="${t('sched_input_when_ph')}" />
+        <div style="font-size:9px;color:var(--text2);margin-top:2px;">${t('sched_input_when_hint')}</div>
       </div>
       <div class="form-group" style="margin-top:8px;">
-        <label style="font-size:11px;color:var(--text2);">Cron expression (recurring, BL353)</label>
-        <input type="text" id="schedInputCron" class="form-input" placeholder="*/5 * * * * (optional)" />
-        <div style="font-size:9px;color:var(--text2);margin-top:2px;">5-field cron: minute hour dom month dow. Overrides 'When' for recurrence.</div>
+        <label style="font-size:11px;color:var(--text2);">${escHtml(t('show_schedule_input_popup_cron_expression_recurring'))}</label>
+        <input type="text" id="schedInputCron" class="form-input" placeholder="${escHtml(t('show_schedule_input_popup_cron_placeholder'))}" />
+        <div style="font-size:9px;color:var(--text2);margin-top:2px;">${escHtml(t('show_schedule_input_popup_cron_help'))}</div>
       </div>
       <div class="form-group" style="margin-top:8px;">
-        <label style="font-size:11px;color:var(--text2);">Session ID or name (BL354)</label>
-        <input type="text" id="schedInputSessionName" class="form-input" placeholder="Session ID or name (optional)" />
-        <div style="font-size:9px;color:var(--text2);margin-top:2px;">Target session by name or ID — schedule survives restarts; ties resolved to oldest active session.</div>
+        <label style="font-size:11px;color:var(--text2);">${escHtml(t('show_schedule_input_popup_session_id_or_name'))}</label>
+        <input type="text" id="schedInputSessionName" class="form-input" placeholder="${escHtml(t('show_schedule_input_popup_session_id_or_name_optional'))}" />
+        <div style="font-size:9px;color:var(--text2);margin-top:2px;">${escHtml(t('show_schedule_input_popup_target_session_by_name'))}</div>
       </div>
       <div class="form-group" style="margin-top:8px;">
-        <label style="font-size:11px;color:var(--text2);">Schedule name (BL353)</label>
-        <input type="text" id="schedInputScheduleName" class="form-input" placeholder="e.g. daily-standup (optional)" />
-        <div style="font-size:9px;color:var(--text2);margin-top:2px;">Human-readable label for later lookup/cancel.</div>
+        <label style="font-size:11px;color:var(--text2);">${escHtml(t('show_schedule_input_popup_schedule_name'))}</label>
+        <input type="text" id="schedInputScheduleName" class="form-input" placeholder="${escHtml(t('show_schedule_input_popup_e_g_daily_standup'))}" />
+        <div style="font-size:9px;color:var(--text2);margin-top:2px;">${escHtml(t('show_schedule_input_popup_human_readable_label'))}</div>
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">
-        <button class="btn-secondary" style="font-size:10px;padding:3px 8px;" onclick="document.getElementById('schedInputTime').value='on input'">${t('sched_input_on_prompt')||'On next prompt'}</button>
+        <button class="btn-secondary" style="font-size:10px;padding:3px 8px;" onclick="document.getElementById('schedInputTime').value='on input'">${t('sched_input_on_prompt')}</button>
         <button class="btn-secondary" style="font-size:10px;padding:3px 8px;" onclick="document.getElementById('schedInputTime').value='in 5 minutes'">5 min</button>
         <button class="btn-secondary" style="font-size:10px;padding:3px 8px;" onclick="document.getElementById('schedInputTime').value='in 15 minutes'">15 min</button>
         <button class="btn-secondary" style="font-size:10px;padding:3px 8px;" onclick="document.getElementById('schedInputTime').value='in 30 minutes'">30 min</button>
         <button class="btn-secondary" style="font-size:10px;padding:3px 8px;" onclick="document.getElementById('schedInputTime').value='in 1 hour'">1 hr</button>
         <button class="btn-secondary" style="font-size:10px;padding:3px 8px;" onclick="document.getElementById('schedInputTime').value='in 2 hours'">2 hr</button>
       </div>
-      <div style="font-size:9px;color:var(--text2);margin-top:4px;"><b>On next prompt</b> = fires when session next waits for input. Other options: tomorrow at 9am, next monday at 10:00</div>
-      <button class="btn-primary" style="margin-top:12px;width:100%;" onclick="submitScheduleInput('${escHtml(sessionId)}')">${t('sched_input_submit_btn')||'Schedule'}</button>
+      <div style="font-size:9px;color:var(--text2);margin-top:4px;"><b>${escHtml(t('sched_input_on_prompt'))}</b> ${escHtml(t('show_schedule_input_popup_on_next_prompt_help'))}</div>
+      <button class="btn-primary" style="margin-top:12px;width:100%;" onclick="submitScheduleInput('${escHtml(sessionId)}')">${t('sched_input_submit_btn')}</button>
     </div>
   </div>`;
   popup.addEventListener('click', e => { if (e.target === popup) popup.remove(); });
@@ -14267,7 +14268,7 @@ function submitScheduleInput(sessionId) {
   const cronExpr = document.getElementById('schedInputCron')?.value || '';
   const sessionName = document.getElementById('schedInputSessionName')?.value || '';
   const scheduleName = document.getElementById('schedInputScheduleName')?.value || '';
-  if (!text) { showToast('Enter a command to schedule', 'warning'); return; }
+  if (!text) { showToast(t('submit_schedule_input_enter_a_command'), 'warning'); return; }
   const body = { session_id: sessionId, command: text, run_at: when || '' };
   if (cronExpr) body.cron_expr = cronExpr;
   if (sessionName) body.session_name = sessionName;
@@ -14276,19 +14277,19 @@ function submitScheduleInput(sessionId) {
     method: 'POST',
     body: JSON.stringify(body),
   }).then(() => {
-    showToast('Scheduled', 'success', 1500);
+    showToast(t('submit_schedule_input_scheduled'), 'success', 1500);
     document.getElementById('schedInputPopup')?.remove();
     loadSessionSchedules(sessionId);
-  }).catch(err => showError('Schedule failed', err.message));
+  }).catch(err => showError(t('submit_schedule_input_schedule_failed'), err.message));
 }
 
 function cancelSchedule(schedId, sessionId) {
   apiFetch('/api/schedules?id=' + encodeURIComponent(schedId), { method: 'DELETE' })
     .then(() => {
-      showToast('Schedule cancelled', 'success', 1500);
+      showToast(t('cancel_schedule_schedule_cancelled'), 'success', 1500);
       if (sessionId) loadSessionSchedules(sessionId);
     })
-    .catch(err => showError('Cancel failed', err.message));
+    .catch(err => showError(t('common_cancel_failed'), err.message));
 }
 
 function toggleSessionTimeline(sessionId) {
@@ -14299,7 +14300,7 @@ function toggleSessionTimeline(sessionId) {
   const panel = document.createElement('div');
   panel.id = 'timelinePanel';
   panel.style.cssText = 'background:var(--surface2,#1e1e2e);border-top:1px solid var(--border);padding:12px;font-size:12px;font-family:monospace;max-height:260px;overflow-y:auto;color:var(--text2);';
-  panel.innerHTML = `<div style="color:var(--text2);padding:8px 0;">${loadingEyeBlock(t('timeline_loading')||'Loading timeline…', 'panel')}</div>`;
+  panel.innerHTML = `<div style="color:var(--text2);padding:8px 0;">${loadingEyeBlock(t('timeline_loading'), 'panel')}</div>`;
   outputArea.insertAdjacentElement('afterend', panel);
   // Trace events join the timeline lines; a missing trace is not an error.
   const traceRead = fetch('/api/trace/session/' + encodeURIComponent(sessionId) + '?limit=200', { headers: tokenHeader() })
@@ -14313,10 +14314,10 @@ function toggleSessionTimeline(sessionId) {
     })
     .then(data => {
       if (!data || !data.lines || data.lines.length === 0) {
-        panel.innerHTML = `<div style="color:var(--text2);padding:4px 0;">${t('timeline_empty')||'No timeline events recorded yet.'}</div>`;
+        panel.innerHTML = `<div style="color:var(--text2);padding:4px 0;">${t('timeline_empty')}</div>`;
         return;
       }
-      panel.innerHTML = `<div style="font-weight:600;margin-bottom:6px;color:var(--text1);">${t('timeline_title')||'Timeline'}</div>` +
+      panel.innerHTML = `<div style="font-weight:600;margin-bottom:6px;color:var(--text1);">${t('timeline_title')}</div>` +
         data.lines.map(l => {
           const parts = l.split(' | ');
           const ts = parts[0] || '';
@@ -14332,7 +14333,7 @@ function toggleSessionTimeline(sessionId) {
           </div>`;
         }).join('');
     })
-    .catch(() => { panel.innerHTML = `<div style="color:var(--error);">${t('timeline_error')||'Failed to load timeline.'}</div>`; });
+    .catch(() => { panel.innerHTML = `<div style="color:var(--error);">${t('timeline_error')}</div>`; });
 }
 
 function switchOutputTab(tab) {
@@ -14383,9 +14384,9 @@ function switchOutputTab(tab) {
   const wrap = document.getElementById('sendBtnWrap');
   if (wrap) {
     if (tab === 'channel') {
-      wrap.innerHTML = `<button class="send-btn send-btn-channel" onclick="sendChannelMessage()" title="${t('send_via_channel_title')||'Send via MCP channel'}">&#9654; ch</button>`;
+      wrap.innerHTML = `<button class="send-btn send-btn-channel" onclick="sendChannelMessage()" title="${t('send_via_channel_title')}">&#9654; ch</button>`;
     } else {
-      wrap.innerHTML = `<button class="send-btn send-btn-tmux" onclick="sendSessionInputDirect()" title="${t('btn_send_tmux')||'Send via tmux'}">&#9654;</button>`;
+      wrap.innerHTML = `<button class="send-btn send-btn-tmux" onclick="sendSessionInputDirect()" title="${t('btn_send_tmux')}">&#9654;</button>`;
     }
   }
   if (typeof _tabStripsRevealAll === 'function') _tabStripsRevealAll();
@@ -14418,17 +14419,17 @@ function renderSessionStats(sessionId) {
       if (state.activeSession !== sessionId || (state.activeOutputTab !== 'stats' && state.activeOutputTab !== 'status')) return;
       const envelopes = (d && d.envelopes) || [];
       let env = envelopes.find(e => e.kind === 'session' && e.id === 'session:' + sessionId);
-      let labelHint = t('session_stats_process_title') || 'Process Stats';
+      let labelHint = t('session_stats_process_title');
       if (!env && sess && sess.backend_family) {
         // Observer signature names differ from backend families
         // (claude-code runs as the `claude` signature).
         const sig = sess.backend_family === 'claude-code' ? 'claude' : sess.backend_family;
         env = envelopes.find(e => e.kind === 'backend' && (e.id === 'backend:' + sig || e.id === 'backend:' + sig + '-docker'));
-        if (env) labelHint = (t('session_stats_backend_title') || 'Backend Stats') + ' — ' + env.label;
+        if (env) labelHint = t('session_stats_backend_title') + ' — ' + env.label;
       }
       renderSessionStatsInner(area, env, labelHint, sessionId, sess, cnDetail);
     }).catch(() => {
-      area.innerHTML = `<div style="text-align:center;color:var(--text2);padding:32px 16px;font-size:13px;">${escHtml(t('session_detail_stats_no_data')||'No process stats yet — observer plugin may be off, or the next 5 s sample hasn\'t arrived. Enable observer.plugin_enabled to populate.')}</div>`;
+      area.innerHTML = `<div style="text-align:center;color:var(--text2);padding:32px 16px;font-size:13px;">${escHtml(t('session_detail_stats_no_data'))}</div>`;
     });
   };
   _fetchStatsOnce();
@@ -14506,29 +14507,29 @@ function renderSessionStatsInner(area, env, titleLabel, sessionId, sess, cnDetai
           <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:${cpuColor};">${cpuPct.toFixed(0)}%</div>
         </div>
         <div style="flex:1;">
-          ${row('CPU', cpuPct.toFixed(1)+'%', _sparkline(cpuHist, 80, 18, cpuColor))}
-          ${row('RSS', fmtBytes(env.rss_bytes||0), _sparkline(rssHist, 80, 18))}
+          ${row(t('stats_row_cpu'), cpuPct.toFixed(1)+'%', _sparkline(cpuHist, 80, 18, cpuColor))}
+          ${row(t('render_session_stats_inner_rss'), fmtBytes(env.rss_bytes||0), _sparkline(rssHist, 80, 18))}
         </div>
       </div>
-      ${env.threads > 0 ? row('Threads', String(env.threads)) : ''}
-      ${env.fds > 0 ? row('FDs', String(env.fds)) : ''}
-      ${(env.net_rx_bps > 0 || env.net_tx_bps > 0) ? row('Net ↓', fmtBytes(env.net_rx_bps||0)+'/s') + row('Net ↑', fmtBytes(env.net_tx_bps||0)+'/s') : ''}
-      ${rootPid > 0 ? row('PID', (pids.length > 1 ? rootPid+' (+'+(pids.length-1)+')' : String(rootPid))) : ''}
+      ${env.threads > 0 ? row(t('load_session_stats_threads'), String(env.threads)) : ''}
+      ${env.fds > 0 ? row(t('load_session_stats_fds'), String(env.fds)) : ''}
+      ${(env.net_rx_bps > 0 || env.net_tx_bps > 0) ? row(t('render_session_stats_inner_net_down'), fmtBytes(env.net_rx_bps||0)+'/s') + row(t('render_session_stats_inner_net_up'), fmtBytes(env.net_tx_bps||0)+'/s') : ''}
+      ${rootPid > 0 ? row(t('render_session_stats_inner_pid'), (pids.length > 1 ? rootPid+' (+'+(pids.length-1)+')' : String(rootPid))) : ''}
     `;
   } else {
-    const backend = sess && sess.backend_family ? sess.backend_family : '(unknown)';
+    const backend = sess && sess.backend_family ? sess.backend_family : t('render_session_stats_inner_unknown');
     hostBody = `<div style="color:var(--text2);font-size:12px;line-height:1.5;">
-      ${escHtml(t('session_stats_no_envelope_body')||'No process envelope yet — observer plugin off, session has no tmux pane or is not running, or process tree not attributed. Backend: '+backend)}
+      ${escHtml(t('session_stats_no_envelope_body')+backend)}
     </div>`;
   }
 
   // ── CONTAINER card (conditional) ─────────────────────────────────────────
   let containerCard = '';
   if (env && env.container_id) {
-    containerCard = card(t('stats_card_container')||'Container', `
-      ${row('ID', env.container_id.slice(0, 12))}
-      ${env.container_image ? row('Image', env.container_image) : ''}
-      ${env.container_runtime ? row('Runtime', env.container_runtime) : ''}
+    containerCard = card(t('stats_card_container'), `
+      ${row(t('automation_field_id'), env.container_id.slice(0, 12))}
+      ${env.container_image ? row(t('render_session_stats_inner_image'), env.container_image) : ''}
+      ${env.container_runtime ? row(t('render_session_stats_inner_runtime'), env.container_runtime) : ''}
     `);
   }
 
@@ -14549,58 +14550,58 @@ function renderSessionStatsInner(area, env, titleLabel, sessionId, sess, cnDetai
       if (cnHost.cpu_pct > 0) {
         const cpuHist = _statsPushHist(sessionId, 'cn_cpu', cnHost.cpu_pct);
         const cpuColor = cnHost.cpu_pct >= 90 ? 'var(--error)' : cnHost.cpu_pct >= 70 ? 'var(--warning,#f59e0b)' : 'var(--success,#10b981)';
-        nodeRows += row(t('obs_cn_node_cpu')||'Node CPU', cnHost.cpu_pct.toFixed(1)+'%', _sparkline(cpuHist, 60, 14, cpuColor));
+        nodeRows += row(t('obs_cn_node_cpu'), cnHost.cpu_pct.toFixed(1)+'%', _sparkline(cpuHist, 60, 14, cpuColor));
       }
       if (cnHost.mem_used_bytes && cnHost.mem_total_bytes) {
         const memPct = Math.round(cnHost.mem_used_bytes / cnHost.mem_total_bytes * 100);
-        nodeRows += row(t('obs_cn_node_mem')||'Node Mem', fmtBytes(cnHost.mem_used_bytes)+' / '+fmtBytes(cnHost.mem_total_bytes)+' ('+memPct+'%)');
+        nodeRows += row(t('obs_cn_node_mem'), fmtBytes(cnHost.mem_used_bytes)+' / '+fmtBytes(cnHost.mem_total_bytes)+' ('+memPct+'%)');
       }
     }
     let gpuRows = '';
     cnGPUs.forEach((g, i) => {
-      const gpuLabel = cnGPUs.length > 1 ? `GPU ${i}` : 'GPU';
+      const gpuLabel = cnGPUs.length > 1 ? t('render_session_stats_inner_gpu_n', [i]) : t('load_session_stats_gpu');
       if (g.util_pct > 0) {
         const uHist = _statsPushHist(sessionId, 'cn_gpu_util_'+i, g.util_pct);
-        gpuRows += row(gpuLabel+' '+(t('obs_cn_gpu_util')||'util'), g.util_pct.toFixed(0)+'%', _sparkline(uHist, 60, 14, 'var(--accent2,#60a5fa)'));
+        gpuRows += row(gpuLabel+' '+t('obs_cn_gpu_util'), g.util_pct.toFixed(0)+'%', _sparkline(uHist, 60, 14, 'var(--accent2,#60a5fa)'));
       }
       if (g.temp_c) {
         const tHist = _statsPushHist(sessionId, 'cn_gpu_temp_'+i, g.temp_c);
         const tColor = g.temp_c >= 80 ? 'var(--error)' : g.temp_c >= 60 ? 'var(--warning,#f59e0b)' : 'var(--success,#10b981)';
-        gpuRows += row(gpuLabel+' '+(t('obs_cn_gpu_temp')||'temp'), g.temp_c.toFixed(1)+'°C', _sparkline(tHist, 60, 14, tColor));
+        gpuRows += row(gpuLabel+' '+t('obs_cn_gpu_temp'), g.temp_c.toFixed(1)+'°C', _sparkline(tHist, 60, 14, tColor));
       }
-      if (g.power_w) gpuRows += row(gpuLabel+' '+(t('obs_cn_gpu_power')||'power'), g.power_w.toFixed(1)+' W');
+      if (g.power_w) gpuRows += row(gpuLabel+' '+t('obs_cn_gpu_power'), g.power_w.toFixed(1)+' W');
       if (g.mem_used_bytes && g.mem_total_bytes) {
         const gpuMemPct = Math.round(g.mem_used_bytes / g.mem_total_bytes * 100);
         const mHist = _statsPushHist(sessionId, 'cn_gpu_mem_'+i, gpuMemPct);
-        gpuRows += row(gpuLabel+' '+(t('obs_cn_gpu_vram')||'VRAM'), fmtBytes(g.mem_used_bytes)+' / '+fmtBytes(g.mem_total_bytes)+' ('+gpuMemPct+'%)', _sparkline(mHist, 60, 14, 'rgba(96,165,250,0.8)'));
+        gpuRows += row(gpuLabel+' '+t('obs_cn_gpu_vram'), fmtBytes(g.mem_used_bytes)+' / '+fmtBytes(g.mem_total_bytes)+' ('+gpuMemPct+'%)', _sparkline(mHist, 60, 14, 'rgba(96,165,250,0.8)'));
       }
     });
     let ollamaRows = '';
     if (ollamaEnv) {
       if (ollamaEnv.cpu_pct > 0) {
         const oh = _statsPushHist(sessionId, 'cn_ollama_cpu', ollamaEnv.cpu_pct);
-        ollamaRows += row(t('obs_cn_ollama_cpu')||'ollama CPU', ollamaEnv.cpu_pct.toFixed(1)+'%', _sparkline(oh, 60, 14, 'var(--accent,#a855f7)'));
+        ollamaRows += row(t('obs_cn_ollama_cpu'), ollamaEnv.cpu_pct.toFixed(1)+'%', _sparkline(oh, 60, 14, 'var(--accent,#a855f7)'));
       }
-      if (ollamaEnv.rss_bytes > 0) ollamaRows += row(t('obs_cn_ollama_rss')||'ollama RSS', fmtBytes(ollamaEnv.rss_bytes));
+      if (ollamaEnv.rss_bytes > 0) ollamaRows += row(t('obs_cn_ollama_rss'), fmtBytes(ollamaEnv.rss_bytes));
     }
     const hasData = nodeRows || gpuRows || ollamaRows;
-    const noDataMsg = hasData ? '' : `<div style="color:var(--text2);font-size:12px;">${escHtml(t('obs_cn_no_data_long')||'No live data — observer peer not pushing or compute node has no monitoring endpoint configured.')}</div>`;
-    computeCard = card(`${t('obs_cn_card_title')||'Compute Node'} — ${sess.compute_node_ref}`, `
+    const noDataMsg = hasData ? '' : `<div style="color:var(--text2);font-size:12px;">${escHtml(t('obs_cn_no_data_long'))}</div>`;
+    computeCard = card(`${t('obs_cn_card_title')} — ${sess.compute_node_ref}`, `
       ${noDataMsg}
       ${nodeRows}
-      ${gpuRows ? `<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.55;margin:6px 0 2px;">${cnGPUs.length > 0 ? escHtml(cnGPUs[0].name || 'GPU') : 'GPU'}</div>${gpuRows}` : ''}
-      ${ollamaRows ? `<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.55;margin:6px 0 2px;">${escHtml(t('obs_cn_ollama_label')||'Ollama')}</div>${ollamaRows}` : ''}
-      <div style="margin-top:8px;"><a onclick="navigate('compute')" style="color:var(--accent2);cursor:pointer;text-decoration:underline;font-size:11px;">${escHtml(t('stats_open_cn')||'Open Compute Node →')}</a></div>
+      ${gpuRows ? `<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.55;margin:6px 0 2px;">${cnGPUs.length > 0 ? escHtml(cnGPUs[0].name || t('load_session_stats_gpu')) : escHtml(t('load_session_stats_gpu'))}</div>${gpuRows}` : ''}
+      ${ollamaRows ? `<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.55;margin:6px 0 2px;">${escHtml(t('obs_cn_ollama_label'))}</div>${ollamaRows}` : ''}
+      <div style="margin-top:8px;"><a onclick="navigate('compute')" style="color:var(--accent2);cursor:pointer;text-decoration:underline;font-size:11px;">${escHtml(t('stats_open_cn'))}</a></div>
     `);
   }
 
   // ── LLM card (conditional on sess.llm_ref) ──────────────────────────────
   let llmCard = '';
   if (sess && sess.llm_ref) {
-    llmCard = card(t('stats_card_llm')||'LLM', `
-      ${row(t('stats_field_ref')||'LLM ref', sess.llm_ref)}
-      <div style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('stats_llm_more_soon')||'Token rate / latency / model state are not built yet')}</div>
-      <div style="margin-top:6px;"><a onclick="navigate('compute')" style="color:var(--accent2);cursor:pointer;text-decoration:underline;font-size:11px;">${escHtml(t('stats_open_llm')||'Open LLM →')}</a></div>
+    llmCard = card(t('stats_card_llm'), `
+      ${row(t('stats_field_ref'), sess.llm_ref)}
+      <div style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('stats_llm_more_soon'))}</div>
+      <div style="margin-top:6px;"><a onclick="navigate('compute')" style="color:var(--accent2);cursor:pointer;text-decoration:underline;font-size:11px;">${escHtml(t('stats_open_llm'))}</a></div>
     `);
   }
 
@@ -14662,9 +14663,9 @@ window.switchStatusSubtab = function(name) {
 function renderResultPanelBody(r) {
   const status = String(r.status || '').toLowerCase();
   const statusInfo = ({
-    ok:    { label: t('status_result_ok') || 'ok', color: 'var(--success,#10b981)' },
-    warn:  { label: t('status_result_warn') || 'warn', color: 'var(--warning,#f59e0b)' },
-    error: { label: t('status_result_error') || 'error', color: 'var(--error,#ef4444)' },
+    ok:    { label: t('status_result_ok'), color: 'var(--success,#10b981)' },
+    warn:  { label: t('status_result_warn'), color: 'var(--warning,#f59e0b)' },
+    error: { label: t('status_result_error'), color: 'var(--error,#ef4444)' },
   })[status];
   const statusClass = { ok: 'result-status-ok', warn: 'result-status-warn', error: 'result-status-error' }[status] || '';
   const badge = statusInfo
@@ -14723,7 +14724,7 @@ function renderResultPanelBody(r) {
 // the whole "render only when present" gate the status board applies.
 function renderResultPanelFromBoard(board, card) {
   if (!board || !board.result || typeof board.result !== 'object') return '';
-  return card(t('status_card_result') || 'Result', renderResultPanelBody(board.result));
+  return card(t('status_card_result'), renderResultPanelBody(board.result));
 }
 
 // renderResultMarkdownInto renders the result's markdown section into el
@@ -14736,7 +14737,7 @@ function renderResultMarkdownInto(el, md) {
   if (!el) return;
   const text = String(md || '');
   const plain = () => `<pre class="result-markdown-plain" style="white-space:pre-wrap;word-break:break-word;margin:0;font-size:12px;line-height:1.5;">${escHtml(text)}</pre>`;
-  el.innerHTML = `<em style="color:var(--text2,#94a3b8);">${escHtml(t('status_result_rendering') || '…')}</em>`;
+  el.innerHTML = `<em style="color:var(--text2,#94a3b8);">${escHtml(t('status_result_rendering'))}</em>`;
   window._ensureMarkdownLibs().then(() => {
     el.innerHTML = (typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined')
       ? DOMPurify.sanitize(window.marked.parse(text))
@@ -14755,15 +14756,15 @@ function classifyVerdictHTML(v) {
   const vec = m => Object.keys(m || {}).sort().map(k => `${escHtml(k)}=${fmt(m[k])}`).join(' ');
   const row = (label, val) => `<div style="font-size:11px;color:var(--text2);">${escHtml(label)}: ${val}</div>`;
   const low = v.category === 'low-confidence'
-    ? `<div style="font-size:11px;font-weight:700;color:var(--warning,#f59e0b);">${escHtml(t('classif_low_confidence')||'Low confidence - review by hand')}</div>` : '';
+    ? `<div style="font-size:11px;font-weight:700;color:var(--warning,#f59e0b);">${escHtml(t('classif_low_confidence'))}</div>` : '';
   return `<div class="classif-verdict" style="display:flex;flex-direction:column;gap:1px;border-top:1px solid var(--border);padding-top:3px;margin-top:2px;">
-    <div style="font-size:11px;font-weight:600;">${escHtml(t('classif_verdict_title')||'Classification verdict')}</div>
-    ${v.verifier_mode || v.mode ? row(t('classif_mode')||'Mode', escHtml(v.verifier_mode || v.mode)) : ''}
-    ${v.route ? row(t('classif_route')||'Route', `<code>${escHtml([rt.node, rt.model].filter(Boolean).join(' / ') || '—')}</code>${rt.path ? ' (' + escHtml(t('classif_route_path')||'Read path') + ': ' + escHtml(rt.path) + ')' : ''}`) : ''}
-    ${v.scores ? row(t('classif_pass_probability')||'Pass probability', `${fmt(sc.pass_probability)} · ${escHtml(t('classif_threshold')||'Threshold')} ${fmt(sc.threshold)}`) : ''}
-    ${sc.ok ? row(t('classif_scores')||'Score vector', vec(sc.ok)) : ''}
-    ${sc.severity ? row(t('classif_severity_scores')||'Severity', vec(sc.severity)) : ''}
-    ${v.category ? row(t('classif_category')||'Category', escHtml(v.category)) : ''}
+    <div style="font-size:11px;font-weight:600;">${escHtml(t('classif_verdict_title'))}</div>
+    ${v.verifier_mode || v.mode ? row(t('classif_mode'), escHtml(v.verifier_mode || v.mode)) : ''}
+    ${v.route ? row(t('classif_route'), `<code>${escHtml([rt.node, rt.model].filter(Boolean).join(' / ') || '—')}</code>${rt.path ? ' (' + escHtml(t('classif_route_path')) + ': ' + escHtml(rt.path) + ')' : ''}`) : ''}
+    ${v.scores ? row(t('classif_pass_probability'), `${fmt(sc.pass_probability)} · ${escHtml(t('classif_threshold'))} ${fmt(sc.threshold)}`) : ''}
+    ${sc.ok ? row(t('classif_scores'), vec(sc.ok)) : ''}
+    ${sc.severity ? row(t('classif_severity_scores'), vec(sc.severity)) : ''}
+    ${v.category ? row(t('classif_category'), escHtml(v.category)) : ''}
     ${low}
   </div>`;
 }
@@ -14824,17 +14825,17 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
     if (!state._hooksInstalledToasted) state._hooksInstalledToasted = new Set();
     if (!state._hooksInstalledToasted.has(sessionId)) {
       state._hooksInstalledToasted.add(sessionId);
-      showToast(t('status_hooks_installed_toast') || 'Claude Code hooks installed', 'success', 3000);
+      showToast(t('status_hooks_installed_toast'), 'success', 3000);
     }
   }
   const hookHealthBadge = (() => {
     if (board.hook_health === 'alive') {
-      return `<span style="color:var(--success,#10b981);font-size:11px;cursor:pointer;" title="${escHtml(t('status_hooks_alive_tip')||'Hooks installed and firing — last event recent. Click to re-poll.')}" onclick="${refetch}">●</span> hooks alive`;
+      return `<span style="color:var(--success,#10b981);font-size:11px;cursor:pointer;" title="${escHtml(t('status_hooks_alive_tip'))}" onclick="${refetch}">●</span> ${escHtml(t('render_session_status_board_inner_hooks_alive'))}`;
     }
     if (board.hook_health === 'stale') {
-      return `<span style="color:var(--warning,#f59e0b);font-size:11px;cursor:pointer;" title="${escHtml(t('status_hooks_stale_tip')||'Hooks installed but no event in >5 min — agent may just be in a long thinking turn. Click to re-poll.')}" onclick="${refetch}">●</span> <span style="cursor:pointer;text-decoration:underline dotted;" onclick="${refetch}" title="Click to re-poll">hooks stale</span>${docsLink(hooksDoc, t('common_docs')||'Docs')}`;
+      return `<span style="color:var(--warning,#f59e0b);font-size:11px;cursor:pointer;" title="${escHtml(t('status_hooks_stale_tip'))}" onclick="${refetch}">●</span> <span style="cursor:pointer;text-decoration:underline dotted;" onclick="${refetch}" title="${escHtml(t('render_session_status_board_inner_click_to_re_poll'))}">${escHtml(t('render_session_status_board_inner_hooks_stale'))}</span>${docsLink(hooksDoc, t('common_docs'))}`;
     }
-    return `<span style="color:var(--text2);font-size:11px;cursor:pointer;" title="${escHtml(t('status_hooks_missing_tip')||'No hook events received yet. For non-claude-code backends or unhooked sessions this is expected. Click to re-poll.')}" onclick="${refetch}">●</span> ${escHtml(t('status_hooks_missing')||'no hooks installed')}${docsLink(hooksDoc, t('common_setup')||'Set up')}`;
+    return `<span style="color:var(--text2);font-size:11px;cursor:pointer;" title="${escHtml(t('status_hooks_missing_tip'))}" onclick="${refetch}">●</span> ${escHtml(t('status_hooks_missing'))}${docsLink(hooksDoc, t('common_setup'))}`;
   })();
 
   // Automaton detail (server-built from the PRD/story/task this session
@@ -14880,7 +14881,7 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
     const isMultiLine = focusText.includes('\n');
     const autoCrumb = (!hookFocus && auto) ? [auto.prd_title, auto.story_title].filter(Boolean).map(escHtml).join(' / ') : '';
     const specBlock = (!hookFocus && auto && auto.task_spec)
-      ? `<details style="font-size:12px;"><summary style="cursor:pointer;color:var(--text2);">${escHtml(t('status_task_spec')||'Task spec')}${auto.task_spec_truncated ? ' ' + escHtml(t('status_truncated')||'(truncated)') : ''}</summary>
+      ? `<details style="font-size:12px;"><summary style="cursor:pointer;color:var(--text2);">${escHtml(t('status_task_spec'))}${auto.task_spec_truncated ? ' ' + escHtml(t('status_truncated')) : ''}</summary>
           <pre style="background:var(--bg);padding:8px;border-radius:4px;font-size:12px;overflow:auto;max-height:220px;white-space:pre-wrap;word-break:break-word;margin:4px 0 0 0;">${escHtml(auto.task_spec)}</pre>
         </details>`
       : '';
@@ -14889,13 +14890,13 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
         ${autoCrumb ? `<div style="font-size:11px;color:var(--text2);">${autoCrumb}</div>` : ''}
         ${isMultiLine
           ? `<pre style="background:var(--bg);padding:8px;border-radius:4px;font-size:12px;overflow:auto;max-height:220px;white-space:pre-wrap;word-break:break-word;margin:0;">${escHtml(focusText)}</pre>`
-          : `<div><strong>${escHtml(t('status_current_focus')||'Current focus')}:</strong> ${escHtml(focusText)}</div>`}
+          : `<div><strong>${escHtml(t('status_current_focus'))}:</strong> ${escHtml(focusText)}</div>`}
         ${specBlock}
-        ${lastEvent ? `<div style="font-size:11px;color:var(--text2);">last ${escHtml(lastEvent.event)}${lastEvent.tool ? ' · ' + escHtml(lastEvent.tool) : ''} · ${escHtml(fmtTs(lastEvent.ts))}</div>` : ''}
-        ${board.idle_since ? `<div style="font-size:11px;color:var(--warning,#f59e0b);">idle since ${escHtml(new Date(board.idle_since).toLocaleTimeString('en-GB', {hour12:false}))}</div>` : ''}
+        ${lastEvent ? `<div style="font-size:11px;color:var(--text2);">${escHtml(t('render_session_status_board_inner_last_event', [lastEvent.event]))}${lastEvent.tool ? ' · ' + escHtml(lastEvent.tool) : ''} · ${escHtml(fmtTs(lastEvent.ts))}</div>` : ''}
+        ${board.idle_since ? `<div style="font-size:11px;color:var(--warning,#f59e0b);">${escHtml(t('render_session_status_board_inner_idle_since', [new Date(board.idle_since).toLocaleTimeString('en-GB', {hour12:false})]))}</div>` : ''}
       </div>`;
   } else {
-    focusBody = `<em style="color:var(--text2);">${escHtml(t('status_no_events_yet')||'No hook events received yet.')} ${docsLink(hooksDoc, t('common_setup')||'Set up')}</em>`;
+    focusBody = `<em style="color:var(--text2);">${escHtml(t('status_no_events_yet'))} ${docsLink(hooksDoc, t('common_setup'))}</em>`;
   }
 
   // Sprint / Automata card — structured Automaton detail; any extra
@@ -14907,23 +14908,23 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
   const extraSprintHtml = extraSprint.length
     ? `<div style="display:flex;flex-direction:column;gap:2px;${auto ? 'margin-top:8px;padding-top:8px;border-top:1px solid var(--border);' : ''}">${extraSprint.map(([k, v]) => kvRow(k, escHtml(fmtVal(v)))).join('')}</div>`
     : '';
-  let sprintBody = muted(t('status_no_sprint')||'no sprint data — hook payload sprint=… expected');
+  let sprintBody = muted(t('status_no_sprint'));
   if (auto) {
     const titleText = auto.prd_title || auto.prd_id;
     const titleLink = auto.prd_id
-      ? `<a href="#" style="color:var(--accent2,#60a5fa);text-decoration:none;font-weight:600;" title="${escHtml(t('status_open_automaton_tip')||'Open in Automata')}" onclick="event.stopPropagation();event.preventDefault();_statusOpenAutomaton(${escHtml(JSON.stringify(auto.prd_id))})">${escHtml(titleText)} ↗</a>`
+      ? `<a href="#" style="color:var(--accent2,#60a5fa);text-decoration:none;font-weight:600;" title="${escHtml(t('status_open_automaton_tip'))}" onclick="event.stopPropagation();event.preventDefault();_statusOpenAutomaton(${escHtml(JSON.stringify(auto.prd_id))})">${escHtml(titleText)} ↗</a>`
       : `<span style="font-weight:600;">${escHtml(titleText || '—')}</span>`;
     const rows = [];
-    if (auto.story_title || auto.story_id) rows.push(kvRow(t('status_automaton_story')||'Story', escHtml(auto.story_title || auto.story_id)));
-    if (auto.task_title || auto.task_id) rows.push(kvRow(t('status_automaton_task')||'Task', escHtml(auto.task_title || auto.task_id)));
-    if (auto.task_status) rows.push(kvRow(t('status_task_status')||'Task status', chip(auto.task_status, statusColor(auto.task_status))));
-    if (auto.executor_source) rows.push(kvRow(t('status_executor_label')||'Executor', escHtml(auto.executor_source)));
-    if (auto.wait_reason) rows.push(kvRow(t('status_wait_reason')||'Waiting on', `<span style="color:var(--warning,#f59e0b);">${window.taskWaitHtml(auto)}</span>`));
+    if (auto.story_title || auto.story_id) rows.push(kvRow(t('status_automaton_story'), escHtml(auto.story_title || auto.story_id)));
+    if (auto.task_title || auto.task_id) rows.push(kvRow(t('status_automaton_task'), escHtml(auto.task_title || auto.task_id)));
+    if (auto.task_status) rows.push(kvRow(t('status_task_status'), chip(auto.task_status, statusColor(auto.task_status))));
+    if (auto.executor_source) rows.push(kvRow(t('status_executor_label'), escHtml(auto.executor_source)));
+    if (auto.wait_reason) rows.push(kvRow(t('status_wait_reason'), `<span style="color:var(--warning,#f59e0b);">${window.taskWaitHtml(auto)}</span>`));
     { const holdsHtml = window.taskHoldsHtml(auto); if (holdsHtml) rows.push(holdsHtml); }
-    if (auto.retry_count) rows.push(kvRow(t('status_retry_count')||'Retries', escHtml(auto.retry_count)));
-    if (auto.started_at) rows.push(kvRow(t('status_started_at')||'Started', escHtml(fmtTs(auto.started_at))));
-    if (auto.completed_at) rows.push(kvRow(t('status_completed_at')||'Completed', escHtml(fmtTs(auto.completed_at))));
-    if (auto.error) rows.push(kvRow(t('status_error_label')||'Error', `<span style="color:var(--error);">${escHtml(auto.error)}</span>`));
+    if (auto.retry_count) rows.push(kvRow(t('status_retry_count'), escHtml(auto.retry_count)));
+    if (auto.started_at) rows.push(kvRow(t('status_started_at'), escHtml(fmtTs(auto.started_at))));
+    if (auto.completed_at) rows.push(kvRow(t('status_completed_at'), escHtml(fmtTs(auto.completed_at))));
+    if (auto.error) rows.push(kvRow(t('status_error_label'), `<span style="color:var(--error);">${escHtml(auto.error)}</span>`));
     sprintBody = `
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:13px;">
         ${titleLink}${auto.prd_status ? chip(auto.prd_status, statusColor(auto.prd_status)) : ''}
@@ -14935,11 +14936,11 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
   }
 
   // Tests card — hook tests first, Automaton verifier verdict otherwise.
-  let testsBody = muted(t('status_no_tests')||'no test signal yet — hook payload tests=… expected');
+  let testsBody = muted(t('status_no_tests'));
   if (board.tests) {
     const ts = board.tests;
     const passColor = (ts.fail || 0) > 0 ? 'var(--error)' : 'var(--success,#10b981)';
-    testsBody = `<div style="font-size:13px;"><span style="color:${passColor};font-weight:700;">${escHtml(ts.pass||0)} pass</span> · <span style="color:var(--error);">${escHtml(ts.fail||0)} fail</span>${ts.skip ? ' · <span style="color:var(--text2);">' + escHtml(ts.skip) + ' skip</span>' : ''}</div>`;
+    testsBody = `<div style="font-size:13px;"><span style="color:${passColor};font-weight:700;">${escHtml(t('render_session_status_board_inner_pass', [ts.pass||0]))}</span> · <span style="color:var(--error);">${escHtml(t('render_session_status_board_inner_fail', [ts.fail||0]))}</span>${ts.skip ? ' · <span style="color:var(--text2);">' + escHtml(t('render_session_status_board_inner_skip', [ts.skip])) + '</span>' : ''}</div>`;
   } else if (auto && auto.verification) {
     const v = auto.verification;
     const okColor = v.ok ? 'var(--success,#10b981)' : 'var(--error)';
@@ -14949,43 +14950,43 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
     testsBody = `
       <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          ${chip(v.ok ? (t('status_verify_pass')||'passed') : (t('status_verify_fail')||'failed'), okColor)}
+          ${chip(v.ok ? t('status_verify_pass') : t('status_verify_fail'), okColor)}
           ${v.severity ? `<span style="font-size:11px;color:var(--text2);">${escHtml(v.severity)}</span>` : ''}
         </div>
         ${v.summary ? `<div style="font-size:12px;">${escHtml(v.summary)}</div>` : ''}
-        ${shown.length ? `<ul style="margin:0;padding-left:18px;font-size:12px;">${shown.map(i => `<li>${escHtml(i)}</li>`).join('')}${issues.length > shown.length ? `<li style="color:var(--text2);list-style:none;">+${issues.length - shown.length} ${escHtml(t('status_more')||'more')}</li>` : ''}</ul>` : ''}
-        ${(verifier || v.verifier_source) ? `<div style="font-size:11px;color:var(--text2);">${escHtml(t('status_verifier_label')||'Verifier')}: ${escHtml(verifier || '—')}${v.verifier_source ? ' (' + escHtml(v.verifier_source) + ')' : ''}</div>` : ''}
+        ${shown.length ? `<ul style="margin:0;padding-left:18px;font-size:12px;">${shown.map(i => `<li>${escHtml(i)}</li>`).join('')}${issues.length > shown.length ? `<li style="color:var(--text2);list-style:none;">+${issues.length - shown.length} ${escHtml(t('status_more'))}</li>` : ''}</ul>` : ''}
+        ${(verifier || v.verifier_source) ? `<div style="font-size:11px;color:var(--text2);">${escHtml(t('status_verifier_label'))}: ${escHtml(verifier || '—')}${v.verifier_source ? ' (' + escHtml(v.verifier_source) + ')' : ''}</div>` : ''}
         ${classifyVerdictHTML(v)}
       </div>`;
   } else if (auto) {
-    testsBody = muted(t('status_not_verified_yet')||'not verified yet');
+    testsBody = muted(t('status_not_verified_yet'));
   }
 
   // Git card — hook git first, Automaton file association otherwise.
-  let gitBody = muted(t('status_no_git')||'no git state — hook payload git=… expected');
+  let gitBody = muted(t('status_no_git'));
   if (board.git) {
     const g = board.git;
-    gitBody = `<div style="font-size:13px;">branch: <code>${escHtml(g.branch||'—')}</code>${g.dirty ? ' · <span style="color:var(--warning,#f59e0b);">dirty</span>' : ''}</div>`;
+    gitBody = `<div style="font-size:13px;">${escHtml(t('render_session_status_board_inner_branch'))} <code>${escHtml(g.branch||'—')}</code>${g.dirty ? ' · <span style="color:var(--warning,#f59e0b);">' + escHtml(t('render_session_status_board_inner_dirty')) + '</span>' : ''}</div>`;
   } else if (auto && auto.git) {
     const g = auto.git;
     const drift = Array.isArray(g.foreign_file_drift) ? g.foreign_file_drift : [];
     const undeclared = Array.isArray(g.undeclared_edits) ? g.undeclared_edits : [];
     gitBody = `
       <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;">
-        ${g.pre_task_sha ? kvRow(t('status_pre_task_sha')||'Base commit', `<code>${escHtml(String(g.pre_task_sha).slice(0, 8))}</code>`) : ''}
-        ${fileList(t('status_files_planned')||'Files planned', g.files_planned)}
-        ${fileList(t('status_files_touched')||'Files touched', g.files_touched)}
-        ${drift.length ? fileList(t('status_foreign_drift')||'Changed outside this task', drift, 'var(--warning,#f59e0b)') : ''}
-        ${undeclared.length ? fileList(t('status_undeclared_edits')||'Edited without being declared', undeclared.map(fmtUndeclaredEdit), 'var(--warning,#f59e0b)') : ''}
+        ${g.pre_task_sha ? kvRow(t('status_pre_task_sha'), `<code>${escHtml(String(g.pre_task_sha).slice(0, 8))}</code>`) : ''}
+        ${fileList(t('status_files_planned'), g.files_planned)}
+        ${fileList(t('status_files_touched'), g.files_touched)}
+        ${drift.length ? fileList(t('status_foreign_drift'), drift, 'var(--warning,#f59e0b)') : ''}
+        ${undeclared.length ? fileList(t('status_undeclared_edits'), undeclared.map(fmtUndeclaredEdit), 'var(--warning,#f59e0b)') : ''}
       </div>`;
   } else if (auto) {
-    gitBody = muted(t('status_no_file_activity')||'no file activity recorded yet');
+    gitBody = muted(t('status_no_file_activity'));
   }
 
   // Activity card — Automaton decision log, newest first.
   const decisions = auto && Array.isArray(auto.decisions) ? auto.decisions.slice().reverse() : [];
   const activityCard = decisions.length
-    ? card(t('status_card_activity')||'Activity', `<div style="display:flex;flex-direction:column;gap:4px;">${decisions.map(d => `
+    ? card(t('status_card_activity'), `<div style="display:flex;flex-direction:column;gap:4px;">${decisions.map(d => `
         <div style="font-size:12px;display:flex;gap:6px;flex-wrap:wrap;">
           <span style="color:var(--text2);font-size:11px;">${escHtml(fmtTs(d.at))}</span>
           <strong>${escHtml(d.kind || '?')}</strong>
@@ -14997,7 +14998,7 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
   // Cost card — session tokens and estimated cost.
   const cost = auto && auto.cost;
   const costCard = cost
-    ? card(t('status_card_cost')||'Cost', `<div style="font-size:13px;">${escHtml(Number(cost.tokens_in||0).toLocaleString())} ${escHtml(t('status_tokens_in')||'tokens in')} · ${escHtml(Number(cost.tokens_out||0).toLocaleString())} ${escHtml(t('status_tokens_out')||'tokens out')} · <strong>$${escHtml(Number(cost.est_cost_usd||0).toFixed(4))}</strong> ${escHtml(t('status_est_cost')||'est.')}</div>`)
+    ? card(t('status_card_cost'), `<div style="font-size:13px;">${escHtml(Number(cost.tokens_in||0).toLocaleString())} ${escHtml(t('status_tokens_in'))} · ${escHtml(Number(cost.tokens_out||0).toLocaleString())} ${escHtml(t('status_tokens_out'))} · <strong>$${escHtml(Number(cost.est_cost_usd||0).toFixed(4))}</strong> ${escHtml(t('status_est_cost'))}</div>`)
     : '';
 
   // BL303 S3 — LiveTaskTree + breadcrumb + verdicts + progress + parent link.
@@ -15007,9 +15008,9 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
   const breadcrumb = renderSprintBreadcrumb(board.sprint || (telemetry && telemetry.sprint));
   const progressBar = renderProgressBar(telemetry);
   const taskTree = renderLiveTaskTree(telemetry, sessionType);
-  const taskTreeCard = taskTree ? card(t('status_card_tasks') || 'Live Task Tree', breadcrumb + progressBar + taskTree) : '';
+  const taskTreeCard = taskTree ? card(t('status_card_tasks'), breadcrumb + progressBar + taskTree) : '';
   const sprintCard = (!taskTree || auto)
-    ? card(t('status_card_sprint') || 'Sprint / Automata', (auto ? '' : breadcrumb) + sprintBody)
+    ? card(t('status_card_sprint'), (auto ? '' : breadcrumb) + sprintBody)
     : '';
 
   // Result card — only when the agent posted a structured result for this
@@ -15021,15 +15022,15 @@ function renderSessionStatusBoardInner(area, board, sessionId) {
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;justify-content:flex-end;">
       <span style="font-size:11px;color:var(--text2);">${hookHealthBadge}${memoryCeilingStatusHTML(board.memory_ceiling)}</span>
     </div>
-    ${card(t('status_card_focus')||'Current focus', focusBody)}
+    ${card(t('status_card_focus'), focusBody)}
     ${sprintCard}
     ${taskTreeCard}
-    ${card(t('status_card_tests')||'Tests', testsBody)}
-    ${card(t('status_card_git')||'Git', gitBody)}
+    ${card(t('status_card_tests'), testsBody)}
+    ${card(t('status_card_git'), gitBody)}
     ${resultCard}
     ${activityCard}
     ${costCard}
-    <div style="font-size:11px;color:var(--text2);text-align:center;padding:8px;">${escHtml(t('status_followup_note')||'Council, Skills and Tracker summaries are not available on this tab yet.')}</div>
+    <div style="font-size:11px;color:var(--text2);text-align:center;padding:8px;">${escHtml(t('status_followup_note'))}</div>
   `;
   // Result markdown fills in async (marked.js + DOMPurify.sanitize);
   // the .result-markdown slot only exists when the result payload
@@ -15098,7 +15099,7 @@ function renderProgressBar(telemetry) {
   const override = telemetry.progress && telemetry.progress > 0 ? Math.round(telemetry.progress * 100) : pct;
   return `<div style="margin-bottom:8px;">
     <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-bottom:2px;">
-      <span>${done}/${total} tasks${failed > 0 ? ` · <span style="color:var(--error,#ef4444);">${failed} failed</span>` : ''}</span>
+      <span>${escHtml(t('render_progress_bar_tasks', [done, total]))}${failed > 0 ? ` · <span style="color:var(--error,#ef4444);">${escHtml(t('render_progress_bar_failed', [failed]))}</span>` : ''}</span>
       <span>${override}%</span>
     </div>
     <div style="height:4px;background:var(--bg);border-radius:2px;overflow:hidden;">
@@ -15113,8 +15114,8 @@ function renderSessionGuardrailVerdicts(verdicts, sessionId) {
   const chips = verdicts.map(v => {
     const cl = v.outcome === 'pass' ? 'var(--success,#10b981)' : v.outcome === 'block' ? 'var(--error,#ef4444)' : 'var(--warning,#f59e0b)';
     const approveBtn = (v.outcome === 'block' && !v.approved && sessionId)
-      ? `<button onclick="${escHtml(`approveGuardrailVerdict(${JSON.stringify(sessionId)},${JSON.stringify(v.guardrail)},this)`)}" style="margin-left:4px;font-size:9px;padding:0 4px;border:1px solid var(--error,#ef4444);border-radius:3px;background:none;color:var(--error,#ef4444);cursor:pointer;line-height:14px;" title="Approve this blocked verdict">approve</button>`
-      : (v.approved ? `<span style="margin-left:3px;font-size:9px;opacity:0.7;" title="Approved">✓</span>` : '');
+      ? `<button onclick="${escHtml(`approveGuardrailVerdict(${JSON.stringify(sessionId)},${JSON.stringify(v.guardrail)},this)`)}" style="margin-left:4px;font-size:9px;padding:0 4px;border:1px solid var(--error,#ef4444);border-radius:3px;background:none;color:var(--error,#ef4444);cursor:pointer;line-height:14px;" title="${escHtml(t('render_session_guardrail_verdicts_approve_this_blocked'))}">${escHtml(t('render_session_guardrail_verdicts_approve'))}</button>`
+      : (v.approved ? `<span style="margin-left:3px;font-size:9px;opacity:0.7;" title="${escHtml(t('automation_member_status_approved'))}">✓</span>` : '');
     return `<span style="display:inline-flex;align-items:center;gap:3px;background:var(--bg);border:1px solid ${cl};border-radius:4px;padding:1px 5px;font-size:10px;color:${cl};" title="${escHtml(v.summary||'')}">
       ${escHtml(v.guardrail)} · ${escHtml(v.outcome)}${approveBtn}
     </span>`;
@@ -15128,12 +15129,12 @@ window.approveGuardrailVerdict = function(sessionId, guardrailName, btn) {
     method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}'
   }).then(r => r.json()).then(data => {
     const msg = data.session_unblocked
-      ? (guardrailName + ': approved — session unblocked')
-      : (guardrailName + ': approved');
+      ? t('approve_guardrail_verdict_approved_unblocked', [guardrailName])
+      : t('approve_guardrail_verdict_approved', [guardrailName]);
     showToast(msg, 'success', 3000);
-    if (btn) { btn.replaceWith(Object.assign(document.createElement('span'), {textContent: ' ✓', title: 'Approved', style: 'font-size:9px;opacity:0.7;'})); }
+    if (btn) { btn.replaceWith(Object.assign(document.createElement('span'), {textContent: ' ✓', title: t('automation_member_status_approved'), style: 'font-size:9px;opacity:0.7;'})); }
   }).catch(err => {
-    showToast('approve failed: ' + err, 'error', 3000);
+    showToast(t('approve_guardrail_verdict_approve_failed', [err]), 'error', 3000);
     if (btn) btn.disabled = false;
   });
 };
@@ -15149,7 +15150,7 @@ function renderFailedDrilldown(telemetry, task) {
     return `<div style="font-size:10px;color:var(--text2);padding:2px 0;">${escHtml(ts)} ${escHtml(e.event)}${e.tool ? ' · ' + escHtml(e.tool) : ''}</div>`;
   }).join('');
   return `<div style="margin-top:4px;padding:4px 8px;background:var(--bg);border-left:2px solid var(--error,#ef4444);border-radius:2px;">
-    <div style="font-size:10px;font-weight:600;color:var(--error,#ef4444);margin-bottom:2px;">${escHtml(t('status_last_events')||'Last 5 events before failure')}</div>
+    <div style="font-size:10px;font-weight:600;color:var(--error,#ef4444);margin-bottom:2px;">${escHtml(t('status_last_events'))}</div>
     ${rows}
   </div>`;
 }
@@ -15159,7 +15160,7 @@ function renderParentSessionLink(telemetry) {
   if (!telemetry || !telemetry.parent_session_id) return '';
   const pid = telemetry.parent_session_id;
   return `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">
-    ${escHtml(t('status_parent_session')||'Parent session:')} <a href="javascript:void(0)" onclick="navigate('session-detail','${escJsAttr(pid)}');switchOutputTab('status');" style="color:var(--accent2,#60a5fa);text-decoration:none;">${escHtml(pid)}</a>
+    ${escHtml(t('status_parent_session'))} <a href="javascript:void(0)" onclick="navigate('session-detail','${escJsAttr(pid)}');switchOutputTab('status');" style="color:var(--accent2,#60a5fa);text-decoration:none;">${escHtml(pid)}</a>
   </div>`;
 }
 
@@ -15230,16 +15231,16 @@ function killSession(sessionId) {
     })
     .then(r => {
       if (r.ok) {
-        showToast('Session stopped', 'success', 2000);
+        showToast(t('kill_session_session_stopped'), 'success', 2000);
         // Optimistic UI update — server will confirm via WebSocket state_change
         const sess = state.sessions.find(s => s.full_id === sessionId || s.id === sessionId);
         if (sess) sess.state = 'killed';
         updateSessionDetailButtons(sessionId);
       } else {
-        showError('Stop failed — daemon did not acknowledge the stop request');
+        showError(t('kill_session_stop_failed_daemon_did_not'));
       }
     })
-    .catch(() => showError('Stop failed — daemon did not acknowledge the stop request'));
+    .catch(() => showError(t('kill_session_stop_failed_daemon_did_not')));
   });
 }
 
@@ -15252,7 +15253,7 @@ function restartSession(sessionId) {
   const sess = state.sessions.find(s => s.full_id === sessionId || s.id === sessionId);
   if (!sess) return;
   showConfirmModal(
-    (t('session_restart_confirm')||'Restart session "%1$s"? The current conversation ends and a new one starts with the same task.').replace('%1$s', sess.name || sess.id),
+    t('session_restart_confirm').replace('%1$s', sess.name || sess.id),
     () => _doRestartSession(sess.full_id),
   );
 }
@@ -15266,10 +15267,10 @@ function _doRestartSession(fullId) {
       // as a freshly-started session.
       state._justStartedSessionId = updated.full_id;
       navigate('session-detail', updated.full_id);
-      showToast('Session restarted', 'success', 2000);
+      showToast(t('do_restart_session_session_restarted'), 'success', 2000);
     })
     .catch(err => {
-      showError('Restart failed', err.message);
+      showError(t('do_restart_session_restart_failed'), err.message);
     });
 }
 
@@ -15333,7 +15334,7 @@ window.imageSendShowing = function() { return !!state._imageSendPending; };
 
 function imageSendShowPending() {
   _clearImageSendPending();
-  _composerBanner(t('image_send_pending') || 'Sending image…');
+  _composerBanner(t('image_send_pending'));
   state._imageSendPending = true;
   if (state.imageSendPendingTimer) clearTimeout(state.imageSendPendingTimer);
   state.imageSendPendingTimer = setTimeout(_clearImageSendPending, IMAGE_SEND_PENDING_CAP_MS);
@@ -15356,7 +15357,7 @@ function sendSessionInput() {
   let sentImages = false;
   if (state._pendingAttachments.length) {
     if (state._pendingAttachments.some(a => !a.path)) {
-      showToast(t('image_wait_upload') || 'Wait for image upload to finish', 'info');
+      showToast(t('image_wait_upload'), 'info');
       return;
     }
     const tags = state._pendingAttachments.map(a => '[image:' + a.path + ']').join('\n');
@@ -15391,7 +15392,7 @@ function sendSessionInputDirect() {
   let sentImages = false;
   if (state._pendingAttachments && state._pendingAttachments.length) {
     if (state._pendingAttachments.some(a => !a.path)) {
-      showToast(t('image_wait_upload') || 'Wait for image upload to finish', 'info');
+      showToast(t('image_wait_upload'), 'info');
       return;
     }
     const tags = state._pendingAttachments.map(a => '[image:' + a.path + ']').join('\n');
@@ -15429,32 +15430,32 @@ function showChannelHelp() {
   popup.className = 'backend-config-overlay';
   popup.innerHTML = `<div class="backend-config-popup" style="max-width:380px;">
     <div class="backend-config-header">
-      <strong>${t('channel_help_heading')||'Channel Commands'}</strong>
+      <strong>${t('channel_help_heading')}</strong>
       <button class="btn-icon" onclick="document.getElementById('channelHelpPopup').remove()">&#10005;</button>
     </div>
     <div class="backend-config-body" style="font-size:13px;line-height:1.6;">
-      <p>The <b>Channel</b> tab communicates via MCP tool calls, bypassing tmux. Messages appear directly in the LLM's context.</p>
-      <p style="margin-top:8px;"><b>You can send:</b></p>
+      <p>${escHtml(t('show_channel_help_intro', ['\u0001'])).replace('\u0001', '<b>' + escHtml(t('session_detail_tab_channel')) + '</b>')}</p>
+      <p style="margin-top:8px;"><b>${escHtml(t('show_channel_help_you_can_send'))}</b></p>
       <ul style="padding-left:16px;margin:4px 0;">
-        <li>Free-text instructions or follow-up questions</li>
-        <li>Code review feedback or corrections</li>
-        <li>Task reprioritization or scope changes</li>
+        <li>${escHtml(t('show_channel_help_free_text_instructions'))}</li>
+        <li>${escHtml(t('show_channel_help_code_review_feedback'))}</li>
+        <li>${escHtml(t('show_channel_help_task_reprioritization'))}</li>
       </ul>
-      <p style="margin-top:8px;"><b>Claude slash commands (tmux tab):</b></p>
+      <p style="margin-top:8px;"><b>${escHtml(t('show_channel_help_claude_slash_commands'))}</b></p>
       <ul style="padding-left:16px;margin:4px 0;">
-        <li><code>/mcp</code> — restart MCP servers</li>
-        <li><code>/effort</code> — toggle effort level</li>
-        <li><code>/help</code> — claude help</li>
-        <li><code>/compact</code> — compact conversation</li>
-        <li><code>/clear</code> — clear screen</li>
+        <li><code>/mcp</code> — ${escHtml(t('show_channel_help_restart_mcp_servers'))}</li>
+        <li><code>/effort</code> — ${escHtml(t('show_channel_help_toggle_effort_level'))}</li>
+        <li><code>/help</code> — ${escHtml(t('show_channel_help_claude_help'))}</li>
+        <li><code>/compact</code> — ${escHtml(t('show_channel_help_compact_conversation'))}</li>
+        <li><code>/clear</code> — ${escHtml(t('show_channel_help_clear_screen'))}</li>
       </ul>
-      <p style="margin-top:8px;"><b>LLM can send back:</b></p>
+      <p style="margin-top:8px;"><b>${escHtml(t('show_channel_help_llm_can_send_back'))}</b></p>
       <ul style="padding-left:16px;margin:4px 0;">
-        <li>Progress updates and status messages</li>
-        <li>Questions requiring your input</li>
-        <li>Completion notifications</li>
+        <li>${escHtml(t('show_channel_help_progress_updates_and_status'))}</li>
+        <li>${escHtml(t('show_channel_help_questions_requiring_your_input'))}</li>
+        <li>${escHtml(t('show_channel_help_completion_notifications'))}</li>
       </ul>
-      <p style="margin-top:8px;color:var(--text2);font-size:12px;">Channel replies appear as amber lines. Tmux tab shows raw terminal output. Use Channel for structured communication, Tmux for direct terminal access.</p>
+      <p style="margin-top:8px;color:var(--text2);font-size:12px;">${escHtml(t('show_channel_help_channel_replies_appear_as'))}</p>
     </div>
   </div>`;
   popup.addEventListener('click', e => { if (e.target === popup) popup.remove(); });
@@ -15467,7 +15468,7 @@ function sendChannelMessage() {
   let text = inputEl.value.trim();
   if (state._pendingAttachments.length) {
     if (state._pendingAttachments.some(a => !a.path)) {
-      showToast(t('image_wait_upload') || 'Wait for image upload to finish', 'info');
+      showToast(t('image_wait_upload'), 'info');
       return;
     }
     const tags = state._pendingAttachments.map(a => '[image:' + a.path + ']').join('\n');
@@ -15486,8 +15487,8 @@ function sendChannelMessage() {
     // 409 carries the reason the session refused the message.
     .then(r => r.ok ? null : (r.status === 409
       ? r.text().then(why => showError(why.trim()))
-      : showError('Channel send failed — message could not be delivered')))
-    .catch(() => showError('Channel send failed — message could not be delivered'));
+      : showError(t('send_channel_message_channel_send_failed'))))
+    .catch(() => showError(t('send_channel_message_channel_send_failed')));
   inputEl.value = '';
 }
 
@@ -15520,10 +15521,10 @@ function onSessionImageSelected(input) {
         entry.path = d.path || uploadName;
         entry.uploading = false;
         _refreshAttachmentPreview();
-        showToast((t('image_upload_ok') || 'Image attached — will be sent with your next message'), 'success');
+        showToast(t('image_upload_ok'), 'success');
       })
       .catch(e => {
-        showToast((t('image_upload_failed') || 'Image upload failed') + ': ' + String(e.message || e), 'error');
+        showToast(t('image_upload_failed') + ': ' + String(e.message || e), 'error');
         const idx = state._pendingAttachments.indexOf(entry);
         if (idx >= 0) state._pendingAttachments.splice(idx, 1);
         URL.revokeObjectURL(localUrl);
@@ -15540,7 +15541,7 @@ function _refreshAttachmentPreview() {
   // treatment as the voice-transcribing banner (operator: "replicate that
   // here" for both voice and image upload, matching datawatch-app).
   const anyUploading = state._pendingAttachments.some(a => a.uploading);
-  _composerBanner(anyUploading ? (t('image_uploading_banner')||'Uploading image…') : null);
+  _composerBanner(anyUploading ? t('image_uploading_banner') : null);
   let preview = document.getElementById('sessionImagePreview');
   if (!state._pendingAttachments.length) {
     if (preview) preview.remove();
@@ -15560,7 +15561,7 @@ function _refreshAttachmentPreview() {
     + (a.uploading
       ? `<span style="color:var(--warning,#f59e0b);font-size:10px;flex-shrink:0;animation:dw-pulse 1s infinite;">⏫</span>`
       : `<span style="color:var(--success,#22c55e);font-size:10px;flex-shrink:0;">✓</span>`)
-    + `<button class="btn-icon" onclick="_removeAttachment(${i})" style="padding:0 2px;font-size:11px;line-height:1;flex-shrink:0;" title="Remove">✕</button>`
+    + `<button class="btn-icon" onclick="_removeAttachment(${i})" style="padding:0 2px;font-size:11px;line-height:1;flex-shrink:0;" title="${escHtml(t('dash_card_remove'))}">✕</button>`
     + `</span>`
   ).join('');
 }
@@ -15620,11 +15621,11 @@ function _showVoiceRecordingModal() {
     overlay.id = 'voiceRecordingOverlay';
     overlay.className = 'voice-recording-overlay';
     overlay.innerHTML = `<div class="voice-recording-modal">
-      <div class="voice-recording-label">&#127908; ${escHtml(t('voice_recording')||'Recording…')}</div>
+      <div class="voice-recording-label">&#127908; ${escHtml(t('voice_recording'))}</div>
       <div class="voice-waveform"><span></span><span></span><span></span><span></span><span></span></div>
       <div class="voice-recording-actions">
-        <button class="voice-btn-cancel" id="voiceRecordingCancel">${escHtml(t('action_cancel')||'Cancel')}</button>
-        <button class="voice-btn-send" id="voiceRecordingSend">${escHtml(t('voice_btn_send')||'Send')}</button>
+        <button class="voice-btn-cancel" id="voiceRecordingCancel">${escHtml(t('action_cancel'))}</button>
+        <button class="voice-btn-send" id="voiceRecordingSend">${escHtml(t('voice_btn_send'))}</button>
       </div>
     </div>`;
     document.body.appendChild(overlay);
@@ -15728,9 +15729,9 @@ function _voiceApplyTranscript(target, transcript) {
       target.value = target.value ? target.value + ' ' + transcript : transcript;
       target.focus();
     }
-    showToast('✓ Transcribed (' + transcript.length + ' chars)', 'success', 2500);
+    showToast(t('voice_apply_transcript_transcribed_chars', [transcript.length]), 'success', 2500);
   } else {
-    showToast('Backend returned empty transcript — check whisper config', 'warning', 4000);
+    showToast(t('voice_apply_transcript_empty_transcript'), 'warning', 4000);
   }
 }
 
@@ -15817,14 +15818,14 @@ async function toggleVoiceInput(sessionId) {
   }
   // Need MediaRecorder + mic permission.
   if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
-    showToast('Voice input not supported on this browser', 'error');
+    showToast(t('toggle_voice_input_not_supported'), 'error');
     return;
   }
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (err) {
-    showError('Microphone permission denied — grant access via your browser settings');
+    showError(t('toggle_voice_input_microphone_permission_denied'));
     return;
   }
   // Pick a MIME type the browser actually supports — Safari prefers mp4, Chrome/Firefox webm.
@@ -15844,11 +15845,11 @@ async function toggleVoiceInput(sessionId) {
     const chunks = (state.voice && state.voice.chunks) || [];
     const blob = new Blob(chunks, { type: mime || 'audio/webm' });
     state.voice = { recorder: null, chunks: [], sessionId: null };
-    if (blob.size === 0) { showToast('No audio captured', 'warning'); return; }
+    if (blob.size === 0) { showToast(t('toggle_voice_input_no_audio_captured'), 'warning'); return; }
     // v7.0.0-alpha.14 — capture original placeholder so the finally block restores it instead of wiping to empty.
     const originalPlaceholder = inputEl ? inputEl.placeholder : '';
-    if (inputEl) { inputEl.disabled = true; inputEl.placeholder = t('voice_transcribing')||'Transcribing…'; }
-    _composerBanner(t('voice_transcribing_banner')||'Transcribing voice message…');
+    if (inputEl) { inputEl.disabled = true; inputEl.placeholder = t('voice_transcribing'); }
+    _composerBanner(t('voice_transcribing_banner'));
     try {
       const ext = (mime.includes('mp4') ? '.m4a' : mime.includes('ogg') ? '.ogg' : '.webm');
       const result = await _voiceTranscribeBlob(blob, { filename: 'voice' + ext, sessionId, targetId: 'sessionInput' });
@@ -15868,7 +15869,7 @@ async function toggleVoiceInput(sessionId) {
       _composerBanner(null);
     }
   };
-  if (btn) { btn.classList.add('recording'); btn.innerHTML = '&#9632;'; btn.title = t('voice_click_stop_recording')||'Click to stop recording'; }
+  if (btn) { btn.classList.add('recording'); btn.innerHTML = '&#9632;'; btn.title = t('voice_click_stop_recording'); }
   rec.start();
   // BL326 — show recording popup; Cancel discards, Send submits.
   const send = await _showVoiceRecordingModal();
@@ -15900,7 +15901,7 @@ window.micButtonHTML = function(targetId) {
   // a SyntaxError (Unexpected end of input) instead of calling the
   // function. Use the already HTML-safe single-quoted safeId instead, same
   // as the data-mic-for attribute right next to it.
-  return `<button type="button" class="btn-icon" data-mic-for="${escHtml(safeId)}" onclick="startGenericVoiceInput('${safeId}',this)" title="Voice input — click to start / stop" style="margin-left:4px;">&#127908;</button>`;
+  return `<button type="button" class="btn-icon" data-mic-for="${escHtml(safeId)}" onclick="startGenericVoiceInput('${safeId}',this)" title="${escHtml(t('mic_button_html_voice_input_click_to_start_stop'))}" style="margin-left:4px;">&#127908;</button>`;
 };
 
 // _autoMicTextareaId returns the DOM id given to a textarea that has none so
@@ -15961,7 +15962,7 @@ window.autoAttachMics = function(root) {
     btn.type = 'button';
     btn.className = 'btn-icon btn-mic-auto';
     btn.dataset.micFor = ta.id;
-    btn.title = 'Voice input — click to start / stop';
+    btn.title = t('mic_button_html_voice_input_click_to_start_stop');
     btn.style.cssText = 'margin-left:4px;flex:0 0 auto;';
     btn.innerHTML = '&#127908;';
     btn.addEventListener('click', function(e) {
@@ -16017,7 +16018,7 @@ window.autoAttachMics = function(root) {
 // Reuses the same recorder + /api/voice/transcribe path.
 window.startGenericVoiceInput = async function(targetId, btn) {
   const target = document.getElementById(targetId);
-  if (!target) { showToast('mic target not found', 'error'); return; }
+  if (!target) { showToast(t('start_generic_voice_input_mic_target_not_found'), 'error'); return; }
   // Stop if already recording for this target.
   if (state.voice && state.voice.recorder && state.voice.recorder.state === 'recording' && state.voice._genericTarget === targetId) {
     console.log('[voice] stop requested for', targetId);
@@ -16025,11 +16026,11 @@ window.startGenericVoiceInput = async function(targetId, btn) {
     return;
   }
   if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
-    showToast('Voice input not supported on this browser', 'error'); return;
+    showToast(t('toggle_voice_input_not_supported'), 'error'); return;
   }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (err) { showError('Microphone permission denied — grant access via your browser settings'); console.warn('[voice] getUserMedia denied:', err); return; }
+  catch (err) { showError(t('toggle_voice_input_microphone_permission_denied')); console.warn('[voice] getUserMedia denied:', err); return; }
   let mime = '';
   for (const cand of ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']) {
     if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(cand)) { mime = cand; break; }
@@ -16046,9 +16047,9 @@ window.startGenericVoiceInput = async function(targetId, btn) {
     const chunks = (state.voice && state.voice.chunks) || [];
     const blob = new Blob(chunks, { type: mime || 'audio/webm' });
     state.voice = { recorder: null, chunks: [], sessionId: null };
-    if (blob.size === 0) { showToast('No audio captured', 'warning'); return; }
+    if (blob.size === 0) { showToast(t('toggle_voice_input_no_audio_captured'), 'warning'); return; }
     const oldPlaceholder = target.placeholder || '';
-    target.placeholder = t('voice_transcribing')||'Transcribing…';
+    target.placeholder = t('voice_transcribing');
     target.disabled = true;
     try {
       const ext = mime.includes('mp4') ? '.m4a' : mime.includes('ogg') ? '.ogg' : '.webm';
@@ -16073,7 +16074,7 @@ window.startGenericVoiceInput = async function(targetId, btn) {
       target.disabled = false; target.placeholder = oldPlaceholder;
     }
   };
-  if (btn) { btn.classList.add('recording'); btn.innerHTML = '&#9632;'; btn.title = t('voice_click_stop')||'Click to stop'; }
+  if (btn) { btn.classList.add('recording'); btn.innerHTML = '&#9632;'; btn.title = t('voice_click_stop'); }
   rec.start();
   // BL326 — show recording popup; Cancel discards, Send submits.
   const send = await _showVoiceRecordingModal();
@@ -16105,7 +16106,7 @@ window._badgeState = window._badgeState || {}; // id → { items, opts }
 window.renderBadgeInput = function(containerId, initialCsv, opts) {
   opts = opts || { freeform: true };
   const items = (initialCsv || '').split(',').map(s => s.trim()).filter(Boolean);
-  const ph = opts.placeholder || (opts.items ? 'Select…' : 'Add…');
+  const ph = opts.placeholder || (opts.items ? t('render_badge_input_select') : t('render_badge_input_add'));
   return `<div class="badge-input-wrap-container" id="${containerId}_container">
     <div class="badge-input-wrap" id="${containerId}" onclick="document.getElementById('${containerId}_input')&&document.getElementById('${containerId}_input').focus()">
       ${items.map((v,i) => _badgeChipHTML(containerId, v, i, opts)).join('')}
@@ -16263,12 +16264,12 @@ window._badgeDrop = function(e, containerId, targetIdx) {
 
 // Legacy CSV modal kept for any remaining inline usages not yet migrated.
 window.csvExpandButtonHTML = function(targetId, label) {
-  return `<button type="button" class="btn-icon" onclick="${escHtml(`openCsvEditModal(${JSON.stringify(targetId)},${JSON.stringify(label || 'list')})`)}" title="Edit list in a larger dialog" style="margin-left:4px;">&#9998;</button>`;
+  return `<button type="button" class="btn-icon" onclick="${escHtml(`openCsvEditModal(${JSON.stringify(targetId)},${JSON.stringify(label || 'list')})`)}" title="${escHtml(t('csv_expand_button_html_edit_list_in_a_larger_dialog'))}" style="margin-left:4px;">&#9998;</button>`;
 };
 
 window.openCsvEditModal = function(targetId, label) {
   const target = document.getElementById(targetId);
-  if (!target) { showToast('CSV target not found', 'error'); return; }
+  if (!target) { showToast(t('open_csv_edit_modal_csv_target_not_found'), 'error'); return; }
   const items = (target.value || '').split(',').map(s => s.trim()).filter(Boolean);
   const overlay = document.createElement('div');
   overlay.id = 'csvEditOverlay';
@@ -16277,17 +16278,17 @@ window.openCsvEditModal = function(targetId, label) {
   overlay.innerHTML = `
     <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;max-width:520px;width:100%;padding:12px;display:flex;flex-direction:column;gap:8px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong>Edit ${escHtml(label)}</strong>
-        <button class="btn-icon" onclick="document.getElementById('csvEditOverlay').remove();" title="Cancel">&#10005;</button>
+        <strong>${escHtml(t('open_csv_edit_modal_edit', [label]))}</strong>
+        <button class="btn-icon" onclick="document.getElementById('csvEditOverlay').remove();" title="${escHtml(t('action_cancel'))}">&#10005;</button>
       </div>
-      <div style="font-size:11px;color:var(--text2);">One item per line. Empty lines + leading/trailing whitespace are ignored on Save.</div>
+      <div style="font-size:11px;color:var(--text2);">${escHtml(t('open_csv_edit_modal_one_item_per_line'))}</div>
       <div style="display:flex;align-items:flex-start;">
         <textarea id="${taId}" class="form-input" rows="10" style="flex:1;resize:vertical;font-family:monospace;font-size:12px;">${escHtml(items.join('\n'))}</textarea>
         ${micButtonHTML(taId)}
       </div>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="document.getElementById('csvEditOverlay').remove();">Cancel</button>
-        <button type="button" class="btn-secondary" id="csvEditSave" style="background:var(--accent2);color:#fff;">Save</button>
+        <button type="button" class="btn-secondary" onclick="document.getElementById('csvEditOverlay').remove();">${escHtml(t('action_cancel'))}</button>
+        <button type="button" class="btn-secondary" id="csvEditSave" style="background:var(--accent2);color:#fff;">${escHtml(t('action_save'))}</button>
       </div>
     </div>
   `;
@@ -16298,7 +16299,7 @@ window.openCsvEditModal = function(targetId, label) {
     target.dispatchEvent(new Event('change', { bubbles: true }));
     target.dispatchEvent(new Event('blur', { bubbles: true }));
     overlay.remove();
-    showToast('List updated', 'success', 1200);
+    showToast(t('open_csv_edit_modal_list_updated'), 'success', 1200);
   };
 };
 
@@ -16314,8 +16315,8 @@ function renameSession(sessionId) {
     headers,
     body: JSON.stringify({ id: sessionId, name }),
   })
-    .then(r => r.ok ? showToast('Session renamed', 'success', 2000) : showToast('Rename failed', 'error'))
-    .catch(() => showToast('Rename failed', 'error'));
+    .then(r => r.ok ? showToast(t('confirm_header_rename_session_renamed'), 'success', 2000) : showToast(t('rename_session_rename_failed'), 'error'))
+    .catch(() => showToast(t('rename_session_rename_failed'), 'error'));
 }
 
 function loadSavedCmdsQuick(sessionId) {
@@ -16326,15 +16327,15 @@ function loadSavedCmdsQuick(sessionId) {
       if (!panel) return;
       // System commands (hardcoded)
       const systemOpts = [
-        { name: 'approve', command: 'yes' },
-        { name: 'reject', command: 'no' },
-        { name: 'enter', command: '\n' },
-        { name: 'continue', command: 'continue' },
-        { name: 'skip', command: 'skip' },
-        { name: 'abort', command: '\x03' },
+        { name: t('show_card_cmds_approve'), command: 'yes' },
+        { name: t('show_card_cmds_reject'), command: 'no' },
+        { name: t('load_saved_cmds_quick_enter'), command: '\n' },
+        { name: t('show_card_cmds_continue'), command: 'continue' },
+        { name: t('show_card_cmds_skip'), command: 'skip' },
+        { name: t('load_saved_cmds_quick_abort'), command: '\x03' },
         { name: 'ESC', command: '__esc__' },
-        { name: 'tmux prefix (Ctrl-b)', command: '__ctrlb__' },
-        { name: 'quit', command: '/exit' },
+        { name: t('show_card_cmds_tmux_prefix_ctrl_b'), command: '__ctrlb__' },
+        { name: t('show_card_cmds_quit'), command: '/exit' },
       ];
       const sel = document.createElement('select');
       sel.className = 'quick-cmd-select';
@@ -16351,22 +16352,22 @@ function loadSavedCmdsQuick(sessionId) {
         sel.appendChild(g);
         return g;
       };
-      addOpt(sel, '', 'Commands…');
-      const sysGroup = addGroup('System');
+      addOpt(sel, '', t('show_card_cmds_commands'));
+      const sysGroup = addGroup(t('sessions_cmd_system'));
       systemOpts.forEach(c => addOpt(sysGroup, c.command, c.name));
       // GATE alpha.36 (operator 2026-05-10): suppress server-seeded
       // commands from the Saved optgroup — they exactly duplicate the
       // hardcoded System set. Only show user-saved.
       const userSaved = (cmds || []).filter(c => !c.seeded);
       if (userSaved.length) {
-        const savedGroup = addGroup('Saved');
+        const savedGroup = addGroup(t('sessions_cmd_saved'));
         userSaved.forEach(c => addOpt(savedGroup, c.command, c.name || c.command));
       }
       // BL303 S3 T14 — guardrail section: run built-in guardrail on session project dir.
-      const grGroup = addGroup('Guardrails');
+      const grGroup = addGroup(t('guardrail_profile_guardrails'));
       ['sast-scan', 'secrets-scan', 'deps-scan', 'project-rules-scan'].forEach(g =>
         addOpt(grGroup, '__guardrail__' + g, '▶ ' + g));
-      addOpt(addGroup(''), '__custom__', 'Custom…');
+      addOpt(addGroup(''), '__custom__', t('show_card_cmds_custom'));
       // v5.19.0 — operator-reported regression: Response button + tmux
       // arrow group (shipped v5.2.0) were getting blown away when this
       // function overwrote panel.innerHTML. Preserve the Response +
@@ -16391,11 +16392,11 @@ function loadSavedCmdsQuick(sessionId) {
         return el;
       };
       const wrap = mk('div', { id: 'customCmdWrap', class: 'custom-cmd-wrap', style: 'display:none;' });
-      const cmdInput = mk('input', { type: 'text', class: 'custom-cmd-input', id: 'customCmdInput', placeholder: 'Type command…' });
+      const cmdInput = mk('input', { type: 'text', class: 'custom-cmd-input', id: 'customCmdInput', placeholder: t('load_saved_cmds_quick_type_command') });
       cmdInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { sendCustomCmd(); ev.preventDefault(); } });
-      const sendBtn = mk('button', { class: 'quick-btn', title: 'Send' }, '\u27A4');
+      const sendBtn = mk('button', { class: 'quick-btn', title: t('action_send') }, '\u27A4');
       sendBtn.addEventListener('click', () => sendCustomCmd());
-      const cancelBtn = mk('button', { class: 'quick-btn', title: 'Cancel' }, '\u2715');
+      const cancelBtn = mk('button', { class: 'quick-btn', title: t('action_cancel') }, '\u2715');
       cancelBtn.addEventListener('click', () => hideCustomCmd());
       wrap.append(cmdInput, sendBtn, cancelBtn);
       panel.textContent = '';
@@ -16404,13 +16405,13 @@ function loadSavedCmdsQuick(sessionId) {
         const group = mk('span', {
           class: 'tmux-arrow-group',
           style: 'display:inline-flex;gap:2px;margin-left:auto;align-items:center;flex-shrink:0;',
-          title: t('send_arrow_title') || 'Send arrow key to tmux',
+          title: t('send_arrow_title'),
         });
-        const escBtn = mk('button', { class: 'btn-icon tmux-arrow-btn', title: t('send_esc_title') || 'ESC' }, '\u241B');
+        const escBtn = mk('button', { class: 'btn-icon tmux-arrow-btn', title: t('send_esc_title') }, '\u241B');
         escBtn.addEventListener('click', () => sendTmuxKey(sid, '\x1b'));
         group.appendChild(escBtn);
-        [['\u2191', '\x1b[A', 'Up'], ['\u2193', '\x1b[B', 'Down'], ['\u2190', '\x1b[D', 'Left'], ['\u2192', '\x1b[C', 'Right']].forEach(([glyph, seq, name]) => {
-          const b = mk('button', { class: 'btn-icon tmux-arrow-btn', title: name + ' (hold to repeat)' }, glyph);
+        [['\u2191', '\x1b[A', 'render_session_detail_up_hold_to_repeat'], ['\u2193', '\x1b[B', 'render_session_detail_down_hold_to_repeat'], ['\u2190', '\x1b[D', 'render_session_detail_left_hold_to_repeat'], ['\u2192', '\x1b[C', 'render_session_detail_right_hold_to_repeat']].forEach(([glyph, seq, holdKey]) => {
+          const b = mk('button', { class: 'btn-icon tmux-arrow-btn', title: t(holdKey) }, glyph);
           b.addEventListener('mousedown', () => startArrowRepeat(sid, seq));
           b.addEventListener('mouseup', () => stopArrowRepeat());
           b.addEventListener('mouseleave', () => stopArrowRepeat());
@@ -16418,7 +16419,7 @@ function loadSavedCmdsQuick(sessionId) {
           b.addEventListener('touchend', () => stopArrowRepeat());
           group.appendChild(b);
         });
-        const enterBtn = mk('button', { class: 'btn-icon tmux-arrow-btn', title: t('send_enter_title') || 'ENTER' }, '\u23CE');
+        const enterBtn = mk('button', { class: 'btn-icon tmux-arrow-btn', title: t('send_enter_title') }, '\u23CE');
         enterBtn.addEventListener('click', () => sendTmuxKey(sid, '\r'));
         group.appendChild(enterBtn);
         panel.appendChild(group);
@@ -16443,8 +16444,8 @@ function handleQuickCmd(sel) {
   if (val.startsWith('__guardrail__')) {
     const guardrailName = val.slice('__guardrail__'.length);
     const sid = state.activeSession;
-    if (!sid) { showToast(t('status_no_session_guardrail') || 'No active session', 'error', 2000); return; }
-    showToast((t('status_running_guardrail') || 'Running guardrail:') + ' ' + guardrailName, 'info', 1500);
+    if (!sid) { showToast(t('status_no_session_guardrail'), 'error', 2000); return; }
+    showToast(t('status_running_guardrail') + ' ' + guardrailName, 'info', 1500);
     apiFetch('/api/sessions/' + encodeURIComponent(sid) + '/guardrail', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: guardrailName }),
@@ -16453,7 +16454,7 @@ function handleQuickCmd(sel) {
       const summary = v && v.summary ? v.summary : '';
       showToast(guardrailName + ': ' + outcome + (summary ? ' — ' + summary.slice(0, 60) : ''), outcome === 'pass' ? 'success' : 'error', 4000);
       if (state.activeOutputTab === 'status') renderSessionStatusBoard(sid);
-    }).catch(err => showToast('Guardrail error: ' + String(err), 'error', 3000));
+    }).catch(err => showToast(t('handle_quick_cmd_guardrail_error', [String(err)]), 'error', 3000));
     return;
   }
   sendSavedCmd(val, label);
@@ -16525,34 +16526,34 @@ function deleteSession(sessionId) {
     fetch('/api/sessions/delete', { method: 'POST', headers, body: JSON.stringify(payload) })
       .then(r => {
         if (r.ok) {
-          showToast('Session deleted', 'success', 2000);
+          showToast(t('delete_session_session_deleted'), 'success', 2000);
           navigate('sessions');
         } else {
-          showToast('Delete failed', 'error');
+          showToast(t('common_delete_failed'), 'error');
         }
       })
-      .catch(() => showToast('Delete failed', 'error'));
+      .catch(() => showToast(t('common_delete_failed'), 'error'));
   };
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${escHtml(t('dialog_delete_session_title')||'Delete this session?')}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${escHtml(t('dialog_delete_session_title'))}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);">${t('prd_delete_memory_strategy')||'What should happen to this session\'s memories?'}</label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="radio" name="sessDeleteMemStrat" value="keep" checked> ${t('prd_delete_memory_keep')||'Keep'}</label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="radio" name="sessDeleteMemStrat" value="purge"> ${t('prd_delete_memory_purge')||'Purge'}</label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="radio" name="sessDeleteMemStrat" value="archive"> ${t('prd_delete_memory_archive')||'Archive'}</label>
+      <label style="font-size:11px;color:var(--text2);">${t('prd_delete_memory_strategy')}</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="radio" name="sessDeleteMemStrat" value="keep" checked> ${t('prd_delete_memory_keep')}</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="radio" name="sessDeleteMemStrat" value="purge"> ${t('prd_delete_memory_purge')}</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="radio" name="sessDeleteMemStrat" value="archive"> ${t('prd_delete_memory_archive')}</label>
       <div id="sessDeleteArchiveOpts" style="display:none;flex-direction:column;gap:6px;padding-left:20px;">
-        <input type="text" id="sessDeleteArchiveRoles" placeholder="${t('prd_delete_memory_archive_roles_hint')||'role prefix filter (optional)'}" style="font-size:12px;padding:4px 6px;">
+        <input type="text" id="sessDeleteArchiveRoles" placeholder="${t('prd_delete_memory_archive_roles_hint')}" style="font-size:12px;padding:4px 6px;">
         <select id="sessDeleteArchiveScope" style="font-size:12px;padding:4px 6px;">
-          <option value="project-shared" selected>${t('memory_scope_project_shared')||'Project (shared)'}</option>
-          <option value="global-shared">${t('memory_scope_global_shared')||'Global (shared)'}</option>
+          <option value="project-shared" selected>${t('memory_scope_project_shared')}</option>
+          <option value="global-shared">${t('memory_scope_global_shared')}</option>
         </select>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-primary" style="background:var(--error);border-color:var(--error);">${t('prd_btn_delete')||'Delete'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-primary" style="background:var(--error);border-color:var(--error);">${t('prd_btn_delete')}</button>
       </div>
     </form>
   `, () => {
@@ -16606,10 +16607,10 @@ function _newSessionMountPanel() {
   modal.className = 'confirm-modal-overlay app-anchored';
   modal.innerHTML = `<div class="response-modal" style="width:100%;max-width:100%;">
     <div class="response-modal-header" style="display:flex;align-items:center;gap:8px;">
-      <strong>＋ ${escHtml(t('new_session_title')||'New Session')}</strong>
+      <strong>＋ ${escHtml(t('new_session_title'))}</strong>
       <span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;">
-        <a href="/diagrams.html#docs/howto/sessions-deep-dive.md#4b-happy-path-pwa" target="_blank" rel="noopener" title="${escHtml(t('new_session_help_tip')||'Open the New-Session howto — explains every field, profile vs. directory, LLM backend choices')}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;" aria-label="Help">?</a>
-        <button class="btn-icon" onclick="closeNewSessionModal()" title="Close">&#10005;</button>
+        <a href="/diagrams.html#docs/howto/sessions-deep-dive.md#4b-happy-path-pwa" target="_blank" rel="noopener" title="${escHtml(t('new_session_help_tip'))}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;" aria-label="${escHtml(t('new_session_mount_panel_help'))}">?</a>
+        <button class="btn-icon" onclick="closeNewSessionModal()" title="${escHtml(t('action_close'))}">&#10005;</button>
       </span>
     </div>
     <form id="newSessionForm" class="response-modal-body wizard-mobile" style="display:flex;flex-direction:column;gap:6px;">
@@ -16709,36 +16710,36 @@ function renderNewSessionView() {
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
           <div style="display:flex;align-items:center;gap:10px;">
             <div>
-              <h2 style="margin-bottom:4px;">${t('new_session_title')||'New Session'}</h2>
-              <p style="margin:0;">${t('new_session_desc')||'Describe the coding task for the AI to work on.'}</p>
+              <h2 style="margin-bottom:4px;">${t('new_session_title')}</h2>
+              <p style="margin:0;">${t('new_session_desc')}</p>
             </div>
-            <a href="/diagrams.html#docs/howto/sessions-deep-dive.md#4b-happy-path-pwa" target="_blank" rel="noopener" title="${escHtml(t('new_session_help_tip')||'Open the New-Session howto — explains every field, profile vs. directory, LLM backend choices')}" style="color:var(--accent2,#60a5fa);text-decoration:none;font-size:14px;border:1px solid var(--accent2,#60a5fa);border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;line-height:1;">?</a>
+            <a href="/diagrams.html#docs/howto/sessions-deep-dive.md#4b-happy-path-pwa" target="_blank" rel="noopener" title="${escHtml(t('new_session_help_tip'))}" style="color:var(--accent2,#60a5fa);text-decoration:none;font-size:14px;border:1px solid var(--accent2,#60a5fa);border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;line-height:1;">?</a>
           </div>
-          <button class="btn-icon" onclick="closeNewSessionModal()" title="Close" aria-label="Close" style="font-size:22px;line-height:1;padding:4px 10px;">&times;</button>
+          <button class="btn-icon" onclick="closeNewSessionModal()" title="${escHtml(t('action_close'))}" aria-label="${escHtml(t('action_close'))}" style="font-size:22px;line-height:1;padding:4px 10px;">&times;</button>
         </div>
         <div class="form-group">
-          <label for="sessionNameInput">${t('new_session_name_label')||'Session name'}</label>
+          <label for="sessionNameInput">${t('new_session_name_label')}</label>
           <input
             id="sessionNameInput"
             class="form-input"
             type="text"
-            placeholder="${t('new_session_name_ph')||'e.g. Auth refactor'}"
+            placeholder="${t('new_session_name_ph')}"
           />
         </div>
         <details class="create-form-details" id="taskDetailsSection" style="margin-bottom:12px;">
-          <summary class="create-form-summary" id="taskDetailsSummary" style="padding:4px 0;">+ Task description (optional)</summary>
+          <summary class="create-form-summary" id="taskDetailsSummary" style="padding:4px 0;">${escHtml(t('render_new_session_view_task_description_optional'))}</summary>
           <div style="margin-top:8px;">
             <textarea
               id="taskInput"
               class="form-textarea"
-              placeholder="${t('new_session_task_ph')||'e.g. Add unit tests to internal/session/manager.go (leave empty for an interactive shell session)'}"
+              placeholder="${t('new_session_task_ph')}"
               rows="5"
             ></textarea>
             <!-- GH#172 D81 — saved-command library picker (Android already
                  has this). Populated lazily from the existing /api/commands
                  surface; inserting appends to (or sets) the task field. -->
             <select id="taskSavedCmdPicker" class="form-select" style="margin-top:6px;" onchange="_insertSavedCmdIntoTask(this)" onfocus="_loadSavedCmdPicker()">
-              <option value="">${t('new_session_saved_cmd_ph')||'— Insert saved command —'}</option>
+              <option value="">${t('new_session_saved_cmd_ph')}</option>
             </select>
           </div>
         </details>
@@ -16753,15 +16754,15 @@ function renderNewSessionView() {
              /api/agents in profile mode, /api/sessions/start in
              dir mode. -->
         <div class="form-group">
-          <label for="sessProfile">${t('new_session_profile_label')||'Profile'}</label>
+          <label for="sessProfile">${t('new_session_profile_label')}</label>
           <select id="sessProfile" class="form-select" onchange="_sessProfileChanged()">
-            <option value="__dir__">— project directory (local checkout) —</option>
+            <option value="__dir__">${escHtml(t('render_new_session_view_project_directory_local_checkout'))}</option>
           </select>
         </div>
         <div class="form-group" id="sessClusterRow" style="display:none;">
-          <label for="sessClusterProfile">${t('new_session_cluster_label')||'Cluster'}</label>
+          <label for="sessClusterProfile">${t('new_session_cluster_label')}</label>
           <select id="sessClusterProfile" class="form-select">
-            <option value="">— Local service instance (daemon-side) —</option>
+            <option value="">${escHtml(t('render_new_session_view_local_service_instance_daemon_side'))}</option>
           </select>
         </div>
         <!-- GATE alpha.36 (operator 2026-05-10): legacy LLM backend
@@ -16769,15 +16770,15 @@ function renderNewSessionView() {
              it. Kept hidden so existing field-id refs don't break, but
              not rendered in the panel UI. -->
         <div class="form-group" id="sessBackendRow" style="display:none;">
-          <label for="backendSelect">${t('new_session_llm_label')||'LLM backend'}</label>
+          <label for="backendSelect">${t('new_session_llm_label')}</label>
           <select id="backendSelect" class="form-select">
-            <option value="">${t('new_session_llm_loading')||'Loading backends…'}</option>
+            <option value="">${t('new_session_llm_loading')}</option>
           </select>
           <select id="profileSelect" class="form-select" style="margin-top:6px;">
-            <option value="">Default (no profile)</option>
+            <option value="">${escHtml(t('new_session_no_profile'))}</option>
           </select>
           <div id="backendWarn" style="display:none;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:6px;padding:8px 10px;font-size:12px;margin-top:6px;">
-            <div style="color:var(--warning,#f59e0b);font-weight:600;margin-bottom:4px;">⚠ Backend not installed or configured</div>
+            <div style="color:var(--warning,#f59e0b);font-weight:600;margin-bottom:4px;">${escHtml(t('render_new_session_view_backend_not_installed_or_configured'))}</div>
             <div id="backendWarnDetail" style="color:var(--text2);line-height:1.5;"></div>
           </div>
         </div>
@@ -16786,14 +16787,14 @@ function renderNewSessionView() {
              Node dropdown; the legacy backend dropdown above is
              superseded for v7 sessions but still works for back-compat. -->
         <div class="form-group" id="sessV7Row">
-          <label for="sessLLMSelect">${t('new_session_v7_llm_label')||'LLM'}</label>
+          <label for="sessLLMSelect">${t('new_session_v7_llm_label')}</label>
           <select id="sessLLMSelect" class="form-select" onchange="onSessLLMChange()">
-            <option value="">${t('new_session_v7_llm_default')||'(use legacy backend dropdown above)'}</option>
+            <option value="">${t('new_session_v7_llm_default')}</option>
           </select>
           <!-- GATE alpha.36 (operator 2026-05-10): Compute Node hidden
                by default; surfaced only when the selected LLM has 2+
                pinned compute_nodes. onSessLLMChange flips visibility. -->
-          <label for="sessComputeSelect" style="margin-top:6px;display:none;">${t('new_session_v7_compute_label')||'Compute Node'}</label>
+          <label for="sessComputeSelect" style="margin-top:6px;display:none;">${t('new_session_v7_compute_label')}</label>
           <select id="sessComputeSelect" class="form-select" style="display:none;" disabled>
             <option value=""></option>
           </select>
@@ -16807,33 +16808,33 @@ function renderNewSessionView() {
              tables the wizard uses. -->
         <div class="form-group" id="sessClaudeRow" style="display:none;">
           <label style="display:flex;justify-content:space-between;align-items:center;">
-            <span>${t('new_session_llm_options_label')||'LLM options'} <span style="color:var(--text2);font-size:11px;font-weight:normal;">${t('new_session_llm_options_hint')||'(optional — leave blank for config defaults)'}</span></span>
+            <span>${t('new_session_llm_options_label')} <span style="color:var(--text2);font-size:11px;font-weight:normal;">${t('new_session_llm_options_hint')}</span></span>
           </label>
-          <select id="sessPermissionMode" class="form-select" style="margin-top:6px;display:none;" title="Permission mode (--permission-mode)">
-            <option value="">${t('new_session_perm_default')||'Permission mode: (config default)'}</option>
+          <select id="sessPermissionMode" class="form-select" style="margin-top:6px;display:none;" title="${escHtml(t('render_new_session_view_permission_mode'))}">
+            <option value="">${t('new_session_perm_default')}</option>
           </select>
-          <select id="sessClaudeModel" class="form-select" style="margin-top:6px;" title="Model">
-            <option value="">${t('new_session_model_default')||'Model: (config default)'}</option>
+          <select id="sessClaudeModel" class="form-select" style="margin-top:6px;" title="${escHtml(t('new_session_model_label'))}">
+            <option value="">${t('new_session_model_default')}</option>
           </select>
-          <select id="sessClaudeEffort" class="form-select" style="margin-top:6px;" title="Effort level">
-            <option value="">${t('new_session_effort_default')||'Effort: (config default)'}</option>
+          <select id="sessClaudeEffort" class="form-select" style="margin-top:6px;" title="${escHtml(t('render_new_session_view_effort_level'))}">
+            <option value="">${t('new_session_effort_default')}</option>
           </select>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;" title="Enables Claude's browser automation via Chrome DevTools Protocol">
-            <input type="checkbox" id="newSessionChrome" /> ${t('session_chrome')||'Chrome integration'}
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;" title="${escHtml(t('render_new_session_view_enables_claude_s_browser_automation'))}">
+            <input type="checkbox" id="newSessionChrome" /> ${t('session_chrome')}
           </label>
         </div>
         <!-- v8.7.0 — OpenCode-specific options: model + LSP language.
              Shown only when an opencode/opencode-acp LLM is selected. -->
         <div class="form-group" id="sessOpenCodeRow" style="display:none;">
           <label style="display:flex;align-items:center;gap:6px;">
-            <span>OpenCode options</span>
-            <span style="color:var(--text2);font-size:11px;font-weight:normal;">(optional — leave blank for global opencode.jsonc defaults)</span>
+            <span>${escHtml(t('render_new_session_view_opencode_options'))}</span>
+            <span style="color:var(--text2);font-size:11px;font-weight:normal;">${escHtml(t('render_new_session_view_optional_leave_blank_for_global'))}</span>
           </label>
-          <select id="sessOpenCodeModel" class="form-select" style="margin-top:6px;" title="Model (provider/model format)">
-            <option value="">Model: (opencode.jsonc default)</option>
+          <select id="sessOpenCodeModel" class="form-select" style="margin-top:6px;" title="${escHtml(t('render_new_session_view_model_provider_model_format'))}">
+            <option value="">${escHtml(t('render_new_session_view_model_opencode_jsonc_default'))}</option>
           </select>
-          <select id="sessOpenCodeLSP" class="form-select" style="margin-top:6px;" title="Language Server Protocol">
-            <option value="">Language (LSP): none</option>
+          <select id="sessOpenCodeLSP" class="form-select" style="margin-top:6px;" title="${escHtml(t('render_new_session_view_language_server_protocol'))}">
+            <option value="">${escHtml(t('render_new_session_view_language_lsp_none'))}</option>
           </select>
         </div>
         <!-- Worker profile: the worker session profile this session starts
@@ -16842,56 +16843,56 @@ function renderNewSessionView() {
              user profiles); empty = the daemon resolves it (daemon-wide
              profile, then the session-kind default). -->
         <div class="form-group" id="sessWorkerProfileRow">
-          <label for="sessWorkerProfile">${t('new_session_worker_profile_label')||'Worker profile'} <span style="color:var(--text2);font-size:11px;font-weight:normal;">(optional — leave blank for the daemon default)</span></label>
+          <label for="sessWorkerProfile">${t('new_session_worker_profile_label')} <span style="color:var(--text2);font-size:11px;font-weight:normal;">${escHtml(t('render_new_session_view_optional_leave_blank_daemon_default'))}</span></label>
           <select id="sessWorkerProfile" class="form-select">
-            <option value="">${t('new_session_worker_profile_auto')||'Auto (daemon rules: daemon-wide profile, then session-kind default)'}</option>
+            <option value="">${t('new_session_worker_profile_auto')}</option>
           </select>
-          <div style="color:var(--text2);font-size:11px;margin-top:4px;" title="${escHtml(t('new_session_worker_profile_hint')||'What a worker session starts with: its MCP servers, tools, skills, project context, model and effort. The profile in force per role, task kind and session kind is shown in Settings > Worker session profiles.')}">${t('new_session_worker_profile_hint')||'What a worker session starts with: its MCP servers, tools, skills, project context, model and effort.'}</div>
+          <div style="color:var(--text2);font-size:11px;margin-top:4px;" title="${escHtml(t('new_session_worker_profile_hint'))}">${t('new_session_worker_profile_hint')}</div>
         </div>
         <div class="form-group" id="sessDirRow">
-          <label>${t('new_session_dir_label')||'Project directory'}</label>
+          <label>${t('new_session_dir_label')}</label>
           <div class="dir-picker">
-            <span id="selectedDirDisplay" class="dir-display dir-display-clickable" onclick="openDirBrowser()" title="Click to browse">~/</span>
+            <span id="selectedDirDisplay" class="dir-display dir-display-clickable" onclick="openDirBrowser()" title="${escHtml(t('render_new_session_view_click_to_browse'))}">~/</span>
           </div>
         </div>
         <div id="dirBrowser" class="dir-browser" style="display:none">
           <div id="dirBrowserContent"></div>
         </div>
         <div class="form-group" id="resumeIdGroup">
-          <label for="resumeSelect">Resume previous session <span style="color:var(--text2);font-size:11px;">(optional)</span></label>
+          <label for="resumeSelect">${escHtml(t('render_new_session_view_resume_previous_session'))} <span style="color:var(--text2);font-size:11px;">${escHtml(t('render_new_session_view_optional'))}</span></label>
           <select id="resumeSelect" class="form-select" onchange="handleResumeSelect(this)">
-            <option value="">${t('new_session_start_fresh')||'Start fresh'}</option>
+            <option value="">${t('new_session_start_fresh')}</option>
           </select>
           <div id="resumeCustomWrap" class="custom-cmd-wrap" style="display:none;margin-top:6px;">
-            <input type="text" class="form-input" id="resumeCustomInput" placeholder="${t('new_session_resume_id_ph')||'Session ID or name…'}" style="flex:1;" />
-            <button class="quick-btn" onclick="document.getElementById('resumeCustomWrap').style.display='none';document.getElementById('resumeSelect').value=''" title="Cancel">&#10005;</button>
+            <input type="text" class="form-input" id="resumeCustomInput" placeholder="${t('new_session_resume_id_ph')}" style="flex:1;" />
+            <button class="quick-btn" onclick="document.getElementById('resumeCustomWrap').style.display='none';document.getElementById('resumeSelect').value=''" title="${escHtml(t('action_cancel'))}">&#10005;</button>
           </div>
         </div>
         <div class="form-group" style="display:flex;flex-direction:row;gap:16px;align-items:center;flex-wrap:wrap;">
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;">
-            <input type="checkbox" id="gitInitToggle" /> Auto git init
+            <input type="checkbox" id="gitInitToggle" /> ${escHtml(t('new_session_auto_git_init'))}
           </label>
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;">
-            <input type="checkbox" id="newSessionGitEnable" /> ${t('new_session_git_label')||'Git'}
+            <input type="checkbox" id="newSessionGitEnable" /> ${t('new_session_git_label')}
           </label>
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;">
-            <input type="checkbox" id="gitCommitToggle" checked /> Auto git commit
+            <input type="checkbox" id="gitCommitToggle" checked /> ${escHtml(t('new_session_auto_git_commit'))}
           </label>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="${t('kill_children_recursive_tip')||'When killed, also kill all descendant sessions recursively'}">
-            <input type="checkbox" id="killChildrenRecursiveToggle" /> ${t('kill_children_recursive_label')||'Kill children recursively'}
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="${t('kill_children_recursive_tip')}">
+            <input type="checkbox" id="killChildrenRecursiveToggle" /> ${t('kill_children_recursive_label')}
           </label>
         </div>
         <div class="form-group" id="sessTagsRow">
-          <label>${escHtml(_tagT('tag_picker_label', 'Tags (optional)'))}</label>
+          <label>${escHtml(t('tag_picker_label'))}</label>
           <div id="newSessionTagsWrap"></div>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;">
-          <button class="btn-secondary" onclick="closeNewSessionModal()">${t('action_cancel')||'Cancel'}</button>
-          <button class="btn-primary" onclick="submitNewSession()">${t('new_session_start_btn')||'Start Session'}</button>
+          <button class="btn-secondary" onclick="closeNewSessionModal()">${t('action_cancel')}</button>
+          <button class="btn-primary" onclick="submitNewSession()">${t('new_session_start_btn')}</button>
         </div>
 
         <div class="session-backlog-section">
-          <div class="session-backlog-title">${t('new_session_backlog_title')||'Restart a previous session'}</div>
+          <div class="session-backlog-title">${t('new_session_backlog_title')}</div>
           <div id="sessionBacklog" class="session-backlog-list">
             <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
           </div>
@@ -17021,7 +17022,7 @@ function onSessLLMChange() {
     // understands. Reuses the wizard's EFFORT_BY_BACKEND + per-backend
     // model fetch helpers.
     if (effortSel && typeof effortOptionsFor === 'function') {
-      effortSel.innerHTML = ['<option value="">' + (t('new_session_effort_default')||'Effort: (config default)') + '</option>']
+      effortSel.innerHTML = ['<option value="">' + t('new_session_effort_default') + '</option>']
         .concat(effortOptionsFor(kind).filter(e => e !== '').map(e => `<option value="${escHtml(e)}">${escHtml(e)}</option>`)).join('');
     }
     if (modelSel) {
@@ -17029,7 +17030,7 @@ function onSessLLMChange() {
       // wizard does. Hide the model select for kinds that don't have a
       // discoverable model list.
       const setModelOpts = (models) => {
-        const opts = ['<option value="">' + (t('new_session_model_default')||'Model: (config default)') + '</option>']
+        const opts = ['<option value="">' + t('new_session_model_default') + '</option>']
           .concat((models || []).map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`));
         modelSel.innerHTML = opts.join('');
         modelSel.style.display = '';
@@ -17136,7 +17137,7 @@ function onSessLLMChange() {
   compSel.disabled = false;
   compSel.selectedIndex = 0;
   if (hint) {
-    hint.textContent = (t('new_session_v7_hint_failover') || 'Selection order = failover order; daemon walks left-to-right.');
+    hint.textContent = t('new_session_v7_hint_failover');
     hint.style.display = '';
   }
 }
@@ -17145,11 +17146,11 @@ function populateProfileDropdown() {
   const sel = document.getElementById('profileSelect');
   if (!sel) return;
   apiFetch('/api/profiles').then(profiles => {
-    let html = '<option value="">Default (no profile)</option>';
+    let html = '<option value="">' + escHtml(t('new_session_no_profile')) + '</option>';
     if (profiles && typeof profiles === 'object') {
       const names = Object.keys(profiles).sort();
       if (names.length > 0) {
-        html += '<optgroup label="Profiles">';
+        html += '<optgroup label="' + escHtml(t('populate_profile_dropdown_profiles')) + '">';
         html += names.map(name => {
           const p = profiles[name];
           return `<option value="${escHtml(name)}">${escHtml(name)} (${escHtml(p.backend || '?')})</option>`;
@@ -17168,9 +17169,9 @@ function populateResumeDropdown() {
     s.state === 'complete' || s.state === 'failed' || s.state === 'killed'
   ).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 30);
 
-  let html = '<option value="">Start fresh</option>';
+  let html = '<option value="">' + escHtml(t('new_session_start_fresh')) + '</option>';
   if (done.length > 0) {
-    html += '<optgroup label="Previous sessions">';
+    html += '<optgroup label="' + escHtml(t('populate_resume_dropdown_previous_sessions')) + '">';
     html += done.map(s => {
       const label = s.name || s.task || s.id;
       const short = label.length > 50 ? label.slice(0, 47) + '…' : label;
@@ -17178,7 +17179,7 @@ function populateResumeDropdown() {
     }).join('');
     html += '</optgroup>';
   }
-  html += '<optgroup label=""><option value="__custom__">Custom session ID…</option></optgroup>';
+  html += '<optgroup label=""><option value="__custom__">' + escHtml(t('populate_resume_dropdown_custom_session_id')) + '</option></optgroup>';
   sel.innerHTML = html;
 }
 
@@ -17230,12 +17231,12 @@ function renderSessionBacklog() {
   ).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 20);
 
   if (done.length === 0) {
-    el.innerHTML = `<div style="color:var(--text2);font-size:13px;">${t('new_session_no_prev')||'No previous sessions.'}</div>`;
+    el.innerHTML = `<div style="color:var(--text2);font-size:13px;">${t('new_session_no_prev')}</div>`;
     return;
   }
   el.innerHTML = done.map(s => {
     const displaySnip = s.name || s.task || '';
-    const taskSnippet = displaySnip.length > 60 ? displaySnip.slice(0, 60) + '…' : (displaySnip || '(no task)');
+    const taskSnippet = displaySnip.length > 60 ? displaySnip.slice(0, 60) + '…' : (displaySnip || t('sessions_no_task'));
     const llmDisplayB = s.llm_ref || s.backend_family || '';
     const badgeClass = `state-badge-${s.state}`;
     const ago = timeAgo(s.updated_at);
@@ -17248,7 +17249,7 @@ function renderSessionBacklog() {
         ${llmDisplayB ? `<span class="backend-badge" style="font-size:10px;">${escHtml(llmDisplayB)}</span>` : ''}
         <span style="color:var(--text2);font-size:11px;">${escHtml(ago)}</span>
       </div>
-      <button class="btn-secondary backlog-restart-btn" onclick="restartSession('${escHtml(s.full_id || s.id)}')">&#8635; Restart</button>
+      <button class="btn-secondary backlog-restart-btn" onclick="restartSession('${escHtml(s.full_id || s.id)}')">&#8635; ${escHtml(t('action_restart'))}</button>
     </div>`;
   }).join('');
 }
@@ -17292,11 +17293,11 @@ function populateSessionProjectClusterDropdowns() {
     const psel = document.getElementById('sessProfile');
     const csel = document.getElementById('sessClusterProfile');
     if (psel) {
-      psel.innerHTML = '<option value="__dir__">— project directory (local checkout) —</option>'
+      psel.innerHTML = '<option value="__dir__">' + escHtml(t('render_new_session_view_project_directory_local_checkout')) + '</option>'
         + projNames.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
     }
     if (csel) {
-      csel.innerHTML = '<option value="">— Local service instance (daemon-side) —</option>'
+      csel.innerHTML = '<option value="">' + escHtml(t('render_new_session_view_local_service_instance_daemon_side')) + '</option>'
         + clusNames.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
     }
   });
@@ -17314,7 +17315,7 @@ function populateSessionWorkerProfileDropdown() {
     .then(cfg => {
       const sel = document.getElementById('sessWorkerProfile');
       if (!sel) return;
-      const autoLabel = t('new_session_worker_profile_auto') || 'Auto';
+      const autoLabel = t('new_session_worker_profile_auto');
       const names = workerProfileNames(cfg, true);
       sel.innerHTML = names.map(n => `<option value="${escHtml(n)}">${n === '' ? escHtml(autoLabel) : escHtml(n)}</option>`).join('');
     })
@@ -17355,7 +17356,7 @@ function populateClaudeOptionDropdowns() {
     const md = document.getElementById('sessClaudeModel');
     const ef = document.getElementById('sessClaudeEffort');
     if (pm && data.modes) {
-      pm.innerHTML = '<option value="">Permission mode: (config default)</option>' +
+      pm.innerHTML = '<option value="">' + escHtml(t('populate_claude_option_dropdowns_permission_mode_config_default')) + '</option>' +
         data.modes.filter(m => m.value !== '').map(m =>
           `<option value="${escHtml(m.value)}" title="${escHtml(m.label)}">${escHtml(m.value)}</option>`
         ).join('');
@@ -17367,12 +17368,12 @@ function populateClaudeOptionDropdowns() {
       const fullOpts = (data.full_names || []).map(f =>
         `<option value="${escHtml(f.value)}">${escHtml(f.label)}</option>`
       ).join('');
-      md.innerHTML = '<option value="">Model: (config default)</option>' +
-        (aliasOpts ? '<optgroup label="Aliases">' + aliasOpts + '</optgroup>' : '') +
-        (fullOpts ? '<optgroup label="Full names">' + fullOpts + '</optgroup>' : '');
+      md.innerHTML = '<option value="">' + escHtml(t('populate_claude_option_dropdowns_model_config_default')) + '</option>' +
+        (aliasOpts ? '<optgroup label="' + escHtml(t('populate_claude_option_dropdowns_aliases')) + '">' + aliasOpts + '</optgroup>' : '') +
+        (fullOpts ? '<optgroup label="' + escHtml(t('populate_claude_option_dropdowns_full_names')) + '">' + fullOpts + '</optgroup>' : '');
     }
     if (ef && data.levels) {
-      ef.innerHTML = '<option value="">Effort: (config default)</option>' +
+      ef.innerHTML = '<option value="">' + escHtml(t('populate_claude_option_dropdowns_effort_config_default')) + '</option>' +
         data.levels.map(l => `<option value="${escHtml(l.value)}" title="${escHtml(l.label)}">${escHtml(l.value)}</option>`).join('');
     }
   };
@@ -17402,7 +17403,7 @@ function fetchBackends() {
       const sel = document.getElementById('backendSelect');
       if (!sel) return;
       if (available.length === 0) {
-        sel.innerHTML = '<option value="">No backends available — check setup</option>';
+        sel.innerHTML = '<option value="">' + escHtml(t('fetch_backends_no_backends_available_check_setup')) + '</option>';
         return;
       }
       sel.innerHTML = available.map(b => {
@@ -17423,11 +17424,11 @@ function fetchBackends() {
         const resumeGroup = document.getElementById('resumeIdGroup');
         if (pr) {
           if (taskDetails) taskDetails.open = true;
-          if (taskSummary) taskSummary.textContent = t('task_prompt_required_label') || 'Task / Prompt (required)';
-          if (taskInput) { taskInput.required = true; taskInput.placeholder = t('task_ph_required_for_backend') || 'Required — enter prompt for this backend'; }
+          if (taskSummary) taskSummary.textContent = t('task_prompt_required_label');
+          if (taskInput) { taskInput.required = true; taskInput.placeholder = t('task_ph_required_for_backend'); }
         } else {
-          if (taskSummary) taskSummary.textContent = t('task_description_optional_label') || '+ Task description (optional)';
-          if (taskInput) { taskInput.required = false; taskInput.placeholder = t('task_ph_example_fix_bug') || 'e.g. Fix the auth bug in login.go'; }
+          if (taskSummary) taskSummary.textContent = t('task_description_optional_label');
+          if (taskInput) { taskInput.required = false; taskInput.placeholder = t('task_ph_example_fix_bug'); }
         }
         // Show/hide resume field based on backend support
         if (resumeGroup) resumeGroup.style.display = sr ? '' : 'none';
@@ -17486,10 +17487,10 @@ function loadDirContents(path) {
       // refresh the listing on success.
       content.innerHTML = `<div class="dir-current">${escHtml(currentPath)}</div>` +
         `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-           <button type="button" class="btn-secondary dir-select-btn" data-select="${escHtml(currentPath)}">&#10003; Use This Folder</button>
-           <button type="button" class="btn-secondary" data-mkdir="${escHtml(currentPath)}" style="font-size:11px;">+ New folder</button>
+           <button type="button" class="btn-secondary dir-select-btn" data-select="${escHtml(currentPath)}">&#10003; ${escHtml(t('load_dir_contents_use_this_folder'))}</button>
+           <button type="button" class="btn-secondary" data-mkdir="${escHtml(currentPath)}" style="font-size:11px;">${escHtml(t('load_dir_contents_new_folder'))}</button>
          </div>` +
-        (entries || '<div style="color:var(--text2);padding:8px;font-size:12px;">No subdirectories</div>');
+        (entries || '<div style="color:var(--text2);padding:8px;font-size:12px;">' + escHtml(t('load_dir_contents_no_subdirectories')) + '</div>');
       content.onclick = function(ev) {
         const entry = ev.target.closest('.dir-entry');
         const selBtn = ev.target.closest('[data-select]');
@@ -17505,7 +17506,7 @@ function loadDirContents(path) {
     })
     .catch(() => {
       const content = document.getElementById('dirBrowserContent');
-      if (content) content.innerHTML = '<div class="dir-error">Cannot read directory</div>';
+      if (content) content.innerHTML = '<div class="dir-error">' + escHtml(t('load_dir_contents_cannot_read_directory')) + '</div>';
     });
 }
 
@@ -17521,7 +17522,7 @@ function selectDir(path) {
   const browser = document.getElementById('dirBrowser');
   if (browser) browser.style.display = 'none';
   newSessionState.browsing = false;
-  showToast('Project directory set', 'success', 1500);
+  showToast(t('select_dir_project_directory_set'), 'success', 1500);
 }
 
 function dirEntryClick(path, isDir) {
@@ -17534,14 +17535,14 @@ function dirEntryClick(path, isDir) {
 // browser. Uses the existing /api/files {action:"mkdir"} endpoint.
 // On success, reloads the listing so the new folder appears.
 function mkdirInBrowser(parent) {
-  const name = prompt('New folder name (under ' + parent + '):');
+  const name = prompt(t('mkdir_in_browser_new_folder_name_under', [parent]));
   if (!name) return;
   const trimmed = name.trim();
   if (!trimmed) return;
   // Refuse path separators — server normalises but better fail
   // client-side with a clear message.
   if (trimmed.includes('/') || trimmed.includes('\\')) {
-    showToast('Folder name must not contain slashes', 'error', 2500);
+    showToast(t('mkdir_in_browser_folder_name_must_not'), 'error', 2500);
     return;
   }
   const target = parent.replace(/\/$/, '') + '/' + trimmed;
@@ -17550,10 +17551,10 @@ function mkdirInBrowser(parent) {
     body: JSON.stringify({ path: target, action: 'mkdir' }),
   })
     .then(() => {
-      showToast('Created ' + target, 'success', 2000);
+      showToast(t('mkdir_in_browser_created', [target]), 'success', 2000);
       loadDirContents(parent);
     })
-    .catch(err => showToast('Mkdir failed: ' + String(err), 'error', 3000));
+    .catch(err => showToast(t('mkdir_in_browser_mkdir_failed', [String(err)]), 'error', 3000));
 }
 window.mkdirInBrowser = mkdirInBrowser;
 
@@ -17601,7 +17602,7 @@ function submitNewSession() {
   if (backendSel) {
     const opt = backendSel.options[backendSel.selectedIndex];
     if (opt && opt.dataset.promptRequired === 'true' && !task) {
-      showToast('This backend requires a prompt/task to start', 'error', 3000);
+      showToast(t('submit_new_session_backend_requires_a_prompt'), 'error', 3000);
       taskInput.focus();
       return;
     }
@@ -17612,7 +17613,7 @@ function submitNewSession() {
   _newSessionShowError('');
   if (btn) {
     btn.disabled = true;
-    btn.textContent = t('btn_starting') || 'Starting…';
+    btn.textContent = t('btn_starting');
   }
 
   const gitCommit = document.getElementById('gitCommitToggle');
@@ -17635,9 +17636,9 @@ function submitNewSession() {
       .then(res => {
         const a = (res && res.agent) ? res.agent : res;
         if (!a || !a.id) {
-          throw new Error('agent spawn returned no id');
+          throw new Error(t('submit_new_session_agent_spawn_returned_no_id'));
         }
-        showToast('Agent spawned (' + projectProfile + ' on ' + (clusterProfile || 'local') + ')', 'success', 3000);
+        showToast(t('submit_new_session_agent_spawned', [projectProfile, clusterProfile || 'local']), 'success', 3000);
         if (taskInput) taskInput.value = '';
         if (nameInput) nameInput.value = '';
         closeNewSessionModal();
@@ -17645,8 +17646,8 @@ function submitNewSession() {
         // shows up via the WS broadcast.
         navigate('sessions');
       })
-      .catch(err => showToast('Spawn failed: ' + err.message, 'error', 4000))
-      .finally(() => { if (btn) { btn.disabled = false; btn.textContent = t('btn_start_session') || 'Start Session'; } });
+      .catch(err => showToast(t('submit_new_session_spawn_failed', [err.message]), 'error', 4000))
+      .finally(() => { if (btn) { btn.disabled = false; btn.textContent = t('btn_start_session'); } });
     return;
   }
 
@@ -17719,11 +17720,11 @@ function submitNewSession() {
       // Toasts land in the alert dock (a header pill), so the server's text is
       // also shown inline in the open dialog, unchanged.
       const text = (err && err.message) ? err.message : String(err);
-      showToast('Failed to start session: ' + text, 'error', 4000);
+      showToast(t('submit_new_session_failed_to_start_session', [text]), 'error', 4000);
       _newSessionShowError(text);
     })
     .finally(() => {
-      if (btn) { btn.disabled = false; btn.textContent = t('btn_start_session') || 'Start Session'; }
+      if (btn) { btn.disabled = false; btn.textContent = t('btn_start_session'); }
     });
 }
 
@@ -18277,7 +18278,7 @@ function defsLink(key, title) {
     target = DOCS_DEFINITIONS + (slug ? '#' + slug : '');
   }
   const url = '/diagrams.html#docs/' + target;
-  return ` <a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="docs-link" title="Open the manual section for this card">docs</a>`;
+  return ` <a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="docs-link" title="${escHtml(t('defs_link_open_the_manual_section_for'))}">${escHtml(t('defs_link_docs'))}</a>`;
 }
 
 // docsLink — returns an inline "docs" pill linking to the embedded
@@ -18288,11 +18289,11 @@ function defsLink(key, title) {
 function docsLink(path, label) {
   if (localStorage.getItem('cs_show_docs_links') === '0') return '';
   const target = '/diagrams.html#' + encodeURIComponent('docs/' + path);
-  const txt = label || 'docs';
+  const txt = label || t('defs_link_docs');
   // Open in a new tab/window when running in a browser context so the
   // operator doesn't lose their place in Settings. stopPropagation
   // keeps the click from collapsing the section header.
-  return ` <a href="${target}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="docs-link" title="Open ${escHtml(path)} in a new tab">${escHtml(txt)}</a>`;
+  return ` <a href="${target}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="docs-link" title="${escHtml(t('docs_link_open_in_a_new_tab', [path]))}">${escHtml(txt)}</a>`;
 }
 
 function renderPageControls(key, page, total, pageSize, reloadFn) {
@@ -38852,7 +38853,7 @@ function renderPRDDetailView(prdId, breadcrumbAppend) {
     })
     .catch(err => {
       const body = document.getElementById('automataDetailBody');
-      if (body) body.innerHTML = `<div style="padding:16px;color:var(--error);">Failed to load: ${escHtml(String(err))}</div>`;
+      if (body) body.innerHTML = `<div style="padding:16px;color:var(--error);">${escHtml(t('render_prd_detail_view_failed_to_load', [String(err)]))}</div>`;
     });
 }
 window.renderPRDDetailView = renderPRDDetailView;
@@ -38862,7 +38863,7 @@ function _renderDetailContent(prd) {
   _automataDetailPRD = prd;  // cache for in-place tab switching
   const id = prd.id || '';
   window.taskRoutingEnsure(id, () => { if (_automataDetailId === id && _automataDetailPRD && _automataDetailPRD.id === id) _renderDetailContent(_automataDetailPRD); });
-  const title = prd.title || '(no title)';
+  const title = prd.title || t('render_detail_content_no_title');
   const status = prd.status || 'draft';
   const type = prd.type || '';
 
@@ -38900,7 +38901,7 @@ function _renderDetailContent(prd) {
   }
 
   const typeBadge = type ? `<span class="automata-filter-badge type-badge active" style="font-size:11px;">${escHtml(type)}</span> ` : '';
-  const tplBadge = prd.is_template ? `<span style="background:#7c3aed;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-right:4px;">template</span>` : '';
+  const tplBadge = prd.is_template ? `<span style="background:#7c3aed;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-right:4px;">${escHtml(t('autonomous_template_label'))}</span>` : '';
 
   // BL246 v6.6.0 — persistent header toolbar across all sub-tabs.
   const tab = _automataDetailTab || 'overview';
@@ -38984,7 +38985,7 @@ function _renderDetailContent(prd) {
   const headerSearchBtn = document.getElementById('headerSearchBtn');
   if (headerSearchBtn) headerSearchBtn.style.display = 'none';
   if (headerTitle) {
-    const titleText = prd.title || '(no title)';
+    const titleText = prd.title || t('render_detail_content_no_title');
     const idJStr = JSON.stringify(prd.id || '');
     const titleStr = JSON.stringify(titleText);
     const specStr = JSON.stringify(prd.spec || '');
@@ -38993,7 +38994,7 @@ function _renderDetailContent(prd) {
     // can't push the robot-identity wizard off the right edge of the
     // header bar. Title node truncates with ellipsis at narrow widths
     // — same affordance as session-detail header.
-    headerTitle.innerHTML = `<span class="header-sess-name" onclick="openPRDEditModal(${escHtml(idJStr)},${escHtml(titleStr)},${escHtml(specStr)})" title="${escHtml(t('prd_edit_title_tip')||'Click to edit title')}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:60vw;">${escHtml(titleText)}</span><button class="btn-icon header-edit-btn" onclick="openPRDEditModal(${escHtml(idJStr)},${escHtml(titleStr)},${escHtml(specStr)})" title="${escHtml(t('prd_btn_edit')||'Edit')}">&#9998;</button><span class="header-id">#${escHtml(prd.id || '')}</span>`;
+    headerTitle.innerHTML = `<span class="header-sess-name" onclick="openPRDEditModal(${escHtml(idJStr)},${escHtml(titleStr)},${escHtml(specStr)})" title="${escHtml(t('prd_edit_title_tip'))}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:60vw;">${escHtml(titleText)}</span><button class="btn-icon header-edit-btn" onclick="openPRDEditModal(${escHtml(idJStr)},${escHtml(titleStr)},${escHtml(specStr)})" title="${escHtml(t('prd_btn_edit'))}">&#9998;</button><span class="header-id">#${escHtml(prd.id || '')}</span>`;
   }
   // Async load scan results when on Scan tab
   if (tab === 'scan') loadPRDScanResult(id);
@@ -39039,25 +39040,25 @@ function budgetCapacityLines(budgets) {
   if (!Array.isArray(budgets) || budgets.length === 0) return '';
   const rows = budgets.map(b => {
     const spend = (Number(b.spend_usd) || 0) + (Number(b.peer_spend_usd) || 0);
-    const spendLine = (t('capacity_budget_spend')||'{spend} of {ceiling}')
+    const spendLine = t('capacity_budget_spend')
       .replace('{spend}', budgetUSD(spend)).replace('{ceiling}', budgetUSD(b.ceiling_usd));
     const badge = b.full
-      ? ` <span style="font-size:10px;padding:1px 6px;border-radius:8px;background:var(--error,#ef4444);color:#fff;">${escHtml(t('capacity_budget_full')||'budget window full')}</span>`
+      ? ` <span style="font-size:10px;padding:1px 6px;border-radius:8px;background:var(--error,#ef4444);color:#fff;">${escHtml(t('capacity_budget_full'))}</span>`
       : '';
     const times = [];
-    if (b.window_end) times.push(`${escHtml(t('capacity_budget_window_end')||'Window ends')}: ${escHtml(budgetTime(b.window_end))}`);
-    if (b.rolls_over_at) times.push(`${escHtml(t('capacity_budget_rolls_over')||'Rolls over')}: ${escHtml(budgetTime(b.rolls_over_at))}`);
+    if (b.window_end) times.push(`${escHtml(t('capacity_budget_window_end'))}: ${escHtml(budgetTime(b.window_end))}`);
+    if (b.rolls_over_at) times.push(`${escHtml(t('capacity_budget_rolls_over'))}: ${escHtml(budgetTime(b.rolls_over_at))}`);
     const timeLine = times.length ? `<div style="font-size:11px;color:var(--text2);">${times.join(' · ')}</div>` : '';
     const alloc = b.allocation && b.allocation.allocation_pct != null
-      ? `<div class="cap-budget-alloc" style="font-size:11px;color:var(--text2);" title="${escHtml(t('capacity_card_budget_estimate')||'An estimate from the plan tier, not a measured figure')}">${escHtml(t('capacity_budget_allocation')||'Allocation')}: ${escHtml(Number(b.allocation.allocation_pct).toFixed(1))}% (${escHtml(t('capacity_budget_estimated')||'estimated')})</div>`
+      ? `<div class="cap-budget-alloc" style="font-size:11px;color:var(--text2);" title="${escHtml(t('capacity_card_budget_estimate'))}">${escHtml(t('capacity_budget_allocation'))}: ${escHtml(Number(b.allocation.allocation_pct).toFixed(1))}% (${escHtml(t('capacity_budget_estimated'))})</div>`
       : '';
     const ceiling = Number(b.ceiling_usd) || 0;
     const pct = ceiling > 0 ? Math.min(100, Math.round(100 * spend / ceiling)) : (b.full ? 100 : 0);
     const color = b.full || pct >= 100 ? 'var(--error,#ef4444)' : pct >= 75 ? 'var(--warning,#f59e0b)' : 'var(--success,#22c55e)';
     const bar = `<div class="cap-budget-bar" style="height:4px;background:var(--bg3,rgba(0,0,0,0.2));border-radius:2px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${color};"></div></div>`;
-    return `<div class="cap-budget" style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;color:var(--text2);"><span>${escHtml(t('capacity_budget_label')||'Budget')}: ${escHtml(b.llm||'')}${badge}</span><span style="font-variant-numeric:tabular-nums;color:var(--text);">${escHtml(spendLine)}</span></div>${bar}${timeLine}${alloc}</div>`;
+    return `<div class="cap-budget" style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;color:var(--text2);"><span>${escHtml(t('capacity_budget_label'))}: ${escHtml(b.llm||'')}${badge}</span><span style="font-variant-numeric:tabular-nums;color:var(--text);">${escHtml(spendLine)}</span></div>${bar}${timeLine}${alloc}</div>`;
   }).join('');
-  return `<div style="margin-top:6px;"><div style="font-weight:600;color:var(--text2);">${escHtml(t('capacity_card_budget_title')||'LLM budgets')}</div>${rows}</div>`;
+  return `<div style="margin-top:6px;"><div style="font-weight:600;color:var(--text2);">${escHtml(t('capacity_card_budget_title'))}</div>${rows}</div>`;
 }
 
 // Capacity admission card, built from the decoded GET /api/capacity body.
@@ -39097,30 +39098,30 @@ function capacityPoolLabel(p) {
 }
 // What the pool is, without the admission notes.
 function capacityPoolBaseLabel(p) {
-  if (p.name === 'host') return t('capacity_pool_host')||'Host sessions (all tasks + interactive)';
-  if (p.name.startsWith('node:')) return (t('capacity_pool_node')||'Compute node') + ': ' + p.name.slice(5);
-  if (p.name.startsWith('llm:')) return (t('capacity_pool_llm')||'LLM') + ': ' + p.name.slice(4);
-  if (p.name.startsWith('account:')) return (t('capacity_pool_account')||'Account') + ': ' + p.name.slice(8);
+  if (p.name === 'host') return t('capacity_pool_host');
+  if (p.name.startsWith('node:')) return t('capacity_pool_node') + ': ' + p.name.slice(5);
+  if (p.name.startsWith('llm:')) return t('capacity_pool_llm') + ': ' + p.name.slice(4);
+  if (p.name.startsWith('account:')) return t('capacity_pool_account') + ': ' + p.name.slice(8);
   return p.name;
 }
 // Operator sessions admitted over the limit, and the buffer only supervisor
 // sessions may use above it.
 function capacityPoolAdmissionSuffix(p) {
   let out = '';
-  if (p.over > 0) out += ' (' + (t('capacity_pool_over')||'{0} over the limit: operator').replace('{0}', p.over) + ')';
-  if (p.reserve > 0) out += ' (' + (t('capacity_pool_reserve')||'+{0} reserved for supervisors').replace('{0}', p.reserve) + ')';
+  if (p.over > 0) out += ' (' + t('capacity_pool_over').replace('{0}', p.over) + ')';
+  if (p.reserve > 0) out += ' (' + t('capacity_pool_reserve').replace('{0}', p.reserve) + ')';
   return out;
 }
 function capacityPoolTitle(p) {
   if (p.name === 'host') {
-    return (t('capacity_pool_host_hint')||'Machine-wide session limit, shared with interactive sessions — not specific to this PRD.') +
-      ` (${p.held||0} ${t('capacity_held')||'held by autonomous tasks'}, ${p.external||0} ${t('capacity_external')||'other sessions on this host'})`;
+    return t('capacity_pool_host_hint') +
+      ` (${p.held||0} ${t('capacity_held')}, ${p.external||0} ${t('capacity_external')})`;
   }
-  if (p.name.startsWith('node:')) return t('capacity_pool_node_hint')||'Concurrent autonomous sessions this compute node will run at once.';
+  if (p.name.startsWith('node:')) return t('capacity_pool_node_hint');
   if (p.name.startsWith('llm:')) {
-    const base = t('capacity_pool_llm_hint')||'Concurrent in-flight requests this LLM backend will accept at once.';
+    const base = t('capacity_pool_llm_hint');
     if (p.effective_max_inflight != null) return base + ' ' +
-      (t('capacity_pool_llm_cap')||'Effective cap') + ': ' + p.effective_max_inflight +
+      t('capacity_pool_llm_cap') + ': ' + p.effective_max_inflight +
       (p.inflight_source ? ' (' + p.inflight_source + ')' : '');
     return base;
   }
@@ -39158,7 +39159,7 @@ window.capacityNameHtml = function(nm, rawId) {
   if (text) {
     label = capacityMiddleEllipsis(text, CAPACITY_NAME_MAX);
   } else {
-    label = short ? (t('capacity_name_untitled') || '(untitled {id})').replace('{id}', short) : '';
+    label = short ? t('capacity_name_untitled').replace('{id}', short) : '';
   }
   if (!label) return '';
   const full = (isObj && (nm.full || nm.readable)) || text || short;
@@ -39178,7 +39179,7 @@ function capacityPrdCellHtml(prdTitle, prdId) {
     return cell;
   }
   if (!short) return '';
-  return `${escHtml(t('capacity_name_prd') || 'Automaton')} <span class="cap-name-id" style="${CAPACITY_NAME_SMALL}">${escHtml(short)}</span>`;
+  return `${escHtml(t('capacity_name_prd'))} <span class="cap-name-id" style="${CAPACITY_NAME_SMALL}">${escHtml(short)}</span>`;
 }
 // Holders of a pool by short id: the pool's own holder field (a comma list),
 // else every lease that names the pool.
@@ -39219,9 +39220,9 @@ function capacityHoldersLine(p, leases) {
     : (Array.isArray(p.hold_names) ? p.hold_names : null);
   const nodes = capacityHolderNodes(p, ids);
   const queued = p.name.startsWith('node:') && p.queue_depth > 0
-    ? `${escHtml(t('capacity_waiting_for_node')||'waiting for node')} ${escHtml(p.name.slice(5))}` : '';
+    ? `${escHtml(t('capacity_waiting_for_node'))} ${escHtml(p.name.slice(5))}` : '';
   const holders = ids.length
-    ? `${escHtml(t('capacity_card_holders')||'Holders')}: ${ids.map((id, i) => {
+    ? `${escHtml(t('capacity_card_holders'))}: ${ids.map((id, i) => {
         const h = (names && names[i] != null) ? window.capacityNameHtml(names[i], id) : '';
         let label = h || escHtml(id);
         if (Object.prototype.hasOwnProperty.call(overLimit, id)) label += ` <span class="cap-over-limit" style="font-size:10px;color:var(--warning,#f59e0b);" title="${escHtml(overLimit[id])}">${escHtml(t('capacity_over_limit'))}</span>`;
@@ -39310,12 +39311,12 @@ function capacityPoolsHtml(cap, now) {
     return `<div class="cap-pool" style="margin-bottom:4px;" title="${escHtml(capacityPoolTitle(p))}"><div style="display:flex;justify-content:space-between;color:var(--text2);"><span>${escHtml(capacityPoolLabel(p))}</span><span style="font-variant-numeric:tabular-nums;color:var(--text);">${used} / ${p.limit}</span></div><div style="height:4px;background:var(--bg3,rgba(0,0,0,0.2));border-radius:2px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${color};"></div></div>${window.capacityNodeUsageHtml(p, now)}${capacityHoldersLine(p, leases)}${capacityVerifierPoolRow(p)}</div>`;
   }).join('');
   const unlimited = allPools.filter(p => !(p.limit > 0) && ((p.held||0)+(p.external||0)) > 0)
-    .map(p => `<div class="cap-pool" style="color:var(--text2);" title="${escHtml(capacityPoolTitle(p))}">${escHtml(capacityPoolLabel(p))}: ${(p.held||0)+(p.external||0)} · ${escHtml(t('capacity_no_limit')||'no limit')}</div>${window.capacityNodeUsageHtml(p, now)}${capacityHoldersLine(p, leases)}${capacityVerifierPoolRow(p)}`).join('');
+    .map(p => `<div class="cap-pool" style="color:var(--text2);" title="${escHtml(capacityPoolTitle(p))}">${escHtml(capacityPoolLabel(p))}: ${(p.held||0)+(p.external||0)} · ${escHtml(t('capacity_no_limit'))}</div>${window.capacityNodeUsageHtml(p, now)}${capacityHoldersLine(p, leases)}${capacityVerifierPoolRow(p)}`).join('');
   // v8.36.0 — a registered compute node with no configured session cap and no
   // current activity used to be entirely invisible. List it plainly so real
   // hardware isn't hidden just because nobody capped it.
   const idleNodes = allPools.filter(p => p.name.startsWith('node:') && !(p.limit > 0) && ((p.held||0)+(p.external||0)) === 0)
-    .map(p => `<div class="cap-pool" style="color:var(--text2);opacity:0.7;" title="${escHtml(capacityPoolTitle(p))}">${escHtml(capacityPoolLabel(p))}: ${escHtml(t('capacity_no_cap_configured')||'no cap configured')}</div>${window.capacityNodeUsageHtml(p, now)}${capacityHoldersLine(p, leases)}${capacityVerifierPoolRow(p)}`).join('');
+    .map(p => `<div class="cap-pool" style="color:var(--text2);opacity:0.7;" title="${escHtml(capacityPoolTitle(p))}">${escHtml(capacityPoolLabel(p))}: ${escHtml(t('capacity_no_cap_configured'))}</div>${window.capacityNodeUsageHtml(p, now)}${capacityHoldersLine(p, leases)}${capacityVerifierPoolRow(p)}`).join('');
   return limited + unlimited + idleNodes;
 }
 // One row per active back-off flag: backend (with a small rung label when the
@@ -39326,19 +39327,19 @@ function capacityBackoffHtml(backoff) {
   if (!Array.isArray(backoff) || backoff.length === 0) return '';
   const rows = backoff.map(b => {
     const reset = b.reset_known
-      ? `${escHtml(t('capacity_card_backoff_resets')||'Resets')}: ${escHtml(budgetTime(b.until))}`
-      : escHtml(t('capacity_card_backoff_reset_unknown')||'reset time unknown');
+      ? `${escHtml(t('capacity_card_backoff_resets'))}: ${escHtml(budgetTime(b.until))}`
+      : escHtml(t('capacity_card_backoff_reset_unknown'));
     const rung = b.rung
-      ? ` <span class="cap-backoff-rung" style="font-size:10px;padding:1px 6px;border-radius:8px;background:var(--bg3,rgba(0,0,0,0.2));color:var(--text2);">${escHtml(t('capacity_card_backoff_rung')||'burn guard rung')}: ${escHtml(b.rung)}</span>`
+      ? ` <span class="cap-backoff-rung" style="font-size:10px;padding:1px 6px;border-radius:8px;background:var(--bg3,rgba(0,0,0,0.2));color:var(--text2);">${escHtml(t('capacity_card_backoff_rung'))}: ${escHtml(b.rung)}</span>`
       : '';
     // The daemon sends the reserve reason in its built-in English wording
     // ("back-off, review reserve in use"); show it translated here, keeping
     // any pool prefix the ledger added. Every other reason shows as sent.
-    const reasonText = String(b.reason || '').replace(/back-off, review reserve in use/g, t('capacity_backoff_reason_review_reserve') || 'back-off, review reserve in use');
+    const reasonText = String(b.reason || '').replace(/back-off, review reserve in use/g, t('capacity_backoff_reason_review_reserve'));
     const reason = b.reason ? `<div style="font-size:11px;color:var(--text2);">${escHtml(reasonText)}</div>` : '';
     return `<div class="cap-backoff" style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;color:var(--text2);"><span style="color:var(--warning,#f59e0b);">&#9208; ${escHtml(b.backend||'')}${rung}</span><span style="color:var(--text);">${reset}</span></div>${typeof usageBackoffModelsHtml === 'function' ? usageBackoffModelsHtml(b) : ''}${reason}</div>`;
   }).join('');
-  return `<div class="cap-backoff-list" style="margin-top:6px;"><div style="font-weight:600;color:var(--text2);">${escHtml(t('capacity_card_backoff_title')||'Usage back-off')}</div>${rows}</div>`;
+  return `<div class="cap-backoff-list" style="margin-top:6px;"><div style="font-weight:600;color:var(--text2);">${escHtml(t('capacity_card_backoff_title'))}</div>${rows}</div>`;
 }
 // Wait and holdings rendering shared by the Automata task detail and the
 // session Status tab, so the two cannot drift. The daemon's reason text is
@@ -39352,15 +39353,15 @@ function capacityBackoffHtml(backoff) {
 // back-off keeps the original label.
 function _taskWaitCauseLabel(cause, reason) {
   switch (cause) {
-    case 'pool_full': return t('task_wait_cause_pool_full') || 'Pool full';
-    case 'node_busy': return t('task_wait_cause_node_busy') || 'Node busy';
+    case 'pool_full': return t('task_wait_cause_pool_full');
+    case 'node_busy': return t('task_wait_cause_node_busy');
     case 'backoff':
-      if (/review reserve in use/.test(String(reason || ''))) return t('task_wait_cause_backoff_reserve') || 'Back-off, review reserve in use';
-      return t('task_wait_cause_backoff') || 'Back-off';
-    case 'budget': return t('task_wait_cause_budget') || 'Budget';
-    case 'global_cooldown': return t('task_wait_cause_global_cooldown') || 'Cool-down';
-    case 'await_external': return t('task_wait_cause_await_external') || 'Awaiting external';
-    case 'tree_lock': return t('task_wait_cause_tree_lock') || 'Tree lock';
+      if (/review reserve in use/.test(String(reason || ''))) return t('task_wait_cause_backoff_reserve');
+      return t('task_wait_cause_backoff');
+    case 'budget': return t('task_wait_cause_budget');
+    case 'global_cooldown': return t('task_wait_cause_global_cooldown');
+    case 'await_external': return t('task_wait_cause_await_external');
+    case 'tree_lock': return t('task_wait_cause_tree_lock');
     default: return '';
   }
 }
@@ -39389,7 +39390,7 @@ window.taskWaitHtml = function(task) {
     ? `<span class="task-wait-chip" data-cause="${escHtml(cause)}" style="display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;margin-right:4px;border-radius:8px;border:1px solid var(--warning,#f59e0b);color:var(--warning,#f59e0b);">${escHtml(label)}</span>`
     : '';
   const when = resets
-    ? ` <span class="task-wait-resets" style="color:var(--text2);">(${escHtml(t('task_wait_resets_at') || 'Resets at')} ${escHtml(resets)})</span>`
+    ? ` <span class="task-wait-resets" style="color:var(--text2);">(${escHtml(t('task_wait_resets_at'))} ${escHtml(resets)})</span>`
     : '';
   return name + `${chip}<span class="task-wait-text">${escHtml(reason)}</span>${when}`;
 };
@@ -39405,7 +39406,7 @@ window.taskHoldsHtml = function(task) {
   const note = task.holds_note || task.note || (task.node_unknown && !task.node ? t('capacity_node_unknown') : '');
   if (held.length === 0 && !note) return '';
   const list = held.length ? held.map(h => `<code>${escHtml(h)}</code>`).join(', ') : '';
-  return `<div class="task-holds" style="font-size:11px;color:var(--text2);"><span class="task-holds-label">${escHtml(t('task_holds_label') || 'Holds')}:</span> ${list}${note ? `${list ? ' · ' : ''}<span class="task-holds-note">${escHtml(note)}</span>` : ''}</div>`;
+  return `<div class="task-holds" style="font-size:11px;color:var(--text2);"><span class="task-holds-label">${escHtml(t('task_holds_label'))}:</span> ${list}${note ? `${list ? ' · ' : ''}<span class="task-holds-note">${escHtml(note)}</span>` : ''}</div>`;
 };
 
 function capacityWaitingHtml(waiting, now) {
@@ -39427,7 +39428,7 @@ function capacityWaitingHtml(waiting, now) {
     const prioChip = priorityBadgeHtml(w.priority, w.priority_source);
     return `<div class="prd-capacity-wait" style="min-width:0;overflow-wrap:anywhere;" title="${escHtml(reason)}">&#9203; ${head}${prioChip}${head ? ' · ' : ''}${escHtml(capacityFmtWait(w.since, now))}${reason ? ` — ${escHtml(reason)}` : ''}</div>`;
   });
-  return `<div style="margin-top:6px;font-weight:600;color:var(--text2);min-width:0;">${escHtml(t('capacity_waiting')||'Waiting')} (${waiting.length})</div>` + rows.join('');
+  return `<div style="margin-top:6px;font-weight:600;color:var(--text2);min-width:0;">${escHtml(t('capacity_waiting'))} (${waiting.length})</div>` + rows.join('');
 }
 // capacityVerifyingHtml renders the Verifying list from tasks.verifying of
 // the /api/capacity body: one row per task with its readable name, the node
@@ -39440,15 +39441,15 @@ function capacityVerifyingHtml(cap) {
     const name = window.capacityNameHtml(nameText, v.short_id || v.task_id || '');
     const waiting = v.state === 'waiting_for_verifier';
     const label = waiting
-      ? (t('capacity_verifying_state_waiting') || 'waiting for a verifier slot')
-      : (t('capacity_verifying_state_running') || 'verifying');
+      ? t('capacity_verifying_state_waiting')
+      : t('capacity_verifying_state_running');
     const color = waiting ? 'var(--warning,#f59e0b)' : 'var(--success,#22c55e)';
     const chip = `<span class="cap-verifying-chip" data-state="${escHtml(v.state || '')}" style="display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;margin-right:4px;border-radius:8px;border:1px solid ${color};color:${color};">${escHtml(label)}</span>`;
     const node = v.node ? ` · <code>${escHtml(v.node)}</code>` : '';
     const reason = waiting && v.wait_reason ? ` — ${escHtml(v.wait_reason)}` : '';
     return `<div class="cap-verifying-row" style="min-width:0;overflow-wrap:anywhere;">${chip}${name}${node}${reason}</div>`;
   });
-  return `<div style="margin-top:6px;font-weight:600;color:var(--text2);min-width:0;">${escHtml(t('capacity_verifying_title')||'Verifying')} (${list.length})</div>` + rows.join('');
+  return `<div style="margin-top:6px;font-weight:600;color:var(--text2);min-width:0;">${escHtml(t('capacity_verifying_title'))} (${list.length})</div>` + rows.join('');
 }
 // The cluster view: this host first, then each federated peer, each at its own
 // pools and sizes (a peer's local models are its own and add to the federated
@@ -39457,19 +39458,19 @@ function capacityVerifyingHtml(cap) {
 function capacityFederationHtml(cap) {
   const fed = cap && cap.federation;
   if (!fed || !Array.isArray(fed.hosts) || fed.hosts.length < 2) return '';
-  const lim = n => (n > 0 ? String(n) : (t('capacity_fed_no_limit')||'no limit'));
+  const lim = n => (n > 0 ? String(n) : t('capacity_fed_no_limit'));
   const acct = fed.account || {};
-  const head = (t('capacity_fed_cluster')||'Cluster: LLM {0}/{1}, nodes {2}/{3}; Claude account {4}/{5}')
+  const head = t('capacity_fed_cluster')
     .replace('{0}', (fed.cluster||{}).llm_held||0).replace('{1}', lim((fed.cluster||{}).llm_limit))
     .replace('{2}', (fed.cluster||{}).node_held||0).replace('{3}', lim((fed.cluster||{}).node_limit))
     .replace('{4}', acct.total||0).replace('{5}', lim(acct.limit));
   const rows = fed.hosts.map(h => {
     let share = '';
-    if (h.shared_account === 'confirmed') share = (t('capacity_fed_shared_confirmed')||'shares the Claude account (confirmed), {0} counted here').replace('{0}', h.counted_held||0);
-    else if (h.shared_account === 'opted_in') share = (t('capacity_fed_shared_opted_in')||'shares the Claude account (opted in), {0} counted here').replace('{0}', h.counted_held||0);
-    else if (h.shared_account === 'pending') share = t('capacity_fed_pending')||'possible shared account, awaiting your confirmation';
-    const state = h.self ? ' (' + (t('capacity_fed_this_host')||'this host') + ')' : (h.reachable ? '' : ' (' + (t('capacity_fed_unreachable')||'not reachable, counted as 0') + ')');
-    const line = `${h.name}${state}: LLM ${h.llm_held||0}/${lim(h.llm_limit)}, ${t('capacity_fed_nodes')||'nodes'} ${h.node_held||0}/${lim(h.node_limit)}` + (share ? ' · ' + share : '');
+    if (h.shared_account === 'confirmed') share = t('capacity_fed_shared_confirmed').replace('{0}', h.counted_held||0);
+    else if (h.shared_account === 'opted_in') share = t('capacity_fed_shared_opted_in').replace('{0}', h.counted_held||0);
+    else if (h.shared_account === 'pending') share = t('capacity_fed_pending');
+    const state = h.self ? ' (' + t('capacity_fed_this_host') + ')' : (h.reachable ? '' : ' (' + t('capacity_fed_unreachable') + ')');
+    const line = `${h.name}${state}: LLM ${h.llm_held||0}/${lim(h.llm_limit)}, ${t('capacity_fed_nodes')} ${h.node_held||0}/${lim(h.node_limit)}` + (share ? ' · ' + share : '');
     return `<div class="cap-fed-host" style="font-size:12px;color:var(--text2);overflow-wrap:anywhere;">${escHtml(line)}</div>`;
   }).join('');
   return `<div class="cap-federation" style="margin-top:6px;"><div style="font-weight:600;color:var(--text2);">${escHtml(head)}</div>${rows}</div>`;
@@ -39486,9 +39487,9 @@ window.capacityCardHtml = function(cap, opts) {
   const queue = capacityWaitingHtml(cap && cap.waiting, opts.now) + capacityVerifyingHtml(cap);
   const federation = capacityFederationHtml(cap);
   if (!pools && !backoff && !budgetLines && !queue && !federation) {
-    return opts.showEmpty ? `<div class="prd-capacity-card"><div class="cap-title">${escHtml(t('capacity_card_title')||'Capacity')}</div><div style="color:var(--text2);">${escHtml(t('capacity_card_empty')||'No capacity limits, back-offs or budgets to show')}</div></div>` : '';
+    return opts.showEmpty ? `<div class="prd-capacity-card"><div class="cap-title">${escHtml(t('capacity_card_title'))}</div><div style="color:var(--text2);">${escHtml(t('capacity_card_empty'))}</div></div>` : '';
   }
-  return `<div class="prd-capacity-card"><div class="cap-title">${escHtml(t('capacity_card_title')||'Capacity')}</div>${pools}${federation}${backoff}${budgetLines}${queue}</div>`;
+  return `<div class="prd-capacity-card"><div class="cap-title">${escHtml(t('capacity_card_title'))}</div>${pools}${federation}${backoff}${budgetLines}${queue}</div>`;
 };
 
 // Polled every 5s; the interval lives on window so re-renders never stack
@@ -40567,12 +40568,12 @@ window.usageBackoffParseModels = function (text) {
 window.usageBackoffBuildSetBody = function (vals) {
   vals = vals || {};
   const backend = String(vals.backend || '').trim();
-  if (!backend) return { error: t('usage_backoff_backend_required') || 'Backend is required' };
+  if (!backend) return { error: t('usage_backoff_backend_required') };
   const body = { backend };
   const minRaw = String(vals.minutes == null ? '' : vals.minutes).trim();
   if (minRaw !== '') {
     const n = Number(minRaw);
-    if (!Number.isInteger(n) || n < 1 || n > 525600) return { error: t('usage_backoff_minutes_invalid') || 'Minutes must be a whole number from 1 to 525600' };
+    if (!Number.isInteger(n) || n < 1 || n > 525600) return { error: t('usage_backoff_minutes_invalid') };
     body.minutes = n;
   }
   const reason = String(vals.reason || '').trim();
@@ -40590,14 +40591,14 @@ function usageBackoffModelsHtml(h) {
   const open = Array.isArray(h.open_models) ? h.open_models : [];
   const parts = [];
   if (h.whole_backend || held.length === 0) {
-    if (h.whole_backend) parts.push(`<span class="backoff-held-all">${escHtml(t('usage_backoff_whole_backend') || 'All models held')}</span>`);
+    if (h.whole_backend) parts.push(`<span class="backoff-held-all">${escHtml(t('usage_backoff_whole_backend'))}</span>`);
   } else {
-    parts.push(`<span class="backoff-held-models">${escHtml(t('usage_backoff_held_models') || 'Held models')}: ${escHtml(held.join(', '))}</span>`);
+    parts.push(`<span class="backoff-held-models">${escHtml(t('usage_backoff_held_models'))}: ${escHtml(held.join(', '))}</span>`);
   }
   if (open.length) {
-    parts.push(`<span class="backoff-open-models">${escHtml(t('usage_backoff_open_models') || 'Open models')}: ${escHtml(open.join(', '))}</span>`);
+    parts.push(`<span class="backoff-open-models">${escHtml(t('usage_backoff_open_models'))}: ${escHtml(open.join(', '))}</span>`);
   } else if (!h.whole_backend && held.length && h.other_models_open) {
-    parts.push(`<span class="backoff-open-models">${escHtml(t('usage_backoff_other_models_open') || 'Other models stay open')}</span>`);
+    parts.push(`<span class="backoff-open-models">${escHtml(t('usage_backoff_other_models_open'))}</span>`);
   }
   if (!parts.length) return '';
   return `<div class="backoff-models" style="font-size:11px;color:var(--text2);display:flex;flex-wrap:wrap;gap:8px;">${parts.join('')}</div>`;
@@ -40607,13 +40608,13 @@ window.usageBackoffModelsHtml = usageBackoffModelsHtml;
 window.usageBackoffStatusHtml = function (status) {
   const holds = status && Array.isArray(status.holds) ? status.holds : [];
   const active = status && Array.isArray(status.active) ? status.active : [];
-  if (!holds.length && !active.length) return `<div style="color:var(--text2);font-size:12px;">${escHtml(t('usage_backoff_none') || 'No back-off is active')}</div>`;
+  if (!holds.length && !active.length) return `<div style="color:var(--text2);font-size:12px;">${escHtml(t('usage_backoff_none'))}</div>`;
   const byBackend = {};
   active.forEach(e => { if (e && e.backend) byBackend[e.backend] = e; });
   const list = holds.length ? holds : active.map(e => ({ backend: e.backend, whole_backend: !(e.models && e.models.length), held_models: e.models || [], open_models: [] }));
   return list.map(h => {
     const e = byBackend[h.backend] || {};
-    const until = e.until ? `${escHtml(t('capacity_card_backoff_resets') || 'Resets')}: ${escHtml(typeof budgetTime === 'function' ? budgetTime(e.until) : e.until)}` : '';
+    const until = e.until ? `${escHtml(t('capacity_card_backoff_resets'))}: ${escHtml(typeof budgetTime === 'function' ? budgetTime(e.until) : e.until)}` : '';
     const reason = e.reason ? `<div style="font-size:11px;color:var(--text2);">${escHtml(e.reason)}</div>` : '';
     return `<div class="usage-backoff-hold" data-backend="${escHtml(h.backend || '')}" style="margin-bottom:4px;"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span style="color:var(--warning,#f59e0b);">&#9208; ${escHtml(h.backend || '')}</span><span>${until}</span></div>${window.usageBackoffModelsHtml(h)}${reason}</div>`;
   }).join('');
@@ -40676,7 +40677,7 @@ window.usageBackoffSet = function () {
   if (built.error) { window._usageBackoff.error = built.error; window._usageBackoff.message = ''; _usageBackoffPaint(); return Promise.resolve(); }
   return Promise.resolve(apiFetch('/api/usage-backoff', { method: 'POST', body: JSON.stringify(built.body) })).then(body => {
     window._usageBackoff.status = body || window._usageBackoff.status;
-    window._usageBackoff.error = ''; window._usageBackoff.message = t('usage_backoff_saved') || 'Back-off set';
+    window._usageBackoff.error = ''; window._usageBackoff.message = t('usage_backoff_saved');
     _usageBackoffPaint();
   }).catch(err => {
     window._usageBackoff.error = err && err.message ? err.message : String(err); window._usageBackoff.message = '';
@@ -40690,13 +40691,13 @@ window.usageBackoffClear = function () {
   const models = window.usageBackoffParseModels(vals.models);
   if (models.length) {
     if (!body.backend || body.backend.toLowerCase() === 'all') {
-      window._usageBackoff.error = t('usage_backoff_models_need_backend') || 'Name a backend to clear only some models';
+      window._usageBackoff.error = t('usage_backoff_models_need_backend');
       window._usageBackoff.message = ''; _usageBackoffPaint(); return Promise.resolve();
     }
     body.models = models;
   }
   return Promise.resolve(apiFetch('/api/usage-backoff', { method: 'DELETE', body: JSON.stringify(body) })).then(() => {
-    window._usageBackoff.error = ''; window._usageBackoff.message = t('usage_backoff_cleared') || 'Back-off cleared';
+    window._usageBackoff.error = ''; window._usageBackoff.message = t('usage_backoff_cleared');
     return window.usageBackoffRefresh();
   }).catch(err => {
     window._usageBackoff.error = err && err.message ? err.message : String(err); window._usageBackoff.message = '';
@@ -42459,7 +42460,7 @@ function _heldDocsPath() {
 function heldAutomataHelpLink() {
   try { if (localStorage.getItem('cs_show_docs_links') === '0') return ''; } catch (e) { /* storage unavailable: show the link */ }
   const path = _heldDocsPath() || 'howto/automaton-hold.md#held-automata';
-  const label = t('automation_help_held_automaton') || 'Help: Putting an Automaton on hold';
+  const label = t('automation_help_held_automaton');
   return ` <a class="docs-link held-automata-help" href="/diagrams.html#docs/${escHtml(path)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${escHtml(label)}" aria-label="${escHtml(label)}" style="color:var(--accent2,#60a5fa);text-decoration:none;font-size:11px;border:1px solid var(--accent2,#60a5fa);border-radius:50%;width:17px;height:17px;flex:none;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:auto;">?</a>`;
 }
 window.heldAutomataHelpLink = heldAutomataHelpLink;
@@ -42469,7 +42470,7 @@ window.heldAutomataHelpLink = heldAutomataHelpLink;
 function heldHoldDialogHelpLine() {
   try { if (localStorage.getItem('cs_show_docs_links') === '0') return ''; } catch (e) { /* storage unavailable: show the link */ }
   const path = _heldDocsPath() || 'howto/automaton-hold.md#held-automata';
-  const label = t('automation_help_held_automaton') || 'Help: Putting an Automaton on hold';
+  const label = t('automation_help_held_automaton');
   return ` <a class="docs-link held-automata-help" href="/diagrams.html#docs/${escHtml(path)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:var(--accent2,#60a5fa);text-decoration:underline;">${escHtml(label)}</a>`;
 }
 window.heldHoldDialogHelpLine = heldHoldDialogHelpLine;
@@ -42810,7 +42811,7 @@ function _decisionLineRow(d) {
     : d && d.state === 'open' ? 'var(--warning,#f59e0b)' : 'var(--text2)';
   const chip = `<span class="decision-state-chip decision-state-${escHtml(String((d && d.state) || '').replace(/[^a-z_]/g, ''))}" style="display:inline-block;padding:1px 8px;border:1px solid ${chipColor};border-radius:10px;font-size:11px;font-weight:700;color:${chipColor};">${escHtml(stateText)}</span>`;
   const recRefs = (d && d.record_id)
-    ? ` · <span class="decision-record-ref" style="color:var(--text2);font-size:11px;">${escHtml(t('decision_record_ref') || 'record')}</span> <code class="decision-record-ref-id" style="overflow-wrap:anywhere;">${escHtml(d.record_id)}</code>`
+    ? ` · <span class="decision-record-ref" style="color:var(--text2);font-size:11px;">${escHtml(t('decision_record_ref'))}</span> <code class="decision-record-ref-id" style="overflow-wrap:anywhere;">${escHtml(d.record_id)}</code>`
     : '';
   const head = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0;"><code class="decision-id" style="overflow-wrap:anywhere;">${escHtml(d.id || '')}</code>${chip}${recRefs}</div>`;
   const question = `<div class="decision-question" style="overflow-wrap:anywhere;">${escHtml(d.question || '')}</div>`;
@@ -42891,8 +42892,8 @@ function _decisionRecordRow(r) {
   const field = (cls, label, value) => (value
     ? `<div class="decision-record-${cls}" style="overflow-wrap:anywhere;margin:2px 0;"><span style="color:var(--text2);">${escHtml(label)}</span> ${escHtml(value)}</div>`
     : '');
-  if (r.situation) parts.push(field('situation', t('decision_record_situation') || 'Situation', r.situation));
-  if (r.deciding) parts.push(field('deciding', t('decision_record_deciding') || 'Deciding', r.deciding));
+  if (r.situation) parts.push(field('situation', t('decision_record_situation'), r.situation));
+  if (r.deciding) parts.push(field('deciding', t('decision_record_deciding'), r.deciding));
   const opts = Array.isArray(r.options) ? r.options.filter(o => o && typeof o === 'object') : [];
   if (opts.length) {
     const items = opts.map(o =>
@@ -42903,14 +42904,14 @@ function _decisionRecordRow(r) {
   const rec = r.recommendation && typeof r.recommendation === 'object' ? r.recommendation : null;
   if (rec) {
     const recText = [rec.label, rec.reason].filter(v => v !== undefined && v !== null && String(v) !== '').map(String).join(' — ');
-    if (recText) parts.push(field('recommendation', t('decision_record_recommendation') || 'Recommendation', recText));
+    if (recText) parts.push(field('recommendation', t('decision_record_recommendation'), recText));
   }
-  if (r.default) parts.push(field('forced-default', t('decision_record_default') || 'default', String(r.default)));
+  if (r.default) parts.push(field('forced-default', t('decision_record_default'), String(r.default)));
   const ans = r.answer && typeof r.answer === 'object' ? r.answer : null;
   if (ans) {
     const meta = [];
-    if (ans.actor) meta.push(`${t('decision_record_answer_actor') || 'By'} ${ans.actor}`);
-    if (ans.surface) meta.push(`${t('decision_record_answer_surface') || 'via'} ${ans.surface}`);
+    if (ans.actor) meta.push(`${t('decision_record_answer_actor')} ${ans.actor}`);
+    if (ans.surface) meta.push(`${t('decision_record_answer_surface')} ${ans.surface}`);
     const metaHtml = meta.length
       ? `<div class="decision-record-answer-meta" style="color:var(--text2);overflow-wrap:anywhere;">${escHtml(meta.join(' · '))}</div>`
       : '';
@@ -42924,19 +42925,19 @@ function _decisionRecordRow(r) {
   const dc = r.doc_change && typeof r.doc_change === 'object' ? r.doc_change : null;
   if (dc && dc.status) {
     const bits = [];
-    if (dc.status === 'applied') bits.push(t('decision_record_doc_change_applied') || 'applied');
-    else if (dc.status === 'reported') bits.push(t('decision_record_doc_change_reported') || 'would be rewritten');
+    if (dc.status === 'applied') bits.push(t('decision_record_doc_change_applied'));
+    else if (dc.status === 'reported') bits.push(t('decision_record_doc_change_reported'));
     else bits.push(String(dc.status));
     if (dc.path) bits.push(String(dc.path));
     if (dc.before) bits.push(String(dc.before));
     if (dc.after) bits.push('→ ' + String(dc.after));
-    parts.push(field('doc-change', t('decision_record_doc_change') || 'Document', bits.join('  ')));
+    parts.push(field('doc-change', t('decision_record_doc_change'), bits.join('  ')));
   }
   const fu = r.follow_up && typeof r.follow_up === 'object' ? r.follow_up : null;
   if (fu && (fu.name || fu.kind || fu.target || fu.status || fu.result)) {
     const bits = [fu.name, fu.kind, fu.target, fu.status, fu.result]
       .filter(v => v !== undefined && v !== null && String(v) !== '').map(String);
-    if (bits.length) parts.push(field('follow-up', t('decision_record_follow_up') || 'Follow-up', bits.join(' · ')));
+    if (bits.length) parts.push(field('follow-up', t('decision_record_follow_up'), bits.join(' · ')));
   }
   return `<section class="decision-record-row ${s || 'unknown'}" style="padding:6px 0;border-top:1px solid rgba(128,128,128,.25);min-width:0;">${parts.join('')}</section>`;
 }
@@ -42946,12 +42947,12 @@ function _decisionRecordFolderLine(folder) {
   const issues = [].concat(folder.errors || [], folder.notes || [])
     .filter(p => p && typeof p === 'object' && (p.file || p.message));
   const issueBits = issues.map(p =>
-    `${t('decision_record_folder_issue') || 'issue'} ${p.file || ''}${p.message ? ': ' + p.message : ''}`);
+    `${t('decision_record_folder_issue')} ${p.file || ''}${p.message ? ': ' + p.message : ''}`);
   // Folder watch off is shown in Settings only, never on the card.
   if (!folder.enabled) return '';
   const bits = [];
   if (folder.path) bits.push(String(folder.path));
-  bits.push(`${folder.files_seen || 0} ${t('decision_record_folder_files') || 'files read'}`);
+  bits.push(`${folder.files_seen || 0} ${t('decision_record_folder_files')}`);
   bits.push(...issueBits);
   return `<div class="decision-record-folder" style="color:var(--text2);overflow-wrap:anywhere;">${escHtml(bits.join(' · '))}</div>`;
 }
@@ -42961,9 +42962,9 @@ function _decisionRecordFolderLine(folder) {
 // renders the loading line; an empty decision_records array renders the empty
 // line. Every value is escaped; a hostile value stays inert markup.
 window.decisionRecordCardHtml = function(view) {
-  const head = `<div class="cap-title decision-record-card-title">${escHtml(t('decision_record_card_title') || 'Decision records')}</div>`;
+  const head = `<div class="cap-title decision-record-card-title">${escHtml(t('decision_record_card_title'))}</div>`;
   if (view === null || view === undefined) {
-    return `<div class="prd-capacity-card decision-record-card" style="min-width:0;">${head}<div class="decision-record-loading" style="color:var(--text2);overflow-wrap:anywhere;">${escHtml(t('decision_record_loading') || 'Loading…')}</div></div>`;
+    return `<div class="prd-capacity-card decision-record-card" style="min-width:0;">${head}<div class="decision-record-loading" style="color:var(--text2);overflow-wrap:anywhere;">${escHtml(t('decision_record_loading'))}</div></div>`;
   }
   const recs = Array.isArray(view.decision_records) ? view.decision_records : [];
   // No decision records: the card renders nothing.
@@ -42973,8 +42974,8 @@ window.decisionRecordCardHtml = function(view) {
 };
 
 window.decisionRecordCardFailedHtml = function() {
-  const head = `<div class="cap-title decision-record-card-title">${escHtml(t('decision_record_card_title') || 'Decision records')}</div>`;
-  return `<div class="prd-capacity-card decision-record-card decision-record-card-failed" style="min-width:0;">${head}<div class="decision-record-error" style="color:var(--text2);overflow-wrap:anywhere;">${escHtml(t('decision_record_unavailable') || 'The decision records are not available.')}</div></div>`;
+  const head = `<div class="cap-title decision-record-card-title">${escHtml(t('decision_record_card_title'))}</div>`;
+  return `<div class="prd-capacity-card decision-record-card decision-record-card-failed" style="min-width:0;">${head}<div class="decision-record-error" style="color:var(--text2);overflow-wrap:anywhere;">${escHtml(t('decision_record_unavailable'))}</div></div>`;
 };
 
 // loadDecisionRecordCard() fetches the list from
@@ -45019,7 +45020,7 @@ const COST_REPORT_MAX_ROWS = 50;
 // the same "inline doc links" setting as the other help links.
 window.costReportHelpLink = function() {
   try { if (localStorage.getItem('cs_show_docs_links') === '0') return ''; } catch (e) { /* no storage: show it */ }
-  const label = t('cost_report_help_link') || 'About cost report';
+  const label = t('cost_report_help_link');
   return ` <a href="${COST_REPORT_HELP_HREF}" target="_blank" rel="noopener noreferrer" class="docs-link cost-report-help" title="${escHtml(label)}" onclick="event.stopPropagation()">${escHtml(label)}</a>`;
 };
 
@@ -45080,7 +45081,7 @@ window.costReportRowHtml = function(row, opts) {
   const withDetail = !!o.withDetail;
   const withLocal = !!o.withLocal;
   const key = (r.key === undefined || r.key === null || r.key === '')
-    ? (t('cost_report_key_unknown') || '—') : r.key;
+    ? t('cost_report_key_unknown') : r.key;
   const td = (style, inner) => `<td style="padding:3px 8px;border-bottom:1px solid var(--border);${style}">${inner}</td>`;
   const dash = escHtml((r.spend_unknown ? t('cost_report_unknown') : t('cost_report_usd_none')) || '—');
   const cells = [
@@ -45088,10 +45089,10 @@ window.costReportRowHtml = function(row, opts) {
        `<span title="${escHtml(String(key))}">${escHtml(String(key))}</span>`),
     td('color:var(--text2);text-align:right;', `${Number.isFinite(Number(r.sessions)) ? Number(r.sessions) : 0}`),
     td('color:var(--text);text-align:right;font-family:monospace;white-space:nowrap;',
-       escHtml(t('cost_report_tokens_io', [Number(r.tokens_in) || 0, Number(r.tokens_out) || 0]) || 'tokens')),
+       escHtml(t('cost_report_tokens_io', [Number(r.tokens_in) || 0, Number(r.tokens_out) || 0]))),
   ];
   if (withDetail) {
-    const unk = escHtml(t('cost_report_unknown') || 'unknown');
+    const unk = escHtml(t('cost_report_unknown'));
     const num = v => (v !== undefined && v !== null && Number.isFinite(Number(v))) ? Number(v) : null;
     const secs = v => { const x = num(v); if (x === null) return unk; const m = Math.floor(x / 60); return escHtml(m ? m + 'm ' + Math.round(x % 60) + 's' : Math.round(x) + 's'); };
     const cr = num(r.cache_read), cc = num(r.cache_creation), tc = num(r.tool_calls);
@@ -45112,7 +45113,7 @@ window.costReportRowHtml = function(row, opts) {
     const label = (typeof r.billing_label === 'string' && r.billing_label) ? r.billing_label : '';
     const mode = (typeof r.billing_mode === 'string' && r.billing_mode) ? r.billing_mode : '';
     cells.push(td('color:var(--text2);font-size:9px;white-space:nowrap;',
-      `<span title="${escHtml(label || mode)}">${escHtml(label || mode || (t('cost_report_usd_none') || '—'))}</span>`));
+      `<span title="${escHtml(label || mode)}">${escHtml(label || mode || t('cost_report_usd_none'))}</span>`));
   }
   if (withPoints) {
     const n = Number(r.estimated_usage_points);
@@ -45144,7 +45145,7 @@ window.costReportRowHtml = function(row, opts) {
     const hasUsd = r.usd_estimate !== undefined && r.usd_estimate !== null && Number.isFinite(Number(r.usd_estimate));
     const usd = hasUsd
       ? escHtml(t('cost_report_usd_api_value', [Number(r.usd_estimate).toFixed(2)]) || ('$' + Number(r.usd_estimate).toFixed(2) + ' API-equivalent'))
-      : escHtml(t('cost_report_usd_none') || '—');
+      : escHtml(t('cost_report_usd_none'));
     cells.push(td('color:var(--text);text-align:right;font-family:monospace;white-space:nowrap;', usd));
   }
   return `<tr class="cost-report-row">${cells.join('')}</tr>`;
@@ -45205,11 +45206,11 @@ window.costReportModelRowsHtml = function(report) {
   const anyUsd = rows.some(r => r && typeof r === 'object' &&
     r.api_equivalent_usd !== undefined && r.api_equivalent_usd !== null && Number.isFinite(Number(r.api_equivalent_usd)));
   let out = `<div style="margin-top:8px;font-size:10px;">
-    <div style="font-weight:600;color:var(--text);margin-bottom:2px;">${escHtml(t('cost_report_by_model_title') || 'By model')} <span style="font-weight:400;color:var(--text2);">${escHtml(t('cost_report_by_model_note') || 'API-equivalent at each model’s own rate — an equivalence, not a bill')}</span></div>`;
+    <div style="font-weight:600;color:var(--text);margin-bottom:2px;">${escHtml(t('cost_report_by_model_title'))} <span style="font-weight:400;color:var(--text2);">${escHtml(t('cost_report_by_model_note'))}</span></div>`;
   for (const r of rows.slice(0, COST_REPORT_MAX_ROWS)) {
     if (!r || typeof r !== 'object') continue;
     const name = (r.model === undefined || r.model === null || String(r.model).trim() === '')
-      ? (t('cost_report_key_unknown') || '—') : r.model;
+      ? t('cost_report_key_unknown') : r.model;
     const tok = t('cost_report_by_model_tokens', [num(r.tokens_in), num(r.tokens_out), num(r.cache_read), num(r.cache_creation)])
       || (num(r.tokens_in) + ' in / ' + num(r.tokens_out) + ' out');
     let usd = '';
@@ -45217,7 +45218,7 @@ window.costReportModelRowsHtml = function(report) {
       const has = r.api_equivalent_usd !== undefined && r.api_equivalent_usd !== null && Number.isFinite(Number(r.api_equivalent_usd));
       usd = has
         ? escHtml(t('cost_report_usd_api_value', [num(r.api_equivalent_usd).toFixed(2)]) || ('$' + num(r.api_equivalent_usd).toFixed(2) + ' API-equivalent'))
-        : escHtml(t('cost_report_usd_none') || '—');
+        : escHtml(t('cost_report_usd_none'));
     }
     out += `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;white-space:nowrap;overflow:hidden;padding:1px 0;" title="${escHtml(String(name))}">
       <span style="overflow:hidden;text-overflow:ellipsis;"><span style="font-weight:600;">${escHtml(String(name))}</span> <span style="color:var(--text2);font-family:monospace;">${escHtml(tok)}</span></span>
@@ -45250,7 +45251,7 @@ window.costReportCardHtml = function(report, opts) {
   const rowOpts = { withUsd, withBilling, withPoints, withShare, withApi, withUnits, withDetail,
     withLocal: rows.some(r => r && Number(r.local_tokens) > 0) };
   const head = `<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:2px;">
-    <span style="font-size:13px;font-weight:700;color:var(--text);">${escHtml(t('cost_report_card_title') || 'Cost report')}</span>
+    <span style="font-size:13px;font-weight:700;color:var(--text);">${escHtml(t('cost_report_card_title'))}</span>
     ${window.costReportHelpLink()}
   </div>`;
   let notes = '<div style="font-size:9px;color:var(--text2);margin-bottom:6px;line-height:1.5;">';
@@ -45262,7 +45263,7 @@ window.costReportCardHtml = function(report, opts) {
     notes += `<div>${escHtml(t('cost_report_retention_window', [Number(rep.retention_days)]) || ('Figures rest on the last ' + Number(rep.retention_days) + ' days of recorded sessions.'))}</div>`;
   }
   if (rep.lifetime_fallback === true) {
-    notes += `<div>${escHtml(t('cost_report_lifetime_fallback') || 'Some USD figures fall back to lifetime rates.')}</div>`;
+    notes += `<div>${escHtml(t('cost_report_lifetime_fallback'))}</div>`;
   }
   [rep.window_note, rep.unknown_spend_note].forEach(x => {
     if (typeof x === 'string' && x.trim()) notes += `<div>${escHtml(x)}</div>`;
@@ -45270,12 +45271,12 @@ window.costReportCardHtml = function(report, opts) {
   notes += '</div>';
   if (!rows.length) {
     return head + notes +
-      `<div style="color:var(--text2);font-size:10px;padding:4px 0;">${escHtml(t('cost_report_empty') || 'No recorded sessions with token usage in this window.')}</div>`;
+      `<div style="color:var(--text2);font-size:10px;padding:4px 0;">${escHtml(t('cost_report_empty'))}</div>`;
   }
   const thL = txt => `<th style="padding:2px 8px 2px 0;text-align:left;font-size:9px;color:var(--text2);font-weight:600;white-space:nowrap;">${escHtml(txt)}</th>`;
   const thR = txt => `<th style="padding:2px 8px;text-align:right;font-size:9px;color:var(--text2);font-weight:600;white-space:nowrap;">${escHtml(txt)}</th>`;
   let body = `<div style="overflow-x:auto;font-size:10px;"><table style="border-collapse:collapse;width:100%;">
-    <thead><tr>${thL(t('cost_report_column_group') || 'Group')}${thR(t('cost_report_column_sessions') || 'Sessions')}${thR(t('cost_report_column_tokens') || 'Tokens')}${withDetail ? thR(t('cost_report_column_cache') || 'Cache read/created') + thR(t('cost_report_column_tool_calls') || 'Tool calls') + thR(t('cost_report_column_span') || 'Span') + thR(t('cost_report_column_active') || 'Active time') : ''}${rowOpts.withLocal ? thR(t('cost_report_column_local') || 'Local-model tokens') : ''}${withBilling ? thL(t('cost_report_column_billing') || 'Billing') : ''}${withPoints ? thR(t('cost_report_column_points') || 'Points') : ''}${withShare ? thR(t('cost_report_column_share') || 'Share of price') : ''}${withApi ? thR(t('cost_report_column_api_equiv') || 'API-equiv (unbilled)') : ''}${withUnits ? thR(t('cost_report_column_units') || 'Units') : ''}${withUsd ? thL(t('cost_report_column_usd') || 'USD (est.)') : ''}</tr></thead>
+    <thead><tr>${thL(t('cost_report_column_group'))}${thR(t('cost_report_column_sessions'))}${thR(t('cost_report_column_tokens'))}${withDetail ? thR(t('cost_report_column_cache')) + thR(t('cost_report_column_tool_calls')) + thR(t('cost_report_column_span')) + thR(t('cost_report_column_active')) : ''}${rowOpts.withLocal ? thR(t('cost_report_column_local')) : ''}${withBilling ? thL(t('cost_report_column_billing')) : ''}${withPoints ? thR(t('cost_report_column_points')) : ''}${withShare ? thR(t('cost_report_column_share')) : ''}${withApi ? thR(t('cost_report_column_api_equiv')) : ''}${withUnits ? thR(t('cost_report_column_units')) : ''}${withUsd ? thL(t('cost_report_column_usd')) : ''}</tr></thead>
     <tbody>${rows.slice(0, maxRows).map(r => window.costReportRowHtml(r, rowOpts)).join('')}</tbody>
   </table></div>`;
   const hidden = rows.length - maxRows;
@@ -45299,7 +45300,7 @@ window.buildSelfConfigAuditRecentHtml = function(entries) {
   const max = 5;
   const list = Array.isArray(entries) ? entries : [];
   if (list.length === 0) {
-    return `<div style="font-size:10px;color:var(--text2);padding:4px 0;">${escHtml(t('settings.self_config_recent_empty') || 'No self-config audit records yet.')}</div>`;
+    return `<div style="font-size:10px;color:var(--text2);padding:4px 0;">${escHtml(t('settings.self_config_recent_empty'))}</div>`;
   }
   const rows = list.slice(0, max).map(rec => {
     const ok = !!(rec && rec.allowed);
@@ -45328,11 +45329,11 @@ window.renderSelfConfigAuditRecent = function(card) {
   apiFetch('/api/audit/self-config?limit=5').then(body => {
     if (!box.isConnected || !card.isConnected) return;
     const entries = body && Array.isArray(body.entries) ? body.entries : [];
-    box.innerHTML = `<div style="font-weight:700;font-size:12px;color:var(--text);">${escHtml(t('settings.self_config_recent') || 'Recent self-config audit records')}</div>` +
+    box.innerHTML = `<div style="font-weight:700;font-size:12px;color:var(--text);">${escHtml(t('settings.self_config_recent'))}</div>` +
       window.buildSelfConfigAuditRecentHtml(entries);
   }).catch(err => {
     if (!box.isConnected || !card.isConnected) return;
-    box.innerHTML = `<div style="font-weight:700;font-size:12px;color:var(--text);">${escHtml(t('settings.self_config_recent') || 'Recent self-config audit records')}</div>
+    box.innerHTML = `<div style="font-weight:700;font-size:12px;color:var(--text);">${escHtml(t('settings.self_config_recent'))}</div>
       <div style="font-size:10px;color:var(--text2);padding:4px 0;">${escHtml(t('settings.self_config_recent_unavailable') || ('Self-config audit log unavailable' + (err ? ': ' + err.message : '')))}</div>`;
   });
 };
@@ -45721,16 +45722,16 @@ function _pcGroupSelector(axis) {
     const on = id === axis;
     return `<button type="button" class="btn-secondary progress-group-btn${on ? ' active' : ''}" data-progress-group="${id}" aria-pressed="${on}" onclick="window.setProgressGroup('${id}')" style="font-size:11px;padding:2px 8px;${on ? 'border-color:var(--accent2,#60a5fa);font-weight:600;' : ''}">${escHtml(_pgT(key, fb))}</button>`;
   }).join('');
-  return `<div class="progress-group-selector" role="group" aria-label="${escHtml(_pgT('progress_group_label', 'Group the totals'))}" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;">${btns}</div>`;
+  return `<div class="progress-group-selector" role="group" aria-label="${escHtml(t('progress_group_label'))}" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;">${btns}</div>`;
 }
 // The line that says what the card is for, its state, why, and the next step.
 function _pcPurpose(data, stale) {
   const tot = data.totals || {};
-  const state = stale ? _pgT('progress_state_stale', 'Numbers are out of date') : (tot.running > 0 ? _pgT('progress_state_running', 'Work is running') : _pgT('progress_state_idle', 'Nothing is running'));
-  const why = stale ? _pgT('progress_why_stale', 'The last refresh failed or is older than five minutes.')
+  const state = stale ? t('progress_state_stale') : (tot.running > 0 ? t('progress_state_running') : t('progress_state_idle'));
+  const why = stale ? t('progress_why_stale')
     : _pgT('progress_why_counts', '%1$s Automata, %2$s tasks left.', [_pcNumT(tot.prds), _pcNumT(tot.tasks_left)]);
-  const next = stale ? _pgT('progress_next_stale', 'Reload the card to refresh it.') : _pgT('progress_next_pick', 'Pick a grouping to see where the work sits.');
-  return `<div class="progress-card-purpose" style="font-size:12px;color:var(--text2);">${escHtml(_pgT('progress_purpose', 'How far along the Automata are and roughly when the rest will be done.'))} ` +
+  const next = stale ? t('progress_next_stale') : t('progress_next_pick');
+  return `<div class="progress-card-purpose" style="font-size:12px;color:var(--text2);">${escHtml(t('progress_purpose'))} ` +
     `<strong>${escHtml(state)}</strong> · ${escHtml(why)} ${escHtml(next)}</div>`;
 }
 function _pcEstimateBasis(data) {
@@ -45739,7 +45740,7 @@ function _pcEstimateBasis(data) {
   return `<div class="progress-card-estimate-basis" style="font-size:11px;color:var(--text2);margin-top:4px;">${escHtml(_pgT('progress_estimate_basis', 'Estimate based on %1$s finished records and %2$s completed tasks.', [c.sample_records, c.sample_tasks]))}</div>`;
 }
 function _pcHelp() {
-  return `<a class="progress-card-help" href="/diagrams.html#docs/howto/automata-progress.md#what-it-is" target="_blank" rel="noopener" title="${escHtml(_pgT('progress_help_tip', 'Open the progress howto'))}" aria-label="${escHtml(_pgT('progress_help_label', 'Help'))}" style="color:var(--accent2,#60a5fa);text-decoration:none;font-size:11px;border:1px solid var(--accent2,#60a5fa);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:6px;">?</a>`;
+  return `<a class="progress-card-help" href="/diagrams.html#docs/howto/automata-progress.md#what-it-is" target="_blank" rel="noopener" title="${escHtml(t('progress_help_tip'))}" aria-label="${escHtml(t('progress_help_label'))}" style="color:var(--accent2,#60a5fa);text-decoration:none;font-size:11px;border:1px solid var(--accent2,#60a5fa);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:6px;">?</a>`;
 }
 
 function _pcTable(data, axis) {
@@ -45764,7 +45765,7 @@ function _pcTable(data, axis) {
   if (axis && axis !== 'overall') {
     const gm = (data && data.grouped && data.grouped[PC_GROUP_FIELDS[axis]]) || {};
     rows = Object.keys(gm).sort((a, b) => (a === '(none)') - (b === '(none)') || a.localeCompare(b))
-      .map(k => rowHtml(k === '(none)' ? _pgT('progress_group_none', '(none)') : k, gm[k])).join('');
+      .map(k => rowHtml(k === '(none)' ? t('progress_group_none') : k, gm[k])).join('');
   } else {
     rows = ['feature', 'bug', 'other'].filter(k => k !== 'other' || (groups.other && groups.other.prds > 0))
       .map(k => rowHtml(t(PC_KEYS.kind[k]), groups[k])).join('');
@@ -45965,22 +45966,22 @@ window._loadPRDActiveSessionCard = function(prd) {
     if (cpuPct != null) {
       const c = typeof cpuPct === 'number' ? cpuPct : 0;
       const cc = c >= 90 ? 'var(--error,#ef4444)' : c >= 70 ? 'var(--warning,#f59e0b)' : 'var(--success,#22c55e)';
-      html += bar(t('prd_res_cpu')||'CPU', c, 100, cc, Math.round(c)+'%');
+      html += bar(t('prd_res_cpu'), c, 100, cc, Math.round(c)+'%');
     }
     if (memUsed && memTotal) {
       const mp = Math.round(memUsed/memTotal*100);
-      html += bar(t('prd_res_ram')||'RAM', memUsed, memTotal, mp >= 85 ? 'var(--error,#ef4444)' : 'var(--accent)', fmtB(memUsed)+' / '+fmtB(memTotal));
+      html += bar(t('prd_res_ram'), memUsed, memTotal, mp >= 85 ? 'var(--error,#ef4444)' : 'var(--accent)', fmtB(memUsed)+' / '+fmtB(memTotal));
     }
     (detail.gpu || []).forEach((g, gi) => {
       const multi = (detail.gpu||[]).length > 1;
       if (g.util_pct != null) {
         const gc = g.util_pct >= 80 ? 'var(--error,#ef4444)' : 'var(--accent2,#60a5fa)';
-        const gLabel = multi ? 'GPU '+(gi+1)+' '+(t('obs_cn_gpu_util')||'util') : 'GPU '+(t('obs_cn_gpu_util')||'util');
+        const gLabel = multi ? 'GPU '+(gi+1)+' '+t('obs_cn_gpu_util') : 'GPU '+t('obs_cn_gpu_util');
         const gExtra = Math.round(g.util_pct)+'%'+(g.temp_c ? ' '+Math.round(g.temp_c)+'°C' : '')+(g.power_w ? ' '+g.power_w.toFixed(0)+'W' : '');
         html += bar(gLabel, g.util_pct, 100, gc, gExtra);
       }
       if (g.mem_total_bytes > 0) {
-        const vLabel = multi ? 'GPU '+(gi+1)+' '+(t('obs_cn_gpu_vram')||'VRAM') : 'GPU '+(t('obs_cn_gpu_vram')||'VRAM');
+        const vLabel = multi ? 'GPU '+(gi+1)+' '+t('obs_cn_gpu_vram') : 'GPU '+t('obs_cn_gpu_vram');
         html += bar(vLabel, g.mem_used_bytes||0, g.mem_total_bytes, 'var(--accent2,#60a5fa)', fmtB(g.mem_used_bytes||0)+' / '+fmtB(g.mem_total_bytes));
       }
     });
@@ -45988,7 +45989,7 @@ window._loadPRDActiveSessionCard = function(prd) {
       // A GPU probe was selected for this node but its last poll failed
       // (e.g. a driver/library version mismatch) — say so instead of
       // showing nothing, which looks identical to "no GPU on this node".
-      html += `<div style="font-size:10px;color:var(--error,#ef4444);margin-top:2px;" title="${escHtml(detail.gpu_error)}">${escHtml(t('stats_gpu_error_title')||'GPU probe failed')}: ${escHtml(detail.gpu_error.slice(0,80))}</div>`;
+      html += `<div style="font-size:10px;color:var(--error,#ef4444);margin-top:2px;" title="${escHtml(detail.gpu_error)}">${escHtml(t('stats_gpu_error_title'))}: ${escHtml(detail.gpu_error.slice(0,80))}</div>`;
     }
     return html;
   };
@@ -46064,7 +46065,7 @@ window._loadPRDActiveSessionCard = function(prd) {
           statsP.then(detail => {
             const resBars = renderResourceBars(detail);
             slot.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--accent2);border-radius:6px;padding:8px 12px;margin-top:4px;">
-              <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);">${spin}<span>${escHtml(t('decompose_in_progress')||'Decomposing PRD...')}</span></div>
+              <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);">${spin}<span>${escHtml(t('decompose_in_progress'))}</span></div>
               ${resBars ? `<div style="margin-top:8px;">${resBars}</div>` : ''}
             </div>`;
           });
@@ -46074,13 +46075,13 @@ window._loadPRDActiveSessionCard = function(prd) {
         const idJStr = JSON.stringify(prd.id || '');
         slot.innerHTML = `<details class="prd-stuck-warning" open style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-size:12px;color:var(--text2);">
           <summary style="cursor:pointer;padding:8px 12px;font-weight:600;color:var(--warning,#f59e0b);list-style:none;display:flex;align-items:center;gap:6px;">
-            <span>⚠ ${escHtml(t('prd_no_active_session_title')||'No active session record')}</span>
-            <span style="margin-left:auto;font-size:10px;opacity:0.6;font-weight:400;">${escHtml(t('prd_collapse_hint')||'click to collapse')}</span>
+            <span>⚠ ${escHtml(t('prd_no_active_session_title'))}</span>
+            <span style="margin-left:auto;font-size:10px;opacity:0.6;font-weight:400;">${escHtml(t('prd_collapse_hint'))}</span>
           </summary>
           <div style="padding:0 12px 10px 12px;">
-            <div style="margin-bottom:8px;">${escHtml(t('prd_no_active_session_hint')||'Status looks active but no spawned session was found. The LLM call may have failed silently.')}</div>
-            <div style="margin-bottom:6px;font-size:11px;"><strong>${escHtml(t('prd_unstick_label')||'Unstick')}:</strong> ${escHtml(t('prd_unstick_steps')||'Cancel below, then re-trigger Plan from the lifecycle strip after verifying the LLM\'s compute node is reachable in Compute Nodes.')}</div>
-            <button class="btn-secondary" style="font-size:11px;padding:3px 10px;" onclick="event.stopPropagation();automataCancel(${escHtml(idJStr)})" title="${escHtml(t('automata_action_cancel_tip')||'Cancel this automaton')}">✕ ${escHtml(t('automata_action_cancel')||'Cancel')}</button>
+            <div style="margin-bottom:8px;">${escHtml(t('prd_no_active_session_hint'))}</div>
+            <div style="margin-bottom:6px;font-size:11px;"><strong>${escHtml(t('prd_unstick_label'))}:</strong> ${escHtml(t('prd_unstick_steps'))}</div>
+            <button class="btn-secondary" style="font-size:11px;padding:3px 10px;" onclick="event.stopPropagation();automataCancel(${escHtml(idJStr)})" title="${escHtml(t('automata_action_cancel_tip'))}">✕ ${escHtml(t('automata_action_cancel'))}</button>
           </div>
         </details>`;
         return;
@@ -46109,10 +46110,10 @@ window._loadPRDActiveSessionCard = function(prd) {
           const animClass = (sess.state === 'running') ? 'state-badge-running' : '';
           const hookDot = board && board.hook_health
             ? (board.hook_health === 'alive'
-                ? `<span style="color:var(--success);font-size:11px;" title="Hooks alive">●</span>`
+                ? `<span style="color:var(--success);font-size:11px;" title="${escHtml(t('load_prd_active_session_card_hooks_alive'))}">●</span>`
                 : board.hook_health === 'stale'
-                  ? `<span style="color:var(--warning);font-size:11px;" title="Hooks stale (>5 min)">●</span>`
-                  : `<span style="color:var(--text2);font-size:11px;" title="No hooks">●</span>`)
+                  ? `<span style="color:var(--warning);font-size:11px;" title="${escHtml(t('load_prd_active_session_card_hooks_stale_5_min'))}">●</span>`
+                  : `<span style="color:var(--text2);font-size:11px;" title="${escHtml(t('load_prd_active_session_card_no_hooks'))}">●</span>`)
             : '';
           const testStats = board && board.tests
             ? `<span style="font-size:11px;"><span style="color:var(--success);">${escHtml(board.tests.pass||0)}✓</span> / <span style="color:var(--error);">${escHtml(board.tests.fail||0)}✗</span></span>`
@@ -46193,14 +46194,14 @@ window._renderStatusGraphs = function(prd) {
   slot.style.display = 'block';
   slot.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px 14px;">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px;flex-wrap:wrap;">
-      <span style="font-weight:600;color:var(--text);">${escHtml(t('automata_sg_progress')||'Progress')}</span>
+      <span style="font-weight:600;color:var(--text);">${escHtml(t('automata_sg_progress'))}</span>
       <span style="color:${decomposed ? 'var(--success,#22c55e)' : 'var(--warning,#f59e0b)'};">
-        ${decomposed ? '✓' : '✗'} ${escHtml(t('automata_sg_decomposed')||'Decomposed')}
+        ${decomposed ? '✓' : '✗'} ${escHtml(t('automata_sg_decomposed'))}
       </span>
-      <span style="color:var(--text2);">${stories.length} ${escHtml(t('automata_sg_stories')||'stories')}</span>
-      <span style="color:var(--text2);">${totalTasks} ${escHtml(t('automata_sg_tasks')||'tasks')}</span>
+      <span style="color:var(--text2);">${stories.length} ${escHtml(t('automata_sg_stories'))}</span>
+      <span style="color:var(--text2);">${totalTasks} ${escHtml(t('automata_sg_tasks'))}</span>
     </div>
-    ${storyRows.join('') || `<div style="font-size:11px;color:var(--text2);">${escHtml(t('automata_sg_no_stories')||'No stories yet — decomposition in progress…')}</div>`}
+    ${storyRows.join('') || `<div style="font-size:11px;color:var(--text2);">${escHtml(t('automata_sg_no_stories'))}</div>`}
     <div id="prdSgComputeResources" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;display:none;"></div>
   </div>`;
 
@@ -46283,7 +46284,7 @@ window._loadStatusGraphsCompute = function(prd, slotEl) {
     if (!cnDetail) {
       if (cnRef) {
         cnDiv.style.display = '';
-        cnDiv.innerHTML = `<span style="font-size:11px;color:var(--text2);">${escHtml(t('obs_cn_card_title')||'Compute Node')} — ${escHtml(cnRef)}: ${escHtml(t('obs_cn_no_data')||'no live data')}</span>`;
+        cnDiv.innerHTML = `<span style="font-size:11px;color:var(--text2);">${escHtml(t('obs_cn_card_title'))} — ${escHtml(cnRef)}: ${escHtml(t('obs_cn_no_data'))}</span>`;
       }
       return;
     }
@@ -46294,7 +46295,7 @@ window._loadStatusGraphsCompute = function(prd, slotEl) {
       return (b / 1024).toFixed(0) + ' KB';
     };
     const prdId = prd.id || 'prd';
-    let html = `<div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('obs_cn_card_title')||'Compute Node')} — ${escHtml(cnRef)}</div>`;
+    let html = `<div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('obs_cn_card_title'))} — ${escHtml(cnRef)}</div>`;
     html += '<div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;">';
 
     // Host CPU chip.
@@ -46307,13 +46308,13 @@ window._loadStatusGraphsCompute = function(prd, slotEl) {
       const memTotal = cnDetail.host.mem_total_bytes || 0;
       const memPct = memTotal > 0 ? Math.round(memUsed / memTotal * 100) : 0;
       html += `<span style="background:var(--bg3,var(--bg2));border:1px solid var(--border);border-radius:4px;padding:2px 6px;white-space:nowrap;">`;
-      html += `<span style="color:${cpuColor};">${escHtml(t('obs_cn_node_cpu')||'Node CPU')} ${Math.round(cpu)}%</span>`;
+      html += `<span style="color:${cpuColor};">${escHtml(t('obs_cn_node_cpu'))} ${Math.round(cpu)}%</span>`;
       if (hist.length > 1) html += ` <span style="opacity:0.7;">${_sparkline(hist)}</span>`;
       html += `</span>`;
       if (memTotal > 0) {
         const memColor = memPct >= 90 ? 'var(--error,#ef4444)' : memPct >= 75 ? 'var(--warning,#f59e0b)' : 'var(--text2)';
         html += `<span style="background:var(--bg3,var(--bg2));border:1px solid var(--border);border-radius:4px;padding:2px 6px;white-space:nowrap;color:${memColor};">`;
-        html += `${escHtml(t('obs_cn_node_mem')||'Node Mem')} ${fmtB(memUsed)}/${fmtB(memTotal)} (${memPct}%)</span>`;
+        html += `${escHtml(t('obs_cn_node_mem'))} ${fmtB(memUsed)}/${fmtB(memTotal)} (${memPct}%)</span>`;
       }
     }
 
@@ -46336,14 +46337,14 @@ window._loadStatusGraphsCompute = function(prd, slotEl) {
       const gpuLabel = g.name ? escHtml(g.name) : `GPU ${gi}`;
       html += `<span style="background:var(--bg3,var(--bg2));border:1px solid var(--accent,#3b82f6)33;border-radius:4px;padding:2px 6px;white-space:nowrap;">`;
       html += `<span style="color:var(--accent,#3b82f6);font-weight:600;">${gpuLabel}</span> `;
-      html += `<span>${escHtml(t('obs_cn_gpu_util')||'util')} ${Math.round(util)}%</span>`;
+      html += `<span>${escHtml(t('obs_cn_gpu_util'))} ${Math.round(util)}%</span>`;
       if (utilHist.length > 1) html += ` ${_sparkline(utilHist)}`;
       if (temp > 0) { html += ` <span style="color:${tempColor};">${temp.toFixed(1)}°C</span>`; if (tempHist.length > 1) html += ` ${_sparkline(tempHist)}`; }
       if (pw > 0) html += ` <span style="color:var(--text2);">${pw.toFixed(1)}W</span>`;
       html += `</span>`;
       if (vramTotal > 0) {
         html += `<span style="background:var(--bg3,var(--bg2));border:1px solid var(--accent,#3b82f6)22;border-radius:4px;padding:2px 6px;white-space:nowrap;color:${vramColor};">`;
-        html += `${escHtml(t('obs_cn_gpu_vram')||'VRAM')} ${fmtB(vramUsed)}/${fmtB(vramTotal)} (${vramPct}%)`;
+        html += `${escHtml(t('obs_cn_gpu_vram'))} ${fmtB(vramUsed)}/${fmtB(vramTotal)} (${vramPct}%)`;
         if (memHist.length > 1) html += ` ${_sparkline(memHist)}`;
         html += `</span>`;
       }
@@ -46363,7 +46364,7 @@ window._loadStatusGraphsCompute = function(prd, slotEl) {
         const oHist = (window._sessionStatsHistory[prdId] || {})['prd_cn_ollama_cpu'] || [];
         if (oCpu > 0 || oRss > 0) {
           html += `<span style="background:var(--bg3,var(--bg2));border:1px solid var(--border);border-radius:4px;padding:2px 6px;white-space:nowrap;color:var(--text2);">`;
-          html += escHtml(t('obs_cn_ollama_label')||'Ollama');
+          html += escHtml(t('obs_cn_ollama_label'));
           if (oCpu > 0) { html += ` CPU ${Math.round(oCpu)}%`; if (oHist.length > 1) html += ` ${_sparkline(oHist)}`; }
           if (oRss > 0) html += ` RSS ${oRss.toFixed(0)} MB`;
           html += `</span>`;
@@ -46406,7 +46407,7 @@ window._loadPRDSessionResources = function(prd) {
     if (!d) return [];
     const gpu = [];
     if (d.gpu_name) gpu.push({ name: d.gpu_name, util_pct: d.gpu_util_pct, temp_c: d.gpu_temp, power_w: null, mem_used_bytes: (d.gpu_mem_used_mb||0)*1048576, mem_total_bytes: (d.gpu_mem_total_mb||0)*1048576 });
-    return [{ ref: d.hostname || _localHostname || t('server_local_label') || 'This server', detail: { host: { cpu_pct: d.cpu_cores > 0 ? Math.min(100, 100*d.cpu_load_avg_1/d.cpu_cores) : 0, mem_used_bytes: d.mem_used, mem_total_bytes: d.mem_total }, gpu } }];
+    return [{ ref: d.hostname || _localHostname || t('server_local_label'), detail: { host: { cpu_pct: d.cpu_cores > 0 ? Math.min(100, 100*d.cpu_load_avg_1/d.cpu_cores) : 0, mem_used_bytes: d.mem_used, mem_total_bytes: d.mem_total }, gpu } }];
   }).catch(() => []);
 
   const cnDetailFetch = refs => Promise.all([...refs].map(ref =>
@@ -46466,29 +46467,29 @@ window._loadPRDSessionResources = function(prd) {
         if (cpuPct != null) {
           const c = typeof cpuPct === 'number' ? cpuPct : 0;
           const cColor = c >= 90 ? 'var(--error,#ef4444)' : c >= 70 ? 'var(--warning,#f59e0b)' : 'var(--success,#22c55e)';
-          cpuHtml = bar(t('prd_res_cpu')||'CPU', c, 100, cColor, Math.round(c)+'%');
+          cpuHtml = bar(t('prd_res_cpu'), c, 100, cColor, Math.round(c)+'%');
         }
         if (memUsed && memTotal) {
           const mp = Math.round(memUsed/memTotal*100);
-          memHtml = bar(t('prd_res_ram')||'RAM', memUsed, memTotal, mp >= 85 ? 'var(--error,#ef4444)' : 'var(--accent)', fmtB(memUsed)+' / '+fmtB(memTotal));
+          memHtml = bar(t('prd_res_ram'), memUsed, memTotal, mp >= 85 ? 'var(--error,#ef4444)' : 'var(--accent)', fmtB(memUsed)+' / '+fmtB(memTotal));
         }
         (detail.gpu || []).forEach((g, gi) => {
           const multi = (detail.gpu||[]).length > 1;
           if (g.util_pct != null) {
             const gc = g.util_pct >= 80 ? 'var(--error,#ef4444)' : 'var(--accent2,#60a5fa)';
-            const gLabel = multi ? 'GPU '+(gi+1)+' '+(t('obs_cn_gpu_util')||'util') : 'GPU '+(t('obs_cn_gpu_util')||'util');
+            const gLabel = multi ? 'GPU '+(gi+1)+' '+t('obs_cn_gpu_util') : 'GPU '+t('obs_cn_gpu_util');
             const gExtra = Math.round(g.util_pct)+'%'+(g.temp_c ? ' '+Math.round(g.temp_c)+'°C' : '')+(g.power_w ? ' '+g.power_w.toFixed(0)+'W' : '');
             gpuHtml += bar(gLabel, g.util_pct, 100, gc, gExtra);
           }
           if (g.mem_total_bytes > 0) {
-            const vLabel = multi ? 'GPU '+(gi+1)+' '+(t('obs_cn_gpu_vram')||'VRAM') : 'GPU '+(t('obs_cn_gpu_vram')||'VRAM');
+            const vLabel = multi ? 'GPU '+(gi+1)+' '+t('obs_cn_gpu_vram') : 'GPU '+t('obs_cn_gpu_vram');
             gpuHtml += bar(vLabel, g.mem_used_bytes||0, g.mem_total_bytes, 'var(--accent2,#60a5fa)', fmtB(g.mem_used_bytes||0)+' / '+fmtB(g.mem_total_bytes));
           }
         });
         const body = cpuHtml + memHtml + gpuHtml;
-        return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;min-width:120px;flex:1;"><div style="font-size:10px;font-weight:600;color:var(--text2);margin-bottom:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(ref)}</div>${body||`<span style="font-size:10px;color:var(--text2);">${escHtml(t('obs_cn_no_data')||'no live data')}</span>`}</div>`;
+        return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;min-width:120px;flex:1;"><div style="font-size:10px;font-weight:600;color:var(--text2);margin-bottom:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(ref)}</div>${body||`<span style="font-size:10px;color:var(--text2);">${escHtml(t('obs_cn_no_data'))}</span>`}</div>`;
       });
-      el.innerHTML = `<div style="margin:8px 0 10px;"><div style="font-size:10px;font-weight:600;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.5px;">${escHtml(t('prd_session_resources')||'Active Session Resources')}</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${cards.join('')}</div></div>`;
+      el.innerHTML = `<div style="margin:8px 0 10px;"><div style="font-size:10px;font-weight:600;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.5px;">${escHtml(t('prd_session_resources'))}</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${cards.join('')}</div></div>`;
     });
   }
 
@@ -46984,16 +46985,16 @@ function _prdPlanCoverageBlock(prd) {
     const suppressed = pc.suppressed;
     const nFiles = Math.max(0, Number(suppressed.created_files) || 0);
     const nReqs = Math.max(0, Number(suppressed.requirements) || 0);
-    suppressedHtml = `<div style="font-size:11px;color:var(--text2);margin-top:3px;">${escHtml(t('prd_plan_coverage_suppressed_title') || 'Suppressed by the plan coverage filters')}: ${nFiles} ${escHtml(t('prd_plan_coverage_suppressed_files') || 'created-file findings')}, ${nReqs} ${escHtml(t('prd_plan_coverage_suppressed_requirements') || 'requirement findings')}</div>`;
+    suppressedHtml = `<div style="font-size:11px;color:var(--text2);margin-top:3px;">${escHtml(t('prd_plan_coverage_suppressed_title'))}: ${nFiles} ${escHtml(t('prd_plan_coverage_suppressed_files'))}, ${nReqs} ${escHtml(t('prd_plan_coverage_suppressed_requirements'))}</div>`;
   }
 
   const color = !failing ? 'var(--success,#22c55e)'
             : mode === 'warn' ? 'var(--warning,#f59e0b)' : 'var(--error,#ef4444)';
   const statusLine = !failing
-    ? (t('prd_plan_coverage_pass') || 'Plan covers the spec requirements')
+    ? t('prd_plan_coverage_pass')
     : mode === 'warn'
-      ? (t('prd_plan_coverage_warn') || 'Plan coverage below threshold — warning mode')
-      : (t('prd_plan_coverage_fail') || 'Plan coverage below threshold — blocked mode');
+      ? t('prd_plan_coverage_warn')
+      : t('prd_plan_coverage_fail');
 
   let listHtml = '';
   if (unmatched.length > 0 || findings.length > 0) {
@@ -47013,20 +47014,20 @@ function _prdPlanCoverageBlock(prd) {
   let ackHtml = '';
   if (failing && mode === 'block') {
     if (acked) {
-      ackHtml = `<div style="margin-top:6px;font-size:11px;color:var(--text2);">${escHtml(t('prd_plan_coverage_ack_done') || 'Acknowledged')}: <strong>${escHtml(ack.by || 'operator')}</strong> — ${escHtml(ack.note || '')}</div>`;
+      ackHtml = `<div style="margin-top:6px;font-size:11px;color:var(--text2);">${escHtml(t('prd_plan_coverage_ack_done'))}: <strong>${escHtml(ack.by || 'operator')}</strong> — ${escHtml(ack.note || '')}</div>`;
     } else {
       const inputId = 'prdPcAck-' + String(prd.id || '').replace(/[^a-zA-Z0-9_-]/g, '_');
       ackHtml = `<div style="display:flex;gap:6px;margin-top:6px;">
-        <input type="text" id="${inputId}" class="form-input" style="flex:1;font-size:11px;" placeholder="${escHtml(t('prd_plan_coverage_ack_hint') || 'Note explaining why you acknowledge the failing coverage (required)')}" />
-        <button class="btn-primary" id="${inputId}-btn" style="font-size:11px;padding:3px 10px;white-space:nowrap;" onclick="window._prdPlanCoverageAck(${JSON.stringify(prd.id || '')}, document.getElementById('${inputId}'), document.getElementById('${inputId}-btn'))">${escHtml(t('prd_plan_coverage_ack') || 'Acknowledge')}</button>
+        <input type="text" id="${inputId}" class="form-input" style="flex:1;font-size:11px;" placeholder="${escHtml(t('prd_plan_coverage_ack_hint'))}" />
+        <button class="btn-primary" id="${inputId}-btn" style="font-size:11px;padding:3px 10px;white-space:nowrap;" onclick="window._prdPlanCoverageAck(${JSON.stringify(prd.id || '')}, document.getElementById('${inputId}'), document.getElementById('${inputId}-btn'))">${escHtml(t('prd_plan_coverage_ack'))}</button>
       </div>`;
     }
   }
 
   return `<div class="prd-plan-coverage" style="margin-top:8px;padding:8px 10px;border-left:3px solid ${color};background:var(--bg2);border-radius:0 4px 4px 0;font-size:12px;">
-    <div style="display:flex;align-items:center;gap:4px;font-weight:600;color:${color};">${escHtml(t('prd_plan_coverage_title') || 'Plan requirement coverage')} — ${escHtml(statusLine)}<a href="/diagrams.html#docs/datawatch-definitions.md#plan-coverage-filters" target="_blank" rel="noopener" title="${escHtml(t('prd_plan_coverage_filters_help') || 'Open the plan coverage filters definition')}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;margin-left:auto;" aria-label="Help">?</a></div>
+    <div style="display:flex;align-items:center;gap:4px;font-weight:600;color:${color};">${escHtml(t('prd_plan_coverage_title'))} — ${escHtml(statusLine)}<a href="/diagrams.html#docs/datawatch-definitions.md#plan-coverage-filters" target="_blank" rel="noopener" title="${escHtml(t('prd_plan_coverage_filters_help'))}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;margin-left:auto;" aria-label="${escHtml(t('progress_help_label'))}">?</a></div>
     ${suppressedHtml}
-    <div style="font-family:var(--mono,monospace);font-size:11px;margin-top:3px;">covered ${covered}/${total} · missing ${missing} · weakened ${weakened}${total > 0 ? ' · ratio ' + (ratio * 100).toFixed(0) + '% (min ' + (minRatio * 100).toFixed(0) + '%)' : ''}</div>
+    <div style="font-family:var(--mono,monospace);font-size:11px;margin-top:3px;">${escHtml(t('prd_plan_coverage_block_covered', [covered, total, missing, weakened]))}${total > 0 ? ' · ' + escHtml(t('prd_plan_coverage_block_ratio', [(ratio * 100).toFixed(0), (minRatio * 100).toFixed(0)])) : ''}</div>
     ${listHtml}
     ${ackHtml}
   </div>`;
@@ -47043,7 +47044,7 @@ window._prdPlanCoverageBlock = _prdPlanCoverageBlock;
 function _dlSeverityBadge(sev) {
   const blocking = String(sev || '').toLowerCase() === 'block';
   const color = blocking ? 'var(--error,#ef4444)' : 'var(--warning,#f59e0b)';
-  const label = blocking ? (t('prd_dl_severity_block') || 'blocking') : (t('prd_dl_severity_warn') || 'warning');
+  const label = blocking ? t('prd_dl_severity_block') : t('prd_dl_severity_warn');
   return `<span style="font-size:9px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:1px 6px;border-radius:8px;background:${color};color:#fff;">${escHtml(label)}</span>`;
 }
 
@@ -47067,8 +47068,8 @@ function _dlChips(findings) {
   const blocking = list.filter(f => String(f.severity) === 'block').length;
   const warning = list.length - blocking;
   const parts = [];
-  if (blocking) parts.push(`<span style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;background:var(--error,#ef4444);color:#fff;">${blocking} ${escHtml(t('prd_dl_severity_block') || 'blocking')}</span>`);
-  if (warning) parts.push(`<span style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;background:var(--warning,#f59e0b);color:#fff;">${warning} ${escHtml(t('prd_dl_severity_warn') || 'warning')}</span>`);
+  if (blocking) parts.push(`<span style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;background:var(--error,#ef4444);color:#fff;">${blocking} ${escHtml(t('prd_dl_severity_block'))}</span>`);
+  if (warning) parts.push(`<span style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;background:var(--warning,#f59e0b);color:#fff;">${warning} ${escHtml(t('prd_dl_severity_warn'))}</span>`);
   return parts.join('');
 }
 
@@ -47079,15 +47080,15 @@ function _dlPanel(prdId, subtitle, chipsHtml, findings, alertMsg) {
   return `
     <div style="border:1px solid var(--border);border-radius:6px;margin-bottom:10px;background:var(--bg);">
       <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:13px;font-weight:700;">${escHtml(t('prd_dl_title') || 'Decompose lint')}</span>
+        <span style="font-size:13px;font-weight:700;">${escHtml(t('prd_dl_title'))}</span>
         ${subtitle ? `<span style="font-size:11px;color:var(--text2);">${escHtml(subtitle)}</span>` : ''}
         ${chipsHtml ? `<span style="display:inline-flex;gap:4px;align-items:center;">${chipsHtml}</span>` : ''}
         <span style="flex:1;min-width:0;"></span>
-        <button class="output-tab" style="padding:3px 10px;font-size:11px;" onclick="_dlRunDryRun(${escHtml(JSON.stringify(prdId))})">${escHtml(t('prd_dl_dryrun') || 'Dry run')}</button>
+        <button class="output-tab" style="padding:3px 10px;font-size:11px;" onclick="_dlRunDryRun(${escHtml(JSON.stringify(prdId))})">${escHtml(t('prd_dl_dryrun'))}</button>
       </div>
       <div style="padding:8px 14px;">
         ${(findings && findings.length) ? `<table style="width:100%;border-collapse:collapse;">${findings.map(_dlFindingRow).join('')}</table>`
-                                         : `<div style="font-size:11px;color:var(--success,#22c55e);">${escHtml(t('prd_dl_clean') || 'no findings — the decomposition passed the decompose lint rules')}</div>`}
+                                         : `<div style="font-size:11px;color:var(--success,#22c55e);">${escHtml(t('prd_dl_clean'))}</div>`}
         ${alertHtml}
       </div>
     </div>`;
@@ -47103,7 +47104,7 @@ function _loadPRDDecomposeLintCore(prdId) {
       if (!rec || !rec.decompose_lint) {
         // No recorded run yet for this Automaton — the panel still offers a
         // dry run so the operator can check the latest decomposition.
-        s.innerHTML = _dlPanel(prdId, t('prd_dl_none') || 'no recorded run yet for this Automaton', '', [], null);
+        s.innerHTML = _dlPanel(prdId, t('prd_dl_none'), '', [], null);
       } else {
         const dl = rec.decompose_lint;
         const findings = Array.isArray(dl.decompose_lint_findings) ? dl.decompose_lint_findings
@@ -47120,7 +47121,7 @@ window._dlRunDryRun = function (prdId) {
   const slot = document.getElementById('prdDecomposeLintSlot');
   if (!slot) return;
   slot.style.display = '';
-  slot.innerHTML = `<div style="border:1px solid var(--border);border-radius:6px;margin-bottom:10px;padding:10px 14px;background:var(--bg);font-size:11px;color:var(--text2);">${escHtml(t('prd_dl_running') || 'Running decompose lint...')} <span style="color:var(--text2);">…</span></div>`;
+  slot.innerHTML = `<div style="border:1px solid var(--border);border-radius:6px;margin-bottom:10px;padding:10px 14px;background:var(--bg);font-size:11px;color:var(--text2);">${escHtml(t('prd_dl_running'))} <span style="color:var(--text2);">…</span></div>`;
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId) + '/decompose-lint', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -47132,14 +47133,14 @@ window._dlRunDryRun = function (prdId) {
       const dlr = (report && report.decompose_lint_report) || {};
       const findings = Array.isArray(dlr.findings) ? dlr.findings : [];
       s.style.display = '';
-      s.innerHTML = _dlPanel(prdId, t('prd_dl_dryrun_done') || 'Dry run (not recorded)', _dlChips(findings), findings, null);
+      s.innerHTML = _dlPanel(prdId, t('prd_dl_dryrun_done'), _dlChips(findings), findings, null);
     })
     .catch(err => {
       const s = document.getElementById('prdDecomposeLintSlot');
       if (!s) return;
       const msg = (err && err.message) || String(err);
       s.style.display = '';
-      s.innerHTML = _dlPanel(prdId, t('prd_dl_dryrun_done') || 'Dry run (not recorded)', '', [], msg);
+      s.innerHTML = _dlPanel(prdId, t('prd_dl_dryrun_done'), '', [], msg);
     });
 };
 
@@ -47159,10 +47160,10 @@ window._prdPlanCoverageAckPayload = _prdPlanCoverageAckPayload;
 window._prdPlanCoverageAck = function(prdID, inputEl, btnEl) {
   const raw = (inputEl && typeof inputEl.value === 'string')
     ? inputEl.value
-    : (typeof window.prompt === 'function' ? window.prompt(t('prd_plan_coverage_ack_hint') || 'Acknowledgment note (required)', '') : '');
+    : (typeof window.prompt === 'function' ? window.prompt(t('prd_plan_coverage_ack_hint'), '') : '');
   const payload = _prdPlanCoverageAckPayload(raw);
   if (!payload) {
-    showToast(t('prd_plan_coverage_ack_empty') || 'Acknowledgment requires a non-empty note', 'warning', 2500);
+    showToast(t('prd_plan_coverage_ack_empty'), 'warning', 2500);
     return Promise.resolve(null);
   }
   if (btnEl) btnEl.disabled = true;
@@ -47171,11 +47172,11 @@ window._prdPlanCoverageAck = function(prdID, inputEl, btnEl) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   }).then(() => {
-    showToast(t('prd_plan_coverage_ack_done') || 'Plan coverage acknowledged', 'success', 2000);
+    showToast(t('prd_plan_coverage_ack_done'), 'success', 2000);
     _refreshAutomataOrPRD();
   }).catch(err => {
     if (btnEl) btnEl.disabled = false;
-    showToast('Plan coverage acknowledge failed: ' + String(err), 'error', 3000);
+    showToast(t('prd_plan_coverage_ack_plan_coverage_acknowledge_failed', [String(err)]), 'error', 3000);
   });
 };
 
@@ -47311,7 +47312,7 @@ window.prdBootParkDecision = prdBootParkDecision;
 
 function _renderDetailHeader(prd, typeBadge, tplBadge) {
   const id = prd.id || '';
-  const title = prd.title || '(no title)';
+  const title = prd.title || t('render_detail_content_no_title');
   const status = prd.status || 'draft';
   const idJ = JSON.stringify(id);
   // GATE alpha.36 (operator 2026-05-10): planning was missing from the
@@ -47336,42 +47337,42 @@ function _renderDetailHeader(prd, typeBadge, tplBadge) {
   //       intent is unambiguous.
   const editMenuItems = [];
   if (editable) {
-    editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';openPRDEditModal(${escHtml(idJ)},${escHtml(JSON.stringify(title))},${escHtml(JSON.stringify(prd.spec || ''))})" title="${escHtml(t('prd_edit_spec_title')||'Edit title + spec')}">✎ ${escHtml(t('prd_btn_edit_spec')||'Edit Spec')}</button>`);
-    editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';openPRDSettingsModal(${escHtml(idJ)})" title="${escHtml(t('prd_settings_title')||'Type, backend, effort, model, skills, guided mode')}">⚙ ${escHtml(t('prd_btn_settings')||'Settings')}</button>`);
+    editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';openPRDEditModal(${escHtml(idJ)},${escHtml(JSON.stringify(title))},${escHtml(JSON.stringify(prd.spec || ''))})" title="${escHtml(t('prd_edit_spec_title'))}">✎ ${escHtml(t('prd_btn_edit_spec'))}</button>`);
+    editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';openPRDSettingsModal(${escHtml(idJ)})" title="${escHtml(t('prd_settings_title'))}">⚙ ${escHtml(t('prd_btn_settings'))}</button>`);
   }
   if (!prd.is_template) {
-    editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';openCloneToTemplateModal(${escHtml(idJ)})" title="${escHtml(t('prd_btn_clone_template_title')||'Save this automaton as a reusable template')}">⌗ ${escHtml(t('prd_btn_clone_template')||'Clone to Template')}</button>`);
+    editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';openCloneToTemplateModal(${escHtml(idJ)})" title="${escHtml(t('prd_btn_clone_template_title'))}">⌗ ${escHtml(t('prd_btn_clone_template'))}</button>`);
   }
   // BL373 UI-5 — view sessions shortcut always available.
-  editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';navigate('sessions');" title="${escHtml(t('automata_actions_view_sessions')||'View all sessions for this automaton in the Sessions list')}">→ ${escHtml(t('automata_actions_view_sessions')||'View Sessions')}</button>`);
+  editMenuItems.push(`<button class="prd-edit-menu-item" onclick="document.getElementById('prdEditMenu').style.display='none';navigate('sessions');" title="${escHtml(t('automata_actions_view_sessions'))}">→ ${escHtml(t('automata_actions_view_sessions'))}</button>`);
   // Plan button — prominent primary action for draft and revisions_asked.
   const planBtn = (status === 'draft' || status === 'revisions_asked')
-    ? `<button class="btn-primary prd-action-btn" style="background:var(--accent,#3b82f6);color:#fff;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'decompose','POST')" title="Run planning — decompose the spec into stories and tasks">▶ ${status === 'revisions_asked' ? 'Re-plan' : 'Start Planning'}</button>`
+    ? `<button class="btn-primary prd-action-btn" style="background:var(--accent,#3b82f6);color:#fff;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'decompose','POST')" title="${escHtml(t('render_detail_header_run_planning_decompose_the_spec'))}">▶ ${escHtml(status === 'revisions_asked' ? t('render_detail_header_re_plan') : t('render_detail_header_start_planning'))}</button>`
     : '';
   // Run button — approved and ready to execute.
   const runBtn = (status === 'approved')
-    ? `<button class="btn-primary prd-action-btn" style="background:var(--accent,#3b82f6);color:#fff;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'run','POST')" title="Execute the approved plan">▶ Run</button>`
+    ? `<button class="btn-primary prd-action-btn" style="background:var(--accent,#3b82f6);color:#fff;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'run','POST')" title="${escHtml(t('render_detail_header_execute_the_approved_plan'))}">▶ ${escHtml(t('action_run'))}</button>`
     : '';
   // Cancel button — shown for any non-terminal cancellable state (including running).
   const cancelBtn = (!terminal && status !== 'cancelled')
-    ? `<button class="btn-secondary prd-action-btn" onclick="automataCancel(${escHtml(idJ)},${escHtml(JSON.stringify(status))})" title="${escHtml(status === 'planning' ? 'Cancel entire automaton — planning will stop shortly on the server' : (t('automata_action_cancel_tip')||'Cancel this automaton'))}">✕ ${escHtml(status === 'planning' ? 'Cancel Automaton' : (t('automata_action_cancel')||'Cancel'))}</button>`
+    ? `<button class="btn-secondary prd-action-btn" onclick="automataCancel(${escHtml(idJ)},${escHtml(JSON.stringify(status))})" title="${escHtml(status === 'planning' ? t('render_detail_header_cancel_planning_tip') : t('automata_action_cancel_tip'))}">✕ ${escHtml(status === 'planning' ? t('render_detail_header_cancel_automaton') : t('automata_action_cancel'))}</button>`
     : '';
   // Approve / Reject / Request Revision — state-driven primary actions.
   let approveBtn = '';
   if (status === 'needs_review' || status === 'revisions_asked') {
     approveBtn =
-      `<button class="btn-primary prd-action-btn" style="background:#10b981;color:#fff;font-weight:700;" onclick="prdActionPrompt(${escHtml(idJ)},'approve','note',${escHtml(JSON.stringify(t('prd_approve_note_prompt')||'Approval note (optional)'))})" title="${escHtml(t('prd_btn_approve_title')||'Approve this plan and proceed to Run')}">✓ ${escHtml(t('prd_step_approve')||'Approve')}</button>` +
-      `<button class="btn-secondary prd-action-btn" style="color:var(--error);border-color:var(--error);" onclick="prdActionPrompt(${escHtml(idJ)},'reject','reason',${escHtml(JSON.stringify(t('prd_reject_prompt')||'Rejection reason'))})" title="${escHtml(t('prd_action_reject')||'Reject')}">✗ ${escHtml(t('prd_action_reject')||'Reject')}</button>` +
-      `<button class="btn-secondary prd-action-btn" style="background:rgba(245,158,11,0.15);color:#f59e0b;font-weight:700;" onclick="prdActionPrompt(${escHtml(idJ)},'request_revision','note',${escHtml(JSON.stringify(t('prd_revision_prompt')||'What needs revision?'))})" title="${escHtml(t('prd_btn_request_revision_title')||'Send the automaton back for revision with a note')}">↺ ${escHtml(t('prd_btn_request_revision')||'Request Revision')}</button>`;
+      `<button class="btn-primary prd-action-btn" style="background:#10b981;color:#fff;font-weight:700;" onclick="prdActionPrompt(${escHtml(idJ)},'approve','note',${escHtml(JSON.stringify(t('prd_approve_note_prompt')))})" title="${escHtml(t('prd_btn_approve_title'))}">✓ ${escHtml(t('prd_step_approve'))}</button>` +
+      `<button class="btn-secondary prd-action-btn" style="color:var(--error);border-color:var(--error);" onclick="prdActionPrompt(${escHtml(idJ)},'reject','reason',${escHtml(JSON.stringify(t('prd_reject_prompt')))})" title="${escHtml(t('prd_action_reject'))}">✗ ${escHtml(t('prd_action_reject'))}</button>` +
+      `<button class="btn-secondary prd-action-btn" style="background:rgba(245,158,11,0.15);color:#f59e0b;font-weight:700;" onclick="prdActionPrompt(${escHtml(idJ)},'request_revision','note',${escHtml(JSON.stringify(t('prd_revision_prompt')))})" title="${escHtml(t('prd_btn_request_revision_title'))}">↺ ${escHtml(t('prd_btn_request_revision'))}</button>`;
   }
   // v8.20.1 — Reset to Draft button for cancelled PRDs.
   const resetToDraftBtn = (['cancelled','failed','needs_review','approved','revisions_asked','completed','rejected','blocked','draft'].includes(status))
-    ? `<button class="btn-secondary prd-action-btn" style="background:rgba(245,158,11,0.15);color:#f59e0b;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'reset_to_draft','POST',{actor:'operator'})" title="${escHtml(t('prd_btn_reset_to_draft_title')||'Reset to draft so you can reconfigure the backend and re-decompose')}">↺ ${escHtml(t('prd_btn_reset_to_draft')||'Reset to Draft')}</button>`
+    ? `<button class="btn-secondary prd-action-btn" style="background:rgba(245,158,11,0.15);color:#f59e0b;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'reset_to_draft','POST',{actor:'operator'})" title="${escHtml(t('prd_btn_reset_to_draft_title'))}">↺ ${escHtml(t('prd_btn_reset_to_draft'))}</button>`
     : '';
   // Resume button — blocked automaton parked by the boot-resume gate.
   const parkDec = prdBootParkDecision(prd);
   const resumeBtn = parkDec
-    ? `<button class="btn-primary prd-action-btn prd-resume-btn" style="background:#10b981;color:#fff;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'resume','POST',{actor:'operator'})" title="${escHtml(t('prd_btn_resume_title')||'Resume the run that the daemon restart parked')}">▶ ${escHtml(t('prd_btn_resume')||'Resume')}</button>` +
+    ? `<button class="btn-primary prd-action-btn prd-resume-btn" style="background:#10b981;color:#fff;font-weight:700;" onclick="prdAction(${escHtml(idJ)},'resume','POST',{actor:'operator'})" title="${escHtml(t('prd_btn_resume_title'))}">▶ ${escHtml(t('prd_btn_resume'))}</button>` +
       `<span class="prd-park-reason" style="font-size:11px;color:var(--text2);flex-basis:100%;">${escHtml(prd.blocked_reason || parkDec.note || '')}</span>`
     : '';
   // Re-review button — re-run this Automaton's completion rules review
@@ -47382,23 +47383,23 @@ function _renderDetailHeader(prd, typeBadge, tplBadge) {
   // the authority: a refused record comes back with the reason (already
   // passed on this head, or the work has landed), shown in the toast.
   const reReviewBtn = (status === 'blocked' || status === 'completed' || status === 'archived')
-    ? `<button class="btn-secondary prd-action-btn" style="background:rgba(96,165,250,0.15);color:var(--accent);" onclick="event.stopPropagation();reviewRejudge(${escHtml(idJ)},'')" title="${escHtml(t('prd_btn_rejudge_title')||'Re-run the completion review again (re-judge); a pass clears a stale block and a block flips the record back to blocked')}">&#10227; ${escHtml(t('prd_btn_rejudge')||'Re-review')}</button>`
+    ? `<button class="btn-secondary prd-action-btn" style="background:rgba(96,165,250,0.15);color:var(--accent);" onclick="event.stopPropagation();reviewRejudge(${escHtml(idJ)},'')" title="${escHtml(t('prd_btn_rejudge_title'))}">&#10227; ${escHtml(t('prd_btn_rejudge'))}</button>`
     : '';
   const editBtn = editMenuItems.length > 0
-    ? `<div style="position:relative;display:inline-flex;"><button class="btn-icon prd-edit-overflow-btn" onclick="_toggleEditMenu(event,this)" title="${escHtml(t('prd_edit_menu_tip')||'Edit / Settings / Clone')}">⋯ ${escHtml(t('prd_btn_edit')||'Edit')}</button><div id="prdEditMenu" class="prd-edit-menu" style="display:none;">${editMenuItems.join('')}</div></div>`
+    ? `<div style="position:relative;display:inline-flex;"><button class="btn-icon prd-edit-overflow-btn" onclick="_toggleEditMenu(event,this)" title="${escHtml(t('prd_edit_menu_tip'))}">⋯ ${escHtml(t('prd_btn_edit'))}</button><div id="prdEditMenu" class="prd-edit-menu" style="display:none;">${editMenuItems.join('')}</div></div>`
     : '';
   const deleteBtn = (status !== 'running')
-    ? `<button class="btn-icon prd-delete-btn" style="color:var(--error);" onclick="confirmPRDDelete(${escHtml(idJ)})" title="${escHtml(t('prd_btn_delete_title')||'Hard-delete the automaton and any descendants')}">🗑</button>`
+    ? `<button class="btn-icon prd-delete-btn" style="color:var(--error);" onclick="confirmPRDDelete(${escHtml(idJ)})" title="${escHtml(t('prd_btn_delete_title'))}">🗑</button>`
     : '';
   // Run-scan / Run-rules — kept inline next to lifecycle since they're
   // workflow operations gated on guardrail config.
   const buttons = [];
   const canRunScans = !['archived','cancelled','completed'].includes(status);
   if (canRunScans && prd.scan_enabled) {
-    buttons.push(`<button class="btn-icon prd-header-btn" style="background:rgba(96,165,250,0.15);color:var(--accent);" onclick="prdAction(${escHtml(idJ)},'scan','POST')" title="${escHtml(t('prd_btn_run_scan_title')||'Run security/secrets/dep scan')}">▶ ${escHtml(t('prd_btn_run_scan')||'Run Scan')}</button>`);
+    buttons.push(`<button class="btn-icon prd-header-btn" style="background:rgba(96,165,250,0.15);color:var(--accent);" onclick="prdAction(${escHtml(idJ)},'scan','POST')" title="${escHtml(t('prd_btn_run_scan_title'))}">▶ ${escHtml(t('prd_btn_run_scan'))}</button>`);
   }
   if (canRunScans && prd.rules_enabled) {
-    buttons.push(`<button class="btn-icon prd-header-btn" style="background:rgba(168,85,247,0.15);color:var(--accent2);" onclick="prdAction(${escHtml(idJ)},'scan/rules','POST')" title="${escHtml(t('prd_btn_run_rules_title')||'Run rules check (after scan)')}">▶ ${escHtml(t('prd_btn_run_rules')||'Run Rules')}</button>`);
+    buttons.push(`<button class="btn-icon prd-header-btn" style="background:rgba(168,85,247,0.15);color:var(--accent2);" onclick="prdAction(${escHtml(idJ)},'scan/rules','POST')" title="${escHtml(t('prd_btn_run_rules_title'))}">▶ ${escHtml(t('prd_btn_run_rules'))}</button>`);
   }
   // GATE alpha.36 (operator 2026-05-10): full header restructure.
   //   Row 1: ← back · type · title (click to edit) · status pill (right)
@@ -47417,7 +47418,7 @@ function _renderDetailHeader(prd, typeBadge, tplBadge) {
     const neff = prd.notify_events_effective;
     const kindsText = neff.events.length
       ? neff.events.map(k => escHtml(k)).join(', ')
-      : escHtml(t('notify_events_none')||'none');
+      : escHtml(t('notify_events_none'));
     const srcKeys = {
       automaton: 'notify_events_source_automaton',
       profile:   'notify_events_source_profile',
@@ -47429,9 +47430,9 @@ function _renderDetailHeader(prd, typeBadge, tplBadge) {
       global:    'global default',
     };
     const srcLabel = t(srcKeys[neff.source] || srcKeys.automaton) || srcFallbacks[neff.source] || srcFallbacks.automaton;
-    return `<div style="font-size:11px;color:var(--text2);margin-bottom:6px;"><strong>${escHtml(t('notify_events_label')||'Notification events')}</strong>: ${kindsText} (<span>${escHtml(srcLabel)}</span>)</div>`;
+    return `<div style="font-size:11px;color:var(--text2);margin-bottom:6px;"><strong>${escHtml(t('notify_events_label'))}</strong>: ${kindsText} (<span>${escHtml(srcLabel)}</span>)</div>`;
   })() : '';
-  const titleClickable = `<h2 style="margin:0;font-size:16px;font-weight:700;color:var(--text);cursor:pointer;flex:1;min-width:0;" title="${escHtml(t('prd_edit_title_tip')||'Click to edit title')}" onclick="openPRDEditModal(${escHtml(idJ)},${escHtml(JSON.stringify(title))},${escHtml(JSON.stringify(prd.spec || ''))})">${escHtml(title)}</h2>`;
+  const titleClickable = `<h2 style="margin:0;font-size:16px;font-weight:700;color:var(--text);cursor:pointer;flex:1;min-width:0;" title="${escHtml(t('prd_edit_title_tip'))}" onclick="openPRDEditModal(${escHtml(idJ)},${escHtml(JSON.stringify(title))},${escHtml(JSON.stringify(prd.spec || ''))})">${escHtml(title)}</h2>`;
   return `
     <div class="prd-detail-header-v2">
       <!-- GATE alpha.36 (operator 2026-05-10): row 1 ← back removed —
@@ -47445,13 +47446,13 @@ function _renderDetailHeader(prd, typeBadge, tplBadge) {
       </div>
       <div class="prd-detail-row2" style="display:flex;justify-content:flex-end;gap:10px;font-size:11px;color:var(--text2);font-family:var(--mono,monospace);margin-bottom:6px;">
         <code>${escHtml(id)}</code>
-        ${lastActivity ? `<span title="${escHtml(t('prd_last_activity_tip')||'Last activity')}">${escHtml(lastActivity)}</span>` : ''}
+        ${lastActivity ? `<span title="${escHtml(t('prd_last_activity_tip'))}">${escHtml(lastActivity)}</span>` : ''}
       </div>
       ${window.reviewTimedOutBadgeHtml ? `<div style="margin-bottom:8px;">${window.reviewTimedOutBadgeHtml(prd)}</div>` : ''}
       ${window.judgeOutcomeCardHtml ? `<div style="margin-bottom:8px;">${window.judgeOutcomeCardHtml(prd)}</div>` : ''}
       ${specSnippet ? `<div class="prd-detail-spec-row" style="font-size:12px;color:var(--text2);line-height:1.4;margin-bottom:8px;padding:6px 10px;background:var(--bg2);border-left:3px solid var(--accent2,#60a5fa);border-radius:0 4px 4px 0;">
-        <span id="prdSpecCollapsed" style="white-space:pre-wrap;">${escHtml(specSnippet.length > 280 ? specSnippet.slice(0, 280) : specSnippet)}${specSnippet.length > 280 ? `<span id="prdSpecEllipsis">… <button onclick="document.getElementById('prdSpecCollapsed').style.display='none';document.getElementById('prdSpecFull').style.display='';return false;" style="border:none;background:none;color:var(--accent);cursor:pointer;font-size:11px;padding:0;">${escHtml(t('automata_spec_show_full')||'show full')}</button></span>` : ''}</span>
-        ${specSnippet.length > 280 ? `<span id="prdSpecFull" style="white-space:pre-wrap;display:none;">${escHtml(specSnippet)} <button onclick="document.getElementById('prdSpecCollapsed').style.display='';document.getElementById('prdSpecFull').style.display='none';return false;" style="border:none;background:none;color:var(--accent);cursor:pointer;font-size:11px;padding:0;">${escHtml(t('automata_spec_hide')||'collapse')}</button></span>` : ''}
+        <span id="prdSpecCollapsed" style="white-space:pre-wrap;">${escHtml(specSnippet.length > 280 ? specSnippet.slice(0, 280) : specSnippet)}${specSnippet.length > 280 ? `<span id="prdSpecEllipsis">… <button onclick="document.getElementById('prdSpecCollapsed').style.display='none';document.getElementById('prdSpecFull').style.display='';return false;" style="border:none;background:none;color:var(--accent);cursor:pointer;font-size:11px;padding:0;">${escHtml(t('automata_spec_show_full'))}</button></span>` : ''}</span>
+        ${specSnippet.length > 280 ? `<span id="prdSpecFull" style="white-space:pre-wrap;display:none;">${escHtml(specSnippet)} <button onclick="document.getElementById('prdSpecCollapsed').style.display='';document.getElementById('prdSpecFull').style.display='none';return false;" style="border:none;background:none;color:var(--accent);cursor:pointer;font-size:11px;padding:0;">${escHtml(t('automata_spec_hide'))}</button></span>` : ''}
       </div>` : ''}
       ${notifyLine}
       <div class="prd-detail-actions-row lifecycle-compact">${renderLifecycleStrip(prd)}</div>
@@ -47466,7 +47467,7 @@ function _renderDetailHeader(prd, typeBadge, tplBadge) {
         ${planBtn}${runBtn}${cancelBtn}${approveBtn}${resumeBtn}${reReviewBtn}${resetToDraftBtn}${buttons.join('')}
         <span style="margin-left:auto;display:inline-flex;gap:6px;align-items:center;">${editBtn}${deleteBtn}</span>
       </div>
-      ${(terminal && status !== 'cancelled') ? `<div class="prd-detail-terminal-hint" style="font-size:11px;color:var(--text2);margin-top:6px;padding:0 2px;">${escHtml(t('prd_terminal_state_hint')||`This automaton is in terminal state (${status}). Only Clone-to-Template + Delete remain.`)}</div>` : ''}
+      ${(terminal && status !== 'cancelled') ? `<div class="prd-detail-terminal-hint" style="font-size:11px;color:var(--text2);margin-top:6px;padding:0 2px;">${escHtml(t('prd_terminal_state_hint'))}</div>` : ''}
     </div>
   `;
 }
@@ -47481,15 +47482,15 @@ function _renderDetailTabStrip(prd, currentTab) {
   const hasScan  = !!prd.scan_enabled || !!prd.last_scan_at || !!prd.scan_result;
   const hasRules = !!prd.rules_enabled || !!prd.last_rules_at || !!prd.rules_result;
   const tabs = [
-    ['overview',  t('prd_tab_overview')  || 'Overview', true],
-    ['stories',   t('prd_tab_stories')   || 'Stories',  true],
-    ['timeline',  t('prd_tab_timeline')  || 'Timeline', true],
-    ['decisions', t('prd_tab_decisions') || 'Decisions', true],
-    ['memory',    t('prd_tab_memory')    || 'Memory',    true], // GH#192 D77a
-    ['subscriptions', t('lifecycle_sub_tab') || 'Subscriptions', true],
-    ['scan',      t('prd_tab_scan')      || 'Scan',      hasScan],
-    ['rules',     t('prd_tab_rules')     || 'Rules',     hasRules],
-    ['trace',     t('trace_card_title')  || 'Trace',     true],
+    ['overview',  t('prd_tab_overview'), true],
+    ['stories',   t('prd_tab_stories'),  true],
+    ['timeline',  t('prd_tab_timeline'), true],
+    ['decisions', t('prd_tab_decisions'), true],
+    ['memory',    t('prd_tab_memory'),    true], // GH#192 D77a
+    ['subscriptions', t('lifecycle_sub_tab'), true],
+    ['scan',      t('prd_tab_scan'),      hasScan],
+    ['rules',     t('prd_tab_rules'),     hasRules],
+    ['trace',     t('trace_card_title'),     true],
   ];
   return `<div class="output-tabs prd-detail-tabs tab-strip-scroll">
     ${tabs.filter(t => t[2]).map(([k, label]) => `
@@ -47510,9 +47511,9 @@ function _renderDetailSubscriptionsTab(prd) {
   return `
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
       <div style="flex:1;font-size:11px;color:var(--text2);line-height:1.4;">
-        ${escHtml(t('lifecycle_sub_help')||'Lifecycle event subscriptions that fire for this Automaton.')}
+        ${escHtml(t('lifecycle_sub_help'))}
       </div>
-      <button class="btn-secondary" style="font-size:12px;padding:4px 12px;white-space:nowrap;" onclick="_lifecycleSubOpenForm(${escHtml(idJ)}, '')">${escHtml(t('lifecycle_sub_add')||'Add subscription')}</button>
+      <button class="btn-secondary" style="font-size:12px;padding:4px 12px;white-space:nowrap;" onclick="_lifecycleSubOpenForm(${escHtml(idJ)}, '')">${escHtml(t('lifecycle_sub_add'))}</button>
     </div>
     <div id="prdSubsResult_${escHtml(id)}" style="font-size:12px;margin-bottom:6px;"></div>
     <div id="prdSubsBody_${escHtml(id)}">${loadingEyeBlock()}</div>
@@ -47538,16 +47539,16 @@ function _loadPRDSubscriptionsTab(prd) {
     .catch(e => {
       const msg = String((e && e.message) || '');
       if (/lifecycle subscriptions disabled/i.test(msg)) {
-        bodyEl.innerHTML = `<div style="${msgStyle}">${escHtml(t('lifecycle_sub_disabled')||'Lifecycle subscriptions are disabled on this server.')}</div>`;
+        bodyEl.innerHTML = `<div style="${msgStyle}">${escHtml(t('lifecycle_sub_disabled'))}</div>`;
         return;
       }
-      bodyEl.innerHTML = `<div style="color:var(--error);font-size:12px;padding:8px;">${escHtml(_fedMsg(e, t('lifecycle_sub_load_failed')||'Could not load subscriptions.'))}</div>`;
+      bodyEl.innerHTML = `<div style="color:var(--error);font-size:12px;padding:8px;">${escHtml(_fedMsg(e, t('lifecycle_sub_load_failed')))}</div>`;
     });
 }
 
 function _renderLifecycleSubList(prdId, subs) {
   if (!subs.length) {
-    return `<div style="color:var(--text2);font-size:12px;padding:8px;">${escHtml(t('lifecycle_sub_empty')||'No subscriptions apply to this Automaton.')}</div>`;
+    return `<div style="color:var(--text2);font-size:12px;padding:8px;">${escHtml(t('lifecycle_sub_empty'))}</div>`;
   }
   return subs.map(sub => _renderLifecycleSubRow(prdId, sub)).join('');
 }
@@ -47560,7 +47561,7 @@ function _renderLifecycleSubRow(prdId, sub) {
     ? kinds.map(k => `<span style="background:var(--bg3,#2a2a2a);font-size:10px;padding:1px 6px;border-radius:8px;margin-right:4px;display:inline-block;">${escHtml(k)}</span>`).join('')
     : '';
   const level = f.level ? `<span style="font-size:11px;color:var(--text2);">${escHtml(t('lifecycle_sub_level', [f.level])||('Level: '+f.level))}</span>` : '';
-  const scopeBadge = f.prd_id ? '' : `<span style="background:#7c3aed;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:4px;">${escHtml(t('lifecycle_sub_all_automata')||'all automata')}</span>`;
+  const scopeBadge = f.prd_id ? '' : `<span style="background:#7c3aed;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:4px;">${escHtml(t('lifecycle_sub_all_automata'))}</span>`;
   // The secret is shown as its reference text only (the server never returns a value).
   const secretTxt = sink.secret_ref
     ? ` <span style="color:var(--text2);">${escHtml(t('lifecycle_sub_secret_ref', [sink.secret_ref]) || ('secret: ' + sink.secret_ref))}</span>`
@@ -47570,8 +47571,8 @@ function _renderLifecycleSubRow(prdId, sub) {
     ? `<span style="background:#0369a1;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-right:4px;">${escHtml(sub.action.type)}</span>`
     : '';
   const flags = [];
-  if (sub.one_shot) flags.push(t('lifecycle_sub_flag_one_shot')||'one-shot');
-  if (sub.coalesce) flags.push(t('lifecycle_sub_flag_coalesce')||'coalesce');
+  if (sub.one_shot) flags.push(t('lifecycle_sub_flag_one_shot'));
+  if (sub.coalesce) flags.push(t('lifecycle_sub_flag_coalesce'));
   if (sub.expires_at) {
     const d = new Date(sub.expires_at);
     const when = isNaN(d.getTime()) ? String(sub.expires_at) : d.toLocaleString();
@@ -47590,13 +47591,13 @@ function _renderLifecycleSubRow(prdId, sub) {
   const subJ = escHtml(JSON.stringify(sub.id || ''));
   return `<div class="prd-sub-row" style="border:1px solid var(--border,#444);border-radius:6px;padding:8px;margin-bottom:6px;">
     <div style="margin-bottom:4px;">${what}${level}${scopeBadge}</div>
-    <div style="font-size:12px;margin-bottom:4px;">${actionBadge}<span style="color:var(--text2);">${escHtml(t('lifecycle_sub_sink')||'Sink')}:</span> ${sinkTxt}</div>
+    <div style="font-size:12px;margin-bottom:4px;">${actionBadge}<span style="color:var(--text2);">${escHtml(t('lifecycle_sub_sink'))}:</span> ${sinkTxt}</div>
     <div style="margin-bottom:4px;">${flagHtml}${owner}</div>
     ${deliveryHtml}
     <div style="display:flex;gap:6px;align-items:center;">
-      <button class="btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="_lifecycleSubOpenForm(${prdJ}, ${subJ})">${escHtml(t('lifecycle_sub_edit')||'Edit')}</button>
-      <button class="btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="_lifecycleSubTest(${prdJ}, ${subJ})">${escHtml(t('lifecycle_sub_test')||'Test')}</button>
-      <button class="btn-stop" style="font-size:11px;padding:2px 10px;" onclick="_lifecycleSubDelete(${prdJ}, ${subJ})">${escHtml(t('lifecycle_sub_delete')||'Delete')}</button>
+      <button class="btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="_lifecycleSubOpenForm(${prdJ}, ${subJ})">${escHtml(t('lifecycle_sub_edit'))}</button>
+      <button class="btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="_lifecycleSubTest(${prdJ}, ${subJ})">${escHtml(t('lifecycle_sub_test'))}</button>
+      <button class="btn-stop" style="font-size:11px;padding:2px 10px;" onclick="_lifecycleSubDelete(${prdJ}, ${subJ})">${escHtml(t('lifecycle_sub_delete'))}</button>
     </div>
   </div>`;
 }
@@ -47615,7 +47616,7 @@ function _lifecycleSubReload(prdId) {
 
 function _lifecycleSubDelete(prdId, subId) {
   return new Promise(resolve => {
-    showConfirmModal(t('lifecycle_sub_delete_confirm')||'Delete this subscription?', () => {
+    showConfirmModal(t('lifecycle_sub_delete_confirm'), () => {
       apiFetch('/api/autonomous/subscriptions/' + encodeURIComponent(subId), { method: 'DELETE' })
         .then(() => _lifecycleSubReload(prdId))
         .catch(e => _lifecycleSubResult(prdId, (t('lifecycle_sub_delete_failed', [(e && e.message) || ''])||('Delete failed: '+((e && e.message) || ''))), true))
@@ -47723,32 +47724,32 @@ function _lifecycleSubBuild(v, nowMs) {
   const kinds = (v.kinds || []).filter(k => _lifecycleSubKindList.indexOf(k) >= 0);
   const level = v.level || '';
   if (!kinds.length && !level) {
-    return { error: t('lifecycle_sub_form_err_filter') || 'Choose at least one event kind or a level.' };
+    return { error: t('lifecycle_sub_form_err_filter') };
   }
   if (_LIFECYCLE_SUB_SINKS.indexOf(v.sinkType) < 0) {
-    return { error: t('lifecycle_sub_form_err_sink_type') || 'Choose a sink type.' };
+    return { error: t('lifecycle_sub_form_err_sink_type') };
   }
   const target = String(v.target || '').trim();
   if (!target) {
-    if (v.sinkType === 'peer') return { error: t('lifecycle_sub_form_err_peer') || 'Choose a federation peer.', field: 'target' };
-    return { error: t('lifecycle_sub_form_err_target') || 'A target is required.' };
+    if (v.sinkType === 'peer') return { error: t('lifecycle_sub_form_err_peer'), field: 'target' };
+    return { error: t('lifecycle_sub_form_err_target') };
   }
   let secretRef = '';
   if (v.sinkType === 'webhook') {
     if (!/^https?:\/\/\S+$/i.test(target)) {
-      return { error: t('lifecycle_sub_form_err_webhook_url') || 'The webhook URL must start with https://.', field: 'target' };
+      return { error: t('lifecycle_sub_form_err_webhook_url'), field: 'target' };
     }
     secretRef = String(v.secretRef || '').trim();
     if (!_LIFECYCLE_SUB_SECRET_REF_RE.test(secretRef)) {
-      return { error: t('lifecycle_sub_form_err_secret_ref') || 'The secret reference must be one vault reference such as ${secret:name}.', field: 'secret' };
+      return { error: t('lifecycle_sub_form_err_secret_ref'), field: 'secret' };
     }
   }
   if (v.sinkType === 'mcp_queue') {
     if (target.length > _LIFECYCLE_SUB_MAX_QUEUE_NAME) {
-      return { error: t('lifecycle_sub_form_err_queue_len', [target.length, _LIFECYCLE_SUB_MAX_QUEUE_NAME]) || 'Queue name is too long.' };
+      return { error: t('lifecycle_sub_form_err_queue_len', [target.length, _LIFECYCLE_SUB_MAX_QUEUE_NAME]) };
     }
     if (!/^[A-Za-z0-9._:-]+$/.test(target)) {
-      return { error: t('lifecycle_sub_form_err_queue_chars') || 'Queue name may contain only letters, digits and . _ : -' };
+      return { error: t('lifecycle_sub_form_err_queue_chars') };
     }
   }
   const body = { filter: {}, sink: { type: v.sinkType, target } };
@@ -47762,11 +47763,11 @@ function _lifecycleSubBuild(v, nowMs) {
   if (v.automationId) body.filter.automation_id = v.automationId;
   if (v.sinkType === 'session' && v.actionText) {
     if (!String(v.actionText).trim()) {
-      return { error: t('lifecycle_sub_form_err_action_empty') || 'The send_input action needs text.' };
+      return { error: t('lifecycle_sub_form_err_action_empty') };
     }
     const n = Array.from(v.actionText).length;
     if (n > _LIFECYCLE_SUB_MAX_ACTION_TEXT) {
-      return { error: t('lifecycle_sub_form_err_action_len', [n, _LIFECYCLE_SUB_MAX_ACTION_TEXT]) || 'Action text is too long.' };
+      return { error: t('lifecycle_sub_form_err_action_len', [n, _LIFECYCLE_SUB_MAX_ACTION_TEXT]) };
     }
     body.action = { type: 'send_input', text: v.actionText };
   }
@@ -47779,7 +47780,7 @@ function _lifecycleSubBuild(v, nowMs) {
     } else {
       const hours = Number(hoursTxt);
       if (!isFinite(hours) || hours <= 0) {
-        return { error: t('lifecycle_sub_form_err_expiry') || 'Expiry must be a number of hours greater than zero.' };
+        return { error: t('lifecycle_sub_form_err_expiry') };
       }
       body.expires_at = new Date(nowMs + hours * 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z');
     }
@@ -47867,7 +47868,7 @@ function _lifecycleSubSubmit() {
     })
     .catch(e => {
       const msg = String((e && e.message) || '').trim();
-      _lifecycleSubFormError(msg || t('lifecycle_sub_form_err_save') || 'Save failed.');
+      _lifecycleSubFormError(msg || t('lifecycle_sub_form_err_save'));
     });
 }
 
@@ -47902,7 +47903,7 @@ function _lifecycleSubRenderHelp() {
   let lines = [];
   if (s && (type === 'webhook' || type === 'peer')) {
     if (s.failed) {
-      lines = [t('lifecycle_sub_help_settings_failed') || 'The delivery settings could not be read, so delivery state is unknown.'];
+      lines = [t('lifecycle_sub_help_settings_failed')];
     } else if (type === 'webhook') {
       if (!s.webhookEnabled) {
         lines = [t('lifecycle_sub_help_webhook_disabled', [t('settings_notify_webhook_enabled')])];
@@ -47914,7 +47915,7 @@ function _lifecycleSubRenderHelp() {
     } else if (!s.forwardingEnabled) {
       lines = [t('lifecycle_sub_help_peer_disabled', [t('settings_notify_forwarding_enabled')])];
     } else {
-      lines = [t('lifecycle_sub_help_peer') || 'Events are forwarded only to peers that grant autonomous:write.'];
+      lines = [t('lifecycle_sub_help_peer')];
     }
   }
   el.innerHTML = lines.map(l => `<div>${escHtml(l)}</div>`).join('');
@@ -47923,7 +47924,7 @@ function _lifecycleSubRenderHelp() {
 // <option>s for the peer picker: a placeholder, then each peer name. The
 // current target is kept selectable even when it is not in the list.
 function _lifecycleSubPeerOptions(names, current) {
-  const opts = [`<option value=""${current ? '' : ' selected'}>${escHtml(t('lifecycle_sub_form_peer_select') || 'Choose a federation peer')}</option>`];
+  const opts = [`<option value=""${current ? '' : ' selected'}>${escHtml(t('lifecycle_sub_form_peer_select'))}</option>`];
   names.forEach(n => opts.push(`<option value="${escHtml(n)}"${n === current ? ' selected' : ''}>${escHtml(n)}</option>`));
   return opts.join('');
 }
@@ -47936,10 +47937,10 @@ function _lifecycleSubLoadPeers(current) {
     const names = (Array.isArray(peers) ? peers : []).map(p => p && p.name).filter(n => typeof n === 'string' && n);
     if (current && names.indexOf(current) < 0) names.push(current);
     if (sel) sel.innerHTML = _lifecycleSubPeerOptions(names, current);
-    if (status) status.innerHTML = names.length ? '' : `<div>${escHtml(t('lifecycle_sub_form_peer_none') || 'No federation peers are registered on this server.')}</div>`;
+    if (status) status.innerHTML = names.length ? '' : `<div>${escHtml(t('lifecycle_sub_form_peer_none'))}</div>`;
   }).catch(() => {
     const status = document.getElementById('lcSubPeerStatus');
-    if (status) status.innerHTML = `<div style="color:var(--error);">${escHtml(t('lifecycle_sub_form_peer_load_failed') || 'Could not load the federation peers.')}</div>`;
+    if (status) status.innerHTML = `<div style="color:var(--error);">${escHtml(t('lifecycle_sub_form_peer_load_failed'))}</div>`;
   });
 }
 
@@ -48001,7 +48002,7 @@ function _lifecycleSubKindsHTML(selected, groups) {
   const known = {};
   shown.forEach(g => g[1].forEach(k => { known[k.kind] = true; }));
   const extra = (selected || []).filter(k => !known[k]).map(k => ({ kind: k, description: '' }));
-  if (extra.length) shown.push([t('lifecycle_sub_form_group_other') || 'Other', extra]);
+  if (extra.length) shown.push([t('lifecycle_sub_form_group_other'), extra]);
   const list = [];
   const html = shown.map(([label, kinds]) => {
     const rows = kinds.map(k => {
@@ -48032,7 +48033,7 @@ function _lifecycleSubLoadKinds() {
     if (status) status.innerHTML = '';
   }).catch(() => {
     const status = document.getElementById('lcSubKindStatus');
-    if (status) status.innerHTML = escHtml(t('lifecycle_sub_picker_load_failed') || 'Could not load the event kinds from the daemon; showing the built-in list.');
+    if (status) status.innerHTML = escHtml(t('lifecycle_sub_picker_load_failed'));
   }).then(() => _lifecycleSubPreview());
 }
 
@@ -48049,10 +48050,10 @@ function _lifecycleSubPreview() {
   const v = _lifecycleSubReadForm();
   const seq = ++_lifecycleSubPreviewSeq;
   if (!v.kinds.length) {
-    _lifecycleSubPreviewSet(t('lifecycle_sub_preview_idle') || 'Pick an event kind to see what it would have matched in the last day.', false);
+    _lifecycleSubPreviewSet(t('lifecycle_sub_preview_idle'), false);
     return Promise.resolve();
   }
-  _lifecycleSubPreviewSet(t('lifecycle_sub_preview_loading') || 'Checking the last day...', false);
+  _lifecycleSubPreviewSet(t('lifecycle_sub_preview_loading'), false);
   const body = { kinds: v.kinds };
   if (v.automationId) body.owner = v.automationId;
   return apiFetch('/api/autonomous/subscriptions/preview', { method: 'POST', body: JSON.stringify(body) })
@@ -48100,34 +48101,34 @@ function _openLifecycleSubscriptionForm(prd, subOrNull) {
   const lbl = _LIFECYCLE_SUB_TARGET_LABELS[sinkType];
   const actionText = action && action.type === 'send_input' ? (action.text || '') : '';
   const small = 'font-size:11px;color:var(--text2);';
-  const title = sub ? (t('lifecycle_sub_form_title_edit') || 'Edit subscription') : (t('lifecycle_sub_form_title_add') || 'Add subscription');
+  const title = sub ? t('lifecycle_sub_form_title_edit') : t('lifecycle_sub_form_title_add');
   _prdMountModal(`
     <div class="response-modal-header">
       <strong>${escHtml(title)}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${escHtml(t('btn_close')||'Close')}">&#10005;</button>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${escHtml(t('btn_close'))}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow-y:auto;">
-      <label style="${small}">${escHtml(t('lifecycle_sub_form_kinds') || 'Event kinds')}${settingsHelpLink({ helpDocs: _LIFECYCLE_SUB_PICKER_DOCS, helpKey: 'lifecycle_sub_picker_help' })}</label>
-      <div style="${small}">${escHtml(t('lifecycle_sub_form_kinds_hint') || 'Pick at least one kind, or choose a level below.')}</div>
+      <label style="${small}">${escHtml(t('lifecycle_sub_form_kinds'))}${settingsHelpLink({ helpDocs: _LIFECYCLE_SUB_PICKER_DOCS, helpKey: 'lifecycle_sub_picker_help' })}</label>
+      <div style="${small}">${escHtml(t('lifecycle_sub_form_kinds_hint'))}</div>
       <div id="lcSubKindPicker">${_lifecycleSubKindsHTML(Array.isArray(f.kinds) ? f.kinds : [], _lifecycleSubPickerGroups)}</div>
       <div id="lcSubKindStatus" style="${small}"></div>
       <div id="lcSubPreview" style="font-size:12px;"></div>
-      <div style="${small}">${escHtml(t('lifecycle_sub_form_opt_in_hint') || "An opt-in kind only fires when the Automaton's notification events include it.")}</div>
+      <div style="${small}">${escHtml(t('lifecycle_sub_form_opt_in_hint'))}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-        <div><label style="${small}">${escHtml(t('lifecycle_sub_form_level') || 'Level')}</label>
+        <div><label style="${small}">${escHtml(t('lifecycle_sub_form_level'))}</label>
           ${_lifecycleSubSelectHTML('lcSubLevel', [
-            ['', t('lifecycle_sub_form_level_any') || 'Any'],
-            ['prd', t('lifecycle_sub_form_level_prd') || 'Automaton'],
-            ['task', t('lifecycle_sub_form_level_task') || 'Task']], f.level || '')}</div>
-        <div><label style="${small}">${escHtml(t('lifecycle_sub_form_scope') || 'Scope')}</label>
+            ['', t('lifecycle_sub_form_level_any')],
+            ['prd', t('lifecycle_sub_form_level_prd')],
+            ['task', t('lifecycle_sub_form_level_task')]], f.level || '')}</div>
+        <div><label style="${small}">${escHtml(t('lifecycle_sub_form_scope'))}</label>
           ${_lifecycleSubSelectHTML('lcSubScope', [
-            ['this', t('lifecycle_sub_form_scope_this') || 'This Automaton'],
-            ['all', t('lifecycle_sub_form_scope_all') || 'All automata']], sub && !f.prd_id ? 'all' : 'this')}</div>
+            ['this', t('lifecycle_sub_form_scope_this')],
+            ['all', t('lifecycle_sub_form_scope_all')]], sub && !f.prd_id ? 'all' : 'this')}</div>
       </div>
-      <label style="${small}">${escHtml(t('lifecycle_sub_form_task_id') || 'Task id (optional)')}</label>
+      <label style="${small}">${escHtml(t('lifecycle_sub_form_task_id'))}</label>
       <input id="lcSubTaskId" type="text" class="form-input" value="${escHtml(f.task_id || '')}" />
       <div style="display:grid;grid-template-columns:1fr 2fr;gap:6px;">
-        <div><label style="${small}">${escHtml(t('lifecycle_sub_form_sink_type') || 'Sink type')}</label>
+        <div><label style="${small}">${escHtml(t('lifecycle_sub_form_sink_type'))}</label>
           ${_lifecycleSubSelectHTML('lcSubSinkType', _LIFECYCLE_SUB_SINKS.map(s => [s, t(_LIFECYCLE_SUB_SINK_LABELS[s]) || s]), sinkType, '_lifecycleSubSinkChanged()')}</div>
         <div><label id="lcSubTargetLabel" style="${small}">${escHtml(t(lbl[0]) || lbl[1])}</label>
           <input id="lcSubTarget" type="text" class="form-input" value="${escHtml(sinkType === 'peer' ? '' : (sink.target || ''))}"${sinkType === 'peer' ? ' style="display:none;"' : ''} />
@@ -48135,24 +48136,24 @@ function _openLifecycleSubscriptionForm(prd, subOrNull) {
           <div id="lcSubPeerStatus" style="font-size:11px;color:var(--text2);"></div></div>
       </div>
       <div id="lcSubWebhookBox" style="${sinkType === 'webhook' ? '' : 'display:none;'}display:flex;flex-direction:column;gap:4px;">
-        <label style="${small}">${escHtml(t('lifecycle_sub_form_secret_ref') || 'Secret reference')}</label>
+        <label style="${small}">${escHtml(t('lifecycle_sub_form_secret_ref'))}</label>
         <input id="lcSubSecretRef" type="text" class="form-input" placeholder="${escHtml(_LIFECYCLE_SUB_SECRET_PLACEHOLDER)}" value="${escHtml(sinkType === 'webhook' ? (sink.secret_ref || '') : '')}" autocomplete="off" />
-        <div style="${small}">${escHtml(t('lifecycle_sub_form_secret_help') || 'Enter a vault reference such as ${secret:name}. The secret value itself is never shown here.')}</div>
+        <div style="${small}">${escHtml(t('lifecycle_sub_form_secret_help'))}</div>
         <div id="lcSubSecretError"></div>
       </div>
       <div id="lcSubSinkHelp" style="font-size:11px;color:var(--text2);display:flex;flex-direction:column;gap:2px;"></div>
-      <label style="${small}display:flex;justify-content:space-between;"><span>${escHtml(t('lifecycle_sub_form_action_text') || 'Send input text (session sink only)')}</span><span id="lcSubActionCount">${Array.from(actionText).length} / ${_LIFECYCLE_SUB_MAX_ACTION_TEXT}</span></label>
+      <label style="${small}display:flex;justify-content:space-between;"><span>${escHtml(t('lifecycle_sub_form_action_text'))}</span><span id="lcSubActionCount">${Array.from(actionText).length} / ${_LIFECYCLE_SUB_MAX_ACTION_TEXT}</span></label>
       <textarea id="lcSubActionText" class="form-input" rows="3" oninput="_lifecycleSubCountChanged()"${sinkType === 'session' ? '' : ' disabled'} style="resize:vertical;font-family:inherit;">${escHtml(actionText)}</textarea>
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
-        <label style="${small}display:flex;align-items:center;gap:4px;"><input type="checkbox" id="lcSubOneShot"${sub && sub.one_shot ? ' checked' : ''}> ${escHtml(t('lifecycle_sub_form_one_shot') || 'One-shot (delete after first fire)')}</label>
-        <label style="${small}display:flex;align-items:center;gap:4px;"><input type="checkbox" id="lcSubCoalesce"${sub && sub.coalesce ? ' checked' : ''}${sinkType === 'comm' ? '' : ' disabled'}> ${escHtml(t('lifecycle_sub_form_coalesce') || 'Coalesce bursts (comm only)')}</label>
+        <label style="${small}display:flex;align-items:center;gap:4px;"><input type="checkbox" id="lcSubOneShot"${sub && sub.one_shot ? ' checked' : ''}> ${escHtml(t('lifecycle_sub_form_one_shot'))}</label>
+        <label style="${small}display:flex;align-items:center;gap:4px;"><input type="checkbox" id="lcSubCoalesce"${sub && sub.coalesce ? ' checked' : ''}${sinkType === 'comm' ? '' : ' disabled'}> ${escHtml(t('lifecycle_sub_form_coalesce'))}</label>
       </div>
-      <label style="${small}">${escHtml(t('lifecycle_sub_form_expiry') || 'Expires in hours (optional)')}</label>
+      <label style="${small}">${escHtml(t('lifecycle_sub_form_expiry'))}</label>
       <input id="lcSubExpiry" type="text" inputmode="decimal" class="form-input" value="${escHtml(expiryHours)}" />
       <div id="lcSubError"></div>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${escHtml(t('btn_cancel')||'Cancel')}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${escHtml(t('btn_save')||'Save')}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${escHtml(t('btn_cancel'))}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${escHtml(t('btn_save'))}</button>
       </div>
     </form>
   `, () => { _lifecycleSubSubmit(); });
@@ -48175,7 +48176,7 @@ window._lifecycleSubTest = _lifecycleSubTest;
 function _renderDetailCost(prd) {
   const c = prd && prd.cost;
   if (!c) return '';
-  const unk = t('automata_detail_cost_unknown') || 'unknown';
+  const unk = t('automata_detail_cost_unknown');
   const has = (v) => v !== undefined && v !== null && Number.isFinite(Number(v));
   const n = (v) => has(v) ? Number(v).toLocaleString() : unk;
   const dur = (sec) => {
@@ -48187,19 +48188,19 @@ function _renderDetailCost(prd) {
   };
   const usd = c.api_equivalent_usd != null ? c.api_equivalent_usd : c.usd_estimate;
   const rows = [
-    [t('automata_detail_cost_sessions') || 'Sessions', n(c.sessions)],
-    [t('automata_detail_cost_tokens') || 'Tokens in/out', `${n(c.tokens_in)} / ${n(c.tokens_out)}`],
-    [t('automata_detail_cost_cache') || 'Cache read/created', `${n(c.cache_read)} / ${n(c.cache_creation)}`],
-    [t('automata_detail_cost_tools') || 'Tool calls', n(c.tool_calls)],
-    [t('automata_detail_cost_span') || 'Elapsed', dur(c.span_seconds)],
-    [t('automata_detail_cost_active') || 'Active time', dur(c.active_seconds)],
-    [t('automata_detail_cost_usd') || 'API-equivalent cost', has(usd) ? '$' + Number(usd).toFixed(2) : unk],
+    [t('automata_detail_cost_sessions'), n(c.sessions)],
+    [t('automata_detail_cost_tokens'), `${n(c.tokens_in)} / ${n(c.tokens_out)}`],
+    [t('automata_detail_cost_cache'), `${n(c.cache_read)} / ${n(c.cache_creation)}`],
+    [t('automata_detail_cost_tools'), n(c.tool_calls)],
+    [t('automata_detail_cost_span'), dur(c.span_seconds)],
+    [t('automata_detail_cost_active'), dur(c.active_seconds)],
+    [t('automata_detail_cost_usd'), has(usd) ? '$' + Number(usd).toFixed(2) : unk],
   ];
   const notes = [c.window_note, c.report_window_note, c.spend_unknown ? c.spend_unknown_note : ''].filter(Boolean);
   return `<div class="prd-detail-cost" style="margin-top:10px;">
-    <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('automata_detail_cost') || 'Cost')}</div>
+    <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('automata_detail_cost'))}</div>
     <dl class="prd-detail-meta">${rows.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd>`).join('')}</dl>
-    <div style="font-size:10px;color:var(--text2);">${escHtml(t('automata_detail_cost_note') || 'API-equivalent estimate, not a bill.')}${notes.map(x => ' ' + escHtml(x)).join('')}</div>
+    <div style="font-size:10px;color:var(--text2);">${escHtml(t('automata_detail_cost_note'))}${notes.map(x => ' ' + escHtml(x)).join('')}</div>
   </div>`;
 }
 
@@ -48213,11 +48214,11 @@ function _renderDetailCost(prd) {
 // sub-tab of the Automaton detail page.
 function renderLandingState(prd) {
   const l = prd.landing || prd.Landing;
-  const label = escHtml(t('automata_detail_landing') || 'Landing');
+  const label = escHtml(t('automata_detail_landing'));
   if (!l) {
     return `<div class="prd-detail-landing" style="margin-top:10px;">
       <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:2px;">${label}</div>
-      <div style="font-size:11px;color:var(--text2);">${escHtml(t('automata_detail_landing_none') || 'No landing record yet — the Automaton has no work branch to keep or drop.')}</div>
+      <div style="font-size:11px;color:var(--text2);">${escHtml(t('automata_detail_landing_none'))}</div>
     </div>`;
   }
   const st = l.state || '';
@@ -48226,14 +48227,14 @@ function renderLandingState(prd) {
   const color = st === 'landed' ? '#10b981' : st === 'kept' ? '#3b82f6' : st === 'dropped' ? '#ef4444' : '#f59e0b';
   const idJ = escHtml(JSON.stringify(prd.id));
   const rows = [];
-  if (l.commit) rows.push([t('automata_detail_landing_commit') || 'Commit', `<code style="font-size:10px;">${escHtml(l.commit)}</code>`]);
-  if (l.actor) rows.push([t('automata_detail_landing_actor') || 'Actor', escHtml(l.actor)]);
-  if (l.at) rows.push([t('automata_detail_landing_at') || 'Time', escHtml(_fmtDate(l.at))]);
-  if (l.reason) rows.push([t('automata_detail_landing_reason') || 'Reason', escHtml(l.reason)]);
+  if (l.commit) rows.push([t('automata_detail_landing_commit'), `<code style="font-size:10px;">${escHtml(l.commit)}</code>`]);
+  if (l.actor) rows.push([t('automata_detail_landing_actor'), escHtml(l.actor)]);
+  if (l.at) rows.push([t('automata_detail_landing_at'), escHtml(_fmtDate(l.at))]);
+  if (l.reason) rows.push([t('automata_detail_landing_reason'), escHtml(l.reason)]);
   const decisions = st === 'pending'
     ? `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="prd-landing-btn prd-landing-keep" style="font-size:11px;padding:3px 10px;background:#3b82f6;color:#fff;border:none;border-radius:4px;font-weight:600;" onclick="prdActionPrompt(${idJ},'landing/keep','reason',${escHtml(JSON.stringify(t('automata_detail_landing_keep_prompt') || 'Reason for keeping this branch unmerged (required)'))})">${escHtml(t('automata_detail_landing_keep_btn') || 'Keep (branch not merged)')}</button>
-        <button class="prd-landing-btn prd-landing-drop" style="font-size:11px;padding:3px 10px;background:var(--bg2);border:1px solid #ef4444;color:#ef4444;border-radius:4px;font-weight:600;" onclick="prdActionPrompt(${idJ},'landing/drop','reason',${escHtml(JSON.stringify(t('automata_detail_landing_drop_prompt') || 'Reason the work will not be merged (required)'))})">${escHtml(t('automata_detail_landing_drop_btn') || 'Drop (work not merged)')}</button>
+        <button class="prd-landing-btn prd-landing-keep" style="font-size:11px;padding:3px 10px;background:#3b82f6;color:#fff;border:none;border-radius:4px;font-weight:600;" onclick="prdActionPrompt(${idJ},'landing/keep','reason',${escHtml(JSON.stringify(t('automata_detail_landing_keep_prompt')))})">${escHtml(t('automata_detail_landing_keep_btn'))}</button>
+        <button class="prd-landing-btn prd-landing-drop" style="font-size:11px;padding:3px 10px;background:var(--bg2);border:1px solid #ef4444;color:#ef4444;border-radius:4px;font-weight:600;" onclick="prdActionPrompt(${idJ},'landing/drop','reason',${escHtml(JSON.stringify(t('automata_detail_landing_drop_prompt')))})">${escHtml(t('automata_detail_landing_drop_btn'))}</button>
       </div>`
     : '';
   return `<div class="prd-detail-landing" style="margin-top:10px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;">
@@ -48308,14 +48309,14 @@ function _renderDetailOverview(prd) {
       <dt>${escHtml(t('plan_records_project_label'))}</dt><dd class="prd-detail-project">${planProjectValueHtml(prd)}</dd>
       ${prd.depth     ? `<dt>${escHtml(t('automata_detail_depth'))}</dt><dd>${prd.depth}</dd>` : ''}
       ${prd.guided_mode ? `<dt>${escHtml(t('automata_detail_guided_mode'))}</dt><dd>✓</dd>` : ''}
-      ${prd.write_dirs && prd.write_dirs.length ? `<dt>${escHtml(t('automata_detail_writable_dirs')||'Writable dirs')}</dt><dd>${escHtml(prd.write_dirs.join(', '))}</dd>` : ''}
-      ${prd.read_dirs && prd.read_dirs.length ? `<dt>${escHtml(t('automata_detail_readonly_dirs')||'Read-only dirs')}</dt><dd>${escHtml(prd.read_dirs.join(', '))}</dd>` : ''}
-      ${prd.max_concurrent_tasks > 1 ? `<dt>${escHtml(t('automata_detail_concurrency')||'Concurrency')}</dt><dd>${prd.max_concurrent_tasks} tasks</dd>` : ''}
+      ${prd.write_dirs && prd.write_dirs.length ? `<dt>${escHtml(t('automata_detail_writable_dirs'))}</dt><dd>${escHtml(prd.write_dirs.join(', '))}</dd>` : ''}
+      ${prd.read_dirs && prd.read_dirs.length ? `<dt>${escHtml(t('automata_detail_readonly_dirs'))}</dt><dd>${escHtml(prd.read_dirs.join(', '))}</dd>` : ''}
+      ${prd.max_concurrent_tasks > 1 ? `<dt>${escHtml(t('automata_detail_concurrency'))}</dt><dd>${escHtml(t('render_detail_overview_tasks', [prd.max_concurrent_tasks]))}</dd>` : ''}
       ${prd.skills && prd.skills.length ? `<dt>${escHtml(t('automata_detail_skills'))}</dt><dd>${prd.skills.map(s => `<span class="automata-filter-badge active" style="font-size:10px;">${escHtml(s)}</span>`).join(' ')}</dd>` : ''}
       <dt>${escHtml(t('automata_detail_created'))}</dt><dd>${escHtml(_fmtDate(prd.created_at))}</dd>
     </dl>
     ${prd.scope_warnings && prd.scope_warnings.length ? `<div style="margin-top:10px;padding:8px;border:1px solid var(--warning,#d90);border-radius:4px;font-size:11px;">
-      <strong>${escHtml(t('prd_scope_warnings_title')||'Scope warnings')}</strong> — ${escHtml(t('prd_scope_warnings_body')||'The plan references paths outside this Automaton\'s allowed directories; tasks that do will not start until fixed.')}
+      <strong>${escHtml(t('prd_scope_warnings_title'))}</strong> — ${escHtml(t('prd_scope_warnings_body'))}
       <ul style="margin:4px 0 0 16px;">${prd.scope_warnings.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul></div>` : ''}
     ${totalTasks > 0 ? `<div class="prd-detail-progress" style="margin-top:10px;">
       <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">${doneStories}/${stories.length} stories · ${doneTasks}/${totalTasks} tasks · ${pct}%</div>
@@ -48329,7 +48330,7 @@ function _renderDetailOverview(prd) {
     ${renderMergeSelectionBlock(prd)}
     ${rulesContextPlanningHtml(prd.rules_context)}
     <div style="margin-top:12px;">${_failureEscalationEditorHTML(prd.id, '', prd.failure_escalation)}</div>
-    ${prd.spec ? `<details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);">${escHtml(t('prd_view_spec')||'View spec')}</summary>
+    ${prd.spec ? `<details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);">${escHtml(t('prd_view_spec'))}</summary>
       <pre style="font-size:11px;background:var(--bg2);padding:8px;border-radius:4px;white-space:pre-wrap;margin-top:6px;max-height:300px;overflow:auto;">${escHtml(prd.spec)}</pre>
     </details>` : ''}
   `;
@@ -48345,12 +48346,12 @@ function _renderDetailStories(prd) {
   // reset_to_draft).
   const editable = (prd.status === 'needs_review' || prd.status === 'revisions_asked' || prd.status === 'cancelled');
   const addStoryBtn = editable
-    ? `<button class="prd-story-add-task-btn" style="margin-bottom:8px;" onclick="openPRDAddStoryModal(${escHtml(JSON.stringify(prd.id))})">+ ${escHtml(t('prd_add_story_btn')||'Add story')}</button>`
+    ? `<button class="prd-story-add-task-btn" style="margin-bottom:8px;" onclick="openPRDAddStoryModal(${escHtml(JSON.stringify(prd.id))})">+ ${escHtml(t('prd_add_story_btn'))}</button>`
     : '';
-  if (stories.length === 0) return addStoryBtn + `<div style="color:var(--text2);font-size:12px;padding:12px 0;">${escHtml(t('prd_no_stories')||'No stories yet.')}</div>`;
+  if (stories.length === 0) return addStoryBtn + `<div style="color:var(--text2);font-size:12px;padding:12px 0;">${escHtml(t('prd_no_stories'))}</div>`;
   // GH#182 — Automaton dependency graph (DAG) card, same hand-rolled SVG
   // renderDependencyGraph used in the Automata list card's inline expand.
-  const depGraph = `<details style="margin-bottom:10px;" onclick="event.stopPropagation()"><summary style="cursor:pointer;font-size:12px;color:var(--accent);">${t('prd_dependency_graph')||'Dependency graph'}</summary>
+  const depGraph = `<details style="margin-bottom:10px;" onclick="event.stopPropagation()"><summary style="cursor:pointer;font-size:12px;color:var(--accent);">${t('prd_dependency_graph')}</summary>
     <div style="margin-top:6px;overflow-x:auto;" onclick="event.stopPropagation()">${renderDependencyGraph(prd)}</div>
   </details>`;
   return addStoryBtn + depGraph + stories.map(st => renderStory(prd, st)).join('');
@@ -48359,7 +48360,7 @@ function _renderDetailStories(prd) {
 // BL246 v6.6.0 — Decisions tab with full timeline + expandable detail per row.
 function _renderDetailDecisionsTab(prd) {
   const decisions = prd.decisions || prd.Decisions || [];
-  if (decisions.length === 0) return `<div style="color:var(--text2);font-size:12px;padding:12px 0;">${escHtml(t('prd_no_decisions')||'No decisions recorded yet.')}</div>`;
+  if (decisions.length === 0) return `<div style="color:var(--text2);font-size:12px;padding:12px 0;">${escHtml(t('prd_no_decisions'))}</div>`;
   // v6.13.5 — the daemon Decision struct has fixed fields (kind, backend,
   // model, prompt_chars, response_chars, cost_usd, verdict_outcome,
   // actor, annotation) — there is NO prompt/response text payload. So surface
@@ -48379,10 +48380,10 @@ function _renderDetailDecisionsTab(prd) {
     const verdictColor = verdict === 'pass' ? '#10b981' : verdict === 'warn' ? '#f59e0b' : verdict === 'block' ? '#ef4444' : 'var(--text2)';
     // Build a 2-col grid of metadata pairs only for the fields actually present.
     const pairs = [];
-    if (backend || model) pairs.push([t('prd_decision_backend')||'Backend', `${escHtml(backend)}${model ? ' · ' + escHtml(model) : ''}`]);
-    if (pChars || rChars) pairs.push([t('prd_decision_tokens')||'Chars', `${pChars.toLocaleString()} in · ${rChars.toLocaleString()} out`]);
-    if (cost != null && cost > 0) pairs.push([t('prd_decision_cost')||'Cost', `$${cost.toFixed(4)}`]);
-    if (verdict) pairs.push([t('prd_decision_verdict')||'Verdict', `<span style="color:${verdictColor};font-weight:600;">${escHtml(verdict)}</span>`]);
+    if (backend || model) pairs.push([t('prd_decision_backend'), `${escHtml(backend)}${model ? ' · ' + escHtml(model) : ''}`]);
+    if (pChars || rChars) pairs.push([t('prd_decision_tokens'), t('render_detail_decisions_tab_tokens_in_out', [pChars.toLocaleString(), rChars.toLocaleString()])]);
+    if (cost != null && cost > 0) pairs.push([t('prd_decision_cost'), `$${cost.toFixed(4)}`]);
+    if (verdict) pairs.push([t('prd_decision_verdict'), `<span style="color:${verdictColor};font-weight:600;">${escHtml(verdict)}</span>`]);
     const grid = pairs.length === 0 ? '' : `
       <dl class="prd-decision-meta">
         ${pairs.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${v}</dd>`).join('')}
@@ -48398,7 +48399,7 @@ function _renderDetailDecisionsTab(prd) {
       ${grid}
     </div>`;
   }).join('');
-  return `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">${decisions.length} ${escHtml(t('prd_decisions_count')||'decisions')}</div>${rows}`;
+  return `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">${decisions.length} ${escHtml(t('prd_decisions_count'))}</div>${rows}`;
 }
 
 // GH#192 D77a — per-Automaton memory tab: a stats tile (prd/story/
@@ -48422,12 +48423,12 @@ function _renderDetailMemoryTab(prd) {
   return `
     <div id="prdMemoryStats_${id}" style="margin-bottom:10px;">${loadingEyeBlock()}</div>
     <div style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.4;">
-      ${escHtml(t('prd_memory_help')||'Memories associated with this Automaton, aggregated across its prd-shared and story-shared scopes.')}
+      ${escHtml(t('prd_memory_help'))}
     </div>
     <div id="prdMemoryReport_${id}"></div>
     <details style="margin-top:12px;" open>
-      <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);">${escHtml(t('prd_memory_recall_title')||"Search this Automaton's memory")}</summary>
-      <input type="text" id="prdMemoryRecallQuery_${id}" placeholder="${escHtml(t('prd_memory_recall_ph')||'Filter…')}" oninput="_filterPRDMemoryRecall(${escHtml(idJ)})" style="width:100%;margin-top:6px;font-size:12px;box-sizing:border-box;" />
+      <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);">${escHtml(t('prd_memory_recall_title'))}</summary>
+      <input type="text" id="prdMemoryRecallQuery_${id}" placeholder="${escHtml(t('prd_memory_recall_ph'))}" oninput="_filterPRDMemoryRecall(${escHtml(idJ)})" style="width:100%;margin-top:6px;font-size:12px;box-sizing:border-box;" />
       <div id="prdMemoryRecall_${id}" style="margin-top:6px;">${loadingEyeBlock()}</div>
     </details>
   `;
@@ -48451,7 +48452,7 @@ function _loadPRDMemoryTab(prd) {
       })
       .catch(() => {
         if (statsEl) statsEl.innerHTML = '';
-        if (reportEl) reportEl.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('prd_memory_unavailable')||'Memory report unavailable.')}</div>`;
+        if (reportEl) reportEl.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('prd_memory_unavailable'))}</div>`;
       });
   }
 
@@ -48477,7 +48478,7 @@ function _loadPRDMemoryTab(prd) {
       _renderPRDMemoryRecallList(id, results);
     })
     .catch(() => {
-      recallEl.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('memory_scope_recall_failed')||'Recall failed')}</div>`;
+      recallEl.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('memory_scope_recall_failed'))}</div>`;
     });
 }
 
@@ -48489,9 +48490,9 @@ function _renderPRDMemoryStats(el, results) {
     counts[scope] = (counts[scope] || 0) + (r.memories || []).length;
   }
   el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;">
-    <div class="stat-card"><div class="stat-value">${counts['prd-shared'] || 0}</div><div class="stat-label">${escHtml(t('prd_memory_stat_prd')||'Automaton')}</div></div>
-    <div class="stat-card"><div class="stat-value">${counts['story-shared'] || 0}</div><div class="stat-label">${escHtml(t('prd_memory_stat_story')||'Stories')}</div></div>
-    <div class="stat-card"><div class="stat-value">${counts['session-local'] || 0}</div><div class="stat-label">${escHtml(t('prd_memory_stat_session')||'Sessions')}</div></div>
+    <div class="stat-card"><div class="stat-value">${counts['prd-shared'] || 0}</div><div class="stat-label">${escHtml(t('prd_memory_stat_prd'))}</div></div>
+    <div class="stat-card"><div class="stat-value">${counts['story-shared'] || 0}</div><div class="stat-label">${escHtml(t('prd_memory_stat_story'))}</div></div>
+    <div class="stat-card"><div class="stat-value">${counts['session-local'] || 0}</div><div class="stat-label">${escHtml(t('prd_memory_stat_session'))}</div></div>
   </div>`;
 }
 
@@ -48499,7 +48500,7 @@ function _renderPRDMemoryReportList(el, results) {
   if (!el) return;
   const all = results.flatMap(r => (r.memories || []).map(m => Object.assign({}, m, { _scope: r.scope, _scopeId: r.scope_id })));
   if (all.length === 0) {
-    el.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('prd_memory_none')||'No memories recorded for this Automaton yet.')}</div>`;
+    el.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('prd_memory_none'))}</div>`;
     return;
   }
   el.innerHTML = all.map(m => {
@@ -48517,7 +48518,7 @@ function _renderPRDMemoryRecallList(prdId, results) {
   const el = document.getElementById('prdMemoryRecall_' + prdId);
   if (!el) return;
   if (results.length === 0) {
-    el.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('memory_scope_no_results')||'No memories in this scope.')}</div>`;
+    el.innerHTML = `<div style="color:var(--text2);font-size:12px;">${escHtml(t('memory_scope_no_results'))}</div>`;
     return;
   }
   el.innerHTML = results.map(m => {
@@ -48556,14 +48557,14 @@ function _renderDetailRulesTab(prd) {
   const r = prd.rules_result || null;
   return `
     <div style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.4;">
-      ${escHtml(t('prd_rules_help')||'AGENT.md / project-rules check. Verifies the Automaton spec and any produced files comply with the operator-defined rules.')}
+      ${escHtml(t('prd_rules_help'))}
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-      <button class="btn-icon prd-header-btn" onclick="prdAction(${escHtml(idJ)},'scan/rules','POST')" title="${escHtml(t('prd_rules_run_title')||'Run rules check')}">▶ ${escHtml(t('rules_run')||'Run Rules Check')}</button>
+      <button class="btn-icon prd-header-btn" onclick="prdAction(${escHtml(idJ)},'scan/rules','POST')" title="${escHtml(t('prd_rules_run_title'))}">▶ ${escHtml(t('rules_run'))}</button>
     </div>
     <div id="prdRulesResult_${id}" style="font-size:12px;color:var(--text2);">
       ${r ? `<pre style="margin:0;padding:8px;background:var(--bg2);border-radius:4px;font-size:11px;white-space:pre-wrap;">${escHtml(typeof r === 'string' ? r : JSON.stringify(r, null, 2))}</pre>`
-          : `<span style="opacity:0.6;">${escHtml(t('rules_no_results')||'No rules check results yet')}</span>`}
+          : `<span style="opacity:0.6;">${escHtml(t('rules_no_results'))}</span>`}
     </div>
   `;
 }
@@ -48574,10 +48575,10 @@ function _renderDetailScanTab(prd) {
   const idJ = JSON.stringify(id);
   return `
     <div style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.4;">
-      ${escHtml(t('prd_scan_help')||'Static analysis (SAST · secrets · dependencies · LLM grader) over the Automaton spec and any associated files. Runs the configured scanners and reports a verdict + findings.')}
+      ${escHtml(t('prd_scan_help'))}
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-      <button class="btn-icon prd-header-btn" onclick="runPRDScan(${escHtml(idJ)})" title="${escHtml(t('prd_scan_run_title')||'Run all configured scanners against this automaton')}">▶ ${escHtml(t('scan_run')||'Run Scan')}</button>
+      <button class="btn-icon prd-header-btn" onclick="runPRDScan(${escHtml(idJ)})" title="${escHtml(t('prd_scan_run_title'))}">▶ ${escHtml(t('scan_run'))}</button>
     </div>
     <div id="prdScanResult_${id}" style="font-size:12px;color:var(--text2);">${loadingEyeBlock()}</div>
   `;
@@ -48588,10 +48589,10 @@ function loadPRDScanResult(prdId) {
   const el = document.getElementById('prdScanResult_' + prdId);
   if (!el) return;
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId) + '/scan').then(r => {
-    if (!r) { el.textContent = t('scan_no_results') || 'No scan results yet'; return; }
+    if (!r) { el.textContent = t('scan_no_results'); return; }
     _renderScanResult(el, prdId, r);
   }).catch(() => {
-    el.innerHTML = `<span style="opacity:0.6;">${escHtml(t('scan_no_results')||'No scan results yet')}</span>`;
+    el.innerHTML = `<span style="opacity:0.6;">${escHtml(t('scan_no_results'))}</span>`;
   });
 }
 
@@ -48605,15 +48606,15 @@ function _renderScanResult(el, prdId, r) {
       <span class="scan-verdict-badge" style="background:${color};color:#fff;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;">
         ${escHtml((r.verdict||'').toUpperCase())}
       </span>
-      <span style="color:var(--text2);font-size:11px;">${count} ${escHtml(t('scan_findings')||'findings')} · ${escHtml(r.at ? new Date(r.at).toLocaleString() : '')}</span>
+      <span style="color:var(--text2);font-size:11px;">${count} ${escHtml(t('scan_findings'))} · ${escHtml(r.at ? new Date(r.at).toLocaleString() : '')}</span>
       ${r.verdict !== 'pass' && count > 0 ? `
-        <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick="createScanFixPRD(${idJ})">${escHtml(t('scan_fix_prd')||'Create Fix Automaton')}</button>
-        <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick="runScanFixLoop(${idJ})">${escHtml(t('scan_fixloop')||'Run Fix Loop')}</button>
-        <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick="proposeScanRules(${idJ})">${escHtml(t('scan_propose_rules')||'Propose AGENT.md Rules')}</button>
+        <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick="createScanFixPRD(${idJ})">${escHtml(t('scan_fix_prd'))}</button>
+        <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick="runScanFixLoop(${idJ})">${escHtml(t('scan_fixloop'))}</button>
+        <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick="proposeScanRules(${idJ})">${escHtml(t('scan_propose_rules'))}</button>
       ` : ''}
     </div>
     ${r.notes ? `<div style="font-size:11px;color:var(--text2);margin-top:4px;font-style:italic;">${escHtml(r.notes)}</div>` : ''}
-    ${count > 0 ? `<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:11px;color:var(--accent);">Findings (${count})</summary>
+    ${count > 0 ? `<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:11px;color:var(--accent);">${escHtml(t('render_scan_result_findings', [count]))}</summary>
       <div style="max-height:200px;overflow-y:auto;margin-top:4px;">
         ${(r.findings||[]).map(f => `
           <div style="font-size:11px;padding:2px 0;border-top:1px solid var(--border);display:flex;align-items:flex-start;gap:6px;">
@@ -48626,13 +48627,13 @@ function _renderScanResult(el, prdId, r) {
 
 window.runPRDScan = function(prdId) {
   const el = document.getElementById('prdScanResult_' + prdId);
-  if (el) el.innerHTML = `<span style="opacity:0.7;">${escHtml(t('scan_running')||'Running scan…')}</span>`;
+  if (el) el.innerHTML = `<span style="opacity:0.7;">${escHtml(t('scan_running'))}</span>`;
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId) + '/scan', { method: 'POST' })
     .then(r => {
       if (!r) return;
       const resultEl = document.getElementById('prdScanResult_' + prdId);
       if (resultEl) _renderScanResult(resultEl, prdId, r);
-      showToast(r.pass ? (t('scan_pass')||'Scan passed') : (t('scan_fail')||'Scan failed'), r.pass ? 'success' : 'error', 3000);
+      showToast(r.pass ? t('scan_pass') : t('scan_fail'), r.pass ? 'success' : 'error', 3000);
     })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
@@ -48640,38 +48641,38 @@ window.runPRDScan = function(prdId) {
 window.createScanFixPRD = function(prdId) {
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId) + '/scan/fix', { method: 'POST' })
     .then(prd => {
-      showToast('Fix Automaton created: ' + (prd&&prd.id||''), 'success', 3000);
+      showToast(t('create_scan_fix_prd_fix_automaton_created', [prd&&prd.id||'']), 'success', 3000);
       if (prd && prd.id) renderPRDDetailView(prd.id);
     })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
 function _fixLoopResultText(rep) {
-  if (!rep) return (t('scan_fixloop')||'Fix loop') + '…';
+  if (!rep) return t('scan_fixloop') + '…';
   // Disabled loop: the endpoint returns a plain scan result (verdict,
   // findings) instead of a fix-loop report.
   if (rep.outcome === undefined) {
     const n = (rep.findings||[]).length;
-    return (t('scan_fixloop_disabled')||'Auto-fix loop is disabled, so this ran a plain scan: ')
-      + (rep.verdict||'') + ' — ' + n + ' ' + (t('scan_findings')||'findings');
+    return t('scan_fixloop_disabled')
+      + (rep.verdict||'') + ' — ' + n + ' ' + t('scan_findings');
   }
   const n = (rep.attempts||[]).length;
   switch (rep.outcome) {
     case 'fixed':
-      return (t('scan_fixloop_fixed')||'Fix loop done: scan now passes after') + ' ' + n + (t('scan_fixloop_attempts')||' fix attempt(s)');
+      return t('scan_fixloop_fixed') + ' ' + n + t('scan_fixloop_attempts');
     case 'clean':
-      return t('scan_fixloop_clean')||'Scan passes — nothing to fix';
+      return t('scan_fixloop_clean');
     case 'held':
-      return (t('scan_fixloop_held')||'Fix loop spent its retries; the Automaton is on hold:') + ' ' + (rep.hold_reason||'');
+      return t('scan_fixloop_held') + ' ' + (rep.hold_reason||'');
     default:
-      return (rep.error || (t('scan_fixloop')||'Fix loop') + ': ' + (rep.outcome||''));
+      return (rep.error || t('scan_fixloop') + ': ' + (rep.outcome||''));
   }
 }
 
 window.runScanFixLoop = function(prdId) {
   el: {
     const el = document.getElementById('prdScanResult_' + prdId);
-    if (el) el.innerHTML = `<span style="opacity:0.7;">${escHtml(t('scan_fixloop_running')||'Running fix loop…')}</span>`;
+    if (el) el.innerHTML = `<span style="opacity:0.7;">${escHtml(t('scan_fixloop_running'))}</span>`;
   }
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId) + '/scan/fixloop', { method: 'POST' })
     .then(rep => {
@@ -48690,14 +48691,14 @@ window.runScanFixLoop = function(prdId) {
 };
 
 window.proposeScanRules = function(prdId) {
-  showToast('Proposing rule edits…', 'info', 2000);
+  showToast(t('propose_scan_rules_proposing_rule_edits'), 'info', 2000);
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdId) + '/scan/rules', { method: 'POST' })
     .then(data => {
       const diff = (data && data.proposed_diff) || JSON.stringify(data, null, 2);
       showModal({
-        title: t('scan_propose_rules') || 'Proposed AGENT.md Changes',
+        title: t('scan_propose_rules'),
         body: `<pre style="font-size:11px;max-height:300px;overflow:auto;white-space:pre-wrap;">${escHtml(diff)}</pre>`,
-        confirmLabel: 'Close',
+        confirmLabel: t('action_close'),
         cancelLabel: null,
         onConfirm: () => {}
       });
@@ -48773,7 +48774,7 @@ window.scrollToPRD = function(id) {
       return;
     }
   }
-  showToast('Automaton ' + id + ' not in current filter', 'info', 2500);
+  showToast(t('scroll_to_prd_automaton_not_in_current_filter', [id]), 'info', 2500);
 };
 
 function renderAutonomousView() {
@@ -48821,11 +48822,11 @@ function renderAutonomousView() {
         <button class="output-tab ${st.tab==='events'?'active':''}" data-tab="events" onclick="switchAutomataTab('events')">${escHtml(_automataEventsText('automata_events_tab', 'Events'))}</button>
         <button class="output-tab ${st.tab==='templates'?'active':''}" data-tab="templates" onclick="switchAutomataTab('templates')">${escHtml(t('automata_tab_templates'))}</button>
         <div style="flex:1;"></div>
-        <button id="automataSelectBtn" class="automata-action-btn ${st.selectMode?'active':''}" onclick="toggleAutomataSelectMode()" title="${escHtml(t('automata_select_title')||'Select cards for batch actions')}" style="${st.tab!=='automata'?'display:none;':''}">&#9745;</button>
-        <button id="automataFilterBtn" class="automata-action-btn ${st.filterOpen?'active':''}" onclick="toggleAutomataFilter()" title="Filter" style="${st.tab!=='automata'?'display:none;':''}">⊞</button>
+        <button id="automataSelectBtn" class="automata-action-btn ${st.selectMode?'active':''}" onclick="toggleAutomataSelectMode()" title="${escHtml(t('automata_select_title'))}" style="${st.tab!=='automata'?'display:none;':''}">&#9745;</button>
+        <button id="automataFilterBtn" class="automata-action-btn ${st.filterOpen?'active':''}" onclick="toggleAutomataFilter()" title="${escHtml(t('autonomous_filter_open'))}" style="${st.tab!=='automata'?'display:none;':''}">⊞</button>
         <button id="automataHistoryBtn" class="automata-action-btn ${st.historyOn?'active':''}" onclick="toggleAutomataHistory()" title="${escHtml(st.historyOn ? t('automata_history_on') : t('automata_history_off'))}" style="${st.tab!=='automata'?'display:none;':''}">⏱</button>
-        <button id="automataWatchFilterBtn" class="automata-action-btn ${st.watchFilter?'active':''}" onclick="toggleAutomataWatchFilter()" title="${escHtml(t('automata_watch_filter_title')||'Show watched only')}" style="${st.tab!=='automata'?'display:none;':''}">👁</button>
-        <button id="automataNewTmplBtn" class="btn-primary" style="font-size:12px;padding:5px 12px;display:none;" onclick="openTemplateCreateModal()">＋ ${escHtml(t('automata_tmpl_new_short')||'Template')}</button>
+        <button id="automataWatchFilterBtn" class="automata-action-btn ${st.watchFilter?'active':''}" onclick="toggleAutomataWatchFilter()" title="${escHtml(t('automata_watch_filter_title'))}" style="${st.tab!=='automata'?'display:none;':''}">👁</button>
+        <button id="automataNewTmplBtn" class="btn-primary" style="font-size:12px;padding:5px 12px;display:none;" onclick="openTemplateCreateModal()">＋ ${escHtml(t('automata_tmpl_new_short'))}</button>
         ${_automationActionButtonsHTML(isAutomation)}
       </div>
       ${isAutomation ? _automationBodyHTML() : `${st.tab === 'templates' ? _templatesSubtabsBarHTML() + _automataScopeNoteHtml() : ''}<div id="automataFilterBar" class="automata-filter-bar tag-filter-bar" style="display:${st.filterOpen?'flex':'none'};">
@@ -52252,7 +52253,7 @@ function quickReplyRoute(sessionId, label, value, typeIntoSession) {
         .filter(q => _quickReplyQuestionForSession(q, sid));
       if (!open.length) { runFallback(); return; }
       if (open.length > 1) {
-        showToast(String(t('quick_reply_multiple_questions') || 'This session has more than one open question. Answer them on the Questions page (Automation view).'), 'error', 6000);
+        showToast(String(t('quick_reply_multiple_questions')), 'error', 6000);
         return;
       }
       const q = open[0];
@@ -52261,14 +52262,14 @@ function quickReplyRoute(sessionId, label, value, typeIntoSession) {
         const labels = (Array.isArray(q.options) ? q.options : [])
           .map(o => (o && (o.label || o.id)) ? String(o.label || o.id) : '')
           .filter(Boolean).join(', ');
-        showToast(String(t('quick_reply_refused_no_option') || "Quick reply %1$s doesn't match any option of this session's open question. Options: %2$s")
+        showToast(String(t('quick_reply_refused_no_option'))
           .replace('%1$s', String(label || value || '')).replace('%2$s', labels), 'error', 6000);
         return;
       }
       return _questionAnswerSubmit(q.id, '', optionId, '')
         .then(() => {
           const optLabel = _questionAnswerOptionLabel(q.options, optionId) || optionId;
-          showToast(String(t('quick_reply_answered') || 'Answered with option %1$s').replace('%1$s', optLabel), 'success');
+          showToast(String(t('quick_reply_answered')).replace('%1$s', optLabel), 'success');
           if (typeof window.refreshAutomationQuestions === 'function') window.refreshAutomationQuestions();
         })
         .catch(err => {
@@ -53221,7 +53222,7 @@ function buildAutomationCardHTML(automation, ctx) {
     alsoInHtml: ctx && ctx.alsoIn,
     updatedAt: a.updated_at,
     nowMs: now,
-    primaryHtml: `<button class="btn-secondary work-tile-open" onclick="event.stopPropagation();${open}">${escHtml(t('work_tile_open') || 'Open')}</button>`,
+    primaryHtml: `<button class="btn-secondary work-tile-open" onclick="event.stopPropagation();${open}">${escHtml(t('work_tile_open'))}</button>`,
     bodyHtml: `${memberLines}${idle}${blocked}${_automationBudgetHTML(a)}`,
   });
 }
@@ -56863,7 +56864,7 @@ function _alertsBuildHtml(result) {
     const renderSessionCard = (entry, isSystem) => {
       const visible = entry.alerts.filter(a => matchesFilter(a, entry.sessState || ''));
       if (visible.length === 0) return '';
-      const label = isSystem ? (t('alert_session_system')||'System')
+      const label = isSystem ? t('alert_session_system')
         : (entry.sess ? (entry.sess.name || entry.sess.id) : entry.sessID.split('-').pop());
       const stateColor = entry.sessState === 'waiting_input' ? 'var(--warning,#f59e0b)' : entry.sessState === 'running' ? 'var(--success)' : 'var(--text2)';
       const stateText = entry.sessState === 'waiting_input' ? '🟠 waiting input' : entry.sessState === 'running' ? '🟢 running' : entry.sessState ? '✅ ' + entry.sessState : '';
@@ -56877,8 +56878,8 @@ function _alertsBuildHtml(result) {
              style="padding:8px 12px;background:var(--bg2);cursor:pointer;font-size:13px;flex-wrap:wrap;gap:8px;">
           <span style="font-weight:700;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;">${sessLink}</span>
           ${stateText ? `<span style="color:${stateColor};font-size:11px;white-space:nowrap;">${stateText}</span>` : ''}
-          <span style="color:var(--text2);font-size:11px;white-space:nowrap;">${visible.length} ${visible.length === 1 ? (t('alert_dock_one')||'alert') : (t('alert_dock_many')||'alerts')}${promptHint}</span>
-          <span style="margin-left:auto;color:var(--text2);font-family:var(--mono,monospace);font-size:11px;white-space:nowrap;">${escHtml(t('alert_session_last')||'last')} <span style="overflow-wrap:anywhere;word-break:break-word;">${lastTime}</span></span>
+          <span style="color:var(--text2);font-size:11px;white-space:nowrap;">${visible.length} ${visible.length === 1 ? t('alert_dock_one') : t('alert_dock_many')}${promptHint}</span>
+          <span style="margin-left:auto;color:var(--text2);font-family:var(--mono,monospace);font-size:11px;white-space:nowrap;">${escHtml(t('alert_session_last'))} <span style="overflow-wrap:anywhere;word-break:break-word;">${lastTime}</span></span>
         </div>
         <div id="${grpId}" style="padding:6px 10px;">
           ${visible.map(a => renderRow(a, entry.sessState || '')).join('')}
@@ -56898,7 +56899,7 @@ function _alertsBuildHtml(result) {
   let moreHTML = '';
   if (result.hasMore) {
     const shown = alertList.length;
-    const label = `${t('load_more') || 'Load more'} (${shown}${result.total ? '/' + result.total : ''})`;
+    const label = `${t('load_more')} (${shown}${result.total ? '/' + result.total : ''})`;
     moreHTML = `<div class="list-load-more" style="text-align:center;padding:8px;"><button type="button" class="btn-secondary" id="alertsLoadMore" onclick="alertsLoadMore()">${escHtml(label)}</button></div>`;
   }
 
