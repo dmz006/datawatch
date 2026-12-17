@@ -65,7 +65,7 @@ await runStory(async (page) => {
     // The full-screen reply to a copy-mode request shows the daemon sees the alternate screen.
     await waitFor(async () => {
       const r = await api('/api/command', { text: `tmux-copy-mode ${shortId}` });
-      return /Full-screen app/.test(r.json.result || '');
+      return r.json.code === 'copy_mode_full_screen';
     }, 'the daemon to see the alternate screen');
     if ((await read()) !== '') throw new Error(`the program read input before any scroll click: ${show(await read())}`);
 

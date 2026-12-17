@@ -2454,7 +2454,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 			return replySessionNotFound.reply(sessID)
 		}
 		if alt, inMode, _ := s.manager.PaneScreenState(sess.FullID); alt && !inMode {
-			return replyCommandOutput.reply(fmt.Sprintf("[%s] Full-screen app: Page Up / Page Down go to the app", sessID))
+			return replyCopyModeFullScreen.reply(sessID)
 		}
 		if err := s.manager.EnterCopyMode(sess.FullID); err != nil {
 			return replyCommandError.reply(err.Error())
@@ -2508,12 +2508,12 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 			return replySessionNotFound.reply(sessID)
 		}
 		if _, inMode, _ := s.manager.PaneScreenState(sess.FullID); !inMode {
-			return replyCommandOutput.reply(fmt.Sprintf("[%s] not in scroll mode", sessID))
+			return replyScrollNotActive.reply(sessID)
 		}
 		if err := s.manager.SendPaneKeys(sess.FullID, "-X", "cancel"); err != nil {
 			return replyCommandError.reply(err.Error())
 		}
-		return replyCommandOutput.reply(fmt.Sprintf("[%s] scroll mode left", sessID))
+		return replyScrollModeLeft.reply(sessID)
 	}
 
 	// Handle sendkey command: sends raw tmux key name(s) without appending Enter.
