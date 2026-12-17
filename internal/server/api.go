@@ -2546,7 +2546,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 	switch cmd.Type {
 	case router.CmdNew:
 		if cmd.Text == "" {
-			return replyCommandOutput.reply("Usage: new: <task>")
+			return replyNewUsage.reply()
 		}
 		newOpts := &session.StartOptions{
 			ParentID:              cmd.ParentID,
@@ -2562,12 +2562,12 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 		}
 		// Broadcast updated session list
 		s.broadcastSessionsAsync()
-		return replyCommandOutput.reply(fmt.Sprintf("[%s][%s] Started: %s\nTmux: %s", s.hostname, sess.ID, cmd.Text, sess.TmuxSession))
+		return startedReply(s.hostname, sess.ID, cmd.Text, sess.TmuxSession)
 
 	case router.CmdList:
 		sessions := s.manager.ListSessions()
 		if len(sessions) == 0 {
-			return replyCommandOutput.reply("No active sessions.")
+			return replyNoActiveSessions.reply()
 		}
 		var sb strings.Builder
 		for _, sess := range sessions {
@@ -2588,7 +2588,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 			return replyCommandError.reply(err.Error())
 		}
 		s.broadcastSessionsAsync()
-		return replyCommandOutput.reply(fmt.Sprintf("[%s] Input sent.", cmd.SessionID))
+		return replyInputSent.reply(cmd.SessionID)
 
 	case router.CmdKill:
 		err := s.manager.EndSession(cmd.SessionID, session.EndReason{Caller: endCallerCommandKill, Reason: origin})
@@ -2596,7 +2596,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 			return replyCommandError.reply(err.Error())
 		}
 		s.broadcastSessionsAsync()
-		return replyCommandOutput.reply(fmt.Sprintf("[%s] Killed.", cmd.SessionID))
+		return replySessionKilled.reply(cmd.SessionID)
 
 	case router.CmdTail:
 		n := cmd.TailN
@@ -2612,7 +2612,7 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandR
 	case router.CmdAttach:
 		sess, ok := s.manager.GetSession(cmd.SessionID)
 		if !ok {
-			return replyCommandOutput.reply("Session not found.")
+			return replySessionNotFoundShort.reply()
 		}
 		return replyCommandOutput.reply(session.TmuxAttachCommand(sess.TmuxSession, s.manager.DataDir()))
 
@@ -2829,7 +2829,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				note = replyCommandError.notice(err.Error())
 			} else {
-				note = replyCommandOutput.notice(fmt.Sprintf("[%s][%s] Started: %s\nTmux: %s", s.hostname, sess.ID, d.Task, sess.TmuxSession))
+				started := startedReply(s.hostname, sess.ID, d.Task, sess.TmuxSession)
+				note = NotificationData{Code: started.Code, Args: started.Args}
 				s.broadcastSessionsAsync()
 			}
 			respRaw, _ := json.Marshal(note)

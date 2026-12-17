@@ -500,28 +500,28 @@ func TestDaemonReplyNewCommandRefusalIsCoded(t *testing.T) {
 }
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
-func TestDaemonReplyInterimSentencesStayCommandOutput(t *testing.T) {
+func TestDaemonReplySessionSentencesAreCodedNotCommandOutput(t *testing.T) {
 	s := newTestServer(t, nil, nil)
 	for raw, want := range map[string]string{
-		"list":          "No active sessions.",
-		"attach nosuch": "Session not found.",
+		"list":          "no_active_sessions",
+		"attach nosuch": "session_not_found_short",
 	} {
 		got := replyOf(s, raw)
-		if got.Code != "command_output" || !reflect.DeepEqual(got.Args, []string{want}) || got.Failed {
-			t.Errorf("%s = %+v, want command_output [%s]", raw, got, want)
+		if got.Code != want || len(got.Args) != 0 || got.Failed {
+			t.Errorf("%s = %+v, want %s with no args", raw, got, want)
 		}
 	}
 	usage := s.executeCommand(router.Command{Type: router.CmdNew}, "", "test")
-	if usage.Code != "command_output" || !reflect.DeepEqual(usage.Args, []string{"Usage: new: <task>"}) {
+	if usage.Code != "new_usage" || len(usage.Args) != 0 {
 		t.Errorf("new with no task = %+v", usage)
 	}
 }
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
-func TestDaemonReplyStartedAttachSendAndKillSentencesAreCommandOutput(t *testing.T) {
+func TestDaemonReplyStartedAttachSendAndKillAreCodedAndTheAttachCommandIsData(t *testing.T) {
 	s := newTestServer(t, nil, nil)
 	started := s.executeCommand(router.Command{Type: router.CmdNew, Text: "probe task", ProjectDir: t.TempDir()}, "", "test")
-	if started.Code != "command_output" || len(started.Args) != 1 || !strings.Contains(started.Args[0], "Started: probe task") {
+	if started.Code != "session_started" || len(started.Args) != 4 || started.Args[2] != "probe task" {
 		t.Fatalf("new = %+v", started)
 	}
 	sessions := s.manager.ListSessions()
@@ -532,10 +532,10 @@ func TestDaemonReplyStartedAttachSendAndKillSentencesAreCommandOutput(t *testing
 	if got := replyOf(s, "attach "+id); got.Code != "command_output" || len(got.Args) != 1 || !strings.Contains(got.Args[0], sessions[0].TmuxSession) {
 		t.Errorf("attach = %+v", got)
 	}
-	if got := replyOf(s, "send "+id+": hello"); got.Code != "command_output" || !reflect.DeepEqual(got.Args, []string{"[" + id + "] Input sent."}) {
+	if got := replyOf(s, "send "+id+": hello"); got.Code != "input_sent" || !reflect.DeepEqual(got.Args, []string{id}) {
 		t.Errorf("send = %+v", got)
 	}
-	if got := replyOf(s, "kill "+id); got.Code != "command_output" || !reflect.DeepEqual(got.Args, []string{"[" + id + "] Killed."}) {
+	if got := replyOf(s, "kill "+id); got.Code != "session_killed" || !reflect.DeepEqual(got.Args, []string{id}) {
 		t.Errorf("kill = %+v", got)
 	}
 }
@@ -644,8 +644,8 @@ func TestDaemonReplyWebSocketStartedAndFinishingRefusalNoticesHaveOnlyCodeAndArg
 	if err := conn.WriteMessage(websocket.TextMessage, frame); err != nil {
 		t.Fatal(err)
 	}
-	if got := noticeText(t, conn); !strings.Contains(got, "Started: probe task") {
-		t.Errorf("new_session notice = %q", got)
+	if d := wsNotification(t, conn); d["code"] != "session_started" || !reflect.DeepEqual(sortedKeys(d), []string{"args", "code"}) {
+		t.Errorf("new_session notice = %v", d)
 	}
 
 	fs, id, _ := signalledServer(t)
