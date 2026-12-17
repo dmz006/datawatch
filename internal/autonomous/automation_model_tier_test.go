@@ -83,6 +83,7 @@ func TestAutomationPlanningFieldsRoundTrip(t *testing.T) {
 	// Clearing the planning pair leaves run and verify untouched.
 	upd, err = m.UpdateAutomation(a.ID, upd.Version, AutomationInput{
 		Name:                a.Name,
+		Clear:               []string{"planning_backend", "planning_model"},
 		Backend:             "claude-code",
 		Model:               "sonnet",
 		VerificationBackend: "claude-code",
