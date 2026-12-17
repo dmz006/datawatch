@@ -220,3 +220,27 @@ test('with the German bundle the toasts and the labels of the panels are German 
   assert.ok(seen.includes('Registrierungen (1)'), 'registrations count');
   assert.ok(seen.includes('<code>device_aliases</code>'), 'the code word stays marked up');
 });
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('a missing field in the alias or triple form shows the translated toast and sends nothing', async () => {
+  const h = boot(bundle('de'));
+  h.reply(() => Promise.resolve({}));
+  const forms = [
+    [{ aliasName: 'a', aliasServer: '' }, 'aliasCreate'],
+    [{ aliasName: '', aliasServer: 's' }, 'aliasCreate'],
+    [{ kgSubject: '', kgPredicate: 'p', kgObject: 'o' }, 'kgAddTriple'],
+    [{ kgSubject: 's', kgPredicate: '', kgObject: 'o' }, 'kgAddTriple'],
+    [{ kgSubject: 's', kgPredicate: 'p', kgObject: '' }, 'kgAddTriple'],
+  ];
+  for (const [vals, fn] of forms) {
+    for (const [id, v] of Object.entries(vals)) h.ids[id].value = v;
+    h.sb[fn]();
+  }
+  await tick();
+  assert.equal(h.calls.length, 0, JSON.stringify(h.calls));
+  assert.deepEqual(h.toasts.map(x => x.msg), [
+    'Alias und Server sind erforderlich', 'Alias und Server sind erforderlich',
+    'Subjekt, Prädikat und Objekt sind erforderlich', 'Subjekt, Prädikat und Objekt sind erforderlich',
+    'Subjekt, Prädikat und Objekt sind erforderlich',
+  ]);
+});
