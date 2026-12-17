@@ -10,9 +10,12 @@ import (
 	"github.com/dmz006/datawatch/internal/memory"
 )
 
+// memCountingBackend records what the delete's memory step does to the backend.
 type memCountingBackend struct {
 	memory.Backend
 	lists   int
+	roles   []string
+	saves   []string
 	deletes int
 }
 
@@ -21,12 +24,14 @@ func (b *memCountingBackend) ListRecent(string, int) ([]memory.Memory, error) {
 	return []memory.Memory{{ID: 1}}, nil
 }
 
-func (b *memCountingBackend) ListByRole(string, string, int) ([]memory.Memory, error) {
+func (b *memCountingBackend) ListByRole(_ string, role string, _ int) ([]memory.Memory, error) {
 	b.lists++
+	b.roles = append(b.roles, role)
 	return []memory.Memory{{ID: 1}}, nil
 }
 
-func (b *memCountingBackend) Save(string, string, string, string, string, []float32) (int64, error) {
+func (b *memCountingBackend) Save(dir, _, _, _, _ string, _ []float32) (int64, error) {
+	b.saves = append(b.saves, dir)
 	return 0, nil
 }
 
@@ -64,23 +69,27 @@ func TestAutonomousDeleteRefusedLeavesMemoryAlone(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), "nothing has been removed") {
 		t.Errorf("refusal body lost its text: %s", rr.Body.String())
 	}
-	if mem.lists != 0 || mem.deletes != 0 {
-		t.Errorf("refused delete touched memory: lists=%d deletes=%d, want 0 and 0", mem.lists, mem.deletes)
+	if mem.lists != 0 || mem.deletes != 0 || len(mem.saves) != 0 {
+		t.Errorf("refused delete touched memory: lists=%d deletes=%d saves=%d, want 0, 0, 0", mem.lists, mem.deletes, len(mem.saves))
 	}
 }
 
 // Source: docs/howto/automaton-worktree-cleanup.md, "Deleting an Automaton": a permanent delete runs the memory strategy the caller chose, after the delete is accepted
 func TestAutonomousDeletePurgesMemoryWhenAccepted(t *testing.T) {
 	cases := []struct {
-		name     string
-		strategy string
-		hasPRD   bool
-		wantList bool
+		name      string
+		query     string
+		hasPRD    bool
+		wantList  bool
+		wantSaves int
+		wantRole  string
 	}{
-		{"purge, prd found", "purge", true, true},
-		{"archive, prd found", "archive", true, true},
-		{"purge, prd not found", "purge", false, false},
-		{"keep, prd found", "keep", true, false},
+		{"purge, prd found", "&memory_strategy=purge", true, true, 0, "prd/prd-ok"},
+		{"archive, prd found", "&memory_strategy=archive", true, true, 1, "prd/prd-ok"},
+		{"archive, role filter", "&memory_strategy=archive&archive_role_filter=coder", true, true, 1, "coder"},
+		{"archive, explicit target", "&memory_strategy=archive&archive_to_scope=project-shared", true, true, 1, "prd/prd-ok"},
+		{"purge, prd not found", "&memory_strategy=purge", false, false, 0, ""},
+		{"keep, prd found", "&memory_strategy=keep", true, false, 0, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -88,7 +97,7 @@ func TestAutonomousDeletePurgesMemoryWhenAccepted(t *testing.T) {
 			spy := &prdWithProjectAutonomous{hasPRD: tc.hasPRD}
 			s := &Server{autonomousMgr: spy, memoryBackend: mem}
 
-			req := httptest.NewRequest(http.MethodDelete, "/api/autonomous/prds/prd-ok?hard=true&memory_strategy="+tc.strategy, nil)
+			req := httptest.NewRequest(http.MethodDelete, "/api/autonomous/prds/prd-ok?hard=true"+tc.query, nil)
 			rr := httptest.NewRecorder()
 			s.handleAutonomousPRDs(rr, req)
 
@@ -99,7 +108,16 @@ func TestAutonomousDeletePurgesMemoryWhenAccepted(t *testing.T) {
 				t.Fatalf("DeletePRD calls=%v, want one", spy.deleteCalls)
 			}
 			if got := mem.lists > 0; got != tc.wantList {
-				t.Errorf("memory purge ran=%v, want %v (lists=%d)", got, tc.wantList, mem.lists)
+				t.Errorf("memory list ran=%v, want %v (lists=%d)", got, tc.wantList, mem.lists)
+			}
+			if len(mem.saves) != tc.wantSaves {
+				t.Errorf("archive saves=%d, want %d", len(mem.saves), tc.wantSaves)
+			}
+			if tc.wantSaves > 0 && (len(mem.saves) == 0 || mem.saves[0] != "/proj") {
+				t.Errorf("archive target dir=%v, want [/proj]", mem.saves)
+			}
+			if tc.wantList && (len(mem.roles) == 0 || mem.roles[0] != tc.wantRole) {
+				t.Errorf("first list role=%v, want %q", mem.roles, tc.wantRole)
 			}
 		})
 	}

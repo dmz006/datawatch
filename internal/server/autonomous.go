@@ -1129,7 +1129,7 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 					http.Error(w, err.Error(), http.StatusBadRequest)
 					return
 				}
-				if memScope && hasPRD {
+				if hasPRD {
 					prdRef := memory.ScopeRef{Scope: memory.ScopePRDShared, Project: projectDir, PRDID: id}
 					if memStrat == "archive" {
 						archiveFilter := memory.SeedFilter{}
