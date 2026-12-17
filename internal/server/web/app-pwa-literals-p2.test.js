@@ -43,7 +43,7 @@ const OLD_FALLBACKS = [
   'Up to 50 paths. Empty lines + leading/trailing whitespace get stripped.', 'Up to 50 paths.',
   'Edit story', 'Description', 'Add story', 'Add task', 'Short story title', 'Short task title', 'Spec',
   'Concrete instructions for the worker session — include file paths and context',
-  "Empty = inherit the Automaton\\'s default execution profile. A name overrides for this story only.",
+  "Empty = inherit the Automaton's default execution profile. A name overrides for this story only.", 'Title',
 ];
 
 const SAME_AS_ENGLISH = {
