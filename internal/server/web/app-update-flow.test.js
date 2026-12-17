@@ -72,6 +72,9 @@ for (const lang of LANGS) {
     const unknown = overlay(lang, { version: '1.2.3', phase: 'starting', downloaded: 2048, total: 0 });
     assert.equal(unknown.updPhase.textContent, b.update_phase_starting);
     assert.equal(unknown.updMeta.textContent, fill(b.update_progress_unknown_total, ['2.0 KB']));
+    // Source: app.js:2348 — an unknown phase passes through untranslated; no locale key is invented for it
+    const weird = overlay(lang, { version: '1', phase: 'weird' });
+    assert.equal(weird.updPhase.textContent, 'weird');
   });
 
   // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
