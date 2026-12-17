@@ -714,8 +714,7 @@ type Manager struct {
 	secretScanAuditFn audit.SecretScanReporter
 
 	// pushAlertFn delivers operator alerts for one-shot push failures.
-	// Called as fn("warn", title, body). Nil = no alert (state still
-	// recorded on the session).
+	// Nil = no alert (state still recorded on the session).
 	pushAlertFn func(n alerts.Notice)
 
 	// probeClaudeAliveFunc (BL355) — test injection point; overrides probeClaudeAlive.
