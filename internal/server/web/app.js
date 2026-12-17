@@ -1755,6 +1755,10 @@ function sharedFetch(url) {
 window.sharedFetch = sharedFetch;
 
 // ── Message handlers ─────────────────────────────────────────────────────────
+function daemonReplyText(data) {
+  return t('daemon_reply_' + data.code, Array.isArray(data.args) ? data.args : []);
+}
+
 function handleMessage(msg) {
   switch (msg.type) {
     case 'sessions':
@@ -2004,13 +2008,13 @@ function handleMessage(msg) {
       }
       break;
     case 'notification':
-      if (msg.data && msg.data.message) {
+      if (msg.data && typeof msg.data.code === 'string' && msg.data.code) {
         // Suppress "Input sent" type notifications when viewing the session
         if (state.activeView === 'session-detail' && state.activeSession &&
-            msg.data.message.includes(state.activeSession.split('-').pop())) {
+            Array.isArray(msg.data.args) && msg.data.args.includes(state.activeSession.split('-').pop())) {
           break;
         }
-        showToast(msg.data.message);
+        showToast(daemonReplyText(msg.data));
       }
       break;
     case 'error':
@@ -56966,10 +56970,10 @@ function alertSendCmd(sessID, command) {
   quickReplyRoute(sessID, command, command, () => {
     apiFetch('/api/command', { method: 'POST', body: { text: 'send ' + sessID.split('-').pop() + ': ' + command } })
       .then(r => {
-        // A refused send is a successful response whose result says so.
-        const result = String((r && r.result) || '');
-        if (result.startsWith('Error:')) showToast(result, 'error');
-        else showToast('Sent: ' + command);
+        // A refused send is a successful response whose failed field says so.
+        if (r && r.failed === true) showToast(daemonReplyText(r), 'error');
+        else if (r && typeof r.code === 'string') showToast('Sent: ' + command);
+        else showToast(daemonReplyText({ code: 'command_error', args: [JSON.stringify(r)] }), 'error');
         renderAlertsView();
       })
       .catch(e => showToast('Error: ' + e.message, 'error'));

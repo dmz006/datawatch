@@ -131,7 +131,7 @@ daemon starts it at boot and runs it every `session.finalise_interval_minutes`
 | `GET /api/sessions` | List sessions (active + recent). Filter via `?name=`, `?state=`, `?backend=`, `?alive=`; compact list via `?view=summary`, narrow with `?since=` / `?states=` — see [Compact session list](#compact-session-list-viewsummary). |
 | `POST /api/sessions/start` | Start a new session. Body: `{task, project_dir, backend, name?, template?, effort?, one_shot?, skip_snapshot?, tags?}`. `tags` is an array of tag IDs the session carries from the start; an unknown ID refuses the start with 404. `one_shot` terminates the session on `DATAWATCH_COMPLETE:`. `skip_snapshot` (bool, default false) is for planning/judgment sessions: when true the session must never stage or commit the repo — both the pre-session snapshot commit and the completion commit are skipped. |
 | `GET /api/output?id=&n=` | Last N output lines. |
-| `POST /api/command` | Send raw input to a session's tmux pane. |
+| `POST /api/command` | Send raw input to a session's tmux pane. The answer is `{code, args, failed}`. |
 | `POST /api/sessions/kill` | Kill the underlying backend; tmux pane stays. |
 | `POST /api/sessions/rename` | Rename a session. |
 | `POST /api/sessions/tags` | Replace a session's own tags. Body: `{id, tag_ids}`; `id` is the full or short session ID. Duplicates are dropped (first wins); an unknown tag ID is refused with 404 and nothing is written. Returns the session with `tags` and `inherited_tags`. Needs the federation sessions-write capability. See [Session tags](#session-tags). |

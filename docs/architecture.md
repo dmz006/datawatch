@@ -301,6 +301,8 @@ The WebSocket protocol uses typed JSON envelopes:
 
 By default every server-to-client message is broadcast to every connected client. The PWA subscribes to a specific session via `{ "type": "subscribe", "data": { "session_id": "..." } }` to receive output lines for that session. A client can send `hello` to receive per-session deltas instead of whole-list `sessions` frames, compact session records, and terminal output only for the sessions it subscribed to (`unsubscribe` ends one) — see [api/mobile-surface.md](api/mobile-surface.md#low-bandwidth-client-flow).
 
+A `notification` frame carries `code` and `args` and no sentence. The client shows its own translation of `daemon_reply_<code>` filled with `args`. `POST /api/command` answers `code`, `args` and `failed`. A reply that is data, such as the help text or a list of sessions, uses the code `command_output` with the data as its one arg.
+
 See [docs/pwa-setup.md](pwa-setup.md) for deployment and usage instructions.
 
 ---

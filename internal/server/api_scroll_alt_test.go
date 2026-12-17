@@ -23,8 +23,9 @@ func scrollAltFixture(t *testing.T, st session.FakeScreenState) (*Server, *sessi
 	return s, fake, sess.FullID
 }
 
-func scrollAltRun(s *Server, text string) string {
-	return s.executeCommand(router.Command{}, text, "test")
+func scrollAltRun(t *testing.T, s *Server, text string) string {
+	t.Helper()
+	return renderedReply(t, s.executeCommand(router.Command{}, text, "test"))
 }
 
 func scrollAltKeys(fake *session.FakeTmux) [][]string {
@@ -40,7 +41,7 @@ func scrollAltKeys(fake *session.FakeTmux) [][]string {
 // Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
 func TestScrollAltCopyModeOnAFullScreenProgramIsNotEntered(t *testing.T) {
 	s, fake, id := scrollAltFixture(t, session.FakeScreenState{AlternateOn: true})
-	got := scrollAltRun(s, "tmux-copy-mode "+id)
+	got := scrollAltRun(t, s, "tmux-copy-mode "+id)
 	if fake.Count("copy-mode") != 0 {
 		t.Errorf("copy-mode was entered on a full-screen program")
 	}
@@ -52,7 +53,7 @@ func TestScrollAltCopyModeOnAFullScreenProgramIsNotEntered(t *testing.T) {
 // Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
 func TestScrollAltCopyModeOnPlainOutputIsEntered(t *testing.T) {
 	s, fake, id := scrollAltFixture(t, session.FakeScreenState{})
-	got := scrollAltRun(s, "tmux-copy-mode "+id)
+	got := scrollAltRun(t, s, "tmux-copy-mode "+id)
 	if fake.Count("copy-mode") != 1 {
 		t.Errorf("copy-mode calls = %d, want 1", fake.Count("copy-mode"))
 	}
@@ -65,7 +66,7 @@ func TestScrollAltCopyModeOnPlainOutputIsEntered(t *testing.T) {
 func TestScrollAltPageKeysGoToAFullScreenProgram(t *testing.T) {
 	for cmd, want := range map[string]string{"tmux-page-up": "PPage", "tmux-page-down": "NPage"} {
 		s, fake, id := scrollAltFixture(t, session.FakeScreenState{AlternateOn: true})
-		got := scrollAltRun(s, cmd+" "+id)
+		got := scrollAltRun(t, s, cmd+" "+id)
 		keys := scrollAltKeys(fake)
 		if len(keys) != 1 || len(keys[0]) != 1 || keys[0][0] != want {
 			t.Errorf("%s sent %v, want [[%s]]", cmd, keys, want)
@@ -80,7 +81,7 @@ func TestScrollAltPageKeysGoToAFullScreenProgram(t *testing.T) {
 func TestScrollAltPageKeysOnPlainOutputUseCopyMode(t *testing.T) {
 	for cmd, want := range map[string]string{"tmux-page-up": "page-up", "tmux-page-down": "page-down"} {
 		s, fake, id := scrollAltFixture(t, session.FakeScreenState{})
-		scrollAltRun(s, cmd+" "+id)
+		scrollAltRun(t, s, cmd+" "+id)
 		keys := scrollAltKeys(fake)
 		if len(keys) != 1 || strings.Join(keys[0], " ") != "-X "+want {
 			t.Errorf("%s sent %v, want [[-X %s]]", cmd, keys, want)
@@ -92,7 +93,7 @@ func TestScrollAltPageKeysOnPlainOutputUseCopyMode(t *testing.T) {
 func TestScrollAltPageKeysInCopyModeStayInCopyMode(t *testing.T) {
 	for cmd, want := range map[string]string{"tmux-page-up": "page-up", "tmux-page-down": "page-down"} {
 		s, fake, id := scrollAltFixture(t, session.FakeScreenState{AlternateOn: true, InMode: true})
-		scrollAltRun(s, cmd+" "+id)
+		scrollAltRun(t, s, cmd+" "+id)
 		keys := scrollAltKeys(fake)
 		if len(keys) != 1 || strings.Join(keys[0], " ") != "-X "+want {
 			t.Errorf("%s sent %v, want [[-X %s]]", cmd, keys, want)
@@ -103,7 +104,7 @@ func TestScrollAltPageKeysInCopyModeStayInCopyMode(t *testing.T) {
 // Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
 func TestScrollAltCopyModeWhenAlreadyInCopyModeIsEntered(t *testing.T) {
 	s, fake, id := scrollAltFixture(t, session.FakeScreenState{AlternateOn: true, InMode: true})
-	scrollAltRun(s, "tmux-copy-mode "+id)
+	scrollAltRun(t, s, "tmux-copy-mode "+id)
 	if fake.Count("copy-mode") != 1 {
 		t.Errorf("copy-mode calls = %d, want 1", fake.Count("copy-mode"))
 	}
@@ -112,7 +113,7 @@ func TestScrollAltCopyModeWhenAlreadyInCopyModeIsEntered(t *testing.T) {
 // Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
 func TestScrollAltExitCancelsCopyModeOnly(t *testing.T) {
 	s, fake, id := scrollAltFixture(t, session.FakeScreenState{InMode: true})
-	got := scrollAltRun(s, "tmux-scroll-exit "+id)
+	got := scrollAltRun(t, s, "tmux-scroll-exit "+id)
 	keys := scrollAltKeys(fake)
 	if len(keys) != 1 || strings.Join(keys[0], " ") != "-X cancel" {
 		t.Errorf("exit sent %v, want [[-X cancel]]", keys)
@@ -125,7 +126,7 @@ func TestScrollAltExitCancelsCopyModeOnly(t *testing.T) {
 // Source: docs/howto/sessions-deep-dive.md, "Scroll" (terminal toolbar list): Page Up and Page Down scroll what the operator is looking at, and leaving scroll mode returns to the live screen
 func TestScrollAltExitOutsideCopyModeSendsNothing(t *testing.T) {
 	s, fake, id := scrollAltFixture(t, session.FakeScreenState{AlternateOn: true})
-	got := scrollAltRun(s, "tmux-scroll-exit "+id)
+	got := scrollAltRun(t, s, "tmux-scroll-exit "+id)
 	if keys := scrollAltKeys(fake); len(keys) != 0 {
 		t.Errorf("exit sent %v outside copy-mode, want nothing", keys)
 	}
@@ -138,7 +139,7 @@ func TestScrollAltExitOutsideCopyModeSendsNothing(t *testing.T) {
 func TestScrollAltUnknownSessionIsNotFound(t *testing.T) {
 	s, fake, _ := scrollAltFixture(t, session.FakeScreenState{})
 	for _, cmd := range []string{"tmux-copy-mode", "tmux-page-up", "tmux-page-down", "tmux-scroll-exit"} {
-		if got := scrollAltRun(s, cmd+" nope"); got != "Session nope not found" {
+		if got := scrollAltRun(t, s, cmd+" nope"); got != "Session nope not found" {
 			t.Errorf("%s reply = %q", cmd, got)
 		}
 	}
@@ -153,7 +154,7 @@ func TestScrollAltFailedKeySendIsReportedAsAnError(t *testing.T) {
 		st := session.FakeScreenState{InMode: cmd == "tmux-scroll-exit"}
 		s, fake, id := scrollAltFixture(t, st)
 		fake.FailNextOp = map[string]int{"pane-keys": 1, "copy-mode": 1}
-		if got := scrollAltRun(s, cmd+" "+id); !strings.HasPrefix(got, "Error: ") {
+		if got := scrollAltRun(t, s, cmd+" "+id); !strings.HasPrefix(got, "Error: ") {
 			t.Errorf("%s reply = %q, want an error", cmd, got)
 		}
 	}
@@ -163,7 +164,7 @@ func TestScrollAltFailedKeySendIsReportedAsAnError(t *testing.T) {
 func TestScrollAltUnreadableScreenStateKeepsTheCopyModePath(t *testing.T) {
 	s, fake, id := scrollAltFixture(t, session.FakeScreenState{AlternateOn: true})
 	fake.FailNextOp = map[string]int{"screen-state": 1}
-	got := scrollAltRun(s, "tmux-copy-mode "+id)
+	got := scrollAltRun(t, s, "tmux-copy-mode "+id)
 	if fake.Count("copy-mode") != 1 || got != "["+id+"] Copy mode entered" {
 		t.Errorf("reply = %q, copy-mode calls = %d, want the copy-mode path", got, fake.Count("copy-mode"))
 	}

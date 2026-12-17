@@ -18033,10 +18033,19 @@ components:
 
     CommandResponse:
       type: object
+      required: [code, args, failed]
       properties:
-        result:
+        code:
           type: string
-          description: Human-readable result message
+          description: Stable id of the reply.
+        args:
+          type: array
+          items:
+            type: string
+          description: Values for the placeholders of the reply, in order.
+        failed:
+          type: boolean
+          description: True when the daemon refused the command.
 
     HealthResponse:
       type: object

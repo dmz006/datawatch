@@ -471,7 +471,7 @@ func TestWSOutputScope_ConfigDefaultReadLive(t *testing.T) {
 	}
 	applyConfigPatch(s.cfg, map[string]interface{}{"server.ws_output_scope_default": "subscribed"})
 	s.hub.BroadcastOutput("testhost-a", []string{"x"})
-	s.hub.BroadcastNotification("sentinel")
+	s.hub.BroadcastNotification(replyCommandOutput.notice("sentinel"))
 	if m := next(); m.Type != MsgNotification {
 		t.Fatalf("after switching to subscribed: got %s, want output suppressed", m.Type)
 	}
