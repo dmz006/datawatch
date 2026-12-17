@@ -104,8 +104,8 @@ func (n *notices) wantOne(t *testing.T, title, body string) {
 	if len(n.titles) != 1 || n.titles[0] != title {
 		t.Fatalf("notices = %q, want one: %q", n.titles, title)
 	}
-	if n.kinds[0] != "external warn" {
-		t.Errorf("notice = %q, want external warn", n.kinds[0])
+	if n.kinds[0] != "session_startup_dialog_left warn" {
+		t.Errorf("notice = %q, want session_startup_dialog_left warn", n.kinds[0])
 	}
 	if n.bodies[0] != body {
 		t.Errorf("notice body = %q, want only the session's name", n.bodies[0])
