@@ -62,6 +62,7 @@ type startupVariant struct {
 	webhookPort bool
 	upLine      string
 	extraYAML   string
+	seed        func(dataDir string)
 }
 
 func startStartupDaemonAs(t *testing.T, v startupVariant, mcpList string, recorded ...string) *startupDaemon {
@@ -109,6 +110,9 @@ func startStartupDaemonOnce(t *testing.T, bin string, v startupVariant, mcpList 
 		if err := os.WriteFile(filepath.Join(dirs["data"], "channel-mcp-registrations.json"), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if v.seed != nil {
+		v.seed(dirs["data"])
 	}
 	listFile := filepath.Join(root, "mcp-list")
 	if err := os.WriteFile(listFile, []byte(mcpList), 0o600); err != nil {
