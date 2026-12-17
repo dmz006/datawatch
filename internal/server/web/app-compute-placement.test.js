@@ -184,6 +184,7 @@ test('loadGeneralConfig renders the placements card and the ask queue skeleton',
 
 test('loadComputePlacementAsks renders an ask with its per-node refusal reasons', async () => {
   const sandbox = newSandbox()
+  sandbox.window._i18n.bundle = JSON.parse(fs.readFileSync(path.join(here, 'locales', 'en.json'), 'utf8'))
   const body = makeStubElement()
   sandbox.document.getElementById = (id) => (id === 'place_asks_body' ? body : makeStubElement())
 
@@ -238,6 +239,7 @@ test('placementAskRow shows a decided ask as text, with no buttons', async () =>
 
 test('decidePlacement approves then re-renders the queue from the server', async () => {
   const sandbox = newSandbox()
+  sandbox.window._i18n.bundle = JSON.parse(fs.readFileSync(path.join(here, 'locales', 'en.json'), 'utf8'))
   const body = makeStubElement()
   sandbox.document.getElementById = (id) => (id === 'place_asks_body' ? body : makeStubElement())
 
@@ -262,12 +264,13 @@ test('decidePlacement approves then re-renders the queue from the server', async
 
   const put = calls.find(c => c.url.endsWith('/ask-7/approve'))
   assert.ok(put, 'the decision must POST to /api/compute/placements/ask-7/approve')
-  assert.ok(String(body.innerHTML).includes('No placement asks pending.'),
+  assert.ok(String(body.innerHTML).includes(JSON.parse(fs.readFileSync(path.join(here, 'locales', 'en.json'), 'utf8')).settings_compute_placement_no_pending),
     'after a successful approve the queue re-renders empty from the server, not from stale DOM')
 })
 
 test('decidePlacement still re-renders when the server says the ask is already decided', async () => {
   const sandbox = newSandbox()
+  sandbox.window._i18n.bundle = JSON.parse(fs.readFileSync(path.join(here, 'locales', 'en.json'), 'utf8'))
   const body = makeStubElement()
   sandbox.document.getElementById = (id) => (id === 'place_asks_body' ? body : makeStubElement())
 
@@ -282,7 +285,7 @@ test('decidePlacement still re-renders when the server says the ask is already d
 
   const call = calls.find(c => c.url.endsWith('/ask-7/deny'))
   assert.ok(call, 'the deny must POST to /api/compute/placements/ask-7/deny')
-  assert.ok(String(body.innerHTML).includes('No placement asks pending.'),
+  assert.ok(String(body.innerHTML).includes(JSON.parse(fs.readFileSync(path.join(here, 'locales', 'en.json'), 'utf8')).settings_compute_placement_no_pending),
     'even on a 409 the queue refreshes from the server — no stale row left behind')
 })
 

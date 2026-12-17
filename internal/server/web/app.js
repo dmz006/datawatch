@@ -26870,18 +26870,18 @@ window._prdCloseModal = _prdCloseModal;
 // decision). Reads the existing set_permission_mode REST action.
 function openPRDSetPermissionModeModal(prdID, current) {
   const modes = ['', 'default', 'plan', 'acceptEdits', 'auto', 'bypassPermissions', 'dontAsk'];
-  const opts = modes.map(m => `<option value="${escHtml(m)}" ${m === current ? 'selected' : ''}>${escHtml(m || '— inherit session/config default —')}</option>`).join('');
+  const opts = modes.map(m => `<option value="${escHtml(m)}" ${m === current ? 'selected' : ''}>${escHtml(m || t('open_prdset_permission_mode_modal_inherit_session_config_default'))}</option>`).join('');
   _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_permission_mode_title')||'Automaton permission mode'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_permission_mode_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:11px;color:var(--text2);">${t('prd_permission_mode_hint')||'claude-code --permission-mode default for tasks spawned under this automaton. Inherited by each task unless overridden there.'}</div>
+      <div style="font-size:11px;color:var(--text2);">${t('prd_permission_mode_hint')}</div>
       <select id="prdSetPermissionMode" class="form-select">${opts}</select>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -26889,8 +26889,8 @@ function openPRDSetPermissionModeModal(prdID, current) {
     apiFetch('/api/autonomous/prds/' + encodeURIComponent(prdID) + '/set_permission_mode', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ permission_mode: mode, actor: 'operator' }),
-    }).then(() => { showToast(t('prd_permission_mode_updated')||'Permission mode updated', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+    }).then(() => { showToast(t('prd_permission_mode_updated'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
   });
 }
 window.openPRDSetPermissionModeModal = openPRDSetPermissionModeModal;
@@ -26981,12 +26981,12 @@ function openPRDSettingsModal(prdID) {
           ? prd.notify_events_effective.events : [];
         const notifyEffectiveText = neffEvents.length
           ? neffEvents.map(k => escHtml(k)).join(', ')
-          : escHtml(t('notify_events_none')||'none');
+          : escHtml(t('notify_events_none'));
         const notifyKindOptions = _renderNotifyKindOptions(prd.notify_events || [], notifyInherit);
         _prdMountModal(`
           <div class="response-modal-header">
-            <strong>${escHtml(t('prd_settings_modal_title')||'Automaton settings')}</strong>
-            <button class="btn-icon" onclick="_prdCloseModal()" title="${escHtml(t('btn_close')||'Close')}">&#10005;</button>
+            <strong>${escHtml(t('prd_settings_modal_title'))}</strong>
+            <button class="btn-icon" onclick="_prdCloseModal()" title="${escHtml(t('btn_close'))}">&#10005;</button>
           </div>
           <!-- v6.7.5 — gap tightened from 10px to 6px; field-group internal
                spacing standardised; footer separated by a thin border + 6px
@@ -26996,7 +26996,7 @@ function openPRDSettingsModal(prdID) {
                so spacing matches the new-automaton wizard. -->
           <form id="prdModalForm" class="response-modal-body wizard-mobile prd-settings-modal" style="display:flex;flex-direction:column;gap:6px;">
             <div class="wizard-field">
-              <label class="wizard-label">${escHtml(t('prd_settings_type_label')||'Type')}</label>
+              <label class="wizard-label">${escHtml(t('prd_settings_type_label'))}</label>
               <select id="prdSettingsType" class="form-select">
                 <option value="" ${!cur.type?'selected':''}>—</option>
                 ${['software','research','operational','personal'].map(v => `<option value="${v}" ${cur.type===v?'selected':''}>${v}</option>`).join('')}
@@ -27019,25 +27019,25 @@ function openPRDSettingsModal(prdID) {
             </div>
             <div class="wizard-grid-mobile">
               <div class="wizard-field">
-                <label class="wizard-label">${escHtml(t('prd_new_backend_label')||'Execution backend (tasks)')}</label>
+                <label class="wizard-label">${escHtml(t('prd_new_backend_label'))}</label>
                 ${renderBackendSelect('prdSettingsBackend', cur.backend, `refreshLLMModelField('prdSettingsModelWrap','prdSettingsModelInner','prdSettingsBackend','')`)}
               </div>
               <div class="wizard-field">
-                <label class="wizard-label">${escHtml(t('prd_new_effort_label')||'Effort')}</label>
+                <label class="wizard-label">${escHtml(t('prd_new_effort_label'))}</label>
                 ${renderEffortSelect('prdSettingsEffort', cur.effort, '')}
               </div>
               <div class="wizard-field" id="prdSettingsModelWrap" style="display:none;">
-                <label class="wizard-label">${escHtml(t('prd_new_model_label')||'Model (optional)')}</label>
+                <label class="wizard-label">${escHtml(t('prd_new_model_label'))}</label>
                 <div id="prdSettingsModelInner"></div>
               </div>
             </div>
             <div class="wizard-field">
-              <label class="wizard-label">Planning backend (decompose)</label>
+              <label class="wizard-label">${escHtml(t('open_prdsettings_modal_planning_backend_decompose'))}</label>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
                 ${renderBackendSelect('prdSettingsDecompositionProfile', cur.decomposition_profile, `refreshLLMModelField('prdSettingsDecompModelWrap','prdSettingsDecompModelInner','prdSettingsDecompositionProfile','')`, true)}
                 <div id="prdSettingsDecompModelWrap" style="display:none;"><div id="prdSettingsDecompModelInner"></div></div>
               </div>
-              <div style="font-size:10px;color:var(--text2);margin-top:2px;">Any configured LLM — opencode/claude-code get full codebase tool access; ollama/openwebui run headless. Empty = use global autonomous.planning_backend.</div>
+              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('open_prdsettings_modal_any_configured_llm_opencode_claude'))}</div>
             </div>
             <!-- v6.13.4 — operator: "skills should be a selectable list
                  from what is installed... if no skills installed say
@@ -27045,7 +27045,7 @@ function openPRDSettingsModal(prdID) {
                  isn't necessary". Render a chip-picker that loads from
                  /api/skills; empty state shows "No skills available". -->
             <div class="wizard-field">
-              <label class="wizard-label">${escHtml(t('prd_settings_skills_label')||'Skills')}</label>
+              <label class="wizard-label">${escHtml(t('prd_settings_skills_label'))}</label>
               <div id="prdSettingsSkillsPicker" class="skill-chip-picker" data-current="${escHtml(cur.skills)}">
                 <span style="color:var(--text2);font-size:11px;">${loadingEyeBlock()}</span>
               </div>
@@ -27053,7 +27053,7 @@ function openPRDSettingsModal(prdID) {
             </div>
             <!-- BL370 — per-PRD task concurrency. 0 = use global config default (sequential if not set). -->
             <div class="wizard-field" style="margin-top:2px;">
-              <label class="wizard-label">${escHtml(t('prd_settings_concurrency_label')||'Max concurrent tasks (0 = global default)')}</label>
+              <label class="wizard-label">${escHtml(t('prd_settings_concurrency_label'))}</label>
               <input type="number" id="prdSettingsConcurrency" class="form-input" min="0" max="32" value="${cur.max_concurrent_tasks}" placeholder="0" style="width:80px;" />
               <div style="font-size:10px;color:var(--text2);margin-top:2px;">0 or 1 = sequential · 2+ = fan out independent tasks in parallel</div>
             </div>
@@ -27071,9 +27071,9 @@ function openPRDSettingsModal(prdID) {
               <div style="font-size:11px;color:var(--text2);margin-top:2px;" id="prdSettingsProjectMsg"></div>
             </div>
             <div class="wizard-field" style="margin-top:2px;">
-              <label class="wizard-label">${escHtml(t('prd_settings_priority_label')||'Capacity queue priority (higher runs first)')}</label>
+              <label class="wizard-label">${escHtml(t('prd_settings_priority_label'))}</label>
               <input type="number" id="prdSettingsPriority" class="form-input" min="-100" max="100" value="${cur.priority}" placeholder="0" style="width:80px;" />
-              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('prd_settings_priority_hint')||'Used when tasks wait for free capacity.')}</div>
+              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('prd_settings_priority_hint'))}</div>
             </div>
             <div class="wizard-grid-mobile" style="margin-top:2px;">
               <div class="wizard-field">
@@ -27093,11 +27093,11 @@ function openPRDSettingsModal(prdID) {
               </div>
             </div>
             <div class="wizard-field" style="margin-top:2px;">
-              <label class="wizard-label">${escHtml(t('prd_settings_write_dirs_label')||'Writable directories (comma-separated, absolute; empty = project dir)')}</label>
+              <label class="wizard-label">${escHtml(t('prd_settings_write_dirs_label'))}</label>
               <input type="text" id="prdSettingsWriteDirs" class="form-input" value="${escHtml(cur.write_dirs)}" placeholder="${escHtml(prd.project_dir||'')}" />
-              <label class="wizard-label" style="margin-top:6px;">${escHtml(t('prd_settings_read_dirs_label')||'Read-only directories (comma-separated, absolute)')}</label>
+              <label class="wizard-label" style="margin-top:6px;">${escHtml(t('prd_settings_read_dirs_label'))}</label>
               <input type="text" id="prdSettingsReadDirs" class="form-input" value="${escHtml(cur.read_dirs)}" />
-              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('prd_settings_dirs_hint')||'Workers may not read or write outside these directories.')}</div>
+              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('prd_settings_dirs_hint'))}</div>
             </div>
             <!-- v6.13.2 — operator: "guided mode is weirdly right justified
                  but checkbox is left". Switched to a single .wizard-checkbox-row
@@ -27105,46 +27105,46 @@ function openPRDSettingsModal(prdID) {
                  pattern); checkbox + label flow left-to-right naturally. -->
             <label class="wizard-checkbox-row" style="margin-top:4px;">
               <input type="checkbox" id="prdSettingsGuidedMode" ${cur.guided_mode?'checked':''}>
-              <span>${escHtml(t('prd_settings_guided_label')||'Guided mode — pause for operator after each story for review')}</span>
+              <span>${escHtml(t('prd_settings_guided_label'))}</span>
             </label>
             <label class="wizard-checkbox-row" style="margin-top:4px;">
               <input type="checkbox" id="prdSettingsContinueOnStoryFailure" ${cur.continue_on_story_failure?'checked':''}>
-              <span>${escHtml(t('prd_settings_continue_on_story_failure_label')||'Continue past a failed story instead of halting (default: halt for re-edit/rerun)')}</span>
+              <span>${escHtml(t('prd_settings_continue_on_story_failure_label'))}</span>
             </label>
             <!-- BL407 Phase 5 — Git section: AutoPR + base-branch override
                  are operator-settable; branch/PR link are read-only
                  runtime state, shown only once the executor has set them. -->
             <div class="wizard-field" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
-              <label class="wizard-label">${escHtml(t('prd_settings_git_section_label')||'Git')}</label>
+              <label class="wizard-label">${escHtml(t('prd_settings_git_section_label'))}</label>
               <label class="wizard-checkbox-row">
                 <input type="checkbox" id="prdSettingsGitAutoPR" ${cur.git_auto_pr?'checked':''}>
-                <span>${escHtml(t('prd_settings_git_auto_pr_label')||'Auto-PR — push the branch and open a PR automatically on completion')}</span>
+                <span>${escHtml(t('prd_settings_git_auto_pr_label'))}</span>
               </label>
-              <div style="font-size:10px;color:var(--text2);margin:2px 0 6px;">${escHtml(t('prd_settings_git_auto_pr_hint')||'Review before enabling on an automaton whose task specs you don’t fully trust — this calls out to GitHub on your own gh credentials with no per-call confirmation.')}</div>
-              <label class="wizard-label">${escHtml(t('prd_settings_git_base_branch_label')||'Base branch override (empty = repo’s own default branch)')}</label>
+              <div style="font-size:10px;color:var(--text2);margin:2px 0 6px;">${escHtml(t('prd_settings_git_auto_pr_hint'))}</div>
+              <label class="wizard-label">${escHtml(t('prd_settings_git_base_branch_label'))}</label>
               <input type="text" id="prdSettingsGitBaseBranch" class="form-input" value="${escHtml(cur.git_base_branch)}" placeholder="main" />
-              <label class="wizard-label" style="margin-top:6px;">${escHtml(t('prd_settings_git_push_label')||'Push on completion')}</label>
+              <label class="wizard-label" style="margin-top:6px;">${escHtml(t('prd_settings_git_push_label'))}</label>
               <select id="prdSettingsGitPush" class="form-select">
-                <option value="" ${cur.git_push_on_complete===''?'selected':''}>${escHtml(t('prd_settings_git_push_inherit')||'Inherit daemon setting')}</option>
+                <option value="" ${cur.git_push_on_complete===''?'selected':''}>${escHtml(t('prd_settings_git_push_inherit'))}</option>
                 <option value="never" ${cur.git_push_on_complete==='never'?'selected':''}>never</option>
                 <option value="branch" ${cur.git_push_on_complete==='branch'?'selected':''}>branch</option>
                 <option value="default_branch" ${cur.git_push_on_complete==='default_branch'?'selected':''}>default_branch</option>
               </select>
-              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('prd_settings_git_push_hint')||'Overrides the daemon’s git.push_on_complete for this one PRD only; leave as inherit to follow the daemon setting.')}</div>
-              ${cur.git_branch ? `<div style="font-size:10px;color:var(--text2);margin-top:6px;">${escHtml(t('prd_settings_git_branch_label')||'Branch')}: <code>${escHtml(cur.git_branch)}</code></div>` : ''}
-              ${cur.git_pr_url ? `<div style="font-size:10px;margin-top:2px;">${escHtml(t('prd_settings_git_pr_label')||'PR')}: <a href="${escHtml(cur.git_pr_url)}" target="_blank" rel="noopener">${escHtml(cur.git_pr_url)}</a></div>` : ''}
+              <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('prd_settings_git_push_hint'))}</div>
+              ${cur.git_branch ? `<div style="font-size:10px;color:var(--text2);margin-top:6px;">${escHtml(t('prd_settings_git_branch_label'))}: <code>${escHtml(cur.git_branch)}</code></div>` : ''}
+              ${cur.git_pr_url ? `<div style="font-size:10px;margin-top:2px;">${escHtml(t('prd_settings_git_pr_label'))}: <a href="${escHtml(cur.git_pr_url)}" target="_blank" rel="noopener">${escHtml(cur.git_pr_url)}</a></div>` : ''}
               ${(() => {
                 // Push-on-complete outcome (read-only): success-styled "Pushed"
                 // with ref + short sha, or warning-styled "Not pushed" with
                 // the recorded reason. Empty state renders nothing.
                 if (cur.git_push_state === 'pushed') {
                   const shaShort = (cur.git_pushed_sha && cur.git_pushed_sha.length > 7) ? cur.git_pushed_sha.slice(0, 7) : (cur.git_pushed_sha || '');
-                  const detail = [(cur.git_pushed_ref ? `${(t('prd_push_ref_label') || 'Pushed')} ${cur.git_pushed_ref}` : ''), shaShort].filter(Boolean).join(' ');
-                  return `<div style="font-size:10px;margin-top:2px;"><span style="color:var(--text2);">${escHtml(t('prd_push_settings_label')||'Push state')}</span> <span class="prd-push-chip prd-push-chip-pushed" style="border:1px solid var(--success,#10b981);color:var(--success,#10b981);background:rgba(34,197,94,0.12);padding:1px 6px;border-radius:6px;font-weight:600;" title="${escHtml(detail)}">&#10003; ${escHtml(t('prd_push_pushed')||'Pushed')}</span>${detail ? `<span style="color:var(--text2);margin-left:4px;">${escHtml(detail)}</span>` : ''}</div>`;
+                  const detail = [(cur.git_pushed_ref ? `${(t('prd_push_ref_label'))} ${cur.git_pushed_ref}` : ''), shaShort].filter(Boolean).join(' ');
+                  return `<div style="font-size:10px;margin-top:2px;"><span style="color:var(--text2);">${escHtml(t('prd_push_settings_label'))}</span> <span class="prd-push-chip prd-push-chip-pushed" style="border:1px solid var(--success,#10b981);color:var(--success,#10b981);background:rgba(34,197,94,0.12);padding:1px 6px;border-radius:6px;font-weight:600;" title="${escHtml(detail)}">&#10003; ${escHtml(t('prd_push_pushed'))}</span>${detail ? `<span style="color:var(--text2);margin-left:4px;">${escHtml(detail)}</span>` : ''}</div>`;
                 }
                 if (cur.git_push_state === 'not_pushed') {
                   const warn = cur.git_push_warning || '';
-                  return `<div style="font-size:10px;margin-top:2px;"><span style="color:var(--text2);">${escHtml(t('prd_push_settings_label')||'Push state')}</span> <span class="prd-push-chip prd-push-chip-notpushed" style="border:1px solid var(--warning,#f59e0b);color:var(--warning,#f59e0b);background:rgba(245,158,11,0.12);padding:1px 6px;border-radius:6px;font-weight:600;" title="${escHtml(warn)}">&#9888; ${escHtml(t('prd_push_not_pushed')||'Not pushed')}</span>${warn ? `<span style="color:var(--text2);margin-left:4px;">${escHtml(warn)}</span>` : ''}</div>`;
+                  return `<div style="font-size:10px;margin-top:2px;"><span style="color:var(--text2);">${escHtml(t('prd_push_settings_label'))}</span> <span class="prd-push-chip prd-push-chip-notpushed" style="border:1px solid var(--warning,#f59e0b);color:var(--warning,#f59e0b);background:rgba(245,158,11,0.12);padding:1px 6px;border-radius:6px;font-weight:600;" title="${escHtml(warn)}">&#9888; ${escHtml(t('prd_push_not_pushed'))}</span>${warn ? `<span style="color:var(--text2);margin-left:4px;">${escHtml(warn)}</span>` : ''}</div>`;
                 }
                 return '';
               })()}
@@ -27153,23 +27153,23 @@ function openPRDSettingsModal(prdID) {
                  NOTIFY_EVENT_KINDS; an empty stored list means inherit
                  (guardrail profile, then the global default). -->
             <div class="wizard-field" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
-              <label class="wizard-label">${escHtml(t('notify_events_label')||'Notification events')}</label>
-              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('notify_events_help')||'Choose which lifecycle events notify. Inherit uses the guardrail profile, then the global default.')}</div>
-              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('notify_events_opt_in_help')||'Opt-in events are off by default and only notify when listed here.')}</div>
+              <label class="wizard-label">${escHtml(t('notify_events_label'))}</label>
+              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('notify_events_help'))}</div>
+              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('notify_events_opt_in_help'))}</div>
               <label class="wizard-checkbox-row" style="margin:0 0 4px;">
                 <input type="checkbox" id="prdSettingsNotifyInherit" ${notifyInherit?'checked':''} onchange="_prdNotifyInheritToggle(this.checked);return true;">
-                <span>${escHtml(t('notify_events_inherit')||'Inherit')}</span>
+                <span>${escHtml(t('notify_events_inherit'))}</span>
               </label>
               <div id="prdSettingsNotifyEffective" style="font-size:11px;color:var(--text2);margin:0 0 6px;display:${notifyInherit?'block':'none'};">
-                <strong>${escHtml(t('notify_events_effective')||'Effective notification events')}:</strong> <span>${notifyEffectiveText}</span>
+                <strong>${escHtml(t('notify_events_effective'))}:</strong> <span>${notifyEffectiveText}</span>
               </div>
               <div style="max-height:230px;overflow:auto;border:1px solid var(--border);border-radius:4px;padding:6px 8px;background:var(--bg2);">
                 ${notifyKindOptions}
               </div>
             </div>
             <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px;padding-top:8px;border-top:1px solid var(--border);">
-              <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${escHtml(t('btn_cancel')||'Cancel')}</button>
-              <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${escHtml(t('btn_save')||'Save')}</button>
+              <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${escHtml(t('btn_cancel'))}</button>
+              <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${escHtml(t('btn_save'))}</button>
             </div>
           </form>
         `, () => {
@@ -27310,16 +27310,16 @@ function openPRDSettingsModal(prdID) {
           Promise.all(calls)
             .then(() => {
               if (notifyEventsChanged) {
-                showToast(t('notify_events_saved')||'Notification events saved', 'success', 1500);
+                showToast(t('notify_events_saved'), 'success', 1500);
               }
-              showToast(t('prd_settings_saved')||'Settings saved', 'success', 1500);
+              showToast(t('prd_settings_saved'), 'success', 1500);
               _prdCloseModal(); _refreshAutomataOrPRD();
             })
             .catch(err => {
               if (notifyEventsChanged) {
-                showToast((t('notify_events_save_failed')||'Could not save notification events') + ': ' + ((err && err.message) || String(err)), 'error', 6000);
+                showToast((t('notify_events_save_failed')) + ': ' + ((err && err.message) || String(err)), 'error', 6000);
               } else {
-                showToast((t('prd_settings_save_failed')||'Save failed') + ': ' + String(err), 'error', 3000);
+                showToast((t('prd_settings_save_failed')) + ': ' + String(err), 'error', 3000);
               }
             });
         });
@@ -27328,7 +27328,7 @@ function openPRDSettingsModal(prdID) {
         refreshLLMModelField('prdSettingsDecompModelWrap', 'prdSettingsDecompModelInner', 'prdSettingsDecompositionProfile', cur.decomposition_model || '');
       });
     })
-    .catch(err => showToast('Failed to load automaton: ' + String(err), 'error', 3000));
+    .catch(err => showToast(t('open_prdsettings_modal_failed_to_load_automaton', [String(err)]), 'error', 3000));
 }
 // v6.13.5 — operator: "clicking settings doesn't do anything".
 // Root cause: my v6.13.4 wrapper assigned a new function to
@@ -27359,7 +27359,7 @@ function _renderSkillChipPicker(containerId, hiddenInputId) {
   apiFetch('/api/skills').then(resp => {
     const skills = (resp && (resp.skills || resp)) || [];
     if (!Array.isArray(skills) || skills.length === 0) {
-      container.innerHTML = `<span style="color:var(--text2);font-size:12px;">${escHtml(t('skills_none_available')||'No skills available — sync via Settings → Automate → Skill Registries.')}</span>`;
+      container.innerHTML = `<span style="color:var(--text2);font-size:12px;">${escHtml(t('skills_none_available'))}</span>`;
       return;
     }
     const renderChips = () => {
@@ -27373,7 +27373,7 @@ function _renderSkillChipPicker(containerId, hiddenInputId) {
     };
     renderChips();
   }).catch(() => {
-    container.innerHTML = `<span style="color:var(--text2);font-size:12px;">${escHtml(t('skills_load_failed')||'Could not load skills.')}</span>`;
+    container.innerHTML = `<span style="color:var(--text2);font-size:12px;">${escHtml(t('skills_load_failed'))}</span>`;
   });
 }
 window._renderSkillChipPicker = _renderSkillChipPicker;
@@ -27391,14 +27391,14 @@ window._toggleSkillChip = function(btn, containerId, hiddenInputId) {
 };
 
 function openPRDInstantiateModal(templateID) {
-  const varsCSV = window.prompt('Template vars (k=v,k=v):', '') || '';
+  const varsCSV = window.prompt(t('open_prdinstantiate_modal_template_vars_k_v_k'), '') || '';
   const vars = {};
   varsCSV.split(',').forEach(kv => { const i = kv.indexOf('='); if (i > 0) vars[kv.slice(0,i).trim()] = kv.slice(i+1).trim(); });
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(templateID) + '/instantiate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ vars, actor: 'operator' }),
-  }).then(() => { showToast('Template instantiated', 'success', 1500); _refreshAutomataOrPRD(); })
-    .catch(err => showToast('Instantiate failed: ' + String(err), 'error', 3000));
+  }).then(() => { showToast(t('open_prdinstantiate_modal_template_instantiated'), 'success', 1500); _refreshAutomataOrPRD(); })
+    .catch(err => showToast(t('open_prdinstantiate_modal_instantiate_failed', [String(err)]), 'error', 3000));
 }
 window.openPRDInstantiateModal = openPRDInstantiateModal;
 
@@ -27413,11 +27413,11 @@ function toggleLLM(cfgKey, enabled, name) {
   })
     .then(r => {
       if (r.ok) {
-        showToast(name + (enabled ? ' enabled' : ' disabled'), 'success', 2000);
+        showToast(t(enabled ? 'toggle_llm_enabled' : 'toggle_llm_disabled', [name]), 'success', 2000);
         loadLLMTabConfig();
-      } else showToast('Save failed', 'error');
+      } else showToast(t('common_save_failed'), 'error');
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 function openLLMSetup(name) {
@@ -27429,7 +27429,7 @@ function openLLMSetup(name) {
     return;
   }
   const section = LLM_CFG_SECTION[name];
-  if (!section) { showToast('No config fields for ' + name, 'info'); return; }
+  if (!section) { showToast(t('open_llmsetup_no_config_fields_for', [name]), 'info'); return; }
   // Proxy-aware (version-skew audit): _apiPath routes the GET to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/config'), { headers: tokenHeader() })
@@ -27444,7 +27444,7 @@ function openLLMSetup(name) {
     })
     .catch(err => {
       console.error('openLLMSetup error:', err);
-      showToast('Failed to load config: ' + err.message, 'error');
+      showToast(t('open_llmsetup_failed_to_load_config', [err.message]), 'error');
     });
 }
 
@@ -27456,8 +27456,8 @@ function setActiveLLM(name) {
     headers: { 'Content-Type': 'application/json', ...tokenHeader() },
     body: JSON.stringify({ 'session.llm_backend': name }),
   })
-    .then(r => r.ok ? loadLLMTabConfig() : showToast('Save failed', 'error'))
-    .catch(() => showToast('Save failed', 'error'));
+    .then(r => r.ok ? loadLLMTabConfig() : showToast(t('common_save_failed'), 'error'))
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 // ── General Configuration ─────────────────────────────────────────────────────
@@ -27476,22 +27476,22 @@ const COMMS_CONFIG_FIELDS = [
     // same control, not a disconnected feature.
     { key: '_cert_source', label: 'Certificate source', type: 'acme_cert_source' },
     { key: '_tls_install', label: 'Install cert on phone', type: 'html',
-      html: `<div style="font-size:11px;padding:8px 0;">
-        <a href="/api/cert?format=der" style="color:var(--accent2);text-decoration:underline;font-weight:600;" download="datawatch-ca.crt">&#128274; Download CA Certificate (.crt)</a>
-        <span style="margin-left:8px;"><a href="/api/cert" style="color:var(--text2);text-decoration:underline;font-size:10px;" download="datawatch-ca.pem">PEM format</a></span>
+      html: () => `<div style="font-size:11px;padding:8px 0;">
+        <a href="/api/cert?format=der" style="color:var(--accent2);text-decoration:underline;font-weight:600;" download="datawatch-ca.crt">&#128274; ${escHtml(t('comms_config_tls_install_download_ca_certificate'))}</a>
+        <span style="margin-left:8px;"><a href="/api/cert" style="color:var(--text2);text-decoration:underline;font-size:10px;" download="datawatch-ca.pem">${escHtml(t('comms_config_tls_install_pem_format'))}</a></span>
         <details style="color:var(--text2);font-size:10px;margin-top:6px;">
-          <summary style="cursor:pointer;color:var(--accent2);">Install instructions</summary>
+          <summary style="cursor:pointer;color:var(--accent2);">${escHtml(t('comms_config_tls_install_install_instructions'))}</summary>
           <div style="margin-top:4px;line-height:1.6;">
-            <b>Android:</b><br/>
-            1. Tap .crt link above to download<br/>
-            2. Open downloaded file — or go to Settings &rarr; Security &amp; privacy &rarr; More security &amp; privacy &rarr; Encryption &amp; credentials &rarr; Install a certificate &rarr; CA certificate<br/>
-            3. Select the downloaded datawatch-ca.crt<br/>
-            4. Confirm install<br/><br/>
-            <b>iPhone/iPad:</b><br/>
-            1. Tap PEM format link above to download<br/>
-            2. Go to Settings &rarr; General &rarr; VPN &amp; Device Management &rarr; tap the downloaded profile &rarr; Install<br/>
-            3. Then Settings &rarr; General &rarr; About &rarr; Certificate Trust Settings &rarr; enable full trust for the datawatch certificate<br/><br/>
-            <b>After installing:</b> Remove old home screen shortcut, visit https site, tap &#8942; &rarr; Install app
+            <b>${escHtml(t('comms_config_tls_install_android'))}</b><br/>
+            ${escHtml(t('comms_config_tls_install_android_step_1'))}<br/>
+            ${escHtml(t('comms_config_tls_install_android_step_2'))}<br/>
+            ${escHtml(t('comms_config_tls_install_android_step_3'))}<br/>
+            ${escHtml(t('comms_config_tls_install_android_step_4'))}<br/><br/>
+            <b>${escHtml(t('comms_config_tls_install_iphone_ipad'))}</b><br/>
+            ${escHtml(t('comms_config_tls_install_iphone_step_1'))}<br/>
+            ${escHtml(t('comms_config_tls_install_iphone_step_2'))}<br/>
+            ${escHtml(t('comms_config_tls_install_iphone_step_3'))}<br/><br/>
+            <b>${escHtml(t('comms_config_tls_install_after_installing'))}</b> ${escHtml(t('comms_config_tls_install_after_installing_steps'))}
           </div>
         </details>
       </div>` },
@@ -28625,7 +28625,7 @@ function loadDaemonLog(offset) {
   if (!el) return;
   state._logOffset = offset || 0;
   apiFetch(`/api/logs?lines=50&offset=${state._logOffset}`).then(data => {
-    if (!data?.lines) { el.textContent = t('state_log_unavailable') || 'Log unavailable'; return; }
+    if (!data?.lines) { el.textContent = t('state_log_unavailable'); return; }
     el.innerHTML = data.lines.map(line => {
       // Color-code log lines
       let color = 'var(--text2)';
@@ -28636,8 +28636,8 @@ function loadDaemonLog(offset) {
       return `<div style="color:${color};padding:1px 0;white-space:pre-wrap;word-break:break-all;">${escHtml(line)}</div>`;
     }).join('');
     const info = document.getElementById('daemonLogInfo');
-    if (info) info.textContent = `Showing ${data.lines.length} of ${data.total} lines (offset ${state._logOffset})`;
-  }).catch(() => { el.textContent = t('state_log_unavailable') || 'Log unavailable'; });
+    if (info) info.textContent = t('load_daemon_log_showing_of_lines_offset', [data.lines.length, data.total, state._logOffset]);
+  }).catch(() => { el.textContent = t('state_log_unavailable'); });
 }
 window.loadDaemonLog = loadDaemonLog;
 
@@ -28667,14 +28667,14 @@ function loadCommsConfig() {
         const parts = f.key.split('.');
         const val = parts.reduce((o, k) => (o && o[k] !== undefined) ? o[k] : '', cfg);
         if (f.type === 'html') {
-          html += f.html || '';
+          html += (typeof f.html === 'function' ? f.html() : f.html) || '';
         } else if (f.type === 'button') {
           // BL191/BL189 (v5.2.0) — settings-side action button. Calls a
           // named function on the window object so handlers can live
           // alongside other PWA code.
           html += `<div class="settings-row" style="justify-content:space-between;align-items:center;">
             <div class="settings-label">${escHtml(f.label)}</div>
-            <button class="btn-secondary" style="font-size:12px;" onclick="(window['${escHtml(f.action || '')}']||function(){showToast('Action ${escHtml(f.action || '')} not wired','error',2000);})()">Run</button>
+            <button class="btn-secondary" style="font-size:12px;" onclick="(window['${escHtml(f.action || '')}']||function(){showToast(t('load_comms_config_action_not_wired',['${escHtml(f.action || '')}']),'error',2000);})()">${escHtml(t('action_run'))}</button>
           </div>`;
         } else if (f.type === 'select') {
           const opts = (f.options || []).map(o => `<option value="${escHtml(o)}" ${String(val) === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('');
@@ -28698,9 +28698,9 @@ function loadCommsConfig() {
             <div class="settings-label">${escHtml(f.label)}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
               ${tierInputs}
-              <button class="btn-secondary" style="font-size:11px;" onclick="savePlanTierTable()">${escHtml(t('settings_plan_tier_save')||'Save')}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="savePlanTierTable()">${escHtml(t('settings_plan_tier_save'))}</button>
             </div>
-            <div style="font-size:11px;color:var(--text2);margin-top:3px;">${escHtml(f.hint || (t('settings_plan_tier_hint')||'Per-tier inflight caps; 0 or blank tier = unlimited; an explicit per-LLM max_inflight > 0 wins.'))}</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:3px;">${escHtml(f.hint || (t('settings_plan_tier_hint')))}</div>
           </div>`;
         } else if (f.type === 'plan_tier_allocation_table') {
           // plan tier allocation: one dollar input per tier + Save, PUT as a
@@ -28717,7 +28717,7 @@ function loadCommsConfig() {
             <div class="settings-label">${escHtml(f.labelKey ? (t(f.labelKey)||f.label) : f.label)}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
               ${tierInputs}
-              <button class="btn-secondary" style="font-size:11px;" onclick="savePlanTierAllocationTable()">${escHtml(t('settings_plan_tier_save')||'Save')}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="savePlanTierAllocationTable()">${escHtml(t('settings_plan_tier_save'))}</button>
             </div>
             <div style="font-size:11px;color:var(--text2);margin-top:3px;">${escHtml(t('settings_plan_tier_allocation_hint')||f.hint)}</div>
           </div>`;
@@ -28777,68 +28777,68 @@ function loadCommsConfig() {
           html += `<div class="settings-row" style="justify-content:space-between;">
             <div class="settings-label">${escHtml(f.label)}</div>
             <select class="form-select general-cfg-input" onchange="onCertSourceChange(this.value)">
-              <option value="selfsigned" ${mode === 'selfsigned' ? 'selected' : ''}>Self-signed (auto-generate)</option>
-              <option value="custom" ${mode === 'custom' ? 'selected' : ''}>Custom cert path</option>
-              <option value="acme" ${mode === 'acme' ? 'selected' : ''}>Let's Encrypt (ACME)</option>
+              <option value="selfsigned" ${mode === 'selfsigned' ? 'selected' : ''}>${escHtml(t('load_comms_config_self_signed_auto_generate'))}</option>
+              <option value="custom" ${mode === 'custom' ? 'selected' : ''}>${escHtml(t('load_comms_config_custom_cert_path'))}</option>
+              <option value="acme" ${mode === 'acme' ? 'selected' : ''}>${escHtml(t('load_comms_config_let_s_encrypt_acme'))}</option>
             </select>
           </div>
           <div id="certSourceCustom" style="${mode === 'custom' ? '' : 'display:none'}">
             <div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">TLS cert path</div>
+              <div class="settings-label">${escHtml(t('load_comms_config_tls_cert_path'))}</div>
               <input type="text" class="form-input general-cfg-input" value="${escHtml(certPath)}"
                 onchange="saveGeneralField('server.tls_cert', this.value)" />
             </div>
             <div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">TLS key path</div>
+              <div class="settings-label">${escHtml(t('load_comms_config_tls_key_path'))}</div>
               <input type="text" class="form-input general-cfg-input" value="${escHtml(keyPath)}"
                 onchange="saveGeneralField('server.tls_key', this.value)" />
             </div>
           </div>
           <div id="certSourceAcme" style="${mode === 'acme' ? '' : 'display:none'}">
             <div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">Domains (comma-separated)</div>
+              <div class="settings-label">${escHtml(t('load_comms_config_domains_comma_separated'))}</div>
               <input type="text" class="form-input general-cfg-input" value="${escHtml(domains)}"
                 placeholder="spaceportsouth.dmzs.com" onchange="saveGeneralField('acme.domains', this.value)" />
             </div>
             <div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">Endpoint</div>
+              <div class="settings-label">${escHtml(t('load_comms_config_endpoint'))}</div>
               <select class="form-select general-cfg-input" onchange="saveGeneralField('acme.endpoint', this.value)">
-                <option value="staging" ${endpoint === 'staging' ? 'selected' : ''}>Staging (testing, untrusted certs)</option>
-                <option value="production" ${endpoint === 'production' ? 'selected' : ''}>Production (trusted certs)</option>
+                <option value="staging" ${endpoint === 'staging' ? 'selected' : ''}>${escHtml(t('load_comms_config_staging_testing_untrusted_certs'))}</option>
+                <option value="production" ${endpoint === 'production' ? 'selected' : ''}>${escHtml(t('load_comms_config_production_trusted_certs'))}</option>
               </select>
             </div>
             <div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">Validation method</div>
+              <div class="settings-label">${escHtml(t('load_comms_config_validation_method'))}</div>
               <select class="form-select general-cfg-input" id="acmeMethodSelect" onchange="saveGeneralField('acme.method', this.value); document.getElementById('acmeDns01Fields').style.display = this.value === 'dns01' ? '' : 'none';">
-                <option value="http01" ${acmeMethod === 'http01' ? 'selected' : ''}>HTTP-01 (no DNS management, no wildcard)</option>
-                <option value="dns01" ${acmeMethod === 'dns01' ? 'selected' : ''}>DNS-01 (wildcard support, needs a provider token)</option>
+                <option value="http01" ${acmeMethod === 'http01' ? 'selected' : ''}>${escHtml(t('load_comms_config_http_01_no_dns_management'))}</option>
+                <option value="dns01" ${acmeMethod === 'dns01' ? 'selected' : ''}>${escHtml(t('load_comms_config_dns_01_wildcard_support_needs'))}</option>
               </select>
             </div>
             <div id="acmeDns01Fields" style="${acmeMethod === 'dns01' ? '' : 'display:none'}">
               <div class="settings-row" style="justify-content:space-between;">
-                <div class="settings-label">DNS provider</div>
+                <div class="settings-label">${escHtml(t('load_comms_config_dns_provider'))}</div>
                 <select class="form-select general-cfg-input" onchange="saveGeneralField('acme.dns01.provider', this.value)">
                   <option value="cloudflare" ${(dns01.provider || 'cloudflare') === 'cloudflare' ? 'selected' : ''}>Cloudflare</option>
                 </select>
               </div>
               <div class="settings-row" style="justify-content:space-between;">
-                <div class="settings-label">Provider token secret ref</div>
+                <div class="settings-label">${escHtml(t('load_comms_config_provider_token_secret_ref'))}</div>
                 <input type="password" class="form-input general-cfg-input" placeholder="\${secret:cf-zone-edit-token}"
                   onchange="saveGeneralField('acme.dns01.token_secret', this.value)" />
               </div>
               <div class="settings-row" style="justify-content:space-between;">
-                <div class="settings-label">Zone ID (reference only)</div>
+                <div class="settings-label">${escHtml(t('load_comms_config_zone_id_reference_only'))}</div>
                 <input type="text" class="form-input general-cfg-input" value="${escHtml(dns01.zone_id || '')}"
                   onchange="saveGeneralField('acme.dns01.zone_id', this.value)" />
               </div>
               <div style="font-size:11px;color:var(--text2);padding:2px 12px 6px;">
-                Zone-scoped token only (Cloudflare "Zone &gt; DNS &gt; Edit" on one zone) — never the account-global key. Stored via the secrets manager, referenced here as <code>\${secret:name}</code>, never shown once saved.
+                ${escHtml(t('load_comms_config_zone_scoped_token_only_cloudflare', ['{code}'])).replace('{code}', '<code>${secret:name}</code>')}
               </div>
             </div>
-            <div id="acmeStatusCard" style="font-size:12px;color:var(--text2);padding:8px 0;">${loadingEyeBlock('Loading cert status…')}</div>
+            <div id="acmeStatusCard" style="font-size:12px;color:var(--text2);padding:8px 0;">${loadingEyeBlock(t('load_comms_config_loading_cert_status'))}</div>
             <div style="display:flex;gap:8px;padding:4px 0;">
-              <button class="btn-secondary" style="font-size:11px;" onclick="acmeRenewNow()">Renew now</button>
-              <button class="btn-secondary" style="font-size:11px;" onclick="acmeVerifyNow()">Verify</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="acmeRenewNow()">${escHtml(t('load_comms_config_renew_now'))}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="acmeVerifyNow()">${escHtml(t('load_comms_config_verify'))}</button>
             </div>
           </div>`;
         } else if (f.type === 'readonly') {
@@ -28892,13 +28892,13 @@ function onCertSourceChange(mode) {
     headers: { 'Content-Type': 'application/json', ...tokenHeader() },
     body: JSON.stringify(patch),
   }).then(r => {
-    if (!r.ok) { showToast('Save failed', 'error'); return; }
-    showToast('Saved — restart required to apply', 'success', 2500);
+    if (!r.ok) { showToast(t('common_save_failed'), 'error'); return; }
+    showToast(t('on_cert_source_change_saved_restart_required_to_apply'), 'success', 2500);
     const hint = document.getElementById('restartHint');
     if (hint) hint.style.display = 'inline';
     if (state.autoRestartOnConfig) triggerAutoRestart();
     loadCommsConfig();
-  }).catch(() => showToast('Save failed', 'error'));
+  }).catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 function loadAcmeStatus() {
@@ -28906,32 +28906,32 @@ function loadAcmeStatus() {
   if (!el) return;
   apiFetch('/api/acme/status').then(data => {
     if (!data || !data.enabled || !data.domains || !data.domains.length) {
-      el.textContent = 'Not yet issued — save settings, then restart to start the ACME subsystem.';
+      el.textContent = t('load_acme_status_not_yet_issued_save_settings');
       return;
     }
     el.innerHTML = data.domains.map(d => {
       const exp = d.not_after ? new Date(d.not_after).toLocaleDateString() : '—';
-      const label = d.in_flight ? 'issuing…' : (d.issued ? ('expires ' + exp) : 'not issued yet');
+      const label = d.in_flight ? t('load_acme_status_issuing') : (d.issued ? t('lifecycle_sub_flag_expires', [exp]) : t('load_acme_status_not_issued_yet'));
       const err = d.last_error ? ` <span style="color:var(--error);">(${escHtml(d.last_error)})</span>` : '';
       return `<div>${escHtml(d.domain)}: ${escHtml(label)}${err}</div>`;
     }).join('');
-  }).catch(() => { el.textContent = 'Status unavailable.'; });
+  }).catch(() => { el.textContent = t('load_acme_status_status_unavailable'); });
 }
 
 function acmeRenewNow() {
-  showToast('Requesting renewal…', 'info', 2000);
+  showToast(t('acme_renew_now_requesting_renewal'), 'info', 2000);
   apiFetch('/api/acme/renew', { method: 'POST' }).then(() => {
-    showToast('Renewed', 'success', 2000);
+    showToast(t('acme_renew_now_renewed'), 'success', 2000);
     loadAcmeStatus();
-  }).catch(err => showToast('Renew failed: ' + err.message, 'error'));
+  }).catch(err => showToast(t('acme_renew_now_renew_failed', [err.message]), 'error'));
 }
 
 function acmeVerifyNow() {
-  showToast('Verifying…', 'info', 1500);
+  showToast(t('acme_verify_now_verifying'), 'info', 1500);
   apiFetch('/api/acme/verify').then(data => {
-    if (data && data.ok) showToast('Verify OK — DNS resolves, ACME directory reachable', 'success', 3000);
-    else showToast('Verify found issues — check the domains list for details', 'warning', 3500);
-  }).catch(err => showToast('Verify failed: ' + err.message, 'error'));
+    if (data && data.ok) showToast(t('acme_verify_now_verify_ok_dns_resolves_acme'), 'success', 3000);
+    else showToast(t('acme_verify_now_verify_found_issues_check_the'), 'warning', 3500);
+  }).catch(err => showToast(t('acme_verify_now_verify_failed', [err.message]), 'error'));
 }
 
 function loadLLMTabConfig() {
@@ -28972,7 +28972,7 @@ function loadLLMTabConfig() {
           html += `<div class="settings-row" style="justify-content:space-between;align-items:center;">
             <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(f.label)}</div>
             <div style="display:flex;align-items:center;gap:6px;">
-              ${f.key === 'memory.enabled' ? `<button class="btn-secondary" style="font-size:10px;padding:2px 6px;" onclick="testMemoryConnection()">Test</button>` : ''}
+              ${f.key === 'memory.enabled' ? `<button class="btn-secondary" style="font-size:10px;padding:2px 6px;" onclick="testMemoryConnection()">${escHtml(t('action_test'))}</button>` : ''}
               <label class="toggle-switch">
                 <input type="checkbox" ${checked ? 'checked' : ''} onchange="${saveAction}" />
                 <span class="toggle-slider"></span>
@@ -29068,23 +29068,23 @@ function loadWebSearchProvidersList() {
   apiFetch('/api/websearch/providers').then(d => {
     const list = (d && d.providers) ? d.providers : [];
     if (!list.length) {
-      el.innerHTML = `<div style="color:var(--text-dim,#888);font-size:12px;">${t('websearch_providers_empty')||'No search providers configured.'}</div>`;
+      el.innerHTML = `<div style="color:var(--text-dim,#888);font-size:12px;">${t('websearch_providers_empty')}</div>`;
       return;
     }
     el.innerHTML = list.slice().sort((a,b) => (a.priority||0)-(b.priority||0)).map(p => `
       <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
         <div style="flex:1;min-width:0;">
           <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(p.name)} <span style="color:var(--text2);font-weight:400;">(${escHtml(p.type)}, priority ${p.priority||0})</span></div>
-          <div style="font-size:11px;color:var(--text-dim,#888);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.type==='searxng' ? escHtml(p.url||'') + ' · engine: ' + escHtml(p.engine||'bing') : (t('websearch_provider_apikey_set')||'API key set')}</div>
+          <div style="font-size:11px;color:var(--text-dim,#888);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.type==='searxng' ? escHtml(p.url||'') + ' · engine: ' + escHtml(p.engine||'bing') : (t('websearch_provider_apikey_set'))}</div>
         </div>
-        <span style="font-size:11px;padding:2px 6px;border-radius:10px;background:${p.enabled?'var(--accent2,#4f8)':'var(--bg3,#2d3148)'};color:${p.enabled?'#fff':'var(--text-dim,#888)'};">${p.enabled?(t('on_label')||'on'):(t('off_label')||'off')}</span>
-        <button onclick="testWebSearchProvider(${JSON.stringify(p.name)}, this)" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${t('websearch_provider_test_btn')||'Test'}</button>
-        <button onclick="toggleWebSearchProviderEnabled(${JSON.stringify(p.name)}, ${!p.enabled})" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${p.enabled?(t('disable_btn')||'Disable'):(t('enable_btn')||'Enable')}</button>
-        <button onclick="showWebSearchProviderForm(${escHtml(JSON.stringify(p))})" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${t('edit_btn')||'Edit'}</button>
-        <button onclick="deleteWebSearchProvider(${JSON.stringify(p.name)})" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--danger,#f66);border:1px solid var(--border);cursor:pointer;">${t('delete_btn')||'Delete'}</button>
+        <span style="font-size:11px;padding:2px 6px;border-radius:10px;background:${p.enabled?'var(--accent2,#4f8)':'var(--bg3,#2d3148)'};color:${p.enabled?'#fff':'var(--text-dim,#888)'};">${p.enabled?(t('on_label')):(t('off_label'))}</span>
+        <button onclick="testWebSearchProvider(${JSON.stringify(p.name)}, this)" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${t('websearch_provider_test_btn')}</button>
+        <button onclick="toggleWebSearchProviderEnabled(${JSON.stringify(p.name)}, ${!p.enabled})" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${p.enabled?(t('disable_btn')):(t('enable_btn'))}</button>
+        <button onclick="showWebSearchProviderForm(${escHtml(JSON.stringify(p))})" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${t('edit_btn')}</button>
+        <button onclick="deleteWebSearchProvider(${JSON.stringify(p.name)})" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--danger,#f66);border:1px solid var(--border);cursor:pointer;">${t('delete_btn')}</button>
       </div>`).join('');
   }).catch(() => {
-    el.innerHTML = `<div style="color:var(--danger,#f66);font-size:12px;">${t('websearch_providers_load_failed')||'Failed to load providers.'}</div>`;
+    el.innerHTML = `<div style="color:var(--danger,#f66);font-size:12px;">${t('websearch_providers_load_failed')}</div>`;
   });
 }
 
@@ -29112,7 +29112,7 @@ function showWebSearchProviderForm(entry) {
   const titleEl = document.getElementById('webSearchProviderFormTitle');
   const errEl = document.getElementById('webSearchProviderFormError');
   if (!wrap || !nameEl) return;
-  if (titleEl) titleEl.textContent = entry ? `${t('websearch_provider_edit_title')||'Edit provider'} — ${entry.name}` : (t('websearch_provider_add_btn')||'Add Provider');
+  if (titleEl) titleEl.textContent = entry ? `${t('websearch_provider_edit_title')} — ${entry.name}` : (t('websearch_provider_add_btn'));
   nameEl.value = entry ? (entry.name||'') : '';
   nameEl.disabled = !!entry;
   typeEl.value = entry ? (entry.type||'searxng') : 'searxng';
@@ -29149,7 +29149,7 @@ function saveWebSearchProvider() {
   const editName = editNameEl ? editNameEl.value : '';
   const isEdit = !!editName;
   if (!isEdit && !name) {
-    if (errEl) { errEl.textContent = t('websearch_provider_name_required')||'Name is required.'; errEl.style.display = ''; }
+    if (errEl) { errEl.textContent = t('websearch_provider_name_required'); errEl.style.display = ''; }
     return;
   }
   const body = {
@@ -29169,31 +29169,31 @@ function saveWebSearchProvider() {
   const path = isEdit ? `/api/websearch/providers/${encodeURIComponent(editName)}` : '/api/websearch/providers';
   apiFetch(path, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) })
     .then(() => { closeWebSearchProviderForm(); loadWebSearchProvidersList(); })
-    .catch(e => { if (errEl) { errEl.textContent = e.message || (t('save_failed')||'Save failed.'); errEl.style.display = ''; } });
+    .catch(e => { if (errEl) { errEl.textContent = e.message || (t('save_failed')); errEl.style.display = ''; } });
 }
 
 function deleteWebSearchProvider(name) {
-  if (!confirm((t('websearch_provider_delete_confirm')||'Delete search provider') + ` "${name}"?`)) return;
+  if (!confirm((t('websearch_provider_delete_confirm')) + ` "${name}"?`)) return;
   apiFetch(`/api/websearch/providers/${encodeURIComponent(name)}`, { method: 'DELETE' })
     .then(() => loadWebSearchProvidersList())
-    .catch(e => showToast(e.message || (t('delete_failed')||'Delete failed.'), 'error'));
+    .catch(e => showToast(e.message || (t('delete_failed')), 'error'));
 }
 
 function toggleWebSearchProviderEnabled(name, enabled) {
   apiFetch(`/api/websearch/providers/${encodeURIComponent(name)}/${enabled?'enable':'disable'}`, { method: 'POST' })
     .then(() => loadWebSearchProvidersList())
-    .catch(e => showToast(e.message || (t('save_failed')||'Save failed.'), 'error'));
+    .catch(e => showToast(e.message || (t('save_failed')), 'error'));
 }
 
 function testWebSearchProvider(name, btnEl) {
   const origText = btnEl ? btnEl.textContent : '';
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = t('testing_label')||'Testing…'; }
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = t('testing_label'); }
   apiFetch(`/api/websearch/providers/${encodeURIComponent(name)}/test`, { method: 'POST' })
     .then(d => {
-      if (d && d.ok) showToast((t('websearch_provider_test_ok')||'Provider reachable') + ` (${d.result_count||0} ${t('results_label')||'results'})`, 'success');
-      else showToast((t('websearch_provider_test_failed')||'Test failed') + ': ' + ((d&&d.error)||'unknown error'), 'error');
+      if (d && d.ok) showToast((t('websearch_provider_test_ok')) + ` (${d.result_count||0} ${t('results_label')})`, 'success');
+      else showToast((t('websearch_provider_test_failed')) + ': ' + ((d&&d.error)||t('test_web_search_provider_unknown_error')), 'error');
     })
-    .catch(e => showToast(e.message || (t('websearch_provider_test_failed')||'Test failed.'), 'error'))
+    .catch(e => showToast(e.message || (t('websearch_provider_test_failed')), 'error'))
     .finally(() => { if (btnEl) { btnEl.disabled = false; btnEl.textContent = origText; } });
 }
 
@@ -29211,7 +29211,7 @@ function loadOpenCodeProvidersCard(parentEl) {
     .then(data => {
       const providerData = (data && data.providers) ? data.providers : {};
       let html = `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
-        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px;">${escHtml(t('opencode_providers')||'Providers')}</div>`;
+        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px;">${escHtml(t('opencode_providers'))}</div>`;
       for (const p of PROVIDERS) {
         const info = providerData[p] || {};
         const isSet = !!info.api_key_set;
@@ -29219,8 +29219,8 @@ function loadOpenCodeProvidersCard(parentEl) {
           ? 'background:var(--success,#22c55e);color:#fff;'
           : 'background:var(--border);color:var(--text2);';
         const badgeText = isSet
-          ? (t('opencode_provider_key_set')||'Configured')
-          : (t('opencode_provider_key_not_set')||'Not set');
+          ? (t('opencode_provider_key_set'))
+          : (t('opencode_provider_key_not_set'));
         const inputId = 'oc_provider_key_' + p;
         const label = t(labelKey[p]) || p.charAt(0).toUpperCase() + p.slice(1);
         html += `<div class="settings-row" style="align-items:center;gap:8px;flex-wrap:wrap;">
@@ -29231,7 +29231,7 @@ function loadOpenCodeProvidersCard(parentEl) {
               style="max-width:220px;" autocomplete="new-password" />
             <button class="btn-secondary" style="font-size:11px;white-space:nowrap;"
               onclick="saveOpenCodeProviderKey('${p}','${inputId}')">
-              ${escHtml(t('opencode_provider_save')||'Save key')}
+              ${escHtml(t('opencode_provider_save'))}
             </button>
           </span>
         </div>`;
@@ -29248,7 +29248,7 @@ function saveOpenCodeProviderKey(provider, inputId) {
   const input = document.getElementById(inputId);
   if (!input) return;
   const key = input.value.trim();
-  if (!key) { showToast('Enter an API key first', 'error', 2000); return; }
+  if (!key) { showToast(t('save_open_code_provider_key_enter_an_api_key_first'), 'error', 2000); return; }
   // Proxy-aware (version-skew audit): _apiPath routes the PUT to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/opencode/providers'), {
@@ -29259,11 +29259,11 @@ function saveOpenCodeProviderKey(provider, inputId) {
   .then(r => {
     if (!r.ok) return r.text().then(t => Promise.reject(t));
     input.value = '';
-    showToast((t('opencode_provider_key_set')||'Configured') + ' — ' + provider, 'success', 2000);
+    showToast((t('opencode_provider_key_set')) + ' — ' + provider, 'success', 2000);
     // Refresh the compute tab config to update the badge.
     loadLLMTabConfig();
   })
-  .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+  .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
 }
 window.saveOpenCodeProviderKey = saveOpenCodeProviderKey;
 
@@ -29406,7 +29406,7 @@ function loadGeneralConfig() {
               <div style="display:flex;gap:6px;align-items:center;margin-top:4px;">
                 <input type="text" id="${fid}" class="form-input general-cfg-input" value="${escHtml(String(val || ''))}"
                   style="flex:1;" onchange="saveGeneralField('${f.key}', this.value)" />
-                <button class="btn-secondary" style="font-size:11px;white-space:nowrap;" onclick="toggleSettingsDirBrowser('${fid}','${browserId}','${f.key}')">Browse</button>
+                <button class="btn-secondary" style="font-size:11px;white-space:nowrap;" onclick="toggleSettingsDirBrowser('${fid}','${browserId}','${f.key}')">${escHtml(t('automata_wizard_use_template'))}</button>
               </div>
               <div id="${browserId}" class="dir-browser" style="display:none;margin-top:4px;"></div>
             </div>`;
@@ -29459,9 +29459,9 @@ function loadGeneralConfig() {
             html += `<div class="settings-row" style="flex-direction:column;align-items:stretch;">
               <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(fLabel)}${f.helpDocs ? settingsHelpLink(f) : ''}</div>
               <div class="wpd-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:4px;">
-                <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:10px;color:var(--text2);text-transform:uppercase;">role</div>${_wpdRoles}</div>
-                <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:10px;color:var(--text2);text-transform:uppercase;">task kind</div>${_wpdKinds}</div>
-                <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:10px;color:var(--text2);text-transform:uppercase;">session kind</div>${_wpdSessionKinds}</div>
+                <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:10px;color:var(--text2);text-transform:uppercase;">${escHtml(t('load_general_config_role'))}</div>${_wpdRoles}</div>
+                <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:10px;color:var(--text2);text-transform:uppercase;">${escHtml(t('memory_ceiling_source_task_kind'))}</div>${_wpdKinds}</div>
+                <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:10px;color:var(--text2);text-transform:uppercase;">${escHtml(t('load_general_config_session_kind'))}</div>${_wpdSessionKinds}</div>
               </div>
               ${_settingsHelpTextHTML(f)}
             </div>`;
@@ -29505,7 +29505,7 @@ function loadGeneralConfig() {
             // Now mirrors the loadCommsConfig button branch.
             html += `<div class="settings-row" style="justify-content:space-between;align-items:center;">
               <div class="settings-label">${escHtml(fLabel)}</div>
-              <button class="btn-secondary" style="font-size:12px;" onclick="(window['${escHtml(f.action || '')}']||function(){showToast('Action ${escHtml(f.action || '')} not wired','error',2000);})()">Run</button>
+              <button class="btn-secondary" style="font-size:12px;" onclick="(window['${escHtml(f.action || '')}']||function(){showToast(t('load_comms_config_action_not_wired',['${escHtml(f.action || '')}']),'error',2000);})()">${escHtml(t('action_run'))}</button>
             </div>`;
           } else if (f.type === 'llm_backend') {
             // v5.26.16 — same dynamic-dropdown pattern as the New PRD
@@ -29551,12 +29551,12 @@ function loadGeneralConfig() {
             // Special LLM select for the summarizer — populated from /api/llms
             // filtered to inference-capable kinds (ollama, openai, openai-api).
             const summarizerId = 'gcfg-summarizer-llm';
-            const noLLMsLabel = t('session_summarizer_no_llms') || 'No Ollama/OpenAI LLMs configured';
+            const noLLMsLabel = t('session_summarizer_no_llms');
             const currentVal = String(val || '');
             html += `<div class="settings-row" style="justify-content:space-between;">
               <div class="settings-label">${escHtml(fLabel)}</div>
               <select id="${summarizerId}" class="form-select general-cfg-input" onchange="saveGeneralField('${f.key}', this.value); if(window._refreshSummarizerModelSelect) window._refreshSummarizerModelSelect(); if(window._testSummarizerLLM) window._testSummarizerLLM();">
-                <option value="">(${t('disabled') || 'disabled'})</option>
+                <option value="">(${t('disabled')})</option>
               </select>
             </div>
             <div id="sum-test-status" style="display:none;font-size:11px;margin-top:4px;padding:4px 8px;border-radius:4px;"></div>`;
@@ -29571,7 +29571,7 @@ function loadGeneralConfig() {
                   el.innerHTML = `<option value="">${escHtml(noLLMsLabel)}</option>`;
                   return;
                 }
-                let opts = `<option value="">(${t('disabled') || 'disabled'})</option>`;
+                let opts = `<option value="">(${t('disabled')})</option>`;
                 filtered.forEach(l => {
                   const sel = l.name === currentVal ? ' selected' : '';
                   opts += `<option value="${escHtml(l.name)}"${sel}>${escHtml(l.name + ' (' + l.kind + ')')}</option>`;
@@ -29663,23 +29663,23 @@ function loadGeneralConfig() {
                 statusEl.style.display = '';
                 statusEl.style.background = 'var(--bg3,#1f2937)';
                 statusEl.style.color = 'var(--text2)';
-                statusEl.textContent = '⏳ Testing LLM…';
+                statusEl.textContent = t('load_general_config_testing_llm');
                 apiFetch('/api/summarizer/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
                   .then(d => {
                     if (d && d.ok) {
                       statusEl.style.background = 'rgba(34,197,94,0.12)';
                       statusEl.style.color = '#22c55e';
-                      statusEl.textContent = `✓ LLM responding (${d.latency_ms} ms)`;
+                      statusEl.textContent = t('load_general_config_llm_responding_ms', [d.latency_ms]);
                     } else {
                       statusEl.style.background = 'rgba(239,68,68,0.12)';
                       statusEl.style.color = '#ef4444';
-                      statusEl.textContent = `✗ ${(d && d.error) || 'LLM not responding'}`;
+                      statusEl.textContent = `✗ ${(d && d.error) || t('load_general_config_llm_not_responding')}`;
                     }
                   })
                   .catch(e => {
                     statusEl.style.background = 'rgba(239,68,68,0.12)';
                     statusEl.style.color = '#ef4444';
-                    statusEl.textContent = `✗ ${e.message || 'request failed'}`;
+                    statusEl.textContent = `✗ ${e.message || t('load_general_config_request_failed')}`;
                   });
               };
             }, 0);
@@ -29862,7 +29862,7 @@ function loadGeneralConfig() {
         if (sec.id === 'dw') {
           const linksOn = localStorage.getItem('cs_show_docs_links') !== '0';
           html += `<div class="settings-row" style="justify-content:space-between;">
-            <div class="settings-label">Show inline doc links</div>
+            <div class="settings-label">${escHtml(t('load_general_config_show_inline_doc_links'))}</div>
             <label class="toggle-switch">
               <input type="checkbox" ${linksOn ? 'checked' : ''} onchange="toggleDocsLinksPref(this.checked)" />
               <span class="toggle-slider"></span>
@@ -29873,8 +29873,8 @@ function loadGeneralConfig() {
           // BL412 — the card's recent-records placeholder; filled by
           // renderSelfConfigAuditRecent after the card is in the DOM.
           html += `<div id="gcfg_selfconfig_recent" style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
-            <div style="font-weight:700;font-size:12px;color:var(--text);">${escHtml(t('settings.self_config_recent') || 'Recent self-config audit records')}</div>
-            <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('settings.self_config_recent_loading') || 'Loading…')}</div>
+            <div style="font-weight:700;font-size:12px;color:var(--text);">${escHtml(t('settings.self_config_recent'))}</div>
+            <div style="font-size:10px;color:var(--text2);margin-top:2px;">${escHtml(t('settings.self_config_recent_loading'))}</div>
           </div>`;
         }
         // Compute placements: the policy fields above save through
@@ -29997,7 +29997,7 @@ function saveInterfaceField(key, listEl, changedEl) {
   // Rule 3: Unchecking localhost when not on all — block it
   else if (changedEl?.value === '127.0.0.1' && !changedEl.checked && !(allBox?.checked)) {
     changedEl.checked = true;
-    showToast('Localhost must remain enabled when binding to specific interfaces', 'warning', 3000);
+    showToast(t('save_interface_field_localhost_must_remain_enabled_when'), 'warning', 3000);
     _dbg('IFACE', 'Blocked localhost uncheck — required for specific binding');
     return;
   }
@@ -30006,7 +30006,7 @@ function saveInterfaceField(key, listEl, changedEl) {
   _dbg('IFACE', `finalChecked=${JSON.stringify(finalChecked)}`);
 
   if (finalChecked.length === 0) {
-    showToast('Select at least one interface', 'warning', 2000);
+    showToast(t('save_interface_field_select_at_least_one_interface'), 'warning', 2000);
     if (allBox) allBox.checked = true;
     return;
   }
@@ -30020,7 +30020,7 @@ function saveInterfaceField(key, listEl, changedEl) {
     _dbg('IFACE', `safety: isAll=${isAllSelected} isConn=${isConnectedSelected} isLH=${isLocalhostSelected} isOnLH=${isOnLocalhost}`);
 
     if (!isAllSelected && !isConnectedSelected && !(isOnLocalhost && isLocalhostSelected)) {
-      showToast(`Warning: your connection (${browserHost}${connectedIP ? ' → ' + connectedIP : ''}) is not selected. You may lose access after restart.`, 'warning', 5000);
+      showToast(t('save_interface_field_warning_your_connection_is_not', [browserHost + (connectedIP ? ' → ' + connectedIP : '')]), 'warning', 5000);
     }
   }
 
@@ -30034,16 +30034,16 @@ function saveInterfaceField(key, listEl, changedEl) {
     body: JSON.stringify({ [key]: val }),
   }).then(r => {
     if (r.ok) {
-      showToast('Saved: ' + val + '. Restart required.', 'success', 3000);
+      showToast(t('save_interface_field_saved_restart_required', [val]), 'success', 3000);
       const hint = document.getElementById('restartHint');
       if (hint) hint.style.display = 'inline';
       if (state.autoRestartOnConfig) triggerAutoRestart();
       setTimeout(() => loadGeneralConfig(), 1000);
     } else {
       r.text().then(t => { _dbg('IFACE', `save failed: ${r.status} ${t}`); });
-      showToast('Save failed', 'error');
+      showToast(t('common_save_failed'), 'error');
     }
-  }).catch(e => { _dbg('IFACE', `save error: ${e}`); showToast('Save failed', 'error'); });
+  }).catch(e => { _dbg('IFACE', `save error: ${e}`); showToast(t('common_save_failed'), 'error'); });
 }
 
 // Returns a quality/speed hint string for a model name based on parameter count.
@@ -30155,7 +30155,7 @@ window.settingsDecomposeLintSave = function (pid) {
     let parsed;
     try { parsed = JSON.parse(rulesText); }
     catch (e) {
-      setFeedback((t('settings_decompose_lint_rules_invalid') || 'Rules must be valid JSON') + ' — ' + ((e && e.message) || String(e)), true);
+      setFeedback((t('settings_decompose_lint_rules_invalid')) + ' — ' + ((e && e.message) || String(e)), true);
       return;
     }
     if (Array.isArray(parsed)) rules = parsed;
@@ -30163,7 +30163,7 @@ window.settingsDecomposeLintSave = function (pid) {
       rules = Array.isArray(parsed.rules) ? parsed.rules : [];
       disabledRules = Array.isArray(parsed.disabled_rules) ? parsed.disabled_rules : [];
     } else {
-      setFeedback(t('settings_decompose_lint_rules_invalid') || 'Rules must be valid JSON (a rules array, or {rules, disabled_rules})', true);
+      setFeedback(t('settings_decompose_lint_rules_invalid'), true);
       return;
     }
   }
@@ -30194,12 +30194,12 @@ window.settingsDecomposeLintSave = function (pid) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-    .then(() => setFeedback((t('settings_decompose_lint_saved') || 'Decompose lint config saved'), false))
+    .then(() => setFeedback((t('settings_decompose_lint_saved')), false))
     .catch(err => {
       // apiFetch rejects non-OK responses with the daemon's response body as
       // the error message — that is the rule-validation error text this card
       // must show (validation feedback from the PUT).
-      setFeedback((t('settings_decompose_lint_error') || 'Save failed:') + ' ' + ((err && err.message) || String(err)), true);
+      setFeedback((t('settings_decompose_lint_error')) + ' ' + ((err && err.message) || String(err)), true);
     });
 };// _parseFailureEscalationSteps reads the compact text form into a steps array.
 // Empty text yields []. It throws on an item the server would refuse.
@@ -30404,12 +30404,12 @@ function openPRDTaskReviewModal(prdID, taskID, mode) {
   const titleKey = { spec: 'review_action_edit_retry', worker: 'review_action_change_worker', scope: 'review_action_narrow_scope' }[mode];
   const head = `<div class="response-modal-header">
       <strong>${escHtml(t(titleKey))} · ${escHtml(taskID)}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close') || 'Close'}">&#10005;</button>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>`;
   const note = `<label style="font-size:11px;color:var(--text2);">${escHtml(t('review_form_note'))}
       <input id="prdReviewNote" type="text" class="form-input" style="width:100%;" /></label>`;
   const actions = `<div style="display:flex;gap:6px;justify-content:flex-end;">
-      <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel') || 'Cancel'}</button>
+      <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
       <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${escHtml(t('review_form_retry_submit'))}</button>
     </div>`;
   const val = id => { const el = document.getElementById(id); return el ? String(el.value || '') : ''; };
@@ -30538,8 +30538,8 @@ function placementAskRow(ask) {
   const size = (ask.model_size_gb > 0) ? ` · ${ask.model_size_gb} GiB` : '';
   const expires = ask.expires_at ? ` · expires ${escHtml(String(ask.expires_at))}` : '';
   const buttons = (ask.decision === 'pending')
-    ? `<button class="btn-primary" style="font-size:11px;padding:2px 10px;" onclick="decidePlacement('${escHtml(ask.id)}','approve')">${escHtml(_tOr('placement_btn_approve', 'Approve'))}</button>
-       <button class="btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="decidePlacement('${escHtml(ask.id)}','deny')">${escHtml(_tOr('placement_btn_deny', 'Deny'))}</button>`
+    ? `<button class="btn-primary" style="font-size:11px;padding:2px 10px;" onclick="decidePlacement('${escHtml(ask.id)}','approve')">${escHtml(t('placement_btn_approve'))}</button>
+       <button class="btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="decidePlacement('${escHtml(ask.id)}','deny')">${escHtml(t('placement_btn_deny'))}</button>`
     : `<span style="font-size:10px;color:var(--text2);">${escHtml(ask.decision || '')}${(ask.decided_at || ask.decided_by) ? ' · ' + escHtml(ask.decided_by || '') + escHtml(ask.decided_at ? ' ' + String(ask.decided_at) : '') : ''}</span>`;
   return `<div style="padding:6px 0;border-bottom:1px solid var(--border);">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -30563,7 +30563,7 @@ function loadComputePlacementAsks() {
     const asks = (d && Array.isArray(d.asks)) ? d.asks : [];
     let html = '';
     if (asks.length === 0) {
-      html += `<div>${escHtml(_tOr('settings_compute_placement_no_pending', 'No placement asks pending.'))}</div>`;
+      html += `<div>${escHtml(t('settings_compute_placement_no_pending'))}</div>`;
     } else {
       asks.forEach(a => { html += placementAskRow(a); });
     }
@@ -30571,7 +30571,7 @@ function loadComputePlacementAsks() {
   }).catch(() => {
     const body = document.getElementById('place_asks_body');
     if (!body) return;
-    body.innerHTML = `<span style="color:var(--error);">${escHtml(_tOr('settings_compute_placement_load_failed', 'Could not load placement asks.'))}</span>`;
+    body.innerHTML = `<span style="color:var(--error);">${escHtml(t('settings_compute_placement_load_failed'))}</span>`;
   });
 }
 window.loadComputePlacementAsks = loadComputePlacementAsks;
@@ -30583,11 +30583,11 @@ window.loadComputePlacementAsks = loadComputePlacementAsks;
 function decidePlacement(id, mode) {
   apiFetch('/api/compute/placements/' + encodeURIComponent(id) + '/' + mode, { method: 'POST' })
     .then(() => {
-      showToast(_tOr('settings_compute_placement_decided', 'Decision recorded'), 'success', 2500);
+      showToast(t('settings_compute_placement_decided'), 'success', 2500);
       loadComputePlacementAsks();
     })
     .catch(e => {
-      showToast(_tOr('settings_compute_placement_decision_failed', 'Deciding the placement ask failed') + ': ' + (e && e.message ? e.message : String(e)), 'error', 5000);
+      showToast(t('settings_compute_placement_decision_failed') + ': ' + (e && e.message ? e.message : String(e)), 'error', 5000);
       loadComputePlacementAsks();
     });
 }
@@ -30618,7 +30618,7 @@ function noteRestartPending(keys) {
       el.onclick = () => confirmRestartDaemon();
       document.body.appendChild(el);
     }
-    el.textContent = _tOr('settings_restart_pending_badge', 'Restart needed') + ' (' + n + ')';
+    el.textContent = t('settings_restart_pending_badge') + ' (' + n + ')';
     el.title = Array.from(state.restartPendingKeys).join(', ');
   }
   return n;
@@ -30641,11 +30641,11 @@ function saveGeneralConfigPut(key, value) {
             const waiting = restartKeysFromPut(body);
             if (waiting.length) {
               noteRestartPending(waiting);
-              showToast(_tOr('settings_saved_restart_needed', 'Saved. Restart the daemon to apply'), 'warning', 4000);
+              showToast(t('settings_saved_restart_needed'), 'warning', 4000);
             }
           }).catch(() => {});
         }
-        showToast('Saved', 'success', 1500);
+        showToast(t('common_saved'), 'success', 1500);
         // Update cached state for settings that affect UI behavior
         if (key === 'server.suppress_active_toasts') state.suppressActiveToasts = !!value;
         if (key === 'server.auto_restart_on_config') state.autoRestartOnConfig = !!value;
@@ -30660,10 +30660,10 @@ function saveGeneralConfigPut(key, value) {
           triggerAutoRestart();
         }
       } else {
-        showToast('Save failed', 'error');
+        showToast(t('common_save_failed'), 'error');
       }
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 // A textarea setting whose stored value is a list or an object (the decision
@@ -30745,14 +30745,14 @@ function putMergePipelineSetting(key, value, el) {
     body: JSON.stringify({ [key]: value }),
   })
     .then(r => r.text().then(body => {
-      if (r.ok) { showToast('Saved', 'success', 1500); return; }
+      if (r.ok) { showToast(t('common_saved'), 'success', 1500); return; }
       if (el && el.tagName === 'SELECT') {
         const saved = Array.from(el.options).find(o => o.defaultSelected);
         if (saved) el.value = saved.value;
       }
       showToast(t('merge_pipeline_save_failed', [(body || '').trim() || ('HTTP ' + r.status)]), 'error');
     }))
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 function saveGeneralField(key, value) {
@@ -30818,7 +30818,7 @@ function _saveAttemptCost(key, value, el) {
     .then(r => {
       if (r.ok) {
         _clearAttemptCostError(el);
-        showToast('Saved', 'success', 1500);
+        showToast(t('common_saved'), 'success', 1500);
         return null;
       }
       return r.text().then(text => _showAttemptCostError(el, _attemptCostRefusalText(text)));
@@ -31214,7 +31214,7 @@ function saveWorkerProfilesJSON(el) {
   let obj = null;
   try { obj = JSON.parse(text); } catch (e) { obj = null; }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    showToast(t('settings_worker_profiles_invalid') || 'Worker profiles must be a JSON object keyed by profile name', 'error');
+    showToast(t('settings_worker_profiles_invalid'), 'error');
     return;
   }
   saveGeneralConfigPut('autonomous.worker_profiles', obj);
@@ -31227,7 +31227,7 @@ function saveJSONMapSetting(key, el) {
   try { obj = JSON.parse(text); } catch (e) { obj = null; }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj) ||
       !Object.values(obj).every(v => Number.isInteger(v) && v >= 0)) {
-    showToast(t('settings_liveness_overrides_invalid') || 'Enter a JSON object of names to whole seconds, e.g. {"pi": 300}', 'error');
+    showToast(t('settings_liveness_overrides_invalid'), 'error');
     return;
   }
   saveGeneralConfigPut(key, obj);
@@ -31353,7 +31353,7 @@ function savePostShipHooks() {
   })
     .then(r => {
       if (r.ok) {
-        showToast('Saved', 'success', 1500);
+        showToast(t('common_saved'), 'success', 1500);
         _postShipHooksStatus(String(t('post_ship_saved')), true);
       } else {
         return r.json().then(d => {
@@ -31384,7 +31384,7 @@ function savePromptNumberSetting(key, rawValue, min) {
   const text = String(rawValue == null ? '' : rawValue).trim();
   const n = Number(text);
   if (text === '' || !Number.isInteger(n) || n < min) {
-    showToast('Enter a whole number of at least ' + min, 'error');
+    showToast(t('save_prompt_number_setting_enter_a_whole_number_of', [min]), 'error');
     return;
   }
   saveGeneralField(key, n);
@@ -31425,13 +31425,13 @@ function savePlanTierTable() {
   })
     .then(r => {
       if (r.ok) {
-        showToast('Saved', 'success', 1500);
+        showToast(t('common_saved'), 'success', 1500);
         loadCommsConfig();
       } else {
-        showToast('Save failed', 'error');
+        showToast(t('common_save_failed'), 'error');
       }
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 // plan tier allocation — collects the per-tier dollar inputs into a JSON
@@ -31453,30 +31453,30 @@ function savePlanTierAllocationTable() {
   })
     .then(r => {
       if (r.ok) {
-        showToast('Saved', 'success', 1500);
+        showToast(t('common_saved'), 'success', 1500);
         loadCommsConfig();
       } else {
-        showToast('Save failed', 'error');
+        showToast(t('common_save_failed'), 'error');
       }
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 function triggerAutoRestart() {
   // Check if encrypted without env password — warn instead of restarting
   apiFetch('/api/health').then(data => {
     if (data.encrypted && !data.has_env_password) {
-      showToast('Restart skipped: encrypted config requires DATAWATCH_SECURE_PASSWORD env variable for auto-restart', 'warning', 6000);
+      showToast(t('trigger_auto_restart_restart_skipped_encrypted_config_requires'), 'warning', 6000);
       return;
     }
     setTimeout(() => {
-      showToast('Restarting daemon to apply changes…', 'info', 3000);
+      showToast(t('trigger_auto_restart_restarting_daemon_to_apply_changes'), 'info', 3000);
       restartDaemon();
     }, 500);
   }).catch(() => {
     // Can't check — restart anyway
     setTimeout(() => {
-      showToast('Restarting daemon to apply changes…', 'info', 3000);
+      showToast(t('trigger_auto_restart_restarting_daemon_to_apply_changes'), 'info', 3000);
       restartDaemon();
     }, 500);
   });
@@ -31512,8 +31512,8 @@ function loadSettingsDirContents(path, inputId, browserId, cfgKey) {
         </div>`
       ).join('');
       browser.innerHTML = `<div class="dir-current">${escHtml(currentPath)}</div>` +
-        `<button class="btn-secondary dir-select-btn" data-select="${escHtml(currentPath)}">&#10003; Use This Folder</button>` +
-        (entries || '<div style="color:var(--text2);padding:8px;font-size:12px;">No subdirectories</div>');
+        `<button class="btn-secondary dir-select-btn" data-select="${escHtml(currentPath)}">&#10003; ${escHtml(t('load_settings_dir_contents_use_this_folder'))}</button>` +
+        (entries || '<div style="color:var(--text2);padding:8px;font-size:12px;">' + escHtml(t('load_settings_dir_contents_no_subdirectories')) + '</div>');
       browser.onclick = function(ev) {
         const entry = ev.target.closest('.dir-entry');
         const selBtn = ev.target.closest('[data-select]');
@@ -31524,12 +31524,12 @@ function loadSettingsDirContents(path, inputId, browserId, cfgKey) {
           if (input) input.value = selBtn.dataset.select;
           saveGeneralField(cfgKey, selBtn.dataset.select);
           browser.style.display = 'none';
-          showToast('Directory set', 'success', 1500);
+          showToast(t('load_settings_dir_contents_directory_set'), 'success', 1500);
         }
       };
     })
     .catch(() => {
-      browser.innerHTML = '<div class="dir-error">Cannot read directory</div>';
+      browser.innerHTML = '<div class="dir-error">' + escHtml(t('load_settings_dir_contents_cannot_read_directory')) + '</div>';
     });
 }
 
@@ -31547,21 +31547,21 @@ function testWhisperBackend() {
   overlay.innerHTML = `
     <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:18px;max-width:480px;width:100%;display:flex;flex-direction:column;gap:12px;">
       <div style="display:flex;align-items:center;justify-content:space-between;">
-        <strong style="font-size:14px;">Test transcription</strong>
-        <button class="btn-icon" onclick="document.getElementById('whisperTestOverlay').remove()" title="Close">&#10005;</button>
+        <strong style="font-size:14px;">${escHtml(t('test_whisper_backend_test_transcription'))}</strong>
+        <button class="btn-icon" onclick="document.getElementById('whisperTestOverlay').remove()" title="${escHtml(t('btn_close'))}">&#10005;</button>
       </div>
       <div style="font-size:12px;color:var(--text2);">
-        Click 🎤 to start recording, click again to stop. The transcribed text appears below.
-        Verifies the configured Whisper backend end-to-end (mic → /api/voice/transcribe → text).
+        ${escHtml(t('test_whisper_backend_click_to_start_recording_click'))}
+        ${escHtml(t('test_whisper_backend_verifies_the_configured_whisper_backend'))}
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <button id="whisperTestMicBtn" class="btn-secondary" style="font-size:24px;width:64px;height:64px;border-radius:50%;" onclick="_whisperTestToggle(this)" title="Click to start / stop">&#127908;</button>
-        <div id="whisperTestStatus" style="font-size:12px;color:var(--text2);">idle</div>
+        <button id="whisperTestMicBtn" class="btn-secondary" style="font-size:24px;width:64px;height:64px;border-radius:50%;" onclick="_whisperTestToggle(this)" title="${escHtml(t('test_whisper_backend_click_to_start_stop'))}">&#127908;</button>
+        <div id="whisperTestStatus" style="font-size:12px;color:var(--text2);">${escHtml(t('test_whisper_backend_idle'))}</div>
       </div>
-      <textarea id="whisperTestTranscript" class="form-input" rows="4" placeholder="(transcript will appear here)" style="resize:vertical;font-family:inherit;" readonly></textarea>
+      <textarea id="whisperTestTranscript" class="form-input" rows="4" placeholder="${escHtml(t('test_whisper_backend_transcript_will_appear_here'))}" style="resize:vertical;font-family:inherit;" readonly></textarea>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button class="btn-secondary" onclick="testWhisperBackendQuick()">Run silent-WAV health check</button>
-        <button class="btn-secondary" onclick="document.getElementById('whisperTestOverlay').remove()">Done</button>
+        <button class="btn-secondary" onclick="testWhisperBackendQuick()">${escHtml(t('test_whisper_backend_run_silent_wav_health_check'))}</button>
+        <button class="btn-secondary" onclick="document.getElementById('whisperTestOverlay').remove()">${escHtml(t('action_done'))}</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -31578,16 +31578,16 @@ window._whisperTestToggle = async function(btn) {
   if (state.voice && state.voice.recorder && state.voice.recorder.state === 'recording' &&
       state.voice._genericTarget === 'whisperTestTranscript') {
     state.voice.recorder.stop();
-    status.textContent = 'transcribing…';
+    status.textContent = t('whisper_test_toggle_transcribing');
     return;
   }
   if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
-    status.textContent = 'browser does not support MediaRecorder';
+    status.textContent = t('whisper_test_toggle_browser_does_not_support_mediarecorder');
     return;
   }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (err) { status.textContent = 'mic permission denied'; return; }
+  catch (err) { status.textContent = t('whisper_test_toggle_mic_permission_denied'); return; }
   let mime = '';
   for (const cand of ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']) {
     if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(cand)) { mime = cand; break; }
@@ -31601,15 +31601,15 @@ window._whisperTestToggle = async function(btn) {
     btn.innerHTML = '&#127908;';
     const blob = new Blob(state.voice.chunks, { type: mime || 'audio/webm' });
     state.voice = { recorder: null, chunks: [], sessionId: null };
-    if (blob.size === 0) { status.textContent = 'no audio captured'; return; }
+    if (blob.size === 0) { status.textContent = t('whisper_test_toggle_no_audio_captured'); return; }
     try {
       const ext = mime.includes('mp4') ? '.m4a' : mime.includes('ogg') ? '.ogg' : '.webm';
       const showTranscript = (transcript, ms) => {
-        target.value = transcript || '(empty transcript — backend returned no text)';
+        target.value = transcript || t('whisper_test_toggle_empty_transcript_backend_returned_no');
         const timing = ms === null ? '' : `${ms}ms, `;
         status.textContent = transcript
-          ? `ok (${timing}${transcript.length} chars)`
-          : 'transcribed empty — backend may be misconfigured';
+          ? t('whisper_test_toggle_ok_chars', [timing, transcript.length])
+          : t('whisper_test_toggle_transcribed_empty_backend_may_be');
       };
       const t0 = performance.now();
       const result = await _voiceTranscribeBlob(blob, { filename: 'voice' + ext, targetId: 'whisperTestTranscript' });
@@ -31632,12 +31632,12 @@ window._whisperTestToggle = async function(btn) {
       // dialog deliberately. They can disable manually if it really
       // is broken.
     } catch (err) {
-      status.textContent = 'transcribe error: ' + err.message;
+      status.textContent = t('whisper_test_toggle_transcribe_error', [err.message]);
     }
   };
   btn.classList.add('recording');
   btn.innerHTML = '&#9632;';
-  status.textContent = t('voice_recording_status')||'recording — click again to stop';
+  status.textContent = t('voice_recording_status');
   rec.start();
 };
 
@@ -31646,18 +31646,18 @@ window._whisperTestToggle = async function(btn) {
 // from the new flow: doesn't need a real microphone, doesn't
 // produce a transcript, but does fail-disable on error.
 window.testWhisperBackendQuick = function() {
-  showToast('Testing transcription endpoint…', 'info', 1500);
+  showToast(t('test_whisper_backend_quick_testing_transcription_endpoint'), 'info', 1500);
   apiFetch('/api/voice/test', { method: 'POST' })
     .then(data => {
       if (data && data.ok) {
-        showToast('Voice backend OK (' + (data.latency_ms || 0) + 'ms)', 'success', 3000);
+        showToast(t('test_whisper_backend_quick_voice_backend_ok_ms', [data.latency_ms || 0]), 'success', 3000);
       } else {
-        showToast('Voice backend failed: ' + ((data && data.error) || 'unknown'), 'error', 6000);
+        showToast(t('test_whisper_backend_quick_voice_backend_failed', [(data && data.error) || t('automata_detail_cost_unknown')]), 'error', 6000);
         saveGeneralField('whisper.enabled', false);
       }
     })
     .catch(err => {
-      showToast('Voice backend failed: ' + String(err), 'error', 6000);
+      showToast(t('test_whisper_backend_quick_voice_backend_failed', [String(err)]), 'error', 6000);
       saveGeneralField('whisper.enabled', false);
     });
 };
@@ -31787,7 +31787,7 @@ function loadMCPResources() {
       // Anything in "other" category.
       if (byCategory['other']) {
         const group = byCategory['other'];
-        html += '<div style="margin-bottom:6px;"><div style="font-size:10px;font-weight:600;color:var(--text2);margin-bottom:2px;">Other (' + group.items.length + ')</div>';
+        html += '<div style="margin-bottom:6px;"><div style="font-size:10px;font-weight:600;color:var(--text2);margin-bottom:2px;">' + escHtml(t('load_mcpresources_other', [group.items.length])) + '</div>';
         html += group.items.map(function(r) {
           return '<div style="margin:2px 0 2px 8px;display:flex;align-items:center;gap:6px;">' +
             '<code style="color:var(--accent2);font-size:10px;">' + escHtml(r.uri) + '</code>' +
@@ -31957,7 +31957,7 @@ function getMCPPrompt(name, btn) {
       resultEl.style.display = '';
       if (labelEl) labelEl.textContent = (window._t && window._t('mcp.prompts.name') || 'Prompt') + ': ' + name;
       if (d.error) {
-        bodyEl.textContent = 'Error: ' + d.error;
+        bodyEl.textContent = t('common_error_detail', [d.error]);
         return;
       }
       var text = (d.messages || []).map(function(m) {
@@ -32020,27 +32020,27 @@ function loadConfigStatus() {
         if (!configured) {
           return `<div class="settings-row backend-row" style="justify-content:space-between;">
             <div class="settings-label backend-label" style="text-transform:capitalize;">${escHtml(label)}</div>
-            <span style="font-size:11px;color:var(--text2);">not configured</span>
-            <button class="btn-secondary backend-btn" onclick="openBackendSetup('${svc}')" title="Configure">⚙ Configure</button>
+            <span style="font-size:11px;color:var(--text2);">${escHtml(t('load_config_status_not_configured'))}</span>
+            <button class="btn-secondary backend-btn" onclick="openBackendSetup('${svc}')" title="${escHtml(t('load_config_status_configure'))}">⚙ ${escHtml(t('load_config_status_configure'))}</button>
           </div>`;
         }
         return `<div class="settings-row backend-row" style="justify-content:space-between;">
           <div class="settings-label backend-label" style="text-transform:capitalize;flex:1;">${escHtml(label)}</div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <button class="btn-icon" style="font-size:12px;opacity:0.6;" onclick="openBackendSetup('${svc}')" title="Edit configuration">✎</button>
-            <label class="toggle-switch" title="${on ? 'Enabled — click to disable' : 'Disabled — click to enable'}">
+            <button class="btn-icon" style="font-size:12px;opacity:0.6;" onclick="openBackendSetup('${svc}')" title="${escHtml(t('load_config_status_edit_configuration'))}">✎</button>
+            <label class="toggle-switch" title="${escHtml(t(on ? 'load_config_status_enabled_click_to_disable' : 'load_config_status_disabled_click_to_enable'))}">
               <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleBackend('${svc}', this.checked)" />
               <span class="toggle-slider"></span>
             </label>
           </div>
         </div>`;
       }).join('') + `<div style="font-size:11px;color:var(--text2);padding:8px 12px;">
-        <span id="backendRestartHint" style="display:none;color:var(--warning);">Restart required to apply changes.
-          <button class="btn-link" style="font-size:11px;" onclick="confirmRestartDaemon()">Restart now</button>
+        <span id="backendRestartHint" style="display:none;color:var(--warning);">${escHtml(t('load_config_status_restart_required_to_apply_changes'))}
+          <button class="btn-link" style="font-size:11px;" onclick="confirmRestartDaemon()">${escHtml(t('load_config_status_restart_now'))}</button>
         </span>
       </div>`;
     })
-    .catch(e => { const el2 = document.getElementById('configStatus'); if (el2) el2.textContent = _fedMsg(e, t('state_config_unavailable') || 'Config unavailable'); });
+    .catch(e => { const el2 = document.getElementById('configStatus'); if (el2) el2.textContent = _fedMsg(e, t('state_config_unavailable')); });
 }
 
 function toggleBackend(service, enable) {
@@ -32054,14 +32054,14 @@ function toggleBackend(service, enable) {
     .then(r => {
       if (r.ok) {
         const label = service.replace(/_/g, ' ');
-        showToast(label + (enable ? ' enabled' : ' disabled'), 'success', 2000);
+        showToast(t(enable ? 'toggle_llm_enabled' : 'toggle_llm_disabled', [label]), 'success', 2000);
         loadConfigStatus();
         const hint = document.getElementById('backendRestartHint');
         if (hint) hint.style.display = 'inline';
         if (state.autoRestartOnConfig) triggerAutoRestart();
-      } else showToast('Save failed', 'error');
+      } else showToast(t('common_save_failed'), 'error');
     })
-    .catch(() => showToast('Save failed', 'error'));
+    .catch(() => showToast(t('common_save_failed'), 'error'));
 }
 
 // ── Backend config field definitions ──────────────────────────────────────────
@@ -32132,7 +32132,7 @@ function openBackendSetup(service) {
     .then(cfg => showBackendConfigPopup(service, cfg[service] || {}))
     .catch(err => {
       console.error('openBackendSetup error:', err);
-      showToast('Failed to load config: ' + err.message, 'error');
+      showToast(t('open_llmsetup_failed_to_load_config', [err.message]), 'error');
     });
 }
 
@@ -32184,17 +32184,17 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
   popup.className = 'backend-config-overlay';
   popup.innerHTML = `<div class="backend-config-popup">
     <div class="backend-config-header">
-      <strong style="text-transform:capitalize;">Configure ${escHtml(label)}</strong>
+      <strong style="text-transform:capitalize;">${escHtml(t('show_backend_config_popup_configure', [label]))}</strong>
       <button class="btn-icon" onclick="closeBackendConfigPopup()">✕</button>
     </div>
     <div class="backend-config-body">
-      ${fields.length ? fieldsHtml : '<p style="color:var(--text2);font-size:13px;">No configurable fields.</p>'}
+      ${fields.length ? fieldsHtml : '<p style="color:var(--text2);font-size:13px;">' + escHtml(t('show_backend_config_popup_no_configurable_fields')) + '</p>'}
     </div>
     <div class="backend-config-footer">
-      ${hasModelFields ? `<button class="btn-secondary" style="font-size:11px;margin-right:auto;" onclick="testBackendConnection('${escHtml(service)}')">Test &amp; Load Models</button>` : ''}
-      ${service === 'matrix' ? `<button class="btn-secondary" style="font-size:11px;margin-right:auto;" onclick="matrixSendTest()">Send test message</button>` : ''}
-      <button class="btn-primary" onclick="saveBackendConfig('${escHtml(service)}')">Save &amp; Enable</button>
-      <button class="btn-secondary" onclick="closeBackendConfigPopup()">Cancel</button>
+      ${hasModelFields ? `<button class="btn-secondary" style="font-size:11px;margin-right:auto;" onclick="testBackendConnection('${escHtml(service)}')">${escHtml(t('show_backend_config_popup_test_load_models'))}</button>` : ''}
+      ${service === 'matrix' ? `<button class="btn-secondary" style="font-size:11px;margin-right:auto;" onclick="matrixSendTest()">${escHtml(t('comm_matrix_test_button'))}</button>` : ''}
+      <button class="btn-primary" onclick="saveBackendConfig('${escHtml(service)}')">${escHtml(t('show_backend_config_popup_save_enable'))}</button>
+      <button class="btn-secondary" onclick="closeBackendConfigPopup()">${escHtml(t('btn_cancel'))}</button>
     </div>
   </div>`;
   popup.addEventListener('click', e => { if (e.target === popup) closeBackendConfigPopup(); });
@@ -32213,7 +32213,7 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
     const hasHost = currentValues.host || currentValues.url;
     if (!hasHost) {
       const sel = document.getElementById('bkf_' + mf.key);
-      if (sel) sel.innerHTML = `<option value="${escHtml(currentValues[mf.key] || '')}">Use "Test &amp; Load Models" after setting host</option>`;
+      if (sel) sel.innerHTML = `<option value="${escHtml(currentValues[mf.key] || '')}">${escHtml(t('show_backend_config_popup_use_test_load_models_after'))}</option>`;
       continue;
     }
     const apiPath = mf.type === 'ollama_model_select' ? '/api/ollama/models' : '/api/openwebui/models';
@@ -32223,7 +32223,7 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
         const sel = document.getElementById('bkf_' + mf.key);
         if (!sel) return;
         if (!models || !models.length) {
-          sel.innerHTML = `<option value="${escHtml(currentValues[mf.key] || '')}">No models — use "Test &amp; Load Models"</option>`;
+          sel.innerHTML = `<option value="${escHtml(currentValues[mf.key] || '')}">${escHtml(t('show_backend_config_popup_no_models_use_test_load'))}</option>`;
           return;
         }
         const currentModel = currentValues[mf.key] || '';
@@ -32234,7 +32234,7 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
       })
       .catch(() => {
         const sel = document.getElementById('bkf_' + mf.key);
-        if (sel) sel.innerHTML = `<option value="${escHtml(currentValues[mf.key] || '')}">Connection failed — use "Test &amp; Load Models"</option>`;
+        if (sel) sel.innerHTML = `<option value="${escHtml(currentValues[mf.key] || '')}">${escHtml(t('show_backend_config_popup_connection_failed_use_test_load'))}</option>`;
       });
   }
 }
@@ -32252,7 +32252,7 @@ function testBackendConnection(service) {
     if (el && el.value.trim()) updates[service + '.' + f.key] = el.value.trim();
   }
 
-  showToast('Saving config and testing…', 'info', 2000);
+  showToast(t('test_backend_connection_saving_config_and_testing'), 'info', 2000);
   // Proxy-aware (version-skew audit): _apiPath routes the PUT to the
   // selected peer (no-op for local/all).
   fetch(_apiPath('/api/config'), {
@@ -32261,22 +32261,22 @@ function testBackendConnection(service) {
     body: JSON.stringify(updates),
   })
     .then(r => {
-      if (!r.ok) throw new Error('Save failed');
+      if (!r.ok) throw new Error(t('common_save_failed'));
       // Now fetch models
       let apiPath = '';
       if (service === 'ollama') apiPath = '/api/ollama/models';
       else if (service === 'openwebui') apiPath = '/api/openwebui/models';
-      if (!apiPath) { showToast('No model list for this service', 'info'); return; }
+      if (!apiPath) { showToast(t('test_backend_connection_no_model_list_for_this'), 'info'); return; }
       return fetch(apiPath, { headers: tokenHeader() });
     })
     .then(r => {
       if (!r) return;
-      if (!r.ok) throw new Error('Connection failed (HTTP ' + r.status + ')');
+      if (!r.ok) throw new Error(t('test_backend_connection_connection_failed_http', [r.status]));
       return r.json();
     })
     .then(models => {
       if (!models) return;
-      if (!models.length) { showToast('Connected but no models found', 'info', 3000); return; }
+      if (!models.length) { showToast(t('test_backend_connection_connected_but_no_models_found'), 'info', 3000); return; }
       // Populate the model dropdown
       const sel = document.getElementById('bkf_model');
       if (sel) {
@@ -32285,9 +32285,9 @@ function testBackendConnection(service) {
           `<option value="${escHtml(m)}" ${m === current ? 'selected' : ''}>${escHtml(m)}</option>`
         ).join('');
       }
-      showToast('Connected! ' + models.length + ' models loaded', 'success', 3000);
+      showToast(t('test_backend_connection_connected_models_loaded', [models.length]), 'success', 3000);
     })
-    .catch(err => showToast('Test failed: ' + err.message, 'error'));
+    .catch(err => showToast(t('common_test_failed_detail', [err.message]), 'error'));
 }
 
 function closeBackendConfigPopup() {
@@ -32320,7 +32320,7 @@ function saveBackendConfig(service) {
     .then(r => r.ok ? r.json() : r.text().then(t => Promise.reject(new Error(t))))
     .then(() => {
       closeBackendConfigPopup();
-      showToast(service.replace(/_/g, ' ') + ' saved.', 'success', 2000);
+      showToast(t('save_backend_config_saved', [service.replace(/_/g, ' ')]), 'success', 2000);
       // Delay reload to let server cache refresh
       setTimeout(() => {
         loadConfigStatus();
@@ -32331,7 +32331,7 @@ function saveBackendConfig(service) {
         triggerAutoRestart();
       }
     })
-    .catch(err => showToast('Save failed: ' + err.message, 'error'));
+    .catch(err => showToast(t('common_save_failed_detail', [err.message]), 'error'));
 }
 
 function restartDaemon() {
@@ -32346,7 +32346,7 @@ function restartDaemon() {
 // that directly after an unattended config change, and a confirm modal
 // nobody is watching would hang that flow forever.
 function confirmRestartDaemon() {
-  showConfirmModal(t('settings_restart_confirm')||'Restart the daemon? All sessions will briefly disconnect.', restartDaemon);
+  showConfirmModal(t('settings_restart_confirm'), restartDaemon);
 }
 
 // ── Proxy Resilience Settings ──────────────────────────────────────────────────
@@ -32364,7 +32364,7 @@ function loadProxySettings() {
       { key: 'proxy.circuit_breaker_threshold', label: 'CB Threshold', val: p.circuit_breaker_threshold || 3, type: 'num', desc: 'Failures before breaker trips' },
       { key: 'proxy.circuit_breaker_reset', label: 'CB Reset', val: p.circuit_breaker_reset || 30, type: 'num', desc: 'Seconds before retry' },
     ];
-    let html = '<div style="font-size:10px;color:var(--text2);padding:0 0 6px;">Connection pooling, circuit breaker, and offline queuing for remote servers.</div>';
+    let html = '<div style="font-size:10px;color:var(--text2);padding:0 0 6px;">' + escHtml(t('load_proxy_settings_connection_pooling_circuit_breaker_and')) + '</div>';
     for (const f of fields) {
       html += `<div class="settings-row" style="justify-content:space-between;align-items:center;gap:8px;">
         <div><span class="settings-label" style="font-size:12px;">${f.label}</span><br><span style="font-size:10px;color:var(--text2);">${f.desc}</span></div>
@@ -32378,21 +32378,21 @@ function loadProxySettings() {
       html += `</div></div>`;
     }
     el.innerHTML = html;
-  }).catch(e => { if (el) el.textContent = _fedMsg(e, t('state_config_unavailable') || 'Config unavailable'); });
+  }).catch(e => { if (el) el.textContent = _fedMsg(e, t('state_config_unavailable')); });
 }
 
 function toggleProxySetting(key, val) {
   apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ [key]: val }) })
-    .then(() => { showToast('Saved', 'success', 1500); loadProxySettings(); })
-    .catch(e => showToast('Save failed: ' + e.message, 'error'));
+    .then(() => { showToast(t('common_saved'), 'success', 1500); loadProxySettings(); })
+    .catch(e => showToast(t('common_save_failed_detail', [e.message]), 'error'));
 }
 
 function updateProxySetting(key, val) {
   const num = parseInt(val, 10);
   if (isNaN(num) || num < 0) return;
   apiFetch('/api/config', { method: 'PUT', body: JSON.stringify({ [key]: num }) })
-    .then(() => showToast('Saved', 'success', 1500))
-    .catch(e => showToast('Save failed: ' + e.message, 'error'));
+    .then(() => showToast(t('common_saved'), 'success', 1500))
+    .catch(e => showToast(t('common_save_failed_detail', [e.message]), 'error'));
 }
 
 // ── Git hosts card (Settings → General) ───────────────────────────────────────
@@ -32418,7 +32418,7 @@ function loadGitHostsCard() {
     // Without a loaded config the editor stays off, so a save can never
     // overwrite git.hosts with a list the operator never saw.
     if (_gitHostsGroups === null) {
-      el.textContent = (t('git_hosts_load_failed') || 'Git hosts unavailable') + (e && e.message ? ': ' + e.message : '');
+      el.textContent = (t('git_hosts_load_failed')) + (e && e.message ? ': ' + e.message : '');
     } else {
       renderGitHostsCard();
     }
@@ -32545,19 +32545,19 @@ function loadMemoryStats() {
   if (!el) return;
   apiFetch('/api/memory/stats').then(data => {
     if (!data || !data.enabled) {
-      el.innerHTML = '<div style="color:var(--text2);">Memory not enabled. Enable in Settings → General → Episodic Memory.</div>';
+      el.innerHTML = '<div style="color:var(--text2);">' + escHtml(t('load_memory_stats_memory_not_enabled_enable_in')) + '</div>';
       return;
     }
     el.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;">
-        <div class="stat-card"><div class="stat-value">${data.total_count}</div><div class="stat-label">Total Memories</div></div>
-        <div class="stat-card"><div class="stat-value">${data.manual_count}</div><div class="stat-label">Manual</div></div>
-        <div class="stat-card"><div class="stat-value">${data.session_count}</div><div class="stat-label">Session</div></div>
-        <div class="stat-card"><div class="stat-value">${data.learning_count}</div><div class="stat-label">Learnings</div></div>
-        <div class="stat-card"><div class="stat-value">${data.chunk_count}</div><div class="stat-label">Chunks</div></div>
-        <div class="stat-card"><div class="stat-value">${formatBytes(data.db_size_bytes || 0)}</div><div class="stat-label">DB Size</div></div>
+        <div class="stat-card"><div class="stat-value">${data.total_count}</div><div class="stat-label">${escHtml(t('load_memory_stats_total_memories'))}</div></div>
+        <div class="stat-card"><div class="stat-value">${data.manual_count}</div><div class="stat-label">${escHtml(t('stats_row_manual'))}</div></div>
+        <div class="stat-card"><div class="stat-value">${data.session_count}</div><div class="stat-label">${escHtml(t('lifecycle_sub_form_sink_session'))}</div></div>
+        <div class="stat-card"><div class="stat-value">${data.learning_count}</div><div class="stat-label">${escHtml(t('stats_row_learnings'))}</div></div>
+        <div class="stat-card"><div class="stat-value">${data.chunk_count}</div><div class="stat-label">${escHtml(t('load_memory_stats_chunks'))}</div></div>
+        <div class="stat-card"><div class="stat-value">${formatBytes(data.db_size_bytes || 0)}</div><div class="stat-label">${escHtml(t('stats_row_db_size'))}</div></div>
       </div>`;
-  }).catch(() => { if (el) el.textContent = t('memory_stats_unavailable') || 'Memory stats unavailable'; });
+  }).catch(() => { if (el) el.textContent = t('memory_stats_unavailable'); });
 }
 
 function exportMemories() {
@@ -32570,15 +32570,15 @@ function exportMemories() {
 function memorySweepStale(dryRun) {
   const days = parseInt(document.getElementById('memSweepDays').value, 10) || 90;
   const out = document.getElementById('memSweepResult');
-  if (!dryRun && !confirm(`Apply eviction? This will delete every row that hasn't surfaced in any query and is older than ${days} days. Manual + pinned rows are exempt.`)) {
+  if (!dryRun && !confirm(t('memory_sweep_stale_apply_eviction_this_will_delete', [days]))) {
     return;
   }
-  out.textContent = t('state_running') || 'Running…';
+  out.textContent = t('state_running');
   apiFetch('/api/memory/sweep_stale', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ older_than_days: days, dry_run: !!dryRun }),
   }).then(d => {
-    out.textContent = `${dryRun ? 'Dry-run' : 'Applied'}: ${d.candidates} candidates, ${d.deleted || 0} deleted`;
+    out.textContent = t(dryRun ? 'memory_sweep_stale_dry_run_candidates_deleted' : 'memory_sweep_stale_applied_candidates_deleted', [d.candidates, d.deleted || 0]);
   }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]) || ('Failed: ' + e.message); });
 }
 window.memorySweepStale = memorySweepStale;
@@ -32586,13 +32586,13 @@ window.memorySweepStale = memorySweepStale;
 function memorySpellCheck() {
   const text = document.getElementById('memSpellInput').value.trim();
   const out = document.getElementById('memSpellResult');
-  if (!text) { out.textContent = t('memory_enter_text_first') || 'Enter text first'; return; }
-  out.textContent = t('state_running') || 'Running…';
+  if (!text) { out.textContent = t('memory_enter_text_first'); return; }
+  out.textContent = t('state_running');
   apiFetch('/api/memory/spellcheck', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
   }).then(d => {
-    if (d.count === 0) { out.textContent = t('memory_no_suggestions') || 'No suggestions'; return; }
+    if (d.count === 0) { out.textContent = t('memory_no_suggestions'); return; }
     out.innerHTML = (d.suggestions || []).map(s =>
       `<code style="background:rgba(96,165,250,0.08);padding:1px 4px;margin-right:4px;border-radius:3px;">${escHtml(s.original)} → ${escHtml(s.proposed)}</code>`
     ).join('');
@@ -32603,13 +32603,13 @@ window.memorySpellCheck = memorySpellCheck;
 function memoryExtractFacts() {
   const text = document.getElementById('memExtractInput').value.trim();
   const out = document.getElementById('memExtractResult');
-  if (!text) { out.textContent = t('memory_enter_text_first') || 'Enter text first'; return; }
-  out.textContent = t('state_running') || 'Running…';
+  if (!text) { out.textContent = t('memory_enter_text_first'); return; }
+  out.textContent = t('state_running');
   apiFetch('/api/memory/extract_facts', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
   }).then(d => {
-    if (d.count === 0) { out.textContent = t('memory_no_triples') || 'No triples'; return; }
+    if (d.count === 0) { out.textContent = t('memory_no_triples'); return; }
     out.innerHTML = (d.triples || []).map(triple =>
       `<code style="background:rgba(124,58,237,0.08);padding:1px 4px;margin-right:4px;border-radius:3px;">(${escHtml(triple.subject)} ${escHtml(triple.predicate)} ${escHtml(triple.object)}) <span style="opacity:0.6;">${escHtml(triple.source)} ${(triple.confidence||0).toFixed(2)}</span></code>`
     ).join('');
@@ -32624,7 +32624,7 @@ function memorySchemaVersion() {
   // the backend reports it. Fall back to a dedicated probe path the
   // operator can read directly.
   apiFetch('/api/memory/stats').then(d => {
-    out.textContent = 'schema_version: ' + (d.schema_version || '(not reported by this backend)');
+    out.textContent = t('memory_schema_version_schema_version', [d.schema_version || t('memory_schema_version_not_reported_by_this_backend')]);
   }).catch(e => { out.textContent = t('task_failed_prefix', [e.message]) || ('Failed: ' + e.message); });
 }
 window.memorySchemaVersion = memorySchemaVersion;
@@ -32646,10 +32646,10 @@ function addMemoryQuick() {
     .then(() => {
       input.value = '';
       if (tagsInput) tagsInput.value = '';
-      showToast(t('obs_add_memory_saved') || 'Memory saved', 'success', 2000);
+      showToast(t('obs_add_memory_saved'), 'success', 2000);
       listMemories();
     })
-    .catch(e => showError((t('obs_add_memory_failed') || 'Failed to save memory') + ': ' + (e.message || e)));
+    .catch(e => showError((t('obs_add_memory_failed')) + ': ' + (e.message || e)));
 }
 
 function listMemories() {
@@ -32666,7 +32666,7 @@ function listMemories() {
   }
   apiFetch(url).then(memories => {
     if (!memories || memories.length === 0) {
-      el.innerHTML = '<div style="color:var(--text2);">No memories stored.</div>';
+      el.innerHTML = '<div style="color:var(--text2);">' + escHtml(t('list_memories_no_memories_stored')) + '</div>';
       return;
     }
     el.innerHTML = memories.map(m => {
@@ -32679,10 +32679,10 @@ function listMemories() {
           <span style="font-size:10px;color:var(--text2);">#${m.id} ${m.role} ${date}${sim}</span>${tags}
           <div class="obs-mem-body" title="${escHtml(m.content || '')}">${escHtml(content)}</div>
         </div>
-        <button class="btn-icon obs-tap" style="font-size:10px;color:var(--error);" onclick="deleteMemory(${m.id})" title="Delete">&#128465;</button>
+        <button class="btn-icon obs-tap" style="font-size:10px;color:var(--error);" onclick="deleteMemory(${m.id})" title="${escHtml(t('action_delete'))}">&#128465;</button>
       </div>`;
     }).join('');
-  }).catch(() => { if (el) el.textContent = t('memory_failed_load') || 'Failed to load memories'; });
+  }).catch(() => { if (el) el.textContent = t('memory_failed_load'); });
 }
 
 // GH#192 D78a — small chip row for a memory's comma-separated tags,
@@ -32702,10 +32702,10 @@ function searchMemories() {
   if (!input || !el) return;
   const query = input.value.trim();
   if (!query) { listMemories(); return; }
-  el.innerHTML = '<div style="color:var(--text2);">Searching…</div>';
+  el.innerHTML = '<div style="color:var(--text2);">' + escHtml(t('search_memories_searching')) + '</div>';
   apiFetch(`/api/memory/search?q=${encodeURIComponent(query)}`).then(memories => {
     if (!memories || memories.length === 0) {
-      el.innerHTML = '<div style="color:var(--text2);">No matches found.</div>';
+      el.innerHTML = '<div style="color:var(--text2);">' + escHtml(t('search_memories_no_matches_found')) + '</div>';
       return;
     }
     el.innerHTML = memories.map(m => {
@@ -32717,10 +32717,10 @@ function searchMemories() {
           <span style="font-size:10px;color:var(--text2);">#${m.id} ${m.role}${sim}</span>${tags}
           <div class="obs-mem-body" title="${escHtml(m.content || '')}">${escHtml(content)}</div>
         </div>
-        <button class="btn-icon obs-tap" style="font-size:10px;color:var(--error);" onclick="deleteMemory(${m.id})" title="Delete">&#128465;</button>
+        <button class="btn-icon obs-tap" style="font-size:10px;color:var(--error);" onclick="deleteMemory(${m.id})" title="${escHtml(t('action_delete'))}">&#128465;</button>
       </div>`;
     }).join('');
-  }).catch(() => { if (el) el.textContent = t('memory_search_failed') || 'Search failed'; });
+  }).catch(() => { if (el) el.textContent = t('memory_search_failed'); });
 }
 
 // GH#172 D77 — memory scope lifecycle UI (BL385-387's memory_scope_*
@@ -32734,13 +32734,13 @@ function loadMemoryScopeInventory() {
   apiFetch('/api/memory/scopes/inventory' + (project ? '?project=' + encodeURIComponent(project) : ''))
     .then(data => {
       const scopes = (data && data.scopes) || [];
-      if (scopes.length === 0) { el.innerHTML = '<div style="color:var(--text2);font-size:11px;">No scope entries found.</div>'; return; }
+      if (scopes.length === 0) { el.innerHTML = '<div style="color:var(--text2);font-size:11px;">' + escHtml(t('load_memory_scope_inventory_no_scope_entries_found')) + '</div>'; return; }
       el.innerHTML = `<table style="width:100%;font-size:11px;border-collapse:collapse;">
-        <tr style="color:var(--text2);text-align:left;"><th style="padding:2px 6px;">role</th><th style="padding:2px 6px;">session</th><th style="padding:2px 6px;text-align:right;">count</th></tr>
+        <tr style="color:var(--text2);text-align:left;"><th style="padding:2px 6px;">${escHtml(t('load_general_config_role'))}</th><th style="padding:2px 6px;">${escHtml(t('websearch_caller_session'))}</th><th style="padding:2px 6px;text-align:right;">${escHtml(t('load_memory_scope_inventory_count'))}</th></tr>
         ${scopes.map(s => `<tr><td style="padding:2px 6px;font-family:var(--mono,monospace);">${escHtml(s.role || '(project-shared)')}</td><td style="padding:2px 6px;color:var(--text2);">${escHtml(s.session_id || '')}</td><td style="padding:2px 6px;text-align:right;">${s.count}</td></tr>`).join('')}
       </table>`;
     })
-    .catch(() => { el.innerHTML = `<div style="color:var(--error);font-size:11px;">${escHtml(t('memory_scope_inventory_failed')||'Failed to load scope inventory')}</div>`; });
+    .catch(() => { el.innerHTML = `<div style="color:var(--error);font-size:11px;">${escHtml(t('memory_scope_inventory_failed'))}</div>`; });
 }
 
 function memoryScopeRecall() {
@@ -32774,7 +32774,7 @@ function memoryScopeRecall() {
         seen.add(key);
         return true;
       });
-      if (results.length === 0) { el.innerHTML = '<div style="color:var(--text2);">No memories in this scope.</div>'; return; }
+      if (results.length === 0) { el.innerHTML = '<div style="color:var(--text2);">' + escHtml(t('memory_scope_no_results')) + '</div>'; return; }
       el.innerHTML = results.map(m => {
         const content = (m.content || '').length > 200 ? m.content.slice(0, 200) + '…' : (m.content || '');
         return `<div class="settings-row" style="justify-content:space-between;align-items:flex-start;gap:8px;">
@@ -32782,11 +32782,11 @@ function memoryScopeRecall() {
             <span style="font-size:10px;color:var(--text2);">#${m.id} ${escHtml(m.scope||scope)} ${escHtml(m.role||'')}</span>
             <div style="font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:60px;overflow:hidden;">${escHtml(content)}</div>
           </div>
-          <button class="btn-icon" style="font-size:10px;" title="${escHtml(t('memory_scope_promote_btn_title')||'Promote to a broader scope')}" onclick="memoryScopePromoteFromList(${m.id},${escHtml(JSON.stringify(m.scope||scope))},${escHtml(JSON.stringify({persona,project,session_id:m.session_id||'',prd_id:prdID,story_id:storyID}))})">↑</button>
+          <button class="btn-icon" style="font-size:10px;" title="${escHtml(t('memory_scope_promote_btn_title'))}" onclick="memoryScopePromoteFromList(${m.id},${escHtml(JSON.stringify(m.scope||scope))},${escHtml(JSON.stringify({persona,project,session_id:m.session_id||'',prd_id:prdID,story_id:storyID}))})">↑</button>
         </div>`;
       }).join('');
     })
-    .catch(() => { el.innerHTML = `<div style="color:var(--error);">${escHtml(t('memory_scope_recall_failed')||'Recall failed')}</div>`; });
+    .catch(() => { el.innerHTML = `<div style="color:var(--error);">${escHtml(t('memory_scope_recall_failed'))}</div>`; });
 }
 window.memoryScopeRecall = memoryScopeRecall;
 
@@ -32795,7 +32795,7 @@ function memoryScopePromoteFromList(memoryID, fromScope, fromRef) {
   // layer top-down) — it pre-fills the promote target instead, so
   // picking "project-shared" there before promoting saves retyping it.
   const defaultTo = document.getElementById('memScopeSelect')?.value || 'project-shared';
-  const toScope = prompt(t('memory_scope_promote_prompt')||'Promote to which scope? (story-shared, prd-shared, project-shared, persona-in-project, persona-global)', defaultTo);
+  const toScope = prompt(t('memory_scope_promote_prompt'), defaultTo);
   if (!toScope) return;
   apiFetch('/api/memory/scopes/promote', {
     method: 'POST',
@@ -32804,15 +32804,15 @@ function memoryScopePromoteFromList(memoryID, fromScope, fromRef) {
       from: Object.assign({ scope: fromScope }, fromRef),
       to: { scope: toScope, persona: fromRef.persona, project: fromRef.project },
     }),
-  }).then(() => { showToast(t('memory_scope_promoted')||'Promoted', 'success', 1500); memoryScopeRecall(); loadMemoryScopeInventory(); })
+  }).then(() => { showToast(t('memory_scope_promoted'), 'success', 1500); memoryScopeRecall(); loadMemoryScopeInventory(); })
     .catch(e => showToast(String(e.message||e), 'error', 3000));
 }
 window.memoryScopePromoteFromList = memoryScopePromoteFromList;
 
 function deleteMemory(id) {
   apiFetch('/api/memory/delete', { method: 'POST', body: JSON.stringify({ id }) })
-    .then(() => { showToast('Deleted memory #' + id, 'success', 1500); listMemories(); loadMemoryStats(); })
-    .catch(e => showToast('Delete failed: ' + e.message, 'error'));
+    .then(() => { showToast(t('delete_memory_deleted_memory', [id]), 'success', 1500); listMemories(); loadMemoryStats(); })
+    .catch(e => showToast(t('common_delete_failed_detail', [e.message]), 'error'));
 }
 
 function formatBytes(b) {
@@ -32837,7 +32837,7 @@ function loadServers() {
     fetch('/api/servers/health', { headers: tokenHeader() }).then(r => r.ok ? r.json() : []).catch(() => []),
     fetch('/api/config', { headers: tokenHeader() }).then(r => r.ok ? r.json() : null).catch(() => null),
   ]).then(([servers, health, cfg]) => {
-    if (!servers) { el.textContent = t('servers_unavailable') || 'Servers unavailable'; return; }
+    if (!servers) { el.textContent = t('servers_unavailable'); return; }
     state.servers = servers;
     // BL394 (docs/plans/2026-10-03-bl394-security-findings-review.md §6)
     // -- a proxied peer's PWA is served from a separate origin (a
@@ -32851,7 +32851,7 @@ function loadServers() {
     state.proxySandboxOrigin = pwaOrigin; // reused by _showRemotePWAViewer
     // The server-store handler answers {servers: [...]}; the legacy static list is a bare array.
     if (!Array.isArray(servers)) servers = Array.isArray(servers.servers) ? servers.servers : [];
-    if (servers.length === 0) { el.textContent = t('servers_none_available') || 'No servers available.'; return; }
+    if (servers.length === 0) { el.textContent = t('servers_none_available'); return; }
     // Build health lookup: name → health info
     const healthMap = {};
     (health || []).forEach(h => { healthMap[h.name] = h; });
@@ -32866,7 +32866,7 @@ function loadServers() {
       let healthBadge = '';
       if (h) {
         if (h.breaker_open) {
-          healthBadge = ' <span style="color:#ef4444;font-size:11px;" title="Circuit breaker open: ' + escHtml(h.last_error || '') + '">&#9679; down</span>';
+          healthBadge = ' <span style="color:#ef4444;font-size:11px;" title="' + escHtml(t('load_servers_circuit_breaker_open', [h.last_error || ''])) + '">&#9679; ' + escHtml(t('plugin_service_down')) + '</span>';
         } else if (h.healthy) {
           healthBadge = ' <span style="color:#10b981;font-size:11px;">&#9679; healthy</span>';
         } else {
@@ -32895,7 +32895,7 @@ function loadServers() {
       const pwaNonce = (sv.name !== 'local' && sv.enabled && pwaOrigin) ? await _mintAuthNonce() : '';
       const pwaHref = `${pwaOrigin}/remote/${encodeURIComponent(sv.name)}/` + (pwaNonce ? `?nonce=${encodeURIComponent(pwaNonce)}` : '');
       const pwaLink = sv.name !== 'local' && sv.enabled && pwaOrigin
-        ? ` <a href="${escHtml(pwaHref)}" target="_blank" onclick="if(!event.ctrlKey&&!event.metaKey&&event.button===0){event.preventDefault();_showRemotePWAViewer('${escHtml(sv.name)}');}" style="font-size:10px;color:var(--text2);text-decoration:underline;" title="View remote PWA (separate, isolated origin)">PWA</a>`
+        ? ` <a href="${escHtml(pwaHref)}" target="_blank" onclick="if(!event.ctrlKey&&!event.metaKey&&event.button===0){event.preventDefault();_showRemotePWAViewer('${escHtml(sv.name)}');}" style="font-size:10px;color:var(--text2);text-decoration:underline;" title="${escHtml(t('load_servers_view_remote_pwa_separate_isolated'))}">PWA</a>`
         : '';
       // GH#194 -- "local" stays the stable routing key (selectServer
       // call below), but the displayed name is the real hostname the
@@ -32905,14 +32905,14 @@ function loadServers() {
       return `<div class="settings-row" style="justify-content:space-between">
         <div><strong>${escHtml(displayName)}</strong>${activeLabel}${healthBadge} ${auth}${pwaLink}<br><span style="font-size:12px;color:var(--text2)">${escHtml(sv.url)}</span></div>
         <div style="display:flex;gap:6px;align-items:center;">
-        <button class="btn-secondary" style="font-size:12px;padding:4px 8px" onclick="selectServer('${escHtml(sv.name)}')">${isActive ? (t('status_connected') || 'Connected') : (t('btn_select') || 'Select')}</button>
-        ${isActive && sv.name !== 'local' ? `<button class="btn-secondary" data-back-to-local="1" style="font-size:12px;padding:4px 8px" onclick="selectServer(null)">${escHtml(t('fed_conn_back_to_local', [_localHostname || (t('server_local_label') || 'this server')]) || `Back to ${_localHostname || 'this server'}`)}</button>` : ''}
+        <button class="btn-secondary" style="font-size:12px;padding:4px 8px" onclick="selectServer('${escHtml(sv.name)}')">${isActive ? (t('status_connected')) : (t('btn_select'))}</button>
+        ${isActive && sv.name !== 'local' ? `<button class="btn-secondary" data-back-to-local="1" style="font-size:12px;padding:4px 8px" onclick="selectServer(null)">${escHtml(t('fed_conn_back_to_local', [_localHostname || (t('server_local_label'))]) || `Back to ${_localHostname || 'this server'}`)}</button>` : ''}
         </div>
       </div>`;
     })).then(rows => {
       el.innerHTML = rows.join('');
     });
-  }).catch(() => { if (el) el.textContent = t('servers_unavailable') || 'Servers unavailable'; });
+  }).catch(() => { if (el) el.textContent = t('servers_unavailable'); });
 }
 
 // Audit (b42f0003): a picker switch can never trigger a reload — this only
@@ -32943,7 +32943,7 @@ function selectServer(name) {
       if (state.ws) { state.ws.close(); state.ws = null; }
       connect(); // reconnects to local WS
       _loadAllServersSessions();
-      showToast(t('toast_all_servers') || 'Viewing all servers', 'info');
+      showToast(t('toast_all_servers'), 'info');
     } else {
       if (state.ws) { state.ws.close(); state.ws = null; }
       connect();
@@ -32957,7 +32957,7 @@ function selectServer(name) {
       } else {
         state._fedConnStatus = null;
       }
-      showToast(state.activeServer ? (t('toast_connected_to', [state.activeServer]) || `Connected to: ${state.activeServer}`) : (t('toast_connected_local', [_localHostname || (t('server_local_label') || 'this server')]) || `Connected to ${_localHostname || 'this server'}`), 'info');
+      showToast(state.activeServer ? (t('toast_connected_to', [state.activeServer])) : (t('toast_connected_local', [_localHostname || (t('server_local_label'))])), 'info');
     }
     // Re-render the view the operator is on so its picker bar re-injects
     // with the new active chip highlighted (it used to redraw only Sessions).
@@ -33010,7 +33010,7 @@ function loadServersList() {
   apiFetch('/api/servers').then(d => {
     const list = (d && d.servers) ? d.servers : [];
     if (!list.length) {
-      el.innerHTML = '<div style="color:var(--text-dim,#888);font-size:12px;">No remote servers configured.</div>';
+      el.innerHTML = '<div style="color:var(--text-dim,#888);font-size:12px;">' + escHtml(t('load_servers_list_no_remote_servers_configured')) + '</div>';
       return;
     }
     el.innerHTML = list.map(s => `
@@ -33021,12 +33021,12 @@ function loadServersList() {
           ${(s.federated && s.capabilities && s.capabilities.length)?`<div style="font-size:10px;color:var(--accent2);margin-top:1px;">${escHtml(s.capabilities.join(', '))}</div>`:''}
         </div>
         <span style="font-size:11px;padding:2px 6px;border-radius:10px;background:${s.enabled!==false?'var(--accent2,#4f8)':'var(--bg3,#2d3148)'};color:${s.enabled!==false?'#fff':'var(--text-dim,#888)'};">${s.enabled!==false?'on':'off'}</span>
-        <button onclick="${escHtml(`testServerEntry(${JSON.stringify(s.name)},this)`)}" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${t('server_test_btn')||'Test'}</button>
-        ${s.builtin?'':`<button onclick="${escHtml(`showServerForm(${JSON.stringify(s)})`)}" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">Edit</button>`}
-        ${s.builtin?'':`<button onclick="${escHtml(`deleteServer(${JSON.stringify(s.name)})`)}" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--danger,#f66);border:1px solid var(--border);cursor:pointer;">${t('server_delete_btn')||'Delete'}</button>`}
+        <button onclick="${escHtml(`testServerEntry(${JSON.stringify(s.name)},this)`)}" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${t('server_test_btn')}</button>
+        ${s.builtin?'':`<button onclick="${escHtml(`showServerForm(${JSON.stringify(s)})`)}" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);cursor:pointer;">${escHtml(t('action_edit'))}</button>`}
+        ${s.builtin?'':`<button onclick="${escHtml(`deleteServer(${JSON.stringify(s.name)})`)}" style="font-size:11px;padding:2px 8px;border-radius:4px;background:var(--bg3,#2d3148);color:var(--danger,#f66);border:1px solid var(--border);cursor:pointer;">${t('server_delete_btn')}</button>`}
       </div>`).join('');
   }).catch(() => {
-    el.innerHTML = '<div style="color:var(--danger,#f66);font-size:12px;">Failed to load servers.</div>';
+    el.innerHTML = '<div style="color:var(--danger,#f66);font-size:12px;">' + escHtml(t('load_servers_list_failed_to_load_servers')) + '</div>';
   });
 }
 
@@ -33118,7 +33118,7 @@ function saveServer() {
   const name = nameEl.value.trim();
   const url = urlEl.value.trim();
   if (!name || !url) {
-    if (errEl) errEl.textContent = 'Name and URL are required.';
+    if (errEl) errEl.textContent = t('save_server_name_and_url_are_required');
     return;
   }
   const editName = editNameEl ? editNameEl.value : '';
@@ -33142,7 +33142,7 @@ function saveServer() {
 }
 
 function deleteServer(name) {
-  if (!confirm(`Delete server "${name}"?`)) return;
+  if (!confirm(t('delete_server_delete_server', [name]))) return;
   apiFetch(`/api/servers/${encodeURIComponent(name)}`, { method: 'DELETE' })
     .then(() => loadServersList())
     .catch(e => showToast(e.message || 'Delete failed', 'error'));
@@ -33156,8 +33156,8 @@ function testServerEntry(name, btnEl) {
       const msg = d.ok ? `${d.latency_ms}ms v${d.version||'?'}` : `fail: ${d.error||'err'}`;
       showToast(`${name}: ${msg}`, d.ok ? 'success' : 'error');
     })
-    .catch(e => showToast(`${name}: ${e.message||'error'}`, 'error'))
-    .finally(() => { if (btnEl) { btnEl.disabled = false; btnEl.textContent = t('server_test_btn')||'Test'; } });
+    .catch(e => showToast(`${name}: ${e.message||t('test_server_entry_error')}`, 'error'))
+    .finally(() => { if (btnEl) { btnEl.disabled = false; btnEl.textContent = t('server_test_btn'); } });
 }
 
 // ── Header server button ──────────────────────────────────────────────────────
@@ -33463,7 +33463,7 @@ function _updatePickerOptionReachability(name) {
   const listEl = document.getElementById('serverPickerModalList');
   if (!listEl || typeof listEl.querySelectorAll !== 'function') return;
   const unreachable = _serverReachability[name] === false;
-  const suffix = unreachable ? ' ' + (t('server_dropdown_unreachable') || '(unreachable)') : '';
+  const suffix = unreachable ? ' ' + (t('server_dropdown_unreachable')) : '';
   Array.from(listEl.querySelectorAll('button')).forEach(row => {
     if (!row || typeof row.getAttribute !== 'function' || row.getAttribute('data-server-name') !== name) return;
     row.setAttribute('data-reachability', unreachable ? 'down' : 'unknown');
@@ -33631,21 +33631,21 @@ function loadLinkStatus() {
     .then(data => {
       if (!el) return;
       if (data.linked) {
-        el.textContent = (t('signal_linked') || 'Linked') + (data.account_number ? ' (' + data.account_number + ')' : '');
+        el.textContent = (t('signal_linked')) + (data.account_number ? ' (' + data.account_number + ')' : '');
         const row = document.getElementById('linkActionRow');
         if (row) row.style.display = 'none';
       } else {
-        el.textContent = t('signal_not_linked') || 'Not linked';
+        el.textContent = t('signal_not_linked');
       }
     })
     .catch(e => {
-      if (el) el.textContent = _fedMsg(e, t('state_unknown') || 'Unknown');
+      if (el) el.textContent = _fedMsg(e, t('state_unknown'));
     });
 }
 
 function startLinking() {
   const btn = document.querySelector('#linkActionRow button');
-  if (btn) { btn.disabled = true; btn.textContent = t('btn_starting') || 'Starting…'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('btn_starting'); }
 
   // Proxy-aware (version-skew audit): _apiPath routes the link flow to
   // the selected peer (no-op for local/all).
@@ -33657,16 +33657,16 @@ function startLinking() {
     .then(r => r.json())
     .then(data => {
       if (!data.stream_id) {
-        showToast('Failed to start linking', 'error');
-        if (btn) { btn.disabled = false; btn.textContent = t('signal_btn_start_linking') || 'Start Linking'; }
+        showToast(t('start_linking_failed_to_start_linking'), 'error');
+        if (btn) { btn.disabled = false; btn.textContent = t('signal_btn_start_linking'); }
         return;
       }
-      showToast('Linking started — waiting for QR code…', 'info', 5000);
+      showToast(t('start_linking_linking_started_waiting_for_qr'), 'info', 5000);
       streamLinkEvents(data.stream_id);
     })
     .catch(err => {
-      showToast('Error: ' + err.message, 'error');
-      if (btn) { btn.disabled = false; btn.textContent = t('signal_btn_start_linking') || 'Start Linking'; }
+      showToast(t('common_error_detail', [err.message]), 'error');
+      if (btn) { btn.disabled = false; btn.textContent = t('signal_btn_start_linking'); }
     });
 }
 
@@ -33709,7 +33709,7 @@ async function streamLinkEvents(streamId) {
     evtSource.close();
     const qrRow = document.getElementById('linkQrRow');
     if (qrRow) qrRow.style.display = 'none';
-    showToast('Device linked successfully!', 'success', 5000);
+    showToast(t('stream_link_events_device_linked_successfully'), 'success', 5000);
     loadLinkStatus();
   });
 
@@ -33717,9 +33717,9 @@ async function streamLinkEvents(streamId) {
     evtSource.close();
     const qrRow = document.getElementById('linkQrRow');
     if (qrRow) qrRow.style.display = 'none';
-    showToast('Linking error: ' + (e.data || 'unknown error'), 'error', 5000);
+    showToast(t('stream_link_events_linking_error', [e.data || t('test_web_search_provider_unknown_error')]), 'error', 5000);
     const btn = document.querySelector('#linkActionRow button');
-    if (btn) { btn.disabled = false; btn.textContent = t('signal_btn_retry_linking') || 'Retry Linking'; }
+    if (btn) { btn.disabled = false; btn.textContent = t('signal_btn_retry_linking'); }
   });
 
   evtSource.onerror = function() {
@@ -33734,7 +33734,7 @@ function saveToken() {
   state.token = token;
   localStorage.setItem('cs_token', token);
   _cfDrop();
-  showToast('Token saved. Reconnecting…', 'success', 2000);
+  showToast(t('save_token_token_saved_reconnecting'), 'success', 2000);
   disconnect();
   setTimeout(connect, 500);
 }
@@ -33777,21 +33777,21 @@ window.splashSaveToken = function() {
 // ── Notifications ─────────────────────────────────────────────────────────────
 function requestNotificationPermission() {
   if (!('Notification' in window)) {
-    showToast('Notifications not supported in this browser', 'error');
+    showToast(t('request_notification_permission_notifications_not_supported_in_this'), 'error');
     return;
   }
   Notification.requestPermission().then(permission => {
     state.notifPermission = permission;
     if (permission === 'granted') {
-      showToast('Notifications enabled!', 'success');
+      showToast(t('request_notification_permission_notifications_enabled'), 'success');
     } else if (permission === 'denied') {
       const isAndroid = /Android/i.test(navigator.userAgent);
       const hint = isAndroid
-        ? 'On Android: tap the lock icon in the address bar → Site settings → Notifications → Allow.'
-        : 'Check browser site settings to allow notifications for this site.';
-      showToast('Notifications blocked. ' + hint, 'error', 8000);
+        ? t('request_notification_permission_on_android_tap_the_lock')
+        : t('request_notification_permission_check_browser_site_settings_to');
+      showToast(t('request_notification_permission_notifications_blocked', [hint]), 'error', 8000);
     } else {
-      showToast('Notification permission dismissed.', 'info');
+      showToast(t('request_notification_permission_notification_permission_dismissed'), 'info');
     }
     if (state.activeView === 'settings') {
       renderSettingsView();
@@ -33823,8 +33823,8 @@ function setSessionState(sessionId, newState) {
     method: 'POST',
     body: JSON.stringify({ id: sessionId, state: newState }),
   }).then(() => {
-    showToast('State set to ' + newState, 'success', 1500);
-  }).catch(err => showToast('Failed: ' + err.message, 'error'));
+    showToast(t('set_session_state_state_set_to', [newState]), 'success', 1500);
+  }).catch(err => showToast(t('common_failed_detail', [err.message]), 'error'));
 }
 
 function showConfirmModal(message, onConfirm) {
@@ -33901,10 +33901,10 @@ function renderResponseModal(sessionId, content, loading) {
   modal.className = 'confirm-modal-overlay';
   modal.innerHTML = `<div class="response-modal">
     <div class="response-modal-header">
-      <strong>Response — ${escHtml(label)}</strong>${staleBadge}
+      <strong>${escHtml(t('render_response_modal_response', [label]))}</strong>${staleBadge}
       <div style="display:flex;gap:6px;">
-        <button class="btn-icon" onclick="copyResponseText()" title="Copy to clipboard" style="font-size:12px;">&#128203;</button>
-        <button class="btn-icon" onclick="document.getElementById('responseViewer').remove()" title="Close">&#10005;</button>
+        <button class="btn-icon" onclick="copyResponseText()" title="${escHtml(t('render_response_modal_copy_to_clipboard'))}" style="font-size:12px;">&#128203;</button>
+        <button class="btn-icon" onclick="document.getElementById('responseViewer').remove()" title="${escHtml(t('btn_close'))}">&#10005;</button>
       </div>
     </div>
     <div class="response-modal-body" id="responseContent">${formatResponseContent(content)}</div>
@@ -33932,7 +33932,7 @@ function copyResponseText() {
   const el = document.getElementById('responseContent');
   if (!el) return;
   const text = el.innerText || el.textContent;
-  navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard', 'success', 1500));
+  navigator.clipboard.writeText(text).then(() => showToast(t('common_copied_to_clipboard'), 'success', 1500));
 }
 
 // alpha.29 #271 — alert-dock consolidator state. When 2+ toasts are
@@ -34411,7 +34411,7 @@ function installStatusLongPressRefresh() {
 }
 
 function forceRefreshConnection() {
-  showToast('Refreshing server connection + checking for app update…', 'info', 2500);
+  showToast(t('force_refresh_connection_refreshing_server_connection_checking_for'), 'info', 2500);
   // GATE alpha.36 (operator 2026-05-10): long-press on the status dot
   // also force-checks the SW for a new app version. If the daemon has
   // shipped a CACHE_NAME bump, the SW activates → controllerchange →
@@ -34447,14 +34447,14 @@ function showDebugPanel() {
   ).join('');
   panel.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong style="color:var(--text);">Diagnostic Console</strong>
+      <strong style="color:var(--text);">${escHtml(t('show_debug_panel_diagnostic_console'))}</strong>
       <button class="btn-icon" onclick="document.getElementById('debugPanel').remove()">&#10005;</button>
     </div>
     <div style="font-size:10px;color:var(--text2);margin-bottom:8px;">Last ${Math.min(50, window._debugLog.length)} events. Access full log: window._debugLog</div>
-    ${entries || '<div style="color:var(--text2);font-size:11px;">No diagnostic events captured.</div>'}
+    ${entries || '<div style="color:var(--text2);font-size:11px;">' + escHtml(t('show_debug_panel_no_diagnostic_events_captured')) + '</div>'}
     <div style="margin-top:8px;display:flex;gap:6px;">
-      <button class="btn-secondary" style="font-size:10px;" onclick="window._debugLog=[];showDebugPanel();">Clear</button>
-      <button class="btn-secondary" style="font-size:10px;" onclick="navigator.clipboard.writeText(JSON.stringify(window._debugLog,null,2));showToast('Copied','success',1000);">Copy JSON</button>
+      <button class="btn-secondary" style="font-size:10px;" onclick="window._debugLog=[];showDebugPanel();">${escHtml(t('show_debug_panel_clear'))}</button>
+      <button class="btn-secondary" style="font-size:10px;" onclick="navigator.clipboard.writeText(JSON.stringify(window._debugLog,null,2));showToast(t('common_copied'),'success',1000);">${escHtml(t('show_debug_panel_copy_json'))}</button>
     </div>
   </div>`;
   panel.addEventListener('click', e => { if (e.target === panel) panel.remove(); });
@@ -34568,7 +34568,7 @@ function _fileChip(path) {
   if (viewableExts.has(ext)) {
     const icon = ext === 'md' ? '📄' : '📃';
     const viewFn = `event.stopPropagation();_showFileViewer(${JSON.stringify(path)})`;
-    return `<span class="prd-file-chip" style="display:inline-flex;align-items:center;gap:3px;" title="${escHtml(path)}"><button onclick="${escHtml(viewFn)}" class="prd-file-chip-view" title="View ${escHtml(name)}">${icon} ${escHtml(name)}</button><a href="#" onclick="${escHtml(dlFn)};return false;" class="prd-file-chip-dl" title="Download">⬇</a></span>`;
+    return `<span class="prd-file-chip" style="display:inline-flex;align-items:center;gap:3px;" title="${escHtml(path)}"><button onclick="${escHtml(viewFn)}" class="prd-file-chip-view" title="${escHtml(t('file_chip_view', [name]))}">${icon} ${escHtml(name)}</button><a href="#" onclick="${escHtml(dlFn)};return false;" class="prd-file-chip-dl" title="${escHtml(t('show_file_viewer_download'))}">⬇</a></span>`;
   }
   return `<a href="#" class="prd-file-chip" onclick="${escHtml(dlFn)};return false;" title="${escHtml(path)}">⬇ ${escHtml(name)}</a>`;
 }
@@ -34593,7 +34593,7 @@ let _loadingEyeSeq = 0;
 function loadingEyeBlock(label, size) {
   const px = size === 'panel' ? 40 : 32;
   const id = 'loadingEye' + (++_loadingEyeSeq);
-  const lbl = escHtml(label || t('loading') || 'Loading…');
+  const lbl = escHtml(label || t('loading'));
   return `<div class="loading-eye-block" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 0;" role="status" aria-label="${lbl}">
     <canvas id="${id}" width="${px}" height="${px}" style="width:${px}px;height:${px}px;display:block;" data-loading-eye="1"></canvas>
     <div class="loading-eye-label" style="margin-top:6px;">${lbl}</div>
@@ -34652,7 +34652,7 @@ window._ensureMarkdownLibs = function() {
     const s = document.createElement('script');
     s.src = src;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('failed to load ' + src));
+    s.onerror = () => reject(new Error(t('ensure_markdown_libs_failed_to_load', [src])));
     document.head.appendChild(s);
   });
   window._markdownLibsPromise = Promise.all([
@@ -34698,7 +34698,7 @@ function _renderMarkdownFileInto(el, text) {
   blocks.forEach(b => {
     const slot = el.querySelector(`.file-viewer-mermaid-slot[data-idx="${b.index}"]`);
     if (!slot) return;
-    slot.innerHTML = '<div style="color:var(--text2);font-size:11px;">Rendering diagram…</div>';
+    slot.innerHTML = '<div style="color:var(--text2);font-size:11px;">' + escHtml(t('render_markdown_file_into_rendering_diagram')) + '</div>';
     mermaid.render('fv_mm_' + Math.random().toString(36).slice(2), b.src)
       .then(({ svg }) => { slot.innerHTML = svg; })
       .catch(e => {
@@ -34728,11 +34728,11 @@ window._toggleFileViewerExpand = function() {
   if (expanded) {
     panel.dataset.expanded = '0';
     btn.innerHTML = '&#9974;';
-    btn.title = 'Expand to use more of the window';
+    btn.title = t('toggle_file_viewer_expand_expand_to_use_more_of');
   } else {
     panel.dataset.expanded = '1';
     btn.innerHTML = '&#9645;';
-    btn.title = 'Collapse to normal width';
+    btn.title = t('toggle_file_viewer_expand_collapse_to_normal_width');
   }
 };
 
@@ -34792,15 +34792,15 @@ window._showRemotePWAViewer = async function(name) {
     <div class="response-modal-header">
       <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;" title="${escHtml(name)}">${escHtml(name)} — remote PWA</span>
       <div style="display:flex;gap:6px;flex-shrink:0;margin-left:10px;">
-        <button class="btn-icon" id="remotePWAViewerExpandBtn" onclick="_toggleRemotePWAViewerExpand()" title="Expand to use more of the window">&#9974;</button>
-        ${pwaURL ? `<a href="${escHtml(pwaURL)}" target="_blank" style="text-decoration:none;font-size:12px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;color:var(--text);background:var(--bg2);display:inline-flex;align-items:center;gap:3px;" title="Open in a new tab">&#8599; New tab</a>` : ''}
-        <button class="btn-icon" onclick="_closeRemotePWAViewer()" title="Close">&#10005;</button>
+        <button class="btn-icon" id="remotePWAViewerExpandBtn" onclick="_toggleRemotePWAViewerExpand()" title="${escHtml(t('toggle_file_viewer_expand_expand_to_use_more_of'))}">&#9974;</button>
+        ${pwaURL ? `<a href="${escHtml(pwaURL)}" target="_blank" style="text-decoration:none;font-size:12px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;color:var(--text);background:var(--bg2);display:inline-flex;align-items:center;gap:3px;" title="${escHtml(t('show_remote_pwaviewer_open_in_a_new_tab'))}">&#8599; ${escHtml(t('show_remote_pwaviewer_new_tab'))}</a>` : ''}
+        <button class="btn-icon" onclick="_closeRemotePWAViewer()" title="${escHtml(t('btn_close'))}">&#10005;</button>
       </div>
     </div>
     <div id="remotePWAViewerBody" class="response-modal-body" style="padding:0;overflow:hidden;flex:1;display:flex;">
       ${pwaURL
         ? `<iframe id="remotePWAViewerFrame" src="${escHtml(pwaURL)}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="width:100%;height:100%;border:none;display:block;flex:1;" title="${escHtml(name)} remote PWA"></iframe>`
-        : `<div style="padding:16px;color:var(--error);">Remote PWA proxy is unavailable (server.proxy_sandbox_port is disabled or config failed to load).</div>`}
+        : `<div style="padding:16px;color:var(--error);">${escHtml(t('show_remote_pwaviewer_remote_pwa_proxy_is_unavailable'))}</div>`}
     </div>
   </div>`;
   modal.addEventListener('click', e => { if (e.target === modal) _closeRemotePWAViewer(); });
@@ -34836,11 +34836,11 @@ window._toggleRemotePWAViewerExpand = function() {
   if (expanded) {
     panel.dataset.expanded = '0';
     btn.innerHTML = '&#9974;';
-    btn.title = 'Expand to use more of the window';
+    btn.title = t('toggle_file_viewer_expand_expand_to_use_more_of');
   } else {
     panel.dataset.expanded = '1';
     btn.innerHTML = '&#9645;';
-    btn.title = 'Collapse to normal width';
+    btn.title = t('toggle_file_viewer_expand_collapse_to_normal_width');
   }
 };
 
@@ -34890,9 +34890,9 @@ window._showFileViewer = async function(path) {
     <div class="response-modal-header">
       <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;" title="${escHtml(path)}">${escHtml(name)}</span>
       <div style="display:flex;gap:6px;flex-shrink:0;margin-left:10px;">
-        <button class="btn-icon" id="fileViewerExpandBtn" onclick="_toggleFileViewerExpand()" title="Expand to use more of the window">&#9974;</button>
-        <a href="${escHtml(dlUrl)}" download="${escHtml(name)}" style="text-decoration:none;font-size:12px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;color:var(--text);background:var(--bg2);display:inline-flex;align-items:center;gap:3px;" title="Download ${escHtml(name)}">⬇ Download</a>
-        <button class="btn-icon" onclick="_closeFileViewer()" title="Close">&#10005;</button>
+        <button class="btn-icon" id="fileViewerExpandBtn" onclick="_toggleFileViewerExpand()" title="${escHtml(t('toggle_file_viewer_expand_expand_to_use_more_of'))}">&#9974;</button>
+        <a href="${escHtml(dlUrl)}" download="${escHtml(name)}" style="text-decoration:none;font-size:12px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;color:var(--text);background:var(--bg2);display:inline-flex;align-items:center;gap:3px;" title="${escHtml(t('show_file_viewer_download_named', [name]))}">⬇ ${escHtml(t('show_file_viewer_download'))}</a>
+        <button class="btn-icon" onclick="_closeFileViewer()" title="${escHtml(t('btn_close'))}">&#10005;</button>
       </div>
     </div>
     <div id="fileViewerContent" class="response-modal-body" style="white-space:${isMd ? 'normal' : 'pre'};font-family:${isMd ? 'inherit' : 'var(--mono,monospace)'};font-size:${isMd ? '13px' : '12px'};line-height:1.6;">
@@ -34998,7 +34998,7 @@ function renderProfilesPanel(kind, profiles) {
   // List section
   let rows = profiles.map(p => renderProfileRow(kind, p)).join('');
   if (rows === '') {
-    rows = '<div style="color:var(--text2);font-size:12px;padding:4px 0;">No profiles yet. Click + Add to create one.</div>';
+    rows = '<div style="color:var(--text2);font-size:12px;padding:4px 0;">' + escHtml(t('render_profiles_panel_no_profiles_yet_click_add')) + '</div>';
   }
   const listHtml = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -35028,7 +35028,7 @@ function renderProfileRow(kind, p) {
     const colour = p.memory.mode === 'shared' ? '#4a90e2'
                   : p.memory.mode === 'sync-back' ? '#7a4ae2'
                   : '#888';
-    fedBadge = `<span title="memory federation" style="display:inline-block;font-size:10px;padding:1px 6px;margin-left:6px;border-radius:8px;background:${colour}33;color:${colour};border:1px solid ${colour};">${escHtml(p.memory.mode)} · ${escHtml(ns)}${sharedTxt}</span>`;
+    fedBadge = `<span title="${escHtml(t('render_profile_row_memory_federation'))}" style="display:inline-block;font-size:10px;padding:1px 6px;margin-left:6px;border-radius:8px;background:${colour}33;color:${colour};border:1px solid ${colour};">${escHtml(p.memory.mode)} · ${escHtml(ns)}${sharedTxt}</span>`;
   }
   return `
     <div class="profile-row" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
@@ -35037,9 +35037,9 @@ function renderProfileRow(kind, p) {
         <div style="font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${summary}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
-        <button class="btn-secondary" style="font-size:10px;" onclick="smokeProfile('${kind}','${escHtml(p.name)}')" title="Run smoke test">Smoke</button>
-        <button class="btn-secondary" style="font-size:10px;" onclick="openProfileEditor('${kind}','${escHtml(p.name)}')" title="Edit">Edit</button>
-        <button class="btn-danger" style="font-size:10px;" onclick="deleteProfile('${kind}','${escHtml(p.name)}')" title="Delete">×</button>
+        <button class="btn-secondary" style="font-size:10px;" onclick="smokeProfile('${kind}','${escHtml(p.name)}')" title="${escHtml(t('render_profile_row_run_smoke_test'))}">${escHtml(t('render_profile_row_smoke'))}</button>
+        <button class="btn-secondary" style="font-size:10px;" onclick="openProfileEditor('${kind}','${escHtml(p.name)}')" title="${escHtml(t('action_edit'))}">${escHtml(t('action_edit'))}</button>
+        <button class="btn-danger" style="font-size:10px;" onclick="deleteProfile('${kind}','${escHtml(p.name)}')" title="${escHtml(t('action_delete'))}">×</button>
       </div>
     </div>
   `;
@@ -35067,8 +35067,8 @@ function renderProfileEditor(kind, name, profileList) {
         <strong style="font-size:14px;color:var(--text);">${escHtml(title)}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn-secondary" style="font-size:11px;" onclick="toggleProfileYaml('${kind}')">${yaml ? 'Form view' : 'YAML view'}</button>
-          <button class="btn-secondary" style="font-size:11px;" onclick="cancelProfileEditor('${kind}')">Cancel</button>
-          <button class="btn-success" style="font-size:11px;" onclick="saveProfileEditor('${kind}',${isNew?'true':'false'},'${escHtml(isNew?'':name)}')">Save</button>
+          <button class="btn-secondary" style="font-size:11px;" onclick="cancelProfileEditor('${kind}')">${escHtml(t('btn_cancel'))}</button>
+          <button class="btn-success" style="font-size:11px;" onclick="saveProfileEditor('${kind}',${isNew?'true':'false'},'${escHtml(isNew?'':name)}')">${escHtml(t('btn_save'))}</button>
         </div>
       </div>
       ${body}
@@ -35108,28 +35108,28 @@ function renderProjectEditorForm(existing) {
     ${sel('memory_mode','Memory mode', (p.memory && p.memory.mode) || 'sync-back', _profileKnown.memoryModes)}
     ${inp('memory_namespace','Memory namespace', p.memory && p.memory.namespace, 'defaults to project-<name>')}
     <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
-      <div class="settings-label">Memory shared_with</div>
+      <div class="settings-label">${escHtml(t('render_project_editor_form_memory_shared_with'))}</div>
       ${renderBadgeInput('pp_memory_shared_with', (p.memory && p.memory.shared_with || []).join(', '), { freeform: true, placeholder: 'peer profiles must reciprocate' })}
     </div>
     ${chk('allow_spawn','Allow spawn children', !!p.allow_spawn_children)}
     ${inp('spawn_total','Spawn budget (total)', p.spawn_budget_total, 'e.g. 10', 'number')}
     ${inp('spawn_per_min','Spawn budget per minute', p.spawn_budget_per_minute, 'e.g. 2', 'number')}
-    <div style="margin-top:8px;font-size:11px;font-weight:600;color:var(--text2);">${t('profile_agent_settings_section') || 'Agent Settings'}</div>
-    ${inp('as_claude_key_secret', t('profile_claude_key_secret_label') || 'Claude auth key secret',
+    <div style="margin-top:8px;font-size:11px;font-weight:600;color:var(--text2);">${t('profile_agent_settings_section')}</div>
+    ${inp('as_claude_key_secret', t('profile_claude_key_secret_label'),
           (p.agent_settings && p.agent_settings.claude_auth_key_secret) || '',
-          t('profile_claude_key_secret_ph') || 'secret name → ANTHROPIC_API_KEY')}
-    ${inp('as_ollama_url', t('profile_ollama_url_label') || 'OpenCode Ollama URL',
+          t('profile_claude_key_secret_ph'))}
+    ${inp('as_ollama_url', t('profile_ollama_url_label'),
           (p.agent_settings && p.agent_settings.opencode_ollama_url) || '',
-          t('profile_ollama_url_ph') || 'http://ollama.local:11434 → OPENCODE_PROVIDER_URL')}
-    ${inp('as_ollama_model', t('profile_ollama_model_label') || 'OpenCode model (default)',
+          t('profile_ollama_url_ph'))}
+    ${inp('as_ollama_model', t('profile_ollama_model_label'),
           (p.agent_settings && p.agent_settings.opencode_model) || '',
-          t('profile_ollama_model_ph') || 'qwen3:8b → OPENCODE_MODEL')}
+          t('profile_ollama_model_ph'))}
     <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
-      <div class="settings-label">${t('profile_ollama_models_label') || 'OpenCode model pool'}</div>
+      <div class="settings-label">${t('profile_ollama_models_label')}</div>
       ${renderBadgeInput('pp_as_ollama_models', (p.agent_settings && (p.agent_settings.opencode_models || []).join(', ')) || '', { freeform: true, placeholder: 'qwen3:8b, llama3.1:70b…' })}
     </div>
     <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
-      <div class="settings-label">${t('profile_skills_label') || 'Skills'}</div>
+      <div class="settings-label">${t('profile_skills_label')}</div>
       ${renderBadgeInput('pp_skills', (p.skills || []).join(', '), { freeform: true, placeholder: 'test-first, go-style…' })}
     </div>
   `;
@@ -35232,7 +35232,7 @@ function cancelProfileEditor(kind) {
 function toggleProfileYaml(kind) {
   // Switching view drops any in-form changes — warn via toast.
   _profileUIState[kind].yamlMode = !_profileUIState[kind].yamlMode;
-  showToast('View switched; unsaved form inputs were lost', 'info', 2000);
+  showToast(t('toggle_profile_yaml_view_switched_unsaved_form_inputs'), 'info', 2000);
   (kind === 'project' ? loadProjectProfiles : loadClusterProfiles)();
 }
 
@@ -35253,14 +35253,14 @@ function saveProfileEditor(kind, isNew, name) {
   .then(r => r.text().then(t => ({ status: r.status, body: t })))
   .then(({status, body}) => {
     if (status >= 400) {
-      showToast('Save failed: ' + body, 'error', 4000);
+      showToast(t('common_save_failed_detail', [body]), 'error', 4000);
       return;
     }
-    showToast('Saved ' + kind + ' profile ' + (isNew ? body.name||'' : name), 'success', 2000);
+    showToast(t('save_profile_editor_saved_profile', [kind, isNew ? body.name||'' : name]), 'success', 2000);
     _profileUIState[kind].editing = null;
     (kind === 'project' ? loadProjectProfiles : loadClusterProfiles)();
   })
-  .catch(err => showToast('Save error: ' + err, 'error', 3000));
+  .catch(err => showToast(t('save_profile_editor_save_error', [err]), 'error', 3000));
 }
 
 function collectProjectForm() {
@@ -35322,14 +35322,14 @@ function collectClusterForm() {
 function parseProfileYAML() {
   const txt = (document.getElementById('profileYamlBody') || {}).value || '';
   const stripped = txt.split('\n').filter(l => !/^\s*#/.test(l)).join('\n').trim();
-  if (!stripped) { showToast('YAML body is empty', 'error', 2000); return null; }
+  if (!stripped) { showToast(t('parse_profile_yaml_yaml_body_is_empty'), 'error', 2000); return null; }
   // Try JSON
   try { return JSON.parse(stripped); } catch {}
   // Tiny YAML parser (object of scalars or object of object-of-scalars)
   try {
     return parseYAMLNaive(stripped);
   } catch (e) {
-    showToast('YAML parse error: ' + e.message, 'error', 3000);
+    showToast(t('parse_profile_yaml_yaml_parse_error', [e.message]), 'error', 3000);
     return null;
   }
 }
@@ -35346,13 +35346,13 @@ function parseYAMLNaive(text) {
     if (!raw.trim()) continue;
     if (/^\s+/.test(raw)) {
       // indented line → belongs to currentSub
-      if (!currentSub) throw new Error('unexpected indent: "' + raw + '"');
+      if (!currentSub) throw new Error(t('parse_yamlnaive_unexpected_indent', [raw]));
       const m = raw.trim().match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
-      if (!m) throw new Error('bad indented line: "' + raw + '"');
+      if (!m) throw new Error(t('parse_yamlnaive_bad_indented_line', [raw]));
       out[currentSub][m[1]] = coerceYAMLScalar(m[2]);
     } else {
       const m = raw.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
-      if (!m) throw new Error('bad top-level line: "' + raw + '"');
+      if (!m) throw new Error(t('parse_yamlnaive_bad_top_level_line', [raw]));
       if (m[2] === '') {
         currentSub = m[1]; out[currentSub] = {};
       } else {
@@ -35389,18 +35389,18 @@ function smokeProfile(kind, name) {
     (body.warnings || []).forEach(w => lines.push('  ⚠ ' + w));
     showToast(lines.join('\n'), passed ? 'success' : 'error', 6000);
   })
-  .catch(err => showToast('Smoke error: ' + err, 'error', 3000));
+  .catch(err => showToast(t('smoke_profile_smoke_error', [err]), 'error', 3000));
 }
 
 function deleteProfile(kind, name) {
-  if (!confirm('Delete ' + kind + ' profile "' + name + '"?')) return;
+  if (!confirm(t('delete_profile_delete_profile', [kind, name]))) return;
   // Proxy-aware (version-skew audit): _apiPath routes the DELETE to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/profiles/' + kind + 's/' + encodeURIComponent(name)),
         { method: 'DELETE', headers: tokenHeader() })
   .then(r => {
-    if (r.status >= 400) { showToast('Delete failed: HTTP ' + r.status, 'error', 3000); return; }
-    showToast('Deleted ' + kind + ' profile ' + name, 'success', 2000);
+    if (r.status >= 400) { showToast(t('delete_profile_delete_failed_http', [r.status]), 'error', 3000); return; }
+    showToast(t('delete_profile_deleted_profile', [kind, name]), 'success', 2000);
     (kind === 'project' ? loadProjectProfiles : loadClusterProfiles)();
   });
 }
@@ -35547,7 +35547,7 @@ function registerServiceWorker() {
       // waiting + reload-on-controllerchange (already wired below).
       const triggerImmediateActivation = (sw) => {
         if (!sw) return;
-        showToast(t('pwa_update_installing')||'New version downloaded — reloading…', 'info', 2500);
+        showToast(t('pwa_update_installing'), 'info', 2500);
         try { sw.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
       };
       // If a worker is already waiting (page loaded between install
@@ -36104,13 +36104,13 @@ function _automataRenderBatchBar() {
   const allBtn = `<button class="select-bar-btn" onclick="toggleAutomataSelectAll(${!allSelected})" title="${allSelected ? 'Deselect all visible' : 'Select all ' + visible.length + ' visible (state-aware actions will scope appropriately)'}">&#9745; ${allSelected ? 'None' : 'All'} <span style="opacity:0.6;">(${visible.length})</span></button>`;
   const html = [
     allBtn,
-    actionBtn('run',     escHtml(t('automata_batch_run')      || 'Run')),
-    actionBtn('approve', escHtml(t('automata_batch_approve')  || 'Approve')),
-    actionBtn('cancel',  escHtml(t('automata_batch_cancel')   || 'Cancel run')),
-    actionBtn('archive', escHtml(t('automata_batch_archive')  || 'Archive')),
+    actionBtn('run',     escHtml(t('automata_batch_run'))),
+    actionBtn('approve', escHtml(t('automata_batch_approve'))),
+    actionBtn('cancel',  escHtml(t('automata_batch_cancel'))),
+    actionBtn('archive', escHtml(t('automata_batch_archive'))),
     actionBtn('tag',     escHtml(_tagT('tag_batch', 'Tag'))),
-    actionBtn('delete',  '&#128465; ' + escHtml(t('automata_batch_delete') || 'Delete'), 'select-bar-delete'),
-    `<button class="select-bar-btn" onclick="exitAutomataSelectMode()" title="Exit select mode">${escHtml(t('action_done')||'Done')}</button>`,
+    actionBtn('delete',  '&#128465; ' + escHtml(t('automata_batch_delete')), 'select-bar-delete'),
+    `<button class="select-bar-btn" onclick="exitAutomataSelectMode()" title="${escHtml(t('automata_render_batch_bar_exit_select_mode'))}">${escHtml(t('action_done'))}</button>`,
   ].join('');
   bar.innerHTML = html;
 }
@@ -36213,7 +36213,7 @@ window.batchAutomataAction = function(action) {
   const eligible = _automataState.allPrds.filter(p => sel.has(p.id) && isEligible(p));
   const ids = eligible.map(p => p.id);
   if (ids.length === 0) {
-    showToast(`No selected items match "${action}"`, 'info', 2500);
+    showToast(t('batch_automata_action_no_selected_items_match', [action]), 'info', 2500);
     return;
   }
   if (action === 'tag') { _automataBatchTag(ids); return; }
@@ -36234,11 +36234,11 @@ window.batchAutomataAction = function(action) {
       // Drop only the IDs we acted on; keep ineligible siblings selected.
       ids.forEach(id => sel.delete(id));
       loadAutomataPanel();
-      showToast(`${action}: ${ids.length} done`, 'success', 2000);
-    }).catch(err => showToast('Batch action failed: ' + String(err), 'error', 3000));
+      showToast(t('batch_automata_action_done', [action, ids.length]), 'success', 2000);
+    }).catch(err => showToast(t('batch_automata_action_batch_action_failed', [String(err)]), 'error', 3000));
   };
   if (action === 'delete') {
-    const msg = (t('automata_confirm_batch_delete') || 'Delete %1$d automaton(s)? This cannot be undone.').replace('%1$d', String(ids.length));
+    const msg = (t('automata_confirm_batch_delete')).replace('%1$d', String(ids.length));
     showConfirmModal(msg, _execBatch);
     return;
   }
@@ -36330,43 +36330,43 @@ function renderAutomataCard(prd, alsoInHtml) {
     ? `<span class="type-badge" style="font-size:11px;padding:2px 9px;border-radius:8px;background:${typeColor}22;color:${typeColor};border:1px solid ${typeColor};font-weight:700;letter-spacing:0.3px;text-transform:lowercase;">${escHtml(type)}</span>`
     : '';
   const tplBadge = prd.is_template
-    ? `<span style="background:#7c3aed;color:#fff;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;">template</span>`
+    ? `<span style="background:#7c3aed;color:#fff;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;">${escHtml(t('autonomous_template_label'))}</span>`
     : '';
   // Invalid quality-gate baseline: the gate skips and never blocks, so say
   // so on the card with the plain reason.
   const gateInvalidBadge = prd.quality_gate_status === 'invalid'
-    ? `<span class="gate-invalid-badge" style="font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid #f59e0b;" title="${escHtml(prd.quality_gate_invalid_reason || t('prd_gate_invalid_reason') || '')}">${escHtml(t('prd_gate_invalid') || 'Quality gate invalid')}${prd.quality_gate_invalid_reason ? ' · ' + escHtml(prd.quality_gate_invalid_reason) : ''}</span>`
+    ? `<span class="gate-invalid-badge" style="font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid #f59e0b;" title="${escHtml(prd.quality_gate_invalid_reason || t('prd_gate_invalid_reason'))}">${escHtml(t('prd_gate_invalid'))}${prd.quality_gate_invalid_reason ? ' · ' + escHtml(prd.quality_gate_invalid_reason) : ''}</span>`
     : '';
   const position = renderCurrentPosition(prd);
   const escId = escHtml(JSON.stringify(id));
   const checkboxCell = _automataState.selectMode
-    ? `<input type="checkbox" class="automata-card-check" data-prd-id="${escHtml(id)}" ${isChecked?'checked':''} onchange="updateAutomataSelection(${escId},this.checked)" onclick="event.stopPropagation();" aria-label="Select">`
+    ? `<input type="checkbox" class="automata-card-check" data-prd-id="${escHtml(id)}" ${isChecked?'checked':''} onchange="updateAutomataSelection(${escId},this.checked)" onclick="event.stopPropagation();" aria-label="${escHtml(t('btn_select'))}">`
     : '';
   const isApprovalState = ['needs_review', 'revisions_asked', 'waiting_input'].includes(status);
   const isCancelable = !['completed','cancelled','rejected','archived'].includes(status);
-  const openBtn = `<button class="btn-primary work-tile-open" onclick="event.stopPropagation();renderPRDDetailView(${escId})">${escHtml(t('work_tile_open') || 'Open')}</button>`;
+  const openBtn = `<button class="btn-primary work-tile-open" onclick="event.stopPropagation();renderPRDDetailView(${escId})">${escHtml(t('work_tile_open'))}</button>`;
   const approveBtn = isApprovalState
-    ? `<button class="btn-primary" style="font-size:11px;padding:3px 10px;background:var(--warning,#f59e0b);color:var(--bg);font-weight:700;" title="${escHtml(t('automata_action_approve_tip')||'Approve next story / unblock')}" onclick="event.stopPropagation();renderPRDDetailView(${escId})">✓ ${escHtml(t('automata_action_approve')||'Approve')}</button>`
+    ? `<button class="btn-primary" style="font-size:11px;padding:3px 10px;background:var(--warning,#f59e0b);color:var(--bg);font-weight:700;" title="${escHtml(t('automata_action_approve_tip'))}" onclick="event.stopPropagation();renderPRDDetailView(${escId})">✓ ${escHtml(t('automata_action_approve'))}</button>`
     : '';
   // GH#172 D72 — inline Reject/Revise on the list card (Android already has
   // this); reuses the same prdActionPrompt helper the detail view's Reject/
   // Request Revision buttons already use.
   const rejectBtn = isApprovalState
-    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;color:var(--error);border-color:var(--error);" title="${escHtml(t('prd_action_reject')||'Reject')}" onclick="event.stopPropagation();prdActionPrompt(${escId},'reject','reason',${escHtml(JSON.stringify(t('prd_reject_prompt')||'Rejection reason'))})">✗ ${escHtml(t('prd_action_reject')||'Reject')}</button>`
+    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;color:var(--error);border-color:var(--error);" title="${escHtml(t('prd_action_reject'))}" onclick="event.stopPropagation();prdActionPrompt(${escId},'reject','reason',${escHtml(JSON.stringify(t('prd_reject_prompt')))})">✗ ${escHtml(t('prd_action_reject'))}</button>`
     : '';
   const reviseBtn = isApprovalState
-    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;background:rgba(245,158,11,0.15);color:#f59e0b;font-weight:700;" title="${escHtml(t('prd_btn_request_revision_title')||'Send the automaton back for revision with a note')}" onclick="event.stopPropagation();prdActionPrompt(${escId},'request_revision','note',${escHtml(JSON.stringify(t('prd_revision_prompt')||'What needs revision?'))})">↺ ${escHtml(t('prd_btn_request_revision')||'Request Revision')}</button>`
+    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;background:rgba(245,158,11,0.15);color:#f59e0b;font-weight:700;" title="${escHtml(t('prd_btn_request_revision_title'))}" onclick="event.stopPropagation();prdActionPrompt(${escId},'request_revision','note',${escHtml(JSON.stringify(t('prd_revision_prompt')))})">↺ ${escHtml(t('prd_btn_request_revision'))}</button>`
     : '';
   const cancelBtn = isCancelable
-    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automata_action_cancel_tip')||'Cancel this automaton')}" onclick="event.stopPropagation();automataCancel(${escId})">✕ ${escHtml(t('automata_action_cancel')||'Cancel')}</button>`
+    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automata_action_cancel_tip'))}" onclick="event.stopPropagation();automataCancel(${escId})">✕ ${escHtml(t('automata_action_cancel'))}</button>`
     : '';
   // GH#172 D52 — pause a running automaton without treating it as
   // blocked/failed; resume it from where it left off.
   const pauseBtn = status === 'running'
-    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automata_action_pause_tip')||'Pause this automaton')}" onclick="event.stopPropagation();automataPause(${escId})">⏸ ${escHtml(t('automata_action_pause')||'Pause')}</button>`
+    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automata_action_pause_tip'))}" onclick="event.stopPropagation();automataPause(${escId})">⏸ ${escHtml(t('automata_action_pause'))}</button>`
     : '';
   const resumeBtn = status === 'paused'
-    ? `<button class="btn-primary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automata_action_resume_tip')||'Resume this automaton')}" onclick="event.stopPropagation();automataResume(${escId})">▶ ${escHtml(t('automata_action_resume')||'Resume')}</button>`
+    ? `<button class="btn-primary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automata_action_resume_tip'))}" onclick="event.stopPropagation();automataResume(${escId})">▶ ${escHtml(t('automata_action_resume'))}</button>`
     : '';
   // Hold / Release / Extend — the held Automaton's card actions. Hold is a
   // pause, not a block: the card button stays visible on every state that
@@ -36375,25 +36375,25 @@ function renderAutomataCard(prd, alsoInHtml) {
   // on a held card. Expiry never auto-releases — the card keeps both
   // buttons and the "ready to review" line.
   const holdBtn = status !== 'held' && ['draft','needs_review','approved','revisions_asked','paused','blocked','failed'].includes(status)
-    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;border-color:var(--text2);color:var(--text2);" title="${escHtml(t('automaton_hold_tooltip_hold')||'Put this Automaton on hold')}" onclick="event.stopPropagation();automataHold(${escId})">⏸ ${escHtml(t('automaton_hold_action')||'Hold')}</button>`
+    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;border-color:var(--text2);color:var(--text2);" title="${escHtml(t('automaton_hold_tooltip_hold'))}" onclick="event.stopPropagation();automataHold(${escId})">⏸ ${escHtml(t('automaton_hold_action'))}</button>`
     : '';
   const releaseBtn = status === 'held'
-    ? `<button class="btn-primary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automaton_hold_tooltip_release')||'Release this held Automaton')}" onclick="event.stopPropagation();automataRelease(${escId})">▶ ${escHtml(t('automaton_hold_release')||'Release')}</button>`
+    ? `<button class="btn-primary" style="font-size:11px;padding:3px 10px;" title="${escHtml(t('automaton_hold_tooltip_release'))}" onclick="event.stopPropagation();automataRelease(${escId})">▶ ${escHtml(t('automaton_hold_release'))}</button>`
     : '';
   const extendBtn = status === 'held'
-    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;border-color:var(--text2);color:var(--text2);" title="${escHtml(t('automaton_hold_tooltip_extend')||'Extend this hold')}" onclick="event.stopPropagation();automataExtend(${escId})">↻ ${escHtml(t('automaton_hold_extend')||'Extend')}</button>`
+    ? `<button class="btn-secondary" style="font-size:11px;padding:3px 10px;border-color:var(--text2);color:var(--text2);" title="${escHtml(t('automaton_hold_tooltip_extend'))}" onclick="event.stopPropagation();automataExtend(${escId})">↻ ${escHtml(t('automaton_hold_extend'))}</button>`
     : '';
   // Pin and watch sit in the tile's overflow menu; the marks show their state
   // in the header while the menu is closed.
   const isWatched = _automataState.watched.has(id);
-  const pinItem = _tileMenuItem(isPinned ? '📌' : '📍', t('automata_action_pin') || 'Pin to top', `toggleAutomataPin('${escJsAttr(id)}')`);
-  const watchItem = _tileMenuItem('👁', isWatched ? (t('automata_action_unwatch') || 'Stop watching') : (t('automata_action_watch') || 'Watch for updates'), `toggleAutomataWatch('${escJsAttr(id)}')`);
-  const pinMark = isPinned ? `<span class="work-tile-mark" title="${escHtml(t('automata_action_pin')||'Pin to top')}">📌</span>` : '';
-  const watchMark = isWatched ? `<span class="work-tile-mark" title="${escHtml(t('automata_action_watch')||'Watch for updates')}">👁</span>` : '';
+  const pinItem = _tileMenuItem(isPinned ? '📌' : '📍', t('automata_action_pin'), `toggleAutomataPin('${escJsAttr(id)}')`);
+  const watchItem = _tileMenuItem('👁', isWatched ? (t('automata_action_unwatch')) : (t('automata_action_watch')), `toggleAutomataWatch('${escJsAttr(id)}')`);
+  const pinMark = isPinned ? `<span class="work-tile-mark" title="${escHtml(t('automata_action_pin'))}">📌</span>` : '';
+  const watchMark = isWatched ? `<span class="work-tile-mark" title="${escHtml(t('automata_action_watch'))}">👁</span>` : '';
   // GH#172 D71 — parent-PRD ↗ link on an Automaton card (Android already
   // has this). parent_prd_id is already in the JSON (BL191 Q4 recursion).
   const parentLink = prd.parent_prd_id
-    ? `<a href="#" style="color:var(--accent2,#60a5fa);text-decoration:none;" title="${escHtml(t('automata_parent_link_tip')||'Open parent automaton')}" onclick="event.stopPropagation();event.preventDefault();renderPRDDetailView(${escHtml(JSON.stringify(prd.parent_prd_id))})">↗ ${escHtml(t('automata_parent_link')||'parent')}</a>`
+    ? `<a href="#" style="color:var(--accent2,#60a5fa);text-decoration:none;" title="${escHtml(t('automata_parent_link_tip'))}" onclick="event.stopPropagation();event.preventDefault();renderPRDDetailView(${escHtml(JSON.stringify(prd.parent_prd_id))})">↗ ${escHtml(t('automata_parent_link'))}</a>`
     : '';
   const storyCount = (prd.stories || []).length || prd.story_count || 0;
   const full = _automataFullPrd(prd);
@@ -36403,13 +36403,13 @@ function renderAutomataCard(prd, alsoInHtml) {
   // look-again line (or the "ready to review" line once expired). Shown on
   // the card body and in the detail view; a release drops it.
   const holdRec = (status === 'held' || (prd.hold || prd.Hold)) ? _automatonHoldRecordHtml(prd) : '';
-  const storiesDetail = `<details style="margin-top:8px;" onclick="event.stopPropagation()" ontoggle="_automataCardToggle(${escId},this)"><summary style="cursor:pointer;font-size:12px;color:var(--accent);">${t('prd_stories_tasks')||'Stories & tasks'} (${storyCount})</summary>
+  const storiesDetail = `<details style="margin-top:8px;" onclick="event.stopPropagation()" ontoggle="_automataCardToggle(${escId},this)"><summary style="cursor:pointer;font-size:12px;color:var(--accent);">${t('prd_stories_tasks')} (${storyCount})</summary>
       <div class="prd-card-detail" data-prd-detail="${escHtml(id)}" style="margin-top:6px;" onclick="event.stopPropagation()">${_automataCardDetailHtml(prd)}</div>
     </details>`;
   // GH#182 — Automaton dependency graph (DAG) card. No graph library
   // in this repo (zero-heavy-dependency footprint); hand-rolled SVG
   // is plenty for the handful of stories/tasks a real Automaton has.
-  const graphDetail = (storyCount > 0 && full) ? `<details style="margin-top:8px;" onclick="event.stopPropagation()"><summary style="cursor:pointer;font-size:12px;color:var(--accent);">${t('prd_dependency_graph')||'Dependency graph'}</summary>
+  const graphDetail = (storyCount > 0 && full) ? `<details style="margin-top:8px;" onclick="event.stopPropagation()"><summary style="cursor:pointer;font-size:12px;color:var(--accent);">${t('prd_dependency_graph')}</summary>
       <div style="margin-top:6px;overflow-x:auto;" onclick="event.stopPropagation()">${renderDependencyGraph(full)}</div>
     </details>` : '';
   return renderWorkTile({
@@ -36467,7 +36467,7 @@ function renderDependencyGraph(prd) {
       if (id) nodePos[id] = { x, y, w, h };
       const sts = tk.status || tk.Status || 'pending';
       const color = colorFor(sts);
-      const title = escHtml((tk.title || tk.Title || '(task ' + (ti+1) + ')').slice(0, 24));
+      const title = escHtml((tk.title || tk.Title || t('render_dependency_graph_task', [ti+1])).slice(0, 24));
       nodesHtml.push(`<g>
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="var(--bg2)" stroke="${color}" stroke-width="1.5"></rect>
         <title>${title} — ${escHtml(sts)}</title>
@@ -36505,7 +36505,7 @@ function renderDependencyGraph(prd) {
   });
 
   if (Object.keys(nodePos).length === 0) {
-    return `<em style="color:var(--text2);font-size:11px;">${t('prd_no_tasks')||'No tasks.'}</em>`;
+    return `<em style="color:var(--text2);font-size:11px;">${t('prd_no_tasks')}</em>`;
   }
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block;min-width:${width}px;">
     <defs><marker id="dagArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--border)"></path></marker></defs>
@@ -36517,22 +36517,22 @@ function renderDependencyGraph(prd) {
 // alpha.31 #272 — pause / resume / cancel actions reuse existing PRD endpoints.
 window.automataPause = function(id) {
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(id) + '/pause', { method: 'POST' })
-    .then(() => { showToast('Paused ' + id, 'info', 2000); loadAutomataPanel(); })
-    .catch(e => showError('Pause failed: ' + (e.message || e)));
+    .then(() => { showToast(t('automata_pause_paused', [id]), 'info', 2000); loadAutomataPanel(); })
+    .catch(e => showError(t('automata_pause_pause_failed', [e.message || e])));
 };
 window.automataResume = function(id) {
   apiFetch('/api/autonomous/prds/' + encodeURIComponent(id) + '/resume', { method: 'POST' })
-    .then(() => { showToast('Resumed ' + id, 'info', 2000); loadAutomataPanel(); })
-    .catch(e => showError('Resume failed: ' + (e.message || e)));
+    .then(() => { showToast(t('automata_resume_resumed', [id]), 'info', 2000); loadAutomataPanel(); })
+    .catch(e => showError(t('automata_resume_resume_failed', [e.message || e])));
 };
 window.automataCancel = function(id, status) {
   const msg = (status === 'planning')
-    ? '⚠️ Planning is running on the server.\n\nCancelling will abort the entire automaton — the plan being generated will be discarded. The server-side planning job may continue briefly before stopping.\n\nCancel the automaton?'
-    : (t('automata_confirm_cancel') || 'Cancel automaton "%1$s"?').replace('%1$s', id);
+    ? t('automata_cancel_planning_is_running_on_the')
+    : (t('automata_confirm_cancel')).replace('%1$s', id);
   showConfirmModal(msg, () => {
     _automataPostWithDecision('/api/autonomous/prds/' + encodeURIComponent(id) + '/cancel')
-      .then(() => { showToast('Cancelled ' + id, 'warning', 2000); loadAutomataPanel(); })
-      .catch(e => showError('Cancel failed: ' + (e.message || e)));
+      .then(() => { showToast(t('automata_cancel_cancelled', [id]), 'warning', 2000); loadAutomataPanel(); })
+      .catch(e => showError(t('automata_cancel_cancel_failed', [e.message || e])));
   });
 };
 
@@ -36604,7 +36604,7 @@ window.automatonHoldSubmit = function(id, fields, extend) {
   const doneKey = extend ? 'automaton_hold_toast_extended' : 'automaton_hold_toast_set';
   return apiFetch('/api/autonomous/prds/' + encodeURIComponent(id) + '/hold', { method: 'POST', body: JSON.stringify(v.payload) })
     .then(() => { showToast(t(doneKey), 'info', 2000); loadAutomataPanel(); })
-    .catch(e => showError((t('automaton_hold_failed') || 'Hold action failed: %1$s').replace('%1$s', (e && e.message) || e)));
+    .catch(e => showError((t('automaton_hold_failed')).replace('%1$s', (e && e.message) || e)));
 };
 
 // automataHold / automataExtend open the dialog in a browser; with fields
@@ -36630,7 +36630,7 @@ function _automatonHoldDialogOpen(id, extend) {
   modal.className = 'confirm-modal-overlay';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  const title = extend ? (t('automaton_hold_extend') || 'Extend') : (t('automaton_hold_action') || 'Hold');
+  const title = extend ? (t('automaton_hold_extend')) : (t('automaton_hold_action'));
   const blurb = t(extend ? 'automaton_hold_tooltip_extend' : 'automaton_hold_tooltip_hold');
   const helpLine = (typeof heldHoldDialogHelpLine === 'function') ? heldHoldDialogHelpLine() : '';
   modal.innerHTML = `<div class="confirm-modal automation-hold-dialog" aria-label="${escHtml(title)}">
@@ -36686,10 +36686,10 @@ function _automatonHoldDialogOpen(id, extend) {
 // automataRelease asks once, then POSTs /release_hold. The server restores
 // the status held in the record; the UI just reloads the list.
 window.automataRelease = function(id) {
-  showConfirmModal(t('automaton_hold_release_ask') || 'Release this held Automaton now?', () => {
+  showConfirmModal(t('automaton_hold_release_ask'), () => {
     apiFetch('/api/autonomous/prds/' + encodeURIComponent(id) + '/release_hold', { method: 'POST' })
-      .then(() => { showToast(t('automaton_hold_toast_released') || 'Hold released', 'info', 2000); loadAutomataPanel(); })
-      .catch(e => showError((t('automaton_hold_failed') || 'Hold action failed: %1$s').replace('%1$s', (e && e.message) || e)));
+      .then(() => { showToast(t('automaton_hold_toast_released'), 'info', 2000); loadAutomataPanel(); })
+      .catch(e => showError((t('automaton_hold_failed')).replace('%1$s', (e && e.message) || e)));
   });
 };
 
@@ -36704,15 +36704,15 @@ function _automataFullPrd(prd) {
 }
 function _automataCardDetailHtml(prd) {
   const full = _automataFullPrd(prd);
-  if (full) return renderDetailStoriesTree(full) || `<em style="color:var(--text2);">${escHtml(t('prd_no_stories')||'No stories yet.')}</em>`;
+  if (full) return renderDetailStoriesTree(full) || `<em style="color:var(--text2);">${escHtml(t('prd_no_stories'))}</em>`;
   const d = _automataState.detail[prd.id];
   if (d && d.error) {
     return `<div class="list-state-failed" role="alert"><span class="list-state-failed-msg">${escHtml(t('load_failed'))}: ${escHtml(d.error)}</span>` +
       `<button type="button" class="btn-secondary list-state-retry" onclick="_automataLoadDetail(${escHtml(JSON.stringify(prd.id))},true)">${escHtml(t('retry'))}</button></div>`;
   }
   if (d && d.loading) return `<div class="list-state-skeleton" role="status"><span class="list-state-loading-label">${escHtml(t('loading'))}</span></div>`;
-  if (!(prd.story_count > 0)) return `<em style="color:var(--text2);">${escHtml(t('prd_no_stories')||'No stories yet.')}</em>`;
-  return `<span style="color:var(--text2);font-size:12px;">${escHtml(t('automata_open_to_load')||'Open to load stories and tasks')}</span>`;
+  if (!(prd.story_count > 0)) return `<em style="color:var(--text2);">${escHtml(t('prd_no_stories'))}</em>`;
+  return `<span style="color:var(--text2);font-size:12px;">${escHtml(t('automata_open_to_load'))}</span>`;
 }
 function _automataRepaintDetail(id) {
   const prd = _automataState.allPrds.find(p => p.id === id);
@@ -36807,7 +36807,7 @@ function _automataLoadMoreHtml() {
   const st = _automataState;
   if (!st.nextCursor) return '';
   const shown = st.allPrds.length;
-  const label = (st.total > shown) ? `${t('load_more') || 'Load more'} (${shown}/${st.total})` : (t('load_more') || 'Load more');
+  const label = (st.total > shown) ? `${t('load_more')} (${shown}/${st.total})` : (t('load_more'));
   return `<div class="list-load-more" style="text-align:center;padding:8px;"><button type="button" class="btn-secondary" id="automataLoadMore" ${st.loadingMore ? 'disabled' : ''} onclick="automataLoadMore()">${escHtml(st.loadingMore ? t('loading') : label)}</button>` +
     (st.moreError ? ` <span class="list-state-failed-msg">${escHtml(t('load_failed'))}: ${escHtml(st.moreError)}</span>` : '') + '</div>';
 }
@@ -36820,7 +36820,7 @@ function _automataLoadMoreHtml() {
 function _automataScopeNoteHtml() {
   if (typeof _scopeActive !== 'function' || !_scopeActive()) return '';
   if (_automataState.tab === 'templates') {
-    const text = t('header_scope_templates_note') || 'Templates are shown for every project and plan.';
+    const text = t('header_scope_templates_note');
     return `<div class="scope-banner scope-banner-note" role="note"><span class="scope-banner-text">${escHtml(text)}</span></div>`;
   }
   return _scopeBannerHTML();
@@ -36832,7 +36832,7 @@ function _automataScopeNoteHtml() {
 // a note. All scope shows nothing.
 function _automataGlobalScopeNote() {
   if (typeof _scopeActive !== 'function' || !_scopeActive()) return '';
-  const text = t('header_scope_global_note') || 'This section applies to every project and plan.';
+  const text = t('header_scope_global_note');
   return `<div class="scope-banner scope-banner-note" role="note"><span class="scope-banner-text">${escHtml(text)}</span></div>`;
 }
 // _automataCardsHtml draws the Automata body through the shared tag browser.
@@ -36938,8 +36938,8 @@ function showModal({ title, body, confirmLabel, cancelLabel, onConfirm }) {
     <div class="generic-modal-title" style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:12px;">${escHtml(title)}</div>
     <div class="generic-modal-body" style="margin-bottom:14px;">${body}</div>
     <div class="generic-modal-actions" style="display:flex;gap:8px;justify-content:flex-end;">
-      <button class="btn-secondary" style="font-size:12px;padding:4px 16px;" onclick="document.getElementById('genericModal').remove()">${escHtml(cancelLabel || t('action_cancel') || 'Cancel')}</button>
-      <button class="btn-primary" style="font-size:12px;padding:4px 16px;" id="genericModalConfirmBtn">${escHtml(confirmLabel || t('action_ok') || 'OK')}</button>
+      <button class="btn-secondary" style="font-size:12px;padding:4px 16px;" onclick="document.getElementById('genericModal').remove()">${escHtml(cancelLabel || t('action_cancel'))}</button>
+      <button class="btn-primary" style="font-size:12px;padding:4px 16px;" id="genericModalConfirmBtn">${escHtml(confirmLabel || t('action_ok'))}</button>
     </div>
   </div>`;
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
@@ -37193,7 +37193,7 @@ function renderTemplateCard(tmpl) {
     ? `<span style="font-size:10px;color:var(--text2);">Used ${tmpl.use_count}×</span>`
     : '';
   const builtinBadge = tmpl.is_builtin
-    ? `<span style="font-size:10px;padding:1px 6px;border-radius:10px;background:var(--bg2);border:1px solid var(--border);color:var(--text2);">built-in</span>`
+    ? `<span style="font-size:10px;padding:1px 6px;border-radius:10px;background:var(--bg2);border:1px solid var(--border);color:var(--text2);">${escHtml(t('automata_type_registry_builtin'))}</span>`
     : '';
   const qid = JSON.stringify(id);
 
@@ -37302,8 +37302,8 @@ window.openCloneToTemplateModal = function(prdId) {
   showModal({
     title: 'Clone to Template',
     body: `<div style="display:flex;flex-direction:column;gap:8px;">
-      <div style="font-size:12px;color:var(--text2);">Creates a reusable template from this automaton's spec.</div>
-      <input id="cloneTmplDesc" type="text" class="form-input" placeholder="Description (optional)" style="font-size:13px;">
+      <div style="font-size:12px;color:var(--text2);">${escHtml(t('open_clone_to_template_modal_creates_a_reusable_template_from'))}</div>
+      <input id="cloneTmplDesc" type="text" class="form-input" placeholder="${escHtml(t('automata_type_registry_description'))}" style="font-size:13px;">
     </div>`,
     confirmLabel: 'Clone',
     onConfirm: () => {
@@ -37314,7 +37314,7 @@ window.openCloneToTemplateModal = function(prdId) {
         body: JSON.stringify({ description }),
       })
         .then(() => {
-          showToast('Template created — switch to Templates tab to view it', 'success', 3000);
+          showToast(t('open_clone_to_template_modal_template_created_switch_to_templates'), 'success', 3000);
         })
         .catch(e => showToast(String(e.message||e), 'error'));
     },
@@ -37398,10 +37398,10 @@ function _automataFallbackFromAutomation() {
 }
 
 function _automataHeaderTitle() {
-  if (_automataNormalizeTab() === 'projects') return t('nav_projects_short') || t('nav_projects') || 'Projects';
+  if (_automataNormalizeTab() === 'projects') return t('nav_projects_short') || t('nav_projects');
   return _automataNormalizeTab() === 'automation'
-    ? (t('nav_automation') || 'Automation')
-    : (t('automata_tab_automata') || 'Automata');
+    ? (t('nav_automation'))
+    : (t('automata_tab_automata'));
 }
 
 // _automationTabActive is true while the Automation sub-tab is on screen
@@ -37827,7 +37827,7 @@ function automataEventsStatusStop() {
 // its filters and each moved card. It follows the session_tag_help_tip pattern
 // and opens the Automata events howto; the title comes from the locale key.
 function automataEventsHelpLink(key) {
-  return `<a href="/diagrams.html#docs/howto/automata-events.md" target="_blank" rel="noopener" title="${escHtml(_automataEventsText(key, ''))}" aria-label="Help" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:4px;">?</a>`;
+  return `<a href="/diagrams.html#docs/howto/automata-events.md" target="_blank" rel="noopener" title="${escHtml(_automataEventsText(key, ''))}" aria-label="${escHtml(t('progress_help_label'))}" style="color:var(--text2);text-decoration:none;font-size:11px;border:1px solid var(--border);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:4px;">?</a>`;
 }
 
 // automataEventsCardHelpKey returns the locale key of the '?' help anchor for
@@ -38142,8 +38142,8 @@ function openLaunchAutomatonWizard() {
       <div class="response-modal-header" style="display:flex;align-items:center;gap:8px;">
         <strong>⚡ ${escHtml(t('automata_wizard_title'))}</strong>
         <span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;">
-          <a href="/diagrams.html#docs/datawatch-definitions.md#launch-automaton-form" target="_blank" rel="noopener" title="${escHtml(t('automata_wizard_help_tip')||'Open the Launch Automaton howto — covers every wizard field including Advanced switches')}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;" aria-label="Help">?</a>
-          <button class="btn-icon" onclick="_prdCloseModal()" title="Close">&#10005;</button>
+          <a href="/diagrams.html#docs/datawatch-definitions.md#launch-automaton-form" target="_blank" rel="noopener" title="${escHtml(t('automata_wizard_help_tip'))}" style="color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;line-height:1;" aria-label="Help">?</a>
+          <button class="btn-icon" onclick="_prdCloseModal()" title="${escHtml(t('btn_close'))}">&#10005;</button>
         </span>
       </div>
       <form id="prdModalForm" class="response-modal-body wizard-mobile" style="display:flex;flex-direction:column;">
@@ -38151,8 +38151,8 @@ function openLaunchAutomatonWizard() {
         <!-- Start-from-template strip — single flex row, no wrap, fits mobile. -->
         <div class="wizard-template-strip">
           <span class="wizard-template-icon">📦</span>
-          <span class="wizard-template-text">${escHtml(t('automata_wizard_template_link')||'Start from template')}</span>
-          <button type="button" class="btn-secondary wizard-template-btn" onclick="switchAutomataTab('templates');_prdCloseModal();">${escHtml(t('automata_wizard_use_template')||'Browse')}</button>
+          <span class="wizard-template-text">${escHtml(t('automata_wizard_template_link'))}</span>
+          <button type="button" class="btn-secondary wizard-template-btn" onclick="switchAutomataTab('templates');_prdCloseModal();">${escHtml(t('automata_wizard_use_template'))}</button>
         </div>
 
         <!-- Intent — full-width textarea with mic. -->
@@ -38162,7 +38162,7 @@ function openLaunchAutomatonWizard() {
             <textarea id="wizardIntent" class="form-input wizard-textarea" rows="4"
               placeholder="${escHtml(t('automata_wizard_intent_placeholder'))}"
               oninput="_wizardOnIntent(this.value)"></textarea>
-            <button type="button" class="wizard-mic-btn" title="Voice input"
+            <button type="button" class="wizard-mic-btn" title="${escHtml(t('open_launch_automaton_wizard_voice_input'))}"
               onclick="_wizardMicForField('wizardIntent')">🎤</button>
           </div>
           <!-- GATE alpha.36 (operator 2026-05-10): Detected pill restyled
@@ -38173,9 +38173,9 @@ function openLaunchAutomatonWizard() {
                the dropdown, but the operator can override directly here. -->
           <div class="wizard-detected-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="wizard-detected-label" id="wizardDetectedLabel"
-              title="${escHtml(t('automata_wizard_detected_help')||'Auto-inferred from your intent text (keyword scan: code/test/refactor → software; research/analyze → research; deploy/restart/migrate → operational; otherwise personal). Override via the dropdown.')}"
+              title="${escHtml(t('automata_wizard_detected_help'))}"
               style="font-size:11px;padding:3px 10px;border-radius:8px;background:rgba(96,165,250,0.12);color:var(--accent2,#60a5fa);border:1px solid var(--accent2,#60a5fa);font-weight:700;display:inline-flex;align-items:center;gap:6px;">
-              <span style="opacity:0.7;font-weight:600;">${escHtml(t('automata_wizard_detected')||'Detected')}:</span>
+              <span style="opacity:0.7;font-weight:600;">${escHtml(t('automata_wizard_detected'))}:</span>
               <span id="wizardDetectedType" style="text-transform:lowercase;">software</span>
             </span>
             <select id="wizardTypeSelect" class="form-select" style="max-width:180px;font-size:12px;padding:3px 8px;" onchange="_wizardSelectType(this.value)">
@@ -38186,11 +38186,11 @@ function openLaunchAutomatonWizard() {
 
         <!-- Title (optional) — full-width with mic. -->
         <div class="wizard-field">
-          <label class="wizard-label">${escHtml(t('automata_wizard_title_label')||'Title')} <span style="opacity:0.5;font-size:10px;">(optional)</span></label>
+          <label class="wizard-label">${escHtml(t('automata_wizard_title_label'))} <span style="opacity:0.5;font-size:10px;">(optional)</span></label>
           <div class="wizard-input-with-mic">
             <input id="wizardTitle" type="text" class="form-input"
-              placeholder="${escHtml(t('automata_wizard_title_placeholder')||'Auto-derived from intent if blank')}" />
-            <button type="button" class="wizard-mic-btn" title="Voice input"
+              placeholder="${escHtml(t('automata_wizard_title_placeholder'))}" />
+            <button type="button" class="wizard-mic-btn" title="${escHtml(t('open_launch_automaton_wizard_voice_input'))}"
               onclick="_wizardMicForField('wizardTitle')">🎤</button>
           </div>
         </div>
@@ -38206,10 +38206,10 @@ function openLaunchAutomatonWizard() {
           </select>
         </div>
         <div class="wizard-field" id="wizardDirCell">
-          <label class="wizard-label">${escHtml(t('automata_wizard_directory')||'Directory')}</label>
+          <label class="wizard-label">${escHtml(t('automata_wizard_directory'))}</label>
           <div id="wizardDirRow">
             <div class="dir-picker">
-              <span id="selectedDirDisplay" class="dir-display dir-display-clickable" onclick="openDirBrowser()" title="Click to browse">~/</span>
+              <span id="selectedDirDisplay" class="dir-display dir-display-clickable" onclick="openDirBrowser()" title="${escHtml(t('open_launch_automaton_wizard_click_to_browse'))}">~/</span>
             </div>
             <div id="dirBrowser" class="dir-browser" style="display:none"><div id="dirBrowserContent"></div></div>
           </div>
@@ -38219,15 +38219,15 @@ function openLaunchAutomatonWizard() {
              each on their own row — model + effort labels can run long
              (e.g. claude-sonnet-4-6, "thorough"), and 3-up squeezes them. -->
         <div class="wizard-field">
-          <label class="wizard-label">${escHtml(t('automata_wizard_backend')||'Execution backend (tasks)')}</label>
+          <label class="wizard-label">${escHtml(t('automata_wizard_backend'))}</label>
           ${renderBackendSelect('wizardBackend', '', '_wizardBackendChanged()')}
         </div>
         <div class="wizard-field">
-          <label class="wizard-label" style="font-size:11px;color:var(--text2);">${escHtml(t('prd_new_planning_label')||'Planning backend (decompose — ollama/openwebui only, empty = global default)')}</label>
+          <label class="wizard-label" style="font-size:11px;color:var(--text2);">${escHtml(t('prd_new_planning_label'))}</label>
           ${renderBackendSelect('wizardDecompositionProfile', '', '', true)}
         </div>
         <div class="wizard-field" id="wizardModelField">
-          <label class="wizard-label">${escHtml(t('automata_wizard_model')||'Model')}</label>
+          <label class="wizard-label">${escHtml(t('automata_wizard_model'))}</label>
           <div id="wizardModelWrap">${renderModelSelect('wizardModel', '', '', '')}</div>
         </div>
         <div class="wizard-field">
@@ -38256,16 +38256,16 @@ function openLaunchAutomatonWizard() {
               <span>${escHtml(t('automata_wizard_story_approval'))}</span>
             </label>
             <div class="wizard-field">
-              <label class="wizard-label">${escHtml(t('automata_wizard_memory_promote_label')||'Memory promote to')}</label>
+              <label class="wizard-label">${escHtml(t('automata_wizard_memory_promote_label'))}</label>
               <select id="wizardMemoryPromoteTo" class="form-select">
-                <option value="" selected>${escHtml(t('automata_wizard_memory_promote_none')||'— off (keep in story-shared) —')}</option>
+                <option value="" selected>${escHtml(t('automata_wizard_memory_promote_none'))}</option>
                 <option value="story-shared">story-shared</option>
                 <option value="prd-shared">prd-shared</option>
                 <option value="project-shared">project-shared</option>
               </select>
-              <div class="wizard-skills-hint" style="margin-top:2px;"><span>💡 </span><span style="color:var(--text2);font-size:11px;">${escHtml(t('automata_wizard_memory_promote_hint')||'On completion, harvest this automaton\'s memories into the chosen broader scope.')}</span></div>
+              <div class="wizard-skills-hint" style="margin-top:2px;"><span>💡 </span><span style="color:var(--text2);font-size:11px;">${escHtml(t('automata_wizard_memory_promote_hint'))}</span></div>
             </div>
-            <div class="wizard-skills-hint"><span>💡 </span><a href="#" onclick="event.preventDefault();_prdCloseModal();window.navigate&&window.navigate('settings');setTimeout(()=>{const s=document.querySelector('[data-settings-section=\\'project-profiles\\']');s&&s.scrollIntoView({behavior:'smooth'});},200);return false;" style="color:var(--accent2,#60a5fa);text-decoration:none;border-bottom:1px dashed var(--accent2,#60a5fa);">${escHtml(t('automata_wizard_skills_hint_link')||'Configure skills in Settings → Agents → Project Profiles → Skills')} ↗</a></div>
+            <div class="wizard-skills-hint"><span>💡 </span><a href="#" onclick="event.preventDefault();_prdCloseModal();window.navigate&&window.navigate('settings');setTimeout(()=>{const s=document.querySelector('[data-settings-section=\\'project-profiles\\']');s&&s.scrollIntoView({behavior:'smooth'});},200);return false;" style="color:var(--accent2,#60a5fa);text-decoration:none;border-bottom:1px dashed var(--accent2,#60a5fa);">${escHtml(t('automata_wizard_skills_hint_link'))} ↗</a></div>
           </div>
         </details>
 
@@ -38365,7 +38365,7 @@ window._wizardMicForField = function(fieldId) {
     return;
   }
   // Fallback: tell the operator how to enable.
-  showToast('Voice input requires whisper.enabled (Settings → General → Voice Input)', 'info', 3000);
+  showToast(t('wizard_mic_for_field_voice_input_requires_whisper_enabled'), 'info', 3000);
 };
 
 function _wizardProfileChanged() {
@@ -38392,7 +38392,7 @@ window._wizardToggleAdvanced = _wizardToggleAdvanced;
 
 function _wizardSubmit() {
   const intent = (document.getElementById('wizardIntent')?.value || '').trim();
-  if (!intent) { showToast('Intent required', 'error', 2000); return; }
+  if (!intent) { showToast(t('wizard_submit_intent_required'), 'error', 2000); return; }
   const title = document.getElementById('wizardTitle')?.value.trim() || '';
   const profileSel = document.getElementById('wizardProfile')?.value;
   const usingProfile = profileSel && profileSel !== '__dir__';
@@ -38403,7 +38403,7 @@ function _wizardSubmit() {
     const disp = document.getElementById('selectedDirDisplay');
     const dispTxt = disp ? disp.textContent.trim() : '';
     projectDir = sel || (dispTxt && dispTxt !== '~/' ? dispTxt : '');
-    if (!projectDir) { showToast('Enter a project directory', 'error', 2500); return; }
+    if (!projectDir) { showToast(t('common_enter_project_directory'), 'error', 2500); return; }
   }
   const backend = document.getElementById('wizardBackend')?.value || '';
   const effort  = document.getElementById('wizardEffort')?.value || '';
@@ -38453,14 +38453,14 @@ function _wizardSubmit() {
     return prd;
   }).then(prd => {
     _prdCloseModal();
-    showToast('Automaton created', 'success', 1500);
+    showToast(t('wizard_submit_automaton_created'), 'success', 1500);
     if (prd && prd.id) {
       _automataDetailBreadcrumb = [];
       renderPRDDetailView(prd.id);
     } else {
       loadAutomataPanel();
     }
-  }).catch(err => showToast('Launch failed: ' + String(err), 'error', 3500));
+  }).catch(err => showToast(t('wizard_submit_launch_failed', [String(err)]), 'error', 3500));
 }
 
 function openAutomataHowto() {
@@ -38634,15 +38634,15 @@ function _fmtDate(ts) {
 // BL245 — schedule time formatter: maps Go zero-time (0001-01-01) to "on input"
 // instead of rendering "12/31/1, 7:03:58 PM".
 function _fmtScheduleTime(run_at) {
-  if (!run_at) return t('session_detail_on_input') || 'on input';
+  if (!run_at) return t('session_detail_on_input');
   const d = new Date(run_at);
-  if (isNaN(d.getTime()) || d.getFullYear() < 2000) return t('session_detail_on_input') || 'on input';
+  if (isNaN(d.getTime()) || d.getFullYear() < 2000) return t('session_detail_on_input');
   return d.toLocaleString();
 }
 
 function renderDetailStoriesTree(prd) {
   const stories = prd.stories || prd.Story || [];
-  if (stories.length === 0) return `<div style="color:var(--text2);font-size:12px;padding:8px 0;">${t('prd_no_stories')||'No stories yet.'}</div>`;
+  if (stories.length === 0) return `<div style="color:var(--text2);font-size:12px;padding:8px 0;">${t('prd_no_stories')}</div>`;
   return stories.map((st, si) => {
     const tasks = st.tasks || st.Tasks || [];
     const done = tasks.filter(t => (t.status || t.Status) === 'completed').length;
@@ -38651,10 +38651,10 @@ function renderDetailStoriesTree(prd) {
       const icon = _taskStatusIcon(sts);
       const iconColor = { completed: 'var(--success)', in_progress: 'var(--accent)', running: 'var(--accent)', verifying: 'var(--accent)', running_tests: 'var(--accent)', waiting_capacity: 'var(--warning,#f59e0b)', waiting_decision: 'var(--warning,#f59e0b)', failed: 'var(--error)', blocked: 'var(--error)', review_needed: 'var(--warning,#f59e0b)' }[sts] || 'var(--text2)';
       const sessionLink = t.session_id
-        ? `<span class="prd-task-session" onclick="event.stopPropagation();navigate('session-detail','${escHtml(t.session_id)}')" title="Go to session">→ session</span>`
+        ? `<span class="prd-task-session" onclick="event.stopPropagation();navigate('session-detail','${escHtml(t.session_id)}')" title="${escHtml(t('render_detail_stories_tree_go_to_session'))}">${escHtml(t('render_detail_stories_tree_session'))}</span>`
         : '';
       const childPRD = t.child_prd_id
-        ? `<span class="prd-task-session" onclick="renderPRDDetailView(${escHtml(JSON.stringify(t.child_prd_id))})" title="Open child automaton">↳ child automaton</span>`
+        ? `<span class="prd-task-session" onclick="renderPRDDetailView(${escHtml(JSON.stringify(t.child_prd_id))})" title="${escHtml(t('render_detail_stories_tree_open_child_automaton'))}">${escHtml(t('render_detail_stories_tree_child_automaton'))}</span>`
         : '';
       return `<div class="prd-task-row" onclick="event.stopPropagation()">
         <span class="prd-task-icon" style="color:${iconColor};">${icon}</span>
@@ -38681,7 +38681,7 @@ function renderDetailStoriesTree(prd) {
         <span style="font-size:10px;color:var(--text2);">${done}/${tasks.length} tasks</span>
         ${verdicts}
       </div>
-      <div id="${stId}-tasks" class="prd-story-tasks">${taskRows || `<em style="color:var(--text2);font-size:11px;">${t('prd_no_tasks')||'No tasks.'}</em>`}</div>
+      <div id="${stId}-tasks" class="prd-story-tasks">${taskRows || `<em style="color:var(--text2);font-size:11px;">${t('prd_no_tasks')}</em>`}</div>
     </div>`;
   }).join('');
 }
@@ -38724,8 +38724,8 @@ function renderTaskGateScopePlan(task) {
   const res = task && task.quality_gate_result;
   const plan = res && (res.scope_plan || res.ScopePlan);
   if (!plan || typeof plan !== 'object') return '';
-  const label = t('prd_task_gate_scope') || 'Quality gate scope';
-  const fullLabel = t('prd_task_gate_scope_full') || 'full suite';
+  const label = t('prd_task_gate_scope');
+  const fullLabel = t('prd_task_gate_scope_full');
   const scope = String(plan.scope || (plan.full ? 'full' : ''));
   const source = plan.scope_source ? ' · ' + escHtml(String(plan.scope_source)) : '';
   const lines = [];
@@ -38756,7 +38756,7 @@ window.renderTaskGateScopePlan = renderTaskGateScopePlan;
 function renderTaskFileDrift(task) {
   const drift = (task && task.foreign_file_drift) || [];
   if (!drift.length) return '';
-  const label = t('automata_task_foreign_file_drift') || 'Foreign file drift';
+  const label = t('automata_task_foreign_file_drift');
   return `<div class="prd-task-error" style="border-color:var(--warning,#d90);"><span class="prd-verdict-badge prd-verdict-warn">&#9888; ${escHtml(label)} (${drift.length})</span>
     <ul style="margin:4px 0 0 16px;font-size:11px;">${drift.map(f => `<li><code>${escHtml(f)}</code></li>`).join('')}</ul></div>`;
 }
@@ -38767,7 +38767,7 @@ function renderTaskFileDrift(task) {
 function renderTaskUndeclaredEdits(task) {
   const edits = (task && task.undeclared_edits) || [];
   if (!edits.length) return '';
-  const label = t('automata_task_undeclared_edits') || 'Undeclared edits';
+  const label = t('automata_task_undeclared_edits');
   return `<div class="prd-task-error" style="border-color:var(--warning,#d90);"><span class="prd-verdict-badge prd-verdict-warn">&#9888; ${escHtml(label)} (${edits.length})</span>
     <ul style="margin:4px 0 0 16px;font-size:11px;">${edits.map(e => `<li><code>${escHtml(e.path)}</code> (${Number(e.lines_changed) || 0})</li>`).join('')}</ul></div>`;
 }
@@ -38778,8 +38778,8 @@ function renderTaskUndeclaredEdits(task) {
 function renderDetailLeftoverWarnings(prd) {
   const warns = (prd && prd.leftover_warnings) || [];
   if (!warns.length) return '';
-  const title = t('prd_leftover_warnings_title') || 'Files left behind';
-  const body = t('prd_leftover_warnings_body') || 'The run left these files in the project folder. Review them and remove or commit them.';
+  const title = t('prd_leftover_warnings_title');
+  const body = t('prd_leftover_warnings_body');
   return `<div style="margin-top:10px;padding:8px;border:1px solid var(--warning,#d90);border-radius:4px;font-size:11px;">
       <strong>${escHtml(title)} (${warns.length})</strong> — ${escHtml(body)}
       <ul style="margin:4px 0 0 16px;">${warns.map(w => `<li><code>${escHtml(String(w))}</code></li>`).join('')}</ul></div>`;
@@ -38801,7 +38801,7 @@ function renderDetailCIWatch(prd) {
     return safeURL ? `<a href="${escHtml(safeURL)}" target="_blank" rel="noopener noreferrer">${label}</a>` : `<span>${label}</span>`;
   }).join(' &middot; ');
   return `<div style="margin:10px 0;">
-    <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('automata_detail_ci_watch') || 'CI watch')}</div>
+    <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('automata_detail_ci_watch'))}</div>
     <div class="prd-verdict-row"><span class="prd-verdict-badge ${cls}">${escHtml(st)} ${icon}</span>${sha}</div>
     ${cw.summary ? `<div style="font-size:11px;color:var(--text2);margin-top:4px;">${escHtml(cw.summary)}</div>` : ''}
     ${runs ? `<div style="font-size:10px;margin-top:4px;">${runs}</div>` : ''}
