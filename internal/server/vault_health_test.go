@@ -1,9 +1,13 @@
 package server
 
 import (
+	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -170,4 +174,60 @@ func TestPeerHealthNoticesCarryTheirCodesAndTheOldText(t *testing.T) {
 	wantNotice(t, got[0], "federation_peer_recovered", alerts.LevelInfo,
 		[]string{"lab-2", "https://lab-2:8443"},
 		"Federation peer recovered: lab-2", "Peer \"lab-2\" (https://lab-2:8443) is reachable again.")
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestPeerHealthLoopRaisesTheUnreachableAndRecoveredAlerts(t *testing.T) {
+	var denied atomic.Bool
+	var probes atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/sessions" {
+			defer probes.Add(1)
+			if denied.Load() {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(ts.Close)
+	peers, err := multiserver.NewStore(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := peers.Add(&multiserver.Entry{Name: "lab-2", URL: ts.URL, Token: "tok", Enabled: true, Federated: true}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := alerts.NewStore(filepath.Join(t.TempDir(), "alerts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	ticks := make(chan time.Time)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runPeerHealthLoop(ctx, peers, st, ticks)
+	}()
+	waitTrue(t, 3*time.Second, func() bool { return probes.Load() >= 1 })
+	denied.Store(true)
+	ticks <- time.Time{}
+	waitAlerts(t, st, 1)
+	denied.Store(false)
+	ticks <- time.Time{}
+	got := waitAlerts(t, st, 2)
+	ticks <- time.Time{}
+	ticks <- time.Time{}
+	if n := len(st.List()); n != 2 {
+		t.Errorf("an unchanged peer raised %d alerts in all, want 2", n)
+	}
+	cancel()
+	<-done
+	wantNotice(t, got[1], "federation_peer_unreachable", alerts.LevelWarn,
+		[]string{"lab-2", ts.URL, "reachable (v) but authentication failed — check this server's token"},
+		"Federation peer unreachable: lab-2",
+		"Peer \"lab-2\" ("+ts.URL+") failed health check: reachable (v) but authentication failed — check this server's token\n\nIf the peer's IP changed, update its URL with:\n  datawatch server update lab-2 --url <new-url>\n\nTip: use a Tailscale MagicDNS hostname to survive IP churn.")
+	wantNotice(t, got[0], "federation_peer_recovered", alerts.LevelInfo,
+		[]string{"lab-2", ts.URL},
+		"Federation peer recovered: lab-2", "Peer \"lab-2\" ("+ts.URL+") is reachable again.")
 }

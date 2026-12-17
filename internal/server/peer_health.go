@@ -49,7 +49,10 @@ func runPeerHealthMonitor(ctx context.Context, store *multiserver.Store, alertSt
 
 	ticker := time.NewTicker(peerHealthInterval)
 	defer ticker.Stop()
+	runPeerHealthLoop(ctx, store, alertStore, ticker.C)
+}
 
+func runPeerHealthLoop(ctx context.Context, store *multiserver.Store, alertStore *alerts.Store, ticks <-chan time.Time) {
 	// reachable tracks last-known state per peer name (true = up).
 	// Start with all peers unknown (absent from map = never checked yet).
 	reachable := map[string]bool{}
@@ -81,7 +84,7 @@ func runPeerHealthMonitor(ctx context.Context, store *multiserver.Store, alertSt
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-ticks:
 			check()
 		}
 	}
