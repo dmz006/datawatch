@@ -974,6 +974,7 @@ func TestAlertCodeFinishedWorkDigestNamesHowManyRowsItLeftOut(t *testing.T) {
 		lastArgs []string
 	}{
 		{"one row", 1, "finished_work_waiting", nil},
+		{"exactly one row more than the digest lists", finishedWorkDigestRows + 1, "finished_work_waiting_more", []string{"1"}},
 		{"more rows than the digest lists", finishedWorkDigestRows + 2, "finished_work_waiting_more", []string{"2"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
