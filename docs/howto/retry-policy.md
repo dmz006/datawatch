@@ -37,7 +37,7 @@ classified and handled differently.
 
 | Category | Meaning |
 |---|---|
-| `infra` | The judging/executing mechanism itself never completed its job (session timeout/crash, an LLM call that failed before producing output, a stalled worker). Retrying the identical call against a healthy session would likely produce a different outcome. A response that was written but cannot be parsed as JSON is the terminal `invalid-response` class, not `infra`; the one exception is a plan that parses but has a field the planner can fix, which takes the `decompose-parse` content retry described below. |
+| `infra` | The judging/executing mechanism itself never completed its job (session timeout/crash, an LLM call that failed before producing output, a stalled worker). Retrying the identical call against a healthy session would likely produce a different outcome. A response that was written but cannot be parsed as JSON is the terminal `invalid-response` class, not `infra`; the exceptions are a plan that parses but has a field the planner can fix and a reply that is not valid JSON, which both take the `decompose-parse` content retry described below, the second ending as `invalid-response` once that retry is spent. |
 | `content` | The mechanism ran to completion and produced a real judgment — the work itself was found deficient. |
 | `scope` | The spec itself violates a structural constraint before any worker/judge acts on content. Retrying the identical spec unchanged reproduces the identical violation. |
 | `policy` | An operator-configured gate (e.g. a quality-gate regression) deliberately intervened by design. |
