@@ -165,3 +165,46 @@ test('the five phases of the overlay are the five bundle keys, in English too', 
     assert.equal(els.updPhase.textContent, bundles.en['update_phase_' + phase]);
   }
 });
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+test('the overlay builds its markup from empty slots and fills title and phase from the bundle', () => {
+  const made = [];
+  const els = { updTitle: recorder(), updPhase: recorder(), updBarFill: recorder(), updMeta: recorder() };
+  const s = loadApp('de', els);
+  s.document.getElementById = (id) => (id === 'updateProgressOverlay' ? null : els[id]);
+  s.document.createElement = () => {
+    const el = recorder();
+    made.push(el);
+    return el;
+  };
+  s._data = { version: '1.2.3', phase: 'downloading', downloaded: 0, total: 0 };
+  vmmod.runInContext('handleUpdateProgress(_data)', s);
+  assert.equal(made.length, 1);
+  assert.ok(made[0].innerHTML.includes('id="updTitle"></span>'), made[0].innerHTML);
+  assert.ok(made[0].innerHTML.includes('id="updPhase"></span>'), made[0].innerHTML);
+  assert.ok(!made[0].innerHTML.includes('Updating to') && !made[0].innerHTML.includes('>starting<'), 'no English in the markup');
+  assert.equal(els.updTitle.textContent, fill(bundles.de.update_overlay_title, ['v1.2.3']));
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+test('an empty bundle value is shown empty: no English fallback is left in the update screens', async () => {
+  const blank = Object.assign({}, bundles.de, { update_installed_restarting: '', update_daemon_restarting: '', settings_checking: '', settings_check_failed: '' });
+  const els = { updTitle: recorder(), updPhase: recorder(), updBarFill: recorder(), updMeta: recorder(), updateProgressOverlay: recorder() };
+  const s = loadApp('de', els);
+  s._i18n.bundle = blank;
+  s._data = { version: '1.2.3', phase: 'installed' };
+  vmmod.runInContext('handleUpdateProgress(_data)', s);
+  assert.equal(els.updMeta.textContent, '');
+  s._data = { version: '1.2.3', phase: 'restarting' };
+  vmmod.runInContext('handleUpdateProgress(_data)', s);
+  assert.equal(els.updMeta.textContent, '');
+
+  const about = recorder();
+  const s2 = loadApp('de', { aboutUpdate: about });
+  s2._i18n.bundle = blank;
+  answerWith(s2, { '/api/update/check': { json: null } });
+  vmmod.runInContext('checkForUpdate()', s2);
+  assert.ok(!about.innerHTML.includes('Checking'), about.innerHTML);
+  await flushAsync();
+  assert.ok(!about.innerHTML.includes('Check failed'), about.innerHTML);
+});
