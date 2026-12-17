@@ -3,6 +3,8 @@ package autonomous
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"testing"
@@ -300,6 +302,24 @@ func TestAlertSitesHoldsProtectedPathsAlerts(t *testing.T) {
 			"Protected paths check skipped", "Automaton "+r.prd.ID+" (Dogfood Automaton), task "+r.task.ID+" (Task 1): the protected paths check did not run: git is missing")
 	})
 	t.Run("not restored", func(t *testing.T) {
+		gitFailsAt := func(sub string, nth int) func(r *uncommittedHoldRig, a *protectedPathsAnswer) {
+			return func(r *uncommittedHoldRig, a *protectedPathsAnswer) {
+				a.dir = t.TempDir()
+				seen := 0
+				r.m.driftGit = func(_ context.Context, _ string, args ...string) (string, error) {
+					if len(args) > 0 && args[0] == sub {
+						seen++
+						if seen == nth {
+							return "", errors.New("git " + sub + " refused")
+						}
+					}
+					if len(args) > 0 && args[0] == "ls-tree" && sub == "checkout" {
+						return "a.go", nil
+					}
+					return "", nil
+				}
+			}
+		}
 		for _, tc := range []struct {
 			name      string
 			setup     func(r *uncommittedHoldRig, a *protectedPathsAnswer)
@@ -317,6 +337,16 @@ func TestAlertSitesHoldsProtectedPathsAlerts(t *testing.T) {
 				a.hold.Paths = []string{"../escape.go"}
 			}, alerts.CodeProtectedPathsRestoreFailed, true,
 				"the paths were not restored: ", "../escape.go"},
+			{"base lookup fails", gitFailsAt("ls-tree", 1), alerts.CodeProtectedPathsRestoreFailed, true, "the paths were not restored: ", "a.go, b.go"},
+			{"checkout fails", gitFailsAt("checkout", 1), alerts.CodeProtectedPathsRestoreFailed, true, "the paths were not restored: ", "a.go, b.go"},
+			{"head lookup fails", gitFailsAt("ls-tree", 2), alerts.CodeProtectedPathsRestoreFailed, true, "the paths were not restored: ", "a.go, b.go"},
+			{"remove fails", gitFailsAt("rm", 1), alerts.CodeProtectedPathsRestoreFailed, true, "the paths were not restored: ", "a.go, b.go"},
+			{"disk removal fails", func(r *uncommittedHoldRig, a *protectedPathsAnswer) {
+				gitFailsAt("none", 1)(r, a)
+				if err := os.MkdirAll(filepath.Join(a.dir, "a.go", "inner"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}, alerts.CodeProtectedPathsRestoreFailed, true, "the paths were not restored: ", "a.go, b.go"},
 			{"restore commit fails", func(r *uncommittedHoldRig, a *protectedPathsAnswer) {
 				a.dir = t.TempDir()
 				r.m.driftGit = func(context.Context, string, ...string) (string, error) { return "x", nil }
