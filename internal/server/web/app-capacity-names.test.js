@@ -187,6 +187,7 @@ test('taskWaitHtml shows a readable wait reason and the task name before the raw
   assert.equal(wait(s, { status: 'waiting_capacity', wait_reason: 'pool host is full' }), 'pool host is full');
 });
 
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
 test('all capacity_name_ keys exist in every locale bundle and the English value is the untitled label', () => {
   const keys = ['capacity_name_untitled', 'capacity_name_prd'];
   for (const loc of LOCALES) {

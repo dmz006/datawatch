@@ -1095,6 +1095,21 @@ const KNOWN_TOKENS = {
  "waiting_input": "a session or Automaton state name drawn as a data value or class"
 };
 
+const EXPECTED_MARKERS = {
+ "Automaton detail content without a title": [
+  "render_detail_content_no_title"
+ ],
+ "Automaton detail header per status": [
+  "render_detail_content_no_title"
+ ],
+ "doc links": [
+  "defs_link_docs"
+ ],
+ "session buttons, tile menu, sheet chips, backlog": [
+  "sessions_no_task"
+ ]
+};
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -1157,8 +1172,6 @@ const okJson = (o) => () => Promise.resolve(json(o));
 const NOW = new Date().toISOString();
 const SESS = { full_id: 'h-1', id: '1', state: 'waiting_input', updated_at: NOW, created_at: NOW, task: 't', last_response: 'resp', last_summary_long: 'long', summary_generated_at: NOW, claude_alive: false, agent_id: 'ag', server: 'srvB', llm_ref: 'm1', backend_family: 'claude-code', parent_id: 'p-1' };
 
-// A scenario runs real app.js code with the pseudo bundle loaded and returns nothing; whatever it drew
-// or announced is read back from the stubs.
 const SCENARIOS = [
   { name: 'sessionCard waiting, running, done', run: (a) => {
     a.state._summarizerEnabled = true;
@@ -1658,10 +1671,12 @@ test('no English left: with a pseudo bundle every text of the converted function
     }
   }
   for (const sc of SCENARIOS) {
-    let out;
-    if (process.env.DBG) { try { out = await runScenario(sc, PSEUDO); } catch (e) { console.log('SCENARIO FAIL', e.message.slice(0, 200)); continue; } } else out = await runScenario(sc, PSEUDO);
+    const out = await runScenario(sc, PSEUDO);
     for (const m of markersOf(out)) seen.add(m);
     const stripped = out.replace(MARK, '');
+    for (const want of EXPECTED_MARKERS[sc.name] || []) {
+      assert.ok(out.includes('⟦' + want + '⟧'), `${sc.name}: ${want} is not drawn by this scenario`);
+    }
     for (const tok of new Set(stripped.match(/[a-z][a-z0-9]*(?:_[a-z0-9]+)+/g) || [])) {
       if (!(tok in KNOWN_TOKENS)) rawKeys.push(tok + ' in ' + sc.name);
     }
@@ -1680,10 +1695,8 @@ test('no English left: with a pseudo bundle every text of the converted function
       }
     }
   }
-  if (process.env.DBG) console.log('RAWKEYS', JSON.stringify([...new Set(rawKeys.map(x => x.split(' in ')[0]))]));
   assert.deepEqual(rawKeys, [], 'a scenario drew a text that looks like a key the bundle does not have (a t() call with a wrong key)');
   assert.deepEqual(fallbacks, [], 'English comes back from a scenario when the bundle values are empty');
-  if (process.env.DBG) { const want0 = Object.keys(NEW).concat(Object.keys(REUSED)); console.log('UNSEEN', JSON.stringify(want0.filter(k => !seen.has(k)))); }
   const want = Object.keys(NEW).concat(Object.keys(REUSED));
   const missed = want.filter(k => !seen.has(k) && !(k in UNREACHED));
   assert.deepEqual(missed, [], 'keys never drawn through t() by any scenario');
