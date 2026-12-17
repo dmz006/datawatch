@@ -19,7 +19,7 @@ type startupAlert struct {
 	Source string   `json:"source"`
 }
 
-func (d *startupDaemon) alertWithTitle(title string) *startupAlert {
+func (d *startupDaemon) alertWithCode(code string) *startupAlert {
 	resp, err := d.client().Get(d.baseURL + "/api/alerts")
 	if err != nil {
 		return nil
@@ -32,27 +32,27 @@ func (d *startupDaemon) alertWithTitle(title string) *startupAlert {
 		return nil
 	}
 	for i := range body.Alerts {
-		if a := body.Alerts[i]; len(a.Args) == 2 && a.Args[0] == title {
+		if a := body.Alerts[i]; a.Code == code {
 			return &a
 		}
 	}
 	return nil
 }
 
-func (d *startupDaemon) waitForAlert(title string) startupAlert {
+func (d *startupDaemon) waitForAlert(code string) startupAlert {
 	d.t.Helper()
 	var found *startupAlert
-	d.waitFor("the alert "+title, func() bool {
-		found = d.alertWithTitle(title)
+	d.waitFor("the alert "+code, func() bool {
+		found = d.alertWithCode(code)
 		return found != nil
 	})
 	return *found
 }
 
-func wantStartupAlert(t *testing.T, a startupAlert, source, bodyPart string) {
+func wantStartupAlert(t *testing.T, a startupAlert, source string, argIndex int, argPart string) {
 	t.Helper()
-	if a.Code != "external" || a.Level != "warn" || a.Source != source || !strings.Contains(a.Args[1], bodyPart) {
-		t.Fatalf("alert = code %q level %q source %q body %q, want external warn source %q with %q in the body", a.Code, a.Level, a.Source, a.Args[1], source, bodyPart)
+	if a.Level != "warn" || a.Source != source || len(a.Args) <= argIndex || !strings.Contains(a.Args[argIndex], argPart) {
+		t.Fatalf("alert = code %q level %q source %q args %q, want warn source %q with %q in value %d", a.Code, a.Level, a.Source, a.Args, source, argPart, argIndex)
 	}
 }
 
@@ -75,8 +75,11 @@ func TestAlertNoticeStartupInterruptedEvalsRunAlertsAsSystemWarning(t *testing.T
 		writeStartupFile(t, filepath.Join(data, "evals", "runs", "cut-off.json"),
 			`{"id":"cut-off","suite":"gone","status":"running","started_at":"2026-01-01T00:00:00Z"}`)
 	}}, "")
-	a := d.waitForAlert("Evaluation run closed")
-	wantStartupAlert(t, a, "system", `Run cut-off of suite "gone"`)
+	a := d.waitForAlert("evaluation_run_closed")
+	wantStartupAlert(t, a, "system", 1, "gone")
+	if a.Args[0] != "cut-off" {
+		t.Fatalf("args = %q, want the run cut-off first", a.Args)
+	}
 }
 
 // Source: operator decision 2026-12-16 q-18f1d907fc124bc28106: the github inbox queue alerts through the queue sink (a warning with no source), set at main.go where the webhook is built.
@@ -96,8 +99,8 @@ func TestAlertNoticeStartupUnreadableGithubInboxAlertsAsQueueWarning(t *testing.
 			writeStartupFile(t, filepath.Join(data, "github_inbox.json"), "not json")
 		},
 	}, "")
-	a := d.waitForAlert("Saved inbound items could not be read")
-	wantStartupAlert(t, a, "", "github_inbox.json")
+	a := d.waitForAlert("inbound_queue_unreadable")
+	wantStartupAlert(t, a, "", 0, "github_inbox.json")
 }
 
 // Source: operator decision 2026-12-16 q-18f1d907fc124bc28106: the forwarded events inbox alerts through the queue sink (a warning with no source), set at main.go beside the forward receive settings.
@@ -108,6 +111,6 @@ func TestAlertNoticeStartupUnreadableForwardInboxAlertsAsQueueWarning(t *testing
 	d := startStartupDaemonAs(t, startupVariant{seed: func(data string) {
 		writeStartupFile(t, filepath.Join(data, "forward_inbox.json"), "not json")
 	}}, "")
-	a := d.waitForAlert("Saved inbound items could not be read")
-	wantStartupAlert(t, a, "", "forward_inbox.json")
+	a := d.waitForAlert("inbound_queue_unreadable")
+	wantStartupAlert(t, a, "", 0, "forward_inbox.json")
 }

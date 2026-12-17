@@ -61,7 +61,7 @@ func TestPipelineTaskStart_BlockedUse(t *testing.T) {
 		t.Fatalf("state=%s error=%q", p.State, p.Error)
 	}
 	list := store.List()
-	if len(list) != 1 || !strings.Contains(list[0].Args[1], p.ID) || !strings.Contains(list[0].Args[1], "model use refused: ") {
+	if len(list) != 1 || list[0].Code != "pipeline_task_not_started" || !strings.Contains(list[0].Args[1], p.ID) || !strings.Contains(list[0].Args[3], "model use refused: ") {
 		t.Fatalf("alerts = %+v", list)
 	}
 }

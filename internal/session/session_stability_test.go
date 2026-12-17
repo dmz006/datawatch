@@ -175,17 +175,23 @@ func TestAFailedTaskLaunchIsRecordedFailed(t *testing.T) {
 	}
 }
 
-type notices struct{ got []string }
+type notices struct {
+	got   []string
+	codes []string
+	args  [][]string
+}
 
 func watchNotices(t *testing.T, mgr *Manager) *notices {
 	t.Helper()
 	n := &notices{}
 	mgr.SetSessionNoticeHook(func(note alertspkg.Notice) {
 		title, body := note.Text()
-		if note.Code() != "external" || note.Level() != alertspkg.LevelWarn {
-			t.Errorf("notice = code %q level %q, want external warn", note.Code(), note.Level())
+		if note.Level() != alertspkg.LevelWarn {
+			t.Errorf("notice level = %q, want warn", note.Level())
 		}
 		n.got = append(n.got, title+"\n"+body)
+		n.codes = append(n.codes, note.Code())
+		n.args = append(n.args, note.Args())
 	})
 	return n
 }
@@ -210,6 +216,12 @@ func TestSessionsFoundDeadAtStartGiveOneNotice(t *testing.T) {
 	mgr.ReportBootEnded()
 	if len(n.got) != 1 {
 		t.Fatalf("notices = %d, want 1: %q", len(n.got), n.got)
+	}
+	if n.codes[0] != "sessions_ended_at_start" || len(n.args[0]) != 2 || n.args[0][0] != "2" || strings.Count(n.args[0][1], "\n") != 1 {
+		t.Fatalf("notice = code %q args %q, want sessions_ended_at_start with the count 2 and the two lines", n.codes[0], n.args[0])
+	}
+	if title, body, _ := alertspkg.Render(n.codes[0], n.args[0]); title+"\n"+body != n.got[0] {
+		t.Fatalf("English = %q, want %q", title+"\n"+body, n.got[0])
 	}
 	for _, s := range []*Session{dead1, dead2} {
 		if !strings.Contains(n.got[0], s.ID) {
@@ -237,6 +249,12 @@ func TestSilentRunningSessionGivesOneNotice(t *testing.T) {
 	if len(n.got) != 1 || !strings.Contains(n.got[0], quiet.ID) ||
 		strings.Contains(n.got[0], busy.ID) || strings.Contains(n.got[0], waiting.ID) {
 		t.Fatalf("notices = %q, want one naming only %s", n.got, quiet.ID)
+	}
+	if n.codes[0] != "sessions_silent" || len(n.args[0]) != 3 || n.args[0][0] != "1" || n.args[0][1] != "30m0s" || !strings.Contains(n.args[0][2], quiet.ID) {
+		t.Fatalf("notice = code %q args %q, want sessions_silent with 1, 30m0s and the line of %s", n.codes[0], n.args[0], quiet.ID)
+	}
+	if title, body, _ := alertspkg.Render(n.codes[0], n.args[0]); title+"\n"+body != n.got[0] {
+		t.Fatalf("English = %q, want %q", title+"\n"+body, n.got[0])
 	}
 	// Active again, then silent again: a new silence, a new notice.
 	set(quiet, now.Add(time.Minute))
@@ -358,6 +376,12 @@ func TestSessionsThatLoseTheirTerminalsAreFailedAndListedOnce(t *testing.T) {
 	mgr.reconcileSessions(t.Context())
 	if len(n.got) != 1 || !strings.HasPrefix(n.got[0], "4 session(s) lost their terminal") {
 		t.Fatalf("notices = %q, want one for the four", n.got)
+	}
+	if n.codes[0] != "sessions_lost_terminal" || len(n.args[0]) != 2 || n.args[0][0] != "4" {
+		t.Fatalf("notice = code %q args %q, want sessions_lost_terminal with the count 4", n.codes[0], n.args[0])
+	}
+	if title, body, _ := alertspkg.Render(n.codes[0], n.args[0]); title+"\n"+body != n.got[0] {
+		t.Fatalf("English = %q, want %q", title+"\n"+body, n.got[0])
 	}
 	for _, s := range lost {
 		check(s, StateFailed)

@@ -167,8 +167,7 @@ func (c *Collector) ebpfProbeStatus() (loaded bool, message string) {
 		p, err := ebpf.NewNetProbe()
 		if err != nil {
 			c.ebpfProbe = ebpf.NewNoopProbe("probe init failed; falling back to /proc-only")
-			alerts.EmitSystem(alerts.LevelWarn, "eBPF probe unavailable",
-				"kprobe load failed; network metrics will use /proc-only (reduced resolution). Check CAP_BPF capability.")
+			alerts.EmitNotice(alerts.CodeObserverEbpfProbeUnavailable.Notice(alerts.LevelWarn))
 		} else {
 			c.ebpfProbe = p
 		}

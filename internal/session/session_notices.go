@@ -6,6 +6,7 @@ package session
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,7 +45,7 @@ func (m *Manager) ReportStartupDialogLeft(fullID, title string) {
 	hook := m.sessionNotice
 	m.mu.Unlock()
 	if hook != nil {
-		hook(alerts.ExternalNotice(alerts.LevelWarn, title, "session "+name))
+		hook(alerts.CodeSessionStartupDialogLeft.Notice(alerts.LevelWarn, title, name))
 	}
 }
 
@@ -69,7 +70,7 @@ func (m *Manager) ReportBootEnded() {
 	if len(lines) == 0 || hook == nil {
 		return
 	}
-	hook(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("%d session(s) found dead at daemon start", len(lines)), strings.Join(lines, "\n")))
+	hook(alerts.CodeSessionsEndedAtStart.Notice(alerts.LevelWarn, strconv.Itoa(len(lines)), strings.Join(lines, "\n")))
 }
 
 // noteLostTerminal remembers a run whose terminal went; the next watcher pass
@@ -92,8 +93,7 @@ func (m *Manager) reportLostTerminals() {
 	if len(lines) == 0 || hook == nil {
 		return
 	}
-	hook(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("%d session(s) lost their terminal", len(lines)),
-		strings.Join(lines, "\n")+"\nNone is run again by itself. To run one again: datawatch session restart <id>"))
+	hook(alerts.CodeSessionsLostTerminal.Notice(alerts.LevelWarn, strconv.Itoa(len(lines)), strings.Join(lines, "\n")))
 }
 
 // lastSign is the latest sign of life of a session: a change of its record, a
@@ -148,7 +148,7 @@ func (m *Manager) CheckSilentSessions(now time.Time, threshold time.Duration) {
 		m.mu.Unlock()
 	}
 	if len(lines) > 0 {
-		hook(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("%d running session(s) silent for more than %s", len(lines), threshold), strings.Join(lines, "\n")))
+		hook(alerts.CodeSessionsSilent.Notice(alerts.LevelWarn, strconv.Itoa(len(lines)), threshold.String(), strings.Join(lines, "\n")))
 	}
 }
 

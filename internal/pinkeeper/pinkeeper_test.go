@@ -235,8 +235,8 @@ func TestEvictedPinnedModelRepinnedAndAlerted(t *testing.T) {
 		t.Fatalf("got %d alerts, want exactly 1", len(got))
 	}
 	wantTitle := "Repinned qwen3.8-64k:27b on gpu1 — it had been evicted"
-	if got[0].Args[0] != wantTitle {
-		t.Fatalf("alert title = %q, want %q", got[0].Args[0], wantTitle)
+	if gotTitle, _, _ := alerts.Render(got[0].Code, got[0].Args); gotTitle != wantTitle || got[0].Code != "pinkeeper_repinned" {
+		t.Fatalf("alert = code %q title %q, want code pinkeeper_repinned title %q", got[0].Code, gotTitle, wantTitle)
 	}
 	if got[0].Level != alerts.LevelWarn || got[0].Source != "system" {
 		t.Fatalf("alert level/source = %s/%s, want warn/system", got[0].Level, got[0].Source)

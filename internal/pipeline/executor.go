@@ -154,8 +154,7 @@ func (e *Executor) run(p *Pipeline) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("[pipeline] executor panic (recovered): %v", r)
-			alerts.EmitSystem(alerts.LevelError, "Pipeline executor panic",
-				fmt.Sprintf("pipeline %s (%s): %v", p.ID, p.Name, r))
+			alerts.EmitNotice(alerts.CodePipelineExecutorPanic.Notice(alerts.LevelError, p.ID, p.Name, fmt.Sprint(r)))
 			p.State = StateFailed
 			if e.onUpdate != nil {
 				e.onUpdate(p)
@@ -184,8 +183,7 @@ func (e *Executor) run(p *Pipeline) {
 					e.pause(p, terminalLostWhy(t))
 					e.keep(p)
 					log.Printf("[pipeline] %s paused: %s", p.ID, p.Error)
-					alerts.EmitSystem(alerts.LevelWarn, "Pipeline paused",
-						fmt.Sprintf("pipeline %s (%s) was paused: %s. Nothing more is started.", p.ID, p.Name, p.Error))
+					alerts.EmitNotice(alerts.CodePipelinePausedTerminalLost.Notice(alerts.LevelWarn, p.ID, p.Name, p.Error))
 					if e.onUpdate != nil {
 						e.onUpdate(p)
 					}
@@ -200,8 +198,7 @@ func (e *Executor) run(p *Pipeline) {
 				case "failed", "killed":
 					p.MarkFailed(t.ID, "session "+state)
 					log.Printf("[pipeline] task %s failed (session %s: %s)", t.ID, t.SessionID, state)
-					alerts.EmitSystem(alerts.LevelWarn, "Pipeline task failed",
-						fmt.Sprintf("task %s in pipeline %s failed (session %s: %s)", t.ID, p.Name, t.SessionID, state))
+					alerts.EmitNotice(alerts.CodePipelineTaskFailed.Notice(alerts.LevelWarn, t.ID, p.Name, t.SessionID, state))
 					if e.onUpdate != nil {
 						e.onUpdate(p)
 					}
@@ -250,8 +247,7 @@ func (e *Executor) run(p *Pipeline) {
 			sessionID, notSaved, err := e.launch(p, t)
 			if err := notSaved; err != nil {
 				p.MarkFailed(t.ID, "not started: its launch could not be saved: "+err.Error())
-				alerts.EmitSystem(alerts.LevelWarn, "Pipeline task not started",
-					fmt.Sprintf("task %s in pipeline %s (%s) was not started: its launch could not be saved: %v", t.ID, p.ID, p.Name, err))
+				alerts.EmitNotice(alerts.CodePipelineTaskNotStartedNotSaved.Notice(alerts.LevelWarn, t.ID, p.ID, p.Name, err.Error()))
 				if e.onUpdate != nil {
 					e.onUpdate(p)
 				}
@@ -270,8 +266,7 @@ func (e *Executor) run(p *Pipeline) {
 				// A refusal that no retry can pass is the owner's to fix.
 				var final interface{ NoRetry() bool }
 				if errors.As(err, &final) && final.NoRetry() {
-					alerts.EmitSystem(alerts.LevelWarn, "Pipeline task not started",
-						fmt.Sprintf("task %s in pipeline %s (%s) was not started: %v", t.ID, p.ID, p.Name, err))
+					alerts.EmitNotice(alerts.CodePipelineTaskNotStarted.Notice(alerts.LevelWarn, t.ID, p.ID, p.Name, err.Error()))
 				}
 				if e.onUpdate != nil {
 					e.onUpdate(p)

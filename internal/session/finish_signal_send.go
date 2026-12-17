@@ -108,8 +108,7 @@ func (m *Manager) noteNotDelivered(fullID, source, key, what string) {
 	if name == "" {
 		name = snap.ID
 	}
-	hook(fullID, alerts.ExternalNotice(alerts.LevelWarn, "Message not delivered: "+name+" has said it is finished",
-		fmt.Sprintf("Not delivered to session %s (via %s): %q. The one-shot worker has said it is finished and its session is ending. Send it to another session.", snap.ID, source, preview)))
+	hook(fullID, alerts.CodeSessionMessageNotDelivered.Notice(alerts.LevelWarn, name, snap.ID, source, preview))
 }
 
 // forgetNotDelivered drops what was noted about an ended session.

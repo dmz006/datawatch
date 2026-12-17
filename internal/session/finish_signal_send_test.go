@@ -55,8 +55,8 @@ func TestSendsToASignalledWorkerAreRefusedAndNamed(t *testing.T) {
 			var told []string
 			mgr.SetNotDeliveredHook(func(sessionID string, n alertspkg.Notice) {
 				title, body := n.Text()
-				if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
-					t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+				if n.Code() != "session_message_not_delivered" || n.Level() != alertspkg.LevelWarn {
+					t.Errorf("notice = code %q level %q, want session_message_not_delivered warn", n.Code(), n.Level())
 				}
 				told = append(told, sessionID+" | "+title+" | "+body)
 			})

@@ -170,11 +170,11 @@ func (k *PinKeeper) alert(replaced []string) {
 	if k.opt.Alerts == nil {
 		return
 	}
-	body := fmt.Sprintf("Ollama on node %s had no %s loaded, so datawatch loaded it again with keep_alive -1 to keep it pinned.", k.opt.Node, k.opt.Model)
 	if len(replaced) > 0 {
-		body += fmt.Sprintf(" It had been replaced by %s.", strings.Join(replaced, ", "))
+		k.opt.Alerts.AddSystemNotice(alerts.CodePinkeeperRepinnedReplaced.Notice(alerts.LevelWarn, k.opt.Model, k.opt.Node, strings.Join(replaced, ", ")))
+		return
 	}
-	k.opt.Alerts.AddSystem(alerts.LevelWarn, fmt.Sprintf("Repinned %s on %s — it had been evicted", k.opt.Model, k.opt.Node), body)
+	k.opt.Alerts.AddSystemNotice(alerts.CodePinkeeperRepinned.Notice(alerts.LevelWarn, k.opt.Model, k.opt.Node))
 }
 
 func (k *PinKeeper) logf(format string, args ...any) {

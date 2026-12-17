@@ -312,7 +312,7 @@ func (e *FilterEngine) ProcessLine(sess *Session, line string) {
 			}
 		case FilterActionAlert:
 			if e.handlers.AddAlert != nil {
-				e.handlers.AddAlert(sess.FullID, alerts.ExternalNotice(alerts.LevelInfo, fmt.Sprintf("[%s] filter match", sess.ID), value))
+				e.handlers.AddAlert(sess.FullID, alerts.CodeSessionFilterMatch.Notice(alerts.LevelInfo, sess.ID, value))
 			}
 		case FilterActionSchedule:
 			if e.handlers.AddSchedule != nil {

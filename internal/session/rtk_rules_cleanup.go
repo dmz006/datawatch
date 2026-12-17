@@ -286,9 +286,7 @@ func CleanupRTKRulesFiles(dirs []string, runner RTKGitRunner, alert RTKAlertSink
 		}
 		log.Printf("[session] rtk-cleanup: left %s untouched in %s: %s", strings.Join(unsafe, ", "), dir, strings.Join(reasons, "; "))
 		if alert != nil {
-			alert(alerts.ExternalNotice(alerts.LevelWarn, "Datawatch block left in "+strings.Join(unsafe, " and "),
-				fmt.Sprintf("%s still contains an old datawatch block (RTK, cross-session or memory instructions) that datawatch no longer writes. It was not removed automatically because removal is not provably lossless — %s. Remove the block by hand if you do not want it.",
-					dir, strings.Join(reasons, "; "))))
+			alert(alerts.CodeSessionRtkBlockLeft.Notice(alerts.LevelWarn, strings.Join(unsafe, " and "), dir, strings.Join(reasons, "; ")))
 			res.Alerts++
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -140,10 +141,7 @@ func (m *Manager) RunClaudeCLICanary() ClaudeCLICanaryResult {
 		m.debugf("claude cli canary: record version: %v", err)
 	}
 	if len(res.Failures) > 0 && m.pushAlertFn != nil {
-		m.pushAlertFn(alerts.ExternalNotice(alerts.LevelWarn, "Claude Code "+tool+": recorded screens no longer read as before",
-			"The installed Claude Code version text changed to \""+tool+"\" and "+fmt.Sprint(len(res.Failures))+
-				" recorded pane capture(s) no longer read the way they were recorded, so prompt-ready and task delivery may misread this version's screen: "+
-				strings.Join(res.Failures, "; ")+". The agent was not updated or touched."))
+		m.pushAlertFn(alerts.CodeSessionClaudeCliScreensChanged.Notice(alerts.LevelWarn, tool, strconv.Itoa(len(res.Failures)), strings.Join(res.Failures, "; ")))
 	}
 	return res
 }

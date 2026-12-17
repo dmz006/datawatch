@@ -1,7 +1,7 @@
 package plugins
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -44,8 +44,8 @@ const (
 )
 
 // ServiceEventAlertSink receives one alert per condition transition.
-// The default is alerts.EmitSystem.
-type ServiceEventAlertSink func(level alerts.Level, title, body string)
+// The default is alerts.EmitNotice.
+type ServiceEventAlertSink func(n alerts.Notice)
 
 // ServiceEventAuditSink receives one audit entry per condition
 // transition, raised or cleared. Details include "state" ("raised" or
@@ -105,12 +105,12 @@ type backlogStreak struct {
 }
 
 // NewServiceEventRecorder builds a recorder. With the zero
-// ServiceEventOptions it alerts through alerts.EmitSystem, drops audit
+// ServiceEventOptions it alerts through alerts.EmitNotice, drops audit
 // entries, and uses the default thresholds.
 func NewServiceEventRecorder(opts ServiceEventOptions) *ServiceEventRecorder {
 	alert := opts.Alert
 	if alert == nil {
-		alert = alerts.EmitSystem
+		alert = alerts.EmitNotice
 	}
 	down := opts.DownFailureThreshold
 	if down <= 0 {
@@ -142,12 +142,8 @@ func NewServiceEventRecorder(opts ServiceEventOptions) *ServiceEventRecorder {
 // cleared) and, when configured, the one audit entry for a transition.
 // Caller must hold r.mu. details must already carry the condition's
 // figures; "state" is set here.
-func (r *ServiceEventRecorder) emitTransition(action, subject, raiseTitle, raiseBody, clearTitle, clearBody string, details map[string]any, raised bool) {
-	if raised {
-		r.alertService(alerts.LevelWarn, raiseTitle, raiseBody)
-	} else {
-		r.alertService(alerts.LevelInfo, clearTitle, clearBody)
-	}
+func (r *ServiceEventRecorder) emitTransition(action, subject string, n alerts.Notice, details map[string]any, raised bool) {
+	r.alertService(n)
 	if r.auditSink == nil {
 		return
 	}
@@ -176,9 +172,7 @@ func (r *ServiceEventRecorder) RecordHealthProbe(plugin string, healthy bool) {
 		}
 		r.downActive[plugin] = false
 		r.emitTransition(audit.ActionPluginServiceDown, plugin,
-			"", "",
-			fmt.Sprintf("Plugin %s is back up", plugin),
-			serviceDownClearBody(plugin, failures),
+			alerts.CodePluginServiceBackUp.Notice(alerts.LevelInfo, plugin, strconv.Itoa(failures)),
 			map[string]any{"plugin": plugin, "consecutive_failures": failures, "threshold": r.downThreshold},
 			false)
 		return
@@ -193,9 +187,7 @@ func (r *ServiceEventRecorder) RecordHealthProbe(plugin string, healthy bool) {
 	}
 	r.downActive[plugin] = true
 	r.emitTransition(audit.ActionPluginServiceDown, plugin,
-		fmt.Sprintf("Plugin %s is down", plugin),
-		serviceDownRaiseBody(plugin, failures, r.downThreshold),
-		"", "",
+		alerts.CodePluginServiceDown.Notice(alerts.LevelWarn, plugin, strconv.Itoa(failures), strconv.Itoa(r.downThreshold)),
 		map[string]any{"plugin": plugin, "consecutive_failures": failures, "threshold": r.downThreshold},
 		true)
 }
@@ -213,9 +205,7 @@ func (r *ServiceEventRecorder) RecordHTTPStatus(plugin, source string, status in
 		}
 		r.tokenActive[plugin] = true
 		r.emitTransition(audit.ActionPluginServiceTokenRejected, plugin,
-			fmt.Sprintf("Plugin %s token rejected", plugin),
-			tokenRejectedRaiseBody(plugin, source, status),
-			"", "",
+			alerts.CodePluginServiceTokenRejected.Notice(alerts.LevelWarn, plugin, source, strconv.Itoa(status)),
 			map[string]any{"plugin": plugin, "status_code": status, "source": source},
 			true)
 		return
@@ -228,9 +218,7 @@ func (r *ServiceEventRecorder) RecordHTTPStatus(plugin, source string, status in
 	}
 	r.tokenActive[plugin] = false
 	r.emitTransition(audit.ActionPluginServiceTokenRejected, plugin,
-		"", "",
-		fmt.Sprintf("Plugin %s token accepted again", plugin),
-		tokenRejectedClearBody(plugin),
+		alerts.CodePluginServiceTokenAccepted.Notice(alerts.LevelInfo, plugin),
 		map[string]any{"plugin": plugin, "status_code": status, "source": source},
 		false)
 }
@@ -261,9 +249,7 @@ func (r *ServiceEventRecorder) RecordBacklogCount(plugin string, pending int) {
 			st.active = false
 			r.backlogStreaks[plugin] = st
 			r.emitTransition(audit.ActionPluginServiceEnrichmentBacklog, plugin,
-				"", "",
-				fmt.Sprintf("Plugin %s backlog stopped rising", plugin),
-				backlogClearBody(plugin, pending),
+				alerts.CodePluginServiceBacklogStopped.Notice(alerts.LevelInfo, plugin, strconv.Itoa(pending)),
 				backlogDetails(plugin, st.rises, r.backlogPulls, r.backlogMinRise, pending),
 				false)
 			return
@@ -278,9 +264,7 @@ func (r *ServiceEventRecorder) RecordBacklogCount(plugin string, pending int) {
 	st.active = true
 	r.backlogStreaks[plugin] = st
 	r.emitTransition(audit.ActionPluginServiceEnrichmentBacklog, plugin,
-		fmt.Sprintf("Plugin %s backlog is growing", plugin),
-		backlogRaiseBody(plugin, st.rises, r.backlogMinRise, pending),
-		"", "",
+		alerts.CodePluginServiceBacklogGrowing.Notice(alerts.LevelWarn, plugin, strconv.Itoa(st.rises), strconv.Itoa(r.backlogMinRise), strconv.Itoa(pending)),
 		backlogDetails(plugin, st.rises, r.backlogPulls, r.backlogMinRise, pending),
 		true)
 }
@@ -309,9 +293,7 @@ func (r *ServiceEventRecorder) RecordModelNode(plugin, model string, reachable b
 		}
 		r.nodeActive[key] = false
 		r.emitTransition(audit.ActionPluginServiceModelNodeUnreachable, key,
-			"", "",
-			fmt.Sprintf("Plugin %s model node is reachable again", plugin),
-			modelNodeClearBody(plugin, model),
+			alerts.CodePluginServiceModelNodeReachable.Notice(alerts.LevelInfo, plugin, model),
 			map[string]any{"plugin": plugin, "model": model},
 			false)
 		return
@@ -321,9 +303,7 @@ func (r *ServiceEventRecorder) RecordModelNode(plugin, model string, reachable b
 	}
 	r.nodeActive[key] = true
 	r.emitTransition(audit.ActionPluginServiceModelNodeUnreachable, key,
-		fmt.Sprintf("Plugin %s model node unreachable", plugin),
-		modelNodeRaiseBody(plugin, model),
-		"", "",
+		alerts.CodePluginServiceModelNodeUnreachable.Notice(alerts.LevelWarn, plugin, model),
 		map[string]any{"plugin": plugin, "model": model},
 		true)
 }
@@ -364,65 +344,4 @@ func (r *ServiceEventRecorder) Active(plugin string, model string) (down, token,
 // defaulting), for diagnostics and for the settings surface.
 func (r *ServiceEventRecorder) Thresholds() (down int, pulls int, minRise int) {
 	return r.downThreshold, r.backlogPulls, r.backlogMinRise
-}
-
-// --- alert text -------------------------------------------------------
-//
-// Alert text is plain operator language: it names the plugin and says
-// the next action. No internals, no tracker IDs.
-
-func serviceDownRaiseBody(plugin string, failures, threshold int) string {
-	return fmt.Sprintf(
-		"The %s service failed %d health checks in a row (the limit is %d) and datawatch is treating it as down. "+
-			"Next: confirm the %s service is running and reachable from this machine, then wait for the recovery alert.",
-		plugin, failures, threshold, plugin)
-}
-
-func serviceDownClearBody(plugin string, failures int) string {
-	return fmt.Sprintf(
-		"The %s service passed its health check again after %d failed checks. "+
-			"Next: nothing to do — the service is back up.",
-		plugin, failures)
-}
-
-func tokenRejectedRaiseBody(plugin, source string, status int) string {
-	return fmt.Sprintf(
-		"The %s service answered the %s with HTTP %d (authenticating or authorisation refused). "+
-			"Next: check the %s token in Settings and update it if it has expired.",
-		plugin, source, status, plugin)
-}
-
-func tokenRejectedClearBody(plugin string) string {
-	return fmt.Sprintf(
-		"The %s service accepted its token again. "+
-			"Next: nothing to do — the earlier refusal has cleared.",
-		plugin)
-}
-
-func backlogRaiseBody(plugin string, rises, minRise, pending int) string {
-	return fmt.Sprintf(
-		"The %s enrichment backlog has risen %d pulls in a row (by at least %d items per pull) and now holds %d pending. "+
-			"Next: open %s in Settings and check its processing rate and queue, or raise its worker count.",
-		plugin, rises, minRise, pending, plugin)
-}
-
-func backlogClearBody(plugin string, pending int) string {
-	return fmt.Sprintf(
-		"The %s enrichment backlog stopped rising — the latest pull shows %d pending. "+
-			"Next: nothing to do — the backlog condition is lifted.",
-		plugin, pending)
-}
-
-func modelNodeRaiseBody(plugin, model string) string {
-	return fmt.Sprintf(
-		"The Ollama node running %s for %s did not answer its reachability check. "+
-			"Next: confirm the Ollama service on that node is running and that the model %s is loaded there.",
-		model, plugin, model)
-}
-
-func modelNodeClearBody(plugin, model string) string {
-	return fmt.Sprintf(
-		"The Ollama node running %s for %s is answering again. "+
-			"Next: nothing to do — the node is reachable.",
-		model, plugin)
 }

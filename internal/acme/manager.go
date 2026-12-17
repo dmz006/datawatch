@@ -116,18 +116,19 @@ type Manager struct {
 }
 
 // logEvent records an entry in the bounded issuer-log ring buffer and
-// forwards it to the daemon's existing alert machinery (alerts.EmitSystem
+// forwards it to the daemon's existing alert machinery (alerts.EmitNotice
 // — no new transport, per the BL397 plan's design). The only severities
 // are info/warn/error; "critical" from the PRD's alert table collapses to
 // error, the highest level alerts.Level actually has.
-func (m *Manager) logEvent(level alerts.Level, message, detail string) {
+func (m *Manager) logEvent(n alerts.Notice) {
+	message, detail := n.Text()
 	m.mu.Lock()
-	m.events = append(m.events, Event{Time: time.Now(), Level: string(level), Message: message, Detail: detail})
+	m.events = append(m.events, Event{Time: time.Now(), Level: string(n.Level()), Message: message, Detail: detail})
 	if len(m.events) > maxIssuerLogEvents {
 		m.events = m.events[len(m.events)-maxIssuerLogEvents:]
 	}
 	m.mu.Unlock()
-	alerts.EmitSystem(level, message, detail)
+	alerts.EmitNotice(n)
 }
 
 // IssuerLog returns the bounded recent-event history (newest last).
@@ -278,7 +279,7 @@ func NewManager(fullCfg *config.Config, dataDir, cfgPath string, encKey []byte, 
 		if err := account.SetRegistration(reg, dirURL); err != nil {
 			return nil, fmt.Errorf("persist acme registration: %w", err)
 		}
-		m.logEvent(alerts.LevelInfo, "ACME account registered", dirURL)
+		m.logEvent(alerts.CodeAcmeAccountRegistered.Notice(alerts.LevelInfo, dirURL))
 	}
 
 	return m, nil
@@ -399,7 +400,7 @@ func (m *Manager) recordFailure(domain string, err error) {
 		}
 		m.mu.Unlock()
 		metrics.AcmeRenewalsTotal.WithLabelValues(domain, "failure").Inc()
-		m.logEvent(severity, "ACME order failed: "+domain, err.Error())
+		m.logEvent(alerts.CodeAcmeOrderFailed.Notice(severity, domain, err.Error()))
 		return
 	}
 	m.mu.Unlock()
@@ -533,21 +534,18 @@ func (m *Manager) applyCertificate(res *certificate.Resource) error {
 	}
 	m.mu.Unlock()
 
-	m.logEvent(alerts.LevelInfo, "ACME certificate issued: "+name,
-		fmt.Sprintf("expires %s", leaf.NotAfter.Format(time.RFC3339)))
+	m.logEvent(alerts.CodeAcmeCertificateIssued.Notice(alerts.LevelInfo, name, leaf.NotAfter.Format(time.RFC3339)))
 
 	if m.cfg.Apply.HotSwap && pathUnchanged {
 		// BL397 Phase 3: the listener's GetCertificate callback
 		// (internal/tlsutil) will pick up the new PEM contents at this
 		// same path on the next TLS handshake — no restart needed. Zero
 		// downtime, the actual goal of hot_swap: true.
-		m.logEvent(alerts.LevelInfo, "ACME certificate applied without a restart (hot_swap)",
-			"the TLS listener reloads the cert from disk on its next handshake")
+		m.logEvent(alerts.CodeAcmeCertificateHotSwapped.Notice(alerts.LevelInfo))
 		return nil
 	}
 	if m.cfg.Apply.HotSwap && !pathUnchanged {
-		m.logEvent(alerts.LevelInfo, "ACME hot_swap enabled, but this is a cert-path change",
-			"a running listener can't hot-reload a path it isn't watching -- restarting once; subsequent renewals at this same path won't need to")
+		m.logEvent(alerts.CodeAcmeHotSwapPathChange.Notice(alerts.LevelInfo))
 	}
 	if m.restartFn != nil {
 		// Bug found live 2026-10-06: calling restartFn() synchronously
@@ -565,8 +563,7 @@ func (m *Manager) applyCertificate(res *certificate.Resource) error {
 			restartFn()
 		}()
 	} else {
-		m.logEvent(alerts.LevelWarn, "ACME certificate written, manual restart needed",
-			"no restart callback was configured for this Manager")
+		m.logEvent(alerts.CodeAcmeCertificateRestartNeeded.Notice(alerts.LevelWarn))
 	}
 	return nil
 }

@@ -20,8 +20,8 @@ func canaryManager(t *testing.T, version string) (*Manager, *[]string) {
 	var alerts []string
 	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
 		title, body := n.Text()
-		if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
-			t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+		if n.Code() != "session_claude_cli_screens_changed" || n.Level() != alertspkg.LevelWarn {
+			t.Errorf("notice = code %q level %q, want session_claude_cli_screens_changed warn", n.Code(), n.Level())
 		}
 		alerts = append(alerts, string(n.Level())+"|"+title+"|"+body)
 	})

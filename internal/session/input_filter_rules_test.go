@@ -184,7 +184,7 @@ func TestEngineUsesTheEditedPattern(t *testing.T) {
 	n := 0
 	e := NewFilterEngine(fs, ActionHandlers{AddAlert: func(id string, note alertspkg.Notice) {
 		title, body := note.Text()
-		if id != "h-a" || note.Code() != "external" || note.Level() != alertspkg.LevelInfo || title != "[a] filter match" || body != "x" {
+		if id != "h-a" || note.Code() != "session_filter_match" || note.Level() != alertspkg.LevelInfo || title != "[a] filter match" || body != "x" {
 			t.Errorf("alert = %q %q %q %q %q", id, note.Code(), note.Level(), title, body)
 		}
 		n++

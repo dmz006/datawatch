@@ -102,7 +102,7 @@ func TestAlertNoticeOtherSessionNoticeHookStoresASystemWarning(t *testing.T) {
 	if len(all) != 1 {
 		t.Fatalf("store holds %d alerts, want 1", len(all))
 	}
-	if a := all[0]; a.Code != "external" || a.Level != alertspkg.LevelWarn || a.Source != "system" || a.SessionID != "" || !reflect.DeepEqual(a.Args, []string{"Left at a dialog", "session aa01"}) {
+	if a := all[0]; a.Code != "session_startup_dialog_left" || a.Level != alertspkg.LevelWarn || a.Source != "system" || a.SessionID != "" || !reflect.DeepEqual(a.Args, []string{"Left at a dialog", "aa01"}) {
 		t.Fatalf("alert = %+v", a)
 	}
 }
@@ -194,9 +194,10 @@ func TestAlertNoticeOtherEvalRunWithoutItsSuiteIsClosedWithAWarning(t *testing.T
 	if len(got) != 1 {
 		t.Fatalf("sink took %d notices, want 1", len(got))
 	}
-	title, body := wantExternalNotice(t, got[0], alertspkg.LevelWarn)
-	if title != "Evaluation run closed" || !strings.HasPrefix(body, `Run gone of suite "missing-suite" was cut off by a restart and the suite could not be loaded: `) {
-		t.Fatalf("notice = %q / %q", title, body)
+	title, body := got[0].Text()
+	if a := got[0].Args(); got[0].Code() != "evaluation_run_closed" || got[0].Level() != alertspkg.LevelWarn || len(a) != 3 || a[0] != "gone" || a[1] != "missing-suite" ||
+		title != "Evaluation run closed" || !strings.HasPrefix(body, `Run gone of suite "missing-suite" was cut off by a restart and the suite could not be loaded: `) {
+		t.Fatalf("notice = code %q args %q text %q / %q", got[0].Code(), got[0].Args(), title, body)
 	}
 }
 
@@ -221,8 +222,9 @@ func TestAlertNoticeOtherInboundQueueHoldsAWarningUntilTheSinkIsSet(t *testing.T
 	if len(got) != 1 {
 		t.Fatalf("sink took %d notices, want 1", len(got))
 	}
-	if title, body := wantExternalNotice(t, got[0], alertspkg.LevelWarn); title != "Saved inbound item paused" || !strings.HasPrefix(body, "Item a in ") {
-		t.Fatalf("notice = %q / %q", title, body)
+	title, body := got[0].Text()
+	if got[0].Code() != "inbound_item_paused" || got[0].Level() != alertspkg.LevelWarn || len(got[0].Args()) != 3 || got[0].Args()[0] != "a" || title != "Saved inbound item paused" || !strings.HasPrefix(body, "Item a in ") {
+		t.Fatalf("notice = code %q args %q text %q / %q", got[0].Code(), got[0].Args(), title, body)
 	}
 }
 

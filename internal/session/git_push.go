@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -195,7 +196,7 @@ func (m *Manager) pushAfterCommit(sess *Session, sha string) {
 			m.reportSecretScan(audit.ActionSecretScanRefused, sess.ID, res.Remote, res.Ref, res.SecretFindings)
 		}
 		if m.pushAlertFn != nil {
-			m.pushAlertFn(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("One-shot %s not pushed", sess.ID), reason))
+			m.pushAlertFn(alerts.CodeSessionOneShotNotPushed.Notice(alerts.LevelWarn, sess.ID, reason))
 		}
 		log.Printf("session %s: one-shot push-on-complete (%s) failed: %s (commit %s kept locally)", sess.ID, p, reason, sha)
 	}
@@ -382,7 +383,7 @@ func (m *Manager) recordTeardownPushFailure(sess *Session, reason string) {
 	sess.PushState = "not_pushed"
 	sess.PushWarning = "not pushed: " + reason
 	if m.pushAlertFn != nil {
-		m.pushAlertFn(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Session %s not pushed before teardown", sess.ID), reason))
+		m.pushAlertFn(alerts.CodeSessionNotPushedBeforeTeardown.Notice(alerts.LevelWarn, sess.ID, reason))
 	}
 }
 
@@ -398,7 +399,7 @@ func (m *Manager) recordShadowSecretFindings(sess *Session, remote, ref string, 
 	sess.PushWarning = "pushed; pre-push secret scan (shadow mode) reported: " + summary
 	m.reportSecretScan(audit.ActionSecretScanShadow, sess.ID, remote, ref, findings)
 	if m.pushAlertFn != nil {
-		m.pushAlertFn(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Session %s: %d pre-push secret finding(s) (shadow mode)", sess.ID, len(findings)), summary))
+		m.pushAlertFn(alerts.CodeSessionPrePushSecretFindings.Notice(alerts.LevelWarn, sess.ID, strconv.Itoa(len(findings)), summary))
 	}
 	log.Printf("session %s: pushed with shadow-mode secret scan findings: %s", sess.ID, summary)
 }
