@@ -2046,7 +2046,7 @@ function handleMessage(msg) {
       break;
     case 'update_progress':
       // v4.0.6 — self-update download progress bar. msg.data:
-      // { version, phase, downloaded, total, error? }
+      // { version, phase, downloaded, total, code?, args? }
       if (msg.data) handleUpdateProgress(msg.data);
       break;
     case 'prd_update':
@@ -2307,6 +2307,14 @@ function refreshNeedsInputBanner(sessionId) {
   }
 }
 
+const UPDATE_PHASE_KEYS = {
+  starting: 'update_phase_starting',
+  downloading: 'update_phase_downloading',
+  installed: 'update_phase_installed',
+  restarting: 'update_phase_restarting',
+  failed: 'update_phase_failed',
+};
+
 // v4.0.6 — self-update download progress overlay. Renders a fixed
 // bottom-of-viewport card with a real progress bar while the daemon
 // pulls the release asset, then flips to "Installed / Restarting…"
@@ -2319,8 +2327,8 @@ function handleUpdateProgress(data) {
     el.className = 'update-progress-overlay';
     el.innerHTML = `
       <div class="upd-head">
-        <span class="upd-title">Updating to <span id="updVersion">…</span></span>
-        <span class="upd-phase" id="updPhase">starting</span>
+        <span class="upd-title" id="updTitle"></span>
+        <span class="upd-phase" id="updPhase"></span>
       </div>
       <div class="upd-bar-track"><div class="upd-bar-fill" id="updBarFill"></div></div>
       <div class="upd-meta" id="updMeta"></div>
@@ -2332,18 +2340,18 @@ function handleUpdateProgress(data) {
   const downloaded = Number(data.downloaded || 0);
   const total = Number(data.total || 0);
 
-  document.getElementById('updVersion').textContent = 'v' + version;
+  document.getElementById('updTitle').textContent = t('update_overlay_title', ['v' + version]);
   const phaseEl = document.getElementById('updPhase');
   const fillEl = document.getElementById('updBarFill');
   const metaEl = document.getElementById('updMeta');
 
-  phaseEl.textContent = phase;
+  phaseEl.textContent = UPDATE_PHASE_KEYS[phase] ? t(UPDATE_PHASE_KEYS[phase]) : phase;
   phaseEl.className = 'upd-phase upd-phase-' + phase;
 
   if (phase === 'failed') {
     fillEl.style.width = '100%';
     fillEl.classList.add('upd-fill-error');
-    metaEl.textContent = data.error || 'update failed';
+    metaEl.textContent = (data.args && data.args[0]) || t('update_failed_generic');
     // Leave overlay so the operator can read the error; auto-close after 15s.
     setTimeout(() => { if (el) el.remove(); }, 15000);
     return;
@@ -2351,25 +2359,25 @@ function handleUpdateProgress(data) {
   if (phase === 'installed') {
     fillEl.style.width = '100%';
     fillEl.classList.add('upd-fill-done');
-    metaEl.textContent = t('update_installed_restarting') || 'Installed. Restarting…';
+    metaEl.textContent = t('update_installed_restarting');
     return;
   }
   if (phase === 'restarting') {
     fillEl.style.width = '100%';
     fillEl.classList.add('upd-fill-done');
-    metaEl.textContent = t('update_daemon_restarting') || 'Daemon restarting — reconnect will happen automatically.';
+    metaEl.textContent = t('update_daemon_restarting');
     return;
   }
   // downloading / starting
   if (total > 0) {
     const pct = Math.min(100, Math.max(0, Math.round(downloaded * 100 / total)));
     fillEl.style.width = pct + '%';
-    metaEl.textContent = `${pct}% — ${fmtBytes(downloaded)} of ${fmtBytes(total)}`;
+    metaEl.textContent = t('update_progress_pct', [pct, fmtBytes(downloaded), fmtBytes(total)]);
   } else {
     // Unknown total (no Content-Length): indeterminate style.
     fillEl.style.width = '35%';
     fillEl.classList.add('upd-fill-indeterminate');
-    metaEl.textContent = `${fmtBytes(downloaded)} downloaded…`;
+    metaEl.textContent = t('update_progress_unknown_total', [fmtBytes(downloaded)]);
   }
 }
 
@@ -31643,38 +31651,38 @@ function localFetch(path, opts = {}) {
 
 function checkForUpdate() {
   const el = document.getElementById('aboutUpdate');
-  if (el) el.innerHTML = `<span style="color:var(--text2);font-size:12px;">${t('settings_checking')||'Checking…'}</span>`;
+  if (el) el.innerHTML = `<span style="color:var(--text2);font-size:12px;">${t('settings_checking')}</span>`;
   // Always check the LOCAL daemon — update/restart ops must not route through
   // the remote-server proxy even when a remote node is selected in the picker.
   localFetch('/api/update/check')
     .then(data => {
-      if (!data) { if (el) el.innerHTML = `<span style="color:var(--error);">${t('settings_check_failed')||'Check failed'}</span>`; return; }
+      if (!data) { if (el) el.innerHTML = `<span style="color:var(--error);">${t('settings_check_failed')}</span>`; return; }
       const current = data.current_version || '';
       const latest = data.latest_version || '';
       if (!el) return;
       if (data.status === 'update_available') {
-        el.innerHTML = `<span style="color:var(--warning,#f59e0b);font-size:12px;">Update available: v${latest} (current: v${current})</span>` +
-          ` <button class="btn-secondary" style="font-size:11px;margin-left:6px;" onclick="runUpdate()">Update</button>`;
+        el.innerHTML = `<span style="color:var(--warning,#f59e0b);font-size:12px;">${t('update_available_line', [latest, current])}</span>` +
+          ` <button class="btn-secondary" style="font-size:11px;margin-left:6px;" onclick="runUpdate()">${t('settings_update')}</button>`;
       } else {
-        el.innerHTML = '<span style="color:var(--success,#22c55e);font-size:12px;">Up to date (v' + current + ')</span>';
+        el.innerHTML = '<span style="color:var(--success,#22c55e);font-size:12px;">' + t('update_up_to_date_line', [current]) + '</span>';
       }
     })
-    .catch(() => { if (el) el.innerHTML = '<span style="color:var(--error);">Check failed</span>'; });
+    .catch(() => { if (el) el.innerHTML = '<span style="color:var(--error);">' + t('settings_check_failed') + '</span>'; });
 }
 
 function runUpdate() {
   const el = document.getElementById('aboutUpdate');
-  if (el) el.innerHTML = '<span style="color:var(--text2);font-size:12px;">Downloading update… daemon will restart automatically.</span>';
+  if (el) el.innerHTML = '<span style="color:var(--text2);font-size:12px;">' + t('update_downloading_wait') + '</span>';
   localFetch('/api/update', { method: 'POST' })
     .then(data => {
       if (data.status === 'up_to_date') {
-        if (el) el.innerHTML = '<span style="color:var(--success,#22c55e);font-size:12px;">Already up to date (v' + (data.version || '') + ')</span>';
+        if (el) el.innerHTML = '<span style="color:var(--success,#22c55e);font-size:12px;">' + t('update_already_current_line', [data.version || '']) + '</span>';
       } else {
-        showToast('Installing v' + (data.version || 'latest') + '… daemon will restart.', 'info', 8000);
+        showToast(t('update_installing_toast', [(data.args && data.args[0]) || 'latest']), 'info', 8000);
       }
     })
     .catch(err => {
-      if (el) el.innerHTML = '<span style="color:var(--error);font-size:12px;">Update failed: ' + err.message + '</span>';
+      if (el) el.innerHTML = '<span style="color:var(--error);font-size:12px;">' + t('update_failed_line', [err.message]) + '</span>';
     });
 }
 
@@ -32304,8 +32312,8 @@ function saveBackendConfig(service) {
 
 function restartDaemon() {
   localFetch('/api/restart', { method: 'POST' })
-    .then(() => showToast('Daemon restarting… reconnecting in a moment.', 'info', 6000))
-    .catch(err => showError('Restart failed', err.message));
+    .then(() => showToast(t('restart_toast_restarting'), 'info', 6000))
+    .catch(err => showError(t('restart_failed_title'), err.message));
 }
 
 // GH#182 — restart confirm dialog for explicit, operator-initiated

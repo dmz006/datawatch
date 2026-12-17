@@ -16120,11 +16120,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 
 	// Respond immediately; the goroutine restarts the process after install.
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{ //nolint:errcheck
-		"status":  "installing",
-		"version": latest,
-		"message": "Downloading v" + latest + "… daemon will restart automatically.",
-	})
+	json.NewEncoder(w).Encode(updateInstallingBody(latest)) //nolint:errcheck
 
 	// Initial progress event so the PWA can pop the progress UI
 	// before the first byte lands.
@@ -16160,11 +16156,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		if err := s.installUpdate(latest, progress); err != nil {
-			s.hub.Broadcast(MsgUpdateProgress, map[string]any{
-				"version": latest,
-				"phase":   "failed",
-				"error":   err.Error(),
-			})
+			s.hub.Broadcast(MsgUpdateProgress, updateFailedFrame(latest, err.Error()))
 			s.hub.Broadcast(MsgNotification, updateFailedNotice(err.Error()))
 			return
 		}
