@@ -20,8 +20,9 @@ function loadApp(bundleObj) {
   vm.runInContext('window.__toasts = []; window.__confirms = []; window.__prompts = []; window.__els = {};' +
     'showToast = (m) => { window.__toasts.push(String(m)); };' +
     'confirm = (m) => { window.__confirms.push(String(m)); return true; };' +
-    'prompt = (m) => { window.__prompts.push(String(m)); return null; };' +
-    'document.getElementById = (id) => (window.__els[id] = window.__els[id] || { innerHTML: "", textContent: "", value: "", style: {}, classList: { add() {}, remove() {}, toggle() {} } });', sandbox);
+    'prompt = (m) => { window.__prompts.push(String(m)); return window.__promptAnswer === undefined ? null : window.__promptAnswer; };' +
+    'showConfirmModal = (m, cb) => { window.__confirms.push(String(m)); if (cb) cb(); };' +
+    'document.getElementById = (id) => (window.__els[id] = window.__els[id] || { innerHTML: "", textContent: "", value: "", style: {}, remove() {}, classList: { add() {}, remove() {}, toggle() {} } });', sandbox);
   return sandbox;
 }
 const run = (sb, code) => vm.runInContext(code, sb);
@@ -169,4 +170,99 @@ test('a plugin that was invoked once reads singular and one invoked three times 
   assert.ok(html.includes('>1 invoke</span>'), html);
   assert.ok(html.includes('>3 invokes</span>'), html);
   assert.ok(html.includes('title=\\"invokes: 3\\"'), html);
+});
+
+
+const OK = "{ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') }";
+const BAD = "{ ok: false, status: 500, json: () => Promise.resolve({}), text: () => Promise.resolve('') }";
+const DOWN = "(() => Promise.reject(new Error('down')))";
+const el = (id, extra) => "window.__els[" + JSON.stringify(id) + "] = Object.assign({ innerHTML: '', textContent: '', value: '', style: {} }, " + JSON.stringify(extra || {}) + ");";
+
+const CASES = [
+  ['alertSendCmd sent', "fetch = (u) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(String(u).indexOf('/api/command') === 0 ? { result: 'ok' } : { count: 0, questions: [] }), text: () => Promise.resolve('{}') }); alertSendCmd('local-s', 'Stop');", ['alert_send_cmd_sent']],
+  ['alertSendCmd refused by the network', "fetch = (u) => String(u).indexOf('/api/command') === 0 ? Promise.reject(new Error('down')) : Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ count: 0, questions: [] }), text: () => Promise.resolve('{}') }); alertSendCmd('local-s', 'Stop');", ['common_error_detail']],
+  ['addDetPattern ok', el('det_k_add', { value: 'abc' }) + " apiFetch = () => Promise.resolve({}); addDetPattern('k');", ['add_det_pattern_pattern_added']],
+  ['addDetPattern fails', el('det_k_add', { value: 'abc' }) + " apiFetch = " + DOWN + "; addDetPattern('k');", ['common_failed_detail']],
+  ['removeDetPattern ok', "apiFetch = () => Promise.resolve({}); removeDetPattern('k', 0);", ['remove_det_pattern_pattern_removed']],
+  ['removeDetPattern fails', "apiFetch = " + DOWN + "; removeDetPattern('k', 0);", ['common_failed_detail']],
+  ['saveDetTiming ok', "apiFetch = () => Promise.resolve({}); saveDetTiming();", ['save_det_timing_detection_timing_saved']],
+  ['saveDetTiming fails', "apiFetch = " + DOWN + "; saveDetTiming();", ['common_failed_detail']],
+  ['loadDetectionFilters', "apiFetch = () => Promise.resolve({ detection: {} }); loadDetectionFilters();", ['load_detection_filters_global_patterns_applied', 'load_detection_filters_timing', 'load_detection_filters_timing_help', 'load_detection_filters_add_pattern', 'compute_add_btn', 'load_detection_filters_prompt_debounce_sec', 'load_detection_filters_notify_cooldown_sec', 'load_detection_filters_prompt_patterns', 'load_detection_filters_completion_patterns', 'load_detection_filters_rate_limit_patterns', 'settings_detection_alert_settle', 'settings_detection_alert_repeat']],
+  ['deleteScheduleEntry ok', "apiFetch = () => Promise.resolve({}); deleteScheduleEntry('a');", ['common_deleted']],
+  ['deleteScheduleEntry fails', "apiFetch = " + DOWN + "; deleteScheduleEntry('a');", ['common_delete_failed_detail']],
+  ['editSchedulePrompt ok', "window.__promptAnswer = 'x'; apiFetch = () => Promise.resolve({}); editSchedulePrompt('s1', 'cmd', '');", ['edit_schedule_prompt_new_time_iso_empty', 'edit_schedule_prompt_schedule_updated']],
+  ['editSchedulePrompt fails', "window.__promptAnswer = 'x'; apiFetch = " + DOWN + "; editSchedulePrompt('s1', 'cmd', '');", ['edit_schedule_prompt_update_failed']],
+  ['deleteSelectedSchedules ok', "document.querySelectorAll = () => [{ dataset: { id: 'a' } }]; apiFetch = () => Promise.resolve({}); deleteSelectedSchedules();", ['delete_selected_schedules_delete_scheduled_events', 'delete_selected_schedules_deleted_events']],
+  ['deleteSelectedSchedules fails', "document.querySelectorAll = () => [{ dataset: { id: 'a' } }]; apiFetch = " + DOWN + "; deleteSelectedSchedules();", ['common_delete_failed_detail']],
+  ['loadSchedulesList fails', "apiFetch = " + DOWN + "; loadSchedulesList();", ['load_schedules_list_failed_to_load_schedules']],
+  ['loadSchedulesList empty', "apiFetch = () => Promise.resolve([]); loadSchedulesList();", ['load_schedules_list_no_scheduled_events']],
+  ['saveCmdEdit ok', "apiFetch = () => Promise.resolve([]); saveCmdEdit('old', 'id1');", ['save_cmd_edit_command_updated']],
+  ['saveCmdEdit fails', "apiFetch = " + DOWN + "; saveCmdEdit('old', 'id1');", ['edit_schedule_prompt_update_failed']],
+  ['createSavedCmd saved', el('newCmdName', { value: 'n' }) + el('newCmdValue', { value: 'c' }) + " apiFetch = () => Promise.resolve([]); fetch = () => Promise.resolve(" + OK + "); createSavedCmd();", ['create_saved_cmd_command_saved']],
+  ['createSavedCmd refused', el('newCmdName', { value: 'n' }) + el('newCmdValue', { value: 'c' }) + " fetch = () => Promise.resolve(" + BAD + "); createSavedCmd();", ['common_save_failed']],
+  ['createSavedCmd network down', el('newCmdName', { value: 'n' }) + el('newCmdValue', { value: 'c' }) + " fetch = " + DOWN + "; createSavedCmd();", ['common_save_failed']],
+  ['createAlertRule saved', el('newAlertRuleName', { value: 'r' }) + " apiFetch = () => Promise.resolve({}); fetch = () => Promise.resolve(" + OK + "); createAlertRule();", ['create_alert_rule_alert_rule_saved']],
+  ['createAlertRule refused', el('newAlertRuleName', { value: 'r' }) + " fetch = () => Promise.resolve(" + BAD + "); createAlertRule();", ['common_save_failed']],
+  ['createAlertRule network down', el('newAlertRuleName', { value: 'r' }) + " fetch = " + DOWN + "; createAlertRule();", ['common_save_failed']],
+  ['createExitHook added', el('newExitHookName', { value: 'r' }) + " apiFetch = () => Promise.resolve([]); fetch = () => Promise.resolve(" + OK + "); createExitHook();", ['create_exit_hook_exit_hook_added']],
+  ['createExitHook refused', el('newExitHookName', { value: 'r' }) + " fetch = () => Promise.resolve(" + BAD + "); createExitHook();", ['common_save_failed']],
+  ['createExitHook network down', el('newExitHookName', { value: 'r' }) + " fetch = " + DOWN + "; createExitHook();", ['common_save_failed']],
+  ['createFilter saved', el('newFilterPattern', { value: 'p' }) + el('newFilterAction', { value: 'send' }) + " confirmInputFilter = () => true; filterTypesInput = () => false; apiFetch = () => Promise.resolve([]); fetch = () => Promise.resolve(" + OK + "); createFilter();", ['create_filter_filter_saved']],
+  ['createFilter refused', el('newFilterPattern', { value: 'p' }) + el('newFilterAction', { value: 'send' }) + " confirmInputFilter = () => true; fetch = () => Promise.resolve(" + BAD + "); createFilter();", ['common_save_failed']],
+  ['createFilter network down', el('newFilterPattern', { value: 'p' }) + el('newFilterAction', { value: 'send' }) + " confirmInputFilter = () => true; fetch = " + DOWN + "; createFilter();", ['common_save_failed']],
+  ['saveFilterEdit ok', el('flt-1-pat', { value: 'p' }) + el('flt-1-act', { value: 'send' }) + " confirmInputFilter = () => true; filterTypesInput = () => false; apiFetch = () => Promise.resolve([]); saveFilterEdit('1');", ['save_filter_edit_filter_updated']],
+  ['saveFilterEdit fails', el('flt-1-pat', { value: 'p' }) + el('flt-1-act', { value: 'send' }) + " confirmInputFilter = () => true; apiFetch = " + DOWN + "; saveFilterEdit('1');", ['edit_schedule_prompt_update_failed']],
+  ['saveFilterEdit missing fields', "saveFilterEdit('1');", ['save_filter_edit_pattern_action_required']],
+  ['toggleFilter refused', "fetch = () => Promise.resolve(" + BAD + "); toggleFilter('1', true);", ['toggle_filter_update_failed']],
+  ['toggleFilter network down', "fetch = " + DOWN + "; toggleFilter('1', true);", ['toggle_filter_update_failed']],
+  ['removeObserverPeer removed', "fetch = () => Promise.resolve(" + OK + "); apiFetch = () => Promise.resolve({ peers: [] }); removeObserverPeer('p1');", ['remove_observer_peer_removed_peer']],
+  ['removeObserverPeer refused', "fetch = () => Promise.resolve(" + BAD + "); removeObserverPeer('p1');", ['remove_observer_peer_remove_failed_status']],
+  ['loadSavedCommands with a seeded command', "apiFetch = () => Promise.resolve([{ name: 'n', command: 'c', seeded: true }]); loadSavedCommands();", ['load_saved_commands_seeded', 'action_edit', 'action_delete', 'action_save', 'compute_field_name_simple', 'load_saved_commands_command']],
+  ['loadFilters with a filter', "apiFetch = () => Promise.resolve([{ id: '1', pattern: 'p', action: 'send', value: 'v', enabled: true }]); loadFilters();", ['action_edit', 'action_delete', 'action_save', 'load_filters_pattern_regex', 'load_filters_value_optional']],
+  ['loadAlertRules with a rule', "apiFetch = () => Promise.resolve({ rules: [{ name: 'r', enabled: true, condition: {} }] }); loadAlertRules();", ['action_delete']],
+  ['loadExitHooks with a hook', "apiFetch = () => Promise.resolve([{ id: 'h', name: 'n', action: 'restart', enabled: true, cooldown_seconds: 5, last_fired_at: '' }]); loadExitHooks();", ['action_delete', 'project_policy_bool_on', 'load_exit_hooks_cooldown', 'load_exit_hooks_last', 'load_exit_hooks_never']],
+  ['loadChannelBridge with every part', "apiFetch = () => Promise.resolve({ kind: 'js', ready: false, node_path: '/n', path: '/p', stdio_enabled: true, sse_enabled: true, stale_mcp_json: [{ path: 'a', missing_channel_js: 'b' }] }); loadChannelBridge();", ['load_channel_bridge_js_fallback', 'load_channel_bridge_bridge', 'load_channel_bridge_node', 'load_channel_bridge_mcp', 'load_channel_bridge_stale_mcp_json_files', 'load_channel_bridge_run_cleanup_stale_mcp_json']],
+  ['loadChannelBridge with no answer', "apiFetch = () => Promise.resolve(null); loadChannelBridge();", ['load_channel_bridge_unavailable']],
+  ['loadChannelDiagnostics with no sessions', "apiFetch = () => Promise.resolve({ sessions: [] }); loadChannelDiagnostics();", ['load_channel_diagnostics_no_active_sessions']],
+  ['loadChannelDiagnostics with no answer', "apiFetch = () => Promise.resolve(null); loadChannelDiagnostics();", ['load_channel_diagnostics_unavailable']],
+  ['loadEBPFStatus without observer', "apiFetch = () => Promise.resolve({}); loadEBPFStatus();", ['load_ebpf_status_observer_disabled']],
+  ['loadEBPFNetworkTraffic with a process', "apiFetch = () => Promise.resolve({ net: { per_process: [{ pid: 7, rx_bps: 1, tx_bps: 2 }] } }); loadEBPFNetworkTraffic();", ['load_ebpf_network_traffic_process', 'load_ebpf_network_traffic_in', 'load_ebpf_network_traffic_out', 'load_ebpf_network_traffic_pid']],
+  ['renderObserverSnapshot with no envelope', "renderObserverSnapshot('p1', { envelopes: [] });", ['render_observer_snapshot_no_envelopes_snapshot', 'render_observer_snapshot_envelopes_other']],
+  ['renderObserverSnapshot with one envelope', "renderObserverSnapshot('p1', { envelopes: [{ id: 'e', kind: 'k', cpu_pct: 1, rss_bytes: 2000000 }] });", ['render_observer_snapshot_envelopes_one', 'render_observer_snapshot_cpu', 'render_observer_snapshot_rss', 'render_observer_snapshot_procs_fds', 'render_observer_snapshot_click_drill_process_tree', 'render_observer_snapshot_loading_process_tree']],
+  ['_integHowtoLink', "window.__els.out = { innerHTML: _integHowtoLink(), textContent: '' };", ['integ_howto_link_api_reference_post_result']],
+  ['_dashRenderSmoke with no run', "_dashRenderSmoke();", ['dash_render_smoke_no_runs']],
+  ['_dashRenderTree with nothing placed', "_dashRenderTree();", ['nav_automata', 'dash_render_tree_no_active_automata']],
+  ['_dashRenderGuardrails with no verdict', "_dashRenderGuardrails();", ['dash_render_guardrails_no_verdicts_yet']],
+  ['_dashRenderMemoryScope with counts', "_dash._memStats = { total_entries: 3, scopes: {} }; _dashRenderMemoryScope();", ['dash_render_memory_scope_total_entries']],
+  ['loadSchedulesList on the second page', "settingsPagination.schedules = 1; apiFetch = () => Promise.resolve(Array.from({ length: 25 }, (_, i) => ({ id: 'i' + i, type: 'spawn', state: 'pending', command: 'c', created_at: '2030-01-01T00:00:0' + (i % 10) + 'Z' }))); loadSchedulesList();", ['load_schedules_list_prev', 'load_schedules_list_page', 'council_wizard_next_btn']],
+  ['toggleObserverEnvelope without process detail', el('observerEnvDetail-0', { style: { display: 'none' }, dataset: {} }) + " apiFetch = () => Promise.resolve({ processes: [] }); toggleObserverEnvelope(0, 'e', 'p');", ['toggle_observer_envelope_no_process_detail']],
+  ['toggleObserverEnvelope with many processes', el('observerEnvDetail-0', { style: { display: 'none' }, dataset: {} }) + " apiFetch = () => Promise.resolve({ processes: Array.from({ length: 52 }, (_, i) => ({ pid: i, cpu_pct: i, rss_bytes: 1, cmd: 'c' })) }); toggleObserverEnvelope(0, 'e', 'p');", ['toggle_observer_envelope_more']],
+  ['toggleObserverEnvelope when the read fails', el('observerEnvDetail-0', { style: { display: 'none' }, dataset: {} }) + " apiFetch = " + DOWN + "; toggleObserverEnvelope(0, 'e', 'p');", ['toggle_observer_envelope_failed_to_load_envelope']],
+  ['showObserverPeerSnapshot while loading', "document.createElement = () => (window.__els.modal = { innerHTML: '', textContent: '', style: {}, className: '', classList: { add() {}, remove() {} }, setAttribute() {}, addEventListener() {} }); apiFetch = () => new Promise(() => {}); showObserverPeerSnapshot('peer-1');", ['show_observer_peer_snapshot_peer_snapshot', 'show_observer_peer_snapshot_loading', 'show_observer_peer_snapshot_fetching', 'action_close']],
+  ['showObserverPeerSnapshot when the read fails', "document.createElement = () => (window.__els.modal = { innerHTML: '', textContent: '', style: {}, className: '', classList: { add() {}, remove() {} }, setAttribute() {}, addEventListener() {} }); apiFetch = " + DOWN + "; showObserverPeerSnapshot('peer-1');", ['show_observer_peer_snapshot_snapshot_unavailable']],
+  ['_dashCardHTML of a plugin card', "window.__els.out = { innerHTML: _dashCardHTML({ id: 'plugin:p:w', cs: 3, rs: 1 }), textContent: '' };", ['dash_card_html_width_click_to_cycle', 'dash_card_html_height_click_toggle_rows', 'dash_card_remove']],
+  ['_dashCardHTML of a built-in card', "window.__els.out = { innerHTML: _dashCardHTML({ id: 'smoke', cs: 3, rs: 1 }), textContent: '' };", ['dash_card_html_width_click_to_cycle', 'dash_card_html_height_click_toggle_rows', 'dash_card_remove']],
+];
+
+for (const [name, code, keys] of CASES) {
+  test('marker bundle, ' + name + ': every text it draws is a bundle value', async () => {
+    // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+    const sb = loadApp(pseudoBundle());
+    run(sb, code);
+    await settle();
+    const out = drawn(sb);
+    for (const k of keys) assert.ok(out.includes('\u27e6' + k + '\u27e7'), k + ' not drawn; got ' + out.slice(0, 300));
+  });
+}
+
+test('an empty bundle leaves the detection timing labels empty instead of English', async () => {
+  // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+  const empty = {};
+  for (const k of Object.keys(bundle('en'))) empty[k] = '';
+  const sb = loadApp(empty);
+  run(sb, "apiFetch = () => Promise.resolve({ detection: {} }); loadDetectionFilters();");
+  await settle();
+  const out = drawn(sb);
+  assert.ok(out.includes('det_alert_settle'), out.slice(0, 200));
+  assert.ok(!out.includes('Alert settle') && !out.includes('Alert repeat'), 'English left');
 });
