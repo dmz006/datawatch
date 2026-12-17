@@ -274,3 +274,28 @@ func TestAlertNoticeOtherLazySessionSinkWaitsForTheStoreThenKeepsTheSession(t *t
 		t.Fatalf("alert = %+v", a)
 	}
 }
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertNoticeOtherLongCapacityWaitRaisesOneWarningUntilTheWaiterLeaves(t *testing.T) {
+	var got []alertspkg.Notice
+	sink := func(n alertspkg.Notice) { got = append(got, n) }
+	alerted := map[string]bool{}
+	waiting := []capacity.Waiter{
+		{Holder: "task-long", PRDID: "prd-1", Since: time.Now().Add(-45 * time.Minute), Reason: "no free slot"},
+		{Holder: "task-new", PRDID: "prd-2", Since: time.Now().Add(-time.Minute), Reason: "no free slot"},
+	}
+	alertLongWaits(waiting, alerted, sink)
+	alertLongWaits(waiting, alerted, sink)
+	if len(got) != 1 {
+		t.Fatalf("raised %d notices, want 1 (the long waiter once)", len(got))
+	}
+	title, body := got[0].Text()
+	if got[0].Code() != "external" || got[0].Level() != alertspkg.LevelWarn || title != "Automata waiting for capacity" ||
+		body != "Task task-long (PRD prd-1) has waited 45m0s: no free slot" {
+		t.Fatalf("notice = code %q level %q %q / %q", got[0].Code(), got[0].Level(), title, body)
+	}
+	alertLongWaits(nil, alerted, sink)
+	if len(alerted) != 0 {
+		t.Fatalf("alerted = %v, want it cleared when the waiter left", alerted)
+	}
+}

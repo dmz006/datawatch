@@ -1675,20 +1675,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 				if autonomousBudget != nil {
 					rollovers.Observe(autonomousBudget.StatusAll())
 				}
-				threshold := 30 * time.Minute
-				seen := map[string]bool{}
-				for _, w := range led.Snapshot().Waiting {
-					seen[w.Holder] = true
-					if time.Since(w.Since) >= threshold && !alerted[w.Holder] {
-						alerted[w.Holder] = true
-						alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Automata waiting for capacity", fmt.Sprintf("Task %s (PRD %s) has waited %s: %s", w.Holder, w.PRDID, time.Since(w.Since).Round(time.Minute), w.Reason)))
-					}
-				}
-				for h := range alerted {
-					if !seen[h] {
-						delete(alerted, h)
-					}
-				}
+				alertLongWaits(led.Snapshot().Waiting, alerted, alertFn)
 			}
 		}
 	}()
@@ -2120,5 +2107,22 @@ func nodeInPooledEntry(reg *inference.Registry, node string) bool {
 func syncNodeHardLimits(led *capacity.Ledger, nodes []*compute.Node) {
 	for _, n := range nodes {
 		led.SetHardLimit(n.Name, n.HardLimit)
+	}
+}
+
+func alertLongWaits(waiting []capacity.Waiter, alerted map[string]bool, alertFn func(n alertspkg.Notice)) {
+	threshold := 30 * time.Minute
+	seen := map[string]bool{}
+	for _, w := range waiting {
+		seen[w.Holder] = true
+		if time.Since(w.Since) >= threshold && !alerted[w.Holder] {
+			alerted[w.Holder] = true
+			alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Automata waiting for capacity", fmt.Sprintf("Task %s (PRD %s) has waited %s: %s", w.Holder, w.PRDID, time.Since(w.Since).Round(time.Minute), w.Reason)))
+		}
+	}
+	for h := range alerted {
+		if !seen[h] {
+			delete(alerted, h)
+		}
 	}
 }

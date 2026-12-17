@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 type restartRig struct {
@@ -35,7 +37,13 @@ func bootRig(t *testing.T, path, die string) *restartRig {
 	e.Journal = j
 	g := &restartRig{t: t, path: path, engine: e, store: st, journal: j, die: die,
 		died: make(chan struct{}), freeze: make(chan struct{})}
-	if err := e.Recover(func(_, title, body string) { g.alerts = append(g.alerts, title+": "+body) }); err != nil {
+	if err := e.Recover(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
+			t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+		}
+		g.alerts = append(g.alerts, title+": "+body)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	return g
@@ -127,7 +135,7 @@ func TestACutOffLoopRunDoesNotRepeatAFinishedStepAndPausesAnUnknownAction(t *tes
 		if len(g.calls) != 0 || len(ran) != 0 {
 			t.Fatalf("paused run still ran: steps %v runs %v", g.calls, ran)
 		}
-		if !g.said("deploy_after_ship", "paused") || len(g.alerts) != 1 {
+		if !g.said("deploy_after_ship", "paused") || len(g.alerts) != 1 || !strings.HasPrefix(g.alerts[0], "Supervisor loop: review needed: deploy_after_ship: ") {
 			t.Fatalf("pause not reported: %v %+v", g.alerts, g.store.recs)
 		}
 		g.step(WithPass(context.Background(), ""), "deploy_after_ship")

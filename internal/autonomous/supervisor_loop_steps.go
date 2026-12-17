@@ -246,9 +246,7 @@ func (s *SupervisorLoopSteps) RunWakePass(ctx context.Context, run string) []Sup
 
 // Recover settles the loop work a restart cut off. Call it before any pass.
 func (s *SupervisorLoopSteps) Recover() error {
-	return s.engine.Recover(func(level, title, body string) {
-		s.c.m.deliveryAlert(wordNotice(level, title, body))
-	})
+	return s.engine.Recover(s.c.m.deliveryAlert)
 }
 
 func (s *SupervisorLoopSteps) runPass(ctx context.Context, run string) []SupervisorLoopStepResult {
