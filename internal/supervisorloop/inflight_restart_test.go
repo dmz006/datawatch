@@ -39,8 +39,8 @@ func bootRig(t *testing.T, path, die string) *restartRig {
 		died: make(chan struct{}), freeze: make(chan struct{})}
 	if err := e.Recover(func(n alertspkg.Notice) {
 		title, body := n.Text()
-		if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
-			t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+		if args := n.Args(); n.Code() != "supervisor_loop_review_needed" || n.Level() != alertspkg.LevelWarn || len(args) != 2 || args[0] == "" || args[1] == "" {
+			t.Errorf("notice = code %q level %q args %q, want supervisor_loop_review_needed warn [step message]", n.Code(), n.Level(), args)
 		}
 		g.alerts = append(g.alerts, title+": "+body)
 	}); err != nil {

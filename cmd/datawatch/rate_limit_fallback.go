@@ -56,9 +56,10 @@ func rateLimitFallback(cfg *config.Config, chain []string, reg useRegistry,
 				ref = string(inference.KindClaudeCode)
 			}
 			if err := inference.CheckUse(reg(), ref, use); err != nil {
-				msg := fmt.Sprintf("session %s was not moved to profile %q: %v", sess.ID, profileName, err)
+				n := alertspkg.CodeRateLimitFallbackNotStarted.Notice(alertspkg.LevelWarn, sess.ID, profileName, err.Error())
+				_, msg := n.Text()
 				fmt.Printf("[fallback] %s\n", msg)
-				alert(sess.FullID, alertspkg.ExternalNotice(alertspkg.LevelWarn, "Rate-limit fallback not started", msg))
+				alert(sess.FullID, n)
 				return
 			}
 		}

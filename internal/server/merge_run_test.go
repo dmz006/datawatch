@@ -28,7 +28,7 @@ type mergeRunSpy struct {
 }
 
 type mergeRunSpyNote struct{ prdID, source, text string }
-type mergeRunSpyAlert struct{ level, title, body string }
+type mergeRunSpyAlert struct{ code, level, title, body string }
 
 func (m *mergeRunSpy) RecordMergeRun(r autonomous.MergePipelineRun)  { m.runs = append(m.runs, r) }
 func (m *mergeRunSpy) MergeBaseRepo() string                         { return m.repo }
@@ -43,7 +43,7 @@ func (m *mergeRunSpy) AlertSink() alerts.Sink {
 	}
 	return func(n alerts.Notice) string {
 		title, body := n.Text()
-		m.alerts = append(m.alerts, mergeRunSpyAlert{string(n.Level()), title, body})
+		m.alerts = append(m.alerts, mergeRunSpyAlert{n.Code(), string(n.Level()), title, body})
 		return "alert-1"
 	}
 }
@@ -166,7 +166,7 @@ func TestMergeNotifierRaisesAnInfoAlertNamingTheProject(t *testing.T) {
 	if err := n.Notify(context.Background(), "merged and shipped"); err != nil {
 		t.Fatal(err)
 	}
-	if len(spy.alerts) != 1 || spy.alerts[0].level != "info" || spy.alerts[0].title != "shipped demo" || spy.alerts[0].body != "merged and shipped" {
+	if len(spy.alerts) != 1 || spy.alerts[0].code != "pipeline_shipped" || spy.alerts[0].level != "info" || spy.alerts[0].title != "shipped demo" || spy.alerts[0].body != "merged and shipped" {
 		t.Fatalf("alerts = %+v, want one info alert titled %q", spy.alerts, "shipped demo")
 	}
 }

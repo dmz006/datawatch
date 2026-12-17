@@ -246,7 +246,7 @@ func (e *Engine) Recover(alert func(n alerts.Notice)) error {
 			}
 		}
 		if c.pause && alert != nil {
-			alert(alerts.ExternalNotice(alerts.LevelWarn, "Supervisor loop: review needed", c.step+": "+c.message))
+			alert(alerts.CodeSupervisorLoopReviewNeeded.Notice(alerts.LevelWarn, c.step, c.message))
 		}
 	}
 	return err

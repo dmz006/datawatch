@@ -383,11 +383,11 @@ func (s *Spawner) OnTrigger(ctx context.Context, trig TriggerKind, detail string
 	}
 	rep := &TriggerReport{Trigger: trig}
 	if trig == TriggerFailedSchedule && s.Alert != nil {
-		body := detail
-		if body == "" {
-			body = "a supervisor spawn schedule went to the failed state"
+		if detail == "" {
+			s.Alert.Alert(alerts.CodeSupervisorSpawnFailedNoDetail.Notice(alerts.LevelWarn, s.Project))
+		} else {
+			s.Alert.Alert(alerts.CodeSupervisorSpawnFailed.Notice(alerts.LevelWarn, s.Project, detail))
 		}
-		s.Alert.Alert(alerts.ExternalNotice(alerts.LevelWarn, "Supervisor spawn failed", fmt.Sprintf("project %s: %s", s.Project, body)))
 		rep.Alerted = true
 	}
 	res, err := s.Launch(ctx, string(trig), detail)

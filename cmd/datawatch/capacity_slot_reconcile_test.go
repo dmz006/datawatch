@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -39,8 +40,9 @@ func TestSlotReconcileFreesOrphanAndKeepsLiveSession(t *testing.T) {
 		HolderName: func(h string) string { return "Judging rules: Ship the widget (orphan1)" },
 		Alert: func(n alertspkg.Notice) {
 			title, body := n.Text()
-			if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
-				t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+			if n.Code() != "capacity_slot_freed_pi_prompt" || n.Level() != alertspkg.LevelWarn ||
+				!reflect.DeepEqual(n.Args(), []string{"Judging rules: Ship the widget (orphan1)", autonomous.SlotReasonNoSessionNoLease}) {
+				t.Errorf("notice = code %q level %q args %q, want capacity_slot_freed_pi_prompt warn with the holder and the reason", n.Code(), n.Level(), n.Args())
 			}
 			alerts = append(alerts, title+": "+body)
 		},

@@ -25,8 +25,7 @@ func queueNoticeSink(store *alertspkg.Store) func(alertspkg.Notice) {
 }
 
 func scheduleNoticeHook(a session.ScheduleAlert) {
-	level, title, body := scheduleAlertText(a)
-	alertspkg.EmitNotice(alertspkg.ExternalNotice(level, title, body))
+	alertspkg.EmitNotice(scheduleAlertNotice(a))
 }
 
 func lazySessionNoticeSink(store *atomic.Pointer[alertspkg.Store]) func(sessionID string, n alertspkg.Notice) {

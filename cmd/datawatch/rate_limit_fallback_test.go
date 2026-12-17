@@ -37,8 +37,8 @@ func runFallback(t *testing.T, profileBackend, defaultBackend string, entries []
 	rateLimitFallback(cfg, []string{"next"}, func() *inference.Registry { return reg },
 		func(id string, n alertspkg.Notice) {
 			title, body := n.Text()
-			if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
-				t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+			if args := n.Args(); n.Code() != "rate_limit_fallback_not_started" || n.Level() != alertspkg.LevelWarn || len(args) != 3 || args[0] != "ab12" || args[1] != "next" {
+				t.Errorf("notice = code %q level %q args %q, want rate_limit_fallback_not_started warn [ab12 next ...]", n.Code(), n.Level(), args)
 			}
 			got.alerts = append(got.alerts, id+" | "+title+" | "+body)
 		},

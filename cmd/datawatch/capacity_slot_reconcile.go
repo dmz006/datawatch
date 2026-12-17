@@ -107,7 +107,7 @@ func runSlotReconcile(d slotReconcileDeps) []autonomous.FreedSlot {
 			d.Logf("[capacity] reaped leaked lease holder=%s pool=%s: %s\n", f.Holder, f.Pool, f.Reason)
 		}
 		if d.Alert != nil {
-			d.Alert(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Capacity slot freed", fmt.Sprintf("Freed a %s slot held by %s: %s", slotPoolLabel(f.Pool), name, f.Reason)))
+			d.Alert(slotFreedNotice(f.Pool, name, f.Reason))
 		}
 		if d.Count != nil {
 			d.Count()
@@ -148,10 +148,9 @@ func seedLiveCheckJudgeSlot(ctx context.Context, led *capacity.Ledger) {
 	fmt.Printf("[capacity] live-check seeded judge slot holder=%s pool=%s (no node lease, no session)\n", holder, autonomous.PiPromptPool)
 }
 
-// slotPoolLabel renders a ledger pool id in plain words for alert text.
-func slotPoolLabel(pool string) string {
+func slotFreedNotice(pool, holder, reason string) alertspkg.Notice {
 	if pool == autonomous.PiPromptPool {
-		return "pi-prompt worker (llm:pi-prompt)"
+		return alertspkg.CodeCapacitySlotFreedPiPrompt.Notice(alertspkg.LevelWarn, holder, reason)
 	}
-	return pool
+	return alertspkg.CodeCapacitySlotFreed.Notice(alertspkg.LevelWarn, pool, holder, reason)
 }

@@ -368,7 +368,7 @@ func (n *mergeNotifier) Notify(_ context.Context, text string) error {
 	if n.sink == nil {
 		return errors.New("the daemon has no alert sink wired, so the notification was not sent")
 	}
-	n.sink(alerts.ExternalNotice(alerts.LevelInfo, "shipped "+n.project, text))
+	n.sink(alerts.CodePipelineShipped.Notice(alerts.LevelInfo, n.project, text))
 	return nil
 }
 

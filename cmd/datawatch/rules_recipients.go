@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -205,7 +206,7 @@ func (a *rulesAlarm) Raise(waiting int) error {
 	a.unlisted = a.list == nil || err != nil
 	a.mu.Unlock()
 	if a.alert != nil {
-		a.alert(alertspkg.ExternalNotice(alertspkg.LevelError, "Rules changed for many sessions", fmt.Sprintf("%d sessions still wait for a rules request.", waiting)))
+		a.alert(alertspkg.CodeRulesChangedForManySessions.Notice(alertspkg.LevelError, strconv.Itoa(waiting)))
 	}
 	return err
 }

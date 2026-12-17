@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -200,7 +201,7 @@ func operatorOverageNotice(cfg *config.Config, alertFn func(n alertspkg.Notice))
 		for _, o := range ls.Overage {
 			parts = append(parts, fmt.Sprintf("%s is %d over its limit of %d", o.Pool, o.Over, o.Limit))
 		}
-		alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Operator session started over a capacity limit", fmt.Sprintf("Session %s was admitted as an operator start: %s. Autonomous work waits until the pool is back under its limit.", ls.Holder, strings.Join(parts, "; "))))
+		alertFn(alertspkg.CodeCapacityOperatorOverLimit.Notice(alertspkg.LevelWarn, ls.Holder, strings.Join(parts, "; ")))
 	}
 }
 
@@ -212,7 +213,7 @@ func overSessionCapNotice(cfg *config.Config, alertFn func(n alertspkg.Notice)) 
 		if alertFn == nil {
 			return
 		}
-		alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Operator session started above the session cap", fmt.Sprintf("An operator session started %d above session.max_sessions (%d), using the operator allowance of %d slots (autonomous.capacity_operator_reserve_host). Autonomous work does not use it and waits.", overBy, cfg.Session.MaxSessions, cfg.Autonomous.CapacityOperatorReserveHost())))
+		alertFn(alertspkg.CodeCapacityOperatorOverSessionCap.Notice(alertspkg.LevelWarn, strconv.Itoa(overBy), strconv.Itoa(cfg.Session.MaxSessions), strconv.Itoa(cfg.Autonomous.CapacityOperatorReserveHost())))
 	}
 }
 
@@ -224,6 +225,6 @@ func adoptOverLimitNotice(alertFn func(n alertspkg.Notice)) func(pool string, he
 		if alertFn == nil {
 			return
 		}
-		alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Pool over its limit after the restart", fmt.Sprintf("%s holds %d sessions against a limit of %d after the restart re-adopted running work. The sessions keep running; new work waits until the pool is back under its limit.", pool, held, limit)))
+		alertFn(alertspkg.CodeCapacityPoolOverLimitAfterRestart.Notice(alertspkg.LevelWarn, pool, strconv.Itoa(held), strconv.Itoa(limit)))
 	}
 }
