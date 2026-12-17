@@ -46,7 +46,7 @@ func TestASessionWithOutputOrEventsIsNotCalledSilent(t *testing.T) {
 	quiet := add("aa04", func(s *Session) {
 		s.LogFile, s.LastChannelEventAt = logFile("quiet.log", old), old
 	})
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	mgr.CheckSilentSessions(now, 30*time.Minute)
 	if len(n.got) != 1 || !strings.Contains(n.got[0], quiet.ID) {
 		t.Fatalf("notices = %q, want one naming %s", n.got, quiet.ID)
@@ -82,7 +82,7 @@ func TestANegativeStaleTimeoutTurnsTheSilentNoticeOff(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Session.StaleTimeoutSeconds = -1
 	mgr.SetConfig(cfg)
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	mgr.checkSilentSessions(time.Now())
 	if len(n.got) != 0 {
 		t.Fatalf("notices with the setting negative: %q", n.got)

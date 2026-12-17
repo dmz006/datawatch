@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/capacity"
 )
@@ -36,9 +37,15 @@ func TestSlotReconcileFreesOrphanAndKeepsLiveSession(t *testing.T) {
 		Nodes:      ledgerNodeLease{now: time.Now, grace: time.Minute},
 		Done:       automatonFinishedFn(func(string) bool { return false }),
 		HolderName: func(h string) string { return "Judging rules: Ship the widget (orphan1)" },
-		Alert:      func(title, body string) { alerts = append(alerts, title+": "+body) },
-		Logf:       func(f string, a ...any) { logs = append(logs, f) },
-		Count:      func() { counted++ },
+		Alert: func(n alertspkg.Notice) {
+			title, body := n.Text()
+			if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
+				t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+			}
+			alerts = append(alerts, title+": "+body)
+		},
+		Logf:  func(f string, a ...any) { logs = append(logs, f) },
+		Count: func() { counted++ },
 	})
 	if len(freed) != 1 || freed[0].Holder != "judge:orphan1" {
 		t.Fatalf("freed = %+v, want only the orphan", freed)

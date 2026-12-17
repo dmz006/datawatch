@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -84,12 +85,14 @@ func watchStartupDialogs(m *session.Manager, sessID string, interval, window tim
 		append(over, m.StartupOver, atEnd)...)
 }
 
-type notices struct{ titles, bodies []string }
+type notices struct{ titles, bodies, kinds []string }
 
 func watchNotices(m *session.Manager) *notices {
 	n := &notices{}
-	m.SetSessionNoticeHook(func(title, body string) {
+	m.SetSessionNoticeHook(func(note alertspkg.Notice) {
+		title, body := note.Text()
 		n.titles, n.bodies = append(n.titles, title), append(n.bodies, body)
+		n.kinds = append(n.kinds, note.Code()+" "+string(note.Level()))
 	})
 	return n
 }
@@ -100,6 +103,9 @@ func (n *notices) wantOne(t *testing.T, title, body string) {
 	t.Helper()
 	if len(n.titles) != 1 || n.titles[0] != title {
 		t.Fatalf("notices = %q, want one: %q", n.titles, title)
+	}
+	if n.kinds[0] != "external warn" {
+		t.Errorf("notice = %q, want external warn", n.kinds[0])
 	}
 	if n.bodies[0] != body {
 		t.Errorf("notice body = %q, want only the session's name", n.bodies[0])

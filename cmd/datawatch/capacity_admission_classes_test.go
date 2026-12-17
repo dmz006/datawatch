@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/compute"
 	"github.com/dmz006/datawatch/internal/config"
@@ -183,7 +184,7 @@ func TestManagerStartAdmitterOperatorOverCapRecordsOverage(t *testing.T) {
 
 func TestAdoptOverLimitNoticeRaisesOneAlertText(t *testing.T) {
 	var title, body string
-	adoptOverLimitNotice(func(ti, bo string) { title, body = ti, bo })("llm:pi-prompt", 8, 3)
+	adoptOverLimitNotice(func(n alertspkg.Notice) { title, body = n.Text() })("llm:pi-prompt", 8, 3)
 	if title == "" || !strings.Contains(body, "llm:pi-prompt") || !strings.Contains(body, "8") || !strings.Contains(body, "3") {
 		t.Fatalf("alert = %q / %q", title, body)
 	}
@@ -193,7 +194,7 @@ func TestAdoptOverLimitNoticeRaisesOneAlertText(t *testing.T) {
 func TestOperatorOverageNoticeHonoursSetting(t *testing.T) {
 	cfg := config.DefaultConfig()
 	n := 0
-	notice := operatorOverageNotice(cfg, func(string, string) { n++ })
+	notice := operatorOverageNotice(cfg, func(alertspkg.Notice) { n++ })
 	ls := capacity.Lease{Holder: "start-1", Overage: []capacity.Overage{{Pool: "llm:claude-code", Limit: 1, Over: 1}}}
 	notice(ls)
 	if n != 0 {
@@ -281,7 +282,7 @@ func TestSyncAdmissionPoolsSetsOperatorAllowance(t *testing.T) {
 func TestOverSessionCapNoticeNamesTheSetting(t *testing.T) {
 	cfg := config.DefaultConfig()
 	var title, body string
-	overSessionCapNotice(cfg, func(ti, bo string) { title, body = ti, bo })("operator", 2)
+	overSessionCapNotice(cfg, func(n alertspkg.Notice) { title, body = n.Text() })("operator", 2)
 	if title == "" || !strings.Contains(body, "autonomous.capacity_operator_reserve_host") || !strings.Contains(body, "2 above") {
 		t.Fatalf("alert = %q / %q", title, body)
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/session"
@@ -158,7 +159,7 @@ func TestRulesAlarmClosesWhenAcknowledged(t *testing.T) {
 	}
 	e := engine()
 	alerts := 0
-	a := &rulesAlarm{list: e, alert: func(string, string) { alerts++ }}
+	a := &rulesAlarm{list: e, alert: func(alertspkg.Notice) { alerts++ }}
 	const key = "alarm:requests_rules_over_limit:raised"
 	check := func(a *rulesAlarm, step string, want bool) {
 		t.Helper()

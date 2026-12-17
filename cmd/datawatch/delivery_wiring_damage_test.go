@@ -12,13 +12,17 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
 )
 
 type wiredAlerts struct{ all []string }
 
-func (a *wiredAlerts) raise(title, body string) { a.all = append(a.all, title+": "+body) }
+func (a *wiredAlerts) raise(n alertspkg.Notice) {
+	title, body := n.Text()
+	a.all = append(a.all, title+": "+body)
+}
 
 func (a *wiredAlerts) want(t *testing.T, words ...string) {
 	t.Helper()

@@ -8,11 +8,17 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
-type alertLog struct{ titles []string }
+type alertLog struct{ titles, levels []string }
 
-func (a *alertLog) add(title, _ string) { a.titles = append(a.titles, title) }
+func (a *alertLog) add(n alertspkg.Notice) {
+	title, _ := n.Text()
+	a.titles = append(a.titles, title)
+	a.levels = append(a.levels, n.Code()+" "+string(n.Level()))
+}
 
 func countLines(t *testing.T, path string) int {
 	t.Helper()
@@ -128,8 +134,8 @@ func TestAnEvalRunCutOffBeforeACommandCasePausesInsteadOfRepeating(t *testing.T)
 	if got := countLines(t, counter); got != 0 {
 		t.Fatalf("the command ran %d times, want 0", got)
 	}
-	if len(alerts.titles) != 1 {
-		t.Errorf("want one alert, got %v", alerts.titles)
+	if len(alerts.titles) != 1 || alerts.titles[0] != "Evaluation run paused" || alerts.levels[0] != "external warn" {
+		t.Errorf("want one paused alert at warn, got %v %v", alerts.titles, alerts.levels)
 	}
 	listed, err := restarted.ListRuns("cmd", 0)
 	if err != nil || len(listed) != 1 || listed[0].Reason != paused.Reason {
@@ -182,7 +188,7 @@ func TestAnEvalRunCutOffThenSuiteChangedRunsAgain(t *testing.T) {
 	if again == nil || !again.RanAgain || again.Status != StatusFinished || len(again.Results) != 2 {
 		t.Fatalf("want a finished run marked as run again with 2 results, got %+v", again)
 	}
-	if len(alerts.titles) != 1 {
-		t.Errorf("want one alert, got %v", alerts.titles)
+	if len(alerts.titles) != 1 || alerts.titles[0] != "Evaluation run ran again" || alerts.levels[0] != "external warn" {
+		t.Errorf("want one ran-again alert at warn, got %v %v", alerts.titles, alerts.levels)
 	}
 }

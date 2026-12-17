@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // ErrSessionFinishing refuses a message for a one-shot worker that has
@@ -68,7 +70,7 @@ func (m *Manager) RefuseIfFinishing(id, source, what string) error {
 
 // SetNotDeliveredHook sets who is told of a refused message: the daemon raises
 // an alert on the session.
-func (m *Manager) SetNotDeliveredHook(fn func(sessionID, title, body string)) {
+func (m *Manager) SetNotDeliveredHook(fn func(sessionID string, n alerts.Notice)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.notDeliveredHook = fn
@@ -106,8 +108,8 @@ func (m *Manager) noteNotDelivered(fullID, source, key, what string) {
 	if name == "" {
 		name = snap.ID
 	}
-	hook(fullID, "Message not delivered: "+name+" has said it is finished",
-		fmt.Sprintf("Not delivered to session %s (via %s): %q. The one-shot worker has said it is finished and its session is ending. Send it to another session.", snap.ID, source, preview))
+	hook(fullID, alerts.ExternalNotice(alerts.LevelWarn, "Message not delivered: "+name+" has said it is finished",
+		fmt.Sprintf("Not delivered to session %s (via %s): %q. The one-shot worker has said it is finished and its session is ending. Send it to another session.", snap.ID, source, preview)))
 }
 
 // forgetNotDelivered drops what was noted about an ended session.

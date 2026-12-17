@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/git"
 )
@@ -67,10 +68,11 @@ type secretScanAlert struct{ level, title, body string }
 
 // recordingAlerts returns a SetPushAlertFn sink plus the slice of calls
 // it recorded.
-func recordingAlerts() (fn func(level, title, body string), out *[]secretScanAlert) {
+func recordingAlerts() (fn func(n alertspkg.Notice), out *[]secretScanAlert) {
 	out = &[]secretScanAlert{}
-	fn = func(level, title, body string) {
-		*out = append(*out, secretScanAlert{level: level, title: title, body: body})
+	fn = func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*out = append(*out, secretScanAlert{level: string(n.Level()), title: title, body: body})
 	}
 	return fn, out
 }

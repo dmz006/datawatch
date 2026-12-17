@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // spawnTestClock is a deterministic, controllable Clock for spawn tests:
@@ -50,9 +52,12 @@ func (f *fakeLauncher) Launch(_ context.Context, req LaunchRequest) (*LaunchResu
 type fakeSink struct {
 	titles []string
 	bodies []string
+	levels []string
 }
 
-func (f *fakeSink) Alert(title, body string) {
+func (f *fakeSink) Alert(n alertspkg.Notice) {
+	title, body := n.Text()
+	f.levels = append(f.levels, n.Code()+" "+string(n.Level()))
 	f.titles = append(f.titles, title)
 	f.bodies = append(f.bodies, body)
 }
@@ -270,6 +275,9 @@ func TestFailedScheduleAlertAndRestart(t *testing.T) {
 	}
 	if len(sink.titles) != 1 {
 		t.Fatalf("alerts = %d, want 1", len(sink.titles))
+	}
+	if sink.titles[0] != "Supervisor spawn failed" || sink.levels[0] != "external warn" {
+		t.Errorf("alert = %q at %q, want the spawn-failed title at external warn", sink.titles[0], sink.levels[0])
 	}
 	if !strings.Contains(sink.bodies[0], "supervisor-spawn-demo") {
 		t.Errorf("alert body %q does not name the failed schedule", sink.bodies[0])

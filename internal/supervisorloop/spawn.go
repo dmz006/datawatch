@@ -7,6 +7,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // Supervisor spawning. The daemon runs a fresh, short supervisor session
@@ -131,7 +133,7 @@ type SessionLauncher interface {
 
 // AlertSink fires an operator-visible alert.
 type AlertSink interface {
-	Alert(title, body string)
+	Alert(n alerts.Notice)
 }
 
 // ResultReader reads the result of a detached supervisor job. It returns
@@ -385,7 +387,7 @@ func (s *Spawner) OnTrigger(ctx context.Context, trig TriggerKind, detail string
 		if body == "" {
 			body = "a supervisor spawn schedule went to the failed state"
 		}
-		s.Alert.Alert("Supervisor spawn failed", fmt.Sprintf("project %s: %s", s.Project, body))
+		s.Alert.Alert(alerts.ExternalNotice(alerts.LevelWarn, "Supervisor spawn failed", fmt.Sprintf("project %s: %s", s.Project, body)))
 		rep.Alerted = true
 	}
 	res, err := s.Launch(ctx, string(trig), detail)

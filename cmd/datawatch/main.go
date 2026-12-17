@@ -2106,9 +2106,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	var modelListSettled atomic.Bool
 	mgr.SetUseCheck(startUseCheck(fallbackRegistry.Load, modelListSettled.Load))
 	var fallbackAlerts atomic.Pointer[alertspkg.Store]
-	fallbackAlert := func(sessionID, title, body string) {
+	fallbackAlert := func(sessionID string, n alertspkg.Notice) {
 		if st := fallbackAlerts.Load(); st != nil {
-			st.Add(alertspkg.LevelWarn, title, body, sessionID)
+			st.AddNotice(n, sessionID)
 		}
 	}
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
@@ -2390,9 +2390,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
-	go evalsRunner.ResumeInterrupted(func(title, body string) {
-		alertStore.AddSystem(alertspkg.LevelWarn, title, body)
-	})
+	go evalsRunner.ResumeInterrupted(systemNoticeSink(alertStore))
 
 	// One-shot push-on-complete (session manager): ad-hoc one-shots (no
 	// PRD owner) push their finished work after their own validation is
@@ -2425,16 +2423,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	gitpkg.SetDaemonScanPolicy(daemonSecretScan)
 	// Operator alert sink for one-shot push failures → the same alert
 	// store every other system alert goes to.
-	mgr.SetPushAlertFn(func(level, title, body string) {
-		lv := alertspkg.LevelInfo
-		switch level {
-		case "warn":
-			lv = alertspkg.LevelWarn
-		case "error":
-			lv = alertspkg.LevelError
-		}
-		alertStore.AddSystem(lv, title, body)
-	})
+	mgr.SetPushAlertFn(systemNoticeSink(alertStore))
 	// Startup cleanup: remove an RTK block that an older daemon appended to a
 	// tracked AGENT.md / CLAUDE.md, only when that restores the committed file
 	// byte for byte; otherwise one alert per worktree, file untouched.
@@ -2771,9 +2760,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 			return nil
 		},
-		AddAlert: func(sessID, title, body string) {
-			alertStore.Add(alertspkg.LevelInfo, title, body, sessID)
-		},
+		AddAlert: sessionNoticeSink(alertStore),
 		AddSchedule: func(sessID, filterID, command string) error {
 			_, err := schedStore.AddFilterInput(sessID, filterID, command)
 			return err
@@ -3619,7 +3606,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		if ghQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "github_inbox.json"), encKey, 0); qErr != nil {
 			log.Printf("[warn] github webhook inbox: %v", qErr)
 		} else {
-			ghQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
+			ghQueue.SetAlert(queueNoticeSink(alertStore))
 			ghB.SetQueue(ghQueue)
 		}
 		r := newRouter(cfg.Hostname, "github", ghB)
@@ -4356,9 +4343,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// fingerprint; never the matched secret).
 		// A message refused because its one-shot worker has said it is
 		// finished is named in an alert on that session.
-		mgr.SetNotDeliveredHook(func(sessionID, title, body string) {
-			alertStore.Add(alertspkg.LevelWarn, title, body, sessionID)
-		})
+		mgr.SetNotDeliveredHook(sessionNoticeSink(alertStore))
 		// Text an output filter types, and every automated send refused
 		// because a prompt waits for a person, lands in the audit log.
 		mgr.SetInputAuditHook(func(ev session.InputAuditEvent) {
@@ -7222,7 +7207,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return autonomousMgrRef.Store().GetPRD(id)
 			})
 			route := judgeRouteForSize(ctx, autonomousMgrRef, req, gcfg, unitBackend, size)
-			alert := func(level, title, body string) { emitJudgeAlert(autonomousMgrRef, level, title, body) }
+			alert := func(n alertspkg.Notice) { emitJudgeAlert(autonomousMgrRef, n) }
 			lines := 0
 			if size.Err == nil {
 				lines = size.Lines
@@ -7717,7 +7702,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				if fwdQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "forward_inbox.json"), encKey, 0); qErr != nil {
 					log.Printf("[warn] forwarded events inbox: %v", qErr)
 				} else {
-					fwdQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
+					fwdQueue.SetAlert(queueNoticeSink(alertStore))
 					amgr.SetForwardInbox(fwdQueue)
 				}
 				lifeSubEngine := autonomouspkg.NewLifecycleSubscriptionEngine(amgr, lifeSubStore, autonomouspkg.SessionPushConfig{
@@ -8032,9 +8017,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			if ps := wirePause(cfg, amgr, httpServer); ps != nil {
 				deliveryWire.pause = ps
 			}
-			capLedger := wireCapacity(context.Background(), cfg, mgr, amgr, httpServer, headroom.Gate, func(title, body string) {
-				alertStore.AddSystem(alertspkg.LevelWarn, title, body)
-			}, alertStore)
+			capLedger := wireCapacity(context.Background(), cfg, mgr, amgr, httpServer, headroom.Gate, systemNoticeSink(alertStore), alertStore)
 			seedLiveCheckJudgeSlot(ctx, capLedger)
 			// Pin-time model check: refuse (or warn on) a worker or verifier
 			// model that no registered node serves.
@@ -8703,11 +8686,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				}
 				return snap.Envelopes
 			}
-			fireAlert := func(name, msg string) {
-				alertStore.AddSystem(alertspkg.LevelWarn, "alert-rule: "+name, msg)
-			}
 			scaleNode := func(_ string, _ int) error { return nil }
-			arEval := alertrulespkg.NewEvaluator(arStore, getEnvelopes, fireAlert, scaleNode)
+			arEval := alertrulespkg.NewEvaluator(arStore, getEnvelopes, systemNoticeSink(alertStore), scaleNode)
 			go arEval.Start(context.Background())
 			fmt.Println("[alert-rules] store loaded; evaluator started")
 		}
@@ -10035,9 +10015,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		acceptanceReviewBackend = newDaemonReviewerBackend(cfg, mgr.GetSession, func() *inference.Registry { return autonomousInferenceReg })
 		if _, err := deliveryWire.start(ctx, deliveryDeps{cfg: cfg, sessions: mgr, schedules: schedStore,
 			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer,
-			alert: func(title, body string) {
-				alertStore.AddSystem(alertspkg.LevelError, title, body)
-			}, queue: queueStore}); err != nil {
+			alert: systemNoticeSink(alertStore), queue: queueStore}); err != nil {
 			return fmt.Errorf("start the delivery check: %w", err)
 		}
 	}

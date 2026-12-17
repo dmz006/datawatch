@@ -20,8 +20,8 @@ func TestAlertNoticeJudgeAlertReachesTheManagerSinkAsExternalWithItsLevel(t *tes
 		got = append(got, n)
 		return "a1"
 	})
-	emitJudgeAlert(mgr, "warn", "Judge slow", "took too long")
-	emitJudgeAlert(mgr, "error", "Judge held", "held after retries")
+	emitJudgeAlert(mgr, alertspkg.ExternalNotice(alertspkg.LevelWarn, "Judge slow", "took too long"))
+	emitJudgeAlert(mgr, alertspkg.ExternalNotice(alertspkg.LevelError, "Judge held", "held after retries"))
 	if len(got) != 2 {
 		t.Fatalf("sink took %d notices, want 2", len(got))
 	}

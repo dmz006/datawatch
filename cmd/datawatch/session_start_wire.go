@@ -188,8 +188,6 @@ func startWindowPoller(m *session.Manager, window time.Duration) (respond, atEnd
 // the one notice for the sessions found dead at start, so call it only once
 // alerts can be delivered.
 func reportSessionNotices(mgr *session.Manager) {
-	mgr.SetSessionNoticeHook(func(title, body string) {
-		alertspkg.EmitSystem(alertspkg.LevelWarn, title, body)
-	})
+	mgr.SetSessionNoticeHook(alertspkg.EmitNotice)
 	mgr.ReportBootEnded()
 }

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func canaryManager(t *testing.T, version string) (*Manager, *[]string) {
@@ -16,7 +18,13 @@ func canaryManager(t *testing.T, version string) (*Manager, *[]string) {
 		return []byte(*cur + " (Claude Code)\n"), nil
 	})
 	var alerts []string
-	mgr.SetPushAlertFn(func(level, title, body string) { alerts = append(alerts, level+"|"+title+"|"+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
+			t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+		}
+		alerts = append(alerts, string(n.Level())+"|"+title+"|"+body)
+	})
 	t.Cleanup(func() { mgr.SetClaudeCLIVersionRunner(nil) })
 	return mgr, &alerts
 }

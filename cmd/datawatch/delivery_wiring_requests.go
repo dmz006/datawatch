@@ -19,6 +19,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/dmz006/datawatch/internal/acceptance"
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
@@ -250,7 +251,7 @@ func (w *deliveryWiring) openRequests(d deliveryDeps, engine *delivery.Engine, l
 func (w *deliveryWiring) tell(d deliveryDeps, e *delivery.Engine, entry, state, title, body string) {
 	log.Printf("[delivery] %s: %s", title, body)
 	if d.alert != nil {
-		d.alert(title, body)
+		d.alert(alertspkg.ExternalNotice(alertspkg.LevelError, title, body))
 	}
 	if e == nil {
 		return

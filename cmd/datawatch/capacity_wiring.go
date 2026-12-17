@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	auditpkg "github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/capacity"
@@ -1091,7 +1092,7 @@ func syncVerifierPools(led *capacity.Ledger, cache *verifierNodeCache, gate veri
 // limits current with config, compute nodes and LLMs, refreshes GPU
 // backpressure, reaps leaked leases and raises long-wait alerts. It returns
 // the ledger so the pin keepers can tell when a node is in use.
-func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager, amgr *autonomous.Manager, httpServer *server.HTTPServer, gate verifierCapGate, alertFn func(title, body string), nodeAlerts autonomous.NodeLoadAlerts) *capacity.Ledger {
+func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager, amgr *autonomous.Manager, httpServer *server.HTTPServer, gate verifierCapGate, alertFn func(n alertspkg.Notice), nodeAlerts autonomous.NodeLoadAlerts) *capacity.Ledger {
 	// Checker sessions older than this were left by an earlier daemon.
 	daemonUp := time.Now()
 	var gpuMu sync.Mutex
@@ -1680,7 +1681,7 @@ func wireCapacity(ctx context.Context, cfg *config.Config, mgr *session.Manager,
 					seen[w.Holder] = true
 					if time.Since(w.Since) >= threshold && !alerted[w.Holder] {
 						alerted[w.Holder] = true
-						alertFn("Automata waiting for capacity", fmt.Sprintf("Task %s (PRD %s) has waited %s: %s", w.Holder, w.PRDID, time.Since(w.Since).Round(time.Minute), w.Reason))
+						alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Automata waiting for capacity", fmt.Sprintf("Task %s (PRD %s) has waited %s: %s", w.Holder, w.PRDID, time.Since(w.Since).Round(time.Minute), w.Reason)))
 					}
 				}
 				for h := range alerted {

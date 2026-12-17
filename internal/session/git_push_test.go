@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // setupBareClone creates a temp bare remote (default branch main) plus a
@@ -110,7 +112,10 @@ func TestPushAfterCommit_BranchPolicyPushesTheOneShotCommit(t *testing.T) {
 
 	mgr, fake := newTestManagerWithFake(t)
 	alerts := recordAlerts(t)
-	mgr.SetPushAlertFn(func(level, title, body string) { *alerts = append(*alerts, level+" | "+title+" | "+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*alerts = append(*alerts, string(n.Level())+" | "+title+" | "+body)
+	})
 	mgr.SetGitPushSettings(func() (string, string) { return "branch", "origin" })
 
 	sess := startFakeOneShot(t, mgr, fake, dir, "create hello.txt", []string{"true"})
@@ -164,7 +169,10 @@ func TestPushAfterCommit_NoPushWhenOneShotValidationFails(t *testing.T) {
 
 	mgr, fake := newTestManagerWithFake(t)
 	alerts := recordAlerts(t)
-	mgr.SetPushAlertFn(func(level, title, body string) { *alerts = append(*alerts, level+" | "+title+" | "+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*alerts = append(*alerts, string(n.Level())+" | "+title+" | "+body)
+	})
 	mgr.SetGitPushSettings(func() (string, string) { return "branch", "origin" })
 
 	sess := startFakeOneShot(t, mgr, fake, dir, "create hello.txt", []string{"false"})
@@ -200,7 +208,10 @@ func TestPushAfterCommit_DefaultBranchPolicyPushesNothing(t *testing.T) {
 
 	mgr, fake := newTestManagerWithFake(t)
 	alerts := recordAlerts(t)
-	mgr.SetPushAlertFn(func(level, title, body string) { *alerts = append(*alerts, level+" | "+title+" | "+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*alerts = append(*alerts, string(n.Level())+" | "+title+" | "+body)
+	})
 	mgr.SetGitPushSettings(func() (string, string) { return "default_branch", "origin" })
 
 	sess := startFakeOneShot(t, mgr, fake, dir, "create hello.txt", []string{"true"})
@@ -236,7 +247,10 @@ func TestPushAfterCommit_FailedPushKeepsCommitAndFiresOneWarnAlert(t *testing.T)
 
 	mgr, fake := newTestManagerWithFake(t)
 	alerts := recordAlerts(t)
-	mgr.SetPushAlertFn(func(level, title, body string) { *alerts = append(*alerts, level+" | "+title+" | "+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*alerts = append(*alerts, string(n.Level())+" | "+title+" | "+body)
+	})
 	mgr.SetGitPushSettings(func() (string, string) { return "branch", "origin" })
 
 	sess := startFakeOneShot(t, mgr, fake, dir, "create hello.txt", []string{"true"})
@@ -289,7 +303,10 @@ func TestPushAfterCommit_NeverPolicyLeavesCommitUnpushedAndSilent(t *testing.T) 
 
 	mgr, fake := newTestManagerWithFake(t)
 	alerts := recordAlerts(t)
-	mgr.SetPushAlertFn(func(level, title, body string) { *alerts = append(*alerts, level+" | "+title+" | "+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*alerts = append(*alerts, string(n.Level())+" | "+title+" | "+body)
+	})
 	mgr.SetGitPushSettings(func() (string, string) { return "never", "origin" })
 
 	sess := startFakeOneShot(t, mgr, fake, dir, "create hello.txt", []string{"true"})
@@ -324,7 +341,10 @@ func TestPushAfterCommit_PRDOwnedOneShotIsLeftToThePRDPushEngine(t *testing.T) {
 
 	mgr, fake := newTestManagerWithFake(t)
 	alerts := recordAlerts(t)
-	mgr.SetPushAlertFn(func(level, title, body string) { *alerts = append(*alerts, level+" | "+title+" | "+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*alerts = append(*alerts, string(n.Level())+" | "+title+" | "+body)
+	})
 	mgr.SetGitPushSettings(func() (string, string) { return "branch", "origin" })
 
 	sess := startFakeOneShot(t, mgr, fake, dir, "create hello.txt", []string{"false"})

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/session"
@@ -34,7 +35,13 @@ func runFallback(t *testing.T, profileBackend, defaultBackend string, entries []
 	var got fallbackRun
 	sess.ID, sess.FullID, sess.Task = "ab12", "h-ab12", "do the work"
 	rateLimitFallback(cfg, []string{"next"}, func() *inference.Registry { return reg },
-		func(id, title, body string) { got.alerts = append(got.alerts, id+" | "+title+" | "+body) },
+		func(id string, n alertspkg.Notice) {
+			title, body := n.Text()
+			if n.Code() != "external" || n.Level() != alertspkg.LevelWarn {
+				t.Errorf("notice = code %q level %q, want external warn", n.Code(), n.Level())
+			}
+			got.alerts = append(got.alerts, id+" | "+title+" | "+body)
+		},
 		fallbackSessions{
 			start: func(_, _ string, opts *session.StartOptions) (*session.Session, error) {
 				got.started = append(got.started, opts)

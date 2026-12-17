@@ -24,6 +24,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
@@ -476,7 +477,7 @@ type Manager struct {
 	// notDelivered holds the refused messages already named, and
 	// notDeliveredHook who is told of one (finish_signal_send.go; mu).
 	notDelivered     sync.Map
-	notDeliveredHook func(sessionID, title, body string)
+	notDeliveredHook func(sessionID string, n alerts.Notice)
 	// hookTurnOpen marks a session whose hooks showed a turn running that has
 	// not stopped yet, and finishedIdle holds the screens of finished sessions
 	// being timed (see finished_idle.go). Both guarded by mu.
@@ -565,7 +566,7 @@ type Manager struct {
 	onSessionStart []func(sess *Session)
 	// sessionNotice raises one operator notice about sessions; endedAtStart
 	// and silentNoticed hold what it still has to say or has said.
-	sessionNotice func(title, body string)
+	sessionNotice func(n alerts.Notice)
 	endedAtStart  []string
 	lostTerminals []string
 	issuedIDs     map[string]bool
@@ -715,7 +716,7 @@ type Manager struct {
 	// pushAlertFn delivers operator alerts for one-shot push failures.
 	// Called as fn("warn", title, body). Nil = no alert (state still
 	// recorded on the session).
-	pushAlertFn func(level, title, body string)
+	pushAlertFn func(n alerts.Notice)
 
 	// probeClaudeAliveFunc (BL355) — test injection point; overrides probeClaudeAlive.
 	probeClaudeAliveFunc func(sess *Session) bool

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/compute"
 	"github.com/dmz006/datawatch/internal/config"
@@ -79,7 +80,7 @@ func TestLaneEngineWiringCapsTheGPULanesAtTheNodeSlots(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	wireCapacity(ctx, cfg, mgr, amgr, httpServer, newHeadroomWiring(cfg).Gate, func(string, string) {}, nil)
+	wireCapacity(ctx, cfg, mgr, amgr, httpServer, newHeadroomWiring(cfg).Gate, func(alertspkg.Notice) {}, nil)
 
 	coord := autonomous.NewCoordinator(amgr, duNoStarter{})
 	coord.SetLaneCapSource(newLaneFillCapSource(httpServer.InferenceRegistry, nil))

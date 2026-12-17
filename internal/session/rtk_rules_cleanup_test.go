@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/platformcontext"
 )
 
@@ -151,7 +152,10 @@ func (f *fakeGit) Git(dir string, args ...string) (string, error) {
 
 type alertLog struct{ got []string }
 
-func (a *alertLog) sink(level, title, body string) { a.got = append(a.got, level+"|"+title+"|"+body) }
+func (a *alertLog) sink(n alertspkg.Notice) {
+	title, body := n.Text()
+	a.got = append(a.got, string(n.Level())+"|"+title+"|"+body)
+}
 
 func TestCleanupRTKRulesFiles_SafeCaseRemovesBlock(t *testing.T) {
 	dir := t.TempDir()

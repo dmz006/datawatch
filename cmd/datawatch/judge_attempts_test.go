@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 )
@@ -107,8 +108,9 @@ func TestJudgeVerifierChooserFallsBackToUnitBackendOnFirstAttemptOnly(t *testing
 type alertRecord struct{ level, title, body string }
 
 func recordAlerts(out *[]alertRecord) judgeAlertFn {
-	return func(level, title, body string) {
-		*out = append(*out, alertRecord{level, title, body})
+	return func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*out = append(*out, alertRecord{string(n.Level()), title, body})
 	}
 }
 

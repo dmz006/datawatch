@@ -8,10 +8,12 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // SetSessionNoticeHook sets the function that raises one operator notice.
-func (m *Manager) SetSessionNoticeHook(fn func(title, body string)) {
+func (m *Manager) SetSessionNoticeHook(fn func(n alerts.Notice)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sessionNotice = fn
@@ -42,7 +44,7 @@ func (m *Manager) ReportStartupDialogLeft(fullID, title string) {
 	hook := m.sessionNotice
 	m.mu.Unlock()
 	if hook != nil {
-		hook(title, "session "+name)
+		hook(alerts.ExternalNotice(alerts.LevelWarn, title, "session "+name))
 	}
 }
 
@@ -67,7 +69,7 @@ func (m *Manager) ReportBootEnded() {
 	if len(lines) == 0 || hook == nil {
 		return
 	}
-	hook(fmt.Sprintf("%d session(s) found dead at daemon start", len(lines)), strings.Join(lines, "\n"))
+	hook(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("%d session(s) found dead at daemon start", len(lines)), strings.Join(lines, "\n")))
 }
 
 // noteLostTerminal remembers a run whose terminal went; the next watcher pass
@@ -90,8 +92,8 @@ func (m *Manager) reportLostTerminals() {
 	if len(lines) == 0 || hook == nil {
 		return
 	}
-	hook(fmt.Sprintf("%d session(s) lost their terminal", len(lines)),
-		strings.Join(lines, "\n")+"\nNone is run again by itself. To run one again: datawatch session restart <id>")
+	hook(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("%d session(s) lost their terminal", len(lines)),
+		strings.Join(lines, "\n")+"\nNone is run again by itself. To run one again: datawatch session restart <id>"))
 }
 
 // lastSign is the latest sign of life of a session: a change of its record, a
@@ -146,7 +148,7 @@ func (m *Manager) CheckSilentSessions(now time.Time, threshold time.Duration) {
 		m.mu.Unlock()
 	}
 	if len(lines) > 0 {
-		hook(fmt.Sprintf("%d running session(s) silent for more than %s", len(lines), threshold), strings.Join(lines, "\n"))
+		hook(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("%d running session(s) silent for more than %s", len(lines), threshold), strings.Join(lines, "\n")))
 	}
 }
 

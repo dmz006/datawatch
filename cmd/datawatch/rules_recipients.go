@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/reqsource"
@@ -170,7 +171,7 @@ type rulesAlarm struct {
 	mu       sync.Mutex
 	unlisted bool
 	list     *delivery.Engine
-	alert    func(title, body string)
+	alert    func(n alertspkg.Notice)
 }
 
 var _ delivery.RulesAlarm = (*rulesAlarm)(nil)
@@ -204,7 +205,7 @@ func (a *rulesAlarm) Raise(waiting int) error {
 	a.unlisted = a.list == nil || err != nil
 	a.mu.Unlock()
 	if a.alert != nil {
-		a.alert("Rules changed for many sessions", fmt.Sprintf("%d sessions still wait for a rules request.", waiting))
+		a.alert(alertspkg.ExternalNotice(alertspkg.LevelError, "Rules changed for many sessions", fmt.Sprintf("%d sessions still wait for a rules request.", waiting)))
 	}
 	return err
 }

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/inference"
@@ -190,7 +191,7 @@ func managerStartAdmitter(cfg *config.Config, led *capacity.Ledger, resolve func
 // operatorOverageNotice is the ledger's OnOverage hook: an alert for an
 // operator lease granted over a pool's limit, when the operator turned the
 // alert on. The overage is recorded on the lease whatever this setting says.
-func operatorOverageNotice(cfg *config.Config, alertFn func(title, body string)) func(capacity.Lease) {
+func operatorOverageNotice(cfg *config.Config, alertFn func(n alertspkg.Notice)) func(capacity.Lease) {
 	return func(ls capacity.Lease) {
 		if alertFn == nil || !cfg.Autonomous.CapacityOperatorOverageAlert {
 			return
@@ -199,30 +200,30 @@ func operatorOverageNotice(cfg *config.Config, alertFn func(title, body string))
 		for _, o := range ls.Overage {
 			parts = append(parts, fmt.Sprintf("%s is %d over its limit of %d", o.Pool, o.Over, o.Limit))
 		}
-		alertFn("Operator session started over a capacity limit", fmt.Sprintf("Session %s was admitted as an operator start: %s. Autonomous work waits until the pool is back under its limit.", ls.Holder, strings.Join(parts, "; ")))
+		alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Operator session started over a capacity limit", fmt.Sprintf("Session %s was admitted as an operator start: %s. Autonomous work waits until the pool is back under its limit.", ls.Holder, strings.Join(parts, "; "))))
 	}
 }
 
 // overSessionCapNotice is the session manager's hook for an operator start that
 // went into the operator allowance above session.max_sessions: one alert each
 // time, naming how far over the cap the host is and the setting.
-func overSessionCapNotice(cfg *config.Config, alertFn func(title, body string)) func(class string, overBy int) {
+func overSessionCapNotice(cfg *config.Config, alertFn func(n alertspkg.Notice)) func(class string, overBy int) {
 	return func(_ string, overBy int) {
 		if alertFn == nil {
 			return
 		}
-		alertFn("Operator session started above the session cap", fmt.Sprintf("An operator session started %d above session.max_sessions (%d), using the operator allowance of %d slots (autonomous.capacity_operator_reserve_host). Autonomous work does not use it and waits.", overBy, cfg.Session.MaxSessions, cfg.Autonomous.CapacityOperatorReserveHost()))
+		alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Operator session started above the session cap", fmt.Sprintf("An operator session started %d above session.max_sessions (%d), using the operator allowance of %d slots (autonomous.capacity_operator_reserve_host). Autonomous work does not use it and waits.", overBy, cfg.Session.MaxSessions, cfg.Autonomous.CapacityOperatorReserveHost())))
 	}
 }
 
 // adoptOverLimitNotice is the ledger's OnAdoptOverLimit hook: one alert per
 // pool the work re-adopted at a restart left above its limit. The sessions keep
 // running; new work waits until the pool is back under its limit.
-func adoptOverLimitNotice(alertFn func(title, body string)) func(pool string, held, limit int) {
+func adoptOverLimitNotice(alertFn func(n alertspkg.Notice)) func(pool string, held, limit int) {
 	return func(pool string, held, limit int) {
 		if alertFn == nil {
 			return
 		}
-		alertFn("Pool over its limit after the restart", fmt.Sprintf("%s holds %d sessions against a limit of %d after the restart re-adopted running work. The sessions keep running; new work waits until the pool is back under its limit.", pool, held, limit))
+		alertFn(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Pool over its limit after the restart", fmt.Sprintf("%s holds %d sessions against a limit of %d after the restart re-adopted running work. The sessions keep running; new work waits until the pool is back under its limit.", pool, held, limit)))
 	}
 }

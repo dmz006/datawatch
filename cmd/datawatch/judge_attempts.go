@@ -18,8 +18,8 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// judgeAlertFn raises one operator alert. level is "warn" or "error".
-type judgeAlertFn func(level, title, body string)
+// judgeAlertFn raises one operator alert; its notice carries the level.
+type judgeAlertFn func(n alerts.Notice)
 
 // judgeAttemptFn runs one judge attempt on backend. It sets att.TimedOut when
 // the attempt hit its time limit, and records the attempt's time separately:
@@ -285,14 +285,14 @@ func runJudgeAttempts(req autonomouspkg.GuardrailInvocation, choose judgeBackend
 		}
 		backend, ok = choose(tried)
 		if att.TimedOut {
-			alert("warn", judgeTimeoutTitle(req.PRDID), judgeTimeoutBody(req.PRDID, att, attempts, backend, ok))
+			alert(alerts.ExternalNotice(alerts.LevelWarn, judgeTimeoutTitle(req.PRDID), judgeTimeoutBody(req.PRDID, att, attempts, backend, ok)))
 		}
 	}
 	judgeClearTries(tries)
 	if judgeHasNoSlot(attempts) && !judgeHasTimeout(attempts) {
 		return last, lastErr
 	}
-	alert("error", judgeHoldTitle(req.PRDID, attempts), judgeHoldBody(req.PRDID, attempts))
+	alert(alerts.ExternalNotice(alerts.LevelError, judgeHoldTitle(req.PRDID, attempts), judgeHoldBody(req.PRDID, attempts)))
 	return judgeHoldVerdict(req, attempts), nil
 }
 
@@ -497,14 +497,15 @@ func judgeTotalElapsed(attempts []judgeAttempt) time.Duration {
 
 // emitJudgeAlert sends one alert through the manager's alert sink. With no
 // sink wired it prints the alert, so a judge timeout is never dropped silently.
-func emitJudgeAlert(mgr *autonomouspkg.Manager, level, title, body string) {
+func emitJudgeAlert(mgr *autonomouspkg.Manager, n alerts.Notice) {
 	if mgr != nil {
 		if sink := mgr.AlertSink(); sink != nil {
-			sink(alerts.ExternalNotice(alerts.ParseLevel(level), title, body))
+			sink(n)
 			return
 		}
 	}
-	fmt.Printf("[%s] %s: %s\n", level, title, body)
+	title, body := n.Text()
+	fmt.Printf("[%s] %s: %s\n", n.Level(), title, body)
 }
 
 // sessionOutputTail returns the tail of a session's captured output, or "" when

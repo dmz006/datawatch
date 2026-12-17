@@ -205,7 +205,7 @@ func (lc *judgeLifecycle) run(ctx context.Context, req autonomouspkg.GuardrailIn
 	cfg := judgeRouteConfig(mode, policy...)
 	cfg.JudgePolicy = policy
 	choose := judgeBackendChooserFor(ctx, lc.mgr, req, cfg, policy[0])
-	alert := func(level, title, body string) { emitJudgeAlert(lc.mgr, level, title, body) }
+	alert := func(n alerts.Notice) { emitJudgeAlert(lc.mgr, n) }
 	return runJudgeAttempts(req, choose, lc.limit, alert, judgeTryLogFor(lc.mgr, req), nil, nil, lc.attempt(ctx, req))
 }
 

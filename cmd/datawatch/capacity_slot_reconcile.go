@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/capacity"
 )
@@ -84,7 +85,7 @@ type slotReconcileDeps struct {
 	Done     autonomous.AutomatonFinishedCheck
 	// HolderName renders a holder id as plain words with the short id second.
 	HolderName func(holder string) string
-	Alert      func(title, body string)
+	Alert      func(n alertspkg.Notice)
 	Logf       func(format string, args ...any)
 	// Count is called once per freed slot (the reaped-lease metric).
 	Count func()
@@ -106,7 +107,7 @@ func runSlotReconcile(d slotReconcileDeps) []autonomous.FreedSlot {
 			d.Logf("[capacity] reaped leaked lease holder=%s pool=%s: %s\n", f.Holder, f.Pool, f.Reason)
 		}
 		if d.Alert != nil {
-			d.Alert("Capacity slot freed", fmt.Sprintf("Freed a %s slot held by %s: %s", slotPoolLabel(f.Pool), name, f.Reason))
+			d.Alert(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Capacity slot freed", fmt.Sprintf("Freed a %s slot held by %s: %s", slotPoolLabel(f.Pool), name, f.Reason)))
 		}
 		if d.Count != nil {
 			d.Count()

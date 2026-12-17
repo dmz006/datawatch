@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/platformcontext"
 )
 
@@ -46,7 +47,7 @@ type RTKGitRunner interface {
 
 // RTKAlertSink receives the operator alert. It has the same shape as the
 // session manager's alert function, which the daemon maps onto the alert store.
-type RTKAlertSink func(level, title, body string)
+type RTKAlertSink func(n alerts.Notice)
 
 // execGitRunner runs the real git binary.
 type execGitRunner struct{}
@@ -285,9 +286,9 @@ func CleanupRTKRulesFiles(dirs []string, runner RTKGitRunner, alert RTKAlertSink
 		}
 		log.Printf("[session] rtk-cleanup: left %s untouched in %s: %s", strings.Join(unsafe, ", "), dir, strings.Join(reasons, "; "))
 		if alert != nil {
-			alert("warn", "Datawatch block left in "+strings.Join(unsafe, " and "),
+			alert(alerts.ExternalNotice(alerts.LevelWarn, "Datawatch block left in "+strings.Join(unsafe, " and "),
 				fmt.Sprintf("%s still contains an old datawatch block (RTK, cross-session or memory instructions) that datawatch no longer writes. It was not removed automatically because removal is not provably lossless — %s. Remove the block by hand if you do not want it.",
-					dir, strings.Join(reasons, "; ")))
+					dir, strings.Join(reasons, "; "))))
 			res.Alerts++
 		}
 	}

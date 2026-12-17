@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // killWatch calls onKill just before the fake closes a pane.
@@ -175,9 +177,16 @@ func TestAFailedTaskLaunchIsRecordedFailed(t *testing.T) {
 
 type notices struct{ got []string }
 
-func watchNotices(mgr *Manager) *notices {
+func watchNotices(t *testing.T, mgr *Manager) *notices {
+	t.Helper()
 	n := &notices{}
-	mgr.SetSessionNoticeHook(func(title, body string) { n.got = append(n.got, title+"\n"+body) })
+	mgr.SetSessionNoticeHook(func(note alertspkg.Notice) {
+		title, body := note.Text()
+		if note.Code() != "external" || note.Level() != alertspkg.LevelWarn {
+			t.Errorf("notice = code %q level %q, want external warn", note.Code(), note.Level())
+		}
+		n.got = append(n.got, title+"\n"+body)
+	})
 	return n
 }
 
@@ -196,7 +205,7 @@ func TestSessionsFoundDeadAtStartGiveOneNotice(t *testing.T) {
 	delete(f.Pane, dead2.TmuxSession)
 	f.mu.Unlock()
 	mgr.ResumeMonitors(t.Context())
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	mgr.ReportBootEnded()
 	mgr.ReportBootEnded()
 	if len(n.got) != 1 {
@@ -222,7 +231,7 @@ func TestSilentRunningSessionGivesOneNotice(t *testing.T) {
 	set(quiet, now.Add(-time.Hour))
 	set(waiting, now.Add(-time.Hour))
 	set(busy, now)
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	mgr.CheckSilentSessions(now, 30*time.Minute)
 	mgr.CheckSilentSessions(now.Add(time.Minute), 30*time.Minute)
 	if len(n.got) != 1 || !strings.Contains(n.got[0], quiet.ID) ||
@@ -323,7 +332,7 @@ func TestSessionsThatLoseTheirTerminalsAreFailedAndListedOnce(t *testing.T) {
 		addNamedHolder(t, mgr, f, "aa04", "four", StateStalled, idlePane),
 	}
 	first := addNamedHolder(t, mgr, f, "aa05", "five", StateRunning, idlePane)
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	lose := func(sessions ...*Session) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -442,7 +451,7 @@ func TestATerminalServerThatCannotBeAskedLosesNoSession(t *testing.T) {
 			if err := os.WriteFile(sess.LogFile, []byte("made-up work\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			n := watchNotices(mgr)
+			n := watchNotices(t, mgr)
 			f.mu.Lock()
 			f.ListSessionsErr = errors.New("tmux list-sessions: fork/exec /usr/bin/tmux: resource temporarily unavailable")
 			f.Unanswerable = map[string]bool{sess.TmuxSession: true}

@@ -103,8 +103,5 @@ func wireScheduleRearm(mgr *session.Manager, cfg *config.Config) {
 	// A schedule that could never run is refused when it is made.
 	mgr.EnableScheduleTargetCheck()
 	mgr.SetScheduleRearmPolicy(func() session.RearmPolicy { return scheduleRearmPolicy(cfg.Schedule) })
-	mgr.SetScheduleAlertHook(func(a session.ScheduleAlert) {
-		level, title, body := scheduleAlertText(a)
-		alertspkg.EmitSystem(level, title, body)
-	})
+	mgr.SetScheduleAlertHook(scheduleNoticeHook)
 }

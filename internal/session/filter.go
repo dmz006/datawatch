@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/secfile"
 )
 
@@ -247,7 +248,7 @@ type ActionHandlers struct {
 	// shows. A nil MayType means no filter types.
 	MayType      func(sessID, filterID string) error
 	SendInput    func(sessID, filterID, text string) error
-	AddAlert     func(sessID, title, body string)
+	AddAlert     func(sessID string, n alerts.Notice)
 	AddSchedule  func(sessID, filterID, command string) error
 	DetectPrompt func(sessID, matchedLine string) // marks session as waiting_input immediately
 }
@@ -311,7 +312,7 @@ func (e *FilterEngine) ProcessLine(sess *Session, line string) {
 			}
 		case FilterActionAlert:
 			if e.handlers.AddAlert != nil {
-				e.handlers.AddAlert(sess.FullID, fmt.Sprintf("[%s] filter match", sess.ID), value)
+				e.handlers.AddAlert(sess.FullID, alerts.ExternalNotice(alerts.LevelInfo, fmt.Sprintf("[%s] filter match", sess.ID), value))
 			}
 		case FilterActionSchedule:
 			if e.handlers.AddSchedule != nil {

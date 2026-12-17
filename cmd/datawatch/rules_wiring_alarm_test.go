@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/session"
@@ -35,7 +36,7 @@ func TestStartRequestRulesListsTheAlarm(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	startRequestRules(ctx, deliveryDeps{cfg: cfg, sessions: sessions, firstPassDelay: time.Millisecond,
-		alert: func(string, string) { raised <- struct{}{} }}, &fakeRulesRequests{}, engine)
+		alert: func(alertspkg.Notice) { raised <- struct{}{} }}, &fakeRulesRequests{}, engine)
 	select {
 	case <-raised:
 	case <-time.After(30 * time.Second):

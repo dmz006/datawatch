@@ -25,6 +25,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/git"
 )
@@ -44,10 +45,9 @@ func (m *Manager) SetPushBeforeTeardown(fn func() bool) {
 }
 
 // SetPushAlertFn wires the operator-alert sink for one-shot push
-// failures. Called as fn("warn", title, body) — the daemon maps the level
-// string to the alert store's levels, like the autonomous manager's
-// alert sink. Pass nil to suppress alerts (state is still recorded).
-func (m *Manager) SetPushAlertFn(fn func(level, title, body string)) {
+// failures. Each call carries a notice with its own level. Pass nil to
+// suppress alerts (state is still recorded).
+func (m *Manager) SetPushAlertFn(fn func(n alerts.Notice)) {
 	m.pushAlertFn = fn
 }
 
@@ -196,7 +196,7 @@ func (m *Manager) pushAfterCommit(sess *Session, sha string) {
 			m.reportSecretScan(audit.ActionSecretScanRefused, sess.ID, res.Remote, res.Ref, res.SecretFindings)
 		}
 		if m.pushAlertFn != nil {
-			m.pushAlertFn("warn", fmt.Sprintf("One-shot %s not pushed", sess.ID), reason)
+			m.pushAlertFn(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("One-shot %s not pushed", sess.ID), reason))
 		}
 		log.Printf("session %s: one-shot push-on-complete (%s) failed: %s (commit %s kept locally)", sess.ID, p, reason, sha)
 	}
@@ -383,7 +383,7 @@ func (m *Manager) recordTeardownPushFailure(sess *Session, reason string) {
 	sess.PushState = "not_pushed"
 	sess.PushWarning = "not pushed: " + reason
 	if m.pushAlertFn != nil {
-		m.pushAlertFn("warn", fmt.Sprintf("Session %s not pushed before teardown", sess.ID), reason)
+		m.pushAlertFn(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Session %s not pushed before teardown", sess.ID), reason))
 	}
 }
 
@@ -399,7 +399,7 @@ func (m *Manager) recordShadowSecretFindings(sess *Session, remote, ref string, 
 	sess.PushWarning = "pushed; pre-push secret scan (shadow mode) reported: " + summary
 	m.reportSecretScan(audit.ActionSecretScanShadow, sess.ID, remote, ref, findings)
 	if m.pushAlertFn != nil {
-		m.pushAlertFn("warn", fmt.Sprintf("Session %s: %d pre-push secret finding(s) (shadow mode)", sess.ID, len(findings)), summary)
+		m.pushAlertFn(alerts.ExternalNotice(alerts.LevelWarn, fmt.Sprintf("Session %s: %d pre-push secret finding(s) (shadow mode)", sess.ID, len(findings)), summary))
 	}
 	log.Printf("session %s: pushed with shadow-mode secret scan findings: %s", sess.ID, summary)
 }
