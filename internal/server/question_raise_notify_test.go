@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -208,9 +209,13 @@ func TestQuestionRaiseNotify_AlertOnlyWhenHighPriority(t *testing.T) {
 		if len(list) != 1 {
 			t.Fatalf("alert store has %d alert(s) for high priority, want exactly one", len(list))
 		}
-		if !strings.Contains(list[0].Args[0], "q-fake-raised") {
-			t.Fatalf("alert title %q does not name the question id", list[0].Args[0])
+		if !strings.Contains(alertTitle(list[0]), "q-fake-raised") {
+			t.Fatalf("alert title %q does not name the question id", alertTitle(list[0]))
 		}
+		wantNotice(t, list[0], "operator_question_raised_labelled_options", alerts.LevelWarn,
+			[]string{"q-fake-raised", "decision", "Cap the retry backoff at five minutes?", "Yes / No"},
+			"Operator question raised (high priority): q-fake-raised — decision",
+			"Cap the retry backoff at five minutes?  Options: Yes / No")
 
 		frames := drainHubFrames(t, hub, 150*time.Millisecond)
 		if got := countFrames(frames, MsgAlert); got != 1 {
@@ -353,5 +358,56 @@ func TestQuestionRaiseNotify_BlockingNotifierDoesNotBlockRaise(t *testing.T) {
 	frames := drainHubFrames(t, hub, 150*time.Millisecond)
 	if got := countFrames(frames, MsgQuestionRaised); got != 1 {
 		t.Fatalf("hub got %d question_raised frame(s) after release, want exactly one", got)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestHighPriorityQuestionNoticeChoosesTheCodeByLabelAndOptions(t *testing.T) {
+	opts := []autonomous.QuestionOption{{ID: "a", Label: "Alpha"}, {ID: "b"}}
+	for _, c := range []struct {
+		name  string
+		q     autonomous.Question
+		code  string
+		args  []string
+		title string
+		body  string
+	}{
+		{"plain", autonomous.Question{ID: "q-1", Text: "Go?"},
+			"operator_question_raised", []string{"q-1", "Go?"},
+			"Operator question raised (high priority): q-1", "Go?"},
+		{"labelled", autonomous.Question{ID: "q-1", Label: "Deploy", Text: "  Go?  "},
+			"operator_question_raised_labelled", []string{"q-1", "Deploy", "  Go?  "},
+			"Operator question raised (high priority): q-1 — Deploy", "  Go?  "},
+		{"options use the id when the label is empty", autonomous.Question{ID: "q-1", Text: "  Go?", Options: opts},
+			"operator_question_raised_options", []string{"q-1", "Go?", "Alpha / b"},
+			"Operator question raised (high priority): q-1", "Go?  Options: Alpha / b"},
+		{"an empty last option is trimmed off the list", autonomous.Question{ID: "q-1", Text: "Go?", Options: []autonomous.QuestionOption{{ID: "a", Label: "Alpha"}, {}}},
+			"operator_question_raised_options", []string{"q-1", "Go?", "Alpha /"},
+			"Operator question raised (high priority): q-1", "Go?  Options: Alpha /"},
+		{"labelled with options", autonomous.Question{ID: "q-1", Label: "Deploy", Text: "Go?", Options: opts},
+			"operator_question_raised_labelled_options", []string{"q-1", "Deploy", "Go?", "Alpha / b"},
+			"Operator question raised (high priority): q-1 — Deploy", "Go?  Options: Alpha / b"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			n := highPriorityQuestionNotice(c.q)
+			title, body := n.Text()
+			if n.Code() != c.code || n.Level() != alerts.LevelWarn || !reflect.DeepEqual(n.Args(), c.args) || title != c.title || body != c.body {
+				t.Errorf("notice = %q %q %q (%q, %q), want %q %q (%q, %q)", n.Code(), n.Level(), n.Args(), title, body, c.code, c.args, c.title, c.body)
+			}
+		})
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestQuestionRaiseNotify_AlertKeepsTheQuestionSession(t *testing.T) {
+	s, _, ast := newQuestionNotifyServer(t, config.AutonomousQuestionsConfig{Enabled: true})
+	body := raiseBody("high")
+	body["session_id"] = "ab12"
+	if rr := doQ(t, s, http.MethodPost, "/api/questions", body); rr.Code != http.StatusCreated {
+		t.Fatalf("POST /api/questions → %d (%s), want 201", rr.Code, rr.Body.String())
+	}
+	waitTrue(t, 2*time.Second, func() bool { return len(ast.List()) == 1 })
+	if list := ast.List(); len(list) != 1 || list[0].SessionID != "ab12" {
+		t.Fatalf("alerts = %+v, want one on session ab12", list)
 	}
 }

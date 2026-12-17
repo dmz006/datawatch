@@ -22,7 +22,6 @@
 package server
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 	"unicode"
@@ -54,13 +53,6 @@ const (
 	safeguardCallerKindSess   = "session"
 	safeguardFieldMax         = 200
 )
-
-// safeguardLabels is the plain wording of each action in the alert text.
-var safeguardLabels = map[string]string{
-	safeguardPauseResume:     "pause resume (new work admitted again)",
-	safeguardAttemptReset:    "attempt count force reset (the task's attempt count was cleared)",
-	safeguardShippedForceRun: "force run of work that already shipped",
-}
 
 // safeguardEvent describes one covered action.
 type safeguardEvent struct {
@@ -134,7 +126,7 @@ func (s *Server) noteSafeguardAction(r *http.Request, ev safeguardEvent) {
 	raise := !marked && alertOn && s.alertStore != nil
 	var alertID string
 	if raise {
-		a := s.alertStore.AddSystem(alerts.LevelWarn, safeguardAlertTitle(ev.Action), safeguardAlertBody(ev, credential, addr, agent, claimed, reason, target))
+		a := s.alertStore.AddSystemNotice(safeguardAlertNotice(ev, credential, addr, agent, claimed, reason, target))
 		if a != nil {
 			alertID = a.ID
 		}
@@ -172,23 +164,7 @@ func (s *Server) noteSafeguardAction(r *http.Request, ev safeguardEvent) {
 	s.auditAs(actor, audit.ActionSafeguardAction, "safeguard", ev.Action, details)
 }
 
-func safeguardAlertTitle(action string) string {
-	switch action {
-	case safeguardPauseResume:
-		return "Pause resumed by a script or CLI caller, not the web app"
-	case safeguardAttemptReset:
-		return "Attempt count force reset by a script or CLI caller, not the web app"
-	case safeguardShippedForceRun:
-		return "Shipped work force run by a script or CLI caller, not the web app"
-	}
-	return "Safeguard lowered by a script or CLI caller, not the web app"
-}
-
-func safeguardAlertBody(ev safeguardEvent, credential, addr, agent, claimed, reason, target string) string {
-	label := safeguardLabels[ev.Action]
-	if label == "" {
-		label = ev.Action
-	}
+func safeguardAlertNotice(ev safeguardEvent, credential, addr, agent, claimed, reason, target string) alerts.Notice {
 	if reason == "" {
 		reason = "no reason given"
 	}
@@ -198,11 +174,13 @@ func safeguardAlertBody(ev safeguardEvent, credential, addr, agent, claimed, rea
 	if agent == "" {
 		agent = "none"
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "Action: %s\n", label)
-	fmt.Fprintf(&b, "Target: %s\n", target)
-	fmt.Fprintf(&b, "Reason: %s\n", reason)
-	fmt.Fprintf(&b, "Caller: actor %s, address %s, user agent %s, %s\n", claimed, addr, agent, credential)
-	b.WriteString("It did not come from the web app and not from a session credential. If this was not you, look at the audit log entry for this action.")
-	return b.String()
+	switch ev.Action {
+	case safeguardPauseResume:
+		return alerts.CodePauseResumedByScript.Notice(alerts.LevelWarn, target, reason, claimed, addr, agent, credential)
+	case safeguardAttemptReset:
+		return alerts.CodeAttemptCountResetByScript.Notice(alerts.LevelWarn, target, reason, claimed, addr, agent, credential)
+	case safeguardShippedForceRun:
+		return alerts.CodeShippedWorkForceRunByScript.Notice(alerts.LevelWarn, target, reason, claimed, addr, agent, credential)
+	}
+	return alerts.CodeSafeguardLoweredByScript.Notice(alerts.LevelWarn, ev.Action, target, reason, claimed, addr, agent, credential)
 }

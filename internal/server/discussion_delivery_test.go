@@ -170,7 +170,7 @@ func TestDiscussionSyncFailureIsReportedOnce(t *testing.T) {
 	s, al := syncRig(t, p)
 	syncOnce(t, s, "sib")
 	a := waitAlerts(t, al, 1)[0]
-	text := a.Args[0] + " " + a.Args[1]
+	text := alertTitle(a) + " " + alertBody(a)
 	if !strings.Contains(text, "d1") || !strings.Contains(text, "sib") || !strings.Contains(text, "500") {
 		t.Errorf("alert %q does not name the discussion, the peer and the status", text)
 	}
@@ -190,8 +190,8 @@ func TestDiscussionSyncFailureIsReportedOnce(t *testing.T) {
 func TestDiscussionSyncToAnUnknownPeerIsReported(t *testing.T) {
 	s, al := syncRig(t, &discussionPeer{})
 	syncOnce(t, s, "nobody")
-	if a := waitAlerts(t, al, 1)[0]; !strings.Contains(a.Args[1], "nobody") {
-		t.Errorf("alert %q does not name the peer", a.Args[1])
+	if a := waitAlerts(t, al, 1)[0]; !strings.Contains(alertBody(a), "nobody") {
+		t.Errorf("alert %q does not name the peer", alertBody(a))
 	}
 }
 
@@ -211,8 +211,8 @@ func TestSecureDiscussionContentIsNotSentToAPeerThatDoesNotSeal(t *testing.T) {
 			if n := p.posted(); n != 0 {
 				t.Fatalf("%d posts to a peer that did not say it seals", n)
 			}
-			if !strings.Contains(a.Args[1], "seal") || strings.Contains(a.Args[0]+a.Args[1], discussionSecret) {
-				t.Errorf("alert = %q %q", a.Args[0], a.Args[1])
+			if !strings.Contains(alertBody(a), "seal") || strings.Contains(alertTitle(a)+alertBody(a), discussionSecret) {
+				t.Errorf("alert = %q %q", alertTitle(a), alertBody(a))
 			}
 		})
 	}
@@ -268,4 +268,22 @@ func TestDiscussionReceiveSaysWhetherItSeals(t *testing.T) {
 			t.Errorf("secure=%v: status %d body %s", secure, rr.Code, rr.Body.String())
 		}
 	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestDiscussionSyncFailureAlertCarriesItsCodeAndTheOldText(t *testing.T) {
+	al, err := alerts.NewStore(filepath.Join(t.TempDir(), "alerts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{alertStore: al}
+	s.reportDiscussionSync("d-code", "lab-2", 7, "peer refused")
+	got := al.List()
+	if len(got) != 1 {
+		t.Fatalf("alerts = %d, want 1", len(got))
+	}
+	wantNotice(t, got[0], "discussion_entry_not_delivered", alerts.LevelWarn,
+		[]string{"d-code", "lab-2", "7", "peer refused"},
+		"Discussion entry not delivered to a peer",
+		"discussion=d-code peer=lab-2 entry=7: peer refused. datawatch does not send it again. Further failures for this discussion and peer are only logged until a send works.")
 }

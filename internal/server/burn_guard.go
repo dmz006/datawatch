@@ -31,6 +31,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -123,7 +124,7 @@ type BurnGuardInputs struct {
 
 // BurnGuardNotifier raises the alert and the queue question of one step.
 type BurnGuardNotifier interface {
-	Alert(level alerts.Level, title, body string)
+	Alert(n alerts.Notice)
 	Question(text string) error
 }
 
@@ -693,15 +694,12 @@ func (g *BurnGuard) announce(d burnguard.Decision, entry string) {
 	if g.notify == nil {
 		return
 	}
-	running := ""
-	if g.sessions != nil {
-		running = fmt.Sprintf(" %d running session(s) were left alone.", g.sessions.RunningCount())
+	running, count, counted := "", 0, g.sessions != nil
+	if counted {
+		count = g.sessions.RunningCount()
+		running = fmt.Sprintf(" %d running session(s) were left alone.", count)
 	}
-	title := "Burn guard: " + string(d.Direction) + " " + d.Rung
-	if entry != "" {
-		title += " (" + entry + ")"
-	}
-	g.notify.Alert(alerts.LevelWarn, title, d.AlertText+running)
+	g.notify.Alert(burnGuardStepNotice(d, entry, counted, count))
 	g.mu.Lock()
 	store, ask := g.questionStore, g.in.Config().AskOnChange
 	g.mu.Unlock()
@@ -809,14 +807,27 @@ func (f burnGuardFileStore) Save(st burnguard.LadderState) error {
 	return os.Rename(tmp, f.path)
 }
 
+func burnGuardStepNotice(d burnguard.Decision, entry string, counted bool, running int) alerts.Notice {
+	direction, rung := string(d.Direction), d.Rung
+	switch {
+	case entry != "" && counted:
+		return alerts.CodeBurnGuardStepEntrySessions.Notice(alerts.LevelWarn, direction, rung, entry, d.AlertText, strconv.Itoa(running))
+	case entry != "":
+		return alerts.CodeBurnGuardStepEntry.Notice(alerts.LevelWarn, direction, rung, entry, d.AlertText)
+	case counted:
+		return alerts.CodeBurnGuardStepSessions.Notice(alerts.LevelWarn, direction, rung, d.AlertText, strconv.Itoa(running))
+	}
+	return alerts.CodeBurnGuardStep.Notice(alerts.LevelWarn, direction, rung, d.AlertText)
+}
+
 // burnGuardNotifier raises alerts on the alert store and questions on the question store.
 type burnGuardNotifier struct{ s *Server }
 
-func (n burnGuardNotifier) Alert(level alerts.Level, title, body string) {
+func (n burnGuardNotifier) Alert(notice alerts.Notice) {
 	if n.s == nil || n.s.alertStore == nil {
 		return
 	}
-	n.s.alertStore.AddSystem(level, title, body)
+	n.s.alertStore.AddSystemNotice(notice)
 }
 
 func (n burnGuardNotifier) Question(text string) error {

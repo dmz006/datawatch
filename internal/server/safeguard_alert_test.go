@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -78,7 +79,7 @@ func TestSafeguardAlert_ScriptResumeRaisesOneAlertNamingTheCaller(t *testing.T) 
 	if a.Level != alerts.LevelWarn || a.Source != "system" {
 		t.Errorf("alert level/source = %s/%s, want warn/system", a.Level, a.Source)
 	}
-	text := a.Args[0] + "\n" + a.Args[1]
+	text := alertTitle(a) + "\n" + alertBody(a)
 	for _, want := range []string{"127.0.0.1:41234", "curl/8.5.0", "nightly-script", "resume", "global", "freeze is over"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("alert text lacks %q:\n%s", want, text)
@@ -117,7 +118,7 @@ func TestSafeguardAlert_ResumeAllAlertsOnceAndNamesTheScope(t *testing.T) {
 	_, _ = ps.Pause(pause.ScopeProject, "/work/web", "b", "operator")
 	resumeWith(s, scriptCall(http.MethodPost, "/api/pause/resume", `{"all":true}`))
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Args[0]+got[0].Args[1], "all") {
+	if len(got) != 1 || !strings.Contains(alertTitle(got[0])+alertBody(got[0]), "all") {
 		t.Fatalf("resume all alerts = %+v, want one naming all", got)
 	}
 }
@@ -183,7 +184,7 @@ func TestSafeguardAlert_FederationPeerIsNamedAndAlerts(t *testing.T) {
 		t.Fatalf("peer resume = %d %s", rr.Code, rr.Body.String())
 	}
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Args[0]+got[0].Args[1], "peer:lab-2") {
+	if len(got) != 1 || !strings.Contains(alertTitle(got[0])+alertBody(got[0]), "peer:lab-2") {
 		t.Fatalf("peer alert = %+v, want one naming peer:lab-2", got)
 	}
 }
@@ -265,7 +266,7 @@ func TestSafeguardAlert_ScriptForceResetRaisesOneAlert(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("alerts = %d, want 1: %+v", len(got), got)
 	}
-	text := got[0].Args[0] + "\n" + got[0].Args[1]
+	text := alertTitle(got[0]) + "\n" + alertBody(got[0])
 	for _, want := range []string{"127.0.0.1:41234", "curl/8.5.0", "operator", "prd-7", "task-3", "flaky node, retrying by hand", "attempt"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("alert text lacks %q:\n%s", want, text)
@@ -281,7 +282,7 @@ func TestSafeguardAlert_ForceResetWithoutAReasonSaysSo(t *testing.T) {
 	s, as, _, _ := resetFixture(t)
 	resetWith(s, scriptCall(http.MethodPost, "/api/autonomous/prds/prd-7/reset_task", `{"task_id":"task-3","force":true}`))
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Args[1], "no reason given") {
+	if len(got) != 1 || !strings.Contains(alertBody(got[0]), "no reason given") {
 		t.Fatalf("alerts = %+v, want one that says no reason given", got)
 	}
 }
@@ -348,7 +349,7 @@ func TestSafeguardAlert_HelperIsTheSharedEntryPoint(t *testing.T) {
 		Action: safeguardShippedForceRun, Target: "automaton prd-9", Actor: "operator", Reason: "re-run the landing",
 	})
 	got := as.List()
-	if len(got) != 1 || !strings.Contains(got[0].Args[0]+got[0].Args[1], "prd-9") || !strings.Contains(got[0].Args[1], "re-run the landing") {
+	if len(got) != 1 || !strings.Contains(alertTitle(got[0])+alertBody(got[0]), "prd-9") || !strings.Contains(alertBody(got[0]), "re-run the landing") {
 		t.Fatalf("alerts = %+v", got)
 	}
 	if ents := safeguardEntries(t, al); len(ents) != 1 || ents[0].Details["action"] != "shipped_work_force_run" {
@@ -381,11 +382,11 @@ func TestSafeguardAlert_CallerTextCannotForgeLinesOrFlood(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("alerts = %d", len(got))
 	}
-	if n := strings.Count(got[0].Args[1], "\nReason:"); n != 1 {
-		t.Errorf("a user agent or note forged a line; body:\n%s", got[0].Args[1])
+	if n := strings.Count(alertBody(got[0]), "\nReason:"); n != 1 {
+		t.Errorf("a user agent or note forged a line; body:\n%s", alertBody(got[0]))
 	}
-	if len(got[0].Args[1]) > 2000 {
-		t.Errorf("alert body is %d bytes; caller text must be bounded", len(got[0].Args[1]))
+	if len(alertBody(got[0])) > 2000 {
+		t.Errorf("alert body is %d bytes; caller text must be bounded", len(alertBody(got[0])))
 	}
 	if ents := safeguardEntries(t, al); len(ents) != 1 || len(ents[0].Details["user_agent"].(string)) > 210 {
 		t.Errorf("audit user agent not bounded: %+v", ents)
@@ -440,4 +441,93 @@ func TestSafeguardAlert_ConfigKeyRoundTripAndDefaultOn(t *testing.T) {
 	if !safeguardAlertSetting(t, s) {
 		t.Fatal("the key must read true after PUT true")
 	}
+}
+
+func alertTitle(a *alerts.Alert) string {
+	title, _ := a.Text()
+	return title
+}
+
+func alertBody(a *alerts.Alert) string {
+	_, body := a.Text()
+	return body
+}
+
+func wantNotice(t *testing.T, a *alerts.Alert, code string, level alerts.Level, args []string, title, body string) {
+	t.Helper()
+	if a.Code != code || a.Level != level || !reflect.DeepEqual(a.Args, args) {
+		t.Errorf("alert = code %q level %q args %q, want code %q level %q args %q", a.Code, a.Level, a.Args, code, level, args)
+	}
+	if a.Prompt {
+		t.Errorf("alert %q is marked as a prompt, its old title never matched the prompt test", a.Code)
+	}
+	if gt, gb := a.Text(); gt != title || gb != body {
+		t.Errorf("alert text = (%q, %q), the old text is (%q, %q)", gt, gb, title, body)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestSafeguardAlert_ResumeCarriesItsCodeAndTheOldText(t *testing.T) {
+	s, ps, as, _ := safeguardFixture(t)
+	_, _ = ps.Pause(pause.ScopeGlobal, "", "release freeze", "operator")
+	resumeWith(s, scriptCall(http.MethodPost, "/api/pause/resume", `{"scope":"global","actor":"nightly-script","note":"freeze is over"}`))
+	got := as.List()
+	if len(got) != 1 {
+		t.Fatalf("alerts = %d, want 1", len(got))
+	}
+	wantNotice(t, got[0], "pause_resumed_by_script", alerts.LevelWarn,
+		[]string{"global", "freeze is over", "nightly-script", "127.0.0.1:41234", "curl/8.5.0", "local API credential or none"},
+		"Pause resumed by a script or CLI caller, not the web app",
+		"Action: pause resume (new work admitted again)\nTarget: global\nReason: freeze is over\nCaller: actor nightly-script, address 127.0.0.1:41234, user agent curl/8.5.0, local API credential or none\nIt did not come from the web app and not from a session credential. If this was not you, look at the audit log entry for this action.")
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestSafeguardAlert_ForceResetCarriesItsCodeAndTheOldText(t *testing.T) {
+	s, as, _, _ := resetFixture(t)
+	resetWith(s, scriptCall(http.MethodPost, "/api/autonomous/prds/prd-7/reset_task",
+		`{"task_id":"task-3","force":true}`))
+	got := as.List()
+	if len(got) != 1 {
+		t.Fatalf("alerts = %d, want 1", len(got))
+	}
+	wantNotice(t, got[0], "attempt_count_reset_by_script", alerts.LevelWarn,
+		[]string{"Automaton prd-7, task task-3", "no reason given", "none claimed, treated as operator", "127.0.0.1:41234", "curl/8.5.0", "local API credential or none"},
+		"Attempt count force reset by a script or CLI caller, not the web app",
+		"Action: attempt count force reset (the task's attempt count was cleared)\nTarget: Automaton prd-7, task task-3\nReason: no reason given\nCaller: actor none claimed, treated as operator, address 127.0.0.1:41234, user agent curl/8.5.0, local API credential or none\nIt did not come from the web app and not from a session credential. If this was not you, look at the audit log entry for this action.")
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestSafeguardAlert_ShippedForceRunAndUnknownActionCarryTheirCodes(t *testing.T) {
+	s, as, _, _ := forcedRunFixture(t)
+	tail := "\nReason: re-run\nCaller: actor operator, address 127.0.0.1:41234, user agent curl/8.5.0, local API credential or none\nIt did not come from the web app and not from a session credential. If this was not you, look at the audit log entry for this action."
+	args := []string{"automaton prd-9", "re-run", "operator", "127.0.0.1:41234", "curl/8.5.0", "local API credential or none"}
+	req := scriptCall(http.MethodPost, "/api/autonomous/prds/prd-9/run", `{}`)
+	s.noteSafeguardAction(req, safeguardEvent{Action: safeguardShippedForceRun, Target: "automaton prd-9", Actor: "operator", Claimed: "operator", Reason: "re-run"})
+	s.noteSafeguardAction(req, safeguardEvent{Action: "new_action", Target: "automaton prd-9", Actor: "operator", Claimed: "operator", Reason: "re-run"})
+	got := as.List()
+	if len(got) != 2 {
+		t.Fatalf("alerts = %d, want 2", len(got))
+	}
+	wantNotice(t, got[1], "shipped_work_force_run_by_script", alerts.LevelWarn, args,
+		"Shipped work force run by a script or CLI caller, not the web app",
+		"Action: force run of work that already shipped\nTarget: automaton prd-9"+tail)
+	wantNotice(t, got[0], "safeguard_lowered_by_script", alerts.LevelWarn, append([]string{"new_action"}, args...),
+		"Safeguard lowered by a script or CLI caller, not the web app",
+		"Action: new_action\nTarget: automaton prd-9"+tail)
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestSafeguardAlert_AMissingReasonActorAndUserAgentAreWrittenOut(t *testing.T) {
+	s, _, as, _ := safeguardFixture(t)
+	req := scriptCall(http.MethodPost, "/api/pause/resume", `{}`)
+	req.Header.Del("User-Agent")
+	s.noteSafeguardAction(req, safeguardEvent{Action: safeguardPauseResume, Target: "global", Actor: "operator"})
+	got := as.List()
+	if len(got) != 1 {
+		t.Fatalf("alerts = %d, want 1", len(got))
+	}
+	wantNotice(t, got[0], "pause_resumed_by_script", alerts.LevelWarn,
+		[]string{"global", "no reason given", "none claimed, treated as operator", "127.0.0.1:41234", "none", "local API credential or none"},
+		"Pause resumed by a script or CLI caller, not the web app",
+		"Action: pause resume (new work admitted again)\nTarget: global\nReason: no reason given\nCaller: actor none claimed, treated as operator, address 127.0.0.1:41234, user agent none, local API credential or none\nIt did not come from the web app and not from a session credential. If this was not you, look at the audit log entry for this action.")
 }

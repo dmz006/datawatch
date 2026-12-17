@@ -8,8 +8,8 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 
@@ -73,8 +73,7 @@ func (m *VaultHealthMonitor) Check() {
 	}
 	if st.Reachable {
 		if m.alerted {
-			m.Alerts.AddSystem(alerts.LevelInfo, "Vault recovered",
-				fmt.Sprintf("Vault at %s is reachable again.", st.Address))
+			m.Alerts.AddSystemNotice(alerts.CodeVaultRecovered.Notice(alerts.LevelInfo, st.Address))
 		}
 		m.downSince, m.alerted = time.Time{}, false
 		return
@@ -87,9 +86,7 @@ func (m *VaultHealthMonitor) Check() {
 		return
 	}
 	m.alerted = true
-	m.Alerts.AddSystem(alerts.LevelError, "Vault unreachable",
-		fmt.Sprintf("Vault at %s has been unreachable for %d seconds or more.\nLast error: %s",
-			st.Address, threshold, scrubVaultText(st.LastError)))
+	m.Alerts.AddSystemNotice(alerts.CodeVaultUnreachable.Notice(alerts.LevelError, st.Address, strconv.Itoa(threshold), scrubVaultText(st.LastError)))
 }
 
 // StartVaultHealthMonitor launches the polling loop; it exits on ctx cancel or Stop.

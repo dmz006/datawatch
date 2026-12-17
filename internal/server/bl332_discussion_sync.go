@@ -30,6 +30,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -393,9 +394,7 @@ func (s *Server) reportDiscussionSync(id, peer string, seq int, why string) {
 	if _, already := discussionSyncFailing.LoadOrStore(key, true); already || s.alertStore == nil {
 		return
 	}
-	s.alertStore.AddSystem(alerts.LevelWarn, "Discussion entry not delivered to a peer", fmt.Sprintf(
-		"discussion=%s peer=%s entry=%d: %s. datawatch does not send it again. Further failures for this discussion and peer are only logged until a send works.",
-		id, peer, seq, why))
+	s.alertStore.AddSystemNotice(alerts.CodeDiscussionEntryNotDelivered.Notice(alerts.LevelWarn, id, peer, strconv.Itoa(seq), why))
 }
 
 // ---------------------------------------------------------------------------

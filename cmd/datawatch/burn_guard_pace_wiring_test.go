@@ -121,8 +121,8 @@ type paceE2E struct {
 
 type quietNotifier struct{}
 
-func (quietNotifier) Alert(alerts.Level, string, string) {}
-func (quietNotifier) Question(string) error              { return nil }
+func (quietNotifier) Alert(alerts.Notice)   {}
+func (quietNotifier) Question(string) error { return nil }
 
 func newPaceE2E(t *testing.T, mode string) *paceE2E {
 	t.Helper()

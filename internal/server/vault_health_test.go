@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/secrets"
+	"github.com/dmz006/datawatch/internal/server/multiserver"
 )
 
 type vaultHealthHarness struct {
@@ -61,7 +63,7 @@ func TestVaultHealthSingleAlertNoRepeatRecoveryAndNewOutage(t *testing.T) {
 		t.Fatalf("alerts at threshold = %d, want 1", h.count())
 	}
 	a := h.store.List()[0]
-	if a.Level != alerts.LevelError || !strings.Contains(a.Args[1], "https://vault.example:8200") || !strings.Contains(a.Args[1], "connection refused") {
+	if a.Level != alerts.LevelError || !strings.Contains(alertBody(a), "https://vault.example:8200") || !strings.Contains(alertBody(a), "connection refused") {
 		t.Fatalf("bad alert: %+v", a)
 	}
 	h.advance(10 * time.Minute)
@@ -112,7 +114,7 @@ func TestVaultHealthAlertRedactsTokens(t *testing.T) {
 		t.Fatalf("alerts = %d", h.count())
 	}
 	a := h.store.List()[0]
-	txt := a.Args[0] + a.Args[1]
+	txt := alertTitle(a) + alertBody(a)
 	for _, bad := range []string{"hvs.CAESIFAKE", "s.abcdefghijkl", "supersecretvalue99"} {
 		if strings.Contains(txt, bad) {
 			t.Fatalf("alert leaks %q: %s", bad, txt)
@@ -126,4 +128,46 @@ func TestVaultHealthStartStop(t *testing.T) {
 	h.m.StartVaultHealthMonitor(t.Context())
 	h.m.Stop()
 	h.m.Stop()
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestVaultHealthAlertsCarryTheirCodesAndTheOldText(t *testing.T) {
+	h := newVaultHealthHarness(t)
+	h.m.Check()
+	h.advance(60 * time.Second)
+	h.st.Reachable = true
+	h.advance(time.Second)
+	got := h.store.List()
+	if len(got) != 2 {
+		t.Fatalf("alerts = %d, want 2", len(got))
+	}
+	wantNotice(t, got[1], "vault_unreachable", alerts.LevelError,
+		[]string{"https://vault.example:8200", "60", "connection refused"},
+		"Vault unreachable",
+		"Vault at https://vault.example:8200 has been unreachable for 60 seconds or more.\nLast error: connection refused")
+	wantNotice(t, got[0], "vault_recovered", alerts.LevelInfo,
+		[]string{"https://vault.example:8200"},
+		"Vault recovered", "Vault at https://vault.example:8200 is reachable again.")
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestPeerHealthNoticesCarryTheirCodesAndTheOldText(t *testing.T) {
+	peer := &multiserver.Entry{Name: "lab-2", URL: "https://lab-2:8443"}
+	st, err := alerts.NewStore(filepath.Join(t.TempDir(), "alerts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.AddSystemNotice(peerHealthNotice(peer, false, errors.New("dial tcp: refused")))
+	st.AddSystemNotice(peerHealthNotice(peer, true, nil))
+	got := st.List()
+	if len(got) != 2 {
+		t.Fatalf("alerts = %d, want 2", len(got))
+	}
+	wantNotice(t, got[1], "federation_peer_unreachable", alerts.LevelWarn,
+		[]string{"lab-2", "https://lab-2:8443", "dial tcp: refused"},
+		"Federation peer unreachable: lab-2",
+		"Peer \"lab-2\" (https://lab-2:8443) failed health check: dial tcp: refused\n\nIf the peer's IP changed, update its URL with:\n  datawatch server update lab-2 --url <new-url>\n\nTip: use a Tailscale MagicDNS hostname to survive IP churn.")
+	wantNotice(t, got[0], "federation_peer_recovered", alerts.LevelInfo,
+		[]string{"lab-2", "https://lab-2:8443"},
+		"Federation peer recovered: lab-2", "Peer \"lab-2\" (https://lab-2:8443) is reachable again.")
 }
