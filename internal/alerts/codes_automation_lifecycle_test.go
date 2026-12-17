@@ -127,3 +127,34 @@ func TestAutomationWaitingForYouIsAContractWithTheWebApp(t *testing.T) {
 		}
 	}
 }
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAutomationLifecycleCodeNamesAreStable(t *testing.T) {
+	want := []string{
+		"automation_blocked", "automation_blocked_task", "automation_budget_paused", "automation_budget_resumed", "automation_idle",
+		"automation_waiting_for_you", "automaton_cleanup_disk_full", "automaton_cleanup_disk_full_folders", "automaton_cleanup_disk_unnamed",
+		"lifecycle_oneshot_review", "lifecycle_oneshot_unsaved", "lifecycle_oneshot_waiting", "lifecycle_peer_event_refused",
+		"lifecycle_peer_event_retrying", "lifecycle_peer_event_unauthorized", "lifecycle_peer_forward_failed", "lifecycle_send_paused",
+		"lifecycle_session_unsure", "lifecycle_webhook_failed", "supervisor_wake_memory_left_in_place", "supervisor_wake_memory_set_aside",
+		"supervisor_wake_review_needed", "supervisor_wake_waiting_cannot_save", "supervisor_wake_waiting_no_session",
+		"supervisor_wake_waiting_session_finished", "supervisor_wake_waiting_session_prompt",
+	}
+	registered := map[string]bool{}
+	for _, c := range Registered() {
+		registered[c.Name()] = true
+	}
+	for _, name := range want {
+		if !registered[name] {
+			t.Errorf("code %q is not registered", name)
+		}
+	}
+	for _, o := range oldAutomationLifecycleAlerts() {
+		found := false
+		for _, name := range want {
+			found = found || name == o.code.Name()
+		}
+		if !found {
+			t.Errorf("code %q is not on the list of this set", o.code.Name())
+		}
+	}
+}
