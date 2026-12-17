@@ -1,5 +1,4 @@
 // TS-877, source AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals.
-// Opens the PWA in German and fails on any header element whose title, aria-label or text is still English.
 import { runStory, connectToPWA, screenshot, saveLog } from './lib.mjs';
 
 const HEADER = [
