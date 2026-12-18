@@ -110,7 +110,7 @@ async function peersHtml(bundleObj, opts) {
   sb.__peers = opts.peers === undefined ? PEERS() : opts.peers;
   sb.__meta = META();
   run(sb, "localStorage.setItem('cs_peer_filter', __opts.filter || 'all'); localStorage.setItem('cs_peer_group_by_node', __opts.group ? '1' : '0');" +
-    "apiFetch = (u) => { if (u.indexOf('/api/observer/peers') === 0 && __opts.throwStatus) return Promise.resolve({ get peers() { throw Object.assign(new Error('x'), { status: __opts.throwStatus }); } }); if (u.indexOf('/api/observer/peers') === 0) return Promise.resolve({ peers: __peers }); if (u.indexOf('/api/compute/nodes') === 0) return Promise.resolve({ nodes: [{ name: 'node1', observer_peer: 'p1' }] }); if (u.indexOf('/api/federation/meta-peers') === 0) return Promise.resolve(__meta); return Promise.resolve({}); };" +
+    "apiFetch = (u) => { if (u.indexOf('/api/observer/peers') === 0 && __opts.failPeers) return Promise.reject(new Error('down')); if (u.indexOf('/api/observer/peers') === 0 && __opts.throwStatus) return Promise.resolve({ get peers() { throw Object.assign(new Error('x'), { status: __opts.throwStatus }); } }); if (u.indexOf('/api/observer/peers') === 0) return Promise.resolve({ peers: __peers }); if (u.indexOf('/api/compute/nodes') === 0) return Promise.resolve({ nodes: [{ name: 'node1', observer_peer: 'p1' }] }); if (u.indexOf('/api/federation/meta-peers') === 0) return Promise.resolve(__meta); return Promise.resolve({}); };" +
     "loadObserverPeers();");
   await settle();
   return list.innerHTML;
@@ -329,4 +329,72 @@ test('a federated peer row names its shape in the language of the bundle, a boun
   const flat = await peersHtml(bundle('en'), {});
   assert.ok(flat.includes('title="attached to ComputeNode"') && flat.includes('>free<'), flat);
   assert.ok(flat.includes('>shape Z<') && flat.includes('>agent<') && flat.includes('last push 5s ago') && flat.includes('>never pushed<'), flat);
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('a failed peers fetch on the local daemon shows the empty-state word of the bundle, and the stats card without a timestamp shows the unavailable word', async () => {
+  const html = await peersHtml(pseudoBundle(), { failPeers: true });
+  assert.ok(html.includes('<span style="opacity:0.85;">' + MARK('obs_peer_no_peers') + '</span>'), html);
+  const en = await peersHtml(bundle('en'), { failPeers: true });
+  assert.ok(en.includes('<span style="opacity:0.85;">no peers registered</span>'), en);
+  const sb = loadApp(bundle('en'));
+  const el = makeStubElement();
+  sb.__el = el;
+  run(sb, 'renderStatsData(__el, {})');
+  assert.ok(el.innerHTML.includes('Stats not available.'), el.innerHTML);
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('the memory bar and the memory and ollama status rows take their words from the bundle', () => {
+  const sb = loadApp(pseudoBundle());
+  const el = makeStubElement();
+  el.closest = () => null;
+  sb.__el = el;
+  sb.__data = BASE_STATS();
+  run(sb, 'renderStatsData(__el, __data)');
+  assert.ok(el.innerHTML.includes('<span class="stat-label">' + MARK('stats_row_memory') + '</span>'), 'the memory bar label');
+  assert.equal(el.innerHTML.split(MARK('stats_row_status')).length - 1, 2, 'a status row in the memory card and one in the ollama card');
+  const de = loadApp(bundle('de'));
+  de.__el = el;
+  de.__data = BASE_STATS();
+  run(de, 'renderStatsData(__el, __data)');
+  assert.ok(el.innerHTML.includes('<span class="stat-label">Speicher</span>'), 'the memory bar label in German');
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('only the rows that name a fault are tinted, and a zero never is', () => {
+  const sb = loadApp(bundle('en'));
+  const el = makeStubElement();
+  el.closest = () => null;
+  sb.__el = el;
+  sb.__data = Object.assign(BASE_STATS(), {
+    worker_questions_raised: 1, worker_questions_refused: 2,
+    supervisor_watch_findings_open: 3, supervisor_watch_findings_would_alert: 0, supervisor_watch_findings_alerted: 1,
+    supervisor_loop_runs: 5, supervisor_loop_runs_escalated: 0, supervisor_loop_runs_error: 1,
+    burn_guard_climbs: 4, burn_guard_errors: 1, burn_guard_over_by_points: 0,
+    trace_events: 7, trace_append_errors_total: 2,
+  });
+  run(sb, 'renderStatsData(__el, __data)');
+  const row = (label, value, color) => '>' + label + '</span><span style="color:' + color + ';">' + value + '</span>';
+  const html = el.innerHTML;
+  for (const [label, value, color] of [
+    ['Raised', 1, 'var(--text)'], ['Refused', 2, 'var(--warning)'],
+    ['Open findings', 3, 'var(--text)'], ['Would alert', 0, 'var(--text)'], ['Alerted', 1, 'var(--warning)'],
+    ['Runs stored', 5, 'var(--text)'], ['Escalated', 0, 'var(--text)'], ['Error', 1, 'var(--warning)'],
+    ['Climbs', 4, 'var(--text)'], ['Errors', 1, 'var(--warning)'], ['Over by (points)', 0, 'var(--text)'],
+    ['Stored events', 7, 'var(--text)'], ['Failed writes', 2, 'var(--warning)'],
+  ]) assert.ok(html.includes(row(label, value, color)), label + ' ' + value + ' ' + color);
+  sb.__data = Object.assign(BASE_STATS(), { burn_guard_over_by_points: 1.5, supervisor_watch_findings_would_alert: 2, supervisor_loop_runs_escalated: 1 });
+  run(sb, 'renderStatsData(__el, __data)');
+  for (const [label, value] of [['Over by (points)', 1.5], ['Would alert', 2], ['Escalated', 1]]) assert.ok(el.innerHTML.includes(row(label, value, 'var(--warning)')), label);
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('with an empty bundle value the observer view and the peers list show nothing instead of the removed English', async () => {
+  const empty = {};
+  for (const k of Object.keys(bundle('en'))) empty[k] = '';
+  const view = observerView(empty);
+  for (const english of ['Network Traffic', 'Backend Health', 'Certificates', 'Envelopes', 'Peer Resources', 'Add a memory\u2026', 'Add', 'Tags (comma-separated, optional)', 'Federated Peers']) assert.ok(!englishLeft(bare(view), english), 'fallback English came back: ' + english);
+  const peers = await allPeersHtml(empty);
+  for (const english of ['Group peers by their bound ComputeNode', 'Group by ComputeNode', 'attached to ComputeNode', 'no ComputeNode bound to this peer', 'free', 'Unbound peers (no ComputeNode)', 'no peers registered']) assert.ok(!englishLeft(peers, english), 'fallback English came back: ' + english);
 });
