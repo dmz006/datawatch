@@ -134,7 +134,8 @@ const MIN_DRAWN = {
   "load_pipelines_panel_pipeline_other": 1,
   "federation_observer_pull_source": 1,
   "federation_observer_pull_stale": 2,
-  "audit_no_entries_range": 1
+  "audit_no_entries_range": 1,
+  "federation_peer_readonly_hint": 2
 };
 
 function bundle(lang) {
@@ -233,7 +234,7 @@ async function drive(bundleObj) {
 
   h.reply(R({
     '/api/observer/peers': { peers: [{ name: 'p1', source: 'push', pull: { stale: true, stale_reason: 'r1' } }, { name: 'p2', shadow: true }] },
-    '/api/federation/peers': [{ name: 'p1', url: 'u1', enabled: true, capabilities: ['c1'] }, { name: 'p2', url: 'u2', enabled: false, observer_pull: true }],
+    '/api/federation/peers': [{ name: 'p1', url: 'u1', enabled: true, capabilities: ['cap-a', 'cap-b'] }, { name: 'p2', url: 'u2', enabled: false, observer_pull: true }],
   }));
   sb.loadFederationPeersPanel();
   await tick();
@@ -518,7 +519,7 @@ test('with the German bundle the panels are German and the arguments keep their 
     'placeholder="Aktions-Filter"', '>Laden<', '>Beansprucht von<', '>Rolle<', '>Zustand<', '>Erstellt<', '+ Vorlage hinzufügen',
     '>Hinzufügen<', 'placeholder="Name (erforderlich)"', 'Keine Vorlagen — oben eine hinzufügen oder per YAML <code>session.templates</code>.',
     '>nativ<', '⚠ letzter Fehler', '>Deaktivieren<', '>Aktivieren<', '>Plugins neu laden<', '>Nativ<', '>Subprozess<',
-    'title="aktiviert"', 'title="deaktiviert"', '>keine<', '>Aufräumen<']) {
+    'title="aktiviert"', 'title="deaktiviert"', '>keine<', '>cap-a, cap-b<', '>Aufräumen<']) {
     assert.ok(seen.includes(want), want + ' in the German run');
   }
   assert.ok(h.seen.includes('fehlgeschlagen'), 'the trusted list failure text is German');
