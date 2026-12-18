@@ -18430,12 +18430,12 @@ window.switchSettingsTab = switchSettingsTab;
 function renderSettingsView() {
   const view = document.getElementById('view');
   const connClass = state.connected ? 'connected' : '';
-  const connText = state.connected ? (t('status_connected') || 'Connected') : (t('status_disconnected') || 'Disconnected');
+  const connText = state.connected ? (t('status_connected')) : (t('status_disconnected'));
   const notifText = state.notifPermission === 'granted'
-    ? 'Notifications enabled'
+    ? t('render_settings_view_notifications_enabled')
     : state.notifPermission === 'denied'
-    ? 'Notifications blocked (check browser settings)'
-    : 'Notifications not yet requested';
+    ? t('render_settings_view_notifications_blocked_check_browser_settings')
+    : t('render_settings_view_notifications_not_yet_requested');
 
   // secContent is module-level (BL247-followup v6.7.4) so the Observer view can use it too.
 
@@ -18459,10 +18459,10 @@ function renderSettingsView() {
   // moved to Compute. Tab order otherwise preserved per operator.
   const tabBtns = [
     ['general',      t('settings_tab_general')],
-    ['plugins',      'Plugins'],
+    ['plugins',      t('nav_plugins')],
     ['comms',        t('settings_tab_comms')],
-    ['compute',      t('settings_tab_compute') || 'Compute'],
-    ['automata',     t('settings_tab_automata') || 'Automata'],
+    ['compute',      t('settings_tab_compute')],
+    ['automata',     t('settings_tab_automata')],
     ['about',        t('settings_tab_about')],
   ].map(([id,label]) => `<button class="settings-tab-btn output-tab ${stab===id?'active':''}" data-tab="${id}" onclick="switchSettingsTab('${id}')">${escHtml(label)}</button>`).join('');
 
@@ -18480,22 +18480,22 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('comms_auth', 'Authentication')}
+          ${settingsSectionHeader('comms_auth', t('render_settings_view_authentication'))}
           <div id="settings-sec-comms_auth" style="${secContent('comms_auth')}">
             <div class="settings-row" style="flex-direction:column;align-items:stretch;">
-              <div class="settings-label">${t('settings_browser_token')||'Browser token'}</div>
+              <div class="settings-label">${t('settings_browser_token')}</div>
               <div style="display:flex;gap:6px;align-items:center;margin-top:4px;">
-                <input type="password" class="form-input" id="tokenInput" value="${escHtml(state.token)}" placeholder="Token for this browser session" style="flex:1;" />
-                <button class="btn-secondary" style="font-size:11px;white-space:nowrap;" onclick="saveToken()">${t('settings_save_reconnect')||'Save & Reconnect'}</button>
+                <input type="password" class="form-input" id="tokenInput" value="${escHtml(state.token)}" placeholder="${escHtml(t('render_settings_view_token_for_this_browser_session'))}" style="flex:1;" />
+                <button class="btn-secondary" style="font-size:11px;white-space:nowrap;" onclick="saveToken()">${t('settings_save_reconnect')}</button>
               </div>
             </div>
             <div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">${t('settings_server_token')||'Server bearer token'}</div>
+              <div class="settings-label">${t('settings_server_token')}</div>
               <input type="password" class="form-input general-cfg-input" id="cfgWebToken"
                 onchange="saveGeneralField('server.token', this.value)" />
             </div>
             <div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">${t('settings_mcp_token')||'MCP SSE bearer token'}</div>
+              <div class="settings-label">${t('settings_mcp_token')}</div>
               <input type="password" class="form-input general-cfg-input" id="cfgMcpToken"
                 onchange="saveGeneralField('mcp.token', this.value)" />
             </div>
@@ -18503,17 +18503,17 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('servers', 'Servers')}
+          ${settingsSectionHeader('servers', t('server_picker_modal_title'))}
           <div id="settings-sec-servers" style="${secContent('servers')}">
             <div class="settings-row">
-              <div class="settings-label">${t('settings_status_label')||'Status'}</div>
-              <div class="connection-indicator" title="Long-press to refresh server connection">
+              <div class="settings-label">${t('settings_status_label')}</div>
+              <div class="connection-indicator" title="${escHtml(t('render_settings_view_long_press_to_refresh_server_connection'))}">
                 <div class="dot ${connClass}"></div>
                 <span>${escHtml(connText)}</span>
               </div>
             </div>
             <div class="settings-row">
-              <div class="settings-label">${t('settings_this_server')||'This server'}</div>
+              <div class="settings-label">${t('settings_this_server')}</div>
               <div class="settings-value">${escHtml(location.host)}</div>
             </div>
             <div id="serverStatus" style="color:var(--text2);font-size:13px;padding:4px 0;">${loadingEyeBlock()}</div>
@@ -18534,21 +18534,21 @@ function renderSettingsView() {
              order so Communication Configuration renders first; Proxy
              Resilience follows. -->
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('backends', 'Communication Configuration', 'messaging-backends.md')}
+          ${settingsSectionHeader('backends', t('render_settings_view_communication_configuration'), 'messaging-backends.md')}
           <div id="settings-sec-backends" style="${secContent('backends')}">
             <div id="configStatus" style="color:var(--text2);font-size:13px;padding:4px 0;">${loadingEyeBlock()}</div>
             <div class="settings-row backend-row" style="margin-top:4px;justify-content:space-between;">
-              <div class="settings-label backend-label" style="text-transform:capitalize;flex:1;">${t('settings_signal_device')||'Signal Device'}</div>
+              <div class="settings-label backend-label" style="text-transform:capitalize;flex:1;">${t('settings_signal_device')}</div>
               <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:11px;" id="linkStatusText">${t('settings_checking')||'Checking…'}</span>
-                <span id="linkActionRow"><button class="btn-secondary backend-btn" style="font-size:11px;" onclick="startLinking()">${t('settings_link_device')||'Link Device'}</button></span>
+                <span style="font-size:11px;" id="linkStatusText">${t('settings_checking')}</span>
+                <span id="linkActionRow"><button class="btn-secondary backend-btn" style="font-size:11px;" onclick="startLinking()">${t('settings_link_device')}</button></span>
               </div>
             </div>
             <div class="settings-row" id="linkQrRow" style="display:none">
               <div style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;">
                 <div id="linkQrCode" style="background:#fff;padding:12px;border-radius:8px;display:inline-block;"></div>
                 <div style="font-size:12px;color:var(--text2);font-family:system-ui;text-align:center;line-height:1.5;">
-                  Open Signal on your phone<br>Settings &rarr; Linked Devices &rarr; Link New Device
+                  ${escHtml(t('render_settings_view_open_signal_on_your_phone'))}<br>${escHtml(t('render_settings_view_settings_linked_devices_link_new_device'))}
                 </div>
               </div>
             </div>
@@ -18583,52 +18583,52 @@ function renderSettingsView() {
              multi-step modal — a provider entry is small (name/type/
              enabled/priority + 2-4 type-specific fields). -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('websearch_providers', t('websearch_providers_title')||'Web Search Providers', 'datawatch-definitions.md')}
+          ${settingsSectionHeader('websearch_providers', t('websearch_providers_title'), 'datawatch-definitions.md')}
           <div id="settings-sec-websearch_providers" style="${secContent('websearch_providers')}">
             <div style="padding:8px 0 4px;">
-              <button onclick="showWebSearchProviderForm(null)" style="background:var(--accent2);color:#fff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">${t('websearch_provider_add_btn')||'Add Provider'}</button>
+              <button onclick="showWebSearchProviderForm(null)" style="background:var(--accent2);color:#fff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">${t('websearch_provider_add_btn')}</button>
             </div>
             <div id="webSearchProvidersList" style="margin-bottom:4px;"></div>
             <div id="webSearchProviderFormWrap" style="display:none;background:var(--bg3,#2d3148);border-radius:6px;padding:12px;margin-top:8px;">
-              <div style="font-weight:600;font-size:13px;margin-bottom:8px;" id="webSearchProviderFormTitle">Add Provider</div>
+              <div style="font-weight:600;font-size:13px;margin-bottom:8px;" id="webSearchProviderFormTitle">${escHtml(t('websearch_provider_add_btn'))}</div>
               <input type="hidden" id="webSearchProviderFormEditName" value="" />
               <div style="display:flex;flex-direction:column;gap:6px;">
-                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_name_label')||'Name'}<br>
-                  <input type="text" id="webSearchProviderFormName" placeholder="e.g. searxng-primary, brave-fallback" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
+                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_name_label')}<br>
+                  <input type="text" id="webSearchProviderFormName" placeholder="${escHtml(t('render_settings_view_eg_searxng_primary_brave_fallback'))}" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                 </label>
-                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_type_label')||'Type'}<br>
+                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_type_label')}<br>
                   <select id="webSearchProviderFormType" onchange="_webSearchProviderFormTypeChanged()" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;">
-                    <option value="searxng">SearXNG (self-hosted)</option>
+                    <option value="searxng">${escHtml(t('render_settings_view_searxng_self_hosted'))}</option>
                     <option value="brave">Brave Search API</option>
                   </select>
                 </label>
-                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_priority_label')||'Priority (try order, lower first)'}<br>
+                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_priority_label')}<br>
                   <input type="number" id="webSearchProviderFormPriority" value="0" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                 </label>
                 <div id="webSearchProviderFormSearxngFields">
-                  <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_url_label')||'SearXNG URL'}<br>
+                  <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_url_label')}<br>
                     <input type="text" id="webSearchProviderFormURL" placeholder="http://searxng.example.com:3001" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                   </label>
-                  <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_engine_label')||'Engine (comma-separated, default bing)'}<br>
+                  <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_engine_label')}<br>
                     <input type="text" id="webSearchProviderFormEngine" placeholder="bing" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                   </label>
                 </div>
                 <div id="webSearchProviderFormBraveFields" style="display:none;">
-                  <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_apikey_label')||'API key'} (${t('websearch_provider_apikey_hint')||'literal or ${secret:name} — write-only, never shown again'})<br>
+                  <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_apikey_label')} (${t('websearch_provider_apikey_hint')})<br>
                     <input type="password" id="webSearchProviderFormAPIKey" placeholder="${'${secret:brave_search_api_key}'}" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                   </label>
                 </div>
-                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_num_results_label')||'Default results per query'}<br>
+                <label style="font-size:12px;color:var(--text2);">${t('websearch_provider_num_results_label')}<br>
                   <input type="number" id="webSearchProviderFormNumResults" value="10" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                 </label>
                 <label style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;">
                   <input type="checkbox" id="webSearchProviderFormEnabled" checked />
-                  ${t('websearch_provider_enabled_label')||'Enabled'}
+                  ${t('websearch_provider_enabled_label')}
                 </label>
               </div>
               <div style="display:flex;gap:8px;margin-top:10px;">
-                <button onclick="saveWebSearchProvider()" style="background:var(--accent2);color:#fff;border:none;padding:5px 14px;border-radius:4px;cursor:pointer;font-size:12px;">${t('save_btn')||'Save'}</button>
-                <button onclick="closeWebSearchProviderForm()" style="background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">${t('cancel_btn')||'Cancel'}</button>
+                <button onclick="saveWebSearchProvider()" style="background:var(--accent2);color:#fff;border:none;padding:5px 14px;border-radius:4px;cursor:pointer;font-size:12px;">${t('save_btn')}</button>
+                <button onclick="closeWebSearchProviderForm()" style="background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">${t('cancel_btn')}</button>
               </div>
               <div id="webSearchProviderFormError" style="color:var(--error,#ef4444);font-size:11px;margin-top:6px;display:none;"></div>
             </div>
@@ -18637,7 +18637,7 @@ function renderSettingsView() {
 
         <!-- BL220-G6 — Cost rates editor -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('costrates', 'Cost Rates (USD / 1K tokens)', 'api/sessions.md')}
+          ${settingsSectionHeader('costrates', t('render_settings_view_cost_rates_usd_1k_tokens'), 'api/sessions.md')}
           <div id="settings-sec-costrates" style="${secContent('costrates')}">
             <div id="costRatesList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -18645,7 +18645,7 @@ function renderSettingsView() {
 
         <!-- bl90 — Usage billing profiles (mode / plan / price / reset / unit) -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('usagebilling', 'Usage billing', 'api/sessions.md')}
+          ${settingsSectionHeader('usagebilling', t('render_settings_view_usage_billing'), 'api/sessions.md')}
           <div id="settings-sec-usagebilling" style="${secContent('usagebilling')}">
             <div id="usageBillingList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -18695,7 +18695,7 @@ function renderSettingsView() {
              pull consent card holds the per-model pull-allowed toggles and
              the publisher allowlist. -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('requirements_report', t('requirements_report_section_title')||'Requirements report')}
+          ${settingsSectionHeader('requirements_report', t('requirements_report_section_title'))}
           <div id="settings-sec-requirements_report" style="${secContent('requirements_report')}">
             <div id="requirementsReportPanel" style="padding:4px 0;min-width:0;overflow-wrap:anywhere;">${loadingEyeBlock()}</div>
           </div>
@@ -18706,13 +18706,13 @@ function renderSettingsView() {
              autonomous.requirements block from GET /api/config and saves it
              back whole. -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('req_min_ollama', t('requirements_min_ollama_section_title')||'Minimum Ollama overrides')}
+          ${settingsSectionHeader('req_min_ollama', t('requirements_min_ollama_section_title'))}
           <div id="settings-sec-req_min_ollama" style="${secContent('req_min_ollama')}">
             <div id="requirementsMinOllamaPanel" style="padding:4px 0;min-width:0;overflow-wrap:anywhere;">${loadingEyeBlock()}</div>
           </div>
         </div>
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('model_pull_consent', t('model_consent_section_title')||'Model pull consent')}
+          ${settingsSectionHeader('model_pull_consent', t('model_consent_section_title'))}
           <div id="settings-sec-model_pull_consent" style="${secContent('model_pull_consent')}">
             <div id="modelConsentPanel" style="padding:4px 0;min-width:0;overflow-wrap:anywhere;">${loadingEyeBlock()}</div>
           </div>
@@ -18733,7 +18733,7 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('identity', t('identity_section_title')||'Identity')}
+          ${settingsSectionHeader('identity', t('identity_section_title'))}
           <div id="settings-sec-identity" style="${secContent('identity')}">
             <div id="identityPanel" style="padding:6px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock(t('identity_loading'))}</div>
@@ -18742,7 +18742,7 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('algorithm', t('algorithm_section_title')||'Algorithm Mode')}
+          ${settingsSectionHeader('algorithm', t('algorithm_section_title'))}
           <div id="settings-sec-algorithm" style="${secContent('algorithm')}">
             <div id="algorithmPanel" style="padding:6px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock(t('algorithm_loading'))}</div>
@@ -18751,7 +18751,7 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('evals', t('evals_section_title')||'Evals')}
+          ${settingsSectionHeader('evals', t('evals_section_title'))}
           <div id="settings-sec-evals" style="${secContent('evals')}">
             <div id="evalsPanel" style="padding:6px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock(t('evals_loading'))}</div>
@@ -18760,7 +18760,7 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('council', t('council_section_title')||'Council Mode')}
+          ${settingsSectionHeader('council', t('council_section_title'))}
           <div id="settings-sec-council" style="${secContent('council')}">
             <div id="councilPanel" style="padding:6px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock(t('council_loading'))}</div>
@@ -18772,7 +18772,7 @@ function renderSettingsView() {
              per operator 2026-05-09: profiles are templates used by Automata,
              so they belong with the Automata redesign. -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('gc_projectprofiles', 'Project Profiles')}
+          ${settingsSectionHeader('gc_projectprofiles', t('render_settings_view_project_profiles'))}
           <div id="settings-sec-gc_projectprofiles" style="${secContent('gc_projectprofiles')}">
             <div id="projectProfilesPanel" style="padding:4px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
@@ -18793,7 +18793,7 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('gc_clusterprofiles', 'Cluster Profiles')}
+          ${settingsSectionHeader('gc_clusterprofiles', t('render_settings_view_cluster_profiles'))}
           <div id="settings-sec-gc_clusterprofiles" style="${secContent('gc_clusterprofiles')}">
             <div id="clusterProfilesPanel" style="padding:4px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
@@ -18805,7 +18805,7 @@ function renderSettingsView() {
              tab since it shares lifecycle with container/agent
              infrastructure; LLM registry (S2) goes here too. -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('compute_nodes', t('compute_section_title')||'Compute Nodes')}
+          ${settingsSectionHeader('compute_nodes', t('compute_section_title'))}
           <div id="settings-sec-compute_nodes" style="${secContent('compute_nodes')}">
             <div id="computeNodesPanel" style="padding:6px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock(t('compute_loading'))}</div>
@@ -18815,7 +18815,7 @@ function renderSettingsView() {
 
         <!-- v7.0.0 S2 — LLM registry. Sibling of Compute Nodes. -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('llms', t('llm_section_title')||'LLMs')}
+          ${settingsSectionHeader('llms', t('llm_section_title'))}
           <div id="settings-sec-llms" style="${secContent('llms')}">
             <div id="llmsPanel" style="padding:6px 12px;">
               <div style="color:var(--text2);font-size:13px;">${loadingEyeBlock(t('llm_loading'))}</div>
@@ -18829,11 +18829,11 @@ function renderSettingsView() {
              CLI → comm channels were already wired; the Web UI was missing).
              v6.7.6 — moved from General → Agents tab. -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('gc_agents', 'Container Workers', 'agents.md')}
+          ${settingsSectionHeader('gc_agents', t('render_settings_view_container_workers'), 'agents.md')}
           <div id="settings-sec-gc_agents" style="${secContent('gc_agents')}">
             <div style="padding:4px 12px;font-size:11px;color:var(--text2);">
-              Config for ephemeral container workers spawned via Project Profile + Cluster Profile.
-              Some keys (image_prefix, image_tag, callback_url, *_bin) require a daemon restart to take effect — the daemon's <code>/api/reload</code> response flags this.
+              ${escHtml(t('render_settings_view_config_for_ephemeral_container_workers'))}
+              ${escHtml(t('render_settings_view_some_keys_need_daemon_restart')).replace('{reload}', '<code>/api/reload</code>')}
             </div>
             <div id="agentsConfigPanel" style="padding:4px 12px;font-size:13px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
@@ -18846,14 +18846,14 @@ function renderSettingsView() {
         </div>
 
         <div class="settings-section" data-group="general" style="${stab!=='general'?'display:none':''}">
-          ${settingsSectionHeader('gc_notifs', 'Notifications')}
+          ${settingsSectionHeader('gc_notifs', t('render_settings_view_notifications'))}
           <div id="settings-sec-gc_notifs" style="${secContent('gc_notifs')}">
             <div class="settings-row">
-              <div class="settings-label">Status</div>
+              <div class="settings-label">${escHtml(t('settings_status_label'))}</div>
               <div class="settings-value">${escHtml(notifText)}</div>
             </div>
             <div class="settings-row">
-              <button class="btn-success" onclick="requestNotificationPermission()">Request Permission</button>
+              <button class="btn-success" onclick="requestNotificationPermission()">${escHtml(t('render_settings_view_request_permission'))}</button>
             </div>
             <!-- suppress_active_toasts and auto_restart moved to config cards -->
           </div>
@@ -18873,14 +18873,14 @@ function renderSettingsView() {
         <!-- BL220 Bundle F — General tab additions -->
 
         <div class="settings-section" data-group="general" style="${stab!=='general'?'display:none':''}">
-          ${settingsSectionHeader('templates', 'Session Templates', 'api/sessions.md')}
+          ${settingsSectionHeader('templates', t('render_settings_view_session_templates'), 'api/sessions.md')}
           <div id="settings-sec-templates" style="${secContent('templates')}">
             <div id="templatesList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
         </div>
 
         <div class="settings-section" data-group="general" style="${stab!=='general'?'display:none':''}">
-          ${settingsSectionHeader('device_aliases', 'Device Aliases', 'api/devices.md')}
+          ${settingsSectionHeader('device_aliases', t('render_settings_view_device_aliases'), 'api/devices.md')}
           <div id="settings-sec-device_aliases" style="${secContent('device_aliases')}">
             <div id="deviceAliasesList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -18890,15 +18890,14 @@ function renderSettingsView() {
 
         <!-- BL219 — Tooling artifact lifecycle -->
         <div class="settings-section" data-group="general" style="${stab!=='general'?'display:none':''}">
-          ${settingsSectionHeader('tooling', 'Backend Artifact Lifecycle')}
+          ${settingsSectionHeader('tooling', t('render_settings_view_backend_artifact_lifecycle'))}
           <div id="settings-sec-tooling" style="${secContent('tooling')}">
             <div style="padding:8px 12px;font-size:13px;color:var(--text2);">
-              datawatch can manage LLM backend file artifacts (aider cache, goose sessions, etc.)
-              in your project directories.
+              ${escHtml(t('render_settings_view_datawatch_can_manage_llm_backend'))}
             </div>
             <div id="toolingStatusPanel"><div style="color:var(--text2);font-size:13px;padding:8px 12px;">${loadingEyeBlock()}</div></div>
             <div style="padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn-secondary" onclick="loadToolingPanel()" style="font-size:12px;">↻ Refresh</button>
+              <button class="btn-secondary" onclick="loadToolingPanel()" style="font-size:12px;">↻ ${escHtml(t('alerts_refresh_btn'))}</button>
             </div>
           </div>
         </div>
@@ -18910,7 +18909,7 @@ function renderSettingsView() {
              so it stays in the LLM tab as before. -->
 
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('detection', 'Detection Filters')}
+          ${settingsSectionHeader('detection', t('render_settings_view_detection_filters'))}
           <div id="settings-sec-detection" style="${secContent('detection')}">
             <div id="detectionFiltersList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -18921,84 +18920,84 @@ function renderSettingsView() {
              observer_peers) moved to the top-level Observer view.
              Pipelines stayed in Automata (BL247 phase 1, v6.5.1). -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('pipelines', 'Pipeline Manager', 'architecture.md')}
+          ${settingsSectionHeader('pipelines', t('render_settings_view_pipeline_manager'), 'architecture.md')}
           <div id="settings-sec-pipelines" style="${secContent('pipelines')}">
             <div id="pipelinesPanel"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
         </div>
 
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('cmds', 'Saved Commands')}
+          ${settingsSectionHeader('cmds', t('render_settings_view_saved_commands'))}
           <div id="settings-sec-cmds" style="${secContent('cmds')}">
             <div id="savedCmdsList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
             <details class="create-form-details" style="padding:0 16px;">
-              <summary class="create-form-summary">+ Add Command</summary>
+              <summary class="create-form-summary">${escHtml(t('render_settings_view_plus_add_command'))}</summary>
               <div class="create-form">
-                <input id="newCmdName" class="form-input" type="text" placeholder="Name (e.g. approve)" autocomplete="off" />
-                <input id="newCmdValue" class="form-input" type="text" placeholder="Command text (e.g. y)" autocomplete="off" />
-                <button class="btn-primary" style="margin-top:6px;" onclick="createSavedCmd()">Save Command</button>
+                <input id="newCmdName" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_name_eg_approve'))}" autocomplete="off" />
+                <input id="newCmdValue" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_command_text_eg_y'))}" autocomplete="off" />
+                <button class="btn-primary" style="margin-top:6px;" onclick="createSavedCmd()">${escHtml(t('render_settings_view_save_command'))}</button>
               </div>
             </details>
           </div>
         </div>
 
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('alert_rules', 'Alert Rules', 'howto/alert-rules.md')}
+          ${settingsSectionHeader('alert_rules', t('render_settings_view_alert_rules'), 'howto/alert-rules.md')}
           <div id="settings-sec-alert_rules" style="${secContent('alert_rules')}">
             <div id="alertRulesList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
-            <div style="font-size:11px;font-weight:600;color:var(--text2);margin:10px 0 4px;padding:0 16px;">${escHtml(t('alert_rules_recent_firings')||'Recent Firings')}</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);margin:10px 0 4px;padding:0 16px;">${escHtml(t('alert_rules_recent_firings'))}</div>
             <div id="alertRuleFiringsList" style="padding:0 16px;"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
             <details class="create-form-details" style="padding:0 16px;">
-              <summary class="create-form-summary">+ Add Rule</summary>
+              <summary class="create-form-summary">${escHtml(t('render_settings_view_plus_add_rule'))}</summary>
               <div class="create-form">
-                <input id="newAlertRuleName" class="form-input" type="text" placeholder="Name (e.g. high-cpu)" autocomplete="off" />
-                <input id="newAlertRuleDesc" class="form-input" type="text" placeholder="Description (optional)" autocomplete="off" />
+                <input id="newAlertRuleName" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_name_eg_high_cpu'))}" autocomplete="off" />
+                <input id="newAlertRuleDesc" class="form-input" type="text" placeholder="${escHtml(t('secrets_desc_placeholder'))}" autocomplete="off" />
                 <select id="newAlertRuleMetric" class="form-select">
-                  <option value="cpu_pct">cpu_pct — CPU %</option>
-                  <option value="mem_pct">mem_pct — Memory %</option>
-                  <option value="gpu_pct">gpu_pct — GPU %</option>
-                  <option value="rss_bytes">rss_bytes — RSS bytes</option>
-                  <option value="net_rx_bps">net_rx_bps — Net RX bps</option>
-                  <option value="net_tx_bps">net_tx_bps — Net TX bps</option>
+                  <option value="cpu_pct">${escHtml(t('render_settings_view_cpu_pct_cpu'))}</option>
+                  <option value="mem_pct">${escHtml(t('render_settings_view_mem_pct_memory'))}</option>
+                  <option value="gpu_pct">${escHtml(t('render_settings_view_gpu_pct_gpu'))}</option>
+                  <option value="rss_bytes">${escHtml(t('render_settings_view_rss_bytes_rss_bytes'))}</option>
+                  <option value="net_rx_bps">${escHtml(t('render_settings_view_net_rx_bps_net_rx_bps'))}</option>
+                  <option value="net_tx_bps">${escHtml(t('render_settings_view_net_tx_bps_net_tx_bps'))}</option>
                 </select>
                 <select id="newAlertRuleOperator" class="form-select">
-                  <option value=">">&gt; — greater than</option>
-                  <option value="<">&lt; — less than</option>
-                  <option value=">=">&gt;= — greater than or equal</option>
-                  <option value="<=">&lt;= — less than or equal</option>
+                  <option value=">">${escHtml(t('render_settings_view_greater_than'))}</option>
+                  <option value="<">${escHtml(t('render_settings_view_less_than'))}</option>
+                  <option value=">=">${escHtml(t('render_settings_view_greater_than_or_equal'))}</option>
+                  <option value="<=">${escHtml(t('render_settings_view_less_than_or_equal'))}</option>
                 </select>
-                <input id="newAlertRuleThreshold" class="form-input" type="number" placeholder="Threshold (e.g. 90)" autocomplete="off" />
-                <input id="newAlertRuleSourceFilter" class="form-input" type="text" placeholder="Source filter (optional)" autocomplete="off" />
-                <input id="newAlertRuleWindow" class="form-input" type="number" placeholder="Window seconds (default 60)" value="60" autocomplete="off" />
+                <input id="newAlertRuleThreshold" class="form-input" type="number" placeholder="${escHtml(t('render_settings_view_threshold_eg_90'))}" autocomplete="off" />
+                <input id="newAlertRuleSourceFilter" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_source_filter_optional'))}" autocomplete="off" />
+                <input id="newAlertRuleWindow" class="form-input" type="number" placeholder="${escHtml(t('render_settings_view_window_seconds_default_60'))}" value="60" autocomplete="off" />
                 <select id="newAlertRuleAction" class="form-select">
-                  <option value="alert">alert — create system alert</option>
-                  <option value="scale_up">scale_up — scale up</option>
-                  <option value="scale_down">scale_down — scale down</option>
+                  <option value="alert">${escHtml(t('render_settings_view_alert_create_system_alert'))}</option>
+                  <option value="scale_up">${escHtml(t('render_settings_view_scale_up_scale_up'))}</option>
+                  <option value="scale_down">${escHtml(t('render_settings_view_scale_down_scale_down'))}</option>
                 </select>
-                <input id="newAlertRuleCooldown" class="form-input" type="number" placeholder="Cooldown seconds (default 300)" value="300" autocomplete="off" />
-                <button class="btn-primary" style="margin-top:6px;" onclick="createAlertRule()">Save Rule</button>
+                <input id="newAlertRuleCooldown" class="form-input" type="number" placeholder="${escHtml(t('render_settings_view_cooldown_seconds_default_300'))}" value="300" autocomplete="off" />
+                <button class="btn-primary" style="margin-top:6px;" onclick="createAlertRule()">${escHtml(t('render_settings_view_save_rule'))}</button>
               </div>
             </details>
           </div>
         </div>
 
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('filters', 'Output Filters')}
+          ${settingsSectionHeader('filters', t('render_settings_view_output_filters'))}
           <div id="settings-sec-filters" style="${secContent('filters')}">
             <div id="filtersList"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
             <details class="create-form-details" style="padding:0 16px;">
-              <summary class="create-form-summary">+ Add Filter</summary>
+              <summary class="create-form-summary">${escHtml(t('render_settings_view_plus_add_filter'))}</summary>
               <div class="create-form">
-                <input id="newFilterPattern" class="form-input" type="text" placeholder="Regex pattern (e.g. DATAWATCH_RATE_LIMITED)" autocomplete="off" />
+                <input id="newFilterPattern" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_regex_pattern_eg_datawatch_rate_limited'))}" autocomplete="off" />
                 <select id="newFilterAction" class="form-select">
-                  <option value="alert">alert — create system alert</option>
-                  <option value="detect_prompt">detect_prompt — mark session as waiting for input</option>
-                  <option value="send_input">send_input — send text to session</option>
-                  <option value="schedule">schedule — queue command for next prompt</option>
+                  <option value="alert">${escHtml(t('render_settings_view_alert_create_system_alert'))}</option>
+                  <option value="detect_prompt">${escHtml(t('render_settings_view_detect_prompt_mark_session_waiting'))}</option>
+                  <option value="send_input">${escHtml(t('render_settings_view_send_input_send_text_to_session'))}</option>
+                  <option value="schedule">${escHtml(t('render_settings_view_schedule_queue_command_next_prompt'))}</option>
                 </select>
                 <input id="newFilterValue" class="form-input" type="text" placeholder="${escHtml(t('filter_value_placeholder'))}" autocomplete="off" />
                 <div style="color:var(--text2);font-size:12px;margin-top:4px;">${escHtml(t('filter_types_input_note'))}</div>
-                <button class="btn-primary" style="margin-top:6px;" onclick="createFilter()">Save Filter</button>
+                <button class="btn-primary" style="margin-top:6px;" onclick="createFilter()">${escHtml(t('render_settings_view_save_filter'))}</button>
               </div>
             </details>
           </div>
@@ -19006,28 +19005,28 @@ function renderSettingsView() {
 
         <!-- BL356 — Session crash/exit hooks. -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('exit_hooks', 'Exit Hooks')}
+          ${settingsSectionHeader('exit_hooks', t('render_settings_view_exit_hooks'))}
           <div id="settings-sec-exit_hooks" style="${secContent('exit_hooks')}">
             <div style="font-size:11px;color:var(--text2);line-height:1.4;padding:4px 16px 8px;">
-              Exit hooks fire when a named session goes zombie (Claude process exits) or enters failed/killed state.
-              Action <b>restart</b> relaunches the session with the same task.
-              Action <b>notify</b> sends a message to another named session.
+              ${escHtml(t('render_settings_view_exit_hooks_fire_when_named_session'))}
+              ${escHtml(t('render_settings_view_action_restart_relaunches_session_same_task')).replace('{restart}', '<b>restart</b>')}
+              ${escHtml(t('render_settings_view_action_notify_sends_message_another_session')).replace('{notify}', '<b>notify</b>')}
             </div>
             <div id="exitHooksList"><div style="color:var(--text2);font-size:13px;padding:0 16px;">${loadingEyeBlock()}</div></div>
             <details class="create-form-details" style="padding:0 16px;">
-              <summary class="create-form-summary">+ Add Exit Hook</summary>
+              <summary class="create-form-summary">${escHtml(t('render_settings_view_plus_add_exit_hook'))}</summary>
               <div class="create-form">
-                <input id="newExitHookName" class="form-input" type="text" placeholder="Session name to watch (exact)" autocomplete="off" />
+                <input id="newExitHookName" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_session_name_to_watch_exact'))}" autocomplete="off" />
                 <select id="newExitHookAction" class="form-select" onchange="exitHookActionChange()">
-                  <option value="restart">restart — relaunch with same task</option>
-                  <option value="notify">notify — send message to another session</option>
+                  <option value="restart">${escHtml(t('render_settings_view_restart_relaunch_same_task'))}</option>
+                  <option value="notify">${escHtml(t('render_settings_view_notify_send_message_another_session'))}</option>
                 </select>
                 <div id="exitHookNotifyFields" style="display:none;">
-                  <input id="newExitHookNotifySession" class="form-input" type="text" placeholder="Target session name (for notify)" autocomplete="off" />
-                  <input id="newExitHookNotifyMessage" class="form-input" type="text" placeholder="Message (optional)" autocomplete="off" />
+                  <input id="newExitHookNotifySession" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_target_session_name_for_notify'))}" autocomplete="off" />
+                  <input id="newExitHookNotifyMessage" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_message_optional'))}" autocomplete="off" />
                 </div>
-                <input id="newExitHookCooldown" class="form-input" type="number" placeholder="Cooldown seconds (default 300)" value="300" autocomplete="off" />
-                <button class="btn-primary" style="margin-top:6px;" onclick="createExitHook()">Add Exit Hook</button>
+                <input id="newExitHookCooldown" class="form-input" type="number" placeholder="${escHtml(t('render_settings_view_cooldown_seconds_default_300'))}" value="300" autocomplete="off" />
+                <button class="btn-primary" style="margin-top:6px;" onclick="createExitHook()">${escHtml(t('render_settings_view_add_exit_hook'))}</button>
               </div>
             </details>
           </div>
@@ -19035,32 +19034,32 @@ function renderSettingsView() {
 
         <!-- BL357 — durable role-based work queue panel. -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('work_queue', 'Work Queue')}
+          ${settingsSectionHeader('work_queue', t('render_settings_view_work_queue'))}
           <div id="settings-sec-work_queue" style="${secContent('work_queue')}">
             <div style="font-size:11px;color:var(--text2);line-height:1.4;padding:4px 16px 8px;">
-              WAL-backed durable queue. Sessions holding a role claim items atomically.
-              Uncompleted items whose lease expires automatically return to pending.
+              ${escHtml(t('render_settings_view_wal_backed_durable_queue_sessions'))}
+              ${escHtml(t('render_settings_view_uncompleted_items_lease_expires'))}
             </div>
             <div style="padding:0 16px;margin-bottom:6px;">
-              <label style="font-size:11px;color:var(--text2);">Filter role</label>
-              <input id="queueFilterRole" class="form-input" type="text" placeholder="e.g. worker" style="max-width:180px;margin-right:6px;" />
-              <label style="font-size:11px;color:var(--text2);margin-left:4px;">Filter state</label>
+              <label style="font-size:11px;color:var(--text2);">${escHtml(t('render_settings_view_filter_role'))}</label>
+              <input id="queueFilterRole" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_eg_worker'))}" style="max-width:180px;margin-right:6px;" />
+              <label style="font-size:11px;color:var(--text2);margin-left:4px;">${escHtml(t('render_settings_view_filter_state'))}</label>
               <select id="queueFilterState" class="form-select" style="max-width:130px;margin-right:6px;">
-                <option value="">all</option>
-                <option value="pending">pending</option>
-                <option value="claimed">claimed</option>
-                <option value="complete">complete</option>
-                <option value="failed">failed</option>
+                <option value="">${escHtml(t('alert_chip_all'))}</option>
+                <option value="pending">${escHtml(t('dash_series_state_pending'))}</option>
+                <option value="claimed">${escHtml(t('render_settings_view_claimed'))}</option>
+                <option value="complete">${escHtml(t('render_settings_view_complete'))}</option>
+                <option value="failed">${escHtml(t('dash_series_state_failed'))}</option>
               </select>
-              <button class="btn-secondary" onclick="loadWorkQueue()">Refresh</button>
+              <button class="btn-secondary" onclick="loadWorkQueue()">${escHtml(t('alerts_refresh_btn'))}</button>
             </div>
             <div id="workQueueList"><div style="color:var(--text2);font-size:13px;padding:0 16px;">${loadingEyeBlock()}</div></div>
             <details class="create-form-details" style="padding:0 16px;">
-              <summary class="create-form-summary">+ Push Work Item</summary>
+              <summary class="create-form-summary">${escHtml(t('render_settings_view_plus_push_work_item'))}</summary>
               <div class="create-form">
-                <input id="newQueueRole" class="form-input" type="text" placeholder="Role (e.g. worker)" autocomplete="off" />
-                <input id="newQueuePayload" class="form-input" type="text" placeholder='Payload JSON (e.g. {"task":"do thing"})' autocomplete="off" />
-                <button class="btn-primary" style="margin-top:6px;" onclick="pushQueueItem()">Push Item</button>
+                <input id="newQueueRole" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_role_eg_worker'))}" autocomplete="off" />
+                <input id="newQueuePayload" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_payload_json_eg_task'))}" autocomplete="off" />
+                <button class="btn-primary" style="margin-top:6px;" onclick="pushQueueItem()">${escHtml(t('render_settings_view_push_item'))}</button>
               </div>
             </details>
           </div>
@@ -19069,22 +19068,22 @@ function renderSettingsView() {
         <!-- BL274 (v6.16.0) — Docs Search trust + pending queue. Operator
              opts plugins / skills into the index here per Q6(d) all-opt-in. -->
         <div class="settings-section" data-group="general" style="${stab!=='general'?'display:none':''}">
-          ${settingsSectionHeader('docs_search', t('docs_search_section') || 'Docs Search')}
+          ${settingsSectionHeader('docs_search', t('docs_search_section'))}
           <div id="settings-sec-docs_search" style="${secContent('docs_search')}">
             <div class="settings-row" style="font-size:11px;color:var(--text2);line-height:1.4;">
-              ${escHtml(t('docs_section_intro')||'Search the docs corpus from the AI surface (REST/MCP/CLI/comm/PWA). Skills + plugins must be opted-in below before their docs land in the index.')}
+              ${escHtml(t('docs_section_intro'))}
             </div>
             <div class="settings-row">
-              <input id="docsSearchInput" class="form-input" type="text" placeholder="${escHtml(t('docs_search_ph')||'Type a question or keyword…')}" onkeydown="if(event.key==='Enter')docsSearchRun()" style="flex:1;" />
-              <button class="btn-primary" onclick="docsSearchRun()" style="margin-left:6px;">${escHtml(t('docs_search_label')||'Search')}</button>
+              <input id="docsSearchInput" class="form-input" type="text" placeholder="${escHtml(t('docs_search_ph'))}" onkeydown="if(event.key==='Enter')docsSearchRun()" style="flex:1;" />
+              <button class="btn-primary" onclick="docsSearchRun()" style="margin-left:6px;">${escHtml(t('docs_search_label'))}</button>
             </div>
             <div id="docsSearchResults" style="font-size:12px;padding:4px 0;color:var(--text2);"></div>
-            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('docs_pending_label')||'Pending sources awaiting trust')}</div>
+            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('docs_pending_label'))}</div>
             <div id="docsPendingList" style="font-size:12px;padding:4px 0;color:var(--text2);">${loadingEyeBlock()}</div>
-            <div class="settings-row" style="margin-top:6px;font-weight:600;">${escHtml(t('docs_trust_label')||'Trusted sources')}</div>
+            <div class="settings-row" style="margin-top:6px;font-weight:600;">${escHtml(t('docs_trust_label'))}</div>
             <div id="docsTrustedList" style="font-size:12px;padding:4px 0;color:var(--text2);">${loadingEyeBlock()}</div>
             <div class="settings-row">
-              <button class="btn-secondary" onclick="docsTrustExport()">${escHtml(t('docs_export_btn')||'Export YAML')}</button>
+              <button class="btn-secondary" onclick="docsTrustExport()">${escHtml(t('docs_export_btn'))}</button>
             </div>
           </div>
         </div>
@@ -19092,26 +19091,26 @@ function renderSettingsView() {
         <!-- BL333 (v8.3.0) — Federated File Service card in Settings → General.
              Root path config, storage overview, and file upload. -->
         <div class="settings-section" data-group="general" style="${stab!=='general'?'display:none':''}">
-          ${settingsSectionHeader('file_service', t('files_section_title') || 'File Service')}
+          ${settingsSectionHeader('file_service', t('files_section_title'))}
           <div id="settings-sec-file_service" style="${secContent('file_service')}">
             <div class="settings-row">
-              <div class="settings-label">${escHtml(t('files_root_path') || 'File service root')}</div>
+              <div class="settings-label">${escHtml(t('files_root_path'))}</div>
               <input id="fileServiceRootInput" class="form-input" type="text" placeholder="/data/files" style="flex:1;"
                 onchange="fileServiceSaveRoot(this.value)" />
             </div>
             <div class="settings-row" style="font-size:11px;color:var(--text2);">
-              Leave blank to use session.root_path or home directory.
+              ${escHtml(t('render_settings_view_leave_blank_to_use_session_root_path'))}
             </div>
-            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('files_storage_meta') || 'Storage overview')}</div>
+            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('files_storage_meta'))}</div>
             <div id="fileServiceMetaPanel" style="font-size:12px;padding:4px 0;color:var(--text2);">${loadingEyeBlock()}</div>
-            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('files_upload_btn') || 'Upload file')}</div>
+            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('files_upload_btn'))}</div>
             <div class="settings-row" style="flex-direction:column;gap:6px;align-items:flex-start;">
               <input id="fileServiceUploadInput" type="file" style="font-size:12px;" />
               <input id="fileServiceUploadPath" class="form-input" type="text" placeholder="/path/in/service" style="width:100%;" />
-              <button class="btn-primary" onclick="fileServiceUpload()" style="font-size:12px;">${escHtml(t('files_upload_btn') || 'Upload file')}</button>
+              <button class="btn-primary" onclick="fileServiceUpload()" style="font-size:12px;">${escHtml(t('files_upload_btn'))}</button>
             </div>
             <div class="settings-row" style="margin-top:6px;">
-              <button class="btn-secondary" onclick="loadFileServicePanel()" style="font-size:12px;">↻ Refresh</button>
+              <button class="btn-secondary" onclick="loadFileServicePanel()" style="font-size:12px;">↻ ${escHtml(t('alerts_refresh_btn'))}</button>
             </div>
           </div>
         </div>
@@ -19119,17 +19118,17 @@ function renderSettingsView() {
         <!-- BL332 T42c (v8.4.0) — Discussion Scopes card in Settings → General.
              Lists discussion scope IDs with entry counts and a quick-create form. -->
         <div class="settings-section" data-group="general" style="${stab!=='general'?'display:none':''}">
-          ${settingsSectionHeader('discussion_scopes', t('discussion_scope_title') || 'Discussion Scopes')}
+          ${settingsSectionHeader('discussion_scopes', t('discussion_scope_title'))}
           <div id="settings-sec-discussion_scopes" style="${secContent('discussion_scopes')}">
             <div id="discussionScopePanel" style="font-size:12px;padding:4px 0;color:var(--text2);">${loadingEyeBlock()}</div>
-            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('discussion_new_btn') || 'New Discussion')}</div>
+            <div class="settings-row" style="margin-top:8px;font-weight:600;">${escHtml(t('discussion_new_btn'))}</div>
             <div class="settings-row" style="gap:6px;">
-              <input id="discussionNewIdInput" class="form-input" type="text" placeholder="discussion-id (e.g. sprint-42)"
+              <input id="discussionNewIdInput" class="form-input" type="text" placeholder="${escHtml(t('render_settings_view_discussion_id_eg_sprint_42'))}"
                 style="flex:1;" autocomplete="off" />
-              <button class="btn-primary" style="font-size:12px;" onclick="discussionCreate()">${escHtml(t('discussion_new_btn') || 'New Discussion')}</button>
+              <button class="btn-primary" style="font-size:12px;" onclick="discussionCreate()">${escHtml(t('discussion_new_btn'))}</button>
             </div>
             <div class="settings-row" style="margin-top:6px;">
-              <button class="btn-secondary" onclick="loadDiscussionPanel()" style="font-size:12px;">↻ Refresh</button>
+              <button class="btn-secondary" onclick="loadDiscussionPanel()" style="font-size:12px;">↻ ${escHtml(t('alerts_refresh_btn'))}</button>
             </div>
           </div>
         </div>
@@ -19138,7 +19137,7 @@ function renderSettingsView() {
              alpha.25 #230 — moved from General → Compute (operator-spec'd 2026-05-09:
              secrets are mostly credentials FOR compute resources). -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('secrets_store', t('secrets_section_store') || 'Secrets Store')}
+          ${settingsSectionHeader('secrets_store', t('secrets_section_store'))}
           <div id="settings-sec-secrets_store" style="${secContent('secrets_store')}">
             <!-- BL267 (v6.15.0) — Vault backend status row. Hidden when
                  the active backend isn't Vault (loadVaultStatusRow checks
@@ -19146,14 +19145,14 @@ function renderSettingsView() {
             <div id="vaultStatusRow" style="display:none;"></div>
             <div id="secretsListPanel" style="color:var(--text2);font-size:13px;padding:4px 0;">${loadingEyeBlock()}</div>
             <details style="margin-top:8px;">
-              <summary style="cursor:pointer;font-size:13px;color:var(--accent2);">${t('secrets_add_new') || 'Add / Update Secret'}</summary>
+              <summary style="cursor:pointer;font-size:13px;color:var(--accent2);">${t('secrets_add_new')}</summary>
               <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
-                <input id="newSecretName" class="form-input" type="text" placeholder="${t('secrets_name_placeholder') || 'Name'}" autocomplete="off" />
-                <input id="newSecretValue" class="form-input" type="password" placeholder="${t('secrets_value_placeholder') || 'Value'}" autocomplete="new-password" />
-                ${renderBadgeInput('newSecretTags', '', { freeform: true, placeholder: t('secrets_tags_placeholder') || 'Tags (git, cloud…)' })}
-                <input id="newSecretDesc" class="form-input" type="text" placeholder="${t('secrets_desc_placeholder') || 'Description (optional)'}" autocomplete="off" />
-                <input id="newSecretScopes" class="form-input" type="text" placeholder="${t('secrets_scopes_placeholder') || 'Scopes (e.g. agent:ci-runner, plugin:gh-hooks) — leave blank for universal'}" autocomplete="off" />
-                <button class="btn-primary" style="margin-top:4px;" onclick="saveSecret()">${t('secrets_save_btn') || 'Save Secret'}</button>
+                <input id="newSecretName" class="form-input" type="text" placeholder="${t('secrets_name_placeholder')}" autocomplete="off" />
+                <input id="newSecretValue" class="form-input" type="password" placeholder="${t('secrets_value_placeholder')}" autocomplete="new-password" />
+                ${renderBadgeInput('newSecretTags', '', { freeform: true, placeholder: t('secrets_tags_placeholder') })}
+                <input id="newSecretDesc" class="form-input" type="text" placeholder="${t('secrets_desc_placeholder')}" autocomplete="off" />
+                <input id="newSecretScopes" class="form-input" type="text" placeholder="${t('secrets_scopes_placeholder')}" autocomplete="off" />
+                <button class="btn-primary" style="margin-top:4px;" onclick="saveSecret()">${t('secrets_save_btn')}</button>
               </div>
             </details>
           </div>
@@ -19166,18 +19165,18 @@ function renderSettingsView() {
              alpha.25 #230 — moved from General → Compute (operator-spec'd
              2026-05-09: federated observer literally observes compute nodes). -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('observer_quicklink', t('settings_observer_section') || 'Federated Observer')}
+          ${settingsSectionHeader('observer_quicklink', t('settings_observer_section'))}
           <div id="settings-sec-observer_quicklink" style="${secContent('observer_quicklink')}">
             <div class="settings-row">
-              <div class="settings-label">${t('settings_observer_label') || 'Mode + peers'}</div>
+              <div class="settings-label">${t('settings_observer_label')}</div>
               <div class="settings-value">
-                <button class="btn-secondary" onclick="navigate('observer')" title="${t('settings_observer_open_btn_title') || 'Open Observer view: shape A/B/C config + Federated Peers card + per-peer stats'}">
-                  ${t('settings_observer_open_btn') || 'Open Observer view →'}
+                <button class="btn-secondary" onclick="navigate('observer')" title="${t('settings_observer_open_btn_title')}">
+                  ${t('settings_observer_open_btn')}
                 </button>
               </div>
             </div>
             <div style="font-size:11px;color:var(--text2);padding:0 14px 6px;">
-              ${t('settings_observer_help') || 'The Observer view holds: shape A/B/C deployment toggle · push targets · peer registry CRUD (mint/revoke bearer tokens) · per-peer stats with last-push age. CLI parity: <code>datawatch observer peer …</code>. Comm parity: <code>peers …</code>.'}
+              ${t('settings_observer_help')}
             </div>
           </div>
         </div>
@@ -19185,16 +19184,16 @@ function renderSettingsView() {
         <!-- BL247 — Tailscale moved from standalone tab to inline card in General tab.
              v6.7.6 — moved General → Agents tab. -->
         <div class="settings-section" data-group="compute" style="${stab!=='compute'?'display:none':''}">
-          ${settingsSectionHeader('tailscale_config', t('tailscale_section_config') || 'Tailscale Configuration')}
+          ${settingsSectionHeader('tailscale_config', t('tailscale_section_config'))}
           <div id="settings-sec-tailscale_config" style="${secContent('tailscale_config')}">
             <div class="settings-row">
-              <div class="settings-label" data-i18n="tailscale_enabled_label">Sidecar enabled</div>
+              <div class="settings-label" data-i18n="tailscale_enabled_label">${escHtml(t('tailscale_enabled_label'))}</div>
               <div class="settings-value">
                 <input type="checkbox" id="cfgTailscaleEnabled" onchange="saveGeneralField('tailscale.enabled', this.checked)" />
               </div>
             </div>
             <div class="settings-row">
-              <div class="settings-label" data-i18n="tailscale_coordinator_label">Coordinator URL (headscale)</div>
+              <div class="settings-label" data-i18n="tailscale_coordinator_label">${escHtml(t('tailscale_coordinator_label'))}</div>
               <div class="settings-value">
                 <input type="text" class="form-input general-cfg-input" id="cfgTailscaleCoordinator"
                   placeholder="https://headscale.example.com"
@@ -19202,7 +19201,7 @@ function renderSettingsView() {
               </div>
             </div>
             <div class="settings-row">
-              <div class="settings-label" data-i18n="tailscale_authkey_label">Auth key (or $\{secret:name})</div>
+              <div class="settings-label" >${escHtml(t('render_settings_view_auth_key_or_secret_name'))}</div>
               <div class="settings-value">
                 <input type="password" class="form-input general-cfg-input" id="cfgTailscaleAuthKey"
                   autocomplete="new-password"
@@ -19210,7 +19209,7 @@ function renderSettingsView() {
               </div>
             </div>
             <div class="settings-row">
-              <div class="settings-label" data-i18n="tailscale_apikey_label">Admin API key (or $\{secret:name})</div>
+              <div class="settings-label" >${escHtml(t('render_settings_view_admin_api_key_or_secret_name'))}</div>
               <div class="settings-value">
                 <input type="password" class="form-input general-cfg-input" id="cfgTailscaleAPIKey"
                   autocomplete="new-password"
@@ -19218,7 +19217,7 @@ function renderSettingsView() {
               </div>
             </div>
             <div class="settings-row">
-              <div class="settings-label" data-i18n="tailscale_image_label">Sidecar image</div>
+              <div class="settings-label" data-i18n="tailscale_image_label">${escHtml(t('tailscale_image_label'))}</div>
               <div class="settings-value">
                 <input type="text" class="form-input general-cfg-input" id="cfgTailscaleImage"
                   placeholder="ghcr.io/tailscale/tailscale:latest"
@@ -19226,41 +19225,41 @@ function renderSettingsView() {
               </div>
             </div>
           </div>
-          ${settingsSectionHeader('tailscale_status', t('tailscale_section_status') || 'Mesh Status')}
+          ${settingsSectionHeader('tailscale_status', t('tailscale_section_status'))}
           <div id="settings-sec-tailscale_status" style="${secContent('tailscale_status')}">
             <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-              <button class="btn-secondary" style="font-size:11px;" onclick="loadTailscaleStatus()">${t('tailscale_refresh_btn') || 'Refresh'}</button>
-              <button class="btn-secondary" style="font-size:11px;" onclick="generateTailscaleAuthKey()">${t('tailscale_generate_key_btn') || 'Generate Auth Key'}</button>
-              <button class="btn-secondary" style="font-size:11px;" onclick="tailscaleACLGenerate()">${t('tailscale_acl_generate_btn') || 'Generate ACL'}</button>
-              <button class="btn-secondary" style="font-size:11px;" onclick="tailscaleACLGenerateAndPush()">${t('tailscale_acl_push_btn') || 'Generate & Push ACL'}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="loadTailscaleStatus()">${t('tailscale_refresh_btn')}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="generateTailscaleAuthKey()">${t('tailscale_generate_key_btn')}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="tailscaleACLGenerate()">${t('tailscale_acl_generate_btn')}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="tailscaleACLGenerateAndPush()">${t('tailscale_acl_push_btn')}</button>
             </div>
             <div id="tailscaleStatusPanel" style="color:var(--text2);font-size:13px;">
-              ${t('tailscale_status_idle') || 'Click Refresh to load status'}
+              ${t('tailscale_status_idle')}
             </div>
           </div>
         </div>
 
         <div class="settings-section" data-group="about" style="${stab!=='about'?'display:none':''}">
-          <div class="settings-section-title">${t('settings_about_title')||'About'}</div>
+          <div class="settings-section-title">${t('settings_about_title')}</div>
           <div style="text-align:center;padding:16px 0 8px;">
             <canvas id="aboutSplashCanvas" style="width:100%;max-width:320px;height:180px;border-radius:8px;display:block;margin:0 auto 8px;"></canvas>
             <div style="font-size:18px;font-weight:700;color:var(--accent2);letter-spacing:1px;">datawatch</div>
-            <div style="font-size:11px;color:var(--text2);margin-top:2px;">AI Orchestration</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('render_settings_view_ai_orchestration'))}</div>
             <!-- GH#172 D59 — "Replay splash" (Android already has this).
                  Clears the 24h/version gating and reloads so the real
                  full-screen launch splash (not just this inline canvas
                  decoration) shows exactly as it does on a fresh visit. -->
-            <button class="btn-secondary" style="font-size:11px;margin-top:8px;" onclick="replaySplash()">${escHtml(t('settings_replay_splash')||'↻ Replay splash')}</button>
+            <button class="btn-secondary" style="font-size:11px;margin-top:8px;" onclick="replaySplash()">${escHtml(t('settings_replay_splash'))}</button>
           </div>
           <!-- v5.28.3 — operator-asked: PWA language picker belongs at the
                top of the datawatch identity card (Settings → About), not
                buried under General. Same dropdown options as Settings →
                General → Language (kept there too for discoverability). -->
           <div class="settings-row">
-            <div class="settings-label">${t('settings_language')||'Language'}</div>
+            <div class="settings-label">${t('settings_language')}</div>
             <div class="settings-value">
               <select id="localePickerAbout" onchange="setLocaleOverride(this.value)" style="background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;">
-                <option value="auto">${t('settings_lang_auto')||'Auto (browser default)'}</option>
+                <option value="auto">${t('settings_lang_auto')}</option>
                 <option value="en">English</option>
                 <option value="de">Deutsch</option>
                 <option value="es">Español</option>
@@ -19274,17 +19273,17 @@ function renderSettingsView() {
                relocated here from Settings → General → Notifications.
                Same shape as the language picker for visual consistency. -->
           <div class="settings-row">
-            <div class="settings-label">${escHtml(t('theme_mode_label')||'Theme')}</div>
+            <div class="settings-label">${escHtml(t('theme_mode_label'))}</div>
             <div class="settings-value">
               <select id="themePickerAbout" onchange="setThemeMode(this.value)" style="background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;">
-                <option value="dark"   ${(_themeMode()==='dark')   ? 'selected' : ''}>${escHtml(t('theme_dark')   || 'Dark')}</option>
-                <option value="light"  ${(_themeMode()==='light')  ? 'selected' : ''}>${escHtml(t('theme_light')  || 'Light')}</option>
-                <option value="system" ${(_themeMode()==='system') ? 'selected' : ''}>${escHtml(t('theme_system') || 'System')}</option>
+                <option value="dark"   ${(_themeMode()==='dark')   ? 'selected' : ''}>${escHtml(t('theme_dark'))}</option>
+                <option value="light"  ${(_themeMode()==='light')  ? 'selected' : ''}>${escHtml(t('theme_light'))}</option>
+                <option value="system" ${(_themeMode()==='system') ? 'selected' : ''}>${escHtml(t('theme_system'))}</option>
               </select>
             </div>
           </div>
           <div class="settings-row">
-            <div class="settings-label">${t('settings_version')||'Version'}</div>
+            <div class="settings-label">${t('settings_version')}</div>
             <div class="settings-value" id="aboutVersion">—</div>
           </div>
           <!-- Version-skew note: shown only while viewing a federated peer's
@@ -19303,8 +19302,8 @@ function renderSettingsView() {
                a server action: no session is ever touched. -->
           <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
             <div id="aboutLoadedVersionNotice" style="font-size:12px;color:var(--text2);">—</div>
-            <button class="btn-secondary" style="font-size:12px;" onclick="confirmResetBrowserState()">${escHtml(t('settings_reset_browser_state') || 'Reset browser state')}</button>
-            <div style="font-size:11px;color:var(--text2);">${escHtml(t('settings_reset_browser_state_hint') || "Clears this app's saved settings and cached files in this browser, then reloads. It never touches running sessions.")}</div>
+            <button class="btn-secondary" style="font-size:12px;" onclick="confirmResetBrowserState()">${escHtml(t('settings_reset_browser_state'))}</button>
+            <div style="font-size:11px;color:var(--text2);">${escHtml(t('settings_reset_browser_state_hint'))}</div>
           </div>
           <!-- Which server every About sub-section (this Version card, the
                API block, the Config Viewer block) above/below actually
@@ -19316,61 +19315,61 @@ function renderSettingsView() {
             <div class="settings-label" id="aboutShowingServer" style="color:var(--text2);font-size:12px;">—</div>
           </div>
           <div class="settings-row">
-            <div class="settings-label">${t('settings_update')||'Update'}</div>
+            <div class="settings-label">${t('settings_update')}</div>
             <div class="settings-value" id="aboutUpdate">
-              <button class="btn-secondary" style="font-size:12px;" onclick="checkForUpdate()">${t('settings_check_now')||'Check now'}</button>
+              <button class="btn-secondary" style="font-size:12px;" onclick="checkForUpdate()">${t('settings_check_now')}</button>
             </div>
           </div>
           <div class="settings-row">
-            <div class="settings-label">${t('settings_daemon')||'Daemon'}</div>
-            <div class="settings-value"><button class="btn-secondary" style="font-size:12px;" onclick="confirmRestartDaemon()">${t('settings_restart')||'Restart'}</button></div>
+            <div class="settings-label">${t('settings_daemon')}</div>
+            <div class="settings-value"><button class="btn-secondary" style="font-size:12px;" onclick="confirmRestartDaemon()">${t('settings_restart')}</button></div>
           </div>
           <!-- GH#172 D80 — subsystem hot-reload (POST /api/reload?subsystem=…,
                previously reachable only via SIGHUP/MCP/CLI, never the PWA).
                Distinct from the full-process Restart above: this re-reads
                config and re-applies what can change without a restart. -->
           <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
-            <div class="settings-label" style="width:100%;">${t('settings_subsystem_reload')||'Subsystem reload'}</div>
+            <div class="settings-label" style="width:100%;">${t('settings_subsystem_reload')}</div>
             <div style="display:flex;gap:6px;width:100%;">
               <select id="aboutReloadSubsystem" class="form-select" style="font-size:11px;flex:1;">
-                <option value="">${t('settings_reload_all')||'All (hot-reloadable config)'}</option>
+                <option value="">${t('settings_reload_all')}</option>
                 <option value="config">config</option>
                 <option value="filters">filters</option>
                 <option value="memory">memory</option>
               </select>
-              <button class="btn-secondary" style="font-size:11px;" onclick="reloadSubsystem()">${t('settings_reload_btn')||'Reload'}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="reloadSubsystem()">${t('settings_reload_btn')}</button>
             </div>
             <div id="aboutReloadResult" style="width:100%;font-size:11px;color:var(--text2);"></div>
           </div>
           <div class="settings-row">
-            <div class="settings-label">${t('settings_sessions')||'Sessions'}</div>
+            <div class="settings-label">${t('settings_sessions')}</div>
             <div class="settings-value">
-              <button class="btn-link" onclick="navigate('sessions');state.showHistory=true;renderSessionsView();">${state.sessions.length} ${t('settings_sessions_in_store')||'in store'}</button>
+              <button class="btn-link" onclick="navigate('sessions');state.showHistory=true;renderSessionsView();">${state.sessions.length} ${t('settings_sessions_in_store')}</button>
             </div>
           </div>
           <div class="settings-row">
-            <div class="settings-label">${t('settings_project')||'Project'}</div>
+            <div class="settings-label">${t('settings_project')}</div>
             <div class="settings-value"><a href="https://github.com/dmz006/datawatch" target="_blank" rel="noopener" style="color:var(--accent);">github.com/dmz006/datawatch</a></div>
           </div>
           <div class="settings-row">
-            <div class="settings-label">${t('settings_mobile_app')||'Mobile app'}</div>
+            <div class="settings-label">${t('settings_mobile_app')}</div>
             <div class="settings-value" style="font-size:12px;">
               <a href="https://github.com/dmz006/datawatch-app" target="_blank" rel="noopener" style="color:var(--accent);">github.com/dmz006/datawatch-app</a>
               <div style="margin-top:6px;">
                 <a href="https://groups.google.com/g/datawatch-testers" target="_blank" rel="noopener"
                   style="display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:#fff;font-size:11px;font-weight:600;padding:5px 10px;border-radius:6px;text-decoration:none;">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z"/></svg>
-                  Join Beta on Google Play
+                  ${escHtml(t('render_settings_view_join_beta_on_google_play'))}
                 </a>
                 <a href="https://testflight.apple.com/join/qta87V4Q" target="_blank" rel="noopener"
                   style="display:inline-flex;align-items:center;gap:6px;background:#0d84ff;color:#fff;font-size:11px;font-weight:600;padding:5px 10px;border-radius:6px;text-decoration:none;margin-left:6px;">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.38 2.1-1.2 4-3.3 4C8.4 3.9 10 2 12 2zm3.3 6c-1.8 0-2.6 1-3.9 1-1.3 0-2.4-1-4-1-2 0-4.1 1.6-4.1 5 0 3.2 2.5 8 4.3 8 1 0 1.5-.7 2.8-.7 1.3 0 1.7.7 2.9.7 1.9 0 4.4-5 4.4-8.1 0-2.9-1.8-4.9-2.4-4.9z"/></svg>
-                  Join TestFlight Beta
+                  ${escHtml(t('render_settings_view_join_testflight_beta'))}
                 </a>
-                <div style="font-size:10px;color:var(--text2);margin-top:4px;">${(t('settings_mobile_app_beta_info')||'Android: closed testing, pending Google review — the opt-in/install links below may not load the app yet until it clears. Join the tester group above, then {opt_in}, then {install} (the listing appears after you opt in, once review clears) and stay opted in for 14 days (need 12 testers). iOS: {testflight} — install TestFlight from the App Store, open the link, tap Accept, then Install.')
-                  .replace('{opt_in}', '<a href="https://play.google.com/apps/testing/com.dmzs.datawatchclient" target="_blank" rel="noopener" style="color:var(--accent);">'+(t('settings_mobile_app_opt_in')||'opt in on Play')+'</a>')
-                  .replace('{install}', '<a href="https://play.google.com/store/apps/details?id=com.dmzs.datawatchclient" target="_blank" rel="noopener" style="color:var(--accent);">'+(t('settings_mobile_app_install')||'install from Google Play')+'</a>')
-                  .replace('{testflight}', '<a href="https://testflight.apple.com/join/qta87V4Q" target="_blank" rel="noopener" style="color:var(--accent);">'+(t('settings_mobile_app_testflight')||'join the public TestFlight beta')+'</a>')}</div>
+                <div style="font-size:10px;color:var(--text2);margin-top:4px;">${(t('settings_mobile_app_beta_info'))
+                  .replace('{opt_in}', '<a href="https://play.google.com/apps/testing/com.dmzs.datawatchclient" target="_blank" rel="noopener" style="color:var(--accent);">'+(t('settings_mobile_app_opt_in'))+'</a>')
+                  .replace('{install}', '<a href="https://play.google.com/store/apps/details?id=com.dmzs.datawatchclient" target="_blank" rel="noopener" style="color:var(--accent);">'+(t('settings_mobile_app_install'))+'</a>')
+                  .replace('{testflight}', '<a href="https://testflight.apple.com/join/qta87V4Q" target="_blank" rel="noopener" style="color:var(--accent);">'+(t('settings_mobile_app_testflight'))+'</a>')}</div>
               </div>
             </div>
           </div>
@@ -19379,16 +19378,16 @@ function renderSettingsView() {
           <!-- Orphaned tmux sessions — operator/maintenance affordance,
                moved here from Settings → Monitor (operator 2026-04-26). -->
           <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
-            <div class="settings-label" style="width:100%;">${t('settings_orphaned_tmux')||'Orphaned tmux sessions'}</div>
-            <div class="settings-value" id="aboutOrphanedTmux" style="width:100%;font-size:11px;color:var(--text2);">${t('settings_checking')||'Checking…'}</div>
+            <div class="settings-label" style="width:100%;">${t('settings_orphaned_tmux')}</div>
+            <div class="settings-value" id="aboutOrphanedTmux" style="width:100%;font-size:11px;color:var(--text2);">${t('settings_checking')}</div>
           </div>
           <!-- Finished one-shot sessions — ad-hoc one-shots whose command has
                ended but that never reached complete. Clean-up closes them
                through the same completion path, so the validation gate still
                decides whether anything is committed. -->
           <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
-            <div class="settings-label" style="width:100%;">${t('settings_finished_oneshots')||'Finished one-shot sessions'}</div>
-            <div class="settings-value" id="aboutFinishedOneShots" style="width:100%;font-size:11px;color:var(--text2);">${t('settings_checking')||'Checking…'}</div>
+            <div class="settings-label" style="width:100%;">${t('settings_finished_oneshots')}</div>
+            <div class="settings-value" id="aboutFinishedOneShots" style="width:100%;font-size:11px;color:var(--text2);">${t('settings_checking')}</div>
           </div>
         </div>
         <div class="settings-section" data-group="about" style="${stab!=='about'?'display:none':''}">
@@ -19399,14 +19398,14 @@ function renderSettingsView() {
               <div class="settings-value"><a href="/api/docs" target="_blank" style="color:var(--accent2);">/api/docs</a></div>
             </div>
             <div class="settings-row">
-              <div class="settings-label">OpenAPI Spec</div>
+              <div class="settings-label">${escHtml(t('render_settings_view_openapi_spec'))}</div>
               <div class="settings-value"><a href="/api/openapi.yaml" target="_blank" style="color:var(--accent2);">/api/openapi.yaml</a></div>
             </div>
             <div class="settings-row">
-              <div class="settings-label"><a href="/diagrams.html" target="_blank" style="color:var(--accent2);text-decoration:none;">System documentation &amp; diagrams</a></div>
+              <div class="settings-label"><a href="/diagrams.html" target="_blank" style="color:var(--accent2);text-decoration:none;">${escHtml(t('render_settings_view_system_documentation_diagrams'))}</a></div>
             </div>
             <div class="settings-row">
-              <div class="settings-label">MCP Tools</div>
+              <div class="settings-label">${escHtml(t('about_mcp_tools_summary'))}</div>
               <div class="settings-value">
                 <a href="/api/mcp/docs" target="_blank" style="color:var(--accent2);">/api/mcp/docs</a>
                 <span style="color:var(--text2);font-size:11px;margin-left:6px;">(HTML) </span>
@@ -19415,11 +19414,11 @@ function renderSettingsView() {
             </div>
             <!-- BL302 S1 — MCP Resources panel (read-only list + content view) -->
             <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
-              <div class="settings-label" style="font-weight:600;">${t('mcp.resources.tab')||'Resources'}</div>
+              <div class="settings-label" style="font-weight:600;">${t('mcp.resources.tab')}</div>
               <div id="mcpResourcesPanel" style="width:100%;background:var(--bg2);border-radius:6px;padding:8px;font-size:12px;">
-                <button onclick="loadMCPResources()" style="background:var(--accent2);color:#fff;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px;">Load Resources</button>
+                <button onclick="loadMCPResources()" style="background:var(--accent2);color:#fff;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px;">${escHtml(t('render_settings_view_load_resources'))}</button>
                 <div id="mcpResourcesList" style="margin-top:8px;"></div>
-                <div style="margin-top:8px;font-weight:600;font-size:11px;color:var(--text2);">${t('mcp.resources.templates')||'Templates'}</div>
+                <div style="margin-top:8px;font-weight:600;font-size:11px;color:var(--text2);">${t('mcp.resources.templates')}</div>
                 <div id="mcpTemplatesList" style="margin-top:4px;"></div>
                 <div id="mcpResourceContent" style="margin-top:8px;display:none;">
                   <div style="font-weight:600;font-size:11px;color:var(--text2);margin-bottom:4px;" id="mcpResourceContentLabel"></div>
@@ -19429,36 +19428,36 @@ function renderSettingsView() {
             </div>
             <!-- BL302 S3 — MCP Sampling log panel (read-only ring buffer, last 50) -->
             <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
-              <div class="settings-label" style="font-weight:600;">${t('mcp.sampling.tab')||'Sampling'}</div>
+              <div class="settings-label" style="font-weight:600;">${t('mcp.sampling.tab')}</div>
               <div id="mcpSamplingPanel" style="width:100%;background:var(--bg2);border-radius:6px;padding:8px;font-size:12px;">
-                <button onclick="loadMCPSamplingLog()" style="background:var(--accent2);color:#fff;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px;">Refresh</button>
-                <span style="font-size:10px;color:var(--text2);margin-left:8px;">Auto-refresh every 30s · read-only</span>
+                <button onclick="loadMCPSamplingLog()" style="background:var(--accent2);color:#fff;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px;">${escHtml(t('alerts_refresh_btn'))}</button>
+                <span style="font-size:10px;color:var(--text2);margin-left:8px;">${escHtml(t('render_settings_view_auto_refresh_every_30s_read_only'))}</span>
                 <div id="mcpSamplingList" style="margin-top:8px;"></div>
               </div>
             </div>
             <!-- BL302 S4 — MCP Prompts panel (list + get + copy-to-clipboard) -->
             <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
-              <div class="settings-label" style="font-weight:600;">${t('mcp.prompts.tab')||'Prompts'}</div>
+              <div class="settings-label" style="font-weight:600;">${t('mcp.prompts.tab')}</div>
               <div id="mcpPromptsPanel" style="width:100%;background:var(--bg2);border-radius:6px;padding:8px;font-size:12px;">
-                <button onclick="loadMCPPrompts()" style="background:var(--accent2);color:#fff;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px;">Load Prompts</button>
+                <button onclick="loadMCPPrompts()" style="background:var(--accent2);color:#fff;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px;">${escHtml(t('render_settings_view_load_prompts'))}</button>
                 <div id="mcpPromptsList" style="margin-top:8px;"></div>
                 <div id="mcpPromptResult" style="margin-top:8px;display:none;">
                   <div style="font-weight:600;font-size:11px;color:var(--text2);margin-bottom:4px;" id="mcpPromptResultLabel"></div>
                   <pre id="mcpPromptResultBody" style="background:var(--bg);padding:8px;border-radius:4px;overflow:auto;max-height:300px;font-size:11px;white-space:pre-wrap;word-break:break-all;"></pre>
-                  <button onclick="copyMCPPromptResult()" style="background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);padding:3px 8px;border-radius:4px;cursor:pointer;font-size:11px;margin-top:4px;">${t('mcp.prompts.copy')||'Copy'}</button>
+                  <button onclick="copyMCPPromptResult()" style="background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);padding:3px 8px;border-radius:4px;cursor:pointer;font-size:11px;margin-top:4px;">${t('mcp.prompts.copy')}</button>
                 </div>
               </div>
             </div>
             <!-- GH#172 D80 — MCP channel bridge status (Android parity: already
                  shown on Observer; About gets its own copy of the same card). -->
             <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
-              <div class="settings-label" style="font-weight:600;">${t('about_mcp_channel')||'MCP Channel'}</div>
+              <div class="settings-label" style="font-weight:600;">${t('about_mcp_channel')}</div>
               <div id="aboutMcpChannelStatus" style="width:100%;background:var(--bg2);border-radius:6px;padding:8px;font-size:12px;color:var(--text2);">${loadingEyeBlock()}</div>
             </div>
             <!-- GH#172 D80 — MCP Tools summary: a quick name list, complementing
                  the raw JSON/HTML export links above (for scripting, not reading). -->
             <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
-              <div class="settings-label" style="font-weight:600;">${t('about_mcp_tools_summary')||'MCP Tools'}</div>
+              <div class="settings-label" style="font-weight:600;">${t('about_mcp_tools_summary')}</div>
               <div id="aboutMcpToolsSummary" style="width:100%;background:var(--bg2);border-radius:6px;padding:8px;font-size:12px;color:var(--text2);">${loadingEyeBlock()}</div>
             </div>
           </div>
@@ -19473,14 +19472,14 @@ function renderSettingsView() {
              "***" placeholder so an untouched secret is never overwritten
              with the literal mask string. -->
         <div class="settings-section" data-group="about" style="${stab!=='about'?'display:none':''}">
-          ${settingsSectionHeader('config_viewer', t('config_viewer_title')||'Config Viewer')}
+          ${settingsSectionHeader('config_viewer', t('config_viewer_title'))}
           <div id="settings-sec-config_viewer" style="${secContent('config_viewer')}">
             <div style="display:flex;gap:6px;padding:4px 12px;">
-              <button class="btn-secondary" style="font-size:11px;" onclick="loadConfigViewer()">${t('config_viewer_refresh')||'Refresh'}</button>
-              <button class="btn-secondary" style="font-size:11px;" id="configViewerEditBtn" onclick="toggleConfigViewerEdit()">${t('config_viewer_edit')||'Edit'}</button>
-              <button class="btn-primary" style="font-size:11px;display:none;" id="configViewerSaveBtn" onclick="saveConfigViewerEdit()">${t('config_viewer_save')||'Save'}</button>
+              <button class="btn-secondary" style="font-size:11px;" onclick="loadConfigViewer()">${t('config_viewer_refresh')}</button>
+              <button class="btn-secondary" style="font-size:11px;" id="configViewerEditBtn" onclick="toggleConfigViewerEdit()">${t('config_viewer_edit')}</button>
+              <button class="btn-primary" style="font-size:11px;display:none;" id="configViewerSaveBtn" onclick="saveConfigViewerEdit()">${t('config_viewer_save')}</button>
             </div>
-            <div style="font-size:10px;color:var(--text2);padding:0 12px 6px;">${t('config_viewer_hint')||'Secrets are already redacted server-side ("***") — editing a redacted field leaves the real value untouched; only change the fields you mean to.'}</div>
+            <div style="font-size:10px;color:var(--text2);padding:0 12px 6px;">${t('config_viewer_hint')}</div>
             <pre id="configViewerBody" data-raw-key-ok="the configuration viewer shows the daemon configuration as JSON" style="margin:0 12px 8px;padding:8px;background:var(--bg2);border-radius:6px;font-size:11px;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow-y:auto;">${loadingEyeBlock()}</pre>
             <textarea id="configViewerTextarea" style="display:none;margin:0 12px 8px;width:calc(100% - 24px);min-height:300px;font-family:monospace;font-size:11px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;"></textarea>
             <div id="configViewerResult" style="font-size:11px;padding:0 12px 8px;"></div>
@@ -19489,50 +19488,50 @@ function renderSettingsView() {
 
         <!-- BL312 S2 — Remote Servers management card (merged into Comms tab) -->
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('remote_servers', t('server_settings_title')||'Remote Servers')}
+          ${settingsSectionHeader('remote_servers', t('server_settings_title'))}
           <div id="settings-sec-remote_servers" style="${secContent('remote_servers')}">
             <div style="padding:8px 0 4px;">
-              <button onclick="showServerForm(null)" style="background:var(--accent2);color:#fff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">${t('server_add_btn')||'Add Server'}</button>
+              <button onclick="showServerForm(null)" style="background:var(--accent2);color:#fff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">${t('server_add_btn')}</button>
             </div>
             <div id="serversList" style="margin-bottom:4px;"></div>
             <div id="serverFormWrap" style="display:none;background:var(--bg3,#2d3148);border-radius:6px;padding:12px;margin-top:8px;">
-              <div style="font-weight:600;font-size:13px;margin-bottom:8px;" id="serverFormTitle">Add Server</div>
+              <div style="font-weight:600;font-size:13px;margin-bottom:8px;" id="serverFormTitle">${escHtml(t('server_add_btn'))}</div>
               <input type="hidden" id="serverFormEditName" value="" />
               <div style="display:flex;flex-direction:column;gap:6px;">
-                <label style="font-size:12px;color:var(--text2);">${t('server_name_label')||'Name'}<br>
-                  <input type="text" id="serverFormName" placeholder="e.g. prod, pi" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
+                <label style="font-size:12px;color:var(--text2);">${t('server_name_label')}<br>
+                  <input type="text" id="serverFormName" placeholder="${escHtml(t('render_settings_view_eg_prod_pi'))}" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                 </label>
-                <label style="font-size:12px;color:var(--text2);">${t('server_url_label')||'URL'}<br>
+                <label style="font-size:12px;color:var(--text2);">${t('server_url_label')}<br>
                   <input type="text" id="serverFormURL" placeholder="https://host:8443" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                 </label>
-                <label style="font-size:12px;color:var(--text2);">${t('server_token_label')||'Token'} (optional)<br>
-                  <input type="password" id="serverFormToken" placeholder="Bearer token" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
+                <label style="font-size:12px;color:var(--text2);">${escHtml(t('render_settings_view_label_optional', [t('server_token_label')]))}<br>
+                  <input type="password" id="serverFormToken" placeholder="${escHtml(t('render_settings_view_bearer_token'))}" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                 </label>
                 <label style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;">
                   <input type="checkbox" id="serverFormEnabled" checked />
-                  ${t('server_enabled_label')||'Enabled'}
+                  ${t('server_enabled_label')}
                 </label>
                 <label style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;">
                   <input type="checkbox" id="serverFormFederated" />
-                  Federated peer (MCP SSE auth + CBAC)
+                  ${escHtml(t('render_settings_view_federated_peer_mcp_sse_auth_cbac'))}
                 </label>
-                <label style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="${t('server_tls_skip_verify_tip')||'Only for a self-signed/local-dev server on a trusted network'}">
+                <label style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="${t('server_tls_skip_verify_tip')}">
                   <input type="checkbox" id="serverFormTLSSkipVerify" onchange="tlsPinPairSync('serverForm')" />
-                  ${t('server_tls_skip_verify_label')||'Skip TLS certificate verification'}
+                  ${t('server_tls_skip_verify_label')}
                 </label>
-                <div id="serverFormTLSWarn" style="display:none;font-size:11px;color:var(--warning,#e0a030);margin-top:2px;">${escHtml(t('server_tls_skip_verify_warning')||'TLS certificate verification is disabled for this server — use only on a trusted network.')}</div>
-                <label style="font-size:12px;color:var(--text2);" title="${escHtml(t('server_tls_cert_fingerprint_tip')||'Pin the exact certificate of this server: connections are only accepted against this SHA-256 fingerprint. Cannot be combined with skipping certificate verification.')}">
-                  ${t('server_tls_cert_fingerprint_label')||'Certificate fingerprint (SHA-256 pin)'} (optional)<br>
-                  <input type="text" id="serverFormTLSCertFingerprint" placeholder="64 hex characters (AB:CD:… accepted)" oninput="tlsPinPairSync('serverForm')" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
+                <div id="serverFormTLSWarn" style="display:none;font-size:11px;color:var(--warning,#e0a030);margin-top:2px;">${escHtml(t('server_tls_skip_verify_warning'))}</div>
+                <label style="font-size:12px;color:var(--text2);" title="${escHtml(t('server_tls_cert_fingerprint_tip'))}">
+                  ${escHtml(t('render_settings_view_label_optional', [t('server_tls_cert_fingerprint_label')]))}<br>
+                  <input type="text" id="serverFormTLSCertFingerprint" placeholder="${escHtml(t('render_settings_view_64_hex_characters_accepted'))}" oninput="tlsPinPairSync('serverForm')" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px;margin-top:2px;" />
                 </label>
                 <div id="serverFormCapsWrap" style="display:none;">
-                  <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px;">${t('federation_cap_group_label')||'Capabilities'}</label>
+                  <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px;">${t('federation_cap_group_label')}</label>
                   ${renderBadgeInput('serverFormCaps', '', { freeform: true, placeholder: 'federation-peer, session-operator…' })}
                 </div>
               </div>
               <div style="display:flex;gap:8px;margin-top:10px;">
-                <button onclick="saveServer()" style="background:var(--accent2);color:#fff;border:none;padding:5px 14px;border-radius:4px;cursor:pointer;font-size:12px;">Save</button>
-                <button onclick="closeServerForm()" style="background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">Cancel</button>
+                <button onclick="saveServer()" style="background:var(--accent2);color:#fff;border:none;padding:5px 14px;border-radius:4px;cursor:pointer;font-size:12px;">${escHtml(t('btn_save'))}</button>
+                <button onclick="closeServerForm()" style="background:var(--bg3,#2d3148);color:var(--text);border:1px solid var(--border);padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;">${escHtml(t('btn_cancel'))}</button>
               </div>
               <div id="serverFormError" style="color:var(--error,#ef4444);font-size:11px;margin-top:6px;display:none;"></div>
             </div>
@@ -19541,45 +19540,45 @@ function renderSettingsView() {
 
         <!-- BL316 S2 — Federation Peers card (moved from Observer to Settings → Comms) -->
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('fedpeers', t('federation_peers_title') || 'Federation Peers', 'howto/federation-cbac.md')}
+          ${settingsSectionHeader('fedpeers', t('federation_peers_title'), 'howto/federation-cbac.md')}
           <div id="settings-sec-fedpeers" style="${secContent('fedpeers')}">
             <div id="fedPeersPanelHeader" style="display:flex;align-items:center;justify-content:space-between;padding:4px 12px 8px;">
-              <span style="font-size:11px;color:var(--text2);">Registered federation peers with capability-based access control (CBAC)</span>
-              <button class="btn-secondary" style="font-size:11px;" onclick="showFedPeerForm()">${t('federation_peer_add_btn') || 'Add Peer'}</button>
+              <span style="font-size:11px;color:var(--text2);">${escHtml(t('render_settings_view_registered_federation_peers_capability_cbac'))}</span>
+              <button class="btn-secondary" style="font-size:11px;" onclick="showFedPeerForm()">${t('federation_peer_add_btn')}</button>
             </div>
             <div id="fedPeersList" style="padding:0 12px;"></div>
             <!-- Resource fingerprint exchange — pending match suggestions surfaced by
                  reconciliation, with per-row confirm/reject. Confirmed matches sit in a
                  collapsed list underneath so an operator can undo one. -->
             <div id="fedFingerprintMatchesWrap" style="padding:8px 12px;border-top:1px solid var(--border);margin-top:8px;">
-              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${t('federation_fingerprint_matches_title')||'Pending resource matches'}</div>
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${t('federation_fingerprint_matches_title')}</div>
               <div id="fedFingerprintMatchesList" style="padding:0;"></div>
             </div>
             <div id="fedPeerFormWrap" style="display:none;padding:8px 12px;border-top:1px solid var(--border);margin-top:8px;">
-              <div style="font-size:12px;font-weight:600;margin-bottom:8px;">Add Federation Peer</div>
+              <div style="font-size:12px;font-weight:600;margin-bottom:8px;">${escHtml(t('render_settings_view_add_federation_peer'))}</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-                <div><label style="font-size:11px;color:var(--text2);">Name</label><input id="fedPeerFormName" class="form-input" style="width:100%;font-size:11px;" placeholder="peer-alpha" /></div>
-                <div><label style="font-size:11px;color:var(--text2);">URL</label><input id="fedPeerFormURL" class="form-input" style="width:100%;font-size:11px;" placeholder="http://198.51.100.2:8080" /></div>
-                <div><label style="font-size:11px;color:var(--text2);">Token</label><input id="fedPeerFormToken" class="form-input" style="width:100%;font-size:11px;" placeholder="(optional bearer token)" /></div>
-                <div style="grid-column:1/-1;display:flex;align-items:center;gap:6px;"><label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="${t('server_tls_skip_verify_tip')||'Only for a self-signed/local-dev peer on a trusted network'}"><input type="checkbox" id="fedPeerFormTLSSkipVerify" onchange="tlsPinPairSync('fedPeerForm')" />${t('server_tls_skip_verify_label')||'Skip TLS certificate verification'}</label></div>
-                <div id="fedPeerFormTLSWarn" style="grid-column:1/-1;display:none;font-size:11px;color:var(--warning,#e0a030);">${escHtml(t('server_tls_skip_verify_warning')||'TLS certificate verification is disabled for this peer — use only on a trusted network.')}</div>
-                <div style="grid-column:1/-1;"><label style="font-size:11px;color:var(--text2);" title="${escHtml(t('server_tls_cert_fingerprint_tip')||'Pin the exact certificate of this peer: connections are only accepted against this SHA-256 fingerprint. Cannot be combined with skipping certificate verification.')}">
-                  ${t('server_tls_cert_fingerprint_label')||'Certificate fingerprint (SHA-256 pin)'}<br>
-                  <input id="fedPeerFormTLSCertFingerprint" class="form-input" placeholder="64 hex characters (AB:CD:… accepted)" oninput="tlsPinPairSync('fedPeerForm')" style="width:100%;font-size:11px;margin-top:2px;" />
+                <div><label style="font-size:11px;color:var(--text2);">${escHtml(t('federation_peer_name_label'))}</label><input id="fedPeerFormName" class="form-input" style="width:100%;font-size:11px;" placeholder="peer-alpha" /></div>
+                <div><label style="font-size:11px;color:var(--text2);">${escHtml(t('federation_peer_url_label'))}</label><input id="fedPeerFormURL" class="form-input" style="width:100%;font-size:11px;" placeholder="http://198.51.100.2:8080" /></div>
+                <div><label style="font-size:11px;color:var(--text2);">${escHtml(t('server_token_label'))}</label><input id="fedPeerFormToken" class="form-input" style="width:100%;font-size:11px;" placeholder="${escHtml(t('render_settings_view_optional_bearer_token'))}" /></div>
+                <div style="grid-column:1/-1;display:flex;align-items:center;gap:6px;"><label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="${t('server_tls_skip_verify_tip')}"><input type="checkbox" id="fedPeerFormTLSSkipVerify" onchange="tlsPinPairSync('fedPeerForm')" />${t('server_tls_skip_verify_label')}</label></div>
+                <div id="fedPeerFormTLSWarn" style="grid-column:1/-1;display:none;font-size:11px;color:var(--warning,#e0a030);">${escHtml(t('server_tls_skip_verify_warning'))}</div>
+                <div style="grid-column:1/-1;"><label style="font-size:11px;color:var(--text2);" title="${escHtml(t('server_tls_cert_fingerprint_tip'))}">
+                  ${t('server_tls_cert_fingerprint_label')}<br>
+                  <input id="fedPeerFormTLSCertFingerprint" class="form-input" placeholder="${escHtml(t('render_settings_view_64_hex_characters_accepted'))}" oninput="tlsPinPairSync('fedPeerForm')" style="width:100%;font-size:11px;margin-top:2px;" />
                 </label></div>
-                <div style="grid-column:1/-1;display:flex;align-items:center;gap:6px;"><label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="Opt this peer into the resource-fingerprint exchange so matching resources surface as confirm/reject suggestions (off by default)"><input type="checkbox" id="fedPeerFormFingerprintSync" />${t('federation_fingerprint_sync_label')||'Resource fingerprint exchange'}</label></div>
+                <div style="grid-column:1/-1;display:flex;align-items:center;gap:6px;"><label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="${escHtml(t('render_settings_view_opt_this_peer_into_fingerprint_exchange'))}"><input type="checkbox" id="fedPeerFormFingerprintSync" />${t('federation_fingerprint_sync_label')}</label></div>
                 <!-- Observer pull protocol: per-peer opt-in plus the two
                      numeric overrides. A blank number field stays 0 on the
                      wire, which the server maps to the global default. -->
-                <div style="grid-column:1/-1;display:flex;align-items:center;gap:6px;"><label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="${escHtml(t('federation_observer_pull_label_title')||"Opt this peer into the observer pull protocol: the daemon fetches the peer's v2 stats on an interval instead of waiting for the peer to push them (off by default).")}"><input type="checkbox" id="fedPeerFormObserverPull" />${t('federation_observer_pull_label')||'Observer pull'}</label></div>
-                <div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;"><label style="font-size:11px;color:var(--text2);white-space:nowrap;" title="${escHtml(t('federation_observer_pull_interval_title')||'Seconds between pull fetches for this peer; blank uses the server default.')}">${t('federation_observer_pull_interval')||'Pull interval (sec)'}</label><input type="number" id="fedPeerFormObserverPullInterval" class="form-input" min="1" step="1" style="flex:1;font-size:11px;" placeholder="${escHtml(t('federation_observer_pull_default_hint')||'default')}" /></div>
-                <div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;"><label style="font-size:11px;color:var(--text2);white-space:nowrap;" title="${escHtml(t('federation_observer_pull_timeout_title')||'Per-fetch timeout in seconds for this peer; blank uses the server default.')}">${t('federation_observer_pull_timeout')||'Pull timeout (sec)'}</label><input type="number" id="fedPeerFormObserverPullTimeout" class="form-input" min="1" step="1" style="flex:1;font-size:11px;" placeholder="${escHtml(t('federation_observer_pull_default_hint')||'default')}" /></div>
-                <div style="grid-column:1/-1;"><label style="font-size:11px;color:var(--text2);">${t('federation_cap_group_label') || 'Capabilities'}</label>${renderBadgeInput('fedPeerFormCaps', '', { freeform: true, placeholder: 'federation-peer…' })}</div>
-                <div style="grid-column:1/-1;"><label style="font-size:11px;color:var(--text2);">${t('channel_identity_label') || 'Channel Identity'}</label><input id="fedPeerFormChannelIdentity" class="form-input" style="width:100%;font-size:11px;" placeholder="${t('channel_identity_placeholder') || 'channel-id-or-pattern'}" title="Comma-separated channel addresses this peer monitors" /></div>
+                <div style="grid-column:1/-1;display:flex;align-items:center;gap:6px;"><label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:6px;" title="${escHtml(t('federation_observer_pull_label_title'))}"><input type="checkbox" id="fedPeerFormObserverPull" />${t('federation_observer_pull_label')}</label></div>
+                <div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;"><label style="font-size:11px;color:var(--text2);white-space:nowrap;" title="${escHtml(t('federation_observer_pull_interval_title'))}">${t('federation_observer_pull_interval')}</label><input type="number" id="fedPeerFormObserverPullInterval" class="form-input" min="1" step="1" style="flex:1;font-size:11px;" placeholder="${escHtml(t('federation_observer_pull_default_hint'))}" /></div>
+                <div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;"><label style="font-size:11px;color:var(--text2);white-space:nowrap;" title="${escHtml(t('federation_observer_pull_timeout_title'))}">${t('federation_observer_pull_timeout')}</label><input type="number" id="fedPeerFormObserverPullTimeout" class="form-input" min="1" step="1" style="flex:1;font-size:11px;" placeholder="${escHtml(t('federation_observer_pull_default_hint'))}" /></div>
+                <div style="grid-column:1/-1;"><label style="font-size:11px;color:var(--text2);">${t('federation_cap_group_label')}</label>${renderBadgeInput('fedPeerFormCaps', '', { freeform: true, placeholder: 'federation-peer…' })}</div>
+                <div style="grid-column:1/-1;"><label style="font-size:11px;color:var(--text2);">${t('channel_identity_label')}</label><input id="fedPeerFormChannelIdentity" class="form-input" style="width:100%;font-size:11px;" placeholder="${t('channel_identity_placeholder')}" title="${escHtml(t('render_settings_view_comma_separated_channel_addresses_monitors'))}" /></div>
               </div>
               <div style="display:flex;gap:6px;">
-                <button class="btn-secondary" style="font-size:11px;" onclick="submitFedPeerForm()">Save</button>
-                <button class="btn-secondary" style="font-size:11px;" onclick="hideFedPeerForm()">Cancel</button>
+                <button class="btn-secondary" style="font-size:11px;" onclick="submitFedPeerForm()">${escHtml(t('btn_save'))}</button>
+                <button class="btn-secondary" style="font-size:11px;" onclick="hideFedPeerForm()">${escHtml(t('btn_cancel'))}</button>
               </div>
               <div id="fedPeerFormError" style="font-size:11px;color:#ef4444;margin-top:4px;display:none;"></div>
             </div>
@@ -19595,7 +19594,7 @@ function renderSettingsView() {
 
         <!-- BL238 — Plugins sub-tab -->
         <div class="settings-section" data-group="plugins" style="${stab!=='plugins'?'display:none':''}">
-          ${settingsSectionHeader('plugins_list', 'Plugin Manager', 'plugins.md')}
+          ${settingsSectionHeader('plugins_list', t('render_settings_view_plugin_manager'), 'plugins.md')}
           <div id="settings-sec-plugins_list" style="${secContent('plugins_list')}">
             <div id="pluginsPanelBody"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -19609,7 +19608,7 @@ function renderSettingsView() {
              every connected registry; the apps follow whatever the web
              UI does per the issue's own note. -->
         <div class="settings-section" data-group="plugins" style="${stab!=='plugins'?'display:none':''}">
-          ${settingsSectionHeader('community_plugins', t('community_plugins_title')||'Community Plugins', 'api/plugins.md')}
+          ${settingsSectionHeader('community_plugins', t('community_plugins_title'), 'api/plugins.md')}
           <div id="settings-sec-community_plugins" style="${secContent('community_plugins')}">
             <div id="communityPluginsPanelBody"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -19626,7 +19625,7 @@ function renderSettingsView() {
              the shared saveGeneralConfigPut → PUT /api/config only — no
              other write path. -->
         <div class="settings-section" data-group="plugins" style="${stab!=='plugins'?'display:none':''}">
-          ${settingsSectionHeader('plugins_services', t('settings_plugin_services_title')||'Plugin services', 'plugins.md')}
+          ${settingsSectionHeader('plugins_services', t('settings_plugin_services_title'), 'plugins.md')}
           <div id="settings-sec-plugins_services" style="${secContent('plugins_services')}">
             <div id="pluginServiceSettingsBody" style="color:var(--text2);font-size:13px;padding:4px 0;">${loadingEyeBlock(t('settings_plugin_services_loading'))}</div>
           </div>
@@ -19635,7 +19634,7 @@ function renderSettingsView() {
         <!-- v6.12.4 — Proxy Resilience now appears AFTER Communication
              Configuration per operator request. -->
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('proxy', 'Proxy Resilience', 'flow/proxy-flow.md')}
+          ${settingsSectionHeader('proxy', t('render_settings_view_proxy_resilience'), 'flow/proxy-flow.md')}
           <div id="settings-sec-proxy" style="${secContent('proxy')}">
             <div id="proxySettings" style="color:var(--text2);font-size:13px;padding:4px 0;">${loadingEyeBlock()}</div>
           </div>
@@ -19643,7 +19642,7 @@ function renderSettingsView() {
 
         <!-- BL247 — Routing moved from standalone tab to card in Comms tab (Proxy Resilience area) -->
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('routing_rules', 'Routing Rules', 'architecture.md')}
+          ${settingsSectionHeader('routing_rules', t('render_settings_view_routing_rules'), 'architecture.md')}
           <div id="settings-sec-routing_rules" style="${secContent('routing_rules')}">
             <div id="routingPanelBody"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -19651,7 +19650,7 @@ function renderSettingsView() {
 
         <!-- BL331 parity — Channel Routing card (Settings → Comms) -->
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('channel_routing', t('channel_routing_title')||'Channel Routing', 'architecture.md')}
+          ${settingsSectionHeader('channel_routing', t('channel_routing_title'), 'architecture.md')}
           <div id="settings-sec-channel_routing" style="${secContent('channel_routing')}">
             <div id="channelRoutingPanelBody"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -19659,7 +19658,7 @@ function renderSettingsView() {
 
         <!-- BL330 — Push Notifications card (Settings → Comms) -->
         <div class="settings-section" data-group="comms" style="${stab!=='comms'?'display:none':''}">
-          ${settingsSectionHeader('push_notifications', 'Push Notifications', 'howto/push-setup.md')}
+          ${settingsSectionHeader('push_notifications', t('render_settings_view_push_notifications'), 'howto/push-setup.md')}
           <div id="settings-sec-push_notifications" style="${secContent('push_notifications')}">
             <div id="pushNotificationsPanel" style="color:var(--text2);font-size:13px;padding:4px 0;">${loadingEyeBlock()}</div>
           </div>
@@ -19667,7 +19666,7 @@ function renderSettingsView() {
 
         <!-- BL247 — Orchestrator moved from standalone tab to card in Automata tab -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('orchestrator_graphs', 'Automata Orchestrator', 'architecture.md')}
+          ${settingsSectionHeader('orchestrator_graphs', t('render_settings_view_automata_orchestrator'), 'architecture.md')}
           <div id="settings-sec-orchestrator_graphs" style="${secContent('orchestrator_graphs')}">
             <div id="orchestratorPanelBody"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -19675,14 +19674,14 @@ function renderSettingsView() {
 
         <!-- BL221 (v6.2.0) Phase 3 — Settings → Automata tab -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_scan', t('guardrail_library_title') || 'Guardrail Library')}
+          ${settingsSectionHeader('automata_scan', t('guardrail_library_title'))}
           <div id="settings-sec-automata_scan" style="${secContent('automata_scan')}">
             <div id="automataSettingsScanPanel" style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
           </div>
         </div>
 
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_autonomous', 'Autonomous Config')}
+          ${settingsSectionHeader('automata_autonomous', t('render_settings_view_autonomous_config'))}
           <div id="settings-sec-automata_autonomous" style="${secContent('automata_autonomous')}">
             <div id="automataSettingsAutonomousPanel" style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
           </div>
@@ -19704,21 +19703,21 @@ function renderSettingsView() {
 
         <!-- BL221 parity — Type Registry card (Settings → Automata) -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_type_registry', t('automata_type_registry_title')||'Type Registry', 'architecture.md')}
+          ${settingsSectionHeader('automata_type_registry', t('automata_type_registry_title'), 'architecture.md')}
           <div id="settings-sec-automata_type_registry" style="${secContent('automata_type_registry')}">
             <div id="automataTypeRegistryPanel"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
         </div>
 
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_workload_roles', t('workload_roles_title')||'Workload Roles')}
+          ${settingsSectionHeader('automata_workload_roles', t('workload_roles_title'))}
           <div id="settings-sec-automata_workload_roles" style="${secContent('automata_workload_roles')}">
             <div id="workloadRolesPanel"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
         </div>
 
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_tag_registry', _tagT('tag_registry_title', 'Tag Registry'))}
+          ${settingsSectionHeader('automata_tag_registry', t('tag_registry_title'))}
           <div id="settings-sec-automata_tag_registry" style="${secContent('automata_tag_registry')}">
             <div id="automataTagRegistryPanel"><div style="text-align:center;padding:24px;color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
           </div>
@@ -19726,7 +19725,7 @@ function renderSettingsView() {
 
         <!-- BL303 S2 — Guardrail Profiles section -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_guardrail_profiles', t('guardrail_profile_title') || 'Guardrail Profiles')}
+          ${settingsSectionHeader('automata_guardrail_profiles', t('guardrail_profile_title'))}
           <div id="settings-sec-automata_guardrail_profiles" style="${secContent('automata_guardrail_profiles')}">
             <div id="automataGuardrailProfilesPanel" style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
           </div>
@@ -19734,7 +19733,7 @@ function renderSettingsView() {
 
         <!-- BL410 Phase 1 — Retry Profiles section -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_retry_profiles', t('retry_profile_title') || 'Retry Profiles')}
+          ${settingsSectionHeader('automata_retry_profiles', t('retry_profile_title'))}
           <div id="settings-sec-automata_retry_profiles" style="${secContent('automata_retry_profiles')}">
             <div id="automataRetryProfilesPanel" style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
           </div>
@@ -19742,7 +19741,7 @@ function renderSettingsView() {
 
         <!-- BL255 v6.7.0 — Skill Registries (full CRUD + connect/browse/sync/unsync) -->
         <div class="settings-section" data-group="automata" style="${stab!=='automata'?'display:none':''}">
-          ${settingsSectionHeader('automata_skills', t('skills_section_title') || 'Skill Registries')}
+          ${settingsSectionHeader('automata_skills', t('skills_section_title'))}
           <div id="settings-sec-automata_skills" style="${secContent('automata_skills')}">
             <div id="automataSettingsSkillsPanel" style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div>
           </div>
@@ -19881,16 +19880,16 @@ function loadAgentsConfig() {
   // Settings-tab federation pass (2026-10-08): was raw, non-proxy-aware.
   apiFetch('/api/config')
     .then(cfg => {
-      if (!cfg) { panel.innerHTML = '<em style="color:var(--error);">load failed</em>'; return; }
+      if (!cfg) { panel.innerHTML = '<em style="color:var(--error);">' + escHtml(t('load_agents_config_load_failed')) + '</em>'; return; }
       const a = cfg.agents || {};
       const fields = [
-        ['image_prefix', 'Image prefix', 'text', a.image_prefix || '', 'Registry path prepended to image names. Example: harbor.example.com/datawatch'],
-        ['image_tag', 'Image tag', 'text', a.image_tag || '', 'Tag pulled. Empty falls back to "v" + daemon version. Use "latest" for cutting edge.'],
-        ['docker_bin', 'Docker binary', 'text', a.docker_bin || '', 'Default "docker"; set to "podman" for rootless.'],
-        ['kubectl_bin', 'kubectl binary', 'text', a.kubectl_bin || '', 'Default "kubectl"; set to "oc" for OpenShift or a vendored path.'],
-        ['callback_url', 'Callback URL', 'text', a.callback_url || '', 'URL workers dial home to. Empty = derive from server bind. Required when daemon binds 0.0.0.0 (Pods can\'t reach 0.0.0.0).'],
-        ['bootstrap_token_ttl_seconds', 'Bootstrap token TTL (s)', 'number', a.bootstrap_token_ttl_seconds || 0, 'How long bootstrap tokens stay valid. Default 300.'],
-        ['worker_bootstrap_deadline_seconds', 'Worker bootstrap deadline (s)', 'number', a.worker_bootstrap_deadline_seconds || 0, 'Hard cap on time a worker has to call /api/agents/bootstrap. Default 60.'],
+        ['image_prefix', t('load_agents_config_image_prefix'), 'text', a.image_prefix || '', t('load_agents_config_registry_path_prepended_image_names')],
+        ['image_tag', t('load_agents_config_image_tag'), 'text', a.image_tag || '', t('load_agents_config_tag_pulled_empty_falls_back')],
+        ['docker_bin', t('load_agents_config_docker_binary'), 'text', a.docker_bin || '', t('load_agents_config_default_docker_set_podman_rootless')],
+        ['kubectl_bin', t('load_agents_config_kubectl_binary'), 'text', a.kubectl_bin || '', t('load_agents_config_default_kubectl_set_oc_openshift')],
+        ['callback_url', t('load_agents_config_callback_url'), 'text', a.callback_url || '', t('load_agents_config_url_workers_dial_home_to')],
+        ['bootstrap_token_ttl_seconds', t('load_agents_config_bootstrap_token_ttl_s'), 'number', a.bootstrap_token_ttl_seconds || 0, t('load_agents_config_how_long_bootstrap_tokens_stay_valid')],
+        ['worker_bootstrap_deadline_seconds', t('load_agents_config_worker_bootstrap_deadline_s'), 'number', a.worker_bootstrap_deadline_seconds || 0, t('load_agents_config_hard_cap_on_time_worker_has')],
       ];
       const rows = fields.map(([key, label, type, val, hint]) =>
         `<div class="settings-row" style="flex-direction:column;align-items:stretch;gap:4px;margin-bottom:8px;">
@@ -19901,7 +19900,7 @@ function loadAgentsConfig() {
       ).join('');
       panel.innerHTML = rows +
         `<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px;">
-          <button class="btn-secondary" onclick="saveAgentsConfig()">Save</button>
+          <button class="btn-secondary" onclick="saveAgentsConfig()">${escHtml(t('btn_save'))}</button>
         </div>`;
     })
     .catch(err => { panel.innerHTML = '<em style="color:var(--error);">' + escHtml(String(err)) + '</em>'; });
@@ -19921,7 +19920,7 @@ function slidingSwitchHTML(safeJ, disabled, issueText, onChangeFn) {
   const on = !disabled;
   const issue = issueText && String(issueText).trim();
   const issueBadge = issue
-    ? `<span class="ss-badge" title="${escHtml(issue)} — click to retry" style="margin-left:4px;color:var(--error);font-weight:700;font-size:12px;cursor:help;">!</span>`
+    ? `<span class="ss-badge" title="${escHtml(t('sliding_switch_html_click_to_retry', [issue]))}" style="margin-left:4px;color:var(--error);font-weight:700;font-size:12px;cursor:help;">!</span>`
     : '';
   return `<label class="sliding-switch" style="display:inline-flex;align-items:center;gap:0;cursor:pointer;user-select:none;" onclick="event.preventDefault();event.stopPropagation();${onChangeFn}(${safeJ}, ${disabled})">
     <span class="ss-track" style="position:relative;display:inline-block;width:30px;height:16px;background:${on ? 'var(--success,#10b981)' : 'var(--border)'};border-radius:8px;transition:background 0.15s;">
@@ -22908,8 +22907,8 @@ function saveAgentsConfig() {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-    .then(() => showToast('Container Worker config saved (some keys need restart to apply)', 'success', 3000))
-    .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+    .then(() => showToast(t('save_agents_config_container_worker_config_saved'), 'success', 3000))
+    .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
 }
 window.saveAgentsConfig = saveAgentsConfig;
 
@@ -23043,12 +23042,12 @@ function loadAboutOrphanedTmux() {
     .then(data => {
       const orphans = (data && data.orphaned_tmux) || [];
       const list = orphans.length === 0
-        ? `<span style="color:var(--text2);">No orphan tmux sessions detected.</span>`
+        ? `<span style="color:var(--text2);">${escHtml(t('load_about_orphaned_tmux_no_orphan_sessions_detected'))}</span>`
         : orphans.map(n => `<code style="color:var(--text2);">${escHtml(n)}</code>`).join(' &middot; ');
-      const btn = `<button class="btn-secondary" style="font-size:11px;margin-top:4px;" ${orphans.length ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'} onclick="killOrphanedTmux()">Kill all orphaned${orphans.length ? ` (${orphans.length})` : ''}</button>`;
+      const btn = `<button class="btn-secondary" style="font-size:11px;margin-top:4px;" ${orphans.length ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'} onclick="killOrphanedTmux()">${escHtml(t('load_about_orphaned_tmux_kill_all_orphaned'))}${orphans.length ? ` (${orphans.length})` : ''}</button>`;
       el.innerHTML = list + '<br>' + btn;
     })
-    .catch(() => { el.textContent = 'unavailable'; });
+    .catch(() => { el.textContent = t('settings_finished_oneshots_unavailable'); });
 }
 window.loadAboutOrphanedTmux = loadAboutOrphanedTmux;
 
@@ -23073,14 +23072,14 @@ function loadAboutFinishedOneShots() {
 window.loadAboutFinishedOneShots = loadAboutFinishedOneShots;
 
 function cleanupFinishedOneShots() {
-  showConfirmModal(t('settings_finished_oneshots_confirm')||'Close finished one-shot sessions? Each runs the validation gate before any commit.', () => {
+  showConfirmModal(t('settings_finished_oneshots_confirm'), () => {
     apiFetch('/api/sessions/finished-oneshots', { method: 'POST' })
       .then(data => {
         const n = ((data && data.reaped) || []).length;
-        showToast(`${n} ${t('settings_finished_oneshots_closed')||'finished one-shot session(s) closed'}`, 'success', 2000);
+        showToast(`${n} ${t('settings_finished_oneshots_closed')}`, 'success', 2000);
         loadAboutFinishedOneShots();
       })
-      .catch(() => showToast(t('settings_finished_oneshots_failed')||'Failed to clean up one-shots', 'error'));
+      .catch(() => showToast(t('settings_finished_oneshots_failed'), 'error'));
   });
 }
 window.cleanupFinishedOneShots = cleanupFinishedOneShots;
@@ -23170,7 +23169,7 @@ function toggleConfigViewerEdit() {
     ta.style.display = 'none';
     body.style.display = '';
     saveBtn.style.display = 'none';
-    editBtn.textContent = t('config_viewer_edit') || 'Edit';
+    editBtn.textContent = t('config_viewer_edit');
     if (result) result.textContent = '';
     if (window._configViewerStored) loadConfigViewer();
   } else {
@@ -23178,7 +23177,7 @@ function toggleConfigViewerEdit() {
     body.style.display = 'none';
     ta.style.display = '';
     saveBtn.style.display = '';
-    editBtn.textContent = t('config_viewer_cancel') || 'Cancel';
+    editBtn.textContent = t('config_viewer_cancel');
   }
 }
 window.toggleConfigViewerEdit = toggleConfigViewerEdit;
@@ -23596,7 +23595,7 @@ const NON_LLM_BACKENDS = new Set(['shell']);
 // Kept as a set for legacy reference but no longer used to filter the dropdown.
 
 function renderBackendSelect(id, current, onchange, planningOnly) {
-  const opts = ['<option value="">(inherit)</option>'];
+  const opts = [`<option value="">${escHtml(t('new_prd_inherit'))}</option>`];
   // GATE alpha.36 (operator 2026-05-10): drop shell, ensure council
   // appears in the wizard backend list. opencode-acp / opencode-prompt
   // already appear as separate backends from the API and are kept —
@@ -23620,7 +23619,7 @@ function renderBackendSelect(id, current, onchange, planningOnly) {
     opts.push(`<option value="council" ${current === 'council' ? 'selected' : ''}>council</option>`);
   }
   if (current && !opts.some(o => o.includes(`value="${escHtml(current)}"`))) {
-    opts.push(`<option value="${escHtml(current)}" selected>${escHtml(current)} (not configured)</option>`);
+    opts.push(`<option value="${escHtml(current)}" selected>${escHtml(t('render_backend_select_not_configured', [current]))}</option>`);
   }
   const onchangeAttr = onchange ? `onchange="${onchange}"` : '';
   return `<select id="${id}" class="form-select" ${onchangeAttr}>${opts.join('')}</select>`;
