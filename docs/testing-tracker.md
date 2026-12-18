@@ -11,6 +11,18 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Landing 1218b: three accepted pieces on v9.188.23 — v9.188.24
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Web app texts in the Automaton modals, comm and memory settings, wizards and dependency graph are translated | `bundle parity`, `no English left: <function>`, `no English fallback: <function>`, `one real language`, `the Automaton row progress bar draws done, total and percent in English and German` in `app-pwa-literals-p3.test.js`; `TestLocales_CommonNavKeysPresent`; `TestWebProxyScreenKeysEqualTheTable` | `node --test internal/server/web/app-pwa-literals-p3.test.js`; `go test ./internal/server/ -run 'Locales\|Locale' -count=1 -timeout 30m` | The real `app.js` draws only locale keys with a pseudo bundle, an empty bundle and the German bundle; the progress line has its own key `render_progress_bar_tasks_pct` | node / Go unit | **Yes** | Pass | **No** | TR-PWA-LITERALS-3-REBASE-again-again; run on the landing branch |
+| Web app settings, ACME and LLM toasts, profile delete and Automaton modal texts translated (keys of TR-PWA-LITERALS-3) | story `TS-883` (`scripts/test-stories/TS-883.sh`, `scripts/test-stories/pwa/TS-883.mjs`) | `bash scripts/run-tests.sh --stories=TS-883` | German settings, toasts and Automaton modals in a real browser | E2E (sandbox daemon, browser) | **Yes** | Pass | **Yes** | run on the landing branch against a sandbox daemon |
+| Web app general settings field labels are locale keys | `bundle parity`, `no English left`, `no English fallback`, `one real language`, `every language` in `app-pwa-literals-p3a.test.js` | `node --test internal/server/web/app-pwa-literals-p3a.test.js`; `go test ./internal/server/ -run 'Locales\|Locale' -count=1` | Every converted label comes from its locale key in all five bundles; none says PRD or carries a tracker id | node / Go unit | **Yes** | Pass | **No** | TR-PWA-LITERALS-3A-again, carried by TR-PWA-LITERALS-3-REBASE-again-again |
+| Web app general settings labels in German in a real browser | story `TS-889` (`scripts/test-stories/TS-889.sh`, `scripts/test-stories/pwa/TS-889.mjs`) | `bash scripts/run-tests.sh --stories=TS-889` | Each of the 63 converted general settings rows shows the whole German label | E2E (sandbox daemon, browser) | **Yes** | Pass | **Yes** | run on the landing branch against a sandbox daemon |
+| PWA daemon replies: a notification frame with the code `session_not_found` shows the German text in the alert dock | story `TS-896` (`scripts/test-stories/TS-896.sh`, `scripts/test-stories/pwa/TS-896.mjs`) | `bash scripts/run-tests.sh --stories=TS-896` | The alert dock shows `Sitzung testhost-ab12 nicht gefunden`, not the English sentence, and the id-less text when there is no id | E2E (sandbox daemon, browser) | **Yes** | Pass | **Yes** | FIX-REPLY-SHAPE-DOCK-STORY; run on the landing branch against a sandbox daemon |
+
+---
+
 ## Landing 1218: accepted pieces of landing-ready-2026-12-18 — v9.188.23
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

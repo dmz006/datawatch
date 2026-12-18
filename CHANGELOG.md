@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The web app texts in the Automaton modals, comm and memory settings, wizards and dependency graph are shown in the language of the person.
+- The labels of all 63 fields of the general settings table (log level, update schedule, session limits, scheduled command settle time, Automata planning, verification and approval, retry ceiling, orchestrator limits, plugins, voice transcription and others) are shown in the language of the person; the four labels that named PRDs or a tracker id now say Automata and carry no tracker id.
+- The progress line of an Automaton row ("done/total tasks · percent") has its own locale key, `render_progress_bar_tasks_pct`, in English, German, Spanish, French and Japanese; the two-argument key `render_progress_bar_tasks` is unchanged.
+
+### Internal
+- The last six smoke and live-check scripts read an alert by its own code and args, not by `external` and the old English title.
+- Browser stories TS-883 and TS-889 read the German settings and the general settings labels of the web app, and TS-896 reads the German text of the `session_not_found` alert in the alert dock.
+
 ## v9.188.23 — daemon replies and alerts as a code and values, web app texts translated, small fixes
 
 
