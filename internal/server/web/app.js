@@ -27531,9 +27531,9 @@ const COMMS_CONFIG_FIELDS = [
 
 const GENERAL_CONFIG_FIELDS = [
   { id: 'dw', section: 'datawatch', docs: 'howto/setup-and-install.md', fields: [
-    { key: 'session.log_level', label: 'Log level', type: 'select', options: ['info','debug','warn','error'] },
-    { key: 'server.auto_restart_on_config', label: 'Auto-restart on config save', type: 'toggle' },
-    { key: 'session.llm_backend', label: 'Default LLM backend', type: 'llm_select' },
+    { key: 'session.log_level', label: '', labelKey: 'settings_session_log_level_label', type: 'select', options: ['info','debug','warn','error'] },
+    { key: 'server.auto_restart_on_config', label: '', labelKey: 'settings_server_auto_restart_on_config_label', type: 'toggle' },
+    { key: 'session.llm_backend', label: '', labelKey: 'settings_session_llm_backend_label', type: 'llm_select' },
     // Memory ceiling: the share of host memory a verification run may use,
     // bounded by a floor and a cap. Each has a ? help entry that opens the
     // memory ceiling section of the operations docs.
@@ -27578,13 +27578,13 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'mcp.allow_sensitive_writes', label: 'Allow sensitive writes', labelKey: 'settings.sensitive_writes.allow', helpKey: 'settings.sensitive_writes.allow_help', type: 'toggle' },
   ]},
   { id: 'autoupdate', section: 'Auto-Update', docs: 'howto/daemon-operations.md', fields: [
-    { key: 'update.enabled', label: 'Enabled', type: 'toggle' },
-    { key: 'update.schedule', label: 'Schedule', type: 'select', options: ['hourly','daily','weekly'] },
-    { key: 'update.time_of_day', label: 'Time of day (HH:MM)', type: 'text' },
+    { key: 'update.enabled', label: '', labelKey: 'server_enabled_label', type: 'toggle' },
+    { key: 'update.schedule', label: '', labelKey: 'settings_update_schedule_label', type: 'select', options: ['hourly','daily','weekly'] },
+    { key: 'update.time_of_day', label: '', labelKey: 'settings_update_time_of_day_label', type: 'text' },
   ]},
   // Section title "Sessions" → slug "sessions" → matches ## Sessions in datawatch-definitions.md
   { id: 'sess', section: 'Sessions', docs: 'howto/chat-and-llm-quickstart.md', fields: [
-    { key: 'session.max_sessions', label: 'Max concurrent sessions', type: 'number' },
+    { key: 'session.max_sessions', label: '', labelKey: 'settings_session_max_sessions_label', type: 'number' },
     { key: 'session.reserved_interactive', label: 'Slots reserved for interactive sessions', labelKey: 'settings_reserved_interactive', type: 'number', placeholder: '1' },
     { key: 'session.capacity_wait_seconds', label: 'Interactive session capacity wait (sec)', labelKey: 'settings_session_capacity_wait', type: 'number', placeholder: '8' },
     { key: 'session.task_delivery_window_seconds', label: 'Task delivery wait per attempt (sec)', labelKey: 'settings_session_task_delivery_window', type: 'number', placeholder: '60' },
@@ -27595,25 +27595,25 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'session.store_field_cap_kb', label: 'Session store inline field cap (KB)', labelKey: 'settings_session_store_field_cap_kb', helpKey: 'settings_session_store_field_cap_kb_help', type: 'number', placeholder: '256' },
     { key: 'session.store_side_file_cap_kb', label: 'Automaton store side-file threshold (KB)', labelKey: 'settings_session_store_side_file_cap_kb', helpKey: 'settings_session_store_side_file_cap_kb_help', type: 'number', placeholder: '64' },
     { key: 'session.finished_idle_close_minutes', label: 'End finished idle sessions after (min; 0 = off)', labelKey: 'settings_session_finished_idle_close', helpKey: 'settings_session_finished_idle_close_help', type: 'number', placeholder: '0' },
-    { key: 'session.input_idle_timeout', label: 'Input idle timeout (sec)', type: 'number' },
+    { key: 'session.input_idle_timeout', label: '', labelKey: 'settings_session_input_idle_timeout_label', type: 'number' },
     { key: 'session.liveness_window_seconds', label: 'Liveness window (sec)', labelKey: 'settings_session_liveness_window_label', hintKey: 'settings_session_liveness_window_hint', type: 'number', placeholder: '120' },
     { key: 'session.liveness_idle_timeout_overrides', label: 'Liveness idle timeouts by backend', labelKey: 'settings_session_liveness_overrides_label', hintKey: 'settings_session_liveness_overrides_hint', type: 'json_map', placeholder: '{"pi": 300}' },
-    { key: 'session.tail_lines', label: 'Tail lines', type: 'number' },
-    { key: 'session.alert_context_lines', label: 'Alert context lines', type: 'number', placeholder: '10' },
-    { key: 'session.default_project_dir', label: 'Default project dir', type: 'dir_browse' },
+    { key: 'session.tail_lines', label: '', labelKey: 'settings_session_tail_lines_label', type: 'number' },
+    { key: 'session.alert_context_lines', label: '', labelKey: 'settings_session_alert_context_lines_label', type: 'number', placeholder: '10' },
+    { key: 'session.default_project_dir', label: '', labelKey: 'settings_session_default_project_dir_label', type: 'dir_browse' },
     { key: 'server.allowed_project_roots', label: 'Extra allowed project roots (comma-separated)', labelKey: 'settings_allowed_project_roots', helpKey: 'settings_allowed_project_roots_help', type: 'text', placeholder: '/srv/projects, ~/work', csv: true },
-    { key: 'session.root_path', label: 'File browser root path', type: 'dir_browse' },
-    { key: 'session.console_cols', label: 'Default console width (cols)', type: 'number', placeholder: '80' },
-    { key: 'session.console_rows', label: 'Default console height (rows)', type: 'number', placeholder: '24' },
-    { key: 'server.recent_session_minutes', label: 'Recent session visibility (min)', type: 'number' },
+    { key: 'session.root_path', label: '', labelKey: 'settings_session_root_path_label', type: 'dir_browse' },
+    { key: 'session.console_cols', label: '', labelKey: 'settings_session_console_cols_label', type: 'number', placeholder: '80' },
+    { key: 'session.console_rows', label: '', labelKey: 'settings_session_console_rows_label', type: 'number', placeholder: '24' },
+    { key: 'server.recent_session_minutes', label: '', labelKey: 'settings_server_recent_session_minutes_label', type: 'number' },
     { key: 'server.session_summary_terminal_limit', label: 'Session summary: ended sessions kept (0 = all)', labelKey: 'settings_session_summary_terminal_limit', type: 'number', placeholder: '50' },
     { key: 'server.session_summary_text_chars', label: 'Session summary: text length (chars)', labelKey: 'settings_session_summary_text_chars', type: 'number', placeholder: '200' },
     { key: 'server.ws_session_list_default', label: 'Live session updates (clients without hello)', labelKey: 'settings_ws_session_list_default', type: 'select', options: ['full', 'delta'] },
     { key: 'server.ws_output_scope_default', label: 'Live terminal output (clients without hello)', labelKey: 'settings_ws_output_scope_default', type: 'select', options: ['all', 'subscribed'] },
     { key: 'server.api_gzip', label: 'Compress API responses (gzip)', labelKey: 'settings_api_gzip', type: 'toggle' },
     { key: 'server.api_gzip_min_bytes', label: 'API compression threshold (bytes)', labelKey: 'settings_api_gzip_min_bytes', type: 'number', placeholder: '1024' },
-    { key: 'session.auto_git_init', label: 'Auto git init', type: 'toggle' },
-    { key: 'session.auto_git_commit', label: 'Auto git commit', type: 'toggle' },
+    { key: 'session.auto_git_init', label: '', labelKey: 'new_session_auto_git_init', type: 'toggle' },
+    { key: 'session.auto_git_commit', label: '', labelKey: 'new_session_auto_git_commit', type: 'toggle' },
     // Git push-on-complete (git.push_*): what to push when finished work is
     // committed. The renderer resolves the select value from
     // cfg.git.push_on_complete (key split + reduce), so the stored value is
@@ -27637,8 +27637,8 @@ const GENERAL_CONFIG_FIELDS = [
     // custom row draws all three controls from the config object; see
     // releaseSettingsSectionHTML.
     { key: 'release.section', type: 'release_section' },
-    { key: 'session.kill_sessions_on_exit', label: 'Kill sessions on exit', type: 'toggle' },
-    { key: 'session.mcp_max_retries', label: 'MCP auto-retry limit', type: 'number' },
+    { key: 'session.kill_sessions_on_exit', label: '', labelKey: 'settings_session_kill_sessions_on_exit_label', type: 'toggle' },
+    { key: 'session.mcp_max_retries', label: '', labelKey: 'settings_session_mcp_max_retries_label', type: 'number' },
     { key: 'session.schedule_settle_ms', label: 'Scheduled command settle (ms) — B30', type: 'number' },
     { key: 'session.input_filters_enabled', label: 'Let output filters type into sessions', labelKey: 'settings_input_filters_enabled', helpKey: 'settings_input_filters_enabled_help', docsKey: 'settings_input_filters_enabled', type: 'toggle' },
     // UI prompt handling — Claude Code interstitial prompts: the on/off
@@ -27651,14 +27651,14 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'session.ui_prompt_dismiss_delay_seconds', label: 'UI prompt dismiss delay (sec, 0 = at once)', labelKey: 'settings_ui_prompt_dismiss_delay_seconds', helpKey: 'settings_ui_prompt_dismiss_delay_seconds_help', docsKey: 'settings_ui_prompt_dismiss_delay_seconds', type: 'number', min: 0, step: 1, placeholder: '5', onchange: "savePromptNumberSetting('session.ui_prompt_dismiss_delay_seconds', this.value, 0)" },
     { key: 'session.ui_prompt_clear_bound_seconds', label: 'UI prompt clear bound (sec)', labelKey: 'settings_ui_prompt_clear_bound_seconds', helpKey: 'settings_ui_prompt_clear_bound_seconds_help', docsKey: 'settings_ui_prompt_clear_bound_seconds', type: 'number', min: 1, step: 1, placeholder: '30', onchange: "savePromptNumberSetting('session.ui_prompt_clear_bound_seconds', this.value, 1)" },
     { key: 'session.ui_prompt_max_attempts', label: 'UI prompt max attempts', labelKey: 'settings_ui_prompt_max_attempts', helpKey: 'settings_ui_prompt_max_attempts_help', docsKey: 'settings_ui_prompt_max_attempts', type: 'number', min: 1, step: 1, placeholder: '2', onchange: "savePromptNumberSetting('session.ui_prompt_max_attempts', this.value, 1)" },
-    { key: 'server.suppress_active_toasts', label: 'Suppress toasts for active session', type: 'toggle' },
+    { key: 'server.suppress_active_toasts', label: '', labelKey: 'settings_server_suppress_active_toasts_label', type: 'toggle' },
   ]},
   // Section title "Session AI Summarizer" → slug "session-ai-summarizer" →
   // matches ### Session AI summarizer in datawatch-definitions.md.
   { id: 'summarizer', section: 'Session AI Summarizer', fields: [
     { key: 'session.summarizer.enabled', label: 'Summarize last response', labelKey: 'session_summarizer_enabled', type: 'toggle' },
     { key: 'session.summarizer.llm_ref', label: 'Summarizer LLM', labelKey: 'session_summarizer_llm', type: 'llm_summarizer' },
-    { key: 'session.summarizer.model', label: 'Summarizer model', type: 'summarizer_model' },
+    { key: 'session.summarizer.model', label: '', labelKey: 'settings_session_summarizer_model_label', type: 'summarizer_model' },
   ]},
   // GH#201 — HTTP access / WS lifecycle / auth-failure log.
   { id: 'audit', section: 'Audit & Access Log', fields: [
@@ -27693,13 +27693,13 @@ const GENERAL_CONFIG_FIELDS = [
   // be in LLM"). The fuller version with auto_update + update_check_interval
   // lives in LLM_CONFIG_FIELDS at the same id='rtk'.
   { id: 'pipeline', section: 'Pipelines (Session Chaining)', docs: 'howto/pipeline-chaining.md', fields: [
-    { key: 'pipeline.max_parallel', label: 'Max parallel tasks (0 = default 3)', type: 'number', placeholder: '3' },
-    { key: 'pipeline.default_backend', label: 'Default backend (empty = session default)', type: 'text' },
+    { key: 'pipeline.max_parallel', label: '', labelKey: 'settings_pipeline_max_parallel_label', type: 'number', placeholder: '3' },
+    { key: 'pipeline.default_backend', label: '', labelKey: 'settings_pipeline_default_backend_label', type: 'text' },
   ]},
   // scheduled-jobs results: how many latest posted results each
   // schedule name retains before the oldest are evicted.
   { id: 'results', section: 'Scheduled Job Results', fields: [
-    { key: 'results.schedule_history_limit', label: 'Results kept per schedule (min 1, default 20)', type: 'number', min: 1, placeholder: '20' },
+    { key: 'results.schedule_history_limit', label: '', labelKey: 'settings_results_schedule_history_limit_label', type: 'number', min: 1, placeholder: '20' },
   ]},
   // scheduled spawns: how a schedule is re-armed after a start that failed.
   // A full session cap or cooldown is a wait, never a failure, in every mode.
@@ -27804,11 +27804,11 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'projects_defaults.major_trigger', label: '', labelKey: 'settings_projects_defaults_major_trigger', helpKey: 'settings_projects_defaults_major_trigger_help', helpDocs: 'howto/project-automation-policy.md#daemon-level-project-defaults', type: 'select', options: ['manual', 'milestone', 'never'], default: 'manual' },
   ]},
   { id: 'autonomous', section: 'Autonomous Automata planning', docs: 'howto/autonomous-planning.md', fields: [
-    { key: 'autonomous.enabled', label: 'Enable autonomous loop', type: 'toggle' },
+    { key: 'autonomous.enabled', label: '', labelKey: 'settings_autonomous_enabled_label', type: 'toggle' },
     { key: 'autonomous.planning_routing.enabled', label: 'Route Automata planning by rules', labelKey: 'planning_routing_field_enabled', type: 'toggle' },
     { key: 'autonomous.planning_routing.shadow', label: 'Record planning routing without applying it (shadow)', labelKey: 'planning_routing_field_shadow', type: 'toggle' },
     { key: 'autonomous.tmux_kill_guard', label: 'Worker tmux kill guard', labelKey: 'settings_tmux_kill_guard', type: 'toggle' },
-    { key: 'autonomous.poll_interval_seconds', label: 'Poll interval (sec)', type: 'number', placeholder: '30' },
+    { key: 'autonomous.poll_interval_seconds', label: '', labelKey: 'settings_autonomous_poll_interval_seconds_label', type: 'number', placeholder: '30' },
     { key: 'autonomous.max_concurrent_tasks', label: 'Max concurrent tasks per Automaton (1 = one at a time)', labelKey: 'settings_max_concurrent_tasks', type: 'number', placeholder: '1' },
     // Verifier headroom gates: a verifier cap above 1 and a verifier_slots write above 1
     // need a fresh measurement with this much free memory left. 0 or unset is the default.
@@ -27853,9 +27853,9 @@ const GENERAL_CONFIG_FIELDS = [
     // same dropdown as the New PRD modal (enabled+available, no
     // shell), with a paired model dropdown that refreshes on backend
     // change.
-    { key: 'autonomous.planning_backend', label: 'Planning backend', type: 'llm_backend', pairedModelKey: 'autonomous.planning_model' },
-    { key: 'autonomous.planning_model', label: 'Planning model', type: 'llm_model', backendKey: 'autonomous.planning_backend' },
-    { key: 'autonomous.planning_timeout_seconds', label: 'Planning timeout (sec, 0=effort default)', type: 'number', placeholder: '0' },
+    { key: 'autonomous.planning_backend', label: '', labelKey: 'settings_autonomous_planning_backend_label', type: 'llm_backend', pairedModelKey: 'autonomous.planning_model' },
+    { key: 'autonomous.planning_model', label: '', labelKey: 'settings_autonomous_planning_model_label', type: 'llm_model', backendKey: 'autonomous.planning_backend' },
+    { key: 'autonomous.planning_timeout_seconds', label: '', labelKey: 'settings_autonomous_planning_timeout_seconds_label', type: 'number', placeholder: '0' },
     { key: 'autonomous.verification_timeout_seconds', label: 'Verifier/guardrail session timeout (sec, 0=30m)', labelKey: 'settings_verification_timeout', type: 'number', placeholder: '1800' },
     // Judges (Automaton guardrail, plan review, other autonomous judges)
     // try these backends in order, one attempt each. Empty follows the
@@ -27883,14 +27883,14 @@ const GENERAL_CONFIG_FIELDS = [
     // never written — so they're deliberately NOT exposed here;
     // planning_backend above is already the current field.
     { key: 'autonomous.planning_effort', label: 'Planning effort', labelKey: 'settings_planning_effort', type: 'select', options: ['', 'quick', 'normal', 'high', 'max'] },
-    { key: 'autonomous.verification_backend', label: 'Verification backend', type: 'llm_backend', pairedModelKey: 'autonomous.verification_model' },
-    { key: 'autonomous.verification_model', label: 'Verification model', type: 'llm_model', backendKey: 'autonomous.verification_backend' },
+    { key: 'autonomous.verification_backend', label: '', labelKey: 'task_routing_col_verification_backend', type: 'llm_backend', pairedModelKey: 'autonomous.verification_model' },
+    { key: 'autonomous.verification_model', label: '', labelKey: 'task_routing_col_verification_model', type: 'llm_model', backendKey: 'autonomous.verification_backend' },
     { key: 'autonomous.verification_effort', label: 'Verification effort', labelKey: 'settings_verification_effort', type: 'select', options: ['', 'quick', 'normal', 'high', 'max'] },
     // v8.36.9 — ordered LLM registry names the verifier load-balances
     // capacity across (e.g. ollama-datawatch, ollama-local-node), tried
     // in order, whichever has free node capacity wins. Empty = single-
     // backend behavior via verification_backend above.
-    { key: 'autonomous.verification_backends', label: 'Verification backends (load-balance, comma-separated)', type: 'text', placeholder: 'ollama-datawatch, ollama-local-node', csv: true },
+    { key: 'autonomous.verification_backends', label: '', labelKey: 'settings_autonomous_verification_backends_label', type: 'text', placeholder: 'ollama-datawatch, ollama-local-node', csv: true },
     { key: 'autonomous.task_override_statuses', label: 'Automaton statuses that accept LLM overrides', labelKey: 'settings_task_override_statuses', type: 'text', placeholder: 'needs_review, revisions_asked, cancelled, blocked', csv: true },
     // Path patterns the autonomous snapshot must never `git add`
     // (e.g. secret files, out-of-scope trees). Blank entries are
@@ -27923,19 +27923,19 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'autonomous.auto_fix_retries', label: 'Auto-fix retries', labelKey: 'settings_auto_fix_retries', helpKey: 'settings_auto_fix_retries_help', type: 'number', placeholder: '1' },
     // BL366 (v8.16.0) — git-diff grounding for the verifier.
     { key: 'autonomous.verifier_diff_max_bytes', label: 'Verifier diff max bytes', labelKey: 'settings_verifier_diff_max_bytes', type: 'number', placeholder: '0' },
-    { key: 'autonomous.security_scan', label: 'Run security scan before commit', type: 'toggle' },
+    { key: 'autonomous.security_scan', label: '', labelKey: 'settings_autonomous_security_scan_label', type: 'toggle' },
     // File extensions the security scan covers. Empty = the scanner's
     // built-in defaults (.py, .pyw); non-empty = exactly those extensions.
-    { key: 'autonomous.security_scan_extensions', label: 'Security scan extensions (default .py, .pyw)', type: 'text', placeholder: '.py, .pyw', csv: true },
+    { key: 'autonomous.security_scan_extensions', label: '', labelKey: 'settings_autonomous_security_scan_extensions_label', type: 'text', placeholder: '.py, .pyw', csv: true },
     // BL191 Q4 (v5.9.0) — recursive child PRDs.
-    { key: 'autonomous.max_recursion_depth', label: 'Max recursion depth (0 disables spawn-automaton)', type: 'number', placeholder: '5' },
+    { key: 'autonomous.max_recursion_depth', label: '', labelKey: 'settings_autonomous_max_recursion_depth_label', type: 'number', placeholder: '5' },
     { key: 'autonomous.auto_approve_children', label: 'Auto-approve spawned child PRDs', type: 'toggle' },
     // BL191 Q6 (v5.10.0) — guardrails-at-all-levels. Comma-separated
     // guardrail names (rules, security, release-readiness, docs-diagrams-architecture).
-    { key: 'autonomous.per_task_guardrails', label: 'Per-task guardrails', type: 'text', placeholder: 'rules, security', csv: true },
-    { key: 'autonomous.per_story_guardrails', label: 'Per-story guardrails', type: 'text', placeholder: 'release-readiness', csv: true },
+    { key: 'autonomous.per_task_guardrails', label: '', labelKey: 'settings_autonomous_per_task_guardrails_label', type: 'text', placeholder: 'rules, security', csv: true },
+    { key: 'autonomous.per_story_guardrails', label: '', labelKey: 'settings_autonomous_per_story_guardrails_label', type: 'text', placeholder: 'release-readiness', csv: true },
     // BL418 — PRD-completion rules review opt-in (off by default).
-    { key: 'autonomous.per_prd_guardrails', label: 'Automaton completion guardrails', type: 'text', placeholder: 'rules-review, ci-watch', csv: true },
+    { key: 'autonomous.per_prd_guardrails', label: '', labelKey: 'settings_autonomous_per_prd_guardrails_label', type: 'text', placeholder: 'rules-review, ci-watch', csv: true },
     // PRD/task lifecycle event kinds the built-in sinks (alert store,
     // topic push, comm fan-out) act on. Empty list = nothing new is sent
     // (current behavior, off by default); the global notify_exclude
@@ -27953,7 +27953,7 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'autonomous.notify.webhook.max_body_bytes', label: 'Webhook payload cap (bytes, 0 = 65536)', labelKey: 'settings_notify_webhook_max_body_bytes', type: 'number', placeholder: '65536' },
     { key: 'autonomous.notify.webhook.signature_tolerance_seconds', label: 'Webhook replay window for receivers (sec, 0 = 300)', labelKey: 'settings_notify_webhook_signature_tolerance', type: 'number', placeholder: '300' },
     { key: 'autonomous.notify.forwarding.enabled', label: 'Peer forwarding of lifecycle events: enabled', labelKey: 'settings_notify_forwarding_enabled', helpKey: 'settings_notify_forwarding_enabled_help', type: 'toggle' },
-    { key: 'autonomous.notify.forwarding.peer_events', label: 'Read a peer\'s lifecycle events (peer event subscriber)', type: 'toggle' },
+    { key: 'autonomous.notify.forwarding.peer_events', label: '', labelKey: 'settings_autonomous_notify_forwarding_peer_events_label', type: 'toggle' },
     { key: 'autonomous.notify.forwarding.max_hops', label: 'Forwarding hop cap (0 = 3)', labelKey: 'settings_notify_forwarding_max_hops', type: 'number', placeholder: '3' },
     { key: 'autonomous.notify.forwarding.max_attempts', label: 'Forwarding attempts per event (0 = 5)', labelKey: 'settings_notify_forwarding_max_attempts', type: 'number', placeholder: '5' },
     { key: 'autonomous.notify.forwarding.backoff_seconds', label: 'Forwarding retry delays (sec, comma-separated)', labelKey: 'settings_notify_forwarding_backoff_seconds', type: 'text', placeholder: '1, 4, 16, 64', csv: true },
@@ -27964,9 +27964,9 @@ const GENERAL_CONFIG_FIELDS = [
     // card and the per-Automaton retry-policy setter, not this generic
     // text field, so only the scalar knobs are listed here.
     { key: 'autonomous.retry_ceiling_total', label: 'Retry ceiling (total, per PRD)', type: 'number', placeholder: '5' },
-    { key: 'autonomous.infra_retry_escalate_after', label: 'Infra retry: same-config attempts before escalating', type: 'number', placeholder: '2' },
-    { key: 'autonomous.content_auto_fix_enabled', label: 'Content auto-fix enabled', type: 'toggle' },
-    { key: 'autonomous.auto_fix_skip_approval', label: 'Auto-fix work skips approval', type: 'toggle' },
+    { key: 'autonomous.infra_retry_escalate_after', label: '', labelKey: 'settings_autonomous_infra_retry_escalate_after_label', type: 'number', placeholder: '2' },
+    { key: 'autonomous.content_auto_fix_enabled', label: '', labelKey: 'settings_autonomous_content_auto_fix_enabled_label', type: 'toggle' },
+    { key: 'autonomous.auto_fix_skip_approval', label: '', labelKey: 'settings_autonomous_auto_fix_skip_approval_label', type: 'toggle' },
     // Foreign-file drift: off = warn-only; on = a task whose commit swept in
     // pre-existing uncommitted files it didn't plan is blocked.
     { key: 'autonomous.block_on_file_drift', label: 'Block on file drift', labelKey: 'settings_block_on_file_drift', type: 'toggle' },
@@ -27976,8 +27976,8 @@ const GENERAL_CONFIG_FIELDS = [
     // approval transitions every story to "awaiting_approval" and
     // the runner skips those until the operator approves each
     // individually via the per-story Approve button on the PRD card.
-    { key: 'autonomous.per_story_approval', label: 'Per-story approval gate (each story needs explicit approve)', type: 'toggle' },
-    { key: 'autonomous.continue_on_story_failure', label: 'Continue past a failed story instead of halting (default: halt)', type: 'toggle' },
+    { key: 'autonomous.per_story_approval', label: '', labelKey: 'settings_autonomous_per_story_approval_label', type: 'toggle' },
+    { key: 'autonomous.continue_on_story_failure', label: '', labelKey: 'settings_autonomous_continue_on_story_failure_label', type: 'toggle' },
     // BL367 (v8.17.0) — default quality gate config for all PRDs.
     { key: 'autonomous.default_quality_gates.enabled', label: 'Quality gates enabled (default for all PRDs)', labelKey: 'settings_quality_gates_enabled', type: 'toggle' },
     { key: 'autonomous.default_quality_gates.test_command', label: 'Quality gate test command', labelKey: 'settings_quality_gates_test_command', type: 'text', placeholder: 'go test ./...' },
@@ -28523,21 +28523,21 @@ const GENERAL_CONFIG_FIELDS = [
   // after Autonomous; Plugin framework is a daemon-extensibility
   // concern operators set up rarely.
   { id: 'orchestrator', section: 'Automata-DAG orchestrator', docs: 'howto/prd-dag-orchestrator.md', fields: [
-    { key: 'orchestrator.enabled', label: 'Enable Automata-DAG orchestrator', type: 'toggle' },
-    { key: 'orchestrator.guardrail_backend', label: 'Guardrail backend', type: 'llm_backend', pairedModelKey: 'orchestrator.guardrail_model' },
-    { key: 'orchestrator.guardrail_model', label: 'Guardrail model', type: 'llm_model', backendKey: 'orchestrator.guardrail_backend' },
-    { key: 'orchestrator.guardrail_timeout_ms', label: 'Guardrail timeout (ms)', type: 'number', placeholder: '120000' },
+    { key: 'orchestrator.enabled', label: '', labelKey: 'settings_orchestrator_enabled_label', type: 'toggle' },
+    { key: 'orchestrator.guardrail_backend', label: '', labelKey: 'settings_orchestrator_guardrail_backend_label', type: 'llm_backend', pairedModelKey: 'orchestrator.guardrail_model' },
+    { key: 'orchestrator.guardrail_model', label: '', labelKey: 'settings_orchestrator_guardrail_model_label', type: 'llm_model', backendKey: 'orchestrator.guardrail_backend' },
+    { key: 'orchestrator.guardrail_timeout_ms', label: '', labelKey: 'settings_orchestrator_guardrail_timeout_ms_label', type: 'number', placeholder: '120000' },
     { key: 'orchestrator.max_parallel_prds', label: 'Max parallel PRDs', type: 'number', placeholder: '2' },
   ]},
   { id: 'plugins', section: 'Plugin framework', docs: 'agents.md', fields: [
-    { key: 'plugins.enabled', label: 'Enable subprocess plugin framework', type: 'toggle' },
-    { key: 'plugins.dir', label: 'Plugin discovery directory', type: 'text', placeholder: '~/.datawatch/plugins' },
-    { key: 'plugins.timeout_ms', label: 'Invocation timeout (ms)', type: 'number', placeholder: '2000' },
+    { key: 'plugins.enabled', label: '', labelKey: 'settings_plugins_enabled_label', type: 'toggle' },
+    { key: 'plugins.dir', label: '', labelKey: 'settings_plugins_dir_label', type: 'text', placeholder: '~/.datawatch/plugins' },
+    { key: 'plugins.timeout_ms', label: '', labelKey: 'settings_plugins_timeout_ms_label', type: 'number', placeholder: '2000' },
   ]},
   { id: 'whisper', section: 'Voice Input (Whisper)', docs: 'howto/voice-input.md', fields: [
-    { key: 'whisper.enabled', label: 'Enable voice transcription', type: 'toggle' },
-    { key: 'whisper.backend', label: 'Backend — openai / ollama / openwebui reuse the endpoint + API key already configured for that LLM backend', type: 'select', options: ['whisper','openai','openai_compat','openwebui','ollama'] },
-    { key: 'whisper.model', label: 'Model (tiny/base/small/medium/large; or remote model name)', type: 'text', placeholder: 'base' },
+    { key: 'whisper.enabled', label: '', labelKey: 'settings_whisper_enabled_label', type: 'toggle' },
+    { key: 'whisper.backend', label: '', labelKey: 'settings_whisper_backend_label', type: 'select', options: ['whisper','openai','openai_compat','openwebui','ollama'] },
+    { key: 'whisper.model', label: '', labelKey: 'settings_whisper_model_label', type: 'text', placeholder: 'base' },
     // v5.28.3 — operator-asked: don't duplicate language between the
     // datawatch identity card and the Whisper card. Transcription
     // language tracks the PWA UI language (Settings → About → Language)
@@ -28548,11 +28548,11 @@ const GENERAL_CONFIG_FIELDS = [
     // who need a different transcription language than UI language
     // can still set it via `datawatch config set whisper.language <code>`
     // or directly in YAML.
-    { key: 'whisper.language', label: 'Language — tracks PWA language (Settings → About). Override via CLI/YAML if needed.', type: 'readonly' },
-    { key: 'whisper.venv_path', label: 'Python venv path (local whisper only)', type: 'text', placeholder: '.venv' },
-    { key: 'whisper.timeout_seconds', label: 'Transcription deadline per request (sec; 0=automatic, otherwise 30 or more)', type: 'number', placeholder: '0' },
-    { key: 'whisper.chunk_seconds', label: 'Longest audio slice per local whisper run (sec; 0=no chunking, otherwise 30 or more)', type: 'number', placeholder: '120' },
-    { key: 'whisper.test_button', label: 'Test transcription endpoint', type: 'button', action: 'testWhisperBackend' },
+    { key: 'whisper.language', label: '', labelKey: 'settings_whisper_language_label', type: 'readonly' },
+    { key: 'whisper.venv_path', label: '', labelKey: 'settings_whisper_venv_path_label', type: 'text', placeholder: '.venv' },
+    { key: 'whisper.timeout_seconds', label: '', labelKey: 'settings_whisper_timeout_seconds_label', type: 'number', placeholder: '0' },
+    { key: 'whisper.chunk_seconds', label: '', labelKey: 'settings_whisper_chunk_seconds_label', type: 'number', placeholder: '120' },
+    { key: 'whisper.test_button', label: '', labelKey: 'settings_whisper_test_button_label', type: 'button', action: 'testWhisperBackend' },
   ]},
 ];
 
