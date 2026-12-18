@@ -214,3 +214,15 @@ test('every language: the four non-English bundles draw their own words in the w
     }
   }
 });
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('lifecycle groups: the picker lists each group label with its own event kinds and no empty entry', () => {
+  const sb = makeApp(pseudoBundle());
+  const groups = sb._lifecycleSubBuiltinPickerGroups();
+  assert.equal(groups.length, 4);
+  const kinds = JSON.parse(JSON.stringify(groups.flatMap(g => g[1].map(k => k.kind))));
+  assert.ok(kinds.every(k => typeof k === 'string' && k.length > 0), 'a group kind is empty: ' + JSON.stringify(kinds));
+  assert.deepEqual(kinds, JSON.parse(vm.runInContext('JSON.stringify(_LIFECYCLE_SUB_KINDS)', sb)));
+  assert.equal(groups[0][1][0].kind, 'prd.draft');
+  assert.equal(groups[3][1][groups[3][1].length - 1].kind, 'priority_stall');
+});
