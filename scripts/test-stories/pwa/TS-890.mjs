@@ -126,7 +126,7 @@ await runStory(async (page) => {
   const notEnglish = (what, hay, prefix) => {
     for (const key of KEYS.filter((k) => k.startsWith(prefix))) {
       if (de[key] === en[key]) continue;
-      if (englishLeft(hay, en[key], key) && !rxFor(de[key], key).test(hay)) bad.push(`${what}: the English text of ${key} ("${en[key]}") is shown and the German text is not`);
+      if (englishLeft(hay, en[key], key)) bad.push(`${what}: the English text of ${key} ("${en[key]}") is shown and the German text is not`);
     }
   };
   const fill = (v, args) => args.reduce((r, a, i) => r.split('%' + (i + 1) + '$s').join(String(a)), v);
@@ -147,7 +147,7 @@ await runStory(async (page) => {
   await page.waitForSelector('#observerPeersList .obs-peer-item', { timeout: 20000 });
   await page.addStyleTag({ content: '.toast-container, .toast-container * { pointer-events: none !important; }' });
 
-  const viewHtml = async () => page.$eval('#view', (e) => e.innerHTML);
+  const viewHtml = async () => page.$eval('#view', (e) => e.innerHTML.replace(/<!--[\s\S]*?-->/g, ''));
   let hay = await viewHtml();
   const viewKeys = KEYS.filter((k) => k.startsWith('render_observer_view_'));
   const firstPaint = await page.evaluate(() => { window.renderObserverView(); return document.getElementById('view').innerHTML; });
