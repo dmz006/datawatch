@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.25 — Automata record a finish time, and a block with no reason is refused
+
+
 ### Added
 - An Automaton record carries `finished_at`: the time it reached a finished status (completed, failed, cancelled, rejected or archived), kept through later saves that stay finished and cleared when the Automaton is reopened.
 

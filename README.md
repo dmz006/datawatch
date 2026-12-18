@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.24 (2026-12-18).** The web app shows the Automaton modals, the settings tabs, the general settings labels, the profile forms, the wizards and the progress line of an Automaton row in the language of the person (English, German, Spanish, French and Japanese); the last six smoke and live-check scripts read an alert by its own code; three more browser stories read the translated texts. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.25 (2026-12-18).** An Automaton record carries the time it finished (`finished_at`); a save that moves an Automaton into blocked with no reason is refused, and every block the daemon makes itself now records one. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 
