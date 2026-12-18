@@ -211,23 +211,3 @@ func TestSeededSessionAlerts(t *testing.T) {
 		t.Fatalf("session_state_changed = %+v, want warn [\"%s\" waiting_input killed echo probe-ok] session %s", *changed, label, sess.FullID)
 	}
 }
-
-func (d *startupDaemon) alertWithCode(code string) *startupAlert {
-	resp, err := d.client().Get(d.baseURL + "/api/alerts")
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = resp.Body.Close() }()
-	var body struct {
-		Alerts []startupAlert `json:"alerts"`
-	}
-	if json.NewDecoder(io.Reader(resp.Body)).Decode(&body) != nil {
-		return nil
-	}
-	for i := range body.Alerts {
-		if body.Alerts[i].Code == code {
-			return &body.Alerts[i]
-		}
-	}
-	return nil
-}
