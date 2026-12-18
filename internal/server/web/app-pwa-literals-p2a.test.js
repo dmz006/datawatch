@@ -657,15 +657,21 @@ test('every key the settings view and its small panels use is in the five bundle
 test('the settings view draws every text through the bundle: a marker for each key, no old English', () => {
   const { sb, view } = boot(pseudo());
   let html = '';
+  let last = '';
   for (const perm of ['granted', 'denied', 'default']) {
     setState(sb, 'state.notifPermission = ' + JSON.stringify(perm));
     sb.renderSettingsView();
-    html += visible(view.innerHTML);
+    last = visible(view.innerHTML);
+    html += last;
   }
   const missing = NEW_KEYS.map(r => r[0]).filter(k => k.startsWith('render_settings_view_') && !html.includes('⟦' + k + '⟧'));
   assert.deepEqual(missing, [], 'keys with no marker in the settings view');
   const reusedMissing = ['nav_plugins', 'alerts_refresh_btn', 'btn_save', 'btn_cancel', 'server_add_btn', 'tag_registry_title', 'about_mcp_tools_summary', 'federation_peer_name_label', 'federation_peer_url_label', 'tailscale_enabled_label', 'tailscale_coordinator_label', 'tailscale_image_label', 'websearch_provider_add_btn', 'secrets_desc_placeholder', 'alert_chip_all', 'dash_series_state_pending', 'dash_series_state_failed'].filter(k => !html.includes('⟦' + k + '⟧'));
   assert.deepEqual(reusedMissing, [], 'reused keys with no marker');
+  assert.equal((last.match(/↻ ⟦alerts_refresh_btn⟧/g) || []).length, 3, 'the three refresh buttons with an arrow');
+  assert.equal((last.match(/⟦alerts_refresh_btn⟧/g) || []).length, 5, 'all five refresh buttons');
+  assert.ok(html.includes('⟦render_settings_view_label_optional⟧ ⟦server_token_label⟧'), 'the optional token label');
+  assert.ok(html.includes('⟦render_settings_view_label_optional⟧ ⟦server_tls_cert_fingerprint_label⟧'), 'the optional fingerprint label');
   assert.deepEqual(unexpectedEnglish(html, SETTINGS_OLD_TEXTS), [], 'old English still in the view');
   assert.deepEqual(unexpectedEnglish(html, REUSED_OLD_TEXTS), [], 'old English of reused keys still in the view');
   assert.ok(!headerShows(html, 'gc_notifs', 'Notifications'), 'the Notifications card title is English');
@@ -678,6 +684,7 @@ test('a bundle with empty values shows no English fallback anywhere in the setti
   const html = visible(view.innerHTML);
   assert.ok(!html.includes('<div class="settings-label">Sessions</div>'), 'the Sessions label kept its English fallback');
   assert.ok(!headerShows(html, 'gc_notifs', 'Notifications'), 'the Notifications card title is English');
+  assert.ok(!/\d+ in store/.test(html), 'the sessions-in-store button kept its English fallback');
   assert.deepEqual(unexpectedEnglish(html, REMOVED_FALLBACKS_SETTINGS), [], 'an English fallback was put back after t()');
   assert.deepEqual(unexpectedEnglish(html, SETTINGS_OLD_TEXTS), [], 'old English literal in the view');
 });
@@ -805,5 +812,53 @@ test('with the real German bundle the toast, the placeholders, the text nodes an
     const x = boot(b);
     x.sb.renderSettingsView();
     assert.ok(String(x.view.innerHTML).includes('placeholder="' + esc(b.render_settings_view_token_for_this_browser_session) + '"'), lang);
+  }
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('a card title whose key is missing shows the key, not an English title', () => {
+  const b = pseudo();
+  delete b.tag_registry_title;
+  const { sb, view } = boot(b);
+  sb.renderSettingsView();
+  const html = visible(view.innerHTML);
+  assert.ok(headerShows(html, 'automata_tag_registry', 'tag_registry_title'), 'the Tag Registry card shows its key');
+  assert.ok(!headerShows(html, 'automata_tag_registry', 'Tag Registry'), 'the Tag Registry card shows English');
+  const full = boot(pseudo());
+  full.sb.renderSettingsView();
+  assert.ok(/\d+ ⟦settings_sessions_in_store⟧/.test(visible(full.view.innerHTML)), 'sessions in store count and key');
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('the finished one-shot cleanup and the config viewer button take every text from the bundle', async () => {
+  for (const [name, b] of [['marker', pseudo()], ['empty', emptyBundle()]]) {
+    const toasts = [];
+    let confirmCb = null;
+    const btn = textEl();
+    const ta = textEl();
+    ta.style.display = '';
+    const ids = { configViewerBody: textEl(), configViewerTextarea: ta, configViewerEditBtn: btn, configViewerSaveBtn: textEl(), configViewerResult: textEl() };
+    const h = boot(b, ids);
+    h.sb.showToast = (msg, type) => { toasts.push({ msg, type }); };
+    h.sb.showConfirmModal = (msg, cb) => { confirmCb = cb; };
+    h.sb.loadAboutFinishedOneShots = () => {};
+    h.sb.cleanupFinishedOneShots();
+    h.sb.apiFetch = () => Promise.resolve({ reaped: ['a'] });
+    confirmCb();
+    await flushAsync();
+    h.sb.apiFetch = () => Promise.reject(new Error('x'));
+    confirmCb();
+    await flushAsync();
+    assert.deepEqual(toasts.map(t => t.type), ['success', 'error']);
+    h.sb.toggleConfigViewerEdit();
+    if (name === 'marker') {
+      assert.equal(toasts[0].msg, '1 ⟦settings_finished_oneshots_closed⟧');
+      assert.equal(toasts[1].msg, '⟦settings_finished_oneshots_failed⟧');
+      assert.equal(btn.textContent, '⟦config_viewer_edit⟧');
+    } else {
+      assert.equal(toasts[0].msg, '1 ');
+      assert.equal(toasts[1].msg, '');
+      assert.equal(btn.textContent, '');
+    }
   }
 });
