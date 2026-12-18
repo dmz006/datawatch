@@ -173,7 +173,7 @@ import json,sys
 try: d=json.load(sys.stdin)
 except Exception: print(0); sys.exit()
 items=d.get("alerts", d) if isinstance(d, dict) else d
-print(sum(1 for a in (items or []) if isinstance(a, dict) and a.get("code")=="external" and (a.get("args") or [""])[0]=="Archived Automata with unlanded branches" and "marked 1 archived" in (a.get("args") or ["", ""])[-1]))'
+print(sum(1 for a in (items or []) if isinstance(a, dict) and a.get("code")=="automaton_landing_migration_pending" and (a.get("args") or [""])[0]=="1"))'
 }
 prd_field() { # <id> <python expr over p>
   curl -s --max-time 5 "$BASE/api/autonomous/prds/$1" | python3 -c "

@@ -555,7 +555,7 @@ if new_automaton "retry-then-hold" "Placeholder worker task for the infrastructu
     C_FULL="$(prd_get "$C_ID" | jq --arg t "$C_T" '[.stories[].tasks[] | select(.id==$t)][0]')"
     C_IR="$(ir_task "$C_ID" "$C_T")"
     C_REVIEW="$(printf '%s' "$C_FULL" | jq_r '.review_summary.text')"
-    C_ALERT="$(api GET /api/alerts | jq -c '[(if type=="array" then . else .alerts end)[]? | select(.code=="external" and ((.args // []) | join(" ") | contains("held after infrastructure retries")))]')"
+    C_ALERT="$(api GET /api/alerts | jq -c '[(if type=="array" then . else .alerts end)[]? | select(.code=="automaton_task_infra_retry_hold")]')"
     C_Q="$(api GET "/api/questions?state=open" | jq -c --arg t "$C_T" '[(if type=="array" then . else .questions end)[]? | select(.asked_by=="infra-retry-hold" and .task_id==$t)][0]')"
     C_DEC="$(prd_get "$C_ID" | jq -c '[.decisions[]? | select(.kind=="infra_retry_exhausted" or .kind=="review_needed") | {kind,note}]')"
     rep_block "Task after the retries ran out (without spec and history):" "$(printf '%s' "$C_TASK" | jq '{status,error,infra_retry_count,failure_reason,escalation_failures,infra_retries:[.infra_retries[]|{number,class,delay_seconds}]}')"

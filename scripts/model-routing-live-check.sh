@@ -431,7 +431,7 @@ dec_count() { # dec_count <automaton> <kind>
   prd_get "$1" | jq -r --arg k "$2" '[.decisions[]? | select(.kind==$k)] | length' 2>/dev/null
 }
 alerts_named() { # the alerts that carry the model-not-served title, as a JSON array
-  api GET /api/alerts | jq -c --arg t "$ALERT_TITLE" '[(if type=="array" then . else .alerts end)[]? | select(.code=="external" and ((.args // []) | join(" ") | contains($t)))]' 2>/dev/null
+  api GET /api/alerts | jq -c '[(if type=="array" then . else .alerts end)[]? | select(.code=="automaton_model_not_served_refused" or .code=="automaton_model_not_served_applied")]' 2>/dev/null
 }
 alerts_count() { alerts_named | jq -r 'length' 2>/dev/null; }
 
@@ -625,7 +625,7 @@ if [[ "$AUT_OK" == 1 ]]; then
   C_ALERTS0="$(alerts_count)"
   C_REF="$(set_task_model "$PIN_NONE")"
   C_MODEL_AFTER="$(tfield "$AID" "$TID" '(.model // "")')"
-  C_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select((.args[1] // "") | contains($m) and contains("was refused"))]')"
+  C_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select(.code=="automaton_model_not_served_refused" and ((.args[2] // "") | contains($m)))]')"
   C_OK="$(set_task_model "$PIN_A")"
   C_MODEL_OK="$(tfield "$AID" "$TID" '(.model // "")')"
   rep_block "\`POST /api/autonomous/prds/$AID/set_task_llm\` with model \`$PIN_NONE\` (served by neither node), HTTP status then body:" "$C_REF"
@@ -650,7 +650,7 @@ if [[ "$AUT_OK" == 1 ]]; then
   D_MODEL="$(tfield "$AID" "$TID" '(.model // "")')"
   D_DEC1="$(dec_count "$AID" model_not_served_warning)"
   D_NOTE="$(prd_get "$AID" | jq -r '[.decisions[]? | select(.kind=="model_not_served_warning")][-1].note // ""')"
-  D_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select((.args[1] // "") | contains($m) and contains("set to warn"))]')"
+  D_ALERT_LIST="$(alerts_named | jq -c --arg m "$PIN_NONE" '[.[] | select(.code=="automaton_model_not_served_applied" and ((.args[2] // "") | contains($m)))]')"
   D_ALERTS1="$(alerts_count)"
   rep_block "With \`refusal_mode\` warn, \`set_task_llm\` with model \`$PIN_NONE\`, HTTP status then body:" "$D_W"
   rep_block "The newest \`model_not_served_warning\` decision note, and the alert the warning raised:" "$D_NOTE

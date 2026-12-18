@@ -247,7 +247,7 @@ if prd "$ID" | jq -e '[.decisions[]? | select(.kind=="undeclared_edit_detected" 
 else
   fail "no undeclared_edit_detected decision naming stray.txt"
 fi
-if api "$URL/api/alerts" | jq -e --arg p "$ID" '[(if type=="array" then . else .alerts end)[] | select(.code=="external" and .args[0]=="Undeclared edit detected" and ((.args[1] // "")|contains($p)))] | length >= 1' >/dev/null; then
+if api "$URL/api/alerts" | jq -e --arg p "$ID" '[(if type=="array" then . else .alerts end)[] | select(.code=="undeclared_edit_detected" and .args[0]==$p)] | length >= 1' >/dev/null; then
   pass "an alert names the stray edit"
 else
   fail "no 'Undeclared edit detected' alert"
