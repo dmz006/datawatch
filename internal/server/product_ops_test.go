@@ -20,6 +20,7 @@ import (
 
 type productRig struct {
 	h      *HTTPServer
+	cfg    *config.Config
 	store  *planrecords.Store
 	mu     sync.Mutex
 	actors []string
@@ -31,7 +32,7 @@ func startedProductServer(t *testing.T) *productRig {
 	cfg := &config.Config{}
 	cfg.Projects = map[string]config.ProjectConfigEntry{"datawatch": {}, "datawatch-app": {}, "hacs": {}}
 	h := New(&cfg.Server, cfg, "", t.TempDir(), nil, "test", nil)
-	rig := &productRig{h: h}
+	rig := &productRig{h: h, cfg: cfg}
 	store, err := planrecords.Open(t.TempDir(), nil, planrecords.Options{
 		Audit: func(_, _ string, d map[string]any) {
 			rig.mu.Lock()
@@ -161,6 +162,11 @@ func TestProductAnswerCarriesNoStatus(t *testing.T) {
 			t.Errorf("the answer carries %q: %s", key, rr.Body)
 		}
 	}
+	for _, key := range []string{"projects", "relations"} {
+		if list, ok := raw[key].([]any); !ok || len(list) != 0 {
+			t.Errorf("%s = %v, want an empty list", key, raw[key])
+		}
+	}
 }
 
 // Source: docs/howto/plan-records.md, "Products": every project of a product must be a registered project.
@@ -178,11 +184,16 @@ func TestProductRefusesUnregisteredAndHeldProjects(t *testing.T) {
 		{"no title", "/api/products", `{}`, http.StatusBadRequest, `"title" is required`},
 		{"unknown product", "/api/products/update", `{"ref":"ghost","goal":"x"}`, http.StatusNotFound, "no product"},
 		{"update names no product", "/api/products/update", `{"goal":"x"}`, http.StatusBadRequest, `"ref" is required`},
+		{"archive of an unknown product", "/api/products/archive", `{"ref":"ghost"}`, http.StatusNotFound, "no product"},
+		{"relation kind the store refuses", "/api/products/update", `{"ref":"first","relations":[{"from_project":"hacs","to_project":"datawatch","kind":"bogus"}]}`, http.StatusBadRequest, "relation kind must be"},
 	} {
 		rr := rig.send(http.MethodPost, c.path, c.body)
 		if rr.Code != c.status || !strings.Contains(rr.Body.String(), c.text) {
 			t.Errorf("%s: %d %q, want %d holding %q", c.name, rr.Code, rr.Body, c.status, c.text)
 		}
+	}
+	if rr := rig.send(http.MethodGet, "/api/products/get?ref=ghost", ""); rr.Code != http.StatusNotFound || !strings.Contains(rr.Body.String(), "no product") {
+		t.Errorf("get of an unknown product = %d %s, want 404", rr.Code, rr.Body)
 	}
 	if n := len(rig.store.ListProducts(planrecords.ArchiveScope{IncludeArchived: true})); n != 1 {
 		t.Fatalf("a refused call stored a product: %d products", n)
@@ -193,6 +204,21 @@ func TestProductRefusesUnregisteredAndHeldProjects(t *testing.T) {
 	}
 	if got, _ := rig.store.GetProduct("first"); got.Goal != "" {
 		t.Fatalf("a refused update stored the goal: %+v", got)
+	}
+}
+
+// Source: docs/howto/plan-records.md, "Products": a project that was unregistered later stays in its product until the product's project list is edited.
+func TestProductKeepsAProjectUnregisteredLater(t *testing.T) {
+	rig := startedProductServer(t)
+	rig.product(t, rig.send(http.MethodPost, "/api/products", `{"title":"first","projects":["hacs"]}`))
+	delete(rig.cfg.Projects, "hacs")
+	kept := rig.product(t, rig.send(http.MethodPost, "/api/products/update", `{"ref":"first","goal":"x","projects":["hacs"]}`))
+	if len(kept.Projects) != 1 || kept.Projects[0] != "hacs" {
+		t.Fatalf("update kept projects %v, want [hacs]", kept.Projects)
+	}
+	rr := rig.send(http.MethodPost, "/api/products/update", `{"ref":"first","projects":["hacs","nowhere"]}`)
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), `"nowhere" is not a registered project`) {
+		t.Fatalf("update with an unregistered project = %d %s", rr.Code, rr.Body)
 	}
 }
 

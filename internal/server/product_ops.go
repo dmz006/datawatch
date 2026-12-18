@@ -18,8 +18,6 @@ type productOpError struct {
 func (e productOpError) Error() string   { return e.text }
 func (e productOpError) HTTPStatus() int { return e.status }
 
-var errProductsUnavailable = productOpError{"plan records are not available", http.StatusServiceUnavailable}
-
 // productOpFailure words a store refusal for a product, since the store's own text names plans.
 func productOpFailure(err error, ref string) error {
 	var title *planrecords.ErrTitleConflict
@@ -107,9 +105,6 @@ func (s *Server) checkProductProjects(names []string, already []string) error {
 
 func (s *Server) productCreateHandler(_ context.Context, call ops.Call, in any) (any, error) {
 	given := in.(planrecords.ProductCreateInput)
-	if s.planRecords == nil {
-		return nil, errProductsUnavailable
-	}
 	if err := s.checkProductProjects(given.Projects, nil); err != nil {
 		return nil, err
 	}
@@ -125,9 +120,6 @@ func (s *Server) productCreateHandler(_ context.Context, call ops.Call, in any) 
 
 func (s *Server) productGetHandler(_ context.Context, _ ops.Call, in any) (any, error) {
 	given := in.(planrecords.ProductGetInput)
-	if s.planRecords == nil {
-		return nil, errProductsUnavailable
-	}
 	rec, err := s.planRecords.GetProduct(given.Ref)
 	if err != nil {
 		return nil, productOpFailure(err, given.Ref)
@@ -137,9 +129,6 @@ func (s *Server) productGetHandler(_ context.Context, _ ops.Call, in any) (any, 
 
 func (s *Server) productListHandler(_ context.Context, _ ops.Call, in any) (any, error) {
 	given := in.(planrecords.ProductListInput)
-	if s.planRecords == nil {
-		return nil, errProductsUnavailable
-	}
 	out := planrecords.ProductListOutput{Products: []planrecords.ProductView{}}
 	for _, rec := range s.planRecords.ListProducts(planrecords.ArchiveScope{IncludeArchived: given.IncludeArchived, ArchivedOnly: given.ArchivedOnly}) {
 		out.Products = append(out.Products, planrecords.NewProductView(rec))
@@ -149,9 +138,6 @@ func (s *Server) productListHandler(_ context.Context, _ ops.Call, in any) (any,
 
 func (s *Server) productUpdateHandler(_ context.Context, call ops.Call, in any) (any, error) {
 	given := in.(planrecords.ProductUpdateInput)
-	if s.planRecords == nil {
-		return nil, errProductsUnavailable
-	}
 	current, err := s.planRecords.GetProduct(given.Ref)
 	if err != nil {
 		return nil, productOpFailure(err, given.Ref)
@@ -173,9 +159,6 @@ func (s *Server) productUpdateHandler(_ context.Context, call ops.Call, in any) 
 
 func (s *Server) productArchiveHandler(_ context.Context, call ops.Call, in any) (any, error) {
 	given := in.(planrecords.ProductArchiveInput)
-	if s.planRecords == nil {
-		return nil, errProductsUnavailable
-	}
 	rec, err := s.planRecords.ArchiveProduct(given.Ref, given.Reason, call.Caller.Observed())
 	if err != nil {
 		return nil, productOpFailure(err, given.Ref)
