@@ -12,6 +12,7 @@ function load() {
   const sandbox = buildSandbox({ byId: { dashEventFeed: feed } });
   vm.createContext(sandbox);
   loadScript(path.join(__dirname, 'app.js'), sandbox);
+  sandbox.window._i18n.bundle = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
   return { sandbox, feed };
 }
 const run = (sb, code) => vm.runInContext(code, sb);

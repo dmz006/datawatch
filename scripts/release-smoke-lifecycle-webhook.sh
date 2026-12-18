@@ -541,12 +541,10 @@ elif MODE == "alert":
     sub_id, attempts = sys.argv[3], sys.argv[4]
     data = json.load(sys.stdin)
     alerts = data.get("alerts") if isinstance(data, dict) else data
-    want = "%s: delivery to" % sub_id
     hits = [a for a in alerts or []
-            if a.get("code") == "external"
-            and (a.get("args") or [""])[0] == ALERT_TITLE
-            and want in (a.get("args") or ["", ""])[-1]
-            and "dropped after %s attempt(s)" % attempts in (a.get("args") or ["", ""])[-1]]
+            if a.get("code") == "lifecycle_webhook_failed"
+            and (a.get("args") or [""])[0] == sub_id
+            and (a.get("args") or ["", "", ""])[2] == attempts]
     if not hits:
         fail("no failure alert names subscription %s with a drop after %s attempt(s)" % (sub_id, attempts))
     print("PASS: failure alert names subscription %s after %s attempts (%d matching)" % (sub_id, attempts, len(hits)))

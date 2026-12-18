@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 const path = require('node:path');
+const fs = require('node:fs');
 const { buildSandbox, loadScript, flushAsync, makeStubElement } = require('./testutil_browser_stub');
 
 function loadApp() {
@@ -40,10 +41,12 @@ test('state menu: a refused change shows the daemon message', async () => {
     calls.push(JSON.parse(opts.body));
     return Promise.resolve({ ok: false, status: 400, statusText: 'Bad Request', text: () => Promise.resolve(message) });
   };
+  const bundle = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
+  sb.window._i18n.bundle = bundle;
   sb.pushToAlertDock = (m, type) => { toasts.push([String(m), String(type)]); };
   sb.setSessionState('h-aa', 'killed');
   await flushAsync();
   assert.deepStrictEqual(calls, [{ id: 'h-aa', state: 'killed' }]);
-  assert.ok(toasts.some(([m, t]) => t === 'error' && m === 'Failed: ' + message), JSON.stringify(toasts));
-  assert.ok(!toasts.some(([m]) => m.indexOf('State set to') === 0), JSON.stringify(toasts));
+  assert.ok(toasts.some(([m, t]) => t === 'error' && m === bundle.common_failed_detail.replace('%1$s', message)), JSON.stringify(toasts));
+  assert.ok(!toasts.some(([m]) => m.indexOf(bundle.set_session_state_state_set_to.replace('%1$s', '')) === 0), JSON.stringify(toasts));
 });

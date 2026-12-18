@@ -17,8 +17,8 @@ const src = require('fs').readFileSync('web/app.js', 'utf8');
 const from = src.indexOf('function loadProxySettings(');
 const fn = src.slice(from, src.indexOf('\n}', from) + 2);
 const el = { innerHTML: '' };
-new Function('document', 'apiFetch', '_fedMsg', 't', fn + '\nloadProxySettings();')(
-  { getElementById: () => el }, () => Promise.resolve({}), () => '', () => '');
+new Function('document', 'apiFetch', '_fedMsg', 't', 'escHtml', fn + '\nloadProxySettings();')(
+  { getElementById: () => el }, () => Promise.resolve({}), () => '', () => '', (x) => x);
 setImmediate(() => console.log(JSON.stringify([...el.innerHTML.matchAll(/ProxySetting\('([^']+)'/g)].map(m => m[1]))));
 `
 	out, err := exec.Command("node", "-e", render).Output()
