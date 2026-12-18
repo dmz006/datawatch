@@ -339,7 +339,7 @@ func TestRulesAlertIsRaisedOnceWhenMoreSessionsWaitThanOnePassServes(t *testing.
 		Start: rulesStartFile{dir: t.TempDir()},
 		Recipients: rulesRecipients{list: func() []*session.Session { return sessions },
 			requests: reqs, src: &fakeRulesSource{text: "rule one"}, cfg: &config.Config{}},
-		Requests: reqs, Alarm: &rulesAlarm{alert: func(title, _ string) { titles = append(titles, title) }},
+		Requests: reqs, Alarm: &rulesAlarm{alert: func(n alertspkg.Notice) { title, _ := n.Text(); titles = append(titles, title) }},
 		Now: func() time.Time { return now },
 	}
 	ctx := context.Background()
@@ -386,7 +386,8 @@ func TestRulesAlertReachesTheDaemonAlertThroughTheWiring(t *testing.T) {
 	t.Cleanup(func() { cancel(); time.Sleep(500 * time.Millisecond) })
 	titles := make(chan string, 100)
 	d := deliveryDeps{cfg: cfg, sessions: m, firstPassDelay: 20 * time.Millisecond,
-		alert: func(title, _ string) {
+		alert: func(n alertspkg.Notice) {
+			title, _ := n.Text()
 			select {
 			case titles <- title:
 			default:
