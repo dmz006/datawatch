@@ -304,6 +304,9 @@ func TestOneTimeDeliveryAlertsKeepTheirEnglish(t *testing.T) {
 		}
 		m.emit(startedEvent())
 		waitFor(t, "the review alert", func() bool { return len(c.take()) == 1 })
+		if lv := c.take()[0].Level(); lv != alerts.LevelError {
+			t.Fatalf("level = %q, want error", lv)
+		}
 		title, body := c.take()[0].Text()
 		wantBody := "review needed: subscription=" + sub.ID + " session=ops. The send failed after keys were sent, so datawatch does not send it again. Check the session."
 		if title != "Subscription delivery: review needed" || body != wantBody {
