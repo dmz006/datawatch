@@ -264,6 +264,25 @@ async function draw(b, group) {
 
 const GROUPS = Object.keys(SITES);
 
+const KEYED_BEFORE = {
+  comms: [
+    ["settings_acknowledge_unauthenticated", "Acknowledge unauthenticated listeners"],
+    ["settings_mcp_public_url", "SSE public URL (reverse proxy)"],
+    ["settings_mcp_resource_subscriptions", "Resource subscriptions (lifecycle events)"]
+  ],
+  llmtab: [
+    ["settings_web_search_enabled", "Enable web search injection (opencode + goose sessions)"],
+    ["settings_web_search_cache_enabled", "Internal result cache (reduces paid-API usage)"],
+    ["settings_web_search_cache_ttl", "Default cache TTL (seconds)"]
+  ]
+};
+
+// held for the operator: the English of these two keyed entries differs from what the page drew before this branch
+const HELD_FOR_OPERATOR = {
+  "settings_vision_describe_timeout": ["", "Describe timeout (seconds, 0 = default 5)"],
+  "settings_cross_session_enabled": ["Inject policy into spawned claude-code sessions", "Inject Cross-Session Communication Rule into spawned sessions"]
+};
+
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
 test('every key of the settings field tables is in the five bundles with the old English and the same placeholders', () => {
   const bundles = Object.fromEntries(LANGS.map(l => [l, bundle(l)]));
@@ -312,6 +331,20 @@ test('the English bundle draws the same labels as before', async () => {
     for (const [key, english] of SITES[group]) {
       if (english) assert.ok(showsText(html, english), group + ' shows "' + english + '" from ' + key);
     }
+  }
+  for (const group of Object.keys(KEYED_BEFORE)) {
+    const html = await draw(b, group);
+    for (const [key, english] of KEYED_BEFORE[group]) {
+      assert.equal(b[key], english, 'the English bundle value of ' + key + ' is what the page drew before');
+      assert.ok(showsText(html, english), group + ' shows "' + english + '" from ' + key);
+    }
+  }
+  const llmHtml = await draw(b, 'llmtab');
+  for (const [key, [before, now]] of Object.entries(HELD_FOR_OPERATOR)) {
+    assert.equal(b[key], now, 'the English bundle value of ' + key);
+    assert.notEqual(before, now, key + ' is listed because its English changed');
+    assert.ok(showsText(llmHtml, now), 'llmtab shows "' + now + '" from ' + key);
+    if (before) assert.ok(!showsText(llmHtml, before), 'llmtab no longer shows "' + before + '"');
   }
 });
 
