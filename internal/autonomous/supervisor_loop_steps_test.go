@@ -371,6 +371,7 @@ func TestSupervisorLoopStepRetryFailedInfra(t *testing.T) {
 	h, steps, _ := newStepsRig(t, SupervisorLoopHooks{})
 	p, _ := h.m.Store().GetPRD(h.prds[0].ID)
 	p.Status = PRDBlocked
+	blockedFixtureReason(p)
 	p.Story = []Story{{ID: "s1", Tasks: []Task{{
 		ID: "t1", Title: "held", Status: TaskReviewNeeded,
 		FailureReason: &FailureReason{Source: infraRetryHoldSource},
@@ -398,6 +399,7 @@ func TestSupervisorLoopStepRetryFailedInfra(t *testing.T) {
 	// for the operator instead of retrying it forever.
 	again, _ := h.m.Store().GetPRD(p.ID)
 	again.Status = PRDBlocked
+	blockedFixtureReason(again)
 	again.Story[0].Tasks[0].Status = TaskReviewNeeded
 	again.Story[0].Tasks[0].FailureReason = &FailureReason{Source: infraRetryHoldSource}
 	if err := h.m.Store().SavePRD(again); err != nil {

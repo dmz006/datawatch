@@ -75,6 +75,7 @@ func (r *meRig) automaton(status PRDStatus) (*PRD, string) {
 	branch := "automaton/" + p.ID
 	tip := r.commitOn(branch, "f-"+p.ID)
 	p.Status = status
+	blockedFixtureReason(p)
 	p.Git.Branch = branch
 	p.Landing = &Landing{State: LandingPending, Actor: "autonomous", At: time.Now(), Reason: "branch created"}
 	p.Story = []Story{{ID: "s1", Tasks: []Task{{ID: "t1", Title: "code", Status: TaskCompleted}}}}

@@ -16,11 +16,20 @@ func TestHeldQuestionPassRaisesOneQuestionForABlockedAutomatonWithNoTasks(t *tes
 		t.Run(tc.name, func(t *testing.T) {
 			h := newAnswerHarness(t, 1)
 			h.setMode("on")
-			h.setPRD(0, func(p *PRD) {
+			block := func(p *PRD) {
 				p.Status = PRDBlocked
 				p.BlockedReason = tc.reason
 				p.Story = nil
-			})
+			}
+			if tc.reason == "" {
+				// SavePRD refuses blocked with no reason (B4-30); an Automaton saved before
+				// that rule can still carry none on disk, so write it through the unchecked path.
+				if _, err := h.m.store.MutatePRDErr(h.prds[0].ID, func(p *PRD) bool { block(p); return true }); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				h.setPRD(0, block)
+			}
 
 			h.c.heldQuestionPass()
 			h.c.heldQuestionPass()

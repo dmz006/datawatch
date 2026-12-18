@@ -260,6 +260,8 @@ func (m *Manager) restoreClosedRecord(id string) bool {
 		note = fmt.Sprintf("Status restored from %s to %s: the Automaton carries the closed outcome %s%s, no operator reopened it, and closed records stay closed.", old, to, outcome, when)
 		p.Status = to
 		p.BlockedReason = ""
+		// to is never blocked, so the check cannot refuse here; it stamps the finish time.
+		_ = settleFinishAndBlock(p, old)
 		clearPlannerFields(p)
 		p.Decisions = trimDecisions(append(p.Decisions, Decision{At: at, Kind: DecisionClosedRecordRestored, Actor: "autonomous", Note: note}))
 		for si := range p.Story {

@@ -613,7 +613,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 						old := latest.Status
 						m.store.WithLock(func() {
 							latest.Status = judgeHoldOrBlocked(lastBlockVerdict(lt.Verdicts))
-							latest.BlockedReason = blockedReasonFromVerdicts(lt.Verdicts)
+							latest.BlockedReason = blockedReasonOr(blockedReasonFromVerdicts(lt.Verdicts), "the task-result loop")
 						})
 						if m.store.SavePRD(latest) == nil {
 							m.emitPRDStatus(latest, old, nil, lastBlockVerdict(lt.Verdicts))
@@ -633,6 +633,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 						old := latest.Status
 						m.store.WithLock(func() {
 							latest.Status = PRDBlocked
+							latest.BlockedReason = storyFailedBlockReason(s)
 						})
 						if m.store.SavePRD(latest) == nil {
 							m.emitPRDStatus(latest, old, nil, nil)
@@ -1007,7 +1008,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 							m.store.WithLock(func() {
 								old = latest.Status
 								latest.Status = PRDBlocked
-								latest.BlockedReason = blockedReasonFromVerdicts(lt.Verdicts)
+								latest.BlockedReason = blockedReasonOr(blockedReasonFromVerdicts(lt.Verdicts), "the task-result loop")
 							})
 							if m.store.SavePRD(latest) == nil {
 								m.emitPRDStatus(latest, old, nil, lastBlockVerdict(lt.Verdicts))
@@ -1029,6 +1030,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 							m.store.WithLock(func() {
 								old = latest.Status
 								latest.Status = PRDBlocked
+								latest.BlockedReason = storyFailedBlockReason(s)
 							})
 							if m.store.SavePRD(latest) == nil {
 								m.emitPRDStatus(latest, old, nil, nil)
@@ -1179,7 +1181,7 @@ func (m *Manager) Run(ctx context.Context, prdID string, spawn SpawnFn, verify V
 		// project rule firing is itself the signal, same PRDBlocked
 		// status the task/story guardrail "block" outcome already
 		// uses above.
-		if old, ok := m.commitRollupStatus(prd, observed, expectedRev(), PRDBlocked, "project_rules_block", ""); ok {
+		if old, ok := m.commitRollupStatus(prd, observed, expectedRev(), PRDBlocked, "project_rules_block", "a project rule for the whole Automaton fired when it finished"); ok {
 			m.emitPRDStatus(prd, old, m.lastDecisionLocked(prd, "project_rules_block"), nil)
 		}
 		return nil
@@ -4228,6 +4230,11 @@ func prdAllTasksTerminal(p *PRD) bool {
 // an Automation never reached completed and its fork never fired).
 const commitRollupMaxAttempts = 3
 
+// storyFailedBlockReason is the reason a failed story halts the Automaton.
+func storyFailedBlockReason(s *Story) string {
+	return fmt.Sprintf("story %q failed after all retries; fix or retry its task to continue", s.Title)
+}
+
 func (m *Manager) commitRollupStatus(prd *PRD, observed PRDStatus, expectedRev int, status PRDStatus, reason, blockedReason string) (old PRDStatus, ok bool) {
 	for attempt := 0; attempt < commitRollupMaxAttempts; attempt++ {
 		err := m.store.CommitPRDIfRev(prd.ID, expectedRev, func(p *PRD) bool {
@@ -4237,6 +4244,9 @@ func (m *Manager) commitRollupStatus(prd *PRD, observed PRDStatus, expectedRev i
 			old = p.Status
 			p.Status = status
 			p.BlockedReason = blockedReason
+			if status == PRDBlocked {
+				p.BlockedReason = blockedReasonOr(blockedReason, "commitRollupStatus ("+reason+")")
+			}
 			return true
 		})
 		if err == nil {

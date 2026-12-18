@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- An Automaton record carries `finished_at`: the time it reached a finished status (completed, failed, cancelled, rejected or archived), kept through later saves that stay finished and cleared when the Automaton is reopened.
+
+### Fixed
+- A save that moves an Automaton into `blocked` with no reason is refused; an old blocked record with no reason keeps saving, and a hold on it can be released with a stated reason.
+- A closed record restored after a wrong reopen now stores its finish time.
+
 ## v9.188.24 — web app texts of the settings tabs and Automaton modals translated, alert matchers in six scripts, three browser stories
 
 

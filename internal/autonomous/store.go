@@ -29,6 +29,9 @@ type Store struct {
 	mu   sync.Mutex
 	dir  string
 	prds map[string]*PRD
+	// savedStatus is the status each record was last saved, loaded or moved
+	// with, so a save checks a move to blocked or finished, not an old record.
+	savedStatus map[string]PRDStatus
 	// sumIdx and rev back the summary index (summary_index.go); both are
 	// guarded by mu.
 	// listCalls counts ListPRDs calls, so a test can prove a read stayed on
@@ -99,6 +102,7 @@ func NewStore(dataDir string) (*Store, error) {
 	s := &Store{
 		dir:           root,
 		prds:          map[string]*PRD{},
+		savedStatus:   map[string]PRDStatus{},
 		stories:       map[string]*Story{},
 		tasks:         map[string]*Task{},
 		profiles:      map[string]*GuardrailProfile{},
@@ -108,6 +112,9 @@ func NewStore(dataDir string) (*Store, error) {
 	}
 	if err := s.load(); err != nil {
 		return nil, err
+	}
+	for id, p := range s.prds {
+		s.savedStatus[id] = p.Status
 	}
 	return s, nil
 }
@@ -170,6 +177,7 @@ func (s *Store) CreatePRDWithParent(spec, projectDir, backend, model string, eff
 		Depth:        depth,
 	}
 	s.prds[prd.ID] = prd
+	s.savedStatus[prd.ID] = prd.Status
 	if err := s.persistPRD(prd.ID); err != nil {
 		return nil, err
 	}
@@ -360,6 +368,9 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	if s.SavePRDFailHook != nil && s.SavePRDFailHook(p) {
 		return errors.New("SavePRD: forced failure (test hook)")
 	}
+	if err := settleFinishAndBlock(p, s.savedStatus[p.ID]); err != nil {
+		return err
+	}
 	if d != nil {
 		p.SystemTags = replaceSystemTags(p.SystemTags, derived)
 	}
@@ -375,6 +386,7 @@ func (s *Store) savePRD(p *PRD, touch bool) error {
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
 	s.prds[p.ID] = p
+	s.savedStatus[p.ID] = p.Status
 	if err := s.persistPRD(p.ID); err != nil {
 		// A caller may put its old log back, so the entries cut here are the record's again.
 		s.unsettleDecisionsLocked(p.ID, window, held, cut)
@@ -403,9 +415,15 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	if p.Rev != expectedRev {
 		return ErrPRDStale
 	}
+	prevStatus, prevReason, prevFinished := p.Status, p.BlockedReason, p.FinishedAt
 	if !mutate(p) {
 		return ErrPRDStale
 	}
+	if err := settleFinishAndBlock(p, s.savedStatus[id]); err != nil {
+		p.Status, p.BlockedReason, p.FinishedAt = prevStatus, prevReason, prevFinished
+		return err
+	}
+	s.savedStatus[id] = p.Status
 	p.UpdatedAt = time.Now()
 	if _, err := s.settleDecisionsLocked(p); err != nil {
 		return err
@@ -414,6 +432,32 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 	p.NotifyEventsEffective = nil // computed read-time view; never persisted
 	p.Rev++
 	return s.persistPRD(id)
+}
+
+// settleFinishAndBlock checks a move against prev, the status the record was
+// last saved with; an old record that is already blocked or finished saves as is.
+func settleFinishAndBlock(p *PRD, prev PRDStatus) error {
+	if p.Status == PRDBlocked && prev != PRDBlocked && strings.TrimSpace(p.BlockedReason) == "" {
+		return fmt.Errorf("prd %q: refusing to save status blocked with no reason", p.ID)
+	}
+	if finishedPRDStatus(p.Status) {
+		if p.FinishedAt == nil && !finishedPRDStatus(prev) {
+			now := time.Now()
+			p.FinishedAt = &now
+		}
+	} else {
+		p.FinishedAt = nil
+	}
+	return nil
+}
+
+// blockedReasonOr returns reason, or a plain sentence naming writer when the
+// writer had none, so the store never has to refuse a block that must happen.
+func blockedReasonOr(reason, writer string) string {
+	if strings.TrimSpace(reason) != "" {
+		return reason
+	}
+	return "blocked: no reason was recorded by " + writer
 }
 
 // clearStaleBlockedReason empties BlockedReason unless the PRD is blocked,
@@ -1010,12 +1054,16 @@ func (s *Store) MutatePRDErr(id string, f func(p *PRD) bool) (bool, error) {
 	if !ok {
 		return false, nil
 	}
+	before := p.Status
 	if !f(p) {
 		return false, nil
 	}
 	p.UpdatedAt = time.Now()
 	if s.mutateSaveHook != nil {
 		s.mutateSaveHook(p)
+	}
+	if p.Status != before {
+		s.savedStatus[id] = p.Status
 	}
 	return true, s.persistPRD(id)
 }

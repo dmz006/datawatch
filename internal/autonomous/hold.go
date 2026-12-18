@@ -228,7 +228,7 @@ func (m *Manager) ReleaseHold(prdID, actor, note string) (*PRD, error) {
 		h := prd.Hold
 		prd.Status = h.From
 		if h.From == PRDBlocked {
-			prd.BlockedReason = h.PriorBlockedReason
+			prd.BlockedReason = blockedReasonOr(h.PriorBlockedReason, "ReleaseHold")
 		}
 		prd.Hold = nil
 		prd.UpdatedAt = now

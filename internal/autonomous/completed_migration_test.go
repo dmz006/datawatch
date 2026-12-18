@@ -247,6 +247,7 @@ func TestCompletedMigrationSingleID(t *testing.T) {
 	a := cmPRD(t, m, "a", 2*time.Hour)
 	b := cmPRD(t, m, "b", time.Hour)
 	b.Status = PRDBlocked
+	blockedFixtureReason(b)
 	if err := m.store.SavePRD(b); err != nil {
 		t.Fatal(err)
 	}
@@ -267,6 +268,7 @@ func TestCompletedMigrationSingleID(t *testing.T) {
 	m2 := cmFixture(t)
 	c := cmPRD(t, m2, "c", time.Hour)
 	c.Status = PRDBlocked
+	blockedFixtureReason(c)
 	_ = m2.store.SavePRD(c)
 	rep, _ = m2.MigrateCompleted(context.Background(), cmOpts(newCMGit("automaton/"+c.ID)))
 	if rep.Changed != 0 || cmStatus(t, m2, c.ID).Status != PRDBlocked {
@@ -366,6 +368,7 @@ func TestCompletedMigrationMarkPRDCompleted(t *testing.T) {
 	m := cmFixture(t)
 	p := cmPRD(t, m, "blocked one", time.Hour)
 	p.Status = PRDBlocked
+	blockedFixtureReason(p)
 	if err := m.store.SavePRD(p); err != nil {
 		t.Fatal(err)
 	}
