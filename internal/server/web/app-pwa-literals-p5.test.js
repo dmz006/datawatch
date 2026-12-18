@@ -244,3 +244,98 @@ test('a missing field in the alias or triple form shows the translated toast and
     'Subjekt, Prädikat und Objekt sind erforderlich',
   ]);
 });
+
+// The pseudo bundle with markup in every value: a key drawn without escapeHtml shows the raw <u>.
+function pseudoHostile() {
+  const en = bundle('en');
+  const out = {};
+  for (const k of Object.keys(en)) {
+    const ph = placeholders(en[k]);
+    out[k] = '⟦' + k + '⟧<u>"&' + (ph ? ' ' + ph.split(',').join(' ') : '');
+  }
+  return out;
+}
+
+async function drive(bundleObj) {
+  const h = boot(bundleObj);
+  const drawn = [];
+  const grab = () => {
+    for (const id of ['pushNotificationsPanel', 'deviceAliasesList', 'kgPanel', 'kgResults']) {
+      const e = h.ids[id];
+      drawn.push(String(e.innerHTML || '') + String(e.textContent || ''));
+    }
+  };
+  h.reply(() => Promise.resolve({ registrations: [{ id: 'r1', endpoint: 'https://x' }], aliases: [], success: true, model: 'm1', dimensions: 7, triples: [] }));
+  h.sb.loadPushPanel();
+  h.sb.loadDeviceAliasesPanel();
+  h.sb.loadKgPanel();
+  await tick();
+  grab();
+  h.reply((url) => Promise.resolve(url.includes('device-aliases') ? [{ alias: 'a', server: 's' }] : { registrations: [], triples: [{ subject: 's', predicate: 'p', object: 'o' }], success: true, model: 'm1', dimensions: 7 }));
+  h.sb.loadPushPanel();
+  h.sb.loadDeviceAliasesPanel();
+  await tick();
+  grab();
+  h.reply(() => Promise.resolve({ success: true, model: 'm1', dimensions: 7, triples: [{ subject: 's', predicate: 'p', object: 'o' }] }));
+  h.sb.kgQuery();
+  await tick();
+  grab();
+  h.reply(() => Promise.resolve({ success: true, model: 'm1', dimensions: 7, triples: [{ subject: 's', predicate: 'p', object: 'o' }, { subject: 's2', predicate: 'p', object: 'o' }] }));
+  h.sb.kgQuery();
+  await tick();
+  grab();
+  h.reply(() => Promise.resolve({ success: true, triples: [] }));
+  h.sb.kgQuery();
+  await tick();
+  grab();
+  h.sb.pushRegister();
+  h.sb.aliasCreate();
+  h.sb.kgAddTriple();
+  h.ids.pushEndpointInput.value = 'https://up.example.com/UP';
+  h.ids.aliasName.value = 'a';
+  h.ids.aliasServer.value = 's';
+  h.ids.kgSubject.value = 's';
+  h.ids.kgPredicate.value = 'p';
+  h.ids.kgObject.value = 'o';
+  h.reply(() => Promise.resolve({ success: true, model: 'm1', dimensions: 7 }));
+  h.sb.pushRegister();
+  h.sb.pushUnregister('r1');
+  h.sb.pushSendTest();
+  h.sb.aliasCreate();
+  h.sb.aliasDelete('a');
+  h.sb.kgAddTriple();
+  h.sb.testMemoryConnection();
+  h.sb.testAndEnableMemory({ checked: true });
+  await tick();
+  h.reply(() => Promise.resolve({ success: false, error: 'e1' }));
+  h.sb.testMemoryConnection();
+  h.sb.testAndEnableMemory({ checked: true });
+  await tick();
+  h.reply(() => Promise.reject(new Error('a1')));
+  h.sb.testMemoryConnection();
+  h.sb.testAndEnableMemory({ checked: true });
+  h.sb.loadPushPanel();
+  h.sb.loadDeviceAliasesPanel();
+  await tick();
+  grab();
+  return { h, drawn, seen: h.toasts.map(x => x.msg).concat(drawn).join('\n') };
+}
+
+
+test('every key drawn into markup is HTML-escaped', async () => {
+  const { drawn } = await drive(pseudoHostile());
+  const html = drawn.join('\n');
+  const textContentKeys = ['state_querying', 'kg_no_triples_for_entity'];
+  const missing = [];
+  let checked = 0;
+  for (const key of NEW_KEYS.map(x => x[0]).concat(REUSED_KEYS)) {
+    if (textContentKeys.includes(key)) continue;
+    if (!html.includes('⟦' + key + '⟧')) continue;
+    checked++;
+    if (!html.includes('⟦' + key + '⟧&lt;u&gt;&quot;&amp;')) missing.push(key);
+  }
+  assert.ok(checked >= 20, 'checked ' + checked);
+  assert.deepEqual(missing, [], 'drawn without escaping');
+  const rawAt = html.split('\n').join(' ').split('<u>').map((part, i, a) => i < a.length - 1 ? part.slice(-40) : null).filter(Boolean).filter(x => !textContentKeys.some(k => x.endsWith('⟦' + k + '⟧')));
+  assert.deepEqual(rawAt, [], 'a raw <u> reached the markup');
+});
