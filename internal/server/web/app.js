@@ -20048,10 +20048,10 @@ function loadComputeNodesPanel() {
   apiFetch('/api/compute/nodes').then(d => {
     const nodes = (d && d.nodes) || [];
     const intro = `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">
-      ${escHtml(t('compute_intro')||'ComputeNodes are anywhere local LLM workloads run. The LLM registry (S2) routes calls through Nodes via ordered failover.')}
+      ${escHtml(t('compute_intro'))}
     </div>`;
     const rows = nodes.length === 0
-      ? `<div style="font-size:11px;color:var(--text2);font-style:italic;padding:8px 0;">${escHtml(t('compute_empty')||'No ComputeNodes yet. Add one below or run datawatch-stats --datawatch <this-daemon> on a remote host to auto-register.')}</div>`
+      ? `<div style="font-size:11px;color:var(--text2);font-style:italic;padding:8px 0;">${escHtml(t('compute_empty'))}</div>`
       : nodes.map(n => {
           const safe = escHtml(n.name);
           // v7.0.0-alpha.20 #252 — escHtml-wrap for attribute safety.
@@ -20059,7 +20059,7 @@ function loadComputeNodesPanel() {
           const cap = (n.declared_capacity||{}).max_concurrent_models || '—';
           // GATE alpha.36 (operator 2026-05-10): added tooltip — "auto"
           // wasn't self-explanatory.
-          const auto = n.auto_created ? ` <span style="font-size:9px;background:rgba(99,102,241,0.15);color:var(--accent,#6366f1);padding:1px 5px;border-radius:8px;cursor:help;" title="${escHtml(t('compute_auto_tip')||'Auto-created by the daemon (e.g. seeded from cfg.yaml or migrated). Edit to convert to operator-managed.')}">${escHtml(t('compute_auto')||'auto')}</span>` : '';
+          const auto = n.auto_created ? ` <span style="font-size:9px;background:rgba(99,102,241,0.15);color:var(--accent,#6366f1);padding:1px 5px;border-radius:8px;cursor:help;" title="${escHtml(t('compute_auto_tip'))}">${escHtml(t('compute_auto'))}</span>` : '';
           // v7.0.0-alpha.23 (Q7) — render only operator-supplied tags;
           // daemon-applied AutoTags live in n.auto_tags and are hidden.
           const tagsHtml = (n.tags||[]).map(tg => `<span style="font-size:9px;background:var(--bg);border:1px solid var(--border);padding:1px 4px;border-radius:6px;margin-left:2px;">${escHtml(tg)}</span>`).join('');
@@ -20068,7 +20068,7 @@ function loadComputeNodesPanel() {
           const deprecatedKinds = ['local','remote','ssh','docker','k8s','remote-proxy'];
           const isDeprecated = deprecatedKinds.includes(n.kind||'');
           const kindBadge = isDeprecated
-            ? `<span style="font-size:11px;color:var(--error);font-weight:600;" title="${escHtml(t('compute_kind_deprecated_tip')||'Deprecated Kind — see migration banner above')}">${escHtml(n.kind||'')} ⚠</span>`
+            ? `<span style="font-size:11px;color:var(--error);font-weight:600;" title="${escHtml(t('compute_kind_deprecated_tip'))}">${escHtml(n.kind||'')} ⚠</span>`
             : `<span style="color:var(--text2);font-size:11px;">${escHtml(n.kind||'')}</span>`;
           // v7.0.0-alpha.23 (Q6) — sliding switch with auto-disabled badge.
           // n.disabled is the operator-set state; n.last_dispatch_error is
@@ -20084,8 +20084,8 @@ function loadComputeNodesPanel() {
           const deniedHTML = computeDeniedConsumersHTML(n);
           const drainBtnStyle = 'font-size:10px;padding:1px 8px;border:1px solid var(--border);background:transparent;color:var(--text2);border-radius:6px;cursor:pointer;';
           const drainAction = n.drained
-            ? `<button style="${drainBtnStyle}" title="${escHtml(t('compute_undrain_btn_title')||'Undrain this node — resume placing work on it')}" aria-label="Undrain ${safe}" onclick="event.preventDefault();event.stopPropagation();computeUndrain(${safeJ})">${escHtml(t('compute_undrain_btn')||'Undrain')}</button>`
-            : `<button style="${drainBtnStyle}" title="${escHtml(t('compute_drain_btn_title')||'Drain this node — stop placing new work on it')}" aria-label="Drain ${safe}" onclick="event.preventDefault();event.stopPropagation();computeToggleDrainForm(${safeJ})">${escHtml(t('compute_drain_btn')||'Drain')}</button>`;
+            ? `<button style="${drainBtnStyle}" title="${escHtml(t('compute_undrain_btn_title'))}" aria-label="${escHtml(t('load_compute_nodes_panel_undrain_node', [n.name]))}" onclick="event.preventDefault();event.stopPropagation();computeUndrain(${safeJ})">${escHtml(t('compute_undrain_btn'))}</button>`
+            : `<button style="${drainBtnStyle}" title="${escHtml(t('compute_drain_btn_title'))}" aria-label="${escHtml(t('load_compute_nodes_panel_drain_node', [n.name]))}" onclick="event.preventDefault();event.stopPropagation();computeToggleDrainForm(${safeJ})">${escHtml(t('compute_drain_btn'))}</button>`;
           const drainBody = n.drained
             ? `<div style="padding:4px 10px;font-size:10px;color:var(--text2);"><span id="drainHeld-${encName}" class="compute-drain-held"></span></div>`
             : computeDrainFormHTML(n.name);
@@ -20110,20 +20110,20 @@ function loadComputeNodesPanel() {
               <strong>${safe}</strong>${auto}
               ${kindBadge}
               <span style="color:var(--text2);font-size:10px;">${escHtml(n.address||'')}</span>
-              <span style="color:var(--text2);font-size:10px;">cap=${cap}</span>${drainState}${deniedHTML}${computeTLSBadgeHTML(n)}${tagsHtml}
+              <span style="color:var(--text2);font-size:10px;">${escHtml(t('load_compute_nodes_panel_cap', [cap]))}</span>${drainState}${deniedHTML}${computeTLSBadgeHTML(n)}${tagsHtml}
               <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${switchHTML}
                 ${drainAction}
-                <button class="btn-icon" style="font-size:13px;padding:2px 6px;background:transparent;border:none;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();computeEditNode(${safeJ})" title="${escHtml(t('compute_edit_btn_title')||'Edit')}" aria-label="Edit ${safe}">✏️</button>
-                <button class="btn-icon" style="font-size:13px;padding:2px 6px;background:transparent;border:none;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();computeShowDetail(${safeJ})" title="${escHtml(t('compute_detail_btn_title')||'Live monitoring detail')}" aria-label="Details for ${safe}">📡</button>
-                <button style="background:transparent;border:none;color:var(--error);cursor:pointer;font-size:14px;padding:0 6px;" title="${escHtml(t('compute_delete_btn_title')||'Remove this ComputeNode')}" aria-label="Delete ${safe}" onclick="event.preventDefault();event.stopPropagation();computeDeleteNode(${safeJ})">&times;</button>
+                <button class="btn-icon" style="font-size:13px;padding:2px 6px;background:transparent;border:none;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();computeEditNode(${safeJ})" title="${escHtml(t('compute_edit_btn_title'))}" aria-label="${escHtml(t('load_compute_nodes_panel_edit_node', [n.name]))}">✏️</button>
+                <button class="btn-icon" style="font-size:13px;padding:2px 6px;background:transparent;border:none;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();computeShowDetail(${safeJ})" title="${escHtml(t('compute_detail_btn_title'))}" aria-label="${escHtml(t('load_compute_nodes_panel_details_for_node', [n.name]))}">📡</button>
+                <button style="background:transparent;border:none;color:var(--error);cursor:pointer;font-size:14px;padding:0 6px;" title="${escHtml(t('compute_delete_btn_title'))}" aria-label="${escHtml(t('load_compute_nodes_panel_delete_node', [n.name]))}" onclick="event.preventDefault();event.stopPropagation();computeDeleteNode(${safeJ})">&times;</button>
               </span>
             </summary>
             ${drainBody}
             <table style="width:100%;border-collapse:collapse;background:var(--bg);border-top:1px solid var(--border);">${detailRows}
               <!-- Backend versions (GET /api/compute/nodes/{name}/versions),
                    fetched on first expand; includes below-minimum flags. -->
-              <tr><td style="padding:2px 8px;color:var(--text2);font-size:10px;white-space:nowrap;vertical-align:top;">${escHtml(t('node_backend_versions')||'Backend versions')}</td><td style="padding:2px 8px;font-size:11px;word-break:break-all;min-width:0;"><span id="nodeBackendVersions_${safe}">${escHtml(t('node_backend_versions_loading')||'Loading backend versions…')}</span></td></tr>
+              <tr><td style="padding:2px 8px;color:var(--text2);font-size:10px;white-space:nowrap;vertical-align:top;">${escHtml(t('node_backend_versions'))}</td><td style="padding:2px 8px;font-size:11px;word-break:break-all;min-width:0;"><span id="nodeBackendVersions_${safe}">${escHtml(t('node_backend_versions_loading'))}</span></td></tr>
             </table>
             ${window.servedModelsBlockHtml(n.name)}
           </details>`;
@@ -20132,7 +20132,7 @@ function loadComputeNodesPanel() {
     // panel-modal trigger button (matches Launch Automaton / New
     // Session pattern). Inline form was wider than .app shell on
     // narrow viewports. The actual form lives in openComputeAddPanel().
-    const addForm = `<button class="btn-primary" style="font-size:12px;padding:6px 14px;margin-top:10px;" onclick="openComputeAddPanel()">+ ${escHtml(t('compute_add_title')||'Add ComputeNode')}</button>`;
+    const addForm = `<button class="btn-primary" style="font-size:12px;padding:6px 14px;margin-top:10px;" onclick="openComputeAddPanel()">+ ${escHtml(t('compute_add_title'))}</button>`;
     panel.innerHTML = intro + rows + computeObservedPeersHTML((d && d.observed_peers) || []) + computeUnansweredHTML((d && d.unanswered_auto_created) || []) + addForm;
     // Drained nodes: the list endpoint does not carry the live held-task
     // count, so fetch each drained node's /health endpoint and fill the
@@ -20142,7 +20142,7 @@ function loadComputeNodesPanel() {
         .then(d => {
           const el = document.getElementById('drainHeld-' + encodeURIComponent(n.name));
           if (el && d && typeof d.held_tasks === 'number' && d.held_tasks > 0) {
-            el.textContent = t('compute_drain_held', [d.held_tasks]) || (d.held_tasks + ' tasks still finishing');
+            el.textContent = t('compute_drain_held', [d.held_tasks]);
           }
         })
         .catch(() => {});
@@ -20237,12 +20237,12 @@ function computeDrainFormHTML(name) {
   const btnStyle = 'font-size:11px;padding:3px 10px;cursor:pointer;';
   const inputStyle = 'font-size:11px;padding:2px 4px;background:var(--bg);border:1px solid var(--border);color:var(--text);';
   return `<div class="compute-drain-form" id="drainForm-${id}" style="display:none;padding:6px 10px;border-top:1px solid var(--border);gap:8px;align-items:flex-end;flex-wrap:wrap;">
-    <label style="font-size:10px;color:var(--text2);">${escHtml(t('compute_drain_until_label')||'Until (optional — open-ended)')}
+    <label style="font-size:10px;color:var(--text2);">${escHtml(t('compute_drain_until_label'))}
       <input type="datetime-local" id="drainUntil-${id}" style="${inputStyle}" /></label>
-    <label style="font-size:10px;color:var(--text2);">${escHtml(t('compute_drain_reason_label')||'Reason (optional)')}
+    <label style="font-size:10px;color:var(--text2);">${escHtml(t('compute_drain_reason_label'))}
       <input type="text" id="drainReason-${id}" style="${inputStyle};min-width:140px;" /></label>
-    <button class="btn-primary" style="${btnStyle}" onclick="event.preventDefault();event.stopPropagation();computeSubmitDrain(${safeJ})">${escHtml(t('compute_drain_apply')||'Drain')}</button>
-    <button style="${btnStyle}background:transparent;border:1px solid var(--border);color:var(--text2);" onclick="event.preventDefault();event.stopPropagation();document.getElementById('drainForm-${id}').style.display='none'">${escHtml(t('compute_drain_cancel')||'Cancel')}</button>
+    <button class="btn-primary" style="${btnStyle}" onclick="event.preventDefault();event.stopPropagation();computeSubmitDrain(${safeJ})">${escHtml(t('compute_drain_apply'))}</button>
+    <button style="${btnStyle}background:transparent;border:1px solid var(--border);color:var(--text2);" onclick="event.preventDefault();event.stopPropagation();document.getElementById('drainForm-${id}').style.display='none'">${escHtml(t('compute_drain_cancel'))}</button>
   </div>`;
 }
 window.computeDrainStateHTML = computeDrainStateHTML;
@@ -20599,70 +20599,70 @@ function buildComputeNodeForm(n) {
   // not "free" (so the operator sees what's attached).
   const freeObs = (window._freeObserversCache || []);
   const currentBound = n.observer_peer || '';
-  const obsOpts = [`<option value="">${escHtml(t('compute_observer_none')||'(none)')}</option>`]
+  const obsOpts = [`<option value="">${escHtml(t('compute_observer_none'))}</option>`]
     .concat(currentBound && !freeObs.find(p => p.name === currentBound)
-      ? [`<option value="${escHtml(currentBound)}" selected>${escHtml(currentBound)} (currently attached)</option>`]
+      ? [`<option value="${escHtml(currentBound)}" selected>${escHtml(t('build_compute_node_form_currently_attached', [currentBound]))}</option>`]
       : [])
     .concat(freeObs.map(p =>
-      `<option value="${escHtml(p.name)}" ${currentBound === p.name ? 'selected' : ''}>${escHtml(p.name)}${p.shape ? ' (shape '+escHtml(p.shape)+')' : ''}</option>`
+      `<option value="${escHtml(p.name)}" ${currentBound === p.name ? 'selected' : ''}>${escHtml(p.shape ? t('build_compute_node_form_peer_shape', [p.name, p.shape]) : p.name)}</option>`
     )).join('');
   return `
-    <label style="font-size:11px;color:var(--text2);">${escHtml(t('compute_field_kind')||'Kind (LLM-API protocol)')}</label>
+    <label style="font-size:11px;color:var(--text2);">${escHtml(t('compute_field_kind'))}</label>
     <select id="fe_compute_kind" class="form-select">
       <option value="ollama" ${n.kind === 'ollama' ? 'selected' : ''}>ollama</option>
       <option value="openai-compat" ${n.kind === 'openai-compat' ? 'selected' : ''}>openai-compat</option>
     </select>
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_address')||'Address')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_address'))}</label>
     <input id="fe_compute_address" class="form-input" value="${escHtml(n.address||'')}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_monitoring')||'Monitoring endpoint')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_monitoring'))}</label>
     <input id="fe_compute_monitoring" class="form-input" value="${escHtml(n.monitoring_endpoint||'')}" />
     <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:8px;">
-      <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px;">${escHtml(t('compute_hardware_section')||'Hardware')}</div>
+      <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px;">${escHtml(t('compute_hardware_section'))}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-        <input id="fe_hw_os" class="form-input" placeholder="OS" value="${escHtml(hw.os||'')}" />
-        <input id="fe_hw_arch" class="form-input" placeholder="Arch" value="${escHtml(hw.arch||'')}" />
-        <input id="fe_hw_gpu_vendor" class="form-input" placeholder="GPU vendor" value="${escHtml(hw.gpu_vendor||'')}" />
-        <input id="fe_hw_gpu_model" class="form-input" placeholder="GPU model" value="${escHtml(hw.gpu_model||'')}" />
-        <input id="fe_hw_gpu_count" type="number" min="0" class="form-input" placeholder="GPU count" value="${escHtml(hw.gpu_count||'')}" />
-        <input id="fe_hw_memory_gb" type="number" min="0" class="form-input" placeholder="RAM GB" value="${escHtml(hw.memory_gb||'')}" />
-        <input id="fe_hw_cpu_cores" type="number" min="0" class="form-input" placeholder="CPU cores" value="${escHtml(hw.cpu_cores||'')}" />
+        <input id="fe_hw_os" class="form-input" placeholder="${escHtml(t('build_compute_node_form_os'))}" value="${escHtml(hw.os||'')}" />
+        <input id="fe_hw_arch" class="form-input" placeholder="${escHtml(t('build_compute_node_form_arch'))}" value="${escHtml(hw.arch||'')}" />
+        <input id="fe_hw_gpu_vendor" class="form-input" placeholder="${escHtml(t('build_compute_node_form_gpu_vendor'))}" value="${escHtml(hw.gpu_vendor||'')}" />
+        <input id="fe_hw_gpu_model" class="form-input" placeholder="${escHtml(t('build_compute_node_form_gpu_model'))}" value="${escHtml(hw.gpu_model||'')}" />
+        <input id="fe_hw_gpu_count" type="number" min="0" class="form-input" placeholder="${escHtml(t('compute_hw_gpu_count_ph'))}" value="${escHtml(hw.gpu_count||'')}" />
+        <input id="fe_hw_memory_gb" type="number" min="0" class="form-input" placeholder="${escHtml(t('compute_hw_memory_ph'))}" value="${escHtml(hw.memory_gb||'')}" />
+        <input id="fe_hw_cpu_cores" type="number" min="0" class="form-input" placeholder="${escHtml(t('compute_hw_cpu_ph'))}" value="${escHtml(hw.cpu_cores||'')}" />
       </div>
     </div>
-    <label style="font-size:11px;color:var(--text2);margin-top:8px;">${escHtml(t('compute_field_max_models')||'Max concurrent models')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:8px;">${escHtml(t('compute_field_max_models'))}</label>
     <input id="fe_compute_max_models" type="number" min="0" class="form-input" value="${escHtml(cap.max_concurrent_models||'')}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_max_sessions')||'Max concurrent sessions (0 = unlimited)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_max_sessions'))}</label>
     <input id="fe_compute_max_sessions" type="number" min="0" class="form-input" value="${escHtml(n.max_concurrent_sessions||'')}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_session_slots')||'Session slots (0 = derive from GPU data)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_session_slots'))}</label>
     <input id="fe_compute_session_slots" type="number" min="0" class="form-input" value="${escHtml(n.session_slots||'')}" />
     <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);margin-top:6px;">
       <input id="fe_compute_hard_limit" type="checkbox" ${n.hard_limit ? 'checked' : ''} />
-      ${escHtml(t('compute_field_hard_limit')||'Hard limit: engine slots are a physical limit')}
+      ${escHtml(t('compute_field_hard_limit'))}
     </label>
-    <div style="font-size:10px;color:var(--text3);margin-top:2px;">${escHtml(t('compute_hard_limit_hint')||'Off (default): an operator start may go over the slots and the overage is recorded. On: it waits for a free engine. Workers wait either way.')}</div>
+    <div style="font-size:10px;color:var(--text3);margin-top:2px;">${escHtml(t('compute_hard_limit_hint'))}</div>
     <!-- PRD 35070001 — verifier slots: empty = daemon default, an integer
          as typed, so the three fields round-trip through the collector. -->
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_verifier_slots')||'Verifier slots (empty = default, 0 = none)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_verifier_slots'))}</label>
     <input id="fe_verifier_slots" type="number" min="0" class="form-input" value="${escHtml(n.verifier_slots == null ? '' : n.verifier_slots)}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_verifier_min_free_mem_mb')||'Verifier min free memory, MB (empty = default, 0 = off)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_verifier_min_free_mem_mb'))}</label>
     <input id="fe_verifier_min_free_mem_mb" type="number" min="0" class="form-input" value="${escHtml(n.verifier_min_free_mem_mb == null ? '' : n.verifier_min_free_mem_mb)}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_verifier_context_mb')||'Verifier context, MB (0 = no suggestion)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_verifier_context_mb'))}</label>
     <input id="fe_verifier_context_mb" type="number" min="0" class="form-input" value="${escHtml(n.verifier_context_mb == null ? '' : n.verifier_context_mb)}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_priority')||'Scheduling priority (0–100)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_priority'))}</label>
     <input id="fe_compute_priority" type="number" min="0" max="100" class="form-input" value="${escHtml(n.scheduling_priority||50)}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_tags')||'Tags')}</label>
-    ${renderBadgeInput('fe_compute_tags', (n.tags||[]).join(', '), { freeform: true, placeholder: 'gpu, high-memory…' })}
-    <label style="font-size:11px;color:var(--text2);margin-top:8px;">${escHtml(t('compute_field_observer_peer')||'Observer peer (datawatch-stats)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('compute_field_tags'))}</label>
+    ${renderBadgeInput('fe_compute_tags', (n.tags||[]).join(', '), { freeform: true, placeholder: t('build_compute_node_form_gpu_high_memory') })}
+    <label style="font-size:11px;color:var(--text2);margin-top:8px;">${escHtml(t('compute_field_observer_peer'))}</label>
     <select id="fe_compute_observer_peer" class="form-select">${obsOpts}</select>
-    <div style="font-size:10px;color:var(--text3);margin-top:2px;">${escHtml(t('compute_observer_hint')||'Free peers self-register via REST. Detach by selecting (none).')}</div>
+    <div style="font-size:10px;color:var(--text3);margin-top:2px;">${escHtml(t('compute_observer_hint'))}</div>
     ${n.kind === 'ollama' ? `
     <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px;">
       <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px;display:flex;align-items:center;gap:8px;">
-        <span>${escHtml(t('compute_field_models')||'Models on this node')}</span>
+        <span>${escHtml(t('compute_field_models'))}</span>
         <!-- CodeQL js/xss-through-dom (alert 850): n.name is operator
              textarea input embedded as a single-quoted JS literal inside the
              inline handler; escHtml alone is defeated by the HTML attribute
              decode step, so use escJsAttr (BL394 §3h). -->
-        <button class="btn-secondary" style="font-size:11px;padding:2px 8px;margin-left:auto;" onclick="openOllamaMarketplace('${escJsAttr(n.name)}')">+ ${escHtml(t('compute_models_browse')||'Browse marketplace')}</button>
+        <button class="btn-secondary" style="font-size:11px;padding:2px 8px;margin-left:auto;" onclick="openOllamaMarketplace('${escJsAttr(n.name)}')">+ ${escHtml(t('compute_models_browse'))}</button>
       </div>
       <div id="fe_compute_models_list" style="font-size:11px;color:var(--text2);">${loadingEyeBlock()}</div>
     </div>
@@ -20772,7 +20772,7 @@ function renderOllamaCatalog() {
   const q = ((document.getElementById('ollamaSearchInput')||{}).value || '').toLowerCase();
   const filtered = data.filter(m => !q || m.name.toLowerCase().includes(q) || (m.description||'').toLowerCase().includes(q));
   if (filtered.length === 0) {
-    list.innerHTML = `<div style="text-align:center;color:var(--text2);padding:24px;">${escHtml(t('ollama_no_results')||'No models match your search.')}</div>`;
+    list.innerHTML = `<div style="text-align:center;color:var(--text2);padding:24px;">${escHtml(t('ollama_no_results'))}</div>`;
     return;
   }
   list.innerHTML = filtered.map(m => `
@@ -20783,7 +20783,7 @@ function renderOllamaCatalog() {
         ${m.url ? `<a href="${escHtml(m.url)}" target="_blank" rel="noopener" style="margin-left:auto;font-size:11px;color:var(--accent2);">ollama.com →</a>` : ''}
       </div>
       <div style="font-size:12px;color:var(--text2);margin-top:4px;">${escHtml(m.description||'')}</div>
-      <button class="btn-secondary" style="font-size:11px;padding:3px 10px;margin-top:8px;" onclick="openOllamaTagGrid('${escHtml(m.name)}')">${escHtml(t('ollama_pick_tag')||'Pick variant →')}</button>
+      <button class="btn-secondary" style="font-size:11px;padding:3px 10px;margin-top:8px;" onclick="openOllamaTagGrid('${escHtml(m.name)}')">${escHtml(t('ollama_pick_tag'))}</button>
     </div>
   `).join('');
 }
@@ -20872,23 +20872,23 @@ function pushPullTaskToDock(task) {
   pollPullTask(task.id);
 }
 function pollPullTask(taskId) {
-  apiFetch('/api/marketplace/ollama/tasks/' + encodeURIComponent(taskId)).then(t => {
-    if (!t) return;
-    window._activePullTasks[taskId] = t;
-    if (t.status === 'in_progress') {
-      const pct = Math.round((t.progress||0)*100);
-      const msg = '🔽 Pulling ' + t.model + ' on ' + t.node_name + ' (' + pct + '%)';
+  apiFetch('/api/marketplace/ollama/tasks/' + encodeURIComponent(taskId)).then(task => {
+    if (!task) return;
+    window._activePullTasks[taskId] = task;
+    if (task.status === 'in_progress') {
+      const pct = Math.round((task.progress||0)*100);
+      const msg = t('poll_pull_task_pulling', [task.model, task.node_name, pct]);
       // Update dock entry in place — pushToAlertDock coalesces by family.
       pushToAlertDock(msg, 'info');
       setTimeout(() => pollPullTask(taskId), 2000);
-    } else if (t.status === 'done') {
-      pushToAlertDock('✅ Pulled ' + t.model + ' on ' + t.node_name, 'success');
+    } else if (task.status === 'done') {
+      pushToAlertDock(t('poll_pull_task_pulled', [task.model, task.node_name]), 'success');
       delete window._activePullTasks[taskId];
       // Refresh installed-models list if the CN edit form is open.
       const list = document.getElementById('fe_compute_models_list');
-      if (list) refreshOllamaModelsList(t.node_name);
-    } else if (t.status === 'failed') {
-      pushToAlertDock('❌ Pull failed ' + t.model + ': ' + (t.error||'unknown'), 'error');
+      if (list) refreshOllamaModelsList(task.node_name);
+    } else if (task.status === 'failed') {
+      pushToAlertDock(t('poll_pull_task_pull_failed', [task.model, task.error || t('poll_pull_task_unknown')]), 'error');
       delete window._activePullTasks[taskId];
     }
   }).catch(() => { delete window._activePullTasks[taskId]; });
@@ -20946,33 +20946,33 @@ function buildLLMBudgetGroup(l) {
   const hint = 'font-size:11px;color:var(--text2);margin-top:2px;';
   return `
     <div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);">
-    <div style="font-size:12px;font-weight:600;">${escHtml(t('llm_budget_group')||'Budget')}</div>
-    <div style="${hint}">${escHtml(t('llm_budget_hint')||'A dollar ceiling for one window. Pick either a rolling window in hours or a weekly window; an empty ceiling removes the budget.')}</div>
-    <label style="${lbl}">${escHtml(t('llm_field_budget_ceiling')||'Budget ceiling (USD per window; empty = no budget)')}</label>
+    <div style="font-size:12px;font-weight:600;">${escHtml(t('llm_budget_group'))}</div>
+    <div style="${hint}">${escHtml(t('llm_budget_hint'))}</div>
+    <label style="${lbl}">${escHtml(t('llm_field_budget_ceiling'))}</label>
     <input id="fe_llm_budget_ceiling" type="number" min="0" step="any" class="form-input" value="${b.ceiling_usd ? escHtml(String(b.ceiling_usd)) : ''}" />
-    <label style="${lbl}">${escHtml(t('llm_field_budget_hours')||'Rolling window (hours, 1–720)')}</label>
+    <label style="${lbl}">${escHtml(t('llm_field_budget_hours'))}</label>
     <input id="fe_llm_budget_hours" type="number" min="1" max="720" step="1" class="form-input" value="${b.hours ? escHtml(String(b.hours)) : ''}" />
-    <label style="${lbl}">${escHtml(t('llm_field_budget_weekday')||'Weekly window starts on')}</label>
+    <label style="${lbl}">${escHtml(t('llm_field_budget_weekday'))}</label>
     <select id="fe_llm_budget_weekday" class="form-select">${budgetWeekdayOptions(b.weekday)}</select>
-    <label style="${lbl}">${escHtml(t('llm_field_budget_time')||'Weekly window time (24h HH:MM, default 00:00)')}</label>
+    <label style="${lbl}">${escHtml(t('llm_field_budget_time'))}</label>
     <input id="fe_llm_budget_time" class="form-input" placeholder="00:00" value="${escHtml(b.time||'')}" />
-    <label style="${lbl}">${escHtml(t('llm_field_budget_zone')||'Weekly window time zone (IANA name, default UTC)')}</label>
+    <label style="${lbl}">${escHtml(t('llm_field_budget_zone'))}</label>
     <input id="fe_llm_budget_zone" class="form-input" placeholder="UTC" value="${escHtml(b.zone||'')}" />
     <label style="${lbl}display:flex;align-items:center;gap:6px;">
       <input id="fe_llm_budget_allocation" type="checkbox" ${b.allocation_pct ? 'checked' : ''} />
-      <span>${escHtml(t('llm_field_budget_allocation')||'Show share of plan allocation (an estimate)')}</span>
+      <span>${escHtml(t('llm_field_budget_allocation'))}</span>
     </label>
-    <label style="${lbl}">${escHtml(t('llm_field_budget_peers')||'Peer window (comma-separated peer names)')}</label>
+    <label style="${lbl}">${escHtml(t('llm_field_budget_peers'))}</label>
     <input id="fe_llm_budget_peers" class="form-input" value="${escHtml((b.peer_window||[]).join(', '))}" />
-    <div style="${hint}">${escHtml(t('llm_budget_peers_hint')||'Federation peer spend is off for every peer unless the peer is listed here.')}</div>
-    <label style="${lbl}">${escHtml(t('llm_billing_group_label')||'Billing group')}</label>
-    <input id="fe_llm_billing_group" class="form-input" value="${escHtml(l.billing_group||'')}" title="Free-text label grouping LLM entries that share a billing account / plan" />
-    <label style="${lbl}">${escHtml(t('billing_mode_label')||'Billing mode')}${settingsHelpLink({ helpDocs: 'howto/cost-report.md', helpKey: 'billing_mode_help' })}</label>
+    <div style="${hint}">${escHtml(t('llm_budget_peers_hint'))}</div>
+    <label style="${lbl}">${escHtml(t('llm_billing_group_label'))}</label>
+    <input id="fe_llm_billing_group" class="form-input" value="${escHtml(l.billing_group||'')}" title="${escHtml(t('build_llm_budget_group_free_text_label_grouping_llm'))}" />
+    <label style="${lbl}">${escHtml(t('billing_mode_label'))}${settingsHelpLink({ helpDocs: 'howto/cost-report.md', helpKey: 'billing_mode_help' })}</label>
     <select id="fe_llm_billing_mode" class="form-select">
       <option value=""${l.billing_mode ? '' : ' selected'}>—</option>
-      <option value="api"${l.billing_mode === 'api' ? ' selected' : ''}>${escHtml(t('billing_mode_option_api')||'api')}</option>
-      <option value="allowance"${l.billing_mode === 'allowance' ? ' selected' : ''}>${escHtml(t('billing_mode_option_allowance')||'allowance')}</option>
-      <option value="local"${l.billing_mode === 'local' ? ' selected' : ''}>${escHtml(t('billing_mode_option_local')||'local')}</option>
+      <option value="api"${l.billing_mode === 'api' ? ' selected' : ''}>${escHtml(t('billing_mode_option_api'))}</option>
+      <option value="allowance"${l.billing_mode === 'allowance' ? ' selected' : ''}>${escHtml(t('billing_mode_option_allowance'))}</option>
+      <option value="local"${l.billing_mode === 'local' ? ' selected' : ''}>${escHtml(t('billing_mode_option_local'))}</option>
     </select>
     </div>`;
 }
@@ -21004,35 +21004,35 @@ function buildLLMForm(l) {
     `<option value="${escHtml(n.name)}" ${(l.compute_nodes||[]).includes(n.name) ? 'selected' : ''}>${escHtml(n.name)} (${escHtml(n.kind||'?')})</option>`
   ).join('');
   return `
-    <label style="font-size:11px;color:var(--text2);">${escHtml(t('llm_field_kind')||'Kind')}</label>
-    <input id="fe_llm_kind" class="form-input" value="${escHtml(l.kind||'')}" readonly title="Kind is immutable; delete + recreate to change" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_model')||'Model')}</label>
+    <label style="font-size:11px;color:var(--text2);">${escHtml(t('llm_field_kind'))}</label>
+    <input id="fe_llm_kind" class="form-input" value="${escHtml(l.kind||'')}" readonly title="${escHtml(t('build_llm_form_kind_is_immutable_delete_recreate'))}" />
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_model'))}</label>
     <input id="fe_llm_model" class="form-input" value="${escHtml(l.model||'')}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_compute_nodes')||'ComputeNodes (multi-select; ordered failover)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_compute_nodes'))}</label>
     <select id="fe_llm_compute_nodes" class="form-select" multiple size="4" style="min-height:80px;">${nodeOpts}</select>
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_api_key_ref')||'API key reference')}</label>
-    <input id="fe_llm_api_key_ref" class="form-input" value="${escHtml(l.api_key_ref||'')}" placeholder="${l.api_key_ref_present ? escHtml((t('llm_field_api_key_ref_unchanged')||'(unchanged — key set{prefix})').replace('{prefix}', l.api_key_ref_prefix ? ' — '+l.api_key_ref_prefix+'…' : '')) : '$\{secret:anthropic-key\}'}" />
-    ${l.api_key_ref_present ? `<div style="font-size:11px;color:var(--text2);">${escHtml(t('llm_field_api_key_ref_hint')||'Leave blank to keep the current key. Type a new value to replace it.')}</div>` : ''}
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_timeout')||'Timeout seconds (0 = adapter default)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_api_key_ref'))}</label>
+    <input id="fe_llm_api_key_ref" class="form-input" value="${escHtml(l.api_key_ref||'')}" placeholder="${l.api_key_ref_present ? escHtml(t('llm_field_api_key_ref_unchanged').replace('{prefix}', l.api_key_ref_prefix ? ' — '+l.api_key_ref_prefix+'…' : '')) : '$\{secret:anthropic-key\}'}" />
+    ${l.api_key_ref_present ? `<div style="font-size:11px;color:var(--text2);">${escHtml(t('llm_field_api_key_ref_hint'))}</div>` : ''}
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_timeout'))}</label>
     <input id="fe_llm_timeout" type="number" min="0" class="form-input" value="${escHtml(l.timeout_seconds||'')}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_max_inflight')||'Max in-flight autonomous sessions (0 = unlimited)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_max_inflight'))}</label>
     <input id="fe_llm_max_inflight" type="number" min="0" class="form-input" value="${escHtml(l.max_inflight||'')}" />
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_plan_tier')||'Plan tier (empty = unset)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_plan_tier'))}</label>
     <select id="fe_llm_plan_tier" class="form-select">${planTierOptions(l.plan_tier)}</select>
-    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_plan_tier_hint')||"The daemon's autonomous.plan_tier_max_inflight table caps inflight per tier; an explicit max_inflight > 0 wins; otherwise no tier cap (unlimited).")}</div>
+    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_plan_tier_hint'))}</div>
     ${llmEffectiveCapLine(l)}
-    <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);margin-top:6px;"><input type="checkbox" id="fe_llm_fallthrough_target" ${l.fallthrough_target ? 'checked' : ''} /> ${escHtml(t('llm_field_fallthrough_target')||'Allowed fall-through target')}</label>
-    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_fallthrough_target_hint')||'When capacity fall-through is on and a worker\'s requested pool is full, the daemon may run it on this LLM instead.')}</div>
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_uses')||'Allowed uses (plan, task, check, helper; empty = default for the kind)')}</label>
+    <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);margin-top:6px;"><input type="checkbox" id="fe_llm_fallthrough_target" ${l.fallthrough_target ? 'checked' : ''} /> ${escHtml(t('llm_field_fallthrough_target'))}</label>
+    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_fallthrough_target_hint'))}</div>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_uses'))}</label>
     <input id="fe_llm_uses" class="form-input" placeholder="plan, task, check" value="${escHtml((l.uses||[]).join(', '))}" />
-    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_uses_hint')||'Automated work datawatch may pick this entry for; anything else is refused. Your own sessions are not limited.')}</div>
+    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_uses_hint'))}</div>
     ${buildLLMBudgetGroup(l)}
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_roles')||'Workload roles (comma-separated; empty = none)')}</label>
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_roles'))}</label>
     <input id="fe_llm_roles" class="form-input" placeholder="planning, review" value="${escHtml((l.roles||[]).join(', '))}" />
-    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_roles_hint')||'Roles this entry serves. If several enabled entries claim one role, the first by name wins and a warning is shown.')}</div>
+    <div style="font-size:11px;color:var(--text2);margin-top:2px;">${escHtml(t('llm_roles_hint'))}</div>
     ${(l.role_warnings||[]).map(w => `<div class="llm-role-warning" style="font-size:11px;color:var(--warning,#d97706);margin-top:2px;">${escHtml(w)}</div>`).join('')}
-    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_tags')||'Tags')}</label>
-    ${renderBadgeInput('fe_llm_tags', (l.tags||[]).join(', '), { freeform: true, placeholder: 'fast, coding…' })}
+    <label style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('llm_field_tags'))}</label>
+    ${renderBadgeInput('fe_llm_tags', (l.tags||[]).join(', '), { freeform: true, placeholder: t('build_llm_form_fast_coding') })}
   `;
 }
 
@@ -21426,7 +21426,7 @@ const _llmSessionBackendKinds = new Set(['claude-code','aider','pi','pi-prompt',
 // Ollama sessions are chat only, so its entry offers no terminal or log view.
 function _llmOutputModeOptions(kind, selected) {
   const modes = kind === 'ollama' ? ['', 'chat'] : ['', 'terminal', 'log', 'chat'];
-  return modes.map(v => `<option value="${escHtml(v)}" ${selected === v ? 'selected' : ''}>${escHtml(v || '(default)')}</option>`).join('');
+  return modes.map(v => `<option value="${escHtml(v)}" ${selected === v ? 'selected' : ''}>${escHtml(v || t('llm_output_mode_options_default'))}</option>`).join('');
 }
 
 window._llmKindChanged = function() {
@@ -21737,11 +21737,11 @@ function _loadComputeProxyPeerSelect() {
   apiFetch('/api/servers').then(d => {
     const servers = (d && d.servers) || [];
     const savedVal = sel.dataset.initVal || '';
-    sel.innerHTML = `<option value="">${escHtml(t('compute_proxy_peer_none')||'(select peer)')}</option>` +
+    sel.innerHTML = `<option value="">${escHtml(t('compute_proxy_peer_none'))}</option>` +
       servers.map(s => `<option value="${escHtml(s.name)}" ${s.name === savedVal ? 'selected' : ''}>${escHtml(s.name)}</option>`).join('');
     sel.dataset.loaded = '1';
   }).catch(() => {
-    sel.innerHTML = `<option value="">${escHtml(t('compute_proxy_peer_error')||'(error loading servers)')}</option>`;
+    sel.innerHTML = `<option value="">${escHtml(t('compute_proxy_peer_error'))}</option>`;
   });
 }
 
@@ -22261,15 +22261,15 @@ function loadLLMsPanel() {
     : Promise.resolve([]);
   cachePromise.then(() => apiFetch('/api/llms')).then(d => {
     const llms = (d && d.llms) || [];
-    const intro = `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">${escHtml(t('llm_intro')||'LLMs are named definitions (kind, model, ordered ComputeNode failover). Consumers route through the dispatcher with adapter-specific protocols. Adapters today: ollama, openwebui, opencode, claude.')}</div>`;
+    const intro = `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">${escHtml(t('llm_intro'))}</div>`;
     const rows = llms.length === 0
-      ? `<div style="font-size:11px;color:var(--text2);font-style:italic;padding:8px 0;">${escHtml(t('llm_empty')||'No LLMs yet. Add one below — or set ollama.host / openwebui.url in cfg.yaml and restart for auto-migration.')}</div>`
+      ? `<div style="font-size:11px;color:var(--text2);font-style:italic;padding:8px 0;">${escHtml(t('llm_empty'))}</div>`
       : llms.map(l => {
           const safe = escHtml(l.name);
           // v7.0.0-alpha.20 #252 — escHtml wraps so embedded `"` doesn't
           // terminate the onclick attribute (caught in PWA Chrome audit).
           const safeJ = escHtml(JSON.stringify(l.name));
-          const auto = l.auto_created ? ` <span style="font-size:9px;background:rgba(99,102,241,0.15);color:var(--accent,#6366f1);padding:1px 5px;border-radius:8px;">${escHtml(t('llm_auto')||'auto')}</span>` : '';
+          const auto = l.auto_created ? ` <span style="font-size:9px;background:rgba(99,102,241,0.15);color:var(--accent,#6366f1);padding:1px 5px;border-radius:8px;">${escHtml(t('llm_auto'))}</span>` : '';
           // v7.0.0-alpha.23 (Q6) — sliding switch replaces the
           // ⚪ on/off icon-button. last_dispatch_error is a future
           // dispatcher-persisted field; absent today (alpha.23.x).
@@ -22284,14 +22284,14 @@ function loadLLMsPanel() {
               ${llmTagsHtml}
               <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;">
                 ${llmSwitchHTML}
-                <button class="btn-icon" style="font-size:13px;padding:2px 6px;background:transparent;border:none;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();llmEdit(${safeJ})" title="${escHtml(t('llm_edit_btn_title')||'Edit form / YAML / test before save')}">✏️</button>
-                <button style="background:transparent;border:none;color:var(--error);cursor:pointer;font-size:14px;" title="${escHtml(t('llm_delete_btn_title')||'Remove this LLM')}" onclick="event.preventDefault();event.stopPropagation();llmDelete(${safeJ})">&times;</button>
+                <button class="btn-icon" style="font-size:13px;padding:2px 6px;background:transparent;border:none;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();llmEdit(${safeJ})" title="${escHtml(t('llm_edit_btn_title'))}">✏️</button>
+                <button style="background:transparent;border:none;color:var(--error);cursor:pointer;font-size:14px;" title="${escHtml(t('llm_delete_btn_title'))}" onclick="event.preventDefault();event.stopPropagation();llmDelete(${safeJ})">&times;</button>
               </span>
             </summary>
             <pre style="margin:0;padding:8px;font-size:10px;background:var(--bg);border-top:1px solid var(--border);white-space:pre-wrap;color:var(--text2);">${escHtml(JSON.stringify(l, null, 2))}</pre>
             <div style="padding:6px 10px;border-top:1px solid var(--border);">
               <button class="btn-secondary" style="font-size:10px;padding:2px 8px;" onclick="event.stopPropagation();llmLoadInUse(${safeJ}, this)">
-                ${escHtml(t('llm_in_use_collapsed')||'▾ In use…')}
+                ${escHtml(t('llm_in_use_collapsed'))}
               </button>
               <div class="llm-in-use-envelope" style="display:none;margin-top:6px;"></div>
             </div>
@@ -22300,7 +22300,7 @@ function loadLLMsPanel() {
     // GATE alpha.36 (operator 2026-05-10): Add LLM is now a panel-modal
     // trigger (matches Compute Node Add). The inline <details> form
     // was wider than the .app shell on narrow viewports.
-    const addForm = `<button class="btn-primary" style="font-size:12px;padding:6px 14px;margin-top:10px;" onclick="openLLMEditPanel()">+ ${escHtml(t('llm_add_title')||'Add LLM')}</button>`;
+    const addForm = `<button class="btn-primary" style="font-size:12px;padding:6px 14px;margin-top:10px;" onclick="openLLMEditPanel()">+ ${escHtml(t('llm_add_title'))}</button>`;
     panel.innerHTML = intro + rows + addForm;
   }).catch(e => { panel.innerHTML = '<em style="color:var(--error);">'+escHtml(String(e.message||e))+'</em>'; });
 }
