@@ -23367,12 +23367,12 @@ function _prdPanelBodyHtml(prd, storiesHtml) {
   const failed = (msg) => `<div class="list-state-failed" role="alert"><span class="list-state-failed-msg">${escHtml(t('load_failed'))}: ${escHtml(msg)}</span>` +
     `<button type="button" class="btn-secondary list-state-retry" onclick="${escHtml('prdPanelLoadDetail(' + JSON.stringify(id) + ',true)')}">${escHtml(t('retry'))}</button></div>`;
   if (e && e.prd) {
-    const kids = e.children ? `<details style="margin-top:6px;" open><summary style="cursor:pointer;font-size:11px;color:var(--accent2);">Children</summary><div id="prd-children-${escHtml(id)}" style="font-size:10px;color:var(--text2);padding:2px 0;">${e.children}</div></details>` : `<div id="prd-children-${escHtml(id)}"></div>`;
+    const kids = e.children ? `<details style="margin-top:6px;" open><summary style="cursor:pointer;font-size:11px;color:var(--accent2);">${escHtml(t('prd_panel_body_html_children'))}</summary><div id="prd-children-${escHtml(id)}" style="font-size:10px;color:var(--text2);padding:2px 0;">${e.children}</div></details>` : `<div id="prd-children-${escHtml(id)}"></div>`;
     return (e.error ? failed(e.error) : '') + storiesHtml() + _prdPanelTasksHtml(id) + kids;
   }
   if (e && e.error) return failed(e.error);
   if (e && e.loading) return `<div class="list-state-skeleton" role="status"><span class="list-state-loading-label">${escHtml(t('loading'))}</span></div>`;
-  return `<span style="color:var(--text2);font-size:12px;">${escHtml(t('automata_open_to_load') || 'Open to load stories and tasks')}</span>`;
+  return `<span style="color:var(--text2);font-size:12px;">${escHtml(t('automata_open_to_load'))}</span>`;
 }
 // ── Automaton detail: paged tasks ───────────────────────────────────────────
 // The opened Automaton lists its tasks from GET /api/autonomous/prds/{id}/tasks,
@@ -24211,8 +24211,8 @@ function renderPRDPlanReview(prd) {
   const pending = !!v.pending;
   const headColor = pending ? '#f59e0b' : (pass ? '#10b981' : '#ef4444');
   const headIcon = pending ? '&#8987;' : (pass ? '&#10003;' : '&#10007;');
-  const headText = pending ? (t('prd_plan_review_pending') || 'Plan review running')
-    : (pass ? (t('prd_plan_review_ok') || 'Plan review passed') : (t('prd_plan_review_fail') || 'Plan review failed'));
+  const headText = pending ? (t('prd_plan_review_pending'))
+    : (pass ? (t('prd_plan_review_ok')) : (t('prd_plan_review_fail')));
   const who = [v.backend, v.model].filter(Boolean).map(escHtml).join(' / ');
   const metaBits = [];
   if (v.mode) metaBits.push(escHtml(v.mode));
@@ -24221,7 +24221,7 @@ function renderPRDPlanReview(prd) {
   const findings = (v.findings || []).map(f =>
     `<div style="padding:2px 0;border-top:1px solid var(--border);">${escHtml(f.task_title || f.task_id || '')} — ${f.category ? '<code>' + escHtml(f.category) + '</code> ' : ''}${escHtml(f.detail || '')}</div>`
   ).join('');
-  const rerunBtn = `<button class="btn-secondary" style="font-size:10px;white-space:nowrap;" onclick="event.stopPropagation();prdrPlanReviewReRun(${idJ}, this)" title="${escHtml(t('prd_plan_review_rerun_tip') || 'Run the configured reviewer on this plan again')}">&#10227; ${escHtml(t('prd_plan_review_rerun') || 'Re-run review')}</button>`;
+  const rerunBtn = `<button class="btn-secondary" style="font-size:10px;white-space:nowrap;" onclick="event.stopPropagation();prdrPlanReviewReRun(${idJ}, this)" title="${escHtml(t('prd_plan_review_rerun_tip'))}">&#10227; ${escHtml(t('prd_plan_review_rerun'))}</button>`;
   return `<div class="prd-plan-review" style="margin-top:4px;padding:6px 8px;border-left:3px solid ${headColor};background:rgba(255,255,255,0.04);border-radius:4px;font-size:11px;">
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
       <span style="font-weight:700;color:${headColor};">${headIcon} ${escHtml(headText)}</span>
@@ -24387,28 +24387,28 @@ function renderPRDRow(prd, opts) {
   const nStories = typeof prd.story_count === 'number' ? prd.story_count : stories.length;
   const nTasks = typeof prd.task_count === 'number' ? prd.task_count : taskCount;
   const nDecisions = typeof prd.decision_count === 'number' ? prd.decision_count : (prd.decisions ? prd.decisions.length : 0);
-  const tplBadge = prd.is_template ? '<span style="background:#7c3aed;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:4px;">template</span>' : '';
-  const tplOf = prd.template_of ? `<span style="font-size:10px;color:var(--text2);margin-left:4px;">from ${escHtml(prd.template_of)}</span>` : '';
+  const tplBadge = prd.is_template ? '<span style="background:#7c3aed;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:4px;">'+escHtml(t('autonomous_template_label'))+'</span>' : '';
+  const tplOf = prd.template_of ? `<span style="font-size:10px;color:var(--text2);margin-left:4px;">${escHtml(t('render_prd_row_from', [prd.template_of]))}</span>` : '';
   const llmBadge = (prd.backend || prd.effort || prd.model)
-    ? `<span style="font-size:10px;color:var(--accent);margin-left:6px;background:rgba(96,165,250,0.1);padding:1px 6px;border-radius:6px;">LLM: ${escHtml(prd.backend || 'inherit')}${prd.effort ? ' / ' + escHtml(String(prd.effort)) : ''}${prd.model ? ' / ' + escHtml(prd.model) : ''}</span>`
+    ? `<span style="font-size:10px;color:var(--accent);margin-left:6px;background:rgba(96,165,250,0.1);padding:1px 6px;border-radius:6px;">${escHtml(t('render_prd_row_llm', [[prd.backend || t('render_prd_row_inherit'), prd.effort ? String(prd.effort) : '', prd.model || ''].filter(Boolean).join(' / ')]))}</span>`
     : '';
   // BL191 Q4 (v5.16.0) — genealogy badges. Parent link + depth indicator
   // when this PRD was spawned from a parent task's SpawnPRD shortcut.
   // v6.13.9 — class-based for the readability sweep (purple-on-black is hard to read).
   const parentBadge = prd.parent_prd_id
-    ? `<span class="prd-card-parent-link" style="font-size:10px;margin-left:6px;background:rgba(168,85,247,0.16);padding:1px 6px;border-radius:6px;" title="parent automaton ${escHtml(prd.parent_prd_id)} task ${escHtml(prd.parent_task_id || '')}">↗ parent ${escHtml(prd.parent_prd_id)}</span>`
+    ? `<span class="prd-card-parent-link" style="font-size:10px;margin-left:6px;background:rgba(168,85,247,0.16);padding:1px 6px;border-radius:6px;" title="${escHtml(t('render_prd_row_parent_automaton_task', [prd.parent_prd_id, prd.parent_task_id || '']))}">↗ ${escHtml(t('render_prd_row_parent', [prd.parent_prd_id]))}</span>`
     : '';
   const depthBadge = prd.depth
-    ? `<span style="font-size:10px;color:var(--text);margin-left:4px;background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:6px;" title="recursion depth from a root automaton">depth ${prd.depth}</span>`
+    ? `<span style="font-size:10px;color:var(--text);margin-left:4px;background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:6px;" title="${escHtml(t('render_prd_row_recursion_depth_from_root'))}">${escHtml(t('render_prd_row_depth', [prd.depth]))}</span>`
     : '';
   // Invalid quality-gate baseline: the gate skips and never blocks, so show
   // a warning badge on the row header with the plain reason.
   const gateInvalidBadge = prd.quality_gate_status === 'invalid'
-    ? `<span class="gate-invalid-badge" style="font-size:10px;padding:1px 6px;border-radius:6px;margin-left:4px;background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid #f59e0b;font-weight:700;" title="${escHtml(prd.quality_gate_invalid_reason || t('prd_gate_invalid_reason') || '')}">${escHtml(t('prd_gate_invalid') || 'Quality gate invalid')}${prd.quality_gate_invalid_reason ? ' · ' + escHtml(prd.quality_gate_invalid_reason) : ''}</span>`
+    ? `<span class="gate-invalid-badge" style="font-size:10px;padding:1px 6px;border-radius:6px;margin-left:4px;background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid #f59e0b;font-weight:700;" title="${escHtml(prd.quality_gate_invalid_reason || t('prd_gate_invalid_reason') || '')}">${escHtml(t('prd_gate_invalid'))}${prd.quality_gate_invalid_reason ? ' · ' + escHtml(prd.quality_gate_invalid_reason) : ''}</span>`
     : '';
   const actions = renderPRDActions(prd);
   // BL303 S4 T10 — maximize button opens automaton in dashboard expand mode.
-  const dashExpandBtn = `<button class="sess-maximize-btn" onclick="${escHtml(`event.stopPropagation();window.openDashExpand(${JSON.stringify(id)})`)}" title="${escHtml(t('dash_expand_session') || 'Open in Dashboard')}">&#9783;</button>`;
+  const dashExpandBtn = `<button class="sess-maximize-btn" onclick="${escHtml(`event.stopPropagation();window.openDashExpand(${JSON.stringify(id)})`)}" title="${escHtml(t('dash_expand_session'))}">&#9783;</button>`;
   // v5.27.8 — .prd-card replaces inline border/padding so the card
   // visual matches the Sessions card style (BL208 #30). Status drives
   // the left-border colour via .prd-card-status-<status>.
@@ -24417,10 +24417,10 @@ function renderPRDRow(prd, opts) {
   // BL317 — per-row server attribution (aggregated "all servers" mode
   // tags each PRD with its owning server; same badge/class as Sessions).
   const serverBadge = (prd.server && prd.server !== 'local')
-    ? `<span class="server-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(96,165,250,0.12);font-weight:600;margin-left:4px;" title="Server: ${escHtml(prd.server)}">${escHtml(prd.server)}</span>`
+    ? `<span class="server-badge" style="font-size:10px;padding:2px 7px;border-radius:8px;border:1px solid var(--accent2);color:var(--accent2);background:rgba(96,165,250,0.12);font-weight:600;margin-left:4px;" title="${escHtml(t('header_server_button_label', [prd.server]))}">${escHtml(prd.server)}</span>`
     : '';
-  const storiesHtml = () => `<div style="margin-top:6px;">${stories.map(st => renderStory(prd, st)).join('') || '<em style="color:var(--text2);">no stories yet</em>'}</div>
-      ${prd.decisions && prd.decisions.length ? '<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:11px;color:var(--accent);">Decisions log (' + prd.decisions.length + ')</summary>' + prd.decisions.map(d => '<div style="font-size:10px;color:var(--text2);padding:2px 0;border-top:1px solid var(--border);"><code>' + escHtml(d.kind) + '</code> ' + escHtml(d.actor || '') + ' ' + escHtml((d.note || '')) + '</div>').join('') + '</details>' : ''}`;
+  const storiesHtml = () => `<div style="margin-top:6px;">${stories.map(st => renderStory(prd, st)).join('') || '<em style="color:var(--text2);">' + escHtml(t('render_prd_row_no_stories_yet')) + '</em>'}</div>
+      ${prd.decisions && prd.decisions.length ? '<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:11px;color:var(--accent);">' + escHtml(t('render_prd_row_decisions_log', [prd.decisions.length])) + '</summary>' + prd.decisions.map(d => '<div style="font-size:10px;color:var(--text2);padding:2px 0;border-top:1px solid var(--border);"><code>' + escHtml(d.kind) + '</code> ' + escHtml(d.actor || '') + ' ' + escHtml((d.note || '')) + '</div>').join('') + '</details>' : ''}`;
   const legacyBody = () => storiesHtml() + `
       ${(() => {
         // Callers that hold the whole forest fill state._prdChildIndex
@@ -24437,27 +24437,27 @@ function renderPRDRow(prd, opts) {
             (s.tasks || []).reduce((m, t) => m + (t.verdicts || []).filter(v => v.outcome === 'block').length, 0), 0);
           const verdictBadge = verdictCount === 0 ? '' : (
             blockedCount > 0
-              ? `<span style="font-size:9px;color:#fff;background:#ef4444;padding:1px 5px;border-radius:6px;margin-left:6px;">${blockedCount} block</span>`
-              : `<span style="font-size:9px;color:var(--text2);background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:6px;margin-left:6px;">${verdictCount} verdict${verdictCount===1?'':'s'}</span>`
+              ? `<span style="font-size:9px;color:#fff;background:#ef4444;padding:1px 5px;border-radius:6px;margin-left:6px;">${escHtml(t('render_prd_row_block', [blockedCount]))}</span>`
+              : `<span style="font-size:9px;color:var(--text2);background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:6px;margin-left:6px;">${escHtml(t(verdictCount === 1 ? 'render_prd_row_verdict_one' : 'render_prd_row_verdict_other', [verdictCount]))}</span>`
           );
           const idClick = `scrollToPRD(${JSON.stringify(c.id)})`;
-          return `<div style="padding:3px 0;border-top:1px solid var(--border);">↳ <code style="cursor:pointer;color:var(--accent);text-decoration:underline;" onclick="${escHtml(idClick)}" title="Scroll to this automaton's row">${escHtml(c.id)}</code> ${shippedChipHtml(c) || statusPill(c.status)} <strong>${escHtml(c.title || '(no title)')}</strong> <span style="opacity:0.7;">depth ${c.depth || 0} · ${stories.length}s/${taskCount}t</span>${verdictBadge}</div>`;
+          return `<div style="padding:3px 0;border-top:1px solid var(--border);">↳ <code style="cursor:pointer;color:var(--accent);text-decoration:underline;" onclick="${escHtml(idClick)}" title="${escHtml(t('render_prd_row_scroll_to_this_automaton'))}">${escHtml(c.id)}</code> ${shippedChipHtml(c) || statusPill(c.status)} <strong>${escHtml(c.title || t('render_prd_row_no_title'))}</strong> <span style="opacity:0.7;">${escHtml(t('render_prd_row_depth_stories_tasks', [c.depth || 0, stories.length, taskCount]))}</span>${verdictBadge}</div>`;
         }).join('');
-        return `<details style="margin-top:6px;" open><summary style="cursor:pointer;font-size:11px;color:var(--accent2);">Children (${kids.length})</summary><div style="font-size:10px;color:var(--text2);padding:2px 0;">${rows}</div></details>`;
+        return `<details style="margin-top:6px;" open><summary style="cursor:pointer;font-size:11px;color:var(--accent2);">${escHtml(t('render_prd_row_children', [kids.length]))}</summary><div style="font-size:10px;color:var(--text2);padding:2px 0;">${rows}</div></details>`;
       })()}`;
   return `<div class="prd-row prd-card ${statusClass}">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
       <div style="flex:1;min-width:0;">
         <code style="font-size:11px;color:var(--text2);">${escHtml(id)}</code> ${shippedChipHtml(prd) || statusPill(prd.status)}${renderPrdPushState(prd)}${serverBadge}${tplBadge}${tplOf}${llmBadge}${parentBadge}${depthBadge}${gateInvalidBadge}${renderPlanningFailureBadge(prd)}${renderMergeStateBadge(prd)}${priorityBadgeHtml(prd.priority, prd.priority_source)}${automatonReleaseBadgesHtml(prd)}${closedOutcomeBadgesHtml(prd)}
-        <div style="margin-top:2px;color:var(--text);font-weight:600;">${escHtml(prd.title || '(no title)')}</div>
-        <div style="font-size:10px;color:var(--text2);">${nStories} stories &middot; ${nTasks} tasks &middot; ${nDecisions} decisions</div>
+        <div style="margin-top:2px;color:var(--text);font-weight:600;">${escHtml(prd.title || t('render_prd_row_no_title'))}</div>
+        <div style="font-size:10px;color:var(--text2);">${escHtml(t('render_prd_row_stories_tasks_decisions', [nStories, nTasks, nDecisions]))}</div>
         ${renderPRDDecomposeFailure(prd)}
         ${renderPRDWaitReason(prd)}
         ${renderPRDPlanReview(prd)}
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${dashExpandBtn}${actions}</div>
     </div>
-    <details style="margin-top:6px;"${panel ? ` data-prd-id="${escHtml(id)}" ${_prdPanelState.open.has(id) ? 'open' : ''} ontoggle="${escHtml('prdPanelToggle(' + JSON.stringify(id) + ',this)')}"` : ''}><summary style="cursor:pointer;font-size:11px;color:var(--accent);">${t('prd_stories_tasks')||'Stories & tasks'}</summary>
+    <details style="margin-top:6px;"${panel ? ` data-prd-id="${escHtml(id)}" ${_prdPanelState.open.has(id) ? 'open' : ''} ontoggle="${escHtml('prdPanelToggle(' + JSON.stringify(id) + ',this)')}"` : ''}><summary style="cursor:pointer;font-size:11px;color:var(--accent);">${t('prd_stories_tasks')}</summary>
       ${panel ? _prdPanelBodyHtml(prd, storiesHtml) : legacyBody()}
     </details>
   </div>`;
@@ -24559,8 +24559,8 @@ function renderStory(prd, story) {
   const rejectFn  = `_prdStoryReject(${JSON.stringify(prd.id)},${JSON.stringify(story.id)})`;
   const arBtns = showAR
     ? `<span class="prd-story-ar-group" onclick="event.stopPropagation()">
-         <button class="prd-story-ar-btn approve" onclick="${escHtml(approveFn)}" title="Approve this story">&#10003; Approve</button>
-         <button class="prd-story-ar-btn reject"  onclick="${escHtml(rejectFn)}"  title="Reject this story">&#10005; Reject</button>
+         <button class="prd-story-ar-btn approve" onclick="${escHtml(approveFn)}" title="${escHtml(t('render_story_approve_this_story'))}">&#10003; ${escHtml(t('prd_step_approve'))}</button>
+         <button class="prd-story-ar-btn reject"  onclick="${escHtml(rejectFn)}"  title="${escHtml(t('render_story_reject_this_story'))}">&#10005; ${escHtml(t('prd_action_reject'))}</button>
        </span>`
     : '';
 
@@ -24583,11 +24583,11 @@ function renderStory(prd, story) {
   const llmOk = editable || (llmControlsEnabled(prd) && storyHasOverridableTask(story));
   const editIcons = (editable || llmOk)
     ? `<span class="prd-story-edit-group" onclick="event.stopPropagation()">
-         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(editFn)}"     title="Edit title + description">&#9998;</button>` : ''}
-         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(filesEditFn)}" title="Edit planned files">&#128193;</button>` : ''}
-         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(profEditFn)}"  title="Override execution profile (current: ${escHtml(story.execution_profile || 'inherit')})">&#9881;</button>` : ''}
-         ${llmOk ? `<button class="prd-story-edit-icon" onclick="${escHtml(llmEditFn)}"   title="Override LLM for this story${story.backend || story.effort || story.model ? ' (set)' : ''}">&#129302;</button>` : ''}
-         ${editable ? `<button class="prd-story-edit-icon prd-story-remove-icon" onclick="${escHtml(removeStoryFn)}" title="Remove this story and its tasks">&#128465;</button>` : ''}
+         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(editFn)}"     title="${escHtml(t('render_story_edit_title_description'))}">&#9998;</button>` : ''}
+         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(filesEditFn)}" title="${escHtml(t('render_story_edit_planned_files'))}">&#128193;</button>` : ''}
+         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(profEditFn)}"  title="${escHtml(t('render_story_override_execution_profile', [story.execution_profile || t('render_prd_row_inherit')]))}">&#9881;</button>` : ''}
+         ${llmOk ? `<button class="prd-story-edit-icon" onclick="${escHtml(llmEditFn)}"   title="${escHtml(t(story.backend || story.effort || story.model ? 'render_story_override_llm_for_this_story_set' : 'render_story_override_llm_for_this_story'))}">&#129302;</button>` : ''}
+         ${editable ? `<button class="prd-story-edit-icon prd-story-remove-icon" onclick="${escHtml(removeStoryFn)}" title="${escHtml(t('render_story_remove_this_story_and_its_tasks'))}">&#128465;</button>` : ''}
        </span>`
     : '';
 
@@ -24596,10 +24596,10 @@ function renderStory(prd, story) {
     ? `<span class="prd-story-status-pill">${escHtml(story.status)}</span>`
     : '';
   const profPill = (!editable && story.execution_profile)
-    ? `<span class="prd-story-profile-pill" title="Per-story execution profile override">prof: ${escHtml(story.execution_profile)}</span>`
+    ? `<span class="prd-story-profile-pill" title="${escHtml(t('render_story_per_story_execution_profile_override'))}">${escHtml(t('render_story_prof', [story.execution_profile]))}</span>`
     : '';
   const llmPill = (story.backend || story.effort || story.model)
-    ? `<span class="prd-story-profile-pill" title="Per-story LLM override">LLM: ${escHtml(story.backend || 'inherit')}${story.effort ? ' / ' + escHtml(String(story.effort)) : ''}${story.model ? ' / ' + escHtml(story.model) : ''}</span>`
+    ? `<span class="prd-story-profile-pill" title="${escHtml(t('render_story_per_story_llm_override'))}">${escHtml(t('render_prd_row_llm', [[story.backend || t('render_prd_row_inherit'), story.effort ? String(story.effort) : '', story.model || ''].filter(Boolean).join(' / ')]))}</span>`
     : '';
 
   // 6(d) — read-only widgets: progress, files-touched, worker session.
@@ -24611,7 +24611,7 @@ function renderStory(prd, story) {
   const terminalStory = ['completed','cancelled','failed'].includes(story.status || '');
   const canCancelStory = prd.status === 'running' && !terminalStory;
   const cancelStoryBtn = canCancelStory
-    ? `<button class="prd-story-cancel-btn" onclick="event.stopPropagation();prdCancelStory(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(story.id))},${escHtml(JSON.stringify(story.title||''))})" title="${(window._t&&window._t('prd_cancel_story'))||'Cancel this story'}">✕ Cancel</button>`
+    ? `<button class="prd-story-cancel-btn" onclick="event.stopPropagation();prdCancelStory(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(story.id))},${escHtml(JSON.stringify(story.title||''))})" title="${escHtml(t('prd_cancel_story'))}">✕ ${escHtml(t('prd_action_cancel'))}</button>`
     : '';
 
   // 2(b) — "Files:" text label + 📂 button.
@@ -24623,9 +24623,9 @@ function renderStory(prd, story) {
   const _storyProjDir = (prd && prd.project_dir) ? prd.project_dir : '';
   const filesPlannedRow = hasFiles
     ? `<div class="prd-story-files">
-         <span class="prd-story-files-label">Files:</span>
-         ${story.files.map(f => (conflicts[f] ? '<span class="prd-story-file-conflict" title="conflicts with story ' + escHtml(conflicts[f]) + '">&#9888;</span>' : '') + _fileChip(_storyProjDir ? _storyProjDir + '/' + f : f)).join('')}
-         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(filesEditFn)}" title="Edit planned files">&#128193;</button>` : ''}
+         <span class="prd-story-files-label">${escHtml(t('render_story_files'))}</span>
+         ${story.files.map(f => (conflicts[f] ? '<span class="prd-story-file-conflict" title="' + escHtml(t('render_story_conflicts_with_story', [conflicts[f]])) + '">&#9888;</span>' : '') + _fileChip(_storyProjDir ? _storyProjDir + '/' + f : f)).join('')}
+         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(filesEditFn)}" title="${escHtml(t('render_story_edit_planned_files'))}">&#128193;</button>` : ''}
        </div>`
     : '';
 
@@ -24637,7 +24637,7 @@ function renderStory(prd, story) {
     : '';
 
   return `<div class="prd-story-card${isExpanded ? ' expanded' : ''}" data-story-id="${escHtml(storyID)}">
-    <div class="prd-story-card-header" onclick="_prdToggleStory('${escHtml(storyID)}')" title="${isExpanded ? 'Collapse story' : 'Expand story'}">
+    <div class="prd-story-card-header" onclick="_prdToggleStory('${escHtml(storyID)}')" title="${escHtml(t(isExpanded ? 'render_story_collapse_story' : 'render_story_expand_story'))}">
       <span class="prd-story-chevron">${chevron}</span>
       <strong class="prd-story-title">${escHtml(story.title || storyID)}</strong>
       ${statusPill}${profPill}${llmPill}${window.modelRoutingPinBadgeHtml(story)}
@@ -24648,11 +24648,11 @@ function renderStory(prd, story) {
       ${verdictsRow}
       ${desc}
       ${filesPlannedRow}
-      ${story.rejected_reason ? `<div class="prd-story-rejected">rejected: ${escHtml(story.rejected_reason)}</div>` : ''}
+      ${story.rejected_reason ? `<div class="prd-story-rejected">${escHtml(t('render_story_rejected', [story.rejected_reason]))}</div>` : ''}
       ${readOnlyExtras}
       ${filesGeneratedRow}
       ${tasks ? `<div class="prd-story-tasks">${tasks}</div>` : ''}
-      ${editable ? `<button class="prd-story-add-task-btn" onclick="event.stopPropagation();openPRDAddTaskModal(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(story.id))})">+ ${escHtml(t('prd_add_task_btn')||'Add task')}</button>` : ''}
+      ${editable ? `<button class="prd-story-add-task-btn" onclick="event.stopPropagation();openPRDAddTaskModal(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(story.id))})">+ ${escHtml(t('prd_add_task_btn'))}</button>` : ''}
     </div>
   </div>`;
 }
@@ -24665,10 +24665,10 @@ function _renderStoryReadOnlyExtras(story) {
   const done  = tasks.filter(t => (t.status || '') === 'completed').length;
   const active = tasks.filter(t => ['verifying','running_tests'].includes(t.status || '')).length;
   const pct   = total > 0 ? Math.round(100 * done / total) : 0;
-  const activeLabel = active > 0 ? ` · <span style="color:var(--accent);font-weight:600;">⟳ ${active} active</span>` : '';
+  const activeLabel = active > 0 ? ` · <span style="color:var(--accent);font-weight:600;">⟳ ${escHtml(t('render_story_read_only_extras_active', [active]))}</span>` : '';
   const progressRow = total > 0
     ? `<div class="prd-story-progress-row">
-         <span class="prd-story-progress-label">Progress: ${done}/${total} tasks · ${pct}%${activeLabel}</span>
+         <span class="prd-story-progress-label">${escHtml(t('render_story_read_only_extras_progress', [done, total, pct]))}${activeLabel}</span>
          <div class="prd-story-progress-bar"><div class="prd-story-progress-fill${pct === 100 ? ' complete' : ''}" style="width:${pct}%;"></div></div>
        </div>`
     : '';
@@ -24685,9 +24685,9 @@ function _renderStoryReadOnlyExtras(story) {
   const cappedTouched = touched.slice(0, 12);
   const touchedRow = cappedTouched.length
     ? `<div class="prd-story-touched-row">
-         <span class="prd-story-touched-label">&#9989; ${escHtml(t('prd_files_touched_label')||'Touched:')}</span>
+         <span class="prd-story-touched-label">&#9989; ${escHtml(t('prd_files_touched_label'))}</span>
          ${cappedTouched.map(f => _fileChip(f)).join('')}
-         ${touched.length > cappedTouched.length ? `<span class="prd-story-touched-more">+${touched.length - cappedTouched.length} more</span>` : ''}
+         ${touched.length > cappedTouched.length ? `<span class="prd-story-touched-more">${escHtml(t('render_story_read_only_extras_more', [touched.length - cappedTouched.length]))}</span>` : ''}
        </div>`
     : '';
 
@@ -24698,8 +24698,8 @@ function _renderStoryReadOnlyExtras(story) {
   }
   const sessionRow = sessId
     ? `<div class="prd-story-session-row">
-         <a class="prd-story-session-link" href="javascript:void(0)" onclick="navigate('session-detail','${escHtml(sessId)}')" title="Open the worker session that ran this story">&#8594; Session <code>${escHtml(sessId)}</code></a>
-         <a class="prd-story-session-link" href="javascript:void(0)" onclick="gotoSessionStatus('${escHtml(sessId)}')" title="Open session Status tab" style="margin-left:8px;font-size:11px;">&#9640; Status</a>
+         <a class="prd-story-session-link" href="javascript:void(0)" onclick="navigate('session-detail','${escHtml(sessId)}')" title="${escHtml(t('render_story_read_only_extras_open_worker_session'))}">&#8594; ${escHtml(t('render_story_read_only_extras_session'))} <code>${escHtml(sessId)}</code></a>
+         <a class="prd-story-session-link" href="javascript:void(0)" onclick="gotoSessionStatus('${escHtml(sessId)}')" title="${escHtml(t('render_story_read_only_extras_open_session_status_tab'))}" style="margin-left:8px;font-size:11px;">&#9640; ${escHtml(t('session_detail_tab_status'))}</a>
        </div>`
     : '';
 
@@ -25004,13 +25004,13 @@ function renderTask(prd, story, task, editable) {
   const llmTaskOk = llmControlsEnabled(prd) && taskOverridable(task);
   const showTaskEditor = specEditable || llmTaskOk;
   const specEditBtn = showTaskEditor
-    ? `<button class="prd-story-edit-icon" onclick="${escHtml(editFn)}"      title="${specEditable ? 'Edit spec + LLM' : 'Override LLM (queued task)'}">&#9998;</button>`
+    ? `<button class="prd-story-edit-icon" onclick="${escHtml(editFn)}"      title="${escHtml(t(specEditable ? 'render_task_edit_spec_llm' : 'render_task_override_llm_queued_task'))}">&#9998;</button>`
     : '';
   const editIcons = (editable || llmTaskOk)
     ? `<span class="prd-task-edit-group" onclick="event.stopPropagation()">
          ${showTaskEditor ? specEditBtn : ''}
-         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(filesEditFn)}" title="Edit planned files">&#128193;</button>` : ''}
-         ${(editable || (prd.status === 'running' && (['cancelled','completed','failed','blocked'].indexOf(task.status) >= 0 || (task.status === 'pending' && !task.session_id)))) ? `<button class="prd-story-edit-icon prd-story-remove-icon" onclick="${escHtml(removeTaskFn)}" title="${escHtml((window._t && window._t('prd_remove_task_running_hint')) || 'Remove this task (a running Automaton accepts a task that is not running and not queued)')}">&#128465;</button>` : ''}
+         ${editable ? `<button class="prd-story-edit-icon" onclick="${escHtml(filesEditFn)}" title="${escHtml(t('render_story_edit_planned_files'))}">&#128193;</button>` : ''}
+         ${(editable || (prd.status === 'running' && (['cancelled','completed','failed','blocked'].indexOf(task.status) >= 0 || (task.status === 'pending' && !task.session_id)))) ? `<button class="prd-story-edit-icon prd-story-remove-icon" onclick="${escHtml(removeTaskFn)}" title="${escHtml(t('prd_remove_task_running_hint'))}">&#128465;</button>` : ''}
        </span>`
     : (specEditable
       ? `<span class="prd-task-edit-group" onclick="event.stopPropagation()">${specEditBtn}</span>`
@@ -25018,15 +25018,15 @@ function renderTask(prd, story, task, editable) {
 
   // Inline badges visible whether collapsed or expanded.
   const llmBadge = (task.backend || task.effort || task.model)
-    ? `<span class="prd-task-llm-badge">LLM: ${escHtml(task.backend || 'inherit')}${task.effort ? ' / ' + escHtml(String(task.effort)) : ''}${task.model ? ' / ' + escHtml(task.model) : ''}</span>`
+    ? `<span class="prd-task-llm-badge">${escHtml(t('render_prd_row_llm', [[task.backend || t('render_prd_row_inherit'), task.effort ? String(task.effort) : '', task.model || ''].filter(Boolean).join(' / ')]))}</span>`
     : '';
   // BL447 — per-task project dir override badge.
   const projDirBadge = task.project_dir
-    ? `<span class="prd-task-llm-badge prd-task-projdir-badge" title="${escHtml(t('prd_task_projdir_badge_title')||'Per-task project dir override')}">dir: ${escHtml(task.project_dir)}</span>`
+    ? `<span class="prd-task-llm-badge prd-task-projdir-badge" title="${escHtml(t('prd_task_projdir_badge_title'))}">${escHtml(t('render_task_dir', [task.project_dir]))}</span>`
     : '';
   // Read-only label: the task changes no files and may skip the tree lock.
   const readOnlyBadge = task.read_only
-    ? `<span class="prd-task-llm-badge prd-task-readonly-badge" title="${escHtml(t('prd_task_read_only_badge_tip')||'Read-only task: changes no files')}">${escHtml(t('prd_task_read_only_badge')||'read-only')}</span>`
+    ? `<span class="prd-task-llm-badge prd-task-readonly-badge" title="${escHtml(t('prd_task_read_only_badge_tip'))}">${escHtml(t('prd_task_read_only_badge'))}</span>`
     : '';
   const mergeStateBadge = taskMergeBadgeHtml(task);
   // 2026-10-17 — smoke/final-gate kind chip. The decomposer tags these
@@ -25034,10 +25034,10 @@ function renderTask(prd, story, task, editable) {
   // they get a dedicated verifier LLM (smoke_verification_backend/model),
   // which we surface next to the normal LLM badge.
   const taskKindBadge = (task.kind === 'smoke' || task.kind === 'final_gate')
-    ? `<span class="prd-task-llm-badge prd-task-kind-badge" title="${escHtml(t('prd_task_kind_tip') || 'Smoke-verification target task')}">${escHtml(task.kind === 'final_gate' ? 'final-gate' : task.kind)}</span>`
+    ? `<span class="prd-task-llm-badge prd-task-kind-badge" title="${escHtml(t('prd_task_kind_tip'))}">${escHtml(task.kind === 'final_gate' ? 'final-gate' : task.kind)}</span>`
     : '';
   const smokeVkBadge = (task.kind === 'smoke' || task.kind === 'final_gate') && (task.verification_backend || task.verification_model)
-    ? `<span class="prd-task-llm-badge" title="${escHtml(t('prd_task_smoke_verifier_tip') || 'Smoke verification LLM override for this task')}">vfy: ${escHtml(task.verification_backend || 'inherit')}${task.verification_model ? ' / ' + escHtml(task.verification_model) : ''}</span>`
+    ? `<span class="prd-task-llm-badge" title="${escHtml(t('prd_task_smoke_verifier_tip'))}">${escHtml(t('render_task_vfy', [[task.verification_backend || t('render_prd_row_inherit'), task.verification_model || ''].filter(Boolean).join(' / ')]))}</span>`
     : '';
   // Held for operator review: the status chip and the actions live in the
   // expanded body (_taskReviewPanelHTML).
@@ -25047,17 +25047,17 @@ function renderTask(prd, story, task, editable) {
   // Infrastructure retry: "Retry n of max" and the hold cause, from the task's own record.
   const infraRetryBadges = window.infraRetryTaskBadgesHtml(task, _infraRetryMaxTries()) + window.attemptCapTaskBadgesHtml(task, window._attemptCapMax);
   const spawnBadge = task.spawn_prd
-    ? `<span class="prd-task-spawn-badge" title="this task spec is a child automaton spec; executor will Plan + Approve + Run">&#8627; spawn</span>`
+    ? `<span class="prd-task-spawn-badge" title="${escHtml(t('render_task_this_task_spec_is_child_automaton'))}">&#8627; ${escHtml(t('render_task_spawn'))}</span>`
     : '';
   const childLink = task.child_prd_id
-    ? `<span class="prd-task-child-link">&rarr; child <code>${escHtml(task.child_prd_id)}</code></span>`
+    ? `<span class="prd-task-child-link">&rarr; ${escHtml(t('render_task_child'))} <code>${escHtml(task.child_prd_id)}</code></span>`
     : '';
   const verdicts = task.verdicts && task.verdicts.length
     ? `<span class="prd-task-verdicts">${renderVerdicts(task.verdicts)}</span>`
     : '';
   // v8.23.0 — session link: click navigates to the worker session.
   const sessionLink = task.session_id
-    ? `<span class="prd-task-session-link" onclick="event.stopPropagation();navigate('session-detail','${escHtml(task.session_id)}')" title="${t('prd_task_view_session')||'View worker session'}">&rarr; ${escHtml(task.session_id.slice(0,4))}</span>`
+    ? `<span class="prd-task-session-link" onclick="event.stopPropagation();navigate('session-detail','${escHtml(task.session_id)}')" title="${t('prd_task_view_session')}">&rarr; ${escHtml(task.session_id.slice(0,4))}</span>`
     : '';
   // pi live progress — running tasks only. First paint from the PRD
   // payload's per-task `progress` snapshot (server already computes it for
@@ -25090,14 +25090,14 @@ function renderTask(prd, story, task, editable) {
   const canApproveTask = task.status === 'awaiting_approval' && ['approved','active','running'].includes(prd.status || '');
   const approveTaskBtn = canApproveTask
     ? `<span class="prd-story-ar-group" onclick="event.stopPropagation()">
-         <button class="prd-story-ar-btn approve" onclick="_prdTaskApprove(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))})" title="${t('prd_task_approve')||'Approve this task'}">&#10003; ${t('action_approve')||'Approve'}</button>
+         <button class="prd-story-ar-btn approve" onclick="_prdTaskApprove(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))})" title="${t('prd_task_approve')}">&#10003; ${t('action_approve')}</button>
        </span>`
     : '';
   const retryBtn = canRetry
-    ? `<button class="prd-task-retry-btn" onclick="event.stopPropagation();prdResetTask(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))})" title="${t('prd_task_retry')||'Reset task and retry'}">&#8635; ${t('action_retry')||'Retry'}</button>`
+    ? `<button class="prd-task-retry-btn" onclick="event.stopPropagation();prdResetTask(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))})" title="${t('prd_task_retry')}">&#8635; ${t('action_retry')}</button>`
     : '';
   const cancelTaskBtn = canCancelTask
-    ? `<button class="prd-task-cancel-btn" onclick="event.stopPropagation();prdCancelTask(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))},${escHtml(JSON.stringify(task.title||''))})" title="${t('prd_cancel_task')||'Cancel this task'}">✕</button>`
+    ? `<button class="prd-task-cancel-btn" onclick="event.stopPropagation();prdCancelTask(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))},${escHtml(JSON.stringify(task.title||''))})" title="${t('prd_cancel_task')}">✕</button>`
     : '';
   // A task held at the attempt cap leaves the hold only through the operator's
   // force reset, which also clears its attempt count.
@@ -25105,15 +25105,15 @@ function renderTask(prd, story, task, editable) {
     ? `<button class="prd-task-retry-btn attempt-cap-force-reset" onclick="event.stopPropagation();prdForceResetTask(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))})" title="${escHtml(t('attempt_cap_force_reset_title'))}">&#8635; ${escHtml(t('attempt_cap_force_reset'))}</button>`
     : '';
   const requeueBtn = canRequeue && editable
-    ? `<button class="prd-task-retry-btn" onclick="event.stopPropagation();prdRequeueTask(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))})" title="${t('prd_requeue_task')||'Re-run this task'}">&#8635; ${t('prd_requeue_task_label')||'Re-run'}</button>`
+    ? `<button class="prd-task-retry-btn" onclick="event.stopPropagation();prdRequeueTask(${escHtml(JSON.stringify(prd.id))},${escHtml(JSON.stringify(task.id))})" title="${t('prd_requeue_task')}">&#8635; ${t('prd_requeue_task_label')}</button>`
     : '';
 
   // Status glyph for the collapsed header row.
   const statusGlyph = ({completed: '✓', failed: '✗', running: '▶', pending: '○', verifying: '⟳', running_tests: '🧪', blocked: '⛔', waiting_capacity: '⏳', waiting_decision: '❓', awaiting_approval: '⏸', review_needed: '⚑'})[task.status] || '';
   // A waiting task shows its status label and the reason it waits; the label
   // depends on what it waits for (a free slot or an operator decision).
-  const _waitLabel = task.status === 'waiting_capacity' ? (t('prd_task_waiting_capacity')||'Waiting for capacity')
-    : task.status === 'waiting_decision' ? (t('prd_task_waiting_decision')||'Waiting for a decision')
+  const _waitLabel = task.status === 'waiting_capacity' ? (t('prd_task_waiting_capacity'))
+    : task.status === 'waiting_decision' ? (t('prd_task_waiting_decision'))
     : '';
   const _waitTitle = _waitLabel
     ? _waitLabel + (task.wait_reason ? ': ' + task.wait_reason : '')
@@ -25138,19 +25138,19 @@ function renderTask(prd, story, task, editable) {
   const _projDir = (prd && prd.project_dir) ? prd.project_dir : '';
   const filesP = hasTaskFiles
     ? `<div class="prd-task-files">
-         <span class="prd-task-files-label">Files:</span>
+         <span class="prd-task-files-label">${escHtml(t('render_story_files'))}</span>
          ${task.files.map(f => _fileChip(_projDir ? _projDir + '/' + f : f)).join('')}
-         ${editable ? `<button class="prd-story-edit-icon" onclick="event.stopPropagation();${escHtml(filesEditFn)}" title="Edit planned files">&#128193;</button>` : ''}
+         ${editable ? `<button class="prd-story-edit-icon" onclick="event.stopPropagation();${escHtml(filesEditFn)}" title="${escHtml(t('render_story_edit_planned_files'))}">&#128193;</button>` : ''}
        </div>`
     : (editable
       ? `<div class="prd-task-files">
-           <span class="prd-task-files-label">Files:</span>
-           <button class="prd-story-edit-icon" onclick="event.stopPropagation();${escHtml(filesEditFn)}" title="Add planned files">&#128193;</button>
+           <span class="prd-task-files-label">${escHtml(t('render_story_files'))}</span>
+           <button class="prd-story-edit-icon" onclick="event.stopPropagation();${escHtml(filesEditFn)}" title="${escHtml(t('render_task_add_planned_files'))}">&#128193;</button>
          </div>`
       : '');
   const filesT = hasTaskTouched
     ? `<div class="prd-task-touched">
-         <span class="prd-task-touched-label">${escHtml(t('prd_files_touched_label')||'Touched:')}</span>
+         <span class="prd-task-touched-label">${escHtml(t('prd_files_touched_label'))}</span>
          ${taskTouched.map(f => _fileChip(f)).join('')}
        </div>`
     : '';
@@ -25162,7 +25162,7 @@ function renderTask(prd, story, task, editable) {
   const _skippedSnap = (task.skipped_snapshot_paths || []).filter(p => p && typeof p === 'object' && p.path);
   const filesS = _skippedSnap.length
     ? `<div class="prd-task-skipped-snapshot">
-         <span class="prd-task-skipped-snapshot-label">${escHtml(t('prd_skipped_snapshot_label')||'Left unstaged:')}</span>
+         <span class="prd-task-skipped-snapshot-label">${escHtml(t('prd_skipped_snapshot_label'))}</span>
          ${_skippedSnap.map(p => {
            const reasonHtml = p.reason ? `<span class="prd-task-skipped-reason">(${escHtml(p.reason)})</span>` : '';
            return `<span class="prd-task-skipped-chip" title="${escHtml(p.path + (p.reason ? ' \u2014 ' + p.reason : ''))}">${escHtml(p.path)}${reasonHtml}</span>`;
@@ -25172,7 +25172,7 @@ function renderTask(prd, story, task, editable) {
   const filesG = _renderFilesGeneratedRow(task.files_generated, task.verification_script, _projDir, 'prd-task-generated', 'prd-task-generated-label');
   // v8.23.0 — error + verification details in expanded view.
   const errRow = task.error
-    ? `<div class="prd-task-error"><span class="prd-task-error-label">&#9888; ${t('prd_task_error')||'Error'}:</span> ${escHtml(task.error)}</div>`
+    ? `<div class="prd-task-error"><span class="prd-task-error-label">&#9888; ${t('prd_task_error')}:</span> ${escHtml(task.error)}</div>`
     : '';
   let verifRow = '';
   if (task.verification) {
@@ -25181,10 +25181,10 @@ function renderTask(prd, story, task, editable) {
     const vsev = task.verification.severity || '';
     const issues = (task.verification.issues || []).map(i => `<li>${escHtml(i)}</li>`).join('');
     verifRow = `<div class="prd-task-verif ${vok ? 'verif-ok' : 'verif-fail'}">
-      <span class="prd-task-verif-label">${vok ? '&#10003;' : '&#10007;'} ${t('prd_task_verification')||'Verification'}${vsev ? ' (' + escHtml(vsev) + ')' : ''}:</span>
+      <span class="prd-task-verif-label">${vok ? '&#10003;' : '&#10007;'} ${t('prd_task_verification')}${vsev ? ' (' + escHtml(vsev) + ')' : ''}:</span>
       ${vsum ? `<span class="prd-task-verif-summary">${escHtml(vsum)}</span>` : ''}
       ${issues ? `<ul class="prd-task-verif-issues">${issues}</ul>` : ''}
-      ${task.verification.verifier_backend ? `<div style="font-size:10px;color:var(--text2);">${t('prd_verif_verifier_label')||'Judged by'}: ${escHtml(task.verification.verifier_backend)}${task.verification.verifier_model ? ' / ' + escHtml(task.verification.verifier_model) : ''}${task.verification.verifier_source ? ' (' + escHtml(task.verification.verifier_source === 'prd' ? (t('prd_verif_source_automaton')||'automaton') : task.verification.verifier_source) + ')' : ''}</div>` : ''}
+      ${task.verification.verifier_backend ? `<div style="font-size:10px;color:var(--text2);">${t('prd_verif_verifier_label')}: ${escHtml(task.verification.verifier_backend)}${task.verification.verifier_model ? ' / ' + escHtml(task.verification.verifier_model) : ''}${task.verification.verifier_source ? ' (' + escHtml(task.verification.verifier_source === 'prd' ? (t('prd_verif_source_automaton')) : task.verification.verifier_source) + ')' : ''}</div>` : ''}
     </div>`;
   }
   const expandedBody = `<div class="prd-task-expanded-body"${isExpanded ? '' : ' hidden'}>
@@ -25193,7 +25193,7 @@ function renderTask(prd, story, task, editable) {
     ${window.taskHoldsHtml(task)}
     ${_taskReviewPanelHTML(prd, task)}
     ${errRow}${verifRow}
-    ${task.executor_source ? `<div style="font-size:10px;color:var(--text2);">${escHtml(t('status_executor_label')||'Executor')}: ${escHtml(task.executor_source)}</div>` : ''}
+    ${task.executor_source ? `<div style="font-size:10px;color:var(--text2);">${escHtml(t('status_executor_label'))}: ${escHtml(task.executor_source)}</div>` : ''}
     ${renderTaskGateScopePlan(task)}
     ${renderTaskFileDrift(task)}
     ${renderTaskUndeclaredEdits(task)}
@@ -25206,12 +25206,12 @@ function renderTask(prd, story, task, editable) {
   </div>`;
 
   return `<div class="prd-task-row${isExpanded ? ' expanded' : ''}" data-task-id="${escHtml(taskID)}">
-    <div class="prd-task-header" onclick="_prdToggleTask('${escHtml(taskID)}')" title="${isExpanded ? 'Collapse' : 'Expand'}">
+    <div class="prd-task-header" onclick="_prdToggleTask('${escHtml(taskID)}')" title="${escHtml(t(isExpanded ? 'render_task_collapse' : 'render_task_expand'))}">
       <span class="prd-task-chevron">${chevron}</span>
       ${statusGlyphSpan}${heldBadge}${infraRetryBadges}${window.modelRoutingPinBadgeHtml(task)}${window.uncommittedWorkChipHtml(task)}${window.protectedPathsChipHtml(task)}${window.requestWatchChipHtml(task.model_request)}
       <code class="prd-task-id">${escHtml(taskID)}</code>
       <strong class="prd-task-title">${escHtml(task.title || '')}</strong>
-      ${llmBadge}${window.taskRoutingDetailChipHtml(window.taskRoutingForTask(prd.id, taskID))}${taskKindBadge}${smokeVkBadge}${projDirBadge}${readOnlyBadge}${mergeStateBadge}${spawnBadge}${childLink}${verdicts}${sessionLink}${piProgressBlock}${(task.foreign_file_drift || []).length ? `<span class="prd-verdict-badge prd-verdict-warn" title="${escHtml(t('automata_task_foreign_file_drift') || 'Foreign file drift')}">&#9888; ${task.foreign_file_drift.length}</span>` : ''}${(task.undeclared_edits || []).length ? `<span class="prd-verdict-badge prd-verdict-warn" title="${escHtml(t('automata_task_undeclared_edits') || 'Undeclared edits')}">&#9998; ${task.undeclared_edits.length}</span>` : ''}
+      ${llmBadge}${window.taskRoutingDetailChipHtml(window.taskRoutingForTask(prd.id, taskID))}${taskKindBadge}${smokeVkBadge}${projDirBadge}${readOnlyBadge}${mergeStateBadge}${spawnBadge}${childLink}${verdicts}${sessionLink}${piProgressBlock}${(task.foreign_file_drift || []).length ? `<span class="prd-verdict-badge prd-verdict-warn" title="${escHtml(t('automata_task_foreign_file_drift'))}">&#9888; ${task.foreign_file_drift.length}</span>` : ''}${(task.undeclared_edits || []).length ? `<span class="prd-verdict-badge prd-verdict-warn" title="${escHtml(t('automata_task_undeclared_edits'))}">&#9998; ${task.undeclared_edits.length}</span>` : ''}
       <span class="prd-task-header-spacer"></span>
       ${approveTaskBtn}${retryBtn}${forceResetBtn}${requeueBtn}${cancelTaskBtn}${editIcons}
     </div>
@@ -25450,10 +25450,10 @@ function renderPRDActions(prd) {
   // the attribute, so the JS expression remains valid.
   const a = (label, fn, color) => `<button class="btn-secondary" style="font-size:10px;${color ? 'background:' + color + ';color:#fff;' : ''}" onclick="${escHtml(fn)}">${label}</button>`;
   if (prd.is_template) {
-    return a('Instantiate', `openPRDInstantiateModal(${idJ})`);
+    return a(escHtml(t('prd_action_instantiate')), `openPRDInstantiateModal(${idJ})`);
   }
   const btns = [];
-  if (status === 'draft' || status === 'revisions_asked') btns.push(a('Plan', `prdAction(${idJ},'decompose','POST')`));
+  if (status === 'draft' || status === 'revisions_asked') btns.push(a(escHtml(t('prd_step_plan')), `prdAction(${idJ},'decompose','POST')`));
   // BL203 — Set LLM button is available pre-Run so the operator can pin a backend before approval.
   // A summary row from the paged list lacks the fields these three editors
   // prefill from, so their buttons fetch the full PRD first (prdPanelOpenFull).
@@ -25467,28 +25467,28 @@ function renderPRDActions(prd) {
   }
   if (status !== 'running' && status !== 'completed') {
     // GH#172 D75 — edit PRD permission_mode.
-    btns.push(a(t('prd_action_permission')||'Permission', summaryOnly ? `prdPanelOpenFull(${idJ},'permission')` : `openPRDSetPermissionModeModal(${idJ},${JSON.stringify(prd.permission_mode||'')})`, ''));
+    btns.push(a(escHtml(t('prd_action_permission')), summaryOnly ? `prdPanelOpenFull(${idJ},'permission')` : `openPRDSetPermissionModeModal(${idJ},${JSON.stringify(prd.permission_mode||'')})`, ''));
   }
   if (status === 'needs_review' || status === 'revisions_asked') {
-    btns.push(a('Approve', `prdActionPrompt(${idJ},'approve','note','Approval note (optional)')`, '#10b981'));
-    btns.push(a('Reject', `prdActionPrompt(${idJ},'reject','reason','Rejection reason')`, '#ef4444'));
-    btns.push(a('Revise', `prdActionPrompt(${idJ},'request_revision','note','What needs revision?')`, '#f59e0b'));
+    btns.push(a(escHtml(t('prd_step_approve')), `prdActionPrompt(${idJ},'approve','note',${JSON.stringify(t('prd_approve_note_prompt'))})`, '#10b981'));
+    btns.push(a(escHtml(t('prd_action_reject')), `prdActionPrompt(${idJ},'reject','reason',${JSON.stringify(t('prd_reject_prompt'))})`, '#ef4444'));
+    btns.push(a(escHtml(t('prd_detail_revise')), `prdActionPrompt(${idJ},'request_revision','note',${JSON.stringify(t('prd_revision_prompt'))})`, '#f59e0b'));
   }
-  if (status === 'approved') btns.push(a('Run', `prdAction(${idJ},'run','POST')`, '#3b82f6'));
-  if (status === 'running') btns.push(a('Cancel', `prdAction(${idJ},'','DELETE')`, '#ef4444'));
+  if (status === 'approved') btns.push(a(escHtml(t('prd_step_run')), `prdAction(${idJ},'run','POST')`, '#3b82f6'));
+  if (status === 'running') btns.push(a(escHtml(t('prd_action_cancel')), `prdAction(${idJ},'','DELETE')`, '#ef4444'));
   // v5.19.0 — full CRUD finally. Edit (title + spec) on any non-running
   // status; Delete (hard remove + descendants) on every status. Both
   // confirm before firing because they're destructive.
   if (status !== 'running') {
-    btns.push(a('Edit', summaryOnly ? `prdPanelOpenFull(${idJ},'edit')` : `openPRDEditModal(${idJ},${JSON.stringify(prd.title || '')},${JSON.stringify(prd.spec || '')})`, ''));
+    btns.push(a(escHtml(t('prd_btn_edit')), summaryOnly ? `prdPanelOpenFull(${idJ},'edit')` : `openPRDEditModal(${idJ},${JSON.stringify(prd.title || '')},${JSON.stringify(prd.spec || '')})`, ''));
   }
   // GH#172 D76 — "repair depends_on" button (Android already has this).
   // One-time repair for stories whose depends_on predates the v8.36.5
   // title->ID fix; harmless to re-run on an already-correct PRD.
   if (status !== 'running' && (typeof prd.story_count === 'number' ? prd.story_count : (prd.stories || []).length) > 0) {
-    btns.push(a(t('prd_action_repair_deps') || 'Repair deps', `prdAction(${idJ},'repair_depends_on','POST',{actor:'operator'})`, ''));
+    btns.push(a(escHtml(t('prd_action_repair_deps')), `prdAction(${idJ},'repair_depends_on','POST',{actor:'operator'})`, ''));
   }
-  btns.push(a('Delete', `confirmPRDDelete(${idJ})`, '#7c2d12'));
+  btns.push(a(escHtml(t('prd_btn_delete')), `confirmPRDDelete(${idJ})`, '#7c2d12'));
   return btns.join('');
 }
 
@@ -25647,23 +25647,23 @@ function prdAction(id, action, method, body) {
     apiFetch(url, opts).then(resp => {
       if (resp && resp.stream_url) {
         _startDecomposeStream(id, resp.stream_url);
-        showToast('Planning started…', 'success', 2000);
+        showToast(t('prd_action_planning_started'), 'success', 2000);
         // Disable the plan button in-place immediately so it can't be double-clicked.
         document.querySelectorAll('.prd-action-btn').forEach(function(b) {
-          if (/Start Planning|Re-plan/.test(b.textContent)) {
-            b.disabled = true; b.style.opacity = '0.45'; b.textContent = '⏳ Planning…';
+          if (/'decompose'/.test(b.getAttribute('onclick') || '')) {
+            b.disabled = true; b.style.opacity = '0.45'; b.textContent = '⏳ ' + t('prd_action_planning');
           }
         });
         return;
       }
-      showToast(t('prd_step_plan') || 'Plan started', 'success', 1500);
+      showToast(t('prd_step_plan'), 'success', 1500);
       _refreshAutomataOrPRD();
-    }).catch(err => showToast('Automaton action failed: ' + String(err), 'error', 3000));
+    }).catch(err => showToast(t('prd_action_action_failed', [String(err)]), 'error', 3000));
     return;
   }
   apiFetch(url, opts).then(resp => {
     if (action === 'request_revision') mountSpecCheck(renderSpecCheck(resp && resp.spec_check));
-    showToast('PRD action ok', 'success', 1500); _refreshAutomataOrPRD();
+    showToast(t('prd_action_action_ok'), 'success', 1500); _refreshAutomataOrPRD();
   })
     .catch(err => {
       const msg = String(err);
@@ -25672,9 +25672,9 @@ function prdAction(id, action, method, body) {
       // specifically (longer toast) so the operator reads the block
       // reason instead of a generic action-failed line.
       if (msg.includes('plan review blocks')) {
-        showToast((t('plan_review_approve_blocked_tip') || 'Plan review blocked this approval — ') + msg, 'error', 8000);
+        showToast((t('plan_review_approve_blocked_tip')) + msg, 'error', 8000);
       } else {
-        showToast('Automaton action failed: ' + msg, 'error', 3000);
+        showToast(t('prd_action_action_failed', [msg]), 'error', 3000);
       }
     });
 }
@@ -25793,7 +25793,7 @@ function renderLifecycleStrip(prd) {
   const status = prd.status || 'draft';
   const isTemplate = !!prd.is_template;
   if (isTemplate) {
-    return `<div class="lifecycle-strip"><button class="lifecycle-step-btn clickable" onclick="openPRDInstantiateModal(${idJ})">${t('prd_action_instantiate')||'Instantiate'}</button></div>`;
+    return `<div class="lifecycle-strip"><button class="lifecycle-step-btn clickable" onclick="openPRDInstantiateModal(${idJ})">${t('prd_action_instantiate')}</button></div>`;
   }
 
   // Step state helpers
@@ -25814,56 +25814,56 @@ function renderLifecycleStrip(prd) {
     return '';
   }
 
-  const planLabel = status === 'revisions_asked' ? 'Re-plan' : 'Plan';
+  const planLabel = status === 'revisions_asked' ? t('render_lifecycle_strip_re_plan') : t('prd_step_plan');
   const planAction = `prdAction(${idJ},'decompose','POST')`;
   const planDisabled = (status !== 'draft' && status !== 'revisions_asked') ? '' : 'clickable';
 
   // Plan step
   const planBtn = (() => {
     const cls = stepClass(0);
-    if (cls === 'done') return `<button class="lifecycle-step-btn done" disabled title="${t('prd_step_planned_title')||'Planned'}">✓ ${t('prd_step_plan')||'Plan'}</button>`;
-    if (cls === 'current') return `<button class="lifecycle-step-btn current clickable" onclick="${planAction}" title="${t('prd_step_run_planning')||'Run planning'}">▶ ${planLabel}</button>`;
-    return `<button class="lifecycle-step-btn" disabled title="${t('prd_step_plan_first')||'Plan first'}">${t('prd_step_plan')||'Plan'}</button>`;
+    if (cls === 'done') return `<button class="lifecycle-step-btn done" disabled title="${t('prd_step_planned_title')}">✓ ${t('prd_step_plan')}</button>`;
+    if (cls === 'current') return `<button class="lifecycle-step-btn current clickable" onclick="${planAction}" title="${t('prd_step_run_planning')}">▶ ${planLabel}</button>`;
+    return `<button class="lifecycle-step-btn" disabled title="${t('prd_step_plan_first')}">${t('prd_step_plan')}</button>`;
   })();
 
   // Review step
   const reviewBtn = (() => {
     const cls = stepClass(1);
-    if (cls === 'done') return `<button class="lifecycle-step-btn done" disabled>✓ ${t('prd_step_review')||'Review'}</button>`;
-    if (cls === 'current') return `<button class="lifecycle-step-btn current" disabled title="${t('prd_step_review_progress')||'Review in progress'}">${t('prd_step_review')||'Review'}</button>`;
-    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_review')||'Review'}</button>`;
+    if (cls === 'done') return `<button class="lifecycle-step-btn done" disabled>✓ ${t('prd_step_review')}</button>`;
+    if (cls === 'current') return `<button class="lifecycle-step-btn current" disabled title="${t('prd_step_review_progress')}">${t('prd_step_review')}</button>`;
+    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_review')}</button>`;
   })();
 
   // Approve step — has sub-actions (Reject, Revise) inline
   const approveBtn = (() => {
     const cls = stepClass(2);
-    if (cls === 'done') return `<button class="lifecycle-step-btn done" disabled>✓ ${t('prd_step_approve')||'Approve'}</button>`;
+    if (cls === 'done') return `<button class="lifecycle-step-btn done" disabled>✓ ${t('prd_step_approve')}</button>`;
     if (cls === 'current') {
-      const approveAct = `prdActionPrompt(${idJ},'approve','note',${JSON.stringify(t('prd_approve_note_prompt')||'Approval note (optional)')})`;
-      const rejectAct  = `prdActionPrompt(${idJ},'reject','reason',${JSON.stringify(t('prd_reject_prompt')||'Rejection reason')})`;
-      const reviseAct  = `prdActionPrompt(${idJ},'request_revision','note','What needs revision?')`;
-      return `<button class="lifecycle-step-btn current clickable" onclick="${approveAct}" title="${t('prd_step_approve')||'Approve'}">${t('prd_step_approve')||'Approve'}</button>` +
-             `<button class="lifecycle-step-btn danger clickable" style="margin-left:2px;" onclick="${rejectAct}" title="${t('prd_action_reject')||'Reject'}">✗</button>` +
-             `<button class="lifecycle-step-btn clickable" style="margin-left:2px;border-color:var(--warning);color:var(--warning);" onclick="${reviseAct}" title="${t('prd_action_request_revision')||'Request revision'}">↩</button>`;
+      const approveAct = `prdActionPrompt(${idJ},'approve','note',${escHtml(JSON.stringify(t('prd_approve_note_prompt')))})`;
+      const rejectAct  = `prdActionPrompt(${idJ},'reject','reason',${escHtml(JSON.stringify(t('prd_reject_prompt')))})`;
+      const reviseAct  = `prdActionPrompt(${idJ},'request_revision','note',${escHtml(JSON.stringify(t('prd_revision_prompt')))})`;
+      return `<button class="lifecycle-step-btn current clickable" onclick="${approveAct}" title="${t('prd_step_approve')}">${t('prd_step_approve')}</button>` +
+             `<button class="lifecycle-step-btn danger clickable" style="margin-left:2px;" onclick="${rejectAct}" title="${t('prd_action_reject')}">✗</button>` +
+             `<button class="lifecycle-step-btn clickable" style="margin-left:2px;border-color:var(--warning);color:var(--warning);" onclick="${reviseAct}" title="${t('prd_action_request_revision')}">↩</button>`;
     }
-    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_approve')||'Approve'}</button>`;
+    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_approve')}</button>`;
   })();
 
   // Run step
   const runBtn = (() => {
     const cls = stepClass(3);
-    if (cls === 'done' && status !== 'running') return `<button class="lifecycle-step-btn done" disabled>✓ ${t('prd_step_run')||'Run'}</button>`;
-    if (cls === 'current' && status === 'approved') return `<button class="lifecycle-step-btn current clickable" onclick="prdAction(${idJ},'run','POST')" title="${t('prd_step_run')||'Run'}">▶ ${t('prd_step_run')||'Run'}</button>`;
-    if (status === 'running') return `<button class="lifecycle-step-btn current clickable danger" onclick="prdAction(${idJ},'','DELETE')" title="${t('prd_action_cancel_running')||'Cancel running'}">■ ${t('prd_action_cancel')||'Cancel'}</button>`;
-    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_run')||'Run'}</button>`;
+    if (cls === 'done' && status !== 'running') return `<button class="lifecycle-step-btn done" disabled>✓ ${t('prd_step_run')}</button>`;
+    if (cls === 'current' && status === 'approved') return `<button class="lifecycle-step-btn current clickable" onclick="prdAction(${idJ},'run','POST')" title="${t('prd_step_run')}">▶ ${t('prd_step_run')}</button>`;
+    if (status === 'running') return `<button class="lifecycle-step-btn current clickable danger" onclick="prdAction(${idJ},'','DELETE')" title="${t('prd_action_cancel_running')}">■ ${t('prd_action_cancel')}</button>`;
+    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_run')}</button>`;
   })();
 
   // Done step
   const doneBtn = (() => {
-    if (status === 'completed') return `<button class="lifecycle-step-btn done" disabled title="${t('prd_status_completed')||'Completed'}">✓ ${t('prd_step_done')||'Done'}</button>`;
-    if (status === 'rejected')  return `<button class="lifecycle-step-btn" style="border-color:var(--error);color:var(--error);" disabled>✗ ${t('prd_status_rejected')||'Rejected'}</button>`;
-    if (status === 'cancelled') return `<button class="lifecycle-step-btn" disabled style="opacity:0.6;">${t('prd_status_cancelled')||'Cancelled'}</button>`;
-    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_done')||'Done'}</button>`;
+    if (status === 'completed') return `<button class="lifecycle-step-btn done" disabled title="${t('prd_status_completed')}">✓ ${t('prd_step_done')}</button>`;
+    if (status === 'rejected')  return `<button class="lifecycle-step-btn" style="border-color:var(--error);color:var(--error);" disabled>✗ ${t('prd_status_rejected')}</button>`;
+    if (status === 'cancelled') return `<button class="lifecycle-step-btn" disabled style="opacity:0.6;">${t('prd_status_cancelled')}</button>`;
+    return `<button class="lifecycle-step-btn" disabled>${t('prd_step_done')}</button>`;
   })();
 
   const sep = `<span class="lifecycle-sep">›</span>`;
@@ -25872,20 +25872,20 @@ function renderLifecycleStrip(prd) {
   // current-step hint above the strip so the workflow position is
   // obvious without parsing colors / chevrons.
   const currentLabels = {
-    plan:    t('lifecycle_hint_plan')    || 'Next: Plan — break your spec into stories + tasks',
+    plan:    t('lifecycle_hint_plan'),
     review:  status === 'needs_review'
-              ? (t('lifecycle_hint_needs_review') || 'Plan ready — review the stories below and Approve / Reject / Revise')
-              : (t('lifecycle_hint_review')       || 'Planning… stories will appear here shortly'),
-    approve: t('lifecycle_hint_approve') || 'Next: Review the plan and Approve / Reject / Revise',
+              ? (t('lifecycle_hint_needs_review'))
+              : (t('lifecycle_hint_review')),
+    approve: t('lifecycle_hint_approve'),
     run:     status === 'running'
-              ? (t('lifecycle_hint_running') || 'Running — Cancel below if needed')
-              : (t('lifecycle_hint_run')     || 'Next: Run the approved automaton'),
+              ? (t('lifecycle_hint_running'))
+              : (t('lifecycle_hint_run')),
     done:    {
-      completed: t('lifecycle_hint_completed') || '✓ Completed',
-      rejected:  t('lifecycle_hint_rejected')  || '✗ Rejected',
-      cancelled: t('lifecycle_hint_cancelled') || 'Cancelled',
-      archived:  t('lifecycle_hint_archived')  || 'Archived',
-    }[status] || (t('lifecycle_hint_done') || '✓ Done'),
+      completed: t('lifecycle_hint_completed'),
+      rejected:  t('lifecycle_hint_rejected'),
+      cancelled: t('lifecycle_hint_cancelled'),
+      archived:  t('lifecycle_hint_archived'),
+    }[status] || (t('lifecycle_hint_done')),
   };
   const currentHint = currentLabels[currentStep] || '';
   const hint = currentHint
@@ -25897,18 +25897,18 @@ function renderLifecycleStrip(prd) {
   const isTerminal = ['completed','rejected','cancelled','archived'].includes(status);
   const isRunning  = status === 'running';
   const editItem   = !isRunning
-    ? `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});openPRDEditModal(${idJ},${escHtml(JSON.stringify(prd.title||''))},${escHtml(JSON.stringify(prd.spec||''))})">Edit</button>`
+    ? `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});openPRDEditModal(${idJ},${escHtml(JSON.stringify(prd.title||''))},${escHtml(JSON.stringify(prd.spec||''))})">${escHtml(t('prd_btn_edit'))}</button>`
     : '';
   const archiveItem = isTerminal && status !== 'archived'
-    ? `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});prdAction(${idJ},'archive','POST')">Archive</button>`
+    ? `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});prdAction(${idJ},'archive','POST')">${escHtml(t('prd_action_archive'))}</button>`
     : '';
-  const cloneItem = `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});openCloneToTemplateModal(${idJ})">Clone to Template…</button>`;
-  const deleteItem = `<button class="lifecycle-overflow-item danger" onclick="_lifecycleOverflowToggle(${idJ});confirmPRDDelete(${idJ})">Delete</button>`;
+  const cloneItem = `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});openCloneToTemplateModal(${idJ})">${escHtml(t('render_lifecycle_strip_clone_to_template'))}</button>`;
+  const deleteItem = `<button class="lifecycle-overflow-item danger" onclick="_lifecycleOverflowToggle(${idJ});confirmPRDDelete(${idJ})">${escHtml(t('prd_btn_delete'))}</button>`;
   // 6cb90009: Set LLM… stays reachable for a running Automaton while its
   // queued (unstarted) tasks can still be retargeted (the server reports the
   // per-task changed vs left-alone split); it closes only for completed PRDs.
   const llmItem = status !== 'completed' && (!isRunning || llmControlsEnabled(prd))
-    ? `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});openPRDSetLLMModal(${idJ},${escHtml(JSON.stringify({backend:prd.backend||'',effort:String(prd.effort||''),model:prd.model||'',decomposition_profile:prd.decomposition_profile||'',decomposition_model:prd.decomposition_model||'',verification_backend:prd.verification_backend||'',verification_model:prd.verification_model||'',verification_effort:String(prd.verification_effort||'')}))})">Set LLM…</button>`
+    ? `<button class="lifecycle-overflow-item" onclick="_lifecycleOverflowToggle(${idJ});openPRDSetLLMModal(${idJ},${escHtml(JSON.stringify({backend:prd.backend||'',effort:String(prd.effort||''),model:prd.model||'',decomposition_profile:prd.decomposition_profile||'',decomposition_model:prd.decomposition_model||'',verification_backend:prd.verification_backend||'',verification_model:prd.verification_model||'',verification_effort:String(prd.verification_effort||'')}))})">${escHtml(t('render_lifecycle_strip_set_llm'))}</button>`
     : '';
   // v6.13.1 (C2) — operator: "since the buttons are there (and on all
   // stages of automata) the '...' dropdown isn't needed. make sure no
@@ -25917,7 +25917,7 @@ function renderLifecycleStrip(prd) {
   // Revision / Clone to Template / Delete; Archive moves into the
   // header toolbar too when terminal. Drop the overflow.
   const archiveBtn = isTerminal && status !== 'archived'
-    ? `<button class="lifecycle-step-btn clickable" style="margin-left:4px;" onclick="prdAction(${idJ},'archive','POST')" title="${t('prd_action_archive')||'Archive'}">📦 ${t('prd_step_archive')||'Archive'}</button>`
+    ? `<button class="lifecycle-step-btn clickable" style="margin-left:4px;" onclick="prdAction(${idJ},'archive','POST')" title="${t('prd_action_archive')}">📦 ${t('prd_step_archive')}</button>`
     : '';
   return strip + archiveBtn;
 }
@@ -26076,31 +26076,31 @@ function openPRDCreateModal(presetParentId) {
     // are configured project profiles. When a profile is selected,
     // backend + effort are inherited from the profile's image_pair
     // so we hide those rows; cluster dropdown becomes required.
-    const profileOpts = ['<option value="__dir__">— project directory (local checkout) —</option>']
+    const profileOpts = ['<option value="__dir__">' + escHtml(t('open_prd_create_modal_project_directory_local_checkout')) + '</option>']
       .concat((state._prdProjectProfiles || []).map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`));
     // v5.26.34 — operator clarification: when a project profile is
     // selected, the cluster dropdown's first option is "Local service
     // instance" (empty value = daemon-side clone + local tmux
     // session). A real Cluster Profile is only required when the
     // operator specifically wants to dispatch to a remote cluster.
-    const clusterProfileOpts = ['<option value="">— Local service instance (daemon-side) —</option>']
+    const clusterProfileOpts = ['<option value="">' + escHtml(t('open_prd_create_modal_local_service_instance_daemon_side')) + '</option>']
       .concat((state._prdClusterProfiles || []).map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`));
     _prdMountModal(`
       <div class="response-modal-header">
-        <strong>${t('prd_new_title')||'New Automaton'}</strong>
-        <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+        <strong>${t('prd_new_title')}</strong>
+        <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
       </div>
       <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-        <label style="font-size:11px;color:var(--text2);">${t('prd_new_title_label')||'Title (optional)'}</label>
-        <input id="prdNewTitle" type="text" class="form-input" placeholder="${t('prd_new_title_ph')||'Short headline'}" />
-        <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_new_spec_label')||'Spec — describe the feature in plain English'} ${micButtonHTML('prdNewSpec')}</label>
-        <textarea id="prdNewSpec" class="form-input" rows="6" placeholder="${t('prd_new_spec_ph')||'Add a CACHE column to /api/stats…'}" style="resize:vertical;font-family:inherit;"></textarea>
-        <label style="font-size:11px;color:var(--text2);">${t('prd_new_parent_label')||'Parent Automaton (optional)'}</label>
-        <select id="prdNewParent" class="form-select" style="font-size:11px;padding:1px 4px;" title="${escHtml(t('prd_new_parent_help')||'Optional. A child Automaton inherits project, priority and tags from its parent when child inheritance is on.')}">${['<option value="">—</option>'].concat((state._prdParentChoices || []).map(p => `<option value="${escHtml(p.id)}"${p.id === presetParentId ? ' selected' : ''}>${escHtml(p.title)}</option>`)).join('')}</select>
-        <label style="font-size:11px;color:var(--text2);">${t('new_session_profile_label')||'Profile'}</label>
+        <label style="font-size:11px;color:var(--text2);">${t('prd_new_title_label')}</label>
+        <input id="prdNewTitle" type="text" class="form-input" placeholder="${t('prd_new_title_ph')}" />
+        <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_new_spec_label')} ${micButtonHTML('prdNewSpec')}</label>
+        <textarea id="prdNewSpec" class="form-input" rows="6" placeholder="${t('prd_new_spec_ph')}" style="resize:vertical;font-family:inherit;"></textarea>
+        <label style="font-size:11px;color:var(--text2);">${t('prd_new_parent_label')}</label>
+        <select id="prdNewParent" class="form-select" style="font-size:11px;padding:1px 4px;" title="${escHtml(t('prd_new_parent_help'))}">${['<option value="">—</option>'].concat((state._prdParentChoices || []).map(p => `<option value="${escHtml(p.id)}"${p.id === presetParentId ? ' selected' : ''}>${escHtml(p.title)}</option>`)).join('')}</select>
+        <label style="font-size:11px;color:var(--text2);">${t('new_session_profile_label')}</label>
         <select id="prdNewProfile" class="form-select" style="font-size:11px;padding:1px 4px;" onchange="_prdNewProfileChanged()">${profileOpts.join('')}</select>
         <div id="prdNewDirRow">
-          <label style="font-size:11px;color:var(--text2);">${t('new_session_dir_label')||'Project directory'}</label>
+          <label style="font-size:11px;color:var(--text2);">${t('new_session_dir_label')}</label>
           <!-- v5.26.46 — operator-asked: directory selector like New
                Session, with "+ New folder" affordance. Reuses the
                existing dir-browser pattern; #selectedDirDisplay +
@@ -26108,37 +26108,37 @@ function openPRDCreateModal(presetParentId) {
                (new-session vs. new-PRD) are mutually exclusive
                by view, so collision is fine. -->
           <div class="dir-picker">
-            <span id="selectedDirDisplay" class="dir-display dir-display-clickable" onclick="openDirBrowser()" title="Click to browse">~/</span>
+            <span id="selectedDirDisplay" class="dir-display dir-display-clickable" onclick="openDirBrowser()" title="${escHtml(t('open_prd_create_modal_click_to_browse'))}">~/</span>
           </div>
           <div id="dirBrowser" class="dir-browser" style="display:none">
             <div id="dirBrowserContent"></div>
           </div>
         </div>
-        <label style="font-size:11px;color:var(--text2);">${escHtml(_tagT('tag_picker_label', 'Tags (optional)'))}</label>
+        <label style="font-size:11px;color:var(--text2);">${escHtml(_tagT('tag_picker_label'))}</label>
         <div id="prdNewTagsWrap">${_tagPickerHTML('prdNewTags', [])}</div>
         <div id="prdNewClusterRow" style="display:none;">
-          <label style="font-size:11px;color:var(--text2);">${t('new_session_cluster_label')||'Cluster'}</label>
+          <label style="font-size:11px;color:var(--text2);">${t('new_session_cluster_label')}</label>
           <select id="prdNewClusterProfile" class="form-select" style="font-size:11px;padding:1px 4px;">${clusterProfileOpts.join('')}</select>
         </div>
         <div id="prdNewBackendRow" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')||'Execution backend'}</label>${renderBackendSelect('prdNewBackend', '', 'updatePRDNewModelField()')}</div>
-          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')||'Effort'}</label>${renderEffortSelect('prdNewEffort', '', '')}</div>
-          <div id="prdNewModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')||'Model (optional)'}</label><div id="prdNewModelInner"></div></div>
+          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')}</label>${renderBackendSelect('prdNewBackend', '', 'updatePRDNewModelField()')}</div>
+          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')}</label>${renderEffortSelect('prdNewEffort', '', '')}</div>
+          <div id="prdNewModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')}</label><div id="prdNewModelInner"></div></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_planning_label')||'Planning backend (decompose)'}</label>${renderBackendSelect('prdNewDecompositionProfile', '', `this.dataset.userTouched='true';refreshLLMModelField('prdNewDecompModelWrap','prdNewDecompModelInner','prdNewDecompositionProfile','')`, true)}
-            <div style="font-size:10px;color:var(--text2);margin-top:2px;">${t('prd_new_planning_hint')||'Defaults to match Execution backend — pick a different one here only if you want decompose to plan with something else.'}</div>
+          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_planning_label')}</label>${renderBackendSelect('prdNewDecompositionProfile', '', `this.dataset.userTouched='true';refreshLLMModelField('prdNewDecompModelWrap','prdNewDecompModelInner','prdNewDecompositionProfile','')`, true)}
+            <div style="font-size:10px;color:var(--text2);margin-top:2px;">${t('prd_new_planning_hint')}</div>
           </div>
-          <div id="prdNewDecompModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">Planning model (optional)</label><div id="prdNewDecompModelInner"></div></div>
+          <div id="prdNewDecompModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${escHtml(t('open_prd_create_modal_planning_model_optional'))}</label><div id="prdNewDecompModelInner"></div></div>
         </div>
         <div style="display:flex;gap:6px;justify-content:flex-end;">
-          <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-          <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_create')||'Create'}</button>
+          <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+          <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_create')}</button>
         </div>
       </form>
     `, () => {
       const spec = document.getElementById('prdNewSpec').value.trim();
-      if (!spec) { showToast('Spec required', 'error', 2000); return; }
+      if (!spec) { showToast(t('open_prd_create_modal_spec_required'), 'error', 2000); return; }
       const profileSel = document.getElementById('prdNewProfile').value;
       const usingProfile = profileSel && profileSel !== '__dir__';
       const projectProfile = usingProfile ? profileSel : '';
@@ -26163,7 +26163,7 @@ function openPRDCreateModal(presetParentId) {
       // Dir mode still requires a path.
       if (!usingProfile) {
         if (!projectDir) {
-          showToast('Enter a project directory', 'error', 2500);
+          showToast(t('common_enter_project_directory'), 'error', 2500);
           return;
         }
       }
@@ -26208,8 +26208,8 @@ function openPRDCreateModal(presetParentId) {
         }
       }).then(() => {
         if (newTagIds.length && createdPrdId) return _tagSetPrdTags(createdPrdId, newTagIds);
-      }).then(() => { showToast('PRD created', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-        .catch(err => showToast('Create failed: ' + String(err), 'error', 3000));
+      }).then(() => { showToast(t('open_prd_create_modal_prd_created'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+        .catch(err => showToast(t('open_prd_create_modal_create_failed', [String(err)]), 'error', 3000));
     });
     _prdSuggestTagFromAlias();
   });
@@ -26468,17 +26468,17 @@ function openPRDEditTaskModal(prdID, taskID, currentSpec, currentBackend, curren
   Promise.all([ensureLLMModelLists(), window.modelRoutingNodesLoad()]).then(() => {
     _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_edit_task_title_prefix')||'Edit task'} ${escHtml(taskID)}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_edit_task_title_prefix')} ${escHtml(taskID)}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_spec_label')||'Spec'} ${micButtonHTML('prdEditSpec')}</label>
+      <label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px;">${t('prd_spec_label')} ${micButtonHTML('prdEditSpec')}</label>
       <textarea id="prdEditSpec" class="form-input" rows="6" style="resize:vertical;font-family:inherit;">${escHtml(currentSpec || '')}</textarea>
-      <div style="font-size:10px;color:var(--text2);">${t('prd_task_llm_hint')||'Per-task LLM override — empty inherits Automaton then global.'}</div>
+      <div style="font-size:10px;color:var(--text2);">${t('prd_task_llm_hint')}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')||'Backend'}</label>${renderBackendSelect('prdEditBackend', currentBackend || '', `refreshLLMModelField('prdEditModelWrap','prdEditModelInner','prdEditBackend','')`)}</div>
-        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')||'Effort'}</label>${renderEffortSelect('prdEditEffort', currentEffort || '', '')}</div>
-        <div id="prdEditModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')||'Model (optional)'}</label><div id="prdEditModelInner"></div></div>
+        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')}</label>${renderBackendSelect('prdEditBackend', currentBackend || '', `refreshLLMModelField('prdEditModelWrap','prdEditModelInner','prdEditBackend','')`)}</div>
+        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')}</label>${renderEffortSelect('prdEditEffort', currentEffort || '', '')}</div>
+        <div id="prdEditModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')}</label><div id="prdEditModelInner"></div></div>
       </div>
       ${_prdTaskProjectDirFieldHTML(currentProjectDir)}
       ${_prdTaskReadOnlyFieldHTML('prdEditReadOnly', !!currentReadOnly)}
@@ -26486,8 +26486,8 @@ function openPRDEditTaskModal(prdID, taskID, currentSpec, currentBackend, curren
       ${window.modelRoutingPinFieldHtml('prdEditPinNode', currentPinnedNode)}
       ${_prdVerifLLMSectionHTML('prdEditVerif', currentVerif, 'prd_verif_llm_hint', 'Which LLM judges this task\'s work — empty inherits story, then Automaton, then the global verification setting.')}
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -26540,8 +26540,8 @@ function openPRDEditTaskModal(prdID, taskID, currentSpec, currentBackend, curren
     if (calls.length === 0 && !pinChanged) { _prdCloseModal(); return; }
     Promise.all(calls)
       .then(() => pinChanged ? window.modelRoutingSavePin(prdID, 'task', taskID, pinNode) : null)
-      .then(() => { showToast('Task updated', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 6000));
+      .then(() => { showToast(t('open_prd_edit_task_modal_task_updated'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 6000));
   });
   // Populate the model dropdown for the current backend now that
   // the modal is mounted in the DOM.
@@ -26669,22 +26669,22 @@ function openPRDSetStoryLLMModal(prdID, storyID, currentBackend, currentEffort, 
   Promise.all([ensureLLMModelLists(), window.modelRoutingNodesLoad()]).then(() => {
     _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_set_story_llm_title')||'Story LLM override'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_set_story_llm_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);">Story ${escHtml(storyID)}</label>
-      <div style="font-size:10px;color:var(--text2);">${t('prd_story_llm_hint')||'Per-story LLM override — empty inherits from the Automaton then the global config. All tasks in this story inherit this unless they have their own override.'}</div>
+      <label style="font-size:11px;color:var(--text2);">${escHtml(t('open_prd_set_story_profile_modal_story_id', [storyID]))}</label>
+      <div style="font-size:10px;color:var(--text2);">${t('prd_story_llm_hint')}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')||'Backend'}</label>${renderBackendSelect('prdStoryLLMBackend', currentBackend || '', `refreshLLMModelField('prdStoryLLMModelWrap','prdStoryLLMModelInner','prdStoryLLMBackend','')`)}</div>
-        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')||'Effort'}</label>${renderEffortSelect('prdStoryLLMEffort', currentEffort || '', '')}</div>
-        <div id="prdStoryLLMModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')||'Model (optional)'}</label><div id="prdStoryLLMModelInner"></div></div>
+        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')}</label>${renderBackendSelect('prdStoryLLMBackend', currentBackend || '', `refreshLLMModelField('prdStoryLLMModelWrap','prdStoryLLMModelInner','prdStoryLLMBackend','')`)}</div>
+        <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')}</label>${renderEffortSelect('prdStoryLLMEffort', currentEffort || '', '')}</div>
+        <div id="prdStoryLLMModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')}</label><div id="prdStoryLLMModelInner"></div></div>
       </div>
       ${window.modelRoutingPinFieldHtml('prdStoryPinNode', currentPinnedNode)}
       ${_prdVerifLLMSectionHTML('prdStoryVerif', currentVerif, 'prd_verif_llm_story_hint', 'Which LLM judges this story\'s tasks — empty inherits the Automaton, then the global verification setting. Tasks with their own verification LLM keep it.')}
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -26712,8 +26712,8 @@ function openPRDSetStoryLLMModal(prdID, storyID, currentBackend, currentEffort, 
     if (calls.length === 0 && !pinChanged) { _prdCloseModal(); return; }
     Promise.all(calls)
       .then((rs) => { if (rs && rs[0]) llmOutcomeInlineToast(rs[0]); return pinChanged ? window.modelRoutingSavePin(prdID, 'story', storyID, pinNode) : null; })
-      .then(() => { showToast('Story LLM saved', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 6000));
+      .then(() => { showToast(t('open_prd_set_story_llm_modal_story_llm_saved'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 6000));
   });
   refreshLLMModelField('prdStoryLLMModelWrap', 'prdStoryLLMModelInner', 'prdStoryLLMBackend', currentModel || '');
   refreshLLMModelField('prdStoryVerifModelWrap', 'prdStoryVerifModelInner', 'prdStoryVerifBackend', (currentVerif || {}).verification_model || '');
@@ -26794,7 +26794,7 @@ window.llmOutcomeInlineToast = llmOutcomeInlineToast;
 // planning-phase wait the set-llm requeue surfaces.
 function renderPRDWaitReason(prd) {
   if (!prd || !prd.wait_reason) return '';
-  return `<div style="margin-top:2px;font-size:11px;color:#f59e0b;" title="Why the planner is queued (set by a requeue or capacity wait)">⏳ ${escHtml(prd.wait_reason)}</div>`;
+  return `<div style="margin-top:2px;font-size:11px;color:#f59e0b;" title="${escHtml(t('render_prd_wait_reason_why_planner_queued'))}">⏳ ${escHtml(prd.wait_reason)}</div>`;
 }
 window.renderPRDWaitReason = renderPRDWaitReason;
 
@@ -26806,30 +26806,30 @@ function openPRDSetLLMModal(prdID, current) {
   ensureLLMModelLists().then(() => {
     _prdMountModal(`
     <div class="response-modal-header">
-      <strong>${t('prd_set_llm_title')||'Automaton LLM settings'}</strong>
-      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')||'Close'}">&#10005;</button>
+      <strong>${t('prd_set_llm_title')}</strong>
+      <button class="btn-icon" onclick="_prdCloseModal()" title="${t('btn_close')}">&#10005;</button>
     </div>
     <form id="prdModalForm" class="response-modal-body" style="display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:11px;color:var(--text2);">${t('prd_set_llm_hint')||'Execution backend runs task sessions (opencode, claude-code, goose, etc.). Planning backend runs decompose — opencode/claude-code get full codebase tool access; ollama/openwebui run headless. Defaults to global autonomous.planning_backend when left empty.'}</div>
+      <div style="font-size:11px;color:var(--text2);">${t('prd_set_llm_hint')}</div>
       <div>
-        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">Execution backend (task sessions)</div>
+        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('open_prd_set_llm_modal_execution_backend_task_sessions'))}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')||'Backend'}</label>${renderBackendSelect('prdSetBackend', current.backend || '', `refreshLLMModelField('prdSetModelWrap','prdSetModelInner','prdSetBackend','')`)}</div>
-          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')||'Effort'}</label>${renderEffortSelect('prdSetEffort', current.effort || '', '')}</div>
-          <div id="prdSetModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')||'Model (optional)'}</label><div id="prdSetModelInner"></div></div>
+          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_backend_label')}</label>${renderBackendSelect('prdSetBackend', current.backend || '', `refreshLLMModelField('prdSetModelWrap','prdSetModelInner','prdSetBackend','')`)}</div>
+          <div><label style="font-size:11px;color:var(--text2);">${t('prd_new_effort_label')}</label>${renderEffortSelect('prdSetEffort', current.effort || '', '')}</div>
+          <div id="prdSetModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${t('prd_new_model_label')}</label><div id="prdSetModelInner"></div></div>
         </div>
       </div>
       <div>
-        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">Planning backend (decompose)</div>
+        <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;">${escHtml(t('open_prd_set_llm_modal_planning_backend_decompose'))}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <div><label style="font-size:11px;color:var(--text2);">Planning LLM (any configured backend)</label>${renderBackendSelect('prdSetDecompositionProfile', current.decomposition_profile || '', `refreshLLMModelField('prdSetDecompModelWrap','prdSetDecompModelInner','prdSetDecompositionProfile','')`, true)}</div>
-          <div id="prdSetDecompModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">Planning model (optional)</label><div id="prdSetDecompModelInner"></div></div>
+          <div><label style="font-size:11px;color:var(--text2);">${escHtml(t('open_prd_set_llm_modal_planning_llm_any_configured_backend'))}</label>${renderBackendSelect('prdSetDecompositionProfile', current.decomposition_profile || '', `refreshLLMModelField('prdSetDecompModelWrap','prdSetDecompModelInner','prdSetDecompositionProfile','')`, true)}</div>
+          <div id="prdSetDecompModelWrap" style="display:none;"><label style="font-size:11px;color:var(--text2);">${escHtml(t('open_prd_create_modal_planning_model_optional'))}</label><div id="prdSetDecompModelInner"></div></div>
         </div>
       </div>
       ${_prdVerifLLMSectionHTML('prdSetVerif', current, 'prd_verif_llm_automaton_hint', 'Which LLM judges this Automaton\'s tasks — empty inherits the global verification setting. Story and task verification LLMs take precedence.')}
       <div style="display:flex;gap:6px;justify-content:flex-end;">
-        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')||'Cancel'}</button>
-        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')||'Save'}</button>
+        <button type="button" class="btn-secondary" onclick="_prdCloseModal()">${t('btn_cancel')}</button>
+        <button type="submit" class="btn-secondary" style="background:var(--accent2);color:#fff;">${t('btn_save')}</button>
       </div>
     </form>
   `, () => {
@@ -26854,8 +26854,8 @@ function openPRDSetLLMModal(prdID, current) {
         body: JSON.stringify(Object.assign({ actor: 'operator' }, verif)),
       }));
     }
-    Promise.all(calls).then((rs) => { if (rs && rs[0]) llmOutcomeInlineToast(rs[0]); showToast('PRD LLM updated', 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
-      .catch(err => showToast('Save failed: ' + String(err), 'error', 3000));
+    Promise.all(calls).then((rs) => { if (rs && rs[0]) llmOutcomeInlineToast(rs[0]); showToast(t('open_prd_set_llm_modal_prd_llm_updated'), 'success', 1500); _prdCloseModal(); _refreshAutomataOrPRD(); })
+      .catch(err => showToast(t('common_save_failed_detail', [String(err)]), 'error', 3000));
   });
   // Populate model dropdowns for the current backends now that the modal is mounted.
   refreshLLMModelField('prdSetModelWrap', 'prdSetModelInner', 'prdSetBackend', current.model || '');

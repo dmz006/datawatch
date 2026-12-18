@@ -147,6 +147,7 @@ test('prdAction approve rejection containing "plan review blocks" gets the dedic
 test('prdAction generic failures keep the original short toast', async () => {
   const sandbox = loadAppJS();
   const toasts = captureToasts(sandbox);
+  sandbox.window._i18n.bundle = require('./locales/en.json');
   sandbox.apiFetch = () => Promise.reject(new Error('connection refused'));
   call(sandbox, 'prdAction', 'p10', 'approve', 'POST', null);
   await flushAsync();
@@ -166,6 +167,7 @@ test('renderTask surfaces the smoke kind chip and the verification LLM badge', (
     verification_backend: 'anthropic',
     verification_model: 'claude-x',
   };
+  sandbox.window._i18n.bundle = require('./locales/en.json');
   const html = call(sandbox, 'renderTask', { id: 'p1', status: 'draft', stories: [] }, {}, task, true);
   assert.match(html, /prd-task-kind-badge/);
   assert.match(html, /vfy: anthropic \/ claude-x/);

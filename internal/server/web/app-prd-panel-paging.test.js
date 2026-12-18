@@ -66,7 +66,7 @@ test('first load requests the summary view with a limit and never the full form'
   assert.match(h.panel.innerHTML, /Auto p1/);
   assert.match(h.panel.innerHTML, /Auto p2/);
   // A collapsed row shows counts from the summary and loads no PRD by id.
-  assert.match(h.panel.innerHTML, /1 stories &middot; 1 tasks/);
+  assert.match(h.panel.innerHTML, /1 stories · 1 tasks/);
   assert.ok(!h.calls.some(u => /^\/api\/autonomous\/prds\/p\d/.test(u)), h.calls.join());
 });
 
