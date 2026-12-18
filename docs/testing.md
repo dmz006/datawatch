@@ -3496,3 +3496,9 @@ The tests use temporary repositories and a test ledger, not a running daemon.
 - The new key `render_progress_bar_tasks_pct` (en `%1$s/%2$s tasks · %3$s%`) is the progress line of an Automaton row; main's two-argument key `render_progress_bar_tasks` is untouched.
 - Not landed here: TR-PWA-LITERALS-3B-again (open question Q-LABELS-TWO) and the story TS-892.
 
+## Landing B4-30 (v9.188.25)
+
+- `internal/autonomous/prd_finish_time_test.go` runs the real store: it saves records through `SavePRD`, `CommitPRDIfRev` and `MutatePRDErr`, checks that `finished_at` is stamped once on the move to a finished status, kept by later finished saves and cleared on reopen, and that a move into `blocked` with no reason is refused while an old blocked record still saves. Remove the check in `settleFinishAndBlock` (`internal/autonomous/store.go`) and these tests fail.
+- The test records of 22 other test files that saved a blocked Automaton with no reason now give it one; `held_question_blocked_empty_test.go` writes its reasonless record through `MutatePRDErr`, which the new rule does not check, and the held-task REST fixture of `internal/server` carries a blocked reason.
+- No smoke section and no browser story is added: no endpoint, setting or web file changes.
+

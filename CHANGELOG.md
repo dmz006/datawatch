@@ -11,6 +11,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - A save that moves an Automaton into `blocked` with no reason is refused; an old blocked record with no reason keeps saving, and a hold on it can be released with a stated reason.
 - A closed record restored after a wrong reopen now stores its finish time.
+- A block the daemon makes itself always carries a reason: a failed story, a project rule that fires when an Automaton finishes, a hold that is released from blocked and a roll-up to blocked name their cause, or say which writer had none, so the new refusal never stops a block that must happen.
+
+### Internal
+- Test records that save a blocked Automaton with no reason now give it one, or are written through the unchecked path, and the held-task REST fixture of the server tests carries a blocked reason.
 
 ## v9.188.24 — web app texts of the settings tabs and Automaton modals translated, alert matchers in six scripts, three browser stories
 

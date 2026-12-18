@@ -11,6 +11,16 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Landing B4-30: finish time and refused empty block reason on v9.188.24 — v9.188.25
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| An Automaton record carries `finished_at`: stamped on the move to completed, failed, cancelled, rejected or archived, kept by later finished saves, cleared on reopen, none added to an old finished record | `TestEveryMoveToAFinishedStatusStoresAFinishTime`, `TestFinishTimeIsKeptByLaterSavesAndClearedOnReopen`, `TestOldFinishedRecordWithoutFinishTimeGetsNoNewOne`, `TestRestoredClosedRecordStoresAFinishTime`, `TestFinishTimeSurvivesAnUnrelatedWriteBeforeTheSave`, `TestReopenThroughCommitThenFailStoresAFinishTime`, `TestReopenInMutatePRDThenFailStoresAFinishTime`, `TestMoveToFinishedKeepsAFinishTimeTheRecordCarries` in `internal/autonomous/prd_finish_time_test.go` | `go test -count=1 -run 'FinishTime|FinishedStatus|ClosedRecord' ./internal/autonomous/` | records saved through `SavePRD`, `CommitPRDIfRev` and `MutatePRDErr` | Go unit | Yes | Pass | No | No live daemon run; the field is read on the existing by-id GET. |
+| A save that moves an Automaton into `blocked` with no reason is refused; an old blocked record keeps saving; a hold release, a failed story, a project rule and a roll-up to blocked record a reason | `TestBlockedWithoutAReasonIsRefused`, `TestOldBlockedRecordKeepsSavingAfterARestart`, `TestReleaseHoldOnOldBlockedRecordWithNoReason`, `TestRefusedCommitLeavesStatusReasonAndFinishTime`, `TestRunBlocksWithAReasonWhenATaskHasASetupFault`, `TestRunBlocksWithAReasonWhenAStoryFails`, `TestRunBlocksWithAReasonWhenAProjectRuleFiresAtTheEnd`, `TestRollupToBlockedWithNoReasonNamesItsWriter` in `internal/autonomous/prd_finish_time_test.go` | `go test -count=1 -run 'Blocked|RollupToBlocked|RunBlocks|ReleaseHold' ./internal/autonomous/` | stores with a record saved blocked with and without a reason, before and after a restart | Go unit | Yes | Pass | No | No live daemon run. |
+| Test records that save a blocked Automaton with no reason are written with a reason or through the unchecked path; the held-task REST fixture carries a blocked reason | `TestHeldQuestionPassRaisesOneQuestionForABlockedAutomatonWithNoTasks` in `internal/autonomous/held_question_blocked_empty_test.go`; the 17 held-task tests of `internal/server/failure_escalation_rest_test.go` | `go test -count=1 ./internal/autonomous/ ./internal/server/` | the fixtures named | Go unit | Yes | Pass | No | Cards FT-B4-30 and FN3-B6-38, one commit each. |
+
+---
+
 ## Landing 1218b: three accepted pieces on v9.188.23 — v9.188.24
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
