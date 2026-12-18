@@ -15,16 +15,6 @@ import (
 
 const requestWatchAlertTitle = "Automaton model request is not progressing"
 
-func requireSiteNotice(t *testing.T, n alerts.Notice, code *alerts.Code, level alerts.Level, args []string, title, body string) {
-	t.Helper()
-	if n.Code() != code.Name() || n.Level() != level || !reflect.DeepEqual(n.Args(), args) {
-		t.Fatalf("notice = code %q level %q args %q, want %q %q %q", n.Code(), n.Level(), n.Args(), code.Name(), level, args)
-	}
-	if gt, gb := n.Text(); gt != title || gb != body {
-		t.Fatalf("Text() = %q, %q, want %q, %q", gt, gb, title, body)
-	}
-}
-
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 func TestAlertSitesClosedWorkCheckCarriesCodeAndValues(t *testing.T) {
 	m, c := levelFixture(t)
