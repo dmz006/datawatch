@@ -19,15 +19,18 @@ function renderCard(detection) {
   const sandbox = buildSandbox({ byId: { detectionFiltersList: el } });
   vm.createContext(sandbox);
   loadScript(APP_JS, sandbox);
+  const en = JSON.parse(fs.readFileSync(path.join(LOCALES, 'en.json'), 'utf8'));
+  vm.runInContext('window._i18n = ' + JSON.stringify({ bundle: en, fallback: en }) + ';', sandbox);
   sandbox.apiFetch = () => Promise.resolve({ detection });
   vm.runInContext('loadDetectionFilters()', sandbox);
   return new Promise(resolve => setImmediate(() => resolve(html)));
 }
 
 function rateLimitSection(html) {
-  const start = html.indexOf('Rate Limit Patterns');
+  const en = JSON.parse(fs.readFileSync(path.join(LOCALES, 'en.json'), 'utf8'));
+  const start = html.indexOf(en.load_detection_filters_rate_limit_patterns);
   assert.ok(start >= 0, 'rate-limit section missing');
-  const next = html.indexOf('Input Needed', start);
+  const next = html.indexOf(en.load_detection_filters_input_needed, start);
   return html.slice(start, next > start ? next : undefined);
 }
 

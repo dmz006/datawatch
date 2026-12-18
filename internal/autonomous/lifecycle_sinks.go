@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // SinkConfig — wired once at daemon startup. The sinks subscribe to
@@ -27,7 +29,7 @@ type SinkConfig struct {
 	// RecordAlert is called per matched event. level is one of
 	// "info" / "warn" / "error" (the daemon maps these onto the
 	// alerts package levels, so this package does not import it).
-	RecordAlert func(level, title, body string)
+	RecordAlert func(alerts.Notice)
 	// PublishTopics is called per matched event with the topics to
 	// push to (the daemon forwards each to the SSE/mobile bus).
 	PublishTopics func(topics []string, title, message string)
@@ -220,7 +222,7 @@ func InstallLifecycleSinks(m *Manager, sc SinkConfig) (cancel func()) {
 		}
 		msg := DescribeLifecycleEvent(ev)
 		if sc.RecordAlert != nil {
-			sc.RecordAlert(sinkLevel(ev), ev.Kind, msg)
+			sc.RecordAlert(alerts.ExternalNotice(alerts.ParseLevel(sinkLevel(ev)), ev.Kind, msg))
 		}
 		if sc.PublishTopics != nil {
 			topics := []string{"alerts"}

@@ -347,6 +347,24 @@ func TestProtectedPathsRESTConfigRoundTrip(t *testing.T) {
 	}
 }
 
+// Design piece 12: a repository-only document is protected by that project's setting, not by the default.
+func TestProtectedPathsRESTConfigKeepsFormerDefaultList(t *testing.T) {
+	s, _ := protectedConfigServer(t)
+	if got := protectedGetConfig(t, s).Paths; !reflect.DeepEqual(got, []string{"AGENT.md", "CODEOWNERS", ".github/workflows/"}) {
+		t.Fatalf("unset list = %v", got)
+	}
+	rec := protectedPutConfig(s, map[string]any{
+		"autonomous.automation.protected_paths": "AGENT.md,docs/plans/2026-10-17-supervisor-rules-and-lessons.md,CODEOWNERS,.github/workflows/",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT = %d: %s", rec.Code, rec.Body)
+	}
+	want := []string{"AGENT.md", "docs/plans/2026-10-17-supervisor-rules-and-lessons.md", "CODEOWNERS", ".github/workflows/"}
+	if got := protectedGetConfig(t, s).Paths; !reflect.DeepEqual(got, want) {
+		t.Errorf("read back = %v; want %v", got, want)
+	}
+}
+
 func TestProtectedPathsRESTConfigRejectsBadWord(t *testing.T) {
 	s, spy := protectedConfigServer(t)
 	if rec := protectedPutConfig(s, map[string]any{

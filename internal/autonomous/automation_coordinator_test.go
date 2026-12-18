@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // fakeStarter records starts and flips the PRD to running like the real API.
@@ -77,7 +79,9 @@ func newCoordHarness(t *testing.T, nPRDs int) *coordHarness {
 		h.setStatus(i, PRDApproved)
 	}
 	h.c = NewCoordinator(m, h.fake)
-	h.c.alertFn = func(level, title, body string) string {
+	h.c.alertFn = func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.alerts = append(h.alerts, level+"|"+title+"|"+body)

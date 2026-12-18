@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -499,7 +500,8 @@ func TestDailyDigestHasOwnerAndQuestionAndIsSentOncePerDay(t *testing.T) {
 	git := &aumGit{ahead: map[string]string{"work/old": "7\n"}}
 	r := newFWRig(t, git, 1)
 	var alerts []string
-	r.h.m.SetAlertSink(func(level, title, body string) string {
+	r.h.m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
 		alerts = append(alerts, title+"|"+body)
 		return ""
 	})

@@ -39,7 +39,7 @@ func protectedPathsKeys(t *testing.T, lang string) []string {
 	t.Helper()
 	var keys []string
 	for k := range loadLocaleBundle(t, lang) {
-		if strings.Contains(k, "protected_paths") || strings.HasPrefix(k, "rules_review_source_") || k == "settings_automation_rules_review_source" {
+		if (strings.Contains(k, "protected_paths") && !strings.HasPrefix(k, "daemon_alert_")) || strings.HasPrefix(k, "rules_review_source_") || k == "settings_automation_rules_review_source" {
 			keys = append(keys, k)
 		}
 	}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# TS-789 — BL406 Phase 2: parity-inheritance rule (ships default-on,
-# scan.DefaultConfig()) fires a real finding when a story's description
+# TS-789 — BL406 Phase 2: parity-inheritance rule (added to the scan
+# config by this story, restored afterwards) fires a real finding when a story's description
 # drops a surface the parent plan's own "## Parity surface" section
 # named. Structural edits (add_story) are rejected by the executor
 # unless the PRD is already in needs_review/revisions_asked/cancelled
@@ -64,13 +64,21 @@ _story_ts_789() {
     return
   fi
 
+  # The parity rule is not in DefaultConfig(); add it for this scan only.
+  local before_rules put_resp
+  before_rules=$(api GET /api/autonomous/scan/config | python3 -c 'import json,sys;d=json.load(sys.stdin);print(json.dumps(d.get("project_rules",[])))' 2>/dev/null || echo "[]")
+  put_resp=$(api PUT /api/autonomous/scan/config '{"project_rules":[{"id":"parity-inheritance","name":"Story must inherit the parent plan'"'"'s Parity surface","type":"parity","granularity":"story_complete","severity":"warning"}]}')
+  save_evidence TS-789 "1b_put_rule.json" "$put_resp"
+
   local scan_resp found
   scan_resp=$(api POST "/api/autonomous/prds/$atm_id/scan" '{}')
   save_evidence TS-789 "2_scan.json" "$scan_resp"
   found=$(echo "$scan_resp" | python3 -c 'import json,sys;d=json.load(sys.stdin);fs=d.get("findings",[]);print(1 if any(f.get("rule_id")=="parity-inheritance" and "MCP" in f.get("message","") and "TS-789 story missing MCP" in f.get("message","") for f in fs) else 0)' 2>/dev/null || echo 0)
 
+  api PUT /api/autonomous/scan/config "{\"project_rules\":$before_rules}" >/dev/null
+
   if [[ "$found" == "1" ]]; then
-    ok "default parity-inheritance rule flags our controlled story for dropping the MCP surface (BL406 Phase 2, v9.0.13)"
+    ok "parity-inheritance rule flags our controlled story for dropping the MCP surface (BL406 Phase 2, v9.0.13)"
   else
     ko "expected a parity-inheritance finding naming our story's missing MCP surface, got none: $(echo "$scan_resp" | head -c 500)"
   fi

@@ -35,6 +35,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/mcp"
@@ -78,7 +79,9 @@ type pathRecorder struct {
 	inputs []string
 }
 
-func (r *pathRecorder) recordAlert(level, title, body string) {
+func (r *pathRecorder) recordAlert(n alerts.Notice) {
+	title, body := n.Text()
+	level := string(n.Level())
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.alerts = append(r.alerts, level+"|"+title+"|"+body)

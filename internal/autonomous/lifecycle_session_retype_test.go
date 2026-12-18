@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func TestSessionPushTextMayBeInSessionIsNotTypedAgain(t *testing.T) {
@@ -22,7 +24,9 @@ func TestSessionPushTextMayBeInSessionIsNotTypedAgain(t *testing.T) {
 			m, store, _ := newEngineForTest(t, rec, sessionTable{"ops": 0}, 0)
 			var mu sync.Mutex
 			var alerts []string
-			m.SetAlertSink(func(level, title, body string) string {
+			m.SetAlertSink(func(n alertspkg.Notice) string {
+				title, body := n.Text()
+				level := string(n.Level())
 				mu.Lock()
 				defer mu.Unlock()
 				alerts = append(alerts, level+"|"+title+"|"+body)

@@ -48,11 +48,13 @@ test('_alertCategory: waiting_input session is a prompt regardless of level', ()
   assert.equal(cat(s, { level: 'error', title: 'x' }, 'waiting_input'), 'prompt');
 });
 
-test('_alertCategory: prompt-ish titles are prompts on any session state', () => {
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+test('_alertCategory: the prompt flag makes a prompt on any session state, the title never does', () => {
   const s = loadAppJS();
-  assert.equal(cat(s, { level: 'info', title: 'needs input' }, ''), 'prompt');
-  assert.equal(cat(s, { level: 'warn', title: 'Agent is waiting for you' }, ''), 'prompt');
-  assert.equal(cat(s, { level: 'info', title: '' }, ''), 'info'); // no prompt wording + level decides
+  assert.equal(cat(s, { level: 'info', prompt: true }, ''), 'prompt');
+  assert.equal(cat(s, { level: 'warn', prompt: true }, ''), 'prompt');
+  assert.equal(cat(s, { level: 'info', prompt: false, code: 'external', args: ['needs input prompt waiting', ''] }, ''), 'info');
+  assert.equal(cat(s, { level: 'warn', title: 'Agent is waiting for you' }, ''), 'warn');
 });
 
 test('_alertCategory: plain levels map to their category', () => {
@@ -156,19 +158,19 @@ const RSESSIONS = [
 ];
 const RALERTS = [
   // r-0: three alerts (error + warn + info)
-  { id: 'a1', level: 'error', title: 'build failed', session_id: 'r-0', created_at: '2026-01-01T00:00:08Z' },
-  { id: 'a2', level: 'warn', title: 'slow step', session_id: 'r-0', created_at: '2026-01-01T00:00:07Z' },
-  { id: 'a3', level: 'info', title: 'checkpoint ok', session_id: 'r-0', created_at: '2026-01-01T00:00:06Z' },
+  { id: 'a1', level: 'error', code: 'external', args: ['build failed', ''], session_id: 'r-0', created_at: '2026-01-01T00:00:08Z' },
+  { id: 'a2', level: 'warn', code: 'external', args: ['slow step', ''], session_id: 'r-0', created_at: '2026-01-01T00:00:07Z' },
+  { id: 'a3', level: 'info', code: 'external', args: ['checkpoint ok', ''], session_id: 'r-0', created_at: '2026-01-01T00:00:06Z' },
   // r-1..r-5: one each → 6 active sessions, 8 alerts total
-  { id: 'a4', level: 'error', title: 'crash', session_id: 'r-1', created_at: '2026-01-01T00:00:05Z' },
-  { id: 'a5', level: 'warn', title: 'retry storm', session_id: 'r-2', created_at: '2026-01-01T00:00:04Z' },
-  { id: 'a6', level: 'error', title: 'timeout', session_id: 'r-3', created_at: '2026-01-01T00:00:03Z' },
-  { id: 'a7', level: 'warn', title: 'memory high', session_id: 'r-4', created_at: '2026-01-01T00:00:02Z' },
-  { id: 'a8', level: 'info', title: 'all green', session_id: 'r-5', created_at: '2026-01-01T00:00:01Z' },
+  { id: 'a4', level: 'error', code: 'external', args: ['crash', ''], session_id: 'r-1', created_at: '2026-01-01T00:00:05Z' },
+  { id: 'a5', level: 'warn', code: 'external', args: ['retry storm', ''], session_id: 'r-2', created_at: '2026-01-01T00:00:04Z' },
+  { id: 'a6', level: 'error', code: 'external', args: ['timeout', ''], session_id: 'r-3', created_at: '2026-01-01T00:00:03Z' },
+  { id: 'a7', level: 'warn', code: 'external', args: ['memory high', ''], session_id: 'r-4', created_at: '2026-01-01T00:00:02Z' },
+  { id: 'a8', level: 'info', code: 'external', args: ['all green', ''], session_id: 'r-5', created_at: '2026-01-01T00:00:01Z' },
   // historical: failed session
-  { id: 'a9', level: 'error', title: 'late failure', session_id: 'r-9', created_at: '2025-12-31T23:59:00Z' },
+  { id: 'a9', level: 'error', code: 'external', args: ['late failure', ''], session_id: 'r-9', created_at: '2025-12-31T23:59:00Z' },
   // system
-  { id: 'a10', level: 'warn', title: 'pipeline degraded', source: 'system', created_at: '2026-01-01T00:00:00Z' },
+  { id: 'a10', level: 'warn', code: 'external', args: ['pipeline degraded', ''], source: 'system', created_at: '2026-01-01T00:00:00Z' },
 ];
 
 function renderTab(tab) {

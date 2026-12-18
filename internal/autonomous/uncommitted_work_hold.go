@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -183,7 +184,7 @@ func (m *Manager) raiseUncommittedQuestion(prd *PRD, t *Task, kind string, files
 
 // recordUncommittedEvent audits and alerts one uncommitted-work event, both
 // nil-safe as checkUndeclaredEdits does.
-func (m *Manager) recordUncommittedEvent(prd *PRD, t *Task, files []UncommittedFile, cause, action, title string) {
+func (m *Manager) recordUncommittedEvent(prd *PRD, t *Task, files []UncommittedFile, cause, action string, withTask, withoutTask *alerts.Code) {
 	all, outside := uncommittedFilePaths(files)
 	m.mu.Lock()
 	auditFn := m.auditFn
@@ -202,12 +203,12 @@ func (m *Manager) recordUncommittedEvent(prd *PRD, t *Task, files []UncommittedF
 		auditFn(action, details)
 	}
 	if alertFn != nil {
-		body := "Automaton " + prd.ID + " (" + prd.Title + ")"
+		list := boundedFileList(all, uncommittedQuestionFiles)
 		if t != nil {
-			body += ", task " + t.ID + " (" + t.Title + ")"
+			alertFn(withTask.Notice(alerts.LevelWarn, prd.ID, prd.Title, t.ID, t.Title, cause, list))
+		} else {
+			alertFn(withoutTask.Notice(alerts.LevelWarn, prd.ID, prd.Title, cause, list))
 		}
-		body += ": " + cause + ". Files: " + boundedFileList(all, uncommittedQuestionFiles)
-		alertFn("warn", title, body)
 	}
 }
 
@@ -282,7 +283,7 @@ func (m *Manager) holdForUncommittedWork(prd *PRD, t *Task, files []UncommittedF
 	if err := m.store.SavePRD(prd); err != nil {
 		log.Printf("[autonomous] %s/%s uncommitted-work: save Automaton: %v", prd.ID, t.ID, err)
 	}
-	m.recordUncommittedEvent(prd, t, files, cause, uncommittedHeldAuditAction, "Uncommitted work held")
+	m.recordUncommittedEvent(prd, t, files, cause, uncommittedHeldAuditAction, alerts.CodeUncommittedWorkHeld, alerts.CodeUncommittedWorkHeldAutomaton)
 	log.Printf("[autonomous] WARNING %s/%s held: uncommitted work (%s): %s", prd.ID, t.ID, cause, boundedFileList(all, uncommittedErrorFiles))
 	if err := m.store.SaveTask(t); err != nil {
 		return err
@@ -335,7 +336,7 @@ func (m *Manager) holdAutomatonForUncommittedWork(prd *PRD, files []UncommittedF
 	if err := m.savePRDOwn(prd); err != nil {
 		log.Printf("[autonomous] %s uncommitted-work: save Automaton: %v", prd.ID, err)
 	}
-	m.recordUncommittedEvent(prd, nil, files, cause, uncommittedHeldAuditAction, "Uncommitted work held")
+	m.recordUncommittedEvent(prd, nil, files, cause, uncommittedHeldAuditAction, alerts.CodeUncommittedWorkHeld, alerts.CodeUncommittedWorkHeldAutomaton)
 	log.Printf("[autonomous] WARNING %s held: uncommitted work in the worktree (%s): %s", prd.ID, cause, boundedFileList(all, uncommittedErrorFiles))
 }
 
@@ -353,7 +354,7 @@ func (m *Manager) warnUncommittedWork(prd *PRD, t *Task, files []UncommittedFile
 	if err := save(prd); err != nil {
 		log.Printf("[autonomous] %s uncommitted-work: save Automaton: %v", prd.ID, err)
 	}
-	m.recordUncommittedEvent(prd, t, files, cause, uncommittedWarnedAuditAction, "Uncommitted work warning")
+	m.recordUncommittedEvent(prd, t, files, cause, uncommittedWarnedAuditAction, alerts.CodeUncommittedWorkWarning, alerts.CodeUncommittedWorkWarningAutomaton)
 	all, _ := uncommittedFilePaths(files)
 	log.Printf("[autonomous] WARNING %s uncommitted work (%s): %s", prd.ID, cause, boundedFileList(all, uncommittedErrorFiles))
 }

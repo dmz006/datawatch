@@ -46,17 +46,8 @@ const (
 	RepoCIWatchDeleteSupersededDelete = "delete"
 )
 
-// DefaultRepoCIWatchSecurityWorkflows is the default list of workflow
-// names to watch for the security signals. An unset (nil) list reads this
-// value; an explicitly empty list means no security workflows are watched
-// at all.
-var DefaultRepoCIWatchSecurityWorkflows = []string{
-	"CodeQL",
-	"dependency-review",
-	"owasp-zap",
-	"secret-scan",
-	"security-scan",
-}
+// Empty on purpose: workflow names belong to the watched repository, so none are shipped.
+var DefaultRepoCIWatchSecurityWorkflows = []string{}
 
 // RepoCIWatchConfig — the repo CI watch knobs
 // (autonomous.automation.repo_ci_watch.*).

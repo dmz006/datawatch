@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -43,8 +45,11 @@ func TestGH201Phase5_CreateAlert_DefaultsToInfoLevel(t *testing.T) {
 	if got.Source != "system" {
 		t.Errorf("source = %q, want system", got.Source)
 	}
-	if got.Title != "disk space low" {
-		t.Errorf("title = %q", got.Title)
+	if got.Args[0] != "disk space low" {
+		t.Errorf("title = %q", got.Args[0])
+	}
+	if got.Code != "external" || len(got.Args) != 2 || got.Args[1] != "/data is 95% full" {
+		t.Errorf("code %q args %v, want external with the title and the body", got.Code, got.Args)
 	}
 }
 
@@ -143,4 +148,85 @@ func TestGH201Phase5_CreateAlert_CapabilityEnforced(t *testing.T) {
 		http.StatusCreated,   // full-control: has every capability including the new one
 		http.StatusForbidden, // read-only: CapAlertsRead/List only, never granted alerts:write
 	)
+}
+
+var alertWireKeys = []string{"args", "code", "created_at", "id", "level", "prompt", "read"}
+
+func rawKeys(m map[string]json.RawMessage) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestCreateAlert_StoresTheExternalCodeAndAnswersTheWireShape(t *testing.T) {
+	s := gh201Phase5Server(t)
+	body, _ := json.Marshal(map[string]any{"level": "warn", "title": "Disk full", "body": "on /data"})
+	w := httptest.NewRecorder()
+	s.handleAlertCreate(w, httptest.NewRequest(http.MethodPost, "/api/alerts/create", bytes.NewReader(body)))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(w.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if got := rawKeys(raw); !reflect.DeepEqual(got, []string{"args", "code", "created_at", "id", "level", "prompt", "read", "source"}) {
+		t.Errorf("keys = %v", got)
+	}
+	var a alerts.Alert
+	_ = json.Unmarshal(w.Body.Bytes(), &a)
+	if a.Code != "external" || !reflect.DeepEqual(a.Args, []string{"Disk full", "on /data"}) || a.Level != alerts.LevelWarn || a.Source != "system" {
+		t.Errorf("alert = %+v", a)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertListAndPagedListAnswerExactlyTheWireKeys(t *testing.T) {
+	s := gh201Phase5Server(t)
+	s.alertStore.AddNotice(alerts.ExternalNotice(alerts.LevelInfo, "T", "B"), "sess-1")
+	for _, query := range []string{"", "?limit=5"} {
+		w := httptest.NewRecorder()
+		s.handleAlerts(w, httptest.NewRequest(http.MethodGet, "/api/alerts"+query, nil))
+		var resp struct {
+			Alerts []map[string]json.RawMessage `json:"alerts"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil || len(resp.Alerts) != 1 {
+			t.Fatalf("%q: %v %s", query, err, w.Body.String())
+		}
+		want := append([]string{"session_id"}, alertWireKeys...)
+		sort.Strings(want)
+		if got := rawKeys(resp.Alerts[0]); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: keys = %v, want %v", query, got, want)
+		}
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertWebSocketFrameHasExactlyTheWireKeys(t *testing.T) {
+	s, srv := newSessionStreamServer(t, "")
+	conn := dialSessionStream(t, srv)
+	a := alerts.ExternalNotice(alerts.LevelWarn, "Disk full", "on /data")
+	store, _ := alerts.NewStore(t.TempDir() + "/alerts.json")
+	s.hub.BroadcastAlert(store.AddSystemNotice(a))
+	for {
+		m := readWSFrame(t, conn)
+		if m.Type != MsgAlert {
+			continue
+		}
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal(m.Data, &raw); err != nil {
+			t.Fatal(err)
+		}
+		if got := rawKeys(raw); !reflect.DeepEqual(got, []string{"args", "code", "created_at", "id", "level", "prompt", "read", "source"}) {
+			t.Errorf("alert frame keys = %v", got)
+		}
+		if string(raw["code"]) != `"external"` || string(raw["args"]) != `["Disk full","on /data"]` {
+			t.Errorf("frame = %s", m.Data)
+		}
+		return
+	}
 }

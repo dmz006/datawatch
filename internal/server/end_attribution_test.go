@@ -133,7 +133,7 @@ func TestEndAttributionCommandKill(t *testing.T) {
 	sess := saveEndAttrSession(t, sm, dir, "ck01", session.StateRunning)
 
 	origin := "REST POST /api/command requested by operator"
-	got := srv.executeCommand(router.Command{Type: router.CmdKill, SessionID: sess.FullID}, "kill "+sess.FullID, origin)
+	got := renderedReply(t, srv.executeCommand(router.Command{Type: router.CmdKill, SessionID: sess.FullID}, "kill "+sess.FullID, origin))
 	if !strings.Contains(got, "Killed.") {
 		t.Fatalf("kill command reply = %q, want a killed reply", got)
 	}

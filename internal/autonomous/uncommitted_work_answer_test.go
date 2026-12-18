@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -43,7 +44,9 @@ func wireUncommittedAnswer(t *testing.T, m *Manager, s *QuestionStore) (*API, *u
 		api.OnQuestionChange(c)
 	})
 	r := &uncommittedAnswerRig{api: api}
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, level+"|"+title+"|"+body)

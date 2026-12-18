@@ -113,7 +113,7 @@ func sayHello(t *testing.T, conn *websocket.Conn, data string) HelloAckData {
 // everything broadcast earlier arrives first.
 func drainUntilSentinel(t *testing.T, h *Hub, conns ...*websocket.Conn) [][]WSMessage {
 	t.Helper()
-	h.BroadcastNotification("sentinel")
+	h.BroadcastNotification(replyCommandOutput.notice("sentinel"))
 	out := make([][]WSMessage, len(conns))
 	for i, conn := range conns {
 		for {

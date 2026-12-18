@@ -3,6 +3,8 @@ package autonomous
 import (
 	"strings"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 func mergedAlerts(h *coordHarness) []string {
@@ -10,7 +12,7 @@ func mergedAlerts(h *coordHarness) []string {
 	defer h.mu.Unlock()
 	var out []string
 	for _, a := range h.alerts {
-		if strings.Contains(a, MergedMemberAlertTitle) {
+		if strings.Contains(a, "Automaton advanced on a merged member") {
 			out = append(out, a)
 		}
 	}
@@ -78,7 +80,7 @@ func TestMergedMemberAlert_NotRaisedWhenMemberCompleted(t *testing.T) {
 }
 
 func TestMergedMemberAlert_Body(t *testing.T) {
-	body := MergedMemberAlertBody("Ship", "a1", "alpha", "automaton/x", "main", "abc1234")
+	_, body := alerts.CodeAutomatonAdvancedOnMergedMember.Notice(alerts.LevelInfo, "Ship", "alpha", "automaton/x", "main", "abc1234", "a1").Text()
 	for _, want := range []string{`Automaton "Ship"`, "alpha", "automaton/x", "main", "abc1234", "merged-members a1"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q: %q", want, body)

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/genartifacts"
 )
@@ -73,7 +74,9 @@ func attachUncommittedRollup(t *testing.T, m *Manager, title, policy string, dir
 		defer r.mu.Unlock()
 		r.acts = append(r.acts, action)
 	})
-	m.SetAlertSink(func(level, alertTitle, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		alertTitle, body := n.Text()
+		level := string(n.Level())
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, level+"|"+alertTitle+"|"+body)

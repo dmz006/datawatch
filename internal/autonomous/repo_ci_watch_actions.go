@@ -440,9 +440,8 @@ func (p *repoCIWatchPollContext) alertIfDue(rec *RepoCIWatchRecord) *RepoCIWatch
 	if rec.FirstSeenAt.IsZero() || p.now.Sub(rec.FirstSeenAt) < time.Duration(threshold)*time.Minute {
 		return rec // not yet at the threshold
 	}
-	title, body := repoCIWatchAlertTitle(rec), repoCIWatchAlertBody(rec)
 	if p.co != nil {
-		p.co.alert("warn", title, body)
+		p.co.alert(repoCIWatchAlertNotice(rec))
 	}
 	stamp := p.now
 	rec.AlertedAt = &stamp

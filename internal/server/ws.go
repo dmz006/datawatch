@@ -111,7 +111,8 @@ type ChatMessageData struct {
 }
 
 type NotificationData struct {
-	Message string `json:"message"`
+	Code string   `json:"code"`
+	Args []string `json:"args"`
 }
 
 type CommandData struct {
@@ -505,8 +506,8 @@ func (h *Hub) BroadcastHookUpdate(sessionID string, board interface{}) {
 }
 
 // BroadcastNotification sends a general notification to all clients
-func (h *Hub) BroadcastNotification(msg string) {
-	h.Broadcast(MsgNotification, NotificationData{Message: msg})
+func (h *Hub) BroadcastNotification(n NotificationData) {
+	h.Broadcast(MsgNotification, n)
 }
 
 // BroadcastAlert pushes a new system alert to all connected clients.

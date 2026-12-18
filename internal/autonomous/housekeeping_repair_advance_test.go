@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -44,8 +45,11 @@ func newAdvHarness(mode string, ops *fakeAdvanceOps) *advHarness {
 	h.r = NewRepairer(RepairerHooks{
 		Settings: func() config.HousekeepingRepairsConfig { return cfg },
 		Log:      func(l string) { h.logs = append(h.logs, l) },
-		Alert:    func(_, title, _ string) { h.alerts = append(h.alerts, title) },
-		Now:      func() time.Time { return time.Unix(1000, 0) },
+		Alert: func(n alerts.Notice) {
+			title, _ := n.Text()
+			h.alerts = append(h.alerts, title)
+		},
+		Now: func() time.Time { return time.Unix(1000, 0) },
 	}, NewAdvanceJudgeRepairs(ops)...)
 	return h
 }

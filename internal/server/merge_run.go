@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/deploy"
@@ -102,7 +103,7 @@ type mergeRunner interface {
 	// AlertSink is the daemon's operator alert callback, nil when the daemon
 	// has not wired one — the same sender autonomous alerts use, so the
 	// notify hook introduces no messaging channel of its own.
-	AlertSink() func(level, title, body string) string
+	AlertSink() alerts.Sink
 }
 
 // mergeRunBody is the POST body.
@@ -358,7 +359,7 @@ func deployShipRunner(dataDir string, deployCfg config.DeployConfig, restart dep
 // alert callback — the same sender autonomous alerts use — so the merge run
 // route introduces no messaging channel of its own.
 type mergeNotifier struct {
-	sink    func(level, title, body string) string
+	sink    alerts.Sink
 	project string
 }
 
@@ -367,7 +368,7 @@ func (n *mergeNotifier) Notify(_ context.Context, text string) error {
 	if n.sink == nil {
 		return errors.New("the daemon has no alert sink wired, so the notification was not sent")
 	}
-	n.sink("info", "shipped "+n.project, text)
+	n.sink(alerts.CodePipelineShipped.Notice(alerts.LevelInfo, n.project, text))
 	return nil
 }
 

@@ -34,7 +34,7 @@ func (s *Server) toolAutonomousScanConfigSet() mcpsdk.Tool {
 		mcpsdk.WithBoolean("sast_enabled", mcpsdk.Description("SAST static-analysis scanner")),
 		mcpsdk.WithBoolean("secrets_enabled", mcpsdk.Description("Hardcoded-secrets scanner")),
 		mcpsdk.WithBoolean("deps_enabled", mcpsdk.Description("Dependency manifest + known-CVE scanner")),
-		mcpsdk.WithBoolean("rules_grader_enabled", mcpsdk.Description("LLM rules-check grader (requires ask-compatible backend)")),
+		mcpsdk.WithBoolean("rules_grader_enabled", mcpsdk.Description("LLM rules-check grader (runs through the judge routing, not planning_backend)")),
 		mcpsdk.WithBoolean("fix_loop_enabled", mcpsdk.Description("Create fix sub-PRD automatically on scan failure")),
 		mcpsdk.WithString("fail_on_severity", mcpsdk.Description("Minimum severity to fail scan: info|warning|error|critical (default error)")),
 		mcpsdk.WithNumber("max_findings", mcpsdk.Description("Cap on findings returned per scan (0 = unlimited)")),

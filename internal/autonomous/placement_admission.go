@@ -365,15 +365,18 @@ func raisePlacementAlert(sink NodeLoadAlerts, refused *PlacementRefused) {
 	if sink == nil || refused == nil {
 		return
 	}
-	title := fmt.Sprintf("Task deferred: model %s was not loaded on node %s", refused.Model, refused.Node)
-	var b strings.Builder
-	fmt.Fprintf(&b, "Placement declined loading %s on %s (missing_model policy %q).", refused.Model, refused.Node, refused.Policy)
-	if lines := strings.Join(refused.Refused, " | "); lines != "" {
-		fmt.Fprintf(&b, " Planner: %s", lines)
+	lines := strings.Join(refused.Refused, " | ")
+	args := []string{refused.Model, refused.Node, refused.Policy}
+	var code *alerts.Code
+	switch {
+	case lines != "" && refused.QuestionID != "":
+		code, args = alerts.CodeTaskPlacementDeferredPlannerQuestion, append(args, lines, refused.QuestionID)
+	case lines != "":
+		code, args = alerts.CodeTaskPlacementDeferredPlanner, append(args, lines)
+	case refused.QuestionID != "":
+		code, args = alerts.CodeTaskPlacementDeferredQuestion, append(args, refused.QuestionID)
+	default:
+		code = alerts.CodeTaskPlacementDeferred
 	}
-	b.WriteString(" The task fails from here; raise the node's memory or disk, set the model size in compute_placement, or switch missing_model to auto_load to let admission load it anyway.")
-	if refused.QuestionID != "" {
-		fmt.Fprintf(&b, " The operator's question is %s.", refused.QuestionID)
-	}
-	sink.Add(alerts.LevelWarn, title, b.String(), "")
+	sink.AddSystemNotice(code.Notice(alerts.LevelWarn, args...))
 }

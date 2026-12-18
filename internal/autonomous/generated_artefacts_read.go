@@ -104,9 +104,7 @@ func (m *Manager) PreviewGeneratedArtefact(prdID, kind string) (*GeneratedArtefa
 		return nil, err
 	}
 	out := &GeneratedArtefactPreview{ID: prdID, Kind: kind, Path: genartifacts.TrackedPath(k, rec, opts), Enabled: opts.Enabled(k)}
-	if !out.Enabled {
-		return out, nil
-	}
+	opts.Settings = nil
 	content, warns, err := genartifacts.Render(k, rec, opts)
 	if err != nil {
 		return nil, err

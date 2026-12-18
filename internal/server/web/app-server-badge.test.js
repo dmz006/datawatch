@@ -51,13 +51,13 @@ test('renderPRDRow shows the server badge with the server name when aggregated f
 
 test('renderAlertCard shows no server badge for a local alert', () => {
   const sandbox = loadAppJS();
-  const html = call(sandbox, 'renderAlertCard', { id: 'a1', level: 'info', title: 't', body: 'b', created_at: new Date().toISOString(), server: 'local' }, '', false, []);
+  const html = call(sandbox, 'renderAlertCard', { id: 'a1', level: 'info', code: 'external', args: ['t', 'b'], created_at: new Date().toISOString(), server: 'local' }, '', false, []);
   assert.ok(!html.includes('server-badge'));
 });
 
 test('renderAlertCard shows the server badge for an alert aggregated from a remote peer', () => {
   const sandbox = loadAppJS();
-  const html = call(sandbox, 'renderAlertCard', { id: 'a2', level: 'warn', title: 't', body: 'b', created_at: new Date().toISOString(), server: 'pi-node' }, '', false, []);
+  const html = call(sandbox, 'renderAlertCard', { id: 'a2', level: 'warn', code: 'external', args: ['t', 'b'], created_at: new Date().toISOString(), server: 'pi-node' }, '', false, []);
   assert.ok(html.includes('server-badge'));
   assert.ok(html.includes('pi-node'));
 });
@@ -66,7 +66,7 @@ test('renderAlertCard still renders the quick-reply dropdown via the explicit cm
   const sandbox = loadAppJS();
   const cmds = [{ name: 'Yes', command: 'yes' }];
   const html = call(sandbox, 'renderAlertCard',
-    { id: 'a3', level: 'info', title: 't', body: 'b', created_at: new Date().toISOString(), session_id: 'sess-1' },
+    { id: 'a3', level: 'info', code: 'external', args: ['t', 'b'], created_at: new Date().toISOString(), session_id: 'sess-1' },
     'waiting_input', true, cmds);
   assert.ok(html.includes('quick-cmd-select'), 'expected the quick-reply dropdown to still render with an explicit cmds array');
   assert.ok(html.includes('Yes'));

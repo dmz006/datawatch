@@ -125,7 +125,7 @@ func TestAttemptSeed_OverCapHeldWithOneGroupedQuestion(t *testing.T) {
 	if n := len(openCapQuestions(r, prd.ID)); n != 0 {
 		t.Errorf("per-task cap questions = %d, want none: the grouped question replaces them", n)
 	}
-	if n := len(alertsTitled(&r.alerts, attemptCapSeedAlertTitle)); n != 1 {
+	if n := len(alertsTitled(&r.alerts, "Automaton tasks held at the attempt cap")); n != 1 {
 		t.Errorf("seed alerts = %d, want one per Automaton", n)
 	}
 	if rep.Seeded != 4 || rep.HeldTasks != 2 || rep.HeldAutomata != 1 {

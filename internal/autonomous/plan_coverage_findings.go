@@ -70,7 +70,7 @@
 //     legitimately have no script, but it must say why);
 //
 //  5. naming — no task title or generated file name may embed a tracker
-//     id (BL + digits, case-insensitive), per AGENT.md's naming rule;
+//     id (BL + digits as a whole word, case-insensitive);
 //
 //  6. failing — any finding of any kind fails the check (Pass == false);
 //     the caller decides whether that means warn or block;
@@ -246,10 +246,8 @@ var (
 		".git": true, "node_modules": true, "vendor": true, ".datawatch": true,
 	}
 
-	// trackerIDRefRe — a tracker id: BL followed by one or more digits,
-	// case-insensitive ("BL124", "bl9"). Per the structural rule this
-	// is a plain containment match on task titles and generated names.
-	trackerIDRefRe = regexp.MustCompile(`(?i)bl[0-9]+`)
+	// Not \b: an underscore must still end an id, as in bl9_patch.sh.
+	trackerIDRefRe = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(bl[0-9]+)(?:[^\p{L}\p{N}]|$)`)
 
 	// planWriteTaskVerbs — the leading title verbs that mark a task as
 	// one that writes files. Rule 7 matches a task title's first word
@@ -705,11 +703,11 @@ func CheckPlanStructureWithOptions(prd *PRD, stories []Story, opts PlanStructure
 
 	// --- Rule 5: no tracker ids in task titles / generated names. ---
 	for _, s := range stories {
-		if m := trackerIDRefRe.FindString(s.Title); m != "" {
+		if m := trackerIDRef(s.Title); m != "" {
 			add(StructuralFinding{
 				Kind:    FindingTrackerIDInName,
 				StoryID: s.ID,
-				Detail:  "story " + s.ID + " title " + strconv.Quote(s.Title) + " contains tracker id " + m + "; name by what it does, not by its tracker id (AGENT.md naming rule)",
+				Detail:  "story " + s.ID + " title " + strconv.Quote(s.Title) + " contains tracker id " + m + "; name by what it does, not by its tracker id",
 			})
 		}
 		for _, t := range s.Tasks {
@@ -719,12 +717,12 @@ func CheckPlanStructureWithOptions(prd *PRD, stories []Story, opts PlanStructure
 			names := append([]string{t.Title}, t.FilesGenerated...)
 			names = append(names, s.FilesGenerated...) // story-level generated names
 			for _, name := range names {
-				if m := trackerIDRefRe.FindString(name); m != "" {
+				if m := trackerIDRef(name); m != "" {
 					add(StructuralFinding{
 						Kind:    FindingTrackerIDInName,
 						StoryID: s.ID,
 						TaskID:  t.ID,
-						Detail:  "task " + t.ID + " name " + strconv.Quote(name) + " contains tracker id " + m + "; name by what it does, not by its tracker id (AGENT.md naming rule)",
+						Detail:  "task " + t.ID + " name " + strconv.Quote(name) + " contains tracker id " + m + "; name by what it does, not by its tracker id",
 					})
 				}
 			}
@@ -948,4 +946,11 @@ func lessRotation(nodes []string, i, j int) bool {
 		}
 	}
 	return false
+}
+
+func trackerIDRef(name string) string {
+	if m := trackerIDRefRe.FindStringSubmatch(name); m != nil {
+		return m[1]
+	}
+	return ""
 }

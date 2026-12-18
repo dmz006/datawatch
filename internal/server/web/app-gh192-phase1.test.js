@@ -89,9 +89,9 @@ test('handleAlert increments alertWatchedUnread only for alerts from a watched s
   vm.runInContext('state.watchedSessions = __ws', sandbox);
   delete sandbox.__ws;
 
-  callWithArg(sandbox, 'handleAlert', { id: 'a1', level: 'info', title: 't', body: 'b', session_id: 'sess-watched' });
-  callWithArg(sandbox, 'handleAlert', { id: 'a2', level: 'info', title: 't', body: 'b', session_id: 'sess-unwatched' });
-  callWithArg(sandbox, 'handleAlert', { id: 'a3', level: 'info', title: 't', body: 'b', source: 'system' }); // no session_id
+  callWithArg(sandbox, 'handleAlert', { id: 'a1', level: 'info', code: 'external', args: ['t', 'b'], session_id: 'sess-watched' });
+  callWithArg(sandbox, 'handleAlert', { id: 'a2', level: 'info', code: 'external', args: ['t', 'b'], session_id: 'sess-unwatched' });
+  callWithArg(sandbox, 'handleAlert', { id: 'a3', level: 'info', code: 'external', args: ['t', 'b'], source: 'system' }); // no session_id
 
   assert.equal(vm.runInContext('state.alertUnread', sandbox), 3);
   assert.equal(vm.runInContext('state.alertWatchedUnread', sandbox), 1, 'only the watched-session alert should count');

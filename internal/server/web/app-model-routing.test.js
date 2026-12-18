@@ -230,7 +230,7 @@ test('both editors add the pin select, save it after the LLM change, and show a 
     assert.ok(body.includes(`modelRoutingPinFieldHtml('${selectId}'`), unit + ' editor has no pin select');
     assert.ok(body.includes(`modelRoutingPinValue('${selectId}')`), unit + ' editor does not read the pin select');
     assert.ok(body.includes(`modelRoutingSavePin(prdID, '${unit}'`), unit + ' editor does not save the pin');
-    assert.ok(body.includes("showToast('Save failed: ' + String(err), 'error'"), unit + ' editor lost its error toast');
+    assert.ok(body.includes("showToast(t('common_save_failed_detail', [String(err)]), 'error'"), unit + ' editor lost its error toast');
     assert.ok(body.indexOf('Promise.all(calls)') < body.indexOf('modelRoutingSavePin('), unit + ' pin must be saved after the LLM calls');
   }
 });

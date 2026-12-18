@@ -76,6 +76,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/federation"
 )
@@ -93,9 +94,6 @@ const (
 	peerEventPageLimit = 100
 	// peerEventMaxResponseBytes caps what one read may return.
 	peerEventMaxResponseBytes = 4 << 20
-	// peerEventAlertTitle titles the alert raised when a subscription stops or
-	// keeps failing.
-	peerEventAlertTitle = "Lifecycle peer subscription failed"
 )
 
 // ErrPeerEventRefused marks a peer event subscription that was never started,
@@ -141,7 +139,7 @@ type PeerEventSubscriberConfig struct {
 	// Audit records one JSON-lines + CEF audit entry.
 	Audit func(action string, details map[string]any)
 	// RaiseAlert records an alert in the alert store.
-	RaiseAlert func(level, title, body string)
+	RaiseAlert func(alerts.Notice)
 
 	// PollInterval is the wait between successful reads. Zero is
 	// DefaultPeerEventPollInterval.
@@ -340,7 +338,7 @@ func (s *PeerEventSubscriber) resolve(run *peerEventRun) (PeerRef, error) {
 func (s *PeerEventSubscriber) refuse(run *peerEventRun, cause error) error {
 	text := webhookErrText(cause, run.endpoint, run.secret)
 	s.audit(run, map[string]any{"outcome": WebhookOutcomeRefused, "reason": text})
-	s.alert(run, fmt.Sprintf("Reading events from peer %s was refused: %s", run.src.Peer, text))
+	s.alert(alerts.CodeLifecyclePeerEventRefused, run.src.Peer, text)
 	return fmt.Errorf("%w: peer %s: %s", ErrPeerEventRefused, run.src.Peer, text)
 }
 
@@ -376,7 +374,7 @@ func (s *PeerEventSubscriber) loop(ctx context.Context, run *peerEventRun) {
 		case res.permanent:
 			text := webhookErrText(res.err, run.endpoint, run.secret)
 			s.audit(run, map[string]any{"outcome": WebhookOutcomeRefused, "status_code": res.status, "reason": text})
-			s.alert(run, fmt.Sprintf("Peer %s no longer accepts this daemon's token or grant; the subscription stopped: %s", run.src.Peer, text))
+			s.alert(alerts.CodeLifecyclePeerEventUnauthorized, run.src.Peer, text)
 			return
 		default:
 			run.failures++
@@ -384,7 +382,7 @@ func (s *PeerEventSubscriber) loop(ctx context.Context, run *peerEventRun) {
 			s.audit(run, map[string]any{"outcome": WebhookOutcomeRetry, "status_code": res.status, "reason": text, "failures": run.failures})
 			if run.failures >= set.MaxAttempts && !run.alerted {
 				run.alerted = true
-				s.alert(run, fmt.Sprintf("Reading events from peer %s failed %d times in a row; it keeps retrying: %s", run.src.Peer, run.failures, text))
+				s.alert(alerts.CodeLifecyclePeerEventRetrying, run.src.Peer, strconv.Itoa(run.failures), text)
 			}
 			delay := webhookBackoff(set.curve(), run.failures, res.retryAfter, s.cfg.Jitter())
 			if s.wait(ctx, delay) != nil {
@@ -569,8 +567,8 @@ func (s *PeerEventSubscriber) audit(run *peerEventRun, details map[string]any) {
 	s.cfg.Audit(audit.ActionLifecycleForwardReceive, out)
 }
 
-func (s *PeerEventSubscriber) alert(run *peerEventRun, body string) {
+func (s *PeerEventSubscriber) alert(code *alerts.Code, args ...string) {
 	if s.cfg.RaiseAlert != nil {
-		s.cfg.RaiseAlert(webhookAlertLevel, peerEventAlertTitle, body)
+		s.cfg.RaiseAlert(code.Notice(alerts.ParseLevel(webhookAlertLevel), args...))
 	}
 }

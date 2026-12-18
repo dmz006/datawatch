@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // parkForTest runs the boot gate on a running PRD with limit 0 so it parks.
@@ -116,7 +118,10 @@ func TestResumeParked_RejectsNonParkedStatus(t *testing.T) {
 func TestResumeParked_ReasonsNameResumeActionNotApprove(t *testing.T) {
 	m, api, _, _ := apiFixture(t)
 	var alertBody string
-	m.SetAlertFn(func(title, body string) { alertBody = body })
+	m.SetAlertFn(func(n alerts.Notice) {
+		_, body := n.Text()
+		alertBody = body
+	})
 	fs := newFakeSessions()
 	fs.wire(m)
 	prd := setupBootedAdoptState(t, m, "")

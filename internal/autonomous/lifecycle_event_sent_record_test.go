@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 type countingReceiver struct {
@@ -69,7 +71,9 @@ func newSentRig(t *testing.T) *sentRig {
 	}
 	store.SetSinkValidator(func(Subscription) error { return nil })
 	r := &sentRig{m: m, store: store, recv: newCountingReceiver(t), entered: make(chan struct{}, 1), release: make(chan struct{})}
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, level+"|"+title+"|"+body)

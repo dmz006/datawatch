@@ -112,6 +112,14 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 |---|---|---|---|---|---|---|---|---|
 | Post-ship hook editor built-in picker | `app-post-ship-picker.test.js` (node) | Real `app.js` loaded in a sandbox; add and kind-change paths; saved registry_row hook | New and kind-changed hooks default to parity_issue and do not offer registry_row; a saved registry_row hook keeps it | Node unit | **Yes** | PASS (red before the change) | **No** | Browser not run. |
 
+## Housekeeping report says each case once — unreleased
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A would or skipped case is recorded once until it changes | `TestRepairReportOnce*` | `go test ./internal/autonomous` | Unchanged, changed, gone and back, restart, switch to on | Unit | Yes | Pass | No | No live run |
+
+---
+
 ## Lane count, reopen proof, Discord guard and use check — unreleased
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -271,6 +279,16 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 
 ---
 
+## An Automation update changes only the fields given
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| A manager update keeps every setting it is not given, and empties only a named field | `TestAutomationUpdateKeepsFieldsNotGiven`, `TestAutomationUpdateKeepsAllButTheNamedClear` | `go test ./internal/autonomous -run '^TestAutomationUpdateKeeps'` | A goal-only update, then each clearable field named on its own | unit | Yes | Pass | No |  |
+| A REST PUT keeps absent keys; `""` and a null budget clear | `TestAutomationUpdateKeepsOverREST` | `go test ./internal/server -run '^TestAutomationUpdateKeeps'` | Real PUT against the manager, one case per clearable key | integration | Yes | Pass | No |  |
+| The web form removes an emptied budget by sending `budget_policy: null` | `app-automation-budget-clear.test.js` | `node --test internal/server/web/app-automation-budget-clear.test.js` | Body builder and save path, edit and create | unit | Yes | Pass | No |  |
+
+---
+
 ## Session adapter, session count test, runner package — v9.188.12
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
@@ -399,6 +417,12 @@ Stand-in: the fake terminal (FakeTmux) with screens written in the test; each re
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Record-only request file; no bug request from a finished Automaton | `TestShadowRecord*` | `go test ./cmd/datawatch ./internal/autonomous -run ShadowRecord` | Real stores | Go unit | **Yes** | Pass | **No** | No daemon run. |
+
+## A failed branch is followed while its join waits — next version above main
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Ended branch member run again | `TestReopenWaitingJoin*` | `go test ./internal/autonomous -run ReopenWaitingJoin` | Followed while its join waits, chain behind it too; stopped and fired joins untouched | Go unit | Yes | Pass | No | Stand-in starter; no daemon run |
 
 ---
 

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 type planLinkRecord struct {
@@ -53,7 +55,9 @@ func (r *planLinkRig) open() *Manager {
 }
 
 func (r *planLinkRig) wire() {
-	r.m.SetAlertSink(func(level, title, body string) string {
+	r.m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		r.alerts = append(r.alerts, level+"|"+title+"|"+body)
 		r.markerSeen = append(r.markerSeen, r.marker())
 		return "a"

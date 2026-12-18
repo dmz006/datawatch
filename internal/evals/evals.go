@@ -34,6 +34,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/pathsafe"
 	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
@@ -207,27 +208,27 @@ func (r *Runner) Execute(s *Suite) (*Run, error) {
 
 // ResumeInterrupted continues each run a restart cut off from its first unsaved
 // case; one whose next case runs a command pauses, as it may already have run.
-func (r *Runner) ResumeInterrupted(alert func(title, body string)) {
+func (r *Runner) ResumeInterrupted(alert func(n alerts.Notice)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, run := range r.runsWithStatus("", StatusRunning) {
 		s, err := r.LoadSuite(run.Suite)
 		if err != nil {
 			r.closeRun(run, "suite not available after restart: "+err.Error())
-			alert("Evaluation run closed", fmt.Sprintf("Run %s of suite %q was cut off by a restart and the suite could not be loaded: %v", run.ID, run.Suite, err))
+			alert(alerts.CodeEvaluationRunClosed.Notice(alerts.LevelWarn, run.ID, run.Suite, err.Error()))
 			continue
 		}
 		if run.Fingerprint != suiteFingerprint(s) {
 			r.closeRun(run, "ran again, suite changed")
 			again, _ := r.startRun(s, true)
-			alert("Evaluation run ran again", fmt.Sprintf("Run %s of suite %q was cut off by a restart and the suite changed, so it ran again as %s", run.ID, run.Suite, again.ID))
+			alert(alerts.CodeEvaluationRunRanAgain.Notice(alerts.LevelWarn, run.ID, run.Suite, again.ID))
 			continue
 		}
 		if run.Progress < len(s.Cases) && hasOutsideEffect(s.Cases[run.Progress]) {
 			run.Status = StatusPaused
 			run.Reason = fmt.Sprintf("restart cut it off at case %q, which runs a command that may already have run; running it again could act twice", s.Cases[run.Progress].Name)
 			_ = r.persistRun(run)
-			alert("Evaluation run paused", fmt.Sprintf("Run %s of suite %q is paused: %s. Run the suite again to start a new run.", run.ID, run.Suite, run.Reason))
+			alert(alerts.CodeEvaluationRunPaused.Notice(alerts.LevelWarn, run.ID, run.Suite, run.Reason))
 			continue
 		}
 		if err := r.gradeFrom(run, s, run.Progress); err != nil {

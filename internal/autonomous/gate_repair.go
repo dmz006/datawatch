@@ -44,6 +44,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // GateRepairGroup is the housekeeping group the gate repairs report under:
@@ -147,7 +149,7 @@ type GateRepairDeps struct {
 	RaiseHeldQuestion func(automatonID, taskID string, class GateFailureClass, reason string) (string, error)
 
 	// Alert raises one alert (report mode / held questions); nil skips.
-	Alert func(level, title, body string)
+	Alert func(alerts.Notice)
 
 	// Record appends one housekeeping repair record (the direct call-site
 	// path; the housekeeping pass records through the Repairer itself);
@@ -444,11 +446,9 @@ func (g *GateRepairer) alertSeen(key string, in GateRepairInput, out GateRepairO
 	g.alerted[key] = true
 	switch out.Kind {
 	case RepairWould:
-		g.deps.Alert("warn", "Gate repair found: "+out.Subject,
-			fmt.Sprintf("The gate failed with the %q shape: %s. In report mode the engine would: %s. Nothing was changed.", out.Class, out.Found, out.Would))
+		g.deps.Alert(alerts.CodeGateRepairFound.Notice(alerts.LevelWarn, out.Subject, string(out.Class), out.Found, out.Would))
 	case RepairSkippedUnsafe:
-		g.deps.Alert("warn", "Gate repair held: "+out.Subject,
-			fmt.Sprintf("The gate failed with the %q shape: %s. %s A person needs to look at it.", out.Class, out.Found, out.Done))
+		g.deps.Alert(alerts.CodeGateRepairHeld.Notice(alerts.LevelWarn, out.Subject, string(out.Class), out.Found, out.Done))
 	}
 }
 

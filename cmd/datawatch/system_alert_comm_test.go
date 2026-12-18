@@ -85,7 +85,7 @@ func triageSystemAlert(t *testing.T) *alerts.Alert {
 	if len(body) <= 200 {
 		t.Fatalf("body must exceed the legacy 200-char cap to prove no truncation (was %d)", len(body))
 	}
-	return &alerts.Alert{Level: alerts.LevelWarn, Title: "Triage", Body: body}
+	return &alerts.Alert{Level: alerts.LevelWarn, Code: "external", Args: []string{"Triage", body}}
 }
 
 // TestSendSystemAlertToComm_FansOutIntact proves the alert-to-comm
@@ -124,7 +124,7 @@ func TestSendSystemAlertToComm_FansOutIntact(t *testing.T) {
 	if got := sig.all()[0]; got != want {
 		t.Errorf("chat sink delivery is not the untruncated alert text\ngot:\n%s\nwant:\n%s", got, want)
 	}
-	if !strings.Contains(sig.all()[0], a.Body) {
+	if !strings.Contains(sig.all()[0], a.Args[1]) {
 		t.Error("the record text body was lost in transit (truncated or reformatted)")
 	}
 
@@ -164,7 +164,7 @@ func TestSendSystemAlertToComm_NtfyAndEmailIncluded(t *testing.T) {
 	if len(emailTexts) != 1 || emailTexts[0] != want {
 		t.Errorf("email fan-out = %q, want one full alert text %q", emailTexts, want)
 	}
-	if !strings.Contains(ntfyTexts[0], a.Body) {
+	if !strings.Contains(ntfyTexts[0], a.Args[1]) {
 		t.Error("ntfy text lost the body")
 	}
 }

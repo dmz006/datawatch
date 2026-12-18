@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/federation"
 )
@@ -124,7 +125,8 @@ func (r *peerSubRecorder) audit(action string, d map[string]any) {
 	r.mu.Unlock()
 }
 
-func (r *peerSubRecorder) alert(_, title, body string) {
+func (r *peerSubRecorder) alert(n alerts.Notice) {
+	title, body := n.Text()
 	r.mu.Lock()
 	r.alerts = append(r.alerts, title+": "+body)
 	r.mu.Unlock()

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/inference"
@@ -311,9 +312,9 @@ func wireHousekeepingRepairs(coord *autonomouspkg.Coordinator, amgr *autonomousp
 	base.Manager = amgr
 	base.Settings = func() config.HousekeepingRepairsConfig { return cfg.Autonomous.HousekeepingRepairs }
 	base.Log = func(line string) { log.Printf("[housekeeping-repair] %s", line) }
-	base.Alert = func(level, title, body string) {
+	base.Alert = func(n alerts.Notice) {
 		if sink := amgr.AlertSink(); sink != nil {
-			sink(level, title, body)
+			sink(n)
 		}
 	}
 	if base.StorePath == "" {

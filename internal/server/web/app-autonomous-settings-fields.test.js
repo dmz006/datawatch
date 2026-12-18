@@ -396,6 +396,8 @@ for (const [lang, file] of Object.entries(LOCALES)) {
 
 test('plan coverage block renders counts, unmatched list, warn/block state and ack UI', async (t) => {
   const sandbox = boot();
+  const enBundle = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'en.json'), 'utf8'));
+  sandbox.window._i18n.bundle = { prd_plan_coverage_block_covered: enBundle.prd_plan_coverage_block_covered, prd_plan_coverage_block_ratio: enBundle.prd_plan_coverage_block_ratio };
 
   // No plan_coverage → nothing rendered (gate not in effect).
   assert.equal(vm.runInContext(`_prdPlanCoverageBlock({id:'P1',status:'needs_review'})`, sandbox), '');

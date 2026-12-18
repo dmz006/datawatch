@@ -5,10 +5,10 @@ package inboundq
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"sync"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/secfile"
 )
 
@@ -38,8 +38,8 @@ type Queue struct {
 	key        []byte
 	maxPending int
 	st         state
-	alert      func(title, body string)
-	notices    [][2]string
+	alert      func(n alertspkg.Notice)
+	notices    []alertspkg.Notice
 }
 
 // Open loads path, or starts empty; key encrypts the file like the other stores.
@@ -62,30 +62,29 @@ func Open(path string, key []byte, maxPending int) (*Queue, error) {
 		if renameErr := os.Rename(path, aside); renameErr != nil {
 			return nil, err
 		}
-		q.notices = append(q.notices, [2]string{"Saved inbound items could not be read",
-			fmt.Sprintf("%s could not be read (%v). It was kept as %s and the queue started empty.", path, err, aside)})
+		q.notices = append(q.notices, alertspkg.CodeInboundQueueUnreadable.Notice(alertspkg.LevelWarn, path, err.Error(), aside))
 	}
 	return q, nil
 }
 
 // SetAlert sets where notices go and sends any that arose while opening.
-func (q *Queue) SetAlert(fn func(title, body string)) {
+func (q *Queue) SetAlert(fn func(n alertspkg.Notice)) {
 	q.mu.Lock()
 	q.alert = fn
 	notices := q.notices
 	q.notices = nil
 	q.mu.Unlock()
 	for _, n := range notices {
-		fn(n[0], n[1])
+		fn(n)
 	}
 }
 
-func (q *Queue) raise(title, body string) {
+func (q *Queue) raise(n alertspkg.Notice) {
 	if q.alert != nil {
-		q.alert(title, body)
+		q.alert(n)
 		return
 	}
-	q.notices = append(q.notices, [2]string{title, body})
+	q.notices = append(q.notices, n)
 }
 
 // Seen reports whether id is saved and waiting, or was already handled.
@@ -207,7 +206,7 @@ func (q *Queue) Recover() []Item {
 	}
 	q.st = next
 	for _, it := range moved {
-		q.raise("Saved inbound item paused", fmt.Sprintf("Item %s in %s is paused: %s.", it.ID, q.path, it.Paused))
+		q.raise(alertspkg.CodeInboundItemPaused.Notice(alertspkg.LevelWarn, it.ID, q.path, it.Paused))
 	}
 	return run
 }
@@ -237,7 +236,7 @@ func (q *Queue) SetAside(id, reason string) error {
 		return err
 	}
 	q.st = next
-	q.raise("Saved inbound item set aside", fmt.Sprintf("Item %s in %s is set aside: %s.", id, q.path, reason))
+	q.raise(alertspkg.CodeInboundItemSetAside.Notice(alertspkg.LevelWarn, id, q.path, reason))
 	return nil
 }
 

@@ -219,7 +219,7 @@ test('automation: failed shows the error with Retry; empty shows the empty text'
 
 // ── Alerts ──────────────────────────────────────────────────────────────────
 
-const ALERT = { id: 'x1', level: 'info', title: 'Hello alert', body: 'b', created_at: '2026-10-23T01:00:00Z', source: 'system' };
+const ALERT = { id: 'x1', level: 'info', code: 'external', args: ['Hello alert', 'b'], created_at: '2026-10-23T01:00:00Z', source: 'system' };
 
 function alertsRoutes(over = {}) {
   return (url) => {

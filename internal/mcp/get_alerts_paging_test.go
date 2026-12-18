@@ -76,3 +76,20 @@ func TestGetAlerts_UnknownBeforeIsError(t *testing.T) {
 		t.Fatal("expected error result for unknown before id")
 	}
 }
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestGetAlerts_PrintsTheEnglishTitleAndBodyOfACodedAlert(t *testing.T) {
+	s := gh201Phase5MCPServer(t)
+	a := s.alertStore.AddSystemNotice(alerts.ExternalNotice(alerts.LevelError, "Disk full", "on /data"))
+	res, err := s.handleGetAlerts(context.Background(), call(map[string]any{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := resultText(t, res, nil)
+	if !strings.Contains(text, "ERROR [system] [unread] — Disk full\n  on /data\n") || !strings.Contains(text, "["+a.ID+"]") {
+		t.Errorf("get_alerts = %q, want the English title and body", text)
+	}
+	if strings.Contains(text, "external") {
+		t.Errorf("the code leaked into the text: %q", text)
+	}
+}

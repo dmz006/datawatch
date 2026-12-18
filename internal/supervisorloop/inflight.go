@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // WakeLineStep names the step of a wake run that types the wake line.
@@ -229,7 +231,7 @@ func (j *Journal) recover() ([]cutStep, error) {
 
 // Recover settles each step a restart cut off with a run record, and an alert
 // when it pauses. Call it once, before any pass runs.
-func (e *Engine) Recover(alert func(level, title, body string)) error {
+func (e *Engine) Recover(alert func(n alerts.Notice)) error {
 	if e.Journal == nil {
 		return nil
 	}
@@ -244,7 +246,7 @@ func (e *Engine) Recover(alert func(level, title, body string)) error {
 			}
 		}
 		if c.pause && alert != nil {
-			alert("warn", "Supervisor loop: review needed", c.step+": "+c.message)
+			alert(alerts.CodeSupervisorLoopReviewNeeded.Notice(alerts.LevelWarn, c.step, c.message))
 		}
 	}
 	return err

@@ -73,8 +73,9 @@ func (s *eventSinks) lastAudit() recordedAudit {
 }
 
 func newTestRecorder(sinks *eventSinks, opts ServiceEventOptions) *ServiceEventRecorder {
-	opts.Alert = func(level alerts.Level, title, body string) {
-		sinks.addAlert(recordedAlert{level: level, title: title, body: body})
+	opts.Alert = func(n alerts.Notice) {
+		title, body := n.Text()
+		sinks.addAlert(recordedAlert{level: n.Level(), title: title, body: body})
 	}
 	opts.Audit = func(action, subject string, details map[string]any) {
 		st, _ := details["state"].(string)
@@ -517,7 +518,7 @@ func TestServiceEvents_ModelNodeIsPerModel(t *testing.T) {
 // them.
 func TestServiceEvents_DefaultsApplied(t *testing.T) {
 	r := NewServiceEventRecorder(ServiceEventOptions{
-		Alert: func(alerts.Level, string, string) {},
+		Alert: func(alerts.Notice) {},
 	})
 	down, pulls, minRise := r.Thresholds()
 	if down != DefaultDownFailureThreshold {

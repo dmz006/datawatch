@@ -522,7 +522,9 @@ _td_reexec_with_int() {
   # Best effort: without python3, or without a script file to rerun, the
   # traps are installed anyway (EXIT still works).
   local src="${BASH_SOURCE[${#BASH_SOURCE[@]}-1]:-${0:-}}"
-  if _td_signals_ignored && [[ "${TD_REEXEC_GUARD:-}" != "$$" && -f "$src" ]] \
+  # An inline `bash -c` driver has no script file, so its last BASH_SOURCE element
+  # is this library; rerunning that would end the driver silently.
+  if _td_signals_ignored && [[ "${TD_REEXEC_GUARD:-}" != "$$" && -f "$src" && ! "$src" -ef "${BASH_SOURCE[0]}" ]] \
       && command -v python3 >/dev/null 2>&1; then
     export TD_REEXEC_GUARD=$$
     exec python3 -I -c '

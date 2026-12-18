@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // finishRun marks the Automaton of the last run with a status and project
@@ -33,7 +35,12 @@ func finishDependencyRun(t *testing.T, h *duHarness, status PRDStatus, results [
 func startedDependencyRun(t *testing.T) (*duHarness, *[]string) {
 	h := newDUHarness(t, t.TempDir())
 	var alerts []string
-	h.c.alertFn = func(level, title, body string) string { alerts = append(alerts, level+"|"+title); return "" }
+	h.c.alertFn = func(n alertspkg.Notice) string {
+		title, _ := n.Text()
+		level := string(n.Level())
+		alerts = append(alerts, level+"|"+title)
+		return ""
+	}
 	h.tick("2026-11-06 12:00")
 	h.tick("2026-11-09 05:01")
 	if h.c.dependencyUpdateRun.AutomatonID == "" {

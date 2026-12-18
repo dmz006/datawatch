@@ -79,7 +79,7 @@ function makeWorld({ questions, answerStatus = 200, answerError = null } = {}) {
       return Promise.resolve(response(200, { count: questions.length, questions }));
     }
     if (u.indexOf('/api/command') === 0) {
-      return Promise.resolve(response(200, { status: 'accepted' }));
+      return Promise.resolve(response(200, { code: 'command_output', args: ['accepted'], failed: false }));
     }
     return Promise.resolve(response(200, {}));
   };

@@ -18,9 +18,10 @@
 package autonomous
 
 import (
-	"fmt"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // repoCIWatchOverdueCheck raises the overdue alert when the watch is
@@ -62,7 +63,7 @@ func (c *Coordinator) repoCIWatchOverdueCheck() {
 	last := c.repoCIWatchLastSuccess
 	c.mu.Unlock()
 
-	c.alert("warn", repoCIWatchOverdueTitle(), repoCIWatchOverdueBody(repos, last, since))
+	c.alert(repoCIWatchOverdueNotice(repos, last, since))
 }
 
 // markRepoCIWatchPollSucceeded records a successful poll pass at now and
@@ -77,22 +78,11 @@ func (c *Coordinator) markRepoCIWatchPollSucceeded(now time.Time) {
 	c.repoCIWatchOverdueAlerted = false
 }
 
-// repoCIWatchOverdueTitle is the overdue alert's line.
-func repoCIWatchOverdueTitle() string {
-	return "CI watch: repository poll overdue"
-}
-
-// repoCIWatchOverdueBody names the watched repositories and the last
-// successful poll (or the instant the watch was armed when none has
-// succeeded yet, so the operator sees what the overdue is measured from).
-func repoCIWatchOverdueBody(repos []string, lastSuccess, since time.Time) string {
+func repoCIWatchOverdueNotice(repos []string, lastSuccess, since time.Time) alerts.Notice {
 	const layout = "2006-01-02 15:04:05 UTC"
-	lastText := "never"
-	if !lastSuccess.IsZero() {
-		lastText = lastSuccess.UTC().Format(layout)
+	list := strings.Join(repos, ", ")
+	if lastSuccess.IsZero() {
+		return alerts.CodeCIWatchPollOverdueNever.Notice(alerts.LevelWarn, since.UTC().Format(layout), list)
 	}
-	return fmt.Sprintf(
-		"Automaton has not completed a CI poll of its watched repositories since %s (last successful poll: %s).\nRepositories: %s\nThe watch cannot see new CI runs until a poll succeeds again; check the repository paths, their origin remotes and GitHub access.",
-		since.UTC().Format(layout), lastText, strings.Join(repos, ", "),
-	)
+	return alerts.CodeCIWatchPollOverdue.Notice(alerts.LevelWarn, since.UTC().Format(layout), lastSuccess.UTC().Format(layout), list)
 }

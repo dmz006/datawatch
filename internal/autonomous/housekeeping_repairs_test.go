@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -42,8 +43,11 @@ func newHarness(t *testing.T, mode string, reps ...Repair) *repairHarness {
 	h.r = NewRepairer(RepairerHooks{
 		Settings: func() config.HousekeepingRepairsConfig { return h.cfg },
 		Log:      func(l string) { h.logs = append(h.logs, l) },
-		Alert:    func(_, title, _ string) { h.alerts = append(h.alerts, title) },
-		Now:      func() time.Time { return h.now },
+		Alert: func(n alerts.Notice) {
+			title, _ := n.Text()
+			h.alerts = append(h.alerts, title)
+		},
+		Now: func() time.Time { return h.now },
 	}, reps...)
 	return h
 }
@@ -116,8 +120,8 @@ func TestRepairUnsafeReportedNotRepairedAlertsOnce(t *testing.T) {
 	if len(h.alerts) != 1 {
 		t.Fatalf("want one alert, got %v", h.alerts)
 	}
-	if len(h.logs) != 3 {
-		t.Fatalf("every pass logs: %v", h.logs)
+	if len(h.logs) != 1 {
+		t.Fatalf("an unchanged skip logs once: %v", h.logs)
 	}
 	// Once the subject clears and returns, it alerts again.
 	f.findings = nil

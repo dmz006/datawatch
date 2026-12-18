@@ -14,8 +14,11 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // LandingState is the state of an Automaton's landing record.
@@ -280,8 +283,7 @@ func (m *Manager) RunLandingMigrationOnce(ctx context.Context, opts LandingMigra
 		alert := m.alertFn
 		m.mu.Unlock()
 		if alert != nil {
-			alert("Archived Automata with unlanded branches",
-				fmt.Sprintf("The landing migration marked %d archived Automata pending: their branch is not on the default branch. Merge each branch, or record keep or drop for its landing.", n))
+			alert(alerts.CodeAutomatonLandingMigrationPending.Notice(alerts.LevelWarn, strconv.Itoa(n)))
 		}
 	}
 	if err == nil {

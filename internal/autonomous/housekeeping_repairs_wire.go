@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -24,7 +25,7 @@ type HousekeepingWiring struct {
 	// Log writes one decision-log line per repair.
 	Log func(line string)
 	// Alert raises one alert.
-	Alert func(level, title, body string)
+	Alert func(alerts.Notice)
 	// StorePath persists the bounded record; empty keeps it in memory.
 	StorePath string
 

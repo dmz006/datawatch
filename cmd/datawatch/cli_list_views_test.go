@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -165,5 +166,50 @@ func TestAlertsCmd_CountReportsHTTPError(t *testing.T) {
 	t.Cleanup(srv.Close)
 	if err := printAlertsCount(srv.URL + "/api/alerts"); err == nil || !strings.Contains(err.Error(), "503") {
 		t.Errorf("err = %v, want HTTP 503", err)
+	}
+}
+
+const codedAlertsBody = `{"alerts":[{"id":"a1","level":"warn","code":"external","args":["Disk full","on /data"],"prompt":false,"read":false,"created_at":"2026-12-16T10:00:00Z"},{"id":"a2","level":"info","code":"external","args":["Ping",""],"prompt":false,"read":true,"created_at":"2026-12-16T10:01:00Z"}],"unread_count":1,"total":2,"has_more":false}`
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertsCmd_ListPrintsTheEnglishTitleAndBodyOfACodedAlert(t *testing.T) {
+	recordingDaemon(t, codedAlertsBody)
+	var err error
+	out := captureStdout(t, func() { err = runCmd(t, newAlertsCmd(), "--limit", "5") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, " * [warn] 2026-12-16T10:00:00 — Disk full\n     on /data\n") {
+		t.Errorf("first alert not printed from the catalog:\n%s", out)
+	}
+	if !strings.Contains(out, "   [info] 2026-12-16T10:01:00 — Ping\n") || strings.Contains(out, "(state change)") {
+		t.Errorf("second alert wrong:\n%s", out)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestAlertsCmd_RefusesABodyWithoutACode(t *testing.T) {
+	recordingDaemon(t, `{"alerts":[{"id":"old1","level":"info","title":"Old","body":"x","read":false,"created_at":"2026-12-16T10:00:00Z"}],"unread_count":1,"total":1}`)
+	var err error
+	out := captureStdout(t, func() { err = runCmd(t, newAlertsCmd(), "--limit", "5") })
+	if err == nil || !strings.Contains(err.Error(), "old1") || !strings.Contains(err.Error(), "no code") {
+		t.Errorf("err = %v, want a refusal naming the alert and the missing code", err)
+	}
+	if strings.Contains(out, "Old") {
+		t.Errorf("a body without a code was printed:\n%s", out)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestPrintAlertRowsRefusesAnUnknownCodeAndAWrongValueCount(t *testing.T) {
+	var buf bytes.Buffer
+	if err := printAlertRows(&buf, []alertRow{{ID: "u1", Code: "no_such_code"}}); err == nil {
+		t.Error("an unknown code was printed")
+	}
+	if err := printAlertRows(&buf, []alertRow{{ID: "w1", Code: "external", Args: []string{"only one"}}}); err == nil {
+		t.Error("a wrong value count was printed")
+	}
+	if buf.Len() != 0 {
+		t.Errorf("printed before refusing: %q", buf.String())
 	}
 }

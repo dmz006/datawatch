@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 type noticeRec struct {
@@ -24,7 +26,9 @@ type noticeRec struct {
 	during func() // run while the sink is taking a notice
 }
 
-func (r *noticeRec) sink(level, title, body string) string {
+func (r *noticeRec) sink(n alerts.Notice) string {
+	title, body := n.Text()
+	level := string(n.Level())
 	r.mu.Lock()
 	during := r.during
 	r.alerts = append(r.alerts, level+"|"+title+"|"+body)
@@ -437,7 +441,7 @@ func TestNoticeWakeBeforeTheSink(t *testing.T) {
 	}
 	t.Cleanup(func() { m.lifecycleBus().Close() })
 	cfg := SupervisorWakeConfig{Subscriber: m}
-	cfg.alert("warn", "Supervisor wake not typed yet", "session=sup reason=prompt_on_screen.")
+	cfg.alert(alerts.ExternalNotice(alerts.LevelWarn, "Supervisor wake not typed yet", "session=sup reason=prompt_on_screen."))
 	rec := &noticeRec{}
 	m.SetAlertSink(rec.sink)
 	if got := rec.with("warn", "Supervisor wake not typed yet"); len(got) != 1 {

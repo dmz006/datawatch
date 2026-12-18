@@ -31,6 +31,7 @@ func TestLocales_AllAppJSKeysExistInEnglishBundle(t *testing.T) {
 	// with a runtime value (e.g. t('automata_status_' + s)) match the regex
 	// as a truncated literal -- that's a dynamic key, not a missing one.
 	dynamicPrefixes := map[string]bool{
+		"daemon_reply_":                    true, // + the code of a daemon reply
 		"automata_status_":                 true, // + prd/story/task status string
 		"unlanded_counts_":                 true, // + count bucket (landed, pending, live, unlanded and the age buckets)
 		"automata_std_col_":                true, // + standard-task column name (table header and cell labels)

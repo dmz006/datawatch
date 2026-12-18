@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/mergepipeline"
@@ -27,7 +28,7 @@ type mergeRunSpy struct {
 }
 
 type mergeRunSpyNote struct{ prdID, source, text string }
-type mergeRunSpyAlert struct{ level, title, body string }
+type mergeRunSpyAlert struct{ code, level, title, body string }
 
 func (m *mergeRunSpy) RecordMergeRun(r autonomous.MergePipelineRun)  { m.runs = append(m.runs, r) }
 func (m *mergeRunSpy) MergeBaseRepo() string                         { return m.repo }
@@ -36,12 +37,13 @@ func (m *mergeRunSpy) AppendTriageNote(prdID, source, text string) error {
 	m.notes = append(m.notes, mergeRunSpyNote{prdID, source, text})
 	return nil
 }
-func (m *mergeRunSpy) AlertSink() func(level, title, body string) string {
+func (m *mergeRunSpy) AlertSink() alerts.Sink {
 	if m.SinkOff {
 		return nil
 	}
-	return func(level, title, body string) string {
-		m.alerts = append(m.alerts, mergeRunSpyAlert{level, title, body})
+	return func(n alerts.Notice) string {
+		title, body := n.Text()
+		m.alerts = append(m.alerts, mergeRunSpyAlert{n.Code(), string(n.Level()), title, body})
 		return "alert-1"
 	}
 }
@@ -154,5 +156,17 @@ func TestMergeRunnerDeployConfiguredUsesDeploySequence(t *testing.T) {
 	res, err := deployShipRunner(t.TempDir(), cfg, nil).Deploy(context.Background(), t.TempDir())
 	if err != nil || res.Status != mergepipeline.ShipFailed || !strings.Contains(res.Note, "deploy failed") {
 		t.Fatalf("deploy = %+v, %v; want a failed deploy with its note", res, err)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestMergeNotifierRaisesAnInfoAlertNamingTheProject(t *testing.T) {
+	spy := &mergeRunSpy{repo: t.TempDir()}
+	n := &mergeNotifier{sink: spy.AlertSink(), project: "demo"}
+	if err := n.Notify(context.Background(), "merged and shipped"); err != nil {
+		t.Fatal(err)
+	}
+	if len(spy.alerts) != 1 || spy.alerts[0].code != "pipeline_shipped" || spy.alerts[0].level != "info" || spy.alerts[0].title != "shipped demo" || spy.alerts[0].body != "merged and shipped" {
+		t.Fatalf("alerts = %+v, want one info alert titled %q", spy.alerts, "shipped demo")
 	}
 }

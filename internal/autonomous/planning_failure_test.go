@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 type pfFixture struct {
@@ -33,7 +35,8 @@ func newPFFixture(t *testing.T, spec string) *pfFixture {
 		t.Skipf("create: %v", err)
 	}
 	f := &pfFixture{m: m, prd: prd}
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
 		f.alerts = append(f.alerts, title+"|"+body)
 		return "a1"
 	})

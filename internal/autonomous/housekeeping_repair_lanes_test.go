@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -42,8 +43,11 @@ func newLaneHarness(mode string, grace int, ops *fakeLaneFillOps, now func() tim
 	h.r = NewRepairer(RepairerHooks{
 		Settings: func() config.HousekeepingRepairsConfig { return cfg },
 		Log:      func(l string) { h.logs = append(h.logs, l) },
-		Alert:    func(_, title, _ string) { h.alerts = append(h.alerts, title) },
-		Now:      now,
+		Alert: func(n alerts.Notice) {
+			title, _ := n.Text()
+			h.alerts = append(h.alerts, title)
+		},
+		Now: now,
 	}, NewLaneFillRepairs(ops)...)
 	return h
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/dmz006/datawatch/internal/acceptance"
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
@@ -193,7 +194,7 @@ type deliveryDeps struct {
 	// queue is the older work queue, which moves into the request store.
 	queue *session.QueueStore
 	// alert raises a system alert to the operator.
-	alert func(title, body string)
+	alert func(n alertspkg.Notice)
 	pause pause.Gate
 	// firstPassDelay replaces deliveryFirstPassDelay in tests.
 	firstPassDelay time.Duration

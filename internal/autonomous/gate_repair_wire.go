@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -260,7 +261,7 @@ type GateRepairWiring struct {
 	TaskGate func(automatonID, taskID string) (GateRepairInput, bool)
 	// Alert and Log override the daemon's sinks; nil uses the Manager's
 	// alert sink and the daemon log.
-	Alert func(level, title, body string)
+	Alert func(alerts.Notice)
 	Log   func(line string)
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
@@ -301,9 +302,9 @@ func WireGateRepair(m *Manager, cfg func() config.Config, w GateRepairWiring) *G
 	}
 	alert := w.Alert
 	if alert == nil {
-		alert = func(level, title, body string) {
+		alert = func(n alerts.Notice) {
 			if sink := m.AlertSink(); sink != nil {
-				sink(level, title, body)
+				sink(n)
 			}
 		}
 	}

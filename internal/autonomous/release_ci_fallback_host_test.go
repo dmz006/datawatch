@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -75,7 +76,9 @@ func pushCIFallbackHostRelease(t *testing.T, size string) *ciFallbackHostRelease
 	m.SetDefectIntake(fake)
 	m.SetDefectIntakeAutomation("bugs")
 	fx := &ciFallbackHostRelease{m: m, fake: fake, store: store}
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, _ := n.Text()
+		level := string(n.Level())
 		fx.alerts = append(fx.alerts, level+": "+title)
 		return ""
 	})

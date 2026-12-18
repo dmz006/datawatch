@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/burnguard"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/usagecalc"
@@ -396,5 +398,54 @@ func TestPaceReadingsUnavailableKeepsTheHold(t *testing.T) {
 	}
 	if r.adm.callCount() != before+1 || !r.adm.calls[before].on {
 		t.Fatalf("the hold was not renewed: %+v", r.adm.calls)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestPaceAlertsCarryTheirCodesAndTheOldText(t *testing.T) {
+	r := newPaceRig(t, "on")
+	r.week = 97
+	r.tick()
+	r.week = 60
+	r.tick()
+	var pace []alerts.Notice
+	for _, n := range r.nt.notices {
+		if strings.HasPrefix(n.Code(), "burn_guard_pace_") {
+			pace = append(pace, n)
+		}
+	}
+	if len(pace) != 2 {
+		t.Fatalf("pace notices = %d, want 2: %v", len(pace), r.nt.alerts)
+	}
+	log := r.pace(t).Log
+	if len(log) != 2 {
+		t.Fatalf("pace log = %d entries, want 2", len(log))
+	}
+	hold, release := pace[0], pace[1]
+	ht, hb := hold.Text()
+	if hold.Code() != "burn_guard_pace_hold_sessions" || hold.Level() != alerts.LevelWarn ||
+		!reflect.DeepEqual(hold.Args(), []string{"weekly_pace_line", "claude-code", log[1].Reason, "2"}) ||
+		ht != "Burn guard pace hold: weekly_pace_line (claude-code)" || hb != log[1].Reason+" 2 running session(s) were left alone." {
+		t.Errorf("hold notice = %q %q (%q, %q)", hold.Code(), hold.Args(), ht, hb)
+	}
+	rt, rb := release.Text()
+	if release.Code() != "burn_guard_pace_release_sessions" || release.Level() != alerts.LevelWarn ||
+		!reflect.DeepEqual(release.Args(), []string{"claude-code", log[0].Reason, "2"}) ||
+		rt != "Burn guard pace release (claude-code)" || rb != log[0].Reason+" 2 running session(s) were left alone." {
+		t.Errorf("release notice = %q %q (%q, %q)", release.Code(), release.Args(), rt, rb)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestBurnGuardPaceNoticeWithoutASessionCount(t *testing.T) {
+	hold := burnGuardPaceNotice(burnguard.PaceDecision{Action: burnguard.PaceActionHold, Rule: "weekly_pace_line", Reason: "over"}, "claude-code", false, 0)
+	release := burnGuardPaceNotice(burnguard.PaceDecision{Action: burnguard.PaceActionRelease, Reason: "under"}, "claude-code", false, 0)
+	ht, hb := hold.Text()
+	rt, rb := release.Text()
+	if hold.Code() != "burn_guard_pace_hold" || hold.Level() != alerts.LevelWarn || ht != "Burn guard pace hold: weekly_pace_line (claude-code)" || hb != "over" {
+		t.Errorf("hold = %q (%q, %q)", hold.Code(), ht, hb)
+	}
+	if release.Code() != "burn_guard_pace_release" || release.Level() != alerts.LevelWarn || rt != "Burn guard pace release (claude-code)" || rb != "under" {
+		t.Errorf("release = %q (%q, %q)", release.Code(), rt, rb)
 	}
 }

@@ -35,6 +35,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -557,13 +558,13 @@ func (m *Manager) failUncommittedAnswer(r *uncommittedAnswer, kind string, files
 	alertFn := m.alertSink
 	m.mu.Unlock()
 	if alertFn != nil {
-		body := "Automaton " + r.prd.ID + " (" + r.prd.Title + ")"
-		if r.t != nil {
-			body += ", task " + r.t.ID + " (" + r.t.Title + ")"
-		}
 		all, _ := uncommittedFilePaths(files)
-		body += ": " + cause + ". The hold stays. Files: " + boundedFileList(all, uncommittedQuestionFiles)
-		alertFn("warn", "Uncommitted work not resolved", body)
+		list := boundedFileList(all, uncommittedQuestionFiles)
+		if r.t != nil {
+			alertFn(alerts.CodeUncommittedWorkNotResolved.Notice(alerts.LevelWarn, r.prd.ID, r.prd.Title, r.t.ID, r.t.Title, cause, list))
+		} else {
+			alertFn(alerts.CodeUncommittedWorkNotResolvedAutomaton.Notice(alerts.LevelWarn, r.prd.ID, r.prd.Title, cause, list))
+		}
 	}
 
 	questionID := m.raiseUncommittedQuestion(r.prd, r.t, r.hold.Kind, files, cause)

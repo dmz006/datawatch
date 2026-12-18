@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -183,23 +185,29 @@ func (m *Manager) ReportIDReuse() {
 	if len(found) == 0 {
 		return
 	}
-	var body strings.Builder
-	fmt.Fprintf(&body, "%d record(s) have a branch or worktree folder that is older than the record, so the id was in use before. Nothing was changed. Do not run, delete or clean up these records until the older work has been saved (see %s).", len(found), idReuseDoc)
+	var records []string
 	for i, c := range found {
 		oldest := c.Artifacts[0]
 		line := fmt.Sprintf("%s: record created %s, but %s dates from %s (%d older item(s))",
 			c.ID, c.CreatedAt.Format(time.RFC3339), oldest.Name, oldest.Since.Format(time.RFC3339), len(c.Artifacts))
 		log.Printf("[autonomous] id check: %s", line)
 		if i < idReuseAlertMax {
-			body.WriteString("\n" + line)
+			records = append(records, line)
 		}
 	}
-	if extra := len(found) - idReuseAlertMax; extra > 0 {
-		fmt.Fprintf(&body, "\n%d more are listed in the daemon log.", extra)
+	sink := m.AlertSink()
+	if sink == nil {
+		return
 	}
-	if sink := m.AlertSink(); sink != nil {
-		sink("warn", "An Automaton id was issued more than once", body.String())
+	sink(idReuseNotice(len(found), records))
+}
+
+func idReuseNotice(found int, records []string) alerts.Notice {
+	count, lines := strconv.Itoa(found), strings.Join(records, "\n")
+	if extra := found - idReuseAlertMax; extra > 0 {
+		return alerts.CodeAutomatonIDReusedMore.Notice(alerts.LevelWarn, count, idReuseDoc, lines, strconv.Itoa(extra))
 	}
+	return alerts.CodeAutomatonIDReused.Notice(alerts.LevelWarn, count, idReuseDoc, lines)
 }
 
 // StartIDReuseCheck runs ReportIDReuse in the background at daemon start.

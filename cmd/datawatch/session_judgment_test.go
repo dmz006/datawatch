@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/inference"
@@ -886,4 +887,43 @@ func TestRunOneShotJudgeSession_AdoptLookupOnlyForJudgeNames(t *testing.T) {
 			t.Errorf("judgeLiveSession consulted with %v, want exactly [%s]", consulted, name)
 		}
 	})
+}
+
+// Source: AGENT.md "Test Rule" (a behaviour test per new condition).
+// The idle alert's values are positional: prd, session, backend, model, reason.
+func TestRunOneShotJSONSessionCaptureID_RaisesTheVerifierIdleAlert(t *testing.T) {
+	projectDir := t.TempDir()
+	dataDir := t.TempDir()
+	outputFile := filepath.Join(projectDir, ".test-output-idle.json")
+	store, err := alertspkg.NewStore(filepath.Join(t.TempDir(), "alerts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	alertspkg.SetGlobal(store)
+	t.Cleanup(func() { alertspkg.SetGlobal(nil) })
+
+	srv, _ := fakeSessionServer(t, "waiting_input", outputFile, "", false)
+	withFakeLoopback(t, srv)
+	useRunCapFastPoll(t)
+
+	cfg := &config.Config{}
+	cfg.DataDir = dataDir
+	cfg.Autonomous.SessionIdleTimeoutSeconds = 1
+
+	_, _, _ = runOneShotJSONSessionCaptureID(cfg, "prd-idle", projectDir, "claude-code", "sonnet", "",
+		"autonomous:test", "unused", outputFile, "test-output-idle.json", 30*time.Second, launchTags{})
+
+	var found []*alertspkg.Alert
+	for _, a := range store.List() {
+		if a.Code == "verifier_session_idle" {
+			found = append(found, a)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("%d verifier_session_idle alerts, want 1 (all: %d)", len(found), len(store.List()))
+	}
+	a := found[0]
+	if a.Level != alertspkg.LevelError || len(a.Args) != 5 || a.Args[0] != "prd-idle" || a.Args[1] != "sess-test-1" || a.Args[2] != "claude-code" || a.Args[3] != "sonnet" || !strings.Contains(a.Args[4], "idle") {
+		t.Fatalf("alert level %q args %q", a.Level, a.Args)
+	}
 }

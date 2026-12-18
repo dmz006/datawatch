@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // actionCounters tallies the GitHub writes the pass attempts.
@@ -57,10 +59,12 @@ type alertSinkCapture struct {
 	body   string
 }
 
-func (s *alertSinkCapture) fn() func(level, title, body string) (id string) {
+func (s *alertSinkCapture) fn() alerts.Sink {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return func(level, title, body string) (id string) {
+	return func(n alerts.Notice) (id string) {
+		title, body := n.Text()
+		level := string(n.Level())
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.alerts = append(s.alerts, level+"|"+title)

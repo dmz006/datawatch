@@ -44,6 +44,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // securityFailureWouldDoStop is the action name of the shadow-mode
@@ -202,7 +204,7 @@ func (c *Coordinator) securityFailureRecord(ctx context.Context, mode string, wa
 				name = linked.ID
 			}
 		}
-		c.alert("warn", securityFailureAlertTitle(report, name), securityFailureAlertBody(report, name))
+		c.alert(securityFailureAlertNotice(report, name))
 	}
 }
 
@@ -320,46 +322,34 @@ func securityFailureSummary(r SecurityFailureReport) string {
 		securityFailureSubject(r), r.Workflow, ids, r.Recommendation, r.RunURL)
 }
 
-// securityFailureAlertTitle is the report alert's title.
-func securityFailureAlertTitle(r SecurityFailureReport, stoppedName string) string {
-	if stoppedName != "" {
-		return fmt.Sprintf("Automaton %q stopped: security failure in %s", stoppedName, securityFailureSubject(r))
-	}
-	return fmt.Sprintf("Automaton security failure: %s (%s)", securityFailureSubject(r), r.Workflow)
-}
-
-// securityFailureAlertBody carries the dependency, the advisory
-// identifier, the publication date (or unknown), the registry entry and
-// its dates, and the recommendation.
-func securityFailureAlertBody(r SecurityFailureReport, stoppedName string) string {
-	var b strings.Builder
-	if stoppedName != "" {
-		fmt.Fprintf(&b, "Automaton %q was stopped (blocked) because a security run failed on its commit %s.\n", stoppedName, r.SHA)
-	} else {
-		fmt.Fprintf(&b, "Automaton stopped nothing: a security run failed on commit %s and no Automaton was stopped.\n", r.SHA)
-	}
-	fmt.Fprintf(&b, "Workflow: %s\nRun: %s\n", r.Workflow, r.RunURL)
-	fmt.Fprintf(&b, "Dependency: %s\n", securityFailureOrUnknown(r.Dependency))
-	fmt.Fprintf(&b, "Advisory: %s\n", securityFailureOrUnknown(strings.Join(r.AdvisoryIDs, ", ")))
-	fmt.Fprintf(&b, "Published: %s\n", securityFailureOrUnknown(r.PublishedAt))
+func securityFailureAlertNotice(r SecurityFailureReport, stoppedName string) alerts.Notice {
+	var registry string
 	switch {
 	case r.RegistryFound:
-		fmt.Fprintf(&b, "Registry entry: %s (first added %s, added %s, expires %s)\n",
+		registry = fmt.Sprintf("%s (first added %s, added %s, expires %s)",
 			r.RegistryID, securityFailureOrUnknown(r.RegistryFirstAdded), securityFailureOrUnknown(r.RegistryAdded), securityFailureOrUnknown(r.RegistryExpires))
 	case r.RegistryError != "":
-		fmt.Fprintf(&b, "Registry entry: unreadable (%s)\n", r.RegistryError)
+		registry = fmt.Sprintf("unreadable (%s)", r.RegistryError)
 	default:
-		b.WriteString("Registry entry: none\n")
+		registry = "none"
 	}
+	fixedLine, lookupLine, noteLine := "", "", ""
 	if r.FixedVersion != "" {
-		fmt.Fprintf(&b, "Fixed version: %s\n", r.FixedVersion)
+		fixedLine = fmt.Sprintf("Fixed version: %s\n", r.FixedVersion)
 	}
 	if r.LookupError != "" {
-		fmt.Fprintf(&b, "Advisory lookup failed: %s\n", r.LookupError)
+		lookupLine = fmt.Sprintf("Advisory lookup failed: %s\n", r.LookupError)
 	}
-	fmt.Fprintf(&b, "Recommendation: %s", r.Recommendation)
 	if r.Note != "" {
-		fmt.Fprintf(&b, "\nNote: %s", r.Note)
+		noteLine = fmt.Sprintf("\nNote: %s", r.Note)
 	}
-	return b.String()
+	dependency := securityFailureOrUnknown(r.Dependency)
+	advisory := securityFailureOrUnknown(strings.Join(r.AdvisoryIDs, ", "))
+	published := securityFailureOrUnknown(r.PublishedAt)
+	if stoppedName != "" {
+		return alerts.CodeAutomatonSecurityFailureStopped.Notice(alerts.LevelWarn, stoppedName, securityFailureSubject(r), r.SHA, r.Workflow, r.RunURL,
+			dependency, advisory, published, registry, fixedLine, lookupLine, r.Recommendation, noteLine)
+	}
+	return alerts.CodeAutomatonSecurityFailure.Notice(alerts.LevelWarn, securityFailureSubject(r), r.Workflow, r.SHA, r.RunURL,
+		dependency, advisory, published, registry, fixedLine, lookupLine, r.Recommendation, noteLine)
 }

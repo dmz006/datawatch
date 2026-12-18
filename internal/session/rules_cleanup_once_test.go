@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/secfile"
 )
@@ -78,7 +79,7 @@ func onceManager(t *testing.T, data, project string, alerts *int, key ...[]byte)
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	m.SetPushAlertFn(func(string, string, string) { *alerts++ })
+	m.SetPushAlertFn(func(alertspkg.Notice) { *alerts++ })
 	if err := m.store.Save(&Session{ID: "ab12", FullID: "host-ab12", ProjectDir: project}); err != nil {
 		t.Fatal(err)
 	}

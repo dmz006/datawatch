@@ -5,7 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func TestSavedItemSurvivesReopenUntilDone(t *testing.T) {
@@ -70,7 +73,10 @@ func TestSecureFileIsNotPlainText(t *testing.T) {
 
 func alerts(q *Queue) *[]string {
 	var got []string
-	q.SetAlert(func(title, body string) { got = append(got, title+"|"+body) })
+	q.SetAlert(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		got = append(got, n.Code()+"|"+string(n.Level())+"|"+title+"|"+body)
+	})
 	return &got
 }
 
@@ -91,8 +97,8 @@ func TestStartedItemIsPausedNotRunAfterARestart(t *testing.T) {
 	if pz := q2.Paused(); len(pz) != 1 || pz[0].ID != "a" || pz[0].Paused == "" {
 		t.Fatalf("started item must be paused with a reason, got %v", pz)
 	}
-	if len(*got) != 1 {
-		t.Fatalf("want one alert, got %v", *got)
+	if len(*got) != 1 || !strings.HasPrefix((*got)[0], "inbound_item_paused|warn|Saved inbound item paused|") {
+		t.Fatalf("want one inbound_item_paused warn alert, got %v", *got)
 	}
 	q3, _ := Open(p, nil, 4)
 	if len(q3.Paused()) != 1 || len(q3.Recover()) != 1 {
@@ -110,8 +116,8 @@ func TestUnreadableFileIsKeptAsideAndAlerted(t *testing.T) {
 		t.Fatalf("an unreadable file must not stop the queue: %v", err)
 	}
 	got := alerts(q)
-	if len(*got) != 1 {
-		t.Fatalf("want one alert, got %v", *got)
+	if len(*got) != 1 || !strings.HasPrefix((*got)[0], "inbound_queue_unreadable|warn|Saved inbound items could not be read|") {
+		t.Fatalf("want one inbound_queue_unreadable warn alert, got %v", *got)
 	}
 	kept, _ := os.ReadFile(p + ".unreadable")
 	if string(kept) != "not json" {

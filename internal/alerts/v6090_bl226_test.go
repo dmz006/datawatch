@@ -43,8 +43,8 @@ func TestListBySource(t *testing.T) {
 		t.Fatalf("ListBySource(system): want 2, got %d", len(sys))
 	}
 	// newest first
-	if sys[0].Title != "sys alert 2" {
-		t.Errorf("want newest first, got %q", sys[0].Title)
+	if titleOf(sys[0]) != "sys alert 2" {
+		t.Errorf("want newest first, got %q", titleOf(sys[0]))
 	}
 
 	none := s.ListBySource("unknown")
@@ -68,8 +68,8 @@ func TestSetGlobal_EmitSystem(t *testing.T) {
 	if len(sys) != 1 {
 		t.Fatalf("want 1 system alert, got %d", len(sys))
 	}
-	if sys[0].Title != "global emit" {
-		t.Errorf("wrong title: %q", sys[0].Title)
+	if titleOf(sys[0]) != "global emit" {
+		t.Errorf("wrong title: %q", titleOf(sys[0]))
 	}
 }
 

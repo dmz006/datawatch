@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/pause"
 )
 
@@ -75,7 +76,11 @@ func TestPlanningGate_FailedPlansHoldAfterTheLimit(t *testing.T) {
 		return "", errTestPlanner
 	}
 	var alerts []string
-	m.SetAlertSink(func(level, title, body string) string { alerts = append(alerts, title); return "" })
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, _ := n.Text()
+		alerts = append(alerts, title)
+		return ""
+	})
 	for i := 1; i <= autoPlanStartLimit; i++ {
 		_, _ = m.DecomposeAutomatic(prd.ID)
 		if cur, _ := m.Store().GetPRD(prd.ID); cur.Status != PRDDraft {

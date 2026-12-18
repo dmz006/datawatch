@@ -17,7 +17,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"sync"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // planOrigins counts the planning calls in flight per Automaton by who started
@@ -198,8 +201,7 @@ func (m *Manager) holdForPlanningLoop(prd *PRD, starts int) error {
 	alert := m.alertSink
 	m.mu.Unlock()
 	if alert != nil {
-		alert("error", "Automaton held: planning kept failing",
-			fmt.Sprintf("Automaton: %s (%s)\n%s.", prd.ID, prd.Title, reason))
+		alert(alerts.CodeAutomatonPlanningHeld.Notice(alerts.LevelError, prd.ID, prd.Title, strconv.Itoa(starts)))
 	}
 	return fmt.Errorf("automaton %q is held: %s", prd.ID, reason)
 }

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -58,7 +59,9 @@ func (h *heldHarness) setStates(states []string) {
 func (h *heldHarness) restart() {
 	h.t.Helper()
 	h.c = NewCoordinator(h.m, h.fake)
-	h.c.alertFn = func(level, title, body string) string {
+	h.c.alertFn = func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.alerts = append(h.alerts, level+"|"+title+"|"+body)

@@ -17,8 +17,11 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -140,11 +143,7 @@ func (m *Manager) raiseVerifierFaultAlert(prd *PRD, t *Task, cause string, retri
 	if alert == nil {
 		return
 	}
-	alert("error", "Automaton task held: no verdict from the verifier", fmt.Sprintf(
-		"Automaton: %s (%s)\nTask: %s (%s)\nCause: %s\nVerifier-only retries used: %d\n"+
-			"The worker's commit is kept and was never judged. Ways to act: accept the result after checking it, "+
-			"retry the task (this runs the worker again), or cancel it.",
-		prd.ID, prd.Title, t.ID, t.Title, cause, retries))
+	alert(alerts.CodeAutomatonTaskVerifierNoVerdict.Notice(alerts.LevelError, prd.ID, prd.Title, t.ID, t.Title, cause, strconv.Itoa(retries)))
 }
 
 // raiseVerifierFaultQuestion asks the operator about a held task. It shares the

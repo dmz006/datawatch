@@ -21,7 +21,7 @@ func TestProofRunWithNoTerminalAtStartIsLostInRestart(t *testing.T) {
 			sess := closedRecord(t, mgr, tc.run, StateRunning)
 			ends := 0
 			mgr.SetOnSessionEnd(func(*Session) { ends++ })
-			n := watchNotices(mgr)
+			n := watchNotices(t, mgr)
 
 			closedRoutes()["resume at start"](mgr)
 			closedRoutes()["resume at start"](mgr)

@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 type hostLoadFixture struct {
@@ -82,8 +84,11 @@ func newHostLoadHarness(cfg HostLoadConfig, sessions []HostLoadSession) *hostLoa
 		Load:     func() (float64, error) { return h.load, nil },
 		Cores:    func() int { return 4 },
 		Sessions: func() []HostLoadSession { return sessions },
-		Alert:    func(title, msg string) { h.alerts = append(h.alerts, title+": "+msg) },
-		Reaper:   &OrphanReaper{Grace: time.Second},
+		Alert: func(n alerts.Notice) {
+			title, msg := n.Text()
+			h.alerts = append(h.alerts, title+": "+msg)
+		},
+		Reaper: &OrphanReaper{Grace: time.Second},
 		// The fixture is idle, so name every group rather than only the busiest.
 		TopGroups: 100000,
 	}

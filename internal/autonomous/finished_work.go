@@ -30,8 +30,11 @@ import (
 	"fmt"
 	"log"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // Settings of autonomous.finished_work.
@@ -832,6 +835,13 @@ func (m *Manager) finishedWorkLanded(sw *FinishedWorkSweep, id string) {
 	_ = f
 }
 
+func finishedWorkNotice(count int, rows string, more int) alerts.Notice {
+	if more > 0 {
+		return alerts.CodeFinishedWorkWaitingMore.Notice(alerts.LevelWarn, strconv.Itoa(count), rows, strconv.Itoa(more))
+	}
+	return alerts.CodeFinishedWorkWaiting.Notice(alerts.LevelWarn, strconv.Itoa(count), rows)
+}
+
 // sendFinishedWorkDigest sends the daily digest alert: everything waiting to
 // land, each with its owner and open question. At most one a day, and only
 // when something waits.
@@ -851,10 +861,10 @@ func (m *Manager) sendFinishedWorkDigest(sw *FinishedWorkSweep, now time.Time) b
 		return false
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d Automaton(s) have finished work that is not on the default branch:\n", len(rows))
+	more := 0
 	for i, f := range rows {
 		if i >= finishedWorkDigestRows {
-			fmt.Fprintf(&b, "... and %d more (datawatch autonomous finished-work lists them all)\n", len(rows)-i)
+			more = len(rows) - i
 			break
 		}
 		fmt.Fprintf(&b, "- %s %s: %s, %d commit(s) on %s, owner %s", f.Automaton, f.Title, f.Cause, f.Ahead, f.Branch, f.Owner)
@@ -863,7 +873,7 @@ func (m *Manager) sendFinishedWorkDigest(sw *FinishedWorkSweep, now time.Time) b
 		}
 		b.WriteString("\n")
 	}
-	sink("warn", fmt.Sprintf("Finished work waiting to land: %d", len(rows)), b.String())
+	sink(finishedWorkNotice(len(rows), b.String(), more))
 	sw.UpdateState(func(s *FinishedWorkState) { s.LastDigest = now.UTC().Format(time.RFC3339) })
 	return true
 }

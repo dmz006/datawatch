@@ -13,12 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// judgeAlertFn raises one operator alert. level is "warn" or "error".
-type judgeAlertFn func(level, title, body string)
+// judgeAlertFn raises one operator alert; its notice carries the level.
+type judgeAlertFn func(n alerts.Notice)
 
 // judgeAttemptFn runs one judge attempt on backend. It sets att.TimedOut when
 // the attempt hit its time limit, and records the attempt's time separately:
@@ -284,14 +285,14 @@ func runJudgeAttempts(req autonomouspkg.GuardrailInvocation, choose judgeBackend
 		}
 		backend, ok = choose(tried)
 		if att.TimedOut {
-			alert("warn", judgeTimeoutTitle(req.PRDID), judgeTimeoutBody(req.PRDID, att, attempts, backend, ok))
+			alert(judgeTimeoutNotice(req.PRDID, att, attempts, backend, ok))
 		}
 	}
 	judgeClearTries(tries)
 	if judgeHasNoSlot(attempts) && !judgeHasTimeout(attempts) {
 		return last, lastErr
 	}
-	alert("error", judgeHoldTitle(req.PRDID, attempts), judgeHoldBody(req.PRDID, attempts))
+	alert(judgeHoldNotice(req.PRDID, attempts))
 	return judgeHoldVerdict(req, attempts), nil
 }
 
@@ -314,10 +315,6 @@ func judgeHasTimeout(attempts []judgeAttempt) bool {
 		}
 	}
 	return false
-}
-
-func judgeTimeoutTitle(prdID string) string {
-	return fmt.Sprintf("judge timed out for Automaton %s", prdID)
 }
 
 // judgeRestoredAttempts returns the attempts a judge call timed out on before
@@ -368,21 +365,29 @@ func judgeClearTries(tries judgeTryLog) {
 	}
 }
 
-// judgeTimeoutBody words the warning for one timed-out attempt. attempts holds
+// judgeTimeoutNotice words the warning for one timed-out attempt. attempts holds
 // every attempt so far, the one just timed out last; next is the backend the
 // judge moves to, and more is false when none is left. The warning names the
 // PRD, the backends tried so far and the time spent.
-func judgeTimeoutBody(prdID string, att judgeAttempt, attempts []judgeAttempt, next string, more bool) string {
-	after := "no backend is left in the judge policy, so the Automaton needs review"
-	if more {
-		after = "retrying on backend " + next + ", the next one in the judge policy"
+func judgeTimeoutNotice(prdID string, att judgeAttempt, attempts []judgeAttempt, next string, more bool) alerts.Notice {
+	args := []string{prdID, att.Backend, att.Elapsed.Round(time.Second).String(), att.Limit.String()}
+	waited := att.Waiting > 0
+	if waited {
+		args = append(args, att.Waiting.Round(time.Second).String())
 	}
-	waited := ""
-	if att.Waiting > 0 {
-		waited = fmt.Sprintf(", waited %s for a capacity slot", att.Waiting.Round(time.Second))
+	args = append(args, judgeBackendList(attempts), judgeTotalElapsed(attempts).String())
+	code := alerts.CodeJudgeTimedOutReview
+	switch {
+	case more && waited:
+		code = alerts.CodeJudgeTimedOutRetryWaited
+		args = append(args, next)
+	case more:
+		code = alerts.CodeJudgeTimedOutRetry
+		args = append(args, next)
+	case waited:
+		code = alerts.CodeJudgeTimedOutReviewWaited
 	}
-	return fmt.Sprintf("judge for Automaton %s timed out on backend %s after %s of running (limit %s%s); backends tried so far: %s, %s in total; %s",
-		prdID, att.Backend, att.Elapsed.Round(time.Second), att.Limit, waited, judgeBackendList(attempts), judgeTotalElapsed(attempts), after)
+	return code.Notice(alerts.LevelWarn, args...)
 }
 
 // judgeHoldReason says why the judge is held, in words that suit the attempts
@@ -395,13 +400,12 @@ func judgeHoldReason(attempts []judgeAttempt) string {
 	return "timed out on every backend tried"
 }
 
-func judgeHoldTitle(prdID string, attempts []judgeAttempt) string {
-	return fmt.Sprintf("Automaton %s needs review: the judge %s", prdID, judgeHoldReason(attempts))
-}
-
-func judgeHoldBody(prdID string, attempts []judgeAttempt) string {
-	return fmt.Sprintf("Automaton %s needs review: the judge %s (%s), %s in total. Nothing was approved or passed. Attempts: %s",
-		prdID, judgeHoldReason(attempts), judgeBackendList(attempts), judgeTotalElapsed(attempts), strings.Join(judgeAttemptLines(attempts), "; "))
+func judgeHoldNotice(prdID string, attempts []judgeAttempt) alerts.Notice {
+	code := alerts.CodeJudgeHeldTimedOut
+	if judgeHasNoSlot(attempts) {
+		code = alerts.CodeJudgeHeldUnfinished
+	}
+	return code.Notice(alerts.LevelError, prdID, judgeBackendList(attempts), judgeTotalElapsed(attempts).String(), strings.Join(judgeAttemptLines(attempts), "; "))
 }
 
 // judgeHoldVerdict is the block the PRD records when the judge is held. It
@@ -496,14 +500,15 @@ func judgeTotalElapsed(attempts []judgeAttempt) time.Duration {
 
 // emitJudgeAlert sends one alert through the manager's alert sink. With no
 // sink wired it prints the alert, so a judge timeout is never dropped silently.
-func emitJudgeAlert(mgr *autonomouspkg.Manager, level, title, body string) {
+func emitJudgeAlert(mgr *autonomouspkg.Manager, n alerts.Notice) {
 	if mgr != nil {
 		if sink := mgr.AlertSink(); sink != nil {
-			sink(level, title, body)
+			sink(n)
 			return
 		}
 	}
-	fmt.Printf("[%s] %s: %s\n", level, title, body)
+	title, body := n.Text()
+	fmt.Printf("[%s] %s: %s\n", n.Level(), title, body)
 }
 
 // sessionOutputTail returns the tail of a session's captured output, or "" when

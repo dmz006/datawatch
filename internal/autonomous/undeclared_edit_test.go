@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // undeclaredEditAlertRecorder captures SetAlertSink calls. fn returns an
@@ -16,7 +18,9 @@ type undeclaredEditAlertRecorder struct {
 	ids  []string
 }
 
-func (r *undeclaredEditAlertRecorder) fn(level, title, body string) string {
+func (r *undeclaredEditAlertRecorder) fn(n alerts.Notice) string {
+	title, body := n.Text()
+	level := string(n.Level())
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rows = append(r.rows, level+"|"+title+"|"+body)

@@ -63,7 +63,7 @@ func hostLoadSessionsFrom(list []*session.Session) []autonomouspkg.HostLoadSessi
 // an alert sink. Every source is read at call time, so a runtime config change
 // takes effect on the next tick with no restart.
 func newHostLoadCheck(live func() autonomouspkg.Config, sessions func() []*session.Session,
-	alert func(title, message string)) *autonomouspkg.HostLoadCheck {
+	alert func(alertspkg.Notice)) *autonomouspkg.HostLoadCheck {
 	return &autonomouspkg.HostLoadCheck{
 		Config:   func() autonomouspkg.HostLoadConfig { return hostLoadConfigFrom(live()) },
 		Sessions: func() []autonomouspkg.HostLoadSession { return hostLoadSessionsFrom(sessions()) },
@@ -89,8 +89,8 @@ func startHostLoadCheck(ctx context.Context, interval time.Duration, check *auto
 }
 
 // hostLoadAlertSink raises the alert in the alert store at warning level.
-func hostLoadAlertSink(store *alertspkg.Store) func(title, message string) {
-	return func(title, message string) {
-		_ = store.Add(alertspkg.LevelWarn, title, message, "")
+func hostLoadAlertSink(store *alertspkg.Store) func(alertspkg.Notice) {
+	return func(n alertspkg.Notice) {
+		_ = store.AddNotice(n, "")
 	}
 }

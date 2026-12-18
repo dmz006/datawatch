@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 type guardAlert struct{ level, title, body string }
@@ -50,7 +52,9 @@ func newGuardFixture(t *testing.T) *guardFixture {
 	// This fixture has no remote; a push-on-complete failure would alert and
 	// is not what these tests assert about.
 	m.SetGitPushSettings(func() (string, string) { return "never", "origin" })
-	m.SetAlertSink(func(level, title, body string) (id string) {
+	m.SetAlertSink(func(n alerts.Notice) (id string) {
+		title, body := n.Text()
+		level := string(n.Level())
 		f.alertsMu.Lock()
 		defer f.alertsMu.Unlock()
 		f.alerts = append(f.alerts, guardAlert{level, title, body})

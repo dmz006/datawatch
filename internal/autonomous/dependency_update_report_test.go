@@ -1,6 +1,9 @@
 package autonomous
 
-import "testing"
+import (
+	"github.com/dmz006/datawatch/internal/alerts"
+	"testing"
+)
 
 func TestDependencyUpdateReportOutcomes(t *testing.T) {
 	cases := []struct {
@@ -36,7 +39,11 @@ func TestDependencyUpdateReportOutcomes(t *testing.T) {
 
 func TestDependencyUpdateAlertSilenceAndOncePerRun(t *testing.T) {
 	var got []string
-	a := &DependencyUpdateAlerter{Alert: func(level, title, body string) { got = append(got, level+"|"+title) }}
+	a := &DependencyUpdateAlerter{Alert: func(n alerts.Notice) {
+		title, _ := n.Text()
+		level := string(n.Level())
+		got = append(got, level+"|"+title)
+	}}
 	nothing := DependencyUpdateReport{Outcome: DependencyUpdateNothing, Summary: "0 updated, 0 dropped, 0 skipped"}
 	updated := DependencyUpdateReport{Outcome: DependencyUpdateUpdated, Summary: "1 updated, 0 dropped, 0 skipped"}
 	attn := DependencyUpdateReport{Outcome: DependencyUpdateNeedsAttention, Summary: "0 updated, 1 dropped, 0 skipped"}

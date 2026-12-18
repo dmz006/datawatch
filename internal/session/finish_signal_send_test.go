@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // paneSends counts the calls that put text or keys into a pane.
@@ -51,7 +53,11 @@ func TestSendsToASignalledWorkerAreRefusedAndNamed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			mgr, fake, sess, _ := startSignalSession(t, "pi", "do it", &StartOptions{OneShot: true})
 			var told []string
-			mgr.SetNotDeliveredHook(func(sessionID, title, body string) {
+			mgr.SetNotDeliveredHook(func(sessionID string, n alertspkg.Notice) {
+				title, body := n.Text()
+				if n.Code() != "session_message_not_delivered" || n.Level() != alertspkg.LevelWarn {
+					t.Errorf("notice = code %q level %q, want session_message_not_delivered warn", n.Code(), n.Level())
+				}
 				told = append(told, sessionID+" | "+title+" | "+body)
 			})
 			writeSignal(t, mgr, sess, "done", time.Second)
@@ -94,7 +100,7 @@ func TestSendsToASignalledWorkerAreRefusedAndNamed(t *testing.T) {
 func TestARepeatedRefusedMessageAlertsOnce(t *testing.T) {
 	mgr, _, sess, _ := startSignalSession(t, "pi", "do it", &StartOptions{OneShot: true})
 	n := 0
-	mgr.SetNotDeliveredHook(func(string, string, string) { n++ })
+	mgr.SetNotDeliveredHook(func(string, alertspkg.Notice) { n++ })
 	writeSignal(t, mgr, sess, "done", time.Second)
 	for i := 0; i < 3; i++ {
 		_ = mgr.SendInput(sess.FullID, "again", "api")
@@ -220,7 +226,7 @@ func TestScheduleMadeForASignalledWorkerIsRefusedAndNamed(t *testing.T) {
 	mgr.SetScheduleStore(store)
 	mgr.EnableScheduleTargetCheck()
 	n := 0
-	mgr.SetNotDeliveredHook(func(string, string, string) { n++ })
+	mgr.SetNotDeliveredHook(func(string, alertspkg.Notice) { n++ })
 	writeSignal(t, mgr, sess, "done", time.Second)
 	_, err = store.AddFull(AddOptions{SessionID: sess.FullID, Command: "MSG-new-schedule", RunAt: time.Now().Add(time.Hour)})
 	if !errors.Is(err, ErrScheduleRefused) || !errors.Is(err, ErrSessionFinishing) {

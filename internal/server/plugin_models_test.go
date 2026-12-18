@@ -88,7 +88,7 @@ func newModelUseRecorder(t *testing.T) (*plugins.ServiceEventRecorder, *recorder
 	t.Helper()
 	cap := &recorderCapture{}
 	rec := plugins.NewServiceEventRecorder(plugins.ServiceEventOptions{
-		Alert: func(_ alerts.Level, title, body string) { cap.add("alert", title+"/"+body) },
+		Alert: func(n alerts.Notice) { title, body := n.Text(); cap.add("alert", title+"/"+body) },
 		Audit: func(action, subject string, _ map[string]any) { cap.add("audit", action+" "+subject) },
 	})
 	return rec, cap

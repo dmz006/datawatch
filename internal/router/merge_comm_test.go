@@ -131,7 +131,7 @@ func TestMergeComm_AlertBodyIntact(t *testing.T) {
 		sent = append(sent, m)
 		mu.Unlock()
 	}}
-	a := &alerts.Alert{Level: alerts.LevelWarn, Title: "Automaton Add paging merge pending", Body: body}
+	a := &alerts.Alert{Level: alerts.LevelWarn, Code: "external", Args: []string{"Automaton Add paging merge pending", body}}
 	r.SendAlert(a)
 
 	deadline := time.Now().Add(2 * time.Second)

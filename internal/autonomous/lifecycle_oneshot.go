@@ -26,6 +26,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -53,11 +54,6 @@ const deliverySessionUnavailable = "session_unavailable"
 // deliveryNotSaved is the reason code in the notice when the message's state
 // cannot be saved, so nothing may be typed.
 const deliveryNotSaved = "not_saved"
-
-const (
-	oneShotWaitingTitle = "Subscription delivery not typed yet"
-	oneShotReviewTitle  = "Subscription delivery: review needed"
-)
 
 // oneShotState is the engine's in-memory side of the one-time messages.
 type oneShotState struct {
@@ -107,8 +103,7 @@ func (e *LifecycleSubscriptionEngine) fireOneShot(sub Subscription, target, text
 		e.one.unsaved[sub.ID] = rec
 		e.one.mu.Unlock()
 		log.Printf("[autonomous] lifecycle sub %s: one-time message not saved, nothing typed: %v", sub.ID, err)
-		e.oneShotAlert("warn", oneShotWaitingTitle, fmt.Sprintf(
-			"subscription=%s session=%s. The message could not be saved, so nothing was typed. datawatch holds it in memory and tries again; a daemon restart before a save works would lose it.", sub.ID, target))
+		e.oneShotAlert(alerts.CodeLifecycleOneshotUnsaved.Notice(alerts.LevelWarn, sub.ID, target))
 		e.scheduleOneShotRetry(sub.ID)
 		return
 	}
@@ -271,8 +266,7 @@ func (e *LifecycleSubscriptionEngine) finishOneShot(id string) {
 // is saved before the state is: the daemon reviews what a stop left behind
 // before it has an alert sink.
 func (e *LifecycleSubscriptionEngine) reviewOneShot(id, target, reason string) {
-	notice := e.prepareOneShotNotice("error", oneShotReviewTitle, fmt.Sprintf(
-		"review needed: subscription=%s session=%s reason=%s. datawatch cannot tell that the session got this one-time message and does not send it again. Check the session; delete the subscription when done.", id, target, reason))
+	notice := e.prepareOneShotNotice(alerts.CodeLifecycleOneshotReview.Notice(alerts.LevelError, id, target, reason))
 	_, ok, err := e.moveOneShot(id, []string{DecisionSending}, func(d *OneTimeDelivery) {
 		d.State, d.Reason = DecisionReviewNeeded, reason
 	})
@@ -309,8 +303,7 @@ func (e *LifecycleSubscriptionEngine) announceOneShot(id string) {
 	if reason == "" {
 		reason = deliveryNotSaved
 	}
-	notice := e.prepareOneShotNotice("warn", oneShotWaitingTitle, fmt.Sprintf(
-		"subscription=%s session=%s reason=%s. Nothing was typed. datawatch keeps the message and tries again until it can type it into this session. Delete the subscription to cancel it.", id, msg.Target, reason))
+	notice := e.prepareOneShotNotice(alerts.CodeLifecycleOneshotWaiting.Notice(alerts.LevelWarn, id, msg.Target, reason))
 	if _, err := e.store.setDelivery(id, func(c Subscription) (*OneTimeDelivery, bool) {
 		if c.Delivery == nil {
 			return nil, false
@@ -324,15 +317,15 @@ func (e *LifecycleSubscriptionEngine) announceOneShot(id string) {
 	notice(true)
 }
 
-func (e *LifecycleSubscriptionEngine) oneShotAlert(level, title, body string) {
-	e.prepareOneShotNotice(level, title, body)(true)
+func (e *LifecycleSubscriptionEngine) oneShotAlert(n alerts.Notice) {
+	e.prepareOneShotNotice(n)(true)
 }
 
-func (e *LifecycleSubscriptionEngine) prepareOneShotNotice(level, title, body string) func(bool) {
+func (e *LifecycleSubscriptionEngine) prepareOneShotNotice(n alerts.Notice) func(bool) {
 	if e.m == nil {
 		return func(bool) {}
 	}
-	return e.m.prepareNotice(level, title, body)
+	return e.m.prepareNotice(n)
 }
 
 // typeIntoSession types text into the session, never over its channel bridge.

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/capacity"
 )
@@ -165,7 +166,9 @@ func newJudgeLifecycle(t *testing.T, led *capacity.Ledger, mgr *autonomouspkg.Ma
 		limit: judgeLifecycleLimit,
 		hang:  map[string]bool{},
 	}
-	mgr.SetAlertSink(func(level, title, body string) (id string) {
+	mgr.SetAlertSink(func(n alerts.Notice) (id string) {
+		title, body := n.Text()
+		level := string(n.Level())
 		lc.alerts = append(lc.alerts, alertRecord{level: level, title: title, body: body})
 		return ""
 	})
@@ -202,7 +205,7 @@ func (lc *judgeLifecycle) run(ctx context.Context, req autonomouspkg.GuardrailIn
 	cfg := judgeRouteConfig(mode, policy...)
 	cfg.JudgePolicy = policy
 	choose := judgeBackendChooserFor(ctx, lc.mgr, req, cfg, policy[0])
-	alert := func(level, title, body string) { emitJudgeAlert(lc.mgr, level, title, body) }
+	alert := func(n alerts.Notice) { emitJudgeAlert(lc.mgr, n) }
 	return runJudgeAttempts(req, choose, lc.limit, alert, judgeTryLogFor(lc.mgr, req), nil, nil, lc.attempt(ctx, req))
 }
 

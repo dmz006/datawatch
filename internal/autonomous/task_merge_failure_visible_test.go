@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // docs/datawatch-definitions.md "Merge blocked": a finished task whose branch cannot merge yet
@@ -41,7 +43,8 @@ func TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge(t *testing.T) {
 	f.commit(DefaultRulesFile, dsmBaseRules+dsmDaemon)
 	dsmWrite(t, f.path, DefaultRulesFile, dsmBaseRules+"a real edit not yet committed\n")
 	var alerts []string
-	f.m.SetAlertSink(func(level, title, body string) string {
+	f.m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, _ := n.Text()
 		alerts = append(alerts, title)
 		return ""
 	})
@@ -72,7 +75,7 @@ func TestMergeFailedBlockAlertsOnceSurvivesRetryAndClearsOnMerge(t *testing.T) {
 func TestMergeFailedBlockAlertsOnAChangedCauseAndKeepsARecordedBlock(t *testing.T) {
 	f := dsmFixture(t, dsmBaseRules)
 	alerts := 0
-	f.m.SetAlertSink(func(level, title, body string) string { alerts++; return "" })
+	f.m.SetAlertSink(func(n alertspkg.Notice) string { alerts++; return "" })
 	f.m.recordMergeFailure(f.task, errors.New("task merge: cause one"), time.Now())
 	if got := f.task.MergeBlock.Reason; got != "cause one" {
 		t.Fatalf("reason = %q, want the error text without the internal prefix", got)

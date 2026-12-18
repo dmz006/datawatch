@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 )
 
@@ -101,7 +102,9 @@ func newWebhookHarness(t *testing.T, mutate func(*WebhookSettings)) *webhookHarn
 			defer h.mu.Unlock()
 			h.audits = append(h.audits, webhookAuditRec{action, details})
 		},
-		RaiseAlert: func(level, title, body string) {
+		RaiseAlert: func(n alerts.Notice) {
+			title, body := n.Text()
+			level := string(n.Level())
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.alerts = append(h.alerts, webhookAlertRec{level, title, body})

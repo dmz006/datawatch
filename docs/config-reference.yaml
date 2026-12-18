@@ -1750,8 +1750,7 @@ autonomous:
   # protected_paths: list of strings (YAML list; a comma separated string on
   # the command line, the chat channel and PUT /api/config). Default: unset,
   # which reads the default list: the project rules file
-  # (autonomous.rules_file, AGENT.md when unset),
-  # docs/plans/2026-10-17-supervisor-rules-and-lessons.md, CODEOWNERS and
+  # (autonomous.rules_file, AGENT.md when unset), CODEOWNERS and
   # .github/workflows/. The paths an Automaton task may not change without a
   # decision. Each entry is repository-relative and is one of three forms,
   # matched case-sensitively: a file (`CODEOWNERS`), a directory (a trailing
@@ -1992,10 +1991,10 @@ autonomous:
     #   write paths). A run in progress older than this many whole minutes is
     #   reported as hung. Unset reads the 60-minute default.
     # security_workflows: the workflow names to watch for the security signals.
-    #   Unset reads the default list [CodeQL, dependency-review, owasp-zap,
-    #   secret-scan, security-scan]; an explicitly empty list means no security
-    #   workflows are watched. An empty workflow name is refused on the write
-    #   paths.
+    #   No names are shipped: unset and an explicitly empty list both mean that
+    #   no run is treated as a security run, and each recorded run carries a
+    #   note saying none are named. List your repository's own workflow names.
+    #   An empty workflow name is refused on the write paths.
     # delete_superseded: report (default; empty also reads report) or delete —
     #   any other value is refused on the write paths. report only names a
     #   superseded failed run (a later green run of the same workflow on a
@@ -2022,14 +2021,16 @@ autonomous:
       alert_minutes: 30
       tag_count: 5
       hung_after_minutes: 60
-      security_workflows: [CodeQL, dependency-review, owasp-zap, secret-scan, security-scan]
+      security_workflows: []
       delete_superseded: report
     # Dependency update: the weekly Automation that updates every dependency
     # together. Operator docs: docs/howto/automation-dependency-update.md.
     dependency_update:
-      # enabled: run the weekly update Automation. Default true; allowed: true
-      # or false. See docs/howto/automation-dependency-update.md.
-      enabled: true
+      # enabled: run the weekly update Automation. Default false (off); it needs
+      # scripts/dependency-outdated.sh and scripts/dependency-update-summary.py
+      # in the repository. Allowed: true or false.
+      # See docs/howto/automation-dependency-update.md.
+      enabled: false
       # schedule: when the run starts, in the daemon's local time. Default
       # 'monday 05:00'; allowed form: 'weekday HH:MM' (monday..sunday, 24-hour).
       schedule: "monday 05:00"
@@ -2044,9 +2045,8 @@ autonomous:
     # default is applied in exactly one place (the EffectiveMode accessor),
     # so no call site hard-codes it.
     # The security workflow set is not a key here: it is read from
-    # repo_ci_watch.security_workflows above (unset reads
-    # [CodeQL, dependency-review, owasp-zap, secret-scan, security-scan]),
-    # and the alert time is the existing
+    # repo_ci_watch.security_workflows above (unset names none, so no run
+    # is assessed), and the alert time is the existing
     # autonomous.automation.triage_alert_minutes above.
     # Every key is settable at runtime, with no restart, on every
     # configuration channel:
@@ -3889,11 +3889,11 @@ autonomous:
     # Risk classes by name: tags on the Automaton or path globs on the files its
     # tasks touch ("dir/**" matches everything under dir). An entry with a
     # built-in name replaces the built-in. Built-ins are security (tag security;
-    # globs security/**, internal/server/auth*) and design (tags design, ui).
+    # glob security/**) and design (tags design, ui).
     classes:
       security:
         tags: [security]
-        path_globs: ["security/**", "internal/server/auth*"]
+        path_globs: ["security/**"]
       design:
         tags: [design, ui]
   # Task-type routing table: map each task type to a worker and verification LLM
@@ -4001,8 +4001,8 @@ autonomous:
   # web app and by `datawatch llm classifier verdicts`.
   verification_record_scores: true
   # Scope-breadth classifier. When true, a task whose verification fails on its
-  # content is asked whether it bundles several separable units, and the failure
-  # is marked scope_too_broad so the split signal can act on it. Needs a
+  # content is asked whether it bundles several separable units, and the answer
+  # is recorded in the decision log (nothing acts on it yet). Needs a
   # classify-mode judge (see the llm verification_mode setting). Default false.
   scope_breadth_enabled: false
   # Judge routing (PRD guardrail, plan-review and other autonomous judges).
@@ -4741,7 +4741,7 @@ autonomous:
     deps_enabled: true
     fail_on_severity: error # info | warning | error | critical
     max_findings: 0 # 0 = unlimited
-    rules_grader_enabled: false # LLM verdict on findings; needs an ask-compatible backend
+    rules_grader_enabled: false # LLM verdict on findings; graded through the judge routing
     fix_loop_enabled: false # auto-create a fix child-PRD on scan failure
     fix_loop_max_retries: 0
     # BL406 — the fourth, operator-defined scan category. Each entry:
@@ -4749,32 +4749,28 @@ autonomous:
     #  granularity: task_complete|story_complete|prd_complete,
     #  pattern, severity, action: ""|file_upstream_issue, upstream_target}.
     # Full-replace via PUT, not a merge — omit the key entirely to leave
-    # the existing list untouched. Default (shown here) is one built-in
-    # rule, shipped on by default once the engine existed (BL406 Phase
-    # 2): a story must inherit its parent plan's declared Parity
-    # surface — a candidate detector (warning, not error), since "was
-    # there a stated reason" for a narrowed surface needs the
-    # rules_grader_enabled LLM judgment call below, not a regex alone.
-    project_rules:
-      - id: parity-inheritance
-        name: "Story must inherit the parent plan's Parity surface"
-        type: parity
-        granularity: story_complete
-        severity: warning
-      # BL406 Phase 5 / B112, AGENT.md's BL384 mitigation #3 — opt-in,
-      # NOT shipped on by default like parity-inheritance above. Flags
-      # a task spec containing code-creation language ("Implement ...",
-      # "Write code for ...", "Create .go files ...") whenever the
-      # parent PRD spec itself declares doc-only/no-code-changes work.
-      # Deliberately conditional on that PRD-level signal — a normal
-      # PRD with no such constraint saying "Implement X" is expected
-      # work, not drift, so defaulting this rule on would false-positive
-      # on the common case. Uncomment to opt in for doc-only PRDs:
-      # - id: scope-drift
-      #   name: "Task spec must not contain code-creation language in a doc-only PRD"
-      #   type: scope_drift
-      #   granularity: task_complete
-      #   severity: warning
+    # the existing list untouched. No rule ships by default.
+    project_rules: []
+    # Examples a project can add. Replace the line above with the entries you want.
+    #
+    # A story must name the surfaces that its parent plan's "## Parity surface"
+    # section names. A candidate detector (warning, not error): whether a
+    # narrowed surface has a stated reason is for rules_grader_enabled to judge.
+    # project_rules:
+    #   - id: parity-inheritance
+    #     name: "Story must inherit the parent plan's Parity surface"
+    #     type: parity
+    #     granularity: story_complete
+    #     severity: warning
+    #
+    # A task spec with code-creation language ("Implement ...", "Write code
+    # for ...", "Create .go files ...") in an Automaton whose own spec declares
+    # doc-only/no-code-changes work:
+    #   - id: scope-drift
+    #     name: "Task spec must not contain code-creation language in a doc-only PRD"
+    #     type: scope_drift
+    #     granularity: task_complete
+    #     severity: warning
 
   # ── BL406 — project-rules enforcement ──
   # rules_file/context_file are operator-configured paths, never
@@ -4983,9 +4979,7 @@ autonomous:
       # Paths whose change is operator-visible; a change touching one is never
       # a tiny fix. Default (shown).
       operator_visible_path_globs:
-        - "internal/server/web/**"
         - "cmd/**"
-        - "internal/server/api.go"
     # Per-project overrides, keyed by project name. An entry may set any batch.*
     # or tiny_fix.* key above (not `enabled`); only the keys it sets replace the
     # block value. Over the API: autonomous.defect_queue.projects.<project>.

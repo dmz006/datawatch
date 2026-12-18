@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // fakeAlertClock is a settable clock for the daily check.
@@ -43,7 +45,8 @@ func (f *unlandedAlertFixture) list(context.Context) ([]UnlandedBranch, error) {
 	return f.branches, f.listErr
 }
 
-func (f *unlandedAlertFixture) alert(title, body string) {
+func (f *unlandedAlertFixture) alert(n alertspkg.Notice) {
+	title, body := n.Text()
 	f.alerts = append(f.alerts, title+"\n"+body)
 }
 
@@ -117,7 +120,7 @@ func TestUnlandedAlertAboveThresholdOncePerDay(t *testing.T) {
 		t.Fatalf("branch lists on day 1 = %d, want 1 (an alerted day must not list again)", f.lists)
 	}
 	got := f.alerts[0]
-	for _, want := range []string{unlandedAlertTitle, "5 pending Automaton branches", "threshold 3", "automaton/e (Work e)", "5d 0h"} {
+	for _, want := range []string{"Pending Automaton branches above threshold", "5 pending Automaton branches", "threshold 3", "automaton/e (Work e)", "5d 0h"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("alert %q lacks %q", got, want)
 		}
@@ -290,7 +293,9 @@ func TestManagerUnlandedAlertConfig(t *testing.T) {
 	branches := pendingBranches(alertDay1, 3)
 	m.unlandedAlertList = func(context.Context) ([]UnlandedBranch, error) { return branches, nil }
 	var alerts []string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, level+"|"+title+"|"+body)
 		return "id"
 	})
@@ -316,7 +321,7 @@ func TestManagerUnlandedAlertConfig(t *testing.T) {
 	if res := m.UnlandedAlertCheck(context.Background()); res.Outcome != UnlandedAlertRaised || res.Threshold != 2 {
 		t.Fatalf("enabled: %+v", res)
 	}
-	if len(alerts) != 1 || !strings.HasPrefix(alerts[0], "warn|"+unlandedAlertTitle+"|3 pending Automaton branches") {
+	if len(alerts) != 1 || !strings.HasPrefix(alerts[0], "warn|"+"Pending Automaton branches above threshold"+"|3 pending Automaton branches") {
 		t.Fatalf("alerts = %v", alerts)
 	}
 	if len(audits) != 1 || audits[0] != "autonomous_unlanded_alert" {

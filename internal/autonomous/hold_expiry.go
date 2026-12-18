@@ -10,9 +10,10 @@
 package autonomous
 
 import (
-	"fmt"
 	"log"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // holdExpiredDecisionKind is the audit entry recorded once per expired hold.
@@ -95,7 +96,5 @@ func (m *Manager) alertHoldExpired(prd *PRD, holdReason string) {
 	if title == "" {
 		title = prd.ID
 	}
-	body := fmt.Sprintf("Automaton %q was on hold (reason: %s); its hold-until time has passed. The Automaton stays held and is ready to review: release the hold, or give it a new hold-until time.",
-		title, holdReason)
-	fn("warn", "Automaton hold expired", body)
+	fn(alerts.CodeAutomatonHoldExpired.Notice(alerts.LevelWarn, title, holdReason))
 }

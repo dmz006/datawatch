@@ -16,6 +16,7 @@ package server
 import (
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/autonomous"
@@ -139,28 +140,36 @@ func (s *Server) notifyQuestionRaised(q autonomous.Question) {
 		if q.Priority == autonomous.QuestionPriorityHigh &&
 			(s.cfg == nil || s.cfg.Autonomous.Questions.EffectiveNotifyAlert()) &&
 			s.alertStore != nil {
-			title := "Operator question raised (high priority): " + q.ID
-			if q.Label != "" {
-				title += " — " + q.Label
-			}
-			body := q.Text
-			if len(q.Options) > 0 {
-				var parts []string
-				for _, o := range q.Options {
-					p := o.Label
-					if p == "" {
-						p = o.ID
-					}
-					parts = append(parts, p)
-				}
-				body = strings.TrimSpace(q.Text + "  Options: " + strings.Join(parts, " / "))
-			}
-			a := s.alertStore.Add(alerts.LevelWarn, title, body, q.SessionID)
+			a := s.alertStore.AddNotice(highPriorityQuestionNotice(q), q.SessionID)
 			if s.hub != nil {
 				s.hub.BroadcastAlert(a)
 			}
 		}
 	}()
+}
+
+func highPriorityQuestionNotice(q autonomous.Question) alerts.Notice {
+	text := q.Text
+	if len(q.Options) == 0 {
+		if q.Label != "" {
+			return alerts.CodeOperatorQuestionRaisedLabelled.Notice(alerts.LevelWarn, q.ID, q.Label, text)
+		}
+		return alerts.CodeOperatorQuestionRaised.Notice(alerts.LevelWarn, q.ID, text)
+	}
+	var parts []string
+	for _, o := range q.Options {
+		p := o.Label
+		if p == "" {
+			p = o.ID
+		}
+		parts = append(parts, p)
+	}
+	text = strings.TrimLeftFunc(text, unicode.IsSpace)
+	options := strings.TrimRightFunc(strings.Join(parts, " / "), unicode.IsSpace)
+	if q.Label != "" {
+		return alerts.CodeOperatorQuestionRaisedLabelledOptions.Notice(alerts.LevelWarn, q.ID, q.Label, text, options)
+	}
+	return alerts.CodeOperatorQuestionRaisedOptions.Notice(alerts.LevelWarn, q.ID, text, options)
 }
 
 // WaitQuestionNotifies blocks until every raise fan-out goroutine that

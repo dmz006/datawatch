@@ -140,7 +140,7 @@ func BuiltInRiskClasses() map[string]RiskClass {
 		"security": {
 			Name:      "security",
 			Tags:      []string{"security"},
-			PathGlobs: []string{"security/**", "internal/server/auth*"},
+			PathGlobs: []string{"security/**"},
 		},
 		"design": {
 			Name: "design",

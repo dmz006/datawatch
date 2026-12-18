@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/server"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -55,15 +56,21 @@ func sendThroughDaemon(cfg *config.Config, id, text, source string) (answered bo
 	}
 	// The command endpoint reports a refused send in a successful response.
 	var out struct {
-		Result string `json:"result"`
+		Code   string   `json:"code"`
+		Args   []string `json:"args"`
+		Failed bool     `json:"failed"`
 	}
-	if json.Unmarshal(reply.body, &out) != nil || out.Result == "" {
+	if json.Unmarshal(reply.body, &out) != nil || out.Code == "" {
 		return true, "", errors.New("the daemon's answer could not be read, so the input may not have been sent")
 	}
-	if msg, failed := strings.CutPrefix(out.Result, "Error: "); failed {
-		return true, "", errors.New(msg)
+	if !out.Failed {
+		return true, "", nil
 	}
-	return true, "", nil
+	text, textErr := server.ReplyFailureText(out.Code, out.Args)
+	if textErr != nil {
+		return true, "", textErr
+	}
+	return true, "", errors.New(text)
 }
 
 type sendReply struct {

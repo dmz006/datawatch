@@ -871,6 +871,64 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// Source: AGENT.md:28 and the library's own header (a script that sources the daemon library keeps its
+// EXIT cleanup on every start, with an inherited ignored signal or without one).
+func TestDaemonLibraryRerunUnderIgnoredHup(t *testing.T) {
+	bash := dcBash(t)
+	root := dcRepoRoot(t)
+	lib := filepath.Join(root, "scripts", "test-daemon-lib.sh")
+	const ignoreHup = `trap "" HUP; exec "$0" "$@"`
+	const inline = "set -u\nsource \"$1\"\ntd_install_traps\necho REACHED\ntrap -p EXIT\n"
+
+	env := func() []string {
+		return dcEnv("TD_STATE_DIR="+t.TempDir(), "TD_REEXEC_GUARD=")
+	}
+	hasTrap := func(out, handler, sig string) bool {
+		for _, line := range strings.Split(out, "\n") {
+			if strings.HasPrefix(line, "trap ") && strings.Contains(line, handler) && strings.HasSuffix(line, sig) {
+				return true
+			}
+		}
+		return false
+	}
+	check := func(t *testing.T, out string, code int, handler, sig string) {
+		t.Helper()
+		if code != 0 {
+			t.Errorf("exit status %d, want 0\n%s", code, out)
+		}
+		reached := 0
+		for _, line := range strings.Split(out, "\n") {
+			if line == "REACHED" {
+				reached++
+			}
+		}
+		if reached != 1 {
+			t.Errorf("REACHED printed %d times, want 1\n%s", reached, out)
+		}
+		if !hasTrap(out, handler, sig) {
+			t.Errorf("no %s trap naming %s\n%s", sig, handler, out)
+		}
+	}
+
+	t.Run("InlineDriverHupIgnored", func(t *testing.T) {
+		out, code := dcRun(t, root, env(), bash, "-c", ignoreHup, bash, "-c", inline, "runner", lib)
+		check(t, out, code, "_td_on_exit", "EXIT")
+	})
+	t.Run("InlineDriverDefaultSignals", func(t *testing.T) {
+		out, code := dcRun(t, root, env(), bash, "-c", inline, "runner", lib)
+		check(t, out, code, "_td_on_exit", "EXIT")
+	})
+	t.Run("ScriptFileDriverHupIgnoredStillReruns", func(t *testing.T) {
+		driver := filepath.Join(t.TempDir(), "driver.sh")
+		body := "#!/usr/bin/env bash\nset -u\nsource \"$1\"\ntd_install_traps \"$@\"\necho REACHED\ntrap -p HUP\n"
+		if err := os.WriteFile(driver, []byte(body), 0o755); err != nil {
+			t.Fatalf("write driver: %v", err)
+		}
+		out, code := dcRun(t, root, env(), bash, "-c", ignoreHup, bash, driver, lib)
+		check(t, out, code, "_td_on_signal HUP", "HUP")
+	})
+}
+
 // Source: AGENT.md:58 (Test Rule: cleanup stops only what the run started); a signalled smoke inside a runner must leave the runner's daemon alive.
 func TestSmokeRunEndsOnlyItsOwnDaemon(t *testing.T) {
 	if testing.Short() {

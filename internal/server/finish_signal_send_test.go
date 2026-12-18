@@ -70,8 +70,8 @@ func TestSessionSendAndSendkeyToASignalledWorkerSayWhy(t *testing.T) {
 		t.Errorf("send answer = %d %q, want a refusal with the reason", rr.Code, rr.Body.String())
 	}
 	for name, got := range map[string]string{
-		"sendkey": s.executeCommand(router.Command{}, "sendkey "+id+": Enter", "test"),
-		"send":    s.executeCommand(router.Command{Type: router.CmdSend, SessionID: id, Text: "MSG-command"}, "", "test"),
+		"sendkey": renderedReply(t, s.executeCommand(router.Command{}, "sendkey "+id+": Enter", "test")),
+		"send":    renderedReply(t, s.executeCommand(router.Command{Type: router.CmdSend, SessionID: id, Text: "MSG-command"}, "", "test")),
 	} {
 		if !strings.HasPrefix(got, "Error: not delivered") {
 			t.Errorf("%s answer = %q, want the reason", name, got)

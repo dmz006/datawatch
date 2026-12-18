@@ -8,9 +8,7 @@
 package autonomous
 
 import (
-	"fmt"
-	"strings"
-
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/mergeshadow"
 )
 
@@ -55,18 +53,11 @@ func (m *Manager) intermittentDefectRows() []IntermittentDefectRow {
 	return rows
 }
 
-// intermittentAlertTitle is the plain alert title: the test name.
-func intermittentAlertTitle(d mergeshadow.IntermittentDefect) string { return d.Test }
-
-// intermittentAlertBody says what happened in plain words.
-func intermittentAlertBody(d mergeshadow.IntermittentDefect) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "This test failed on the first run of the merge shadow test gate and passed on the rerun, so the Automaton's merge is not blocked. It is a defect in the test or the code. Commit under test: %s. Date: %s.", d.Commit, d.Date)
+func intermittentAlertNotice(d mergeshadow.IntermittentDefect) alerts.Notice {
 	if d.Message != "" {
-		fmt.Fprintf(&b, " Failure: %s", d.Message)
+		return alerts.CodeIntermittentDefectFailure.Notice(alerts.LevelWarn, d.Test, d.Commit, d.Date, d.Message)
 	}
-	b.WriteString(" The record is on the Housekeeping repairs card.")
-	return b.String()
+	return alerts.CodeIntermittentDefect.Notice(alerts.LevelWarn, d.Test, d.Commit, d.Date)
 }
 
 // raiseIntermittentDefectAlerts raises one warn alert per newly created record
@@ -84,6 +75,6 @@ func (m *Manager) raiseIntermittentDefectAlerts(defects []mergeshadow.Intermitte
 		return
 	}
 	for _, d := range defects {
-		sink("warn", intermittentAlertTitle(d), intermittentAlertBody(d))
+		sink(intermittentAlertNotice(d))
 	}
 }

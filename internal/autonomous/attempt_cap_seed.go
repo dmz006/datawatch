@@ -21,8 +21,11 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -31,8 +34,6 @@ const (
 	attemptCapSeedMarker = "attempt-count-seeded"
 	// attemptCapSeedQuestionAsker is the asked_by of the grouped question.
 	attemptCapSeedQuestionAsker = "attempt-cap-seed"
-	// attemptCapSeedAlertTitle is the title of the one alert per Automaton.
-	attemptCapSeedAlertTitle = "Automaton tasks held at the attempt cap"
 	// attemptCapActionKeepHeld is the question option that leaves the tasks held.
 	attemptCapActionKeepHeld = "keep_held"
 	// attemptCapSeedListMax is how many held tasks the question text names.
@@ -192,11 +193,8 @@ func (m *Manager) raiseAttemptCapSeedAlert(prd *PRD, held []seedHeldTask) {
 		return
 	}
 	_, maxTotal := m.attemptCapConfig(prd)
-	alert("error", attemptCapSeedAlertTitle, fmt.Sprintf(
-		"Automaton: %s (%s)\nTasks held: %d (attempt cap %d): %s\n"+
-			"These tasks ran before the cap existed and their history already shows more attempts than the cap allows. "+
-			"Nothing starts them again until you answer the operator question for the Automaton, or force-reset a task.",
-		prd.ID, prd.Title, len(held), maxTotal, seedHeldList(held)))
+	alert(alerts.CodeAutomatonTasksHeldAtAttemptCap.Notice(alerts.LevelError,
+		prd.ID, prd.Title, strconv.Itoa(len(held)), strconv.Itoa(maxTotal), seedHeldList(held)))
 }
 
 // attemptCapSeedQuestionKey is the dedupe key of the grouped question of one

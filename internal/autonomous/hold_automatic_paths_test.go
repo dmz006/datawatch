@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/supervisorloop"
 )
@@ -130,7 +131,8 @@ func (r *holdAutoRig) build() *holdAutoRig {
 		defer r.mu.Unlock()
 		r.audits = append(r.audits, action)
 	})
-	m.SetAlertFn(func(title, _ string) {
+	m.SetAlertFn(func(n alerts.Notice) {
+		title, _ := n.Text()
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, title)

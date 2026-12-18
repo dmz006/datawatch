@@ -356,3 +356,36 @@ func TestPlanningRoutingRulePlannerIsolation(t *testing.T) {
 		t.Fatalf("later decision = %+v, want mutated planner", d2.Planners[0])
 	}
 }
+
+// Source: docs/howto/automata-planning-routing.md, "Risk classes and path globs": security is built in with tag `security` and path glob `security/**`; a class defined with a built-in name replaces the built-in.
+func TestPlanningRoutingBuiltInSecurityClassHasNoProjectSourcePath(t *testing.T) {
+	own := map[string]config.RiskClass{
+		"security": {Name: "security", PathGlobs: []string{"internal/server/auth*"}},
+	}
+	cases := []struct {
+		name    string
+		classes map[string]config.RiskClass
+		in      RouteInput
+		want    bool
+	}{
+		{"auth-file-untagged", nil, RouteInput{Files: []string{"internal/server/auth.go"}}, false},
+		{"author-file-untagged", nil, RouteInput{Files: []string{"internal/server/author.go"}}, false},
+		{"tag", nil, RouteInput{Tags: []string{"security"}}, true},
+		{"security-folder", nil, RouteInput{Files: []string{"security/policy.md"}}, true},
+		{"configured-own-path", own, RouteInput{Files: []string{"internal/server/auth.go"}}, true},
+		{"configured-replaces-folder", own, RouteInput{Files: []string{"security/policy.md"}}, false},
+		{"configured-replaces-tag", own, RouteInput{Tags: []string{"security"}}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := enabledRoutingCfg(routingRule("sec", "b", "m", config.PlanningMatch{RiskClass: []string{"security"}}))
+			if tc.classes != nil {
+				cfg.Classes = tc.classes
+			}
+			d := RoutePlanner(tc.in, cfg, fixedRoutingNow)
+			if got := d.Reason == RouteReasonRuleMatched; got != tc.want {
+				t.Fatalf("decision = %+v, want matched=%v", d, tc.want)
+			}
+		})
+	}
+}

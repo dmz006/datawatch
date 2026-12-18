@@ -147,10 +147,11 @@ type nodeAlert struct {
 	body  string
 }
 
-func (r *recordingAlerts) Add(level alerts.Level, title, body, _ string) *alerts.Alert {
+func (r *recordingAlerts) AddSystemNotice(n alerts.Notice) *alerts.Alert {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.got = append(r.got, nodeAlert{level: level, title: title, body: body})
+	title, body := n.Text()
+	r.got = append(r.got, nodeAlert{level: n.Level(), title: title, body: body})
 	return nil
 }
 

@@ -166,7 +166,7 @@ func TestAttemptCap_CapReachedHoldsAndRaisesQuestion(t *testing.T) {
 	if got.FailureReason == nil || got.FailureReason.Source != attemptCapHoldSource {
 		t.Fatalf("FailureReason = %+v, want source %q", got.FailureReason, attemptCapHoldSource)
 	}
-	if n := len(alertsTitled(&r.alerts, attemptCapAlertTitle)); n != 1 {
+	if n := len(alertsTitled(&r.alerts, "Automaton task reached its attempt cap")); n != 1 {
 		t.Fatalf("cap alerts = %d, want 1", n)
 	}
 	open := r.store.List(QuestionFilter{State: QuestionOpen, Asker: attemptCapQuestionAsker, PRDID: r.prd.ID, Limit: 10})

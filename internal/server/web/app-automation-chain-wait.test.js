@@ -362,26 +362,41 @@ test('the Inbox tile of a decision wait question carries the same waiting-for-yo
 });
 
 const WAIT_ALERT = {
-  id: 'al1', level: 'warn', title: 'Automation waiting for you', created_at: new Date().toISOString(),
-  body: 'Automation "Chained" (a1b2c3d4): member d1 is waiting for your answer to question q-abc12: Is the build good enough?\nOnly this branch waits; the Automation is not blocked and its other branches keep running.',
+  id: 'al1', level: 'warn', code: 'automation_waiting_for_you', prompt: true, created_at: new Date().toISOString(),
+  args: ['Chained', 'a1b2c3d4', 'd1', 'q-abc12', 'Is the build good enough?'],
+};
+const WAIT_BUNDLE = {
+  daemon_alert_automation_waiting_for_you_title: 'Automation waiting for you',
+  daemon_alert_automation_waiting_for_you_body: 'Automation "%1$s" (%2$s): member %3$s is waiting for your answer to question %4$s: %5$s\nOnly this branch waits; the Automation is not blocked and its other branches keep running.',
+  daemon_alert_external_title: '%1$s',
+  daemon_alert_external_body: '%2$s',
 };
 
-test('the alert of a decision wait finds its question id and gets an answer link', () => {
+function loadAppWithWaitBundle() {
   const sb = loadApp();
+  sb._i18n.bundle = Object.assign({}, require('./locales/en.json'), WAIT_BUNDLE);
+  return sb;
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+test('the alert of a decision wait finds its question id and gets an answer link', () => {
+  const sb = loadAppWithWaitBundle();
   assert.equal(sb._alertDecisionWaitQuestionId(WAIT_ALERT), 'q-abc12');
-  assert.equal(sb._alertDecisionWaitQuestionId({ title: 'Automation blocked', body: 'to question q-1: x' }), '');
-  assert.equal(sb._alertDecisionWaitQuestionId({ title: 'Automation waiting for you', body: 'no id here' }), '');
+  assert.equal(sb._alertDecisionWaitQuestionId({ code: 'external', args: ['Automation blocked', 'to question q-1: x', '', 'q-9'] }), '');
+  assert.equal(sb._alertDecisionWaitQuestionId({ code: 'automation_waiting_for_you', args: ['a', 'b', 'c'] }), '');
+  assert.equal(sb._alertDecisionWaitQuestionId({ code: 'automation_waiting_for_you' }), '');
   assert.equal(sb._alertDecisionWaitQuestionId(null), '');
   const html = sb.renderAlertCard(WAIT_ALERT, 'unknown', true, []);
   assert.match(html, /data-decision-wait="true"/);
   assert.match(html, /data-answer-question="q-abc12"[^>]*>Answer the question</);
   assert.match(html, /Automation waiting for you/);
-  const plainAlert = sb.renderAlertCard({ id: 'al2', level: 'info', title: 'Done', body: 'ok', created_at: WAIT_ALERT.created_at }, 'unknown', true, []);
+  const plainAlert = sb.renderAlertCard({ id: 'al2', level: 'info', code: 'external', args: ['Done', 'ok'], created_at: WAIT_ALERT.created_at }, 'unknown', true, []);
   assert.doesNotMatch(plainAlert, /automation-wait-answer-btn/);
 });
 
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 test('a waiting alert is counted as needing the operator, not as an error', () => {
-  const sb = loadApp();
+  const sb = loadAppWithWaitBundle();
   assert.equal(sb._alertCategory(WAIT_ALERT, 'unknown'), 'prompt');
 });
 

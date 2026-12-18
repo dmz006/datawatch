@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/mergeshadow"
 )
 
@@ -65,7 +66,9 @@ func TestIntermittentAlertRaisedWithPlainTitle(t *testing.T) {
 	type alert struct{ level, title, body string }
 	var got []alert
 	m := &Manager{}
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		got = append(got, alert{level, title, body})
 		return ""
 	})
@@ -111,7 +114,11 @@ func TestIntermittentFinishHookAlertsOnce(t *testing.T) {
 
 	m := shadowManager(t)
 	var titles []string
-	m.SetAlertSink(func(_, title, _ string) string { titles = append(titles, title); return "" })
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, _ := n.Text()
+		titles = append(titles, title)
+		return ""
+	})
 
 	for i := 0; i < 2; i++ {
 		done := m.startMergeShadow(finishedShadowPRD(repo))

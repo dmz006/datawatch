@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/pause"
 )
 
@@ -125,7 +126,8 @@ func probeRig(t *testing.T) (*fwRig, string) {
 func TestProbeDigestHeldWhilePaused(t *testing.T) {
 	r, _ := probeRig(t)
 	sent := 0
-	r.h.m.SetAlertSink(func(_, title, _ string) string {
+	r.h.m.SetAlertSink(func(n alerts.Notice) string {
+		title, _ := n.Text()
 		if strings.HasPrefix(title, "Finished work waiting") {
 			sent++
 		}

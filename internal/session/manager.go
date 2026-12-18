@@ -24,6 +24,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
@@ -476,7 +477,7 @@ type Manager struct {
 	// notDelivered holds the refused messages already named, and
 	// notDeliveredHook who is told of one (finish_signal_send.go; mu).
 	notDelivered     sync.Map
-	notDeliveredHook func(sessionID, title, body string)
+	notDeliveredHook func(sessionID string, n alerts.Notice)
 	// hookTurnOpen marks a session whose hooks showed a turn running that has
 	// not stopped yet, and finishedIdle holds the screens of finished sessions
 	// being timed (see finished_idle.go). Both guarded by mu.
@@ -565,7 +566,7 @@ type Manager struct {
 	onSessionStart []func(sess *Session)
 	// sessionNotice raises one operator notice about sessions; endedAtStart
 	// and silentNoticed hold what it still has to say or has said.
-	sessionNotice func(title, body string)
+	sessionNotice func(n alerts.Notice)
 	endedAtStart  []string
 	lostTerminals []string
 	issuedIDs     map[string]bool
@@ -713,9 +714,8 @@ type Manager struct {
 	secretScanAuditFn audit.SecretScanReporter
 
 	// pushAlertFn delivers operator alerts for one-shot push failures.
-	// Called as fn("warn", title, body). Nil = no alert (state still
-	// recorded on the session).
-	pushAlertFn func(level, title, body string)
+	// Nil = no alert (state still recorded on the session).
+	pushAlertFn func(n alerts.Notice)
 
 	// probeClaudeAliveFunc (BL355) — test injection point; overrides probeClaudeAlive.
 	probeClaudeAliveFunc func(sess *Session) bool
@@ -4972,6 +4972,44 @@ func (m *Manager) CapturePaneVisible(fullID string) (string, error) {
 		return "", nil
 	}
 	return m.tmux.CapturePaneVisible(sess.TmuxSession)
+}
+
+func (m *Manager) PaneScreenState(fullID string) (alternateOn, inMode bool, err error) {
+	name, err := m.paneTmuxName(fullID)
+	if err != nil {
+		return false, false, err
+	}
+	return m.tmux.PaneScreenState(name)
+}
+
+func (m *Manager) EnterCopyMode(fullID string) error {
+	name, err := m.paneTmuxName(fullID)
+	if err != nil {
+		return err
+	}
+	return m.tmux.EnterCopyMode(name)
+}
+
+func (m *Manager) SendPaneKeys(fullID string, keys ...string) error {
+	name, err := m.paneTmuxName(fullID)
+	if err != nil {
+		return err
+	}
+	return m.tmux.SendPaneKeys(name, keys...)
+}
+
+func (m *Manager) paneTmuxName(fullID string) (string, error) {
+	sess, ok := m.store.Get(fullID)
+	if !ok {
+		sess, ok = m.store.GetByShortID(fullID)
+		if !ok {
+			return "", fmt.Errorf("session not found: %s", fullID)
+		}
+	}
+	if sess.TmuxSession == "" {
+		return "", fmt.Errorf("session %s has no tmux pane", fullID)
+	}
+	return sess.TmuxSession, nil
 }
 
 // SendRawKeys sends literal bytes to the tmux session (for interactive terminal).

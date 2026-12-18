@@ -350,7 +350,7 @@ test('(c) the server button still carries icon, status dot and name in the marku
   const b = child('serverPickerBtn');
   assert.match(b.inner, /<svg[^>]*class="header-server-icon"[^>]*aria-hidden="true"/);
   assert.match(b.inner, /id="serverPickerDot"[^>]*aria-hidden="true"/);
-  assert.match(b.inner, /<span id="serverPickerName" class="header-server-name">[^<]+<\/span>/);
+  assert.match(b.inner, /<span id="serverPickerName" class="header-server-name" data-i18n="server_local_label">[^<]+<\/span>/);
   assert.ok(b.attrs['aria-label'] && b.attrs.title, 'label and title hold the name that the narrow button hides');
 });
 

@@ -90,3 +90,19 @@ func TestDependencyUpdateConfigureRefusesInvalid(t *testing.T) {
 		t.Fatalf("reply lacks the allowed form: %q", (*sent)[0])
 	}
 }
+
+// Source: docs/howto/automation-dependency-update.md, "How to turn it on": an unset key reads false.
+func TestDependencyUpdateConfigureEnabledRefusalNamesUnsetFalse(t *testing.T) {
+	store := map[string]string{}
+	calls := 0
+	r, wg, sent := newDependencyUpdateRouter(t, store, &calls)
+	wg.Add(1)
+	r.handleConfigure(Command{Type: CmdConfigure, Text: "autonomous.automation.dependency_update.enabled=maybe"})
+	wg.Wait()
+	if !strings.Contains((*sent)[0], "unset reads false") {
+		t.Fatalf("reply lacks the unset default: %q", (*sent)[0])
+	}
+	if strings.Contains((*sent)[0], "unset reads true") {
+		t.Fatalf("reply still says unset reads true: %q", (*sent)[0])
+	}
+}

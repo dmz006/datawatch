@@ -68,7 +68,7 @@ datawatch automation create --name nightly \
 datawatch automation activate <id>
 ```
 
-Add `--goal "<text>"` to say what the Automation is for; the planner and the workers of its members are given it. `datawatch automation update <id> --goal ""` clears it, but like every `update` it also replaces the description, budget and defaults it is not given, so use it only on an Automation that has none of them.
+Add `--goal "<text>"` to say what the Automation is for; the planner and the workers of its members are given it. `datawatch automation update <id> --goal ""` clears it; every other setting stays as it is.
 
 MCP: `automation_create` (`name`, `entry_member_id`, `members`), then
 `automation_activate`. REST: `POST /api/automations`, then
@@ -160,11 +160,10 @@ completed, failed or cancelled, the next waiting member starts, again in member
 order. A daemon restart keeps the waiting members waiting and starts them as
 slots free. No member kind other than a fork takes the field.
 
-To change the limit on an Automation that is already running, without
-resending the whole record (an update replaces the description, budget and
-defaults it is not given), use the dedicated call. It changes only the limit,
-and on an active Automation it takes effect at once: raising or clearing the
-limit starts the waiting members, and lowering it never stops a running member.
+To change the limit on an Automation that is already running, use the
+dedicated call. It changes only the limit, and on an active Automation it takes
+effect at once: raising or clearing the limit starts the waiting members, and
+lowering it never stops a running member.
 Add `member` (CLI), `member_id` (REST, MCP) or `member=` (chat) naming a fork to
 change that fork's limit instead.
 

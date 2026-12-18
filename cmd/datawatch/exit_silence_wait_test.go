@@ -94,7 +94,7 @@ func TestExitSilenceWait_WiredIntoWaitLoop(t *testing.T) {
 	for _, want := range []string{
 		"exitSilenceTick(",
 		"autonomouspkg.NewExitSilenceTracker(",
-		"Task session exited silently",
+		"alertspkg.CodeTaskSessionExitedSilently.Notice(",
 		"autonomouspkg.ExitSilenceError(reason)",
 	} {
 		if !contains(src, want) {

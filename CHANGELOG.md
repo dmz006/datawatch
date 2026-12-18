@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A housekeeping repair in report mode (or a case skipped as unsafe) is now
+  listed and logged once, not on every pass. It is listed again when what it says
+  changes, or when it goes away and comes back. A restart does not repeat it.
+- Updating an Automation now changes only the fields that are given. Before, an update that carried
+  only a goal also cleared the description, budget, project folder and model defaults, and every
+  update over the API cleared the planning model. To clear a value, send it as `""` (or
+  `"budget_policy": null`); leaving it out keeps it.
+
 ## v9.188.22 — compaction note fix, status history, rules requests, trust levels, cache sweep removed, decision history
 
 

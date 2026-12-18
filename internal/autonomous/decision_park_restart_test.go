@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -288,7 +289,9 @@ func newRestartRig(t *testing.T) *restartRig {
 		f.to = append(f.to, sessionID)
 		return nil
 	})
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		f.smu.Lock()
 		defer f.smu.Unlock()
 		f.alerts = append(f.alerts, level+"|"+title+"|"+body)

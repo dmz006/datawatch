@@ -115,13 +115,16 @@ number, a boolean, an array) is still a parse error.
 
 A planning answer that is valid JSON but still has a field that cannot be
 parsed is classified as a content failure, not the terminal invalid-response
-class: the planner wrote an answer, and the defect is one it can fix. Output
-that is not valid JSON, is empty, is over the size bound or makes the parser
-panic stays the terminal invalid-response class and takes no retry — see
-[Decompose output unparseable](../glossary.md#decompose-output-unparseable). It is retried
-within the content budget — one retry at the default configuration —
+class: the planner wrote an answer, and the defect is one it can fix. It is
+retried within the content budget — one retry at the default configuration —
 and the retry prompt carries the parse error back to the planner as the next
-attempt's guidance.
+attempt's guidance. A reply that is not valid JSON takes the same retry, and
+the guidance adds what is needed: one valid JSON object of the shape the
+prompt names, with nothing before or after it. When that budget is spent the
+failure is recorded as the terminal invalid-response class, as before. An
+empty reply, a reply over the size bound and a parser panic stay terminal
+with no retry, and a re-attached planner ingest is not retried — see
+[Decompose output unparseable](../glossary.md#decompose-output-unparseable).
 
 If the budget is spent and the failure is recorded, the reason names the field
 (and the task) that failed to parse — for example the verification field of a

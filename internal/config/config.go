@@ -5246,18 +5246,14 @@ const (
 // autonomous.rules_file is unset.
 const defaultProtectedRulesFile = "AGENT.md"
 
-// DefaultProtectedPaths returns the protected-path list that applies when
-// autonomous.automation.protected_paths is unset or empty: the effective
-// project rules file (rulesFile, AGENT.md when empty), the supervisor rules
-// document, CODEOWNERS and the workflows directory. The entries are
-// normalised the same way as an explicit list.
+// DefaultProtectedPaths holds only paths any project can have, because it is compiled
+// into the product; a project lists its own files in protected_paths.
 func DefaultProtectedPaths(rulesFile string) []string {
 	if strings.TrimSpace(rulesFile) == "" {
 		rulesFile = defaultProtectedRulesFile
 	}
 	return NormalizeProtectedPaths([]string{
 		rulesFile,
-		"docs/plans/2026-10-17-supervisor-rules-and-lessons.md",
 		"CODEOWNERS",
 		".github/workflows/",
 	})
@@ -6014,15 +6010,8 @@ const (
 	RepoCIWatchMinHungAfterMinutes     = 1
 )
 
-// DefaultRepoCIWatchSecurityWorkflows — the default repo CI watch
-// security workflow names (applies when security_workflows is unset).
-var DefaultRepoCIWatchSecurityWorkflows = []string{
-	"CodeQL",
-	"dependency-review",
-	"owasp-zap",
-	"secret-scan",
-	"security-scan",
-}
+// Empty on purpose: workflow names belong to the watched repository, so none are shipped.
+var DefaultRepoCIWatchSecurityWorkflows = []string{}
 
 // ValidateRepoCIWatchMode accepts the three legal repo CI watch modes
 // (off, shadow, on; case-insensitive, trimmed; empty = unset = off) and
@@ -8738,15 +8727,6 @@ func DefaultConfig() *Config {
 			Automation: AutonomousAutomationConfig{
 				AgentInsertPolicy:  AgentInsertPolicyAllow,
 				TriageAlertMinutes: intPtr(DefaultAutomationTriageAlertMinutes), CreateSearchMode: CreateSearchModeShadow, CreateSearchThreshold: float64Ptr(DefaultAutomationCreateSearchThreshold), MergePendingMode: MergePendingModeOff, MergePendingAlertMinutes: intPtr(DefaultAutomationMergePendingAlertMinutes), MergedMemberPolicy: MergedMemberPolicyCompleted,
-				// The repo CI watch's security workflow list ships populated.
-				// A nil list is saved as an empty list (the field has no
-				// omitempty), and a reload reads an empty list as "watch no
-				// security workflows": the security failure pass then goes
-				// silently off in every mode. Only an operator's explicit
-				// empty list may mean none.
-				RepoCIWatch: RepoCIWatchConfig{
-					SecurityWorkflows: append([]string(nil), DefaultRepoCIWatchSecurityWorkflows...),
-				},
 			},
 			LaneFill:      DefaultAutonomousLaneFill(),
 			DecomposeLint: DefaultDecomposeLint(),

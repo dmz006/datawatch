@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // The triage pass shares the coordinator harness from
@@ -47,7 +49,9 @@ func (h *triageHarness) restart(t *testing.T) {
 	if c == nil {
 		t.Fatal("NewCoordinator returned nil")
 	}
-	c.alertFn = func(level, title, body string) string {
+	c.alertFn = func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		ch.mu.Lock()
 		defer ch.mu.Unlock()
 		ch.alerts = append(ch.alerts, level+"|"+title+"|"+body)

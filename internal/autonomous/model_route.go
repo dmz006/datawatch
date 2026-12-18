@@ -15,16 +15,13 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
 // ErrModelNotServed is wrapped by the error a pin is refused with when no
 // registered node serves the pinned model.
 var ErrModelNotServed = errors.New("no registered node serves the model")
-
-// modelNotServedAlertTitle is the title of the operator alert a refusal or a
-// warning raises.
-const modelNotServedAlertTitle = "Automaton model not served by any node"
 
 // modelNotServedWarningKind is the Decision kind recorded when a pin proceeds
 // in warn mode although no node serves the model.
@@ -182,14 +179,11 @@ func (m *Manager) raiseModelNotServedAlert(prdID, unit, mode, msg string) {
 	if alert == nil {
 		return
 	}
-	level := "error"
-	outcome := "The pin was refused and nothing changed."
 	if mode == config.ModelRoutingRefusalWarn {
-		level = "warning"
-		outcome = "The pin was applied anyway because model routing is set to warn."
+		alert(alerts.CodeAutomatonModelNotServedApplied.Notice(alerts.LevelWarn, prdID, unit, msg))
+		return
 	}
-	body := fmt.Sprintf("Automaton: %s\nPinned: %s\n%s\n%s", prdID, unit, msg, outcome)
-	alert(level, modelNotServedAlertTitle, body)
+	alert(alerts.CodeAutomatonModelNotServedRefused.Notice(alerts.LevelError, prdID, unit, msg))
 }
 
 // recordModelWarning appends the model_not_served_warning Decision to prd when

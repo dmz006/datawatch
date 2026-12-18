@@ -15,16 +15,9 @@ import (
 // is "info", "warn" or "error". The alert is marked so the daemon's alert
 // listener does not send it to the comm channels: the lifecycle comm
 // fan-out sends the event's text, coalesced.
-func lifecycleAlertSink(store *alertspkg.Store) func(level, title, body string) {
-	return func(level, title, body string) {
-		lv := alertspkg.LevelInfo
-		switch level {
-		case "warn":
-			lv = alertspkg.LevelWarn
-		case "error":
-			lv = alertspkg.LevelError
-		}
-		_ = store.AddSkipCommFanout(lv, title, body)
+func lifecycleAlertSink(store *alertspkg.Store) func(alertspkg.Notice) {
+	return func(n alertspkg.Notice) {
+		_ = store.AddSkipCommFanoutNotice(n)
 	}
 }
 

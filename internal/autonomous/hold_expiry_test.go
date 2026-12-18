@@ -20,6 +20,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 var (
@@ -35,7 +37,9 @@ type holdExpiryRecorder struct {
 	alerts []string // "level|title|body"
 }
 
-func (r *holdExpiryRecorder) fn(level, title, body string) string {
+func (r *holdExpiryRecorder) fn(n alerts.Notice) string {
+	title, body := n.Text()
+	level := string(n.Level())
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.alerts = append(r.alerts, level+"|"+title+"|"+body)

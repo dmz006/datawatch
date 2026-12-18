@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
@@ -59,7 +61,9 @@ type routeAlert struct {
 	levels []string
 }
 
-func (a *routeAlert) sink(level, title, body string) string {
+func (a *routeAlert) sink(n alerts.Notice) string {
+	title, body := n.Text()
+	level := string(n.Level())
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.levels = append(a.levels, level)

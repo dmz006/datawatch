@@ -14,7 +14,7 @@ import (
 // judgeAlerts records each node-load alert raised.
 type judgeAlerts struct{ nodes []string }
 
-func (a *judgeAlerts) Add(_ alerts.Level, _, _, _ string) *alerts.Alert {
+func (a *judgeAlerts) AddSystemNotice(alerts.Notice) *alerts.Alert {
 	a.nodes = append(a.nodes, "")
 	return nil
 }

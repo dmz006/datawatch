@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	planrecordspkg "github.com/dmz006/datawatch/internal/planrecords"
@@ -43,7 +44,8 @@ func openPlanLinkStack(t *testing.T, dir, repo string, cfg *config.Config) *plan
 		return map[string]autonomouspkg.ProjectLinkProject{"proj": {Dir: repo}}
 	})
 	s := &planLinkStack{t: t, amgr: amgr, st: st}
-	amgr.SetAlertSink(func(_, title, _ string) string {
+	amgr.SetAlertSink(func(n alertspkg.Notice) string {
+		title, _ := n.Text()
 		s.alerts = append(s.alerts, title)
 		return "a"
 	})
@@ -195,7 +197,11 @@ func TestPlanLinkWarningWireRaisesNothingWithoutAStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	var alerts []string
-	amgr.SetAlertSink(func(_, title, _ string) string { alerts = append(alerts, title); return "a" })
+	amgr.SetAlertSink(func(n alertspkg.Notice) string {
+		title, _ := n.Text()
+		alerts = append(alerts, title)
+		return "a"
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	<-wirePlanLinkWarning(ctx, &config.Config{}, amgr, nil)
@@ -260,7 +266,11 @@ func TestPlanLinkWarningWireCountsAProjectNameTheStoreRefuses(t *testing.T) {
 		return map[string]autonomouspkg.ProjectLinkProject{"My App": {Dir: repo}}
 	})
 	var alerts []string
-	amgr.SetAlertSink(func(_, title, _ string) string { alerts = append(alerts, title); return "a" })
+	amgr.SetAlertSink(func(n alertspkg.Notice) string {
+		title, _ := n.Text()
+		alerts = append(alerts, title)
+		return "a"
+	})
 	st, err := planrecordspkg.Open(dir, nil, planrecordspkg.Options{})
 	if err != nil {
 		t.Fatal(err)

@@ -121,6 +121,8 @@ test('loadObserverPeers: a genuinely empty peer list (no error) still shows the 
   const list = makeStubElement();
   sandbox.document.getElementById = (id) => (id === 'observerPeersList' ? list : makeStubElement());
   vm.runInContext(`state.activeServer = null;`, sandbox);
+  const en = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
+  vm.runInContext('window._i18n = ' + JSON.stringify({ bundle: en, fallback: en }) + ';', sandbox);
   sandbox.fetch = (url) => {
     if (url.includes('/api/observer/peers')) return Promise.resolve(fakeResponse(200, '{"peers":[]}'));
     if (url.includes('/api/compute/nodes')) return Promise.resolve(fakeResponse(200, '{"nodes":[]}'));
@@ -128,5 +130,5 @@ test('loadObserverPeers: a genuinely empty peer list (no error) still shows the 
   };
   vm.runInContext('loadObserverPeers()', sandbox);
   await flushAsync();
-  assert.match(list.innerHTML, /no peers registered/, `expected the normal empty-state guidance; got: ${list.innerHTML}`);
+  assert.match(list.innerHTML, new RegExp(en.obs_peer_no_peers), `expected the normal empty-state guidance; got: ${list.innerHTML}`);
 });

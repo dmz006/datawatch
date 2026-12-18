@@ -401,7 +401,11 @@ type DecomposeOutputError struct {
 	Length int
 	// Head is the first bytes of the raw output, truncated.
 	Head string
+
+	invalidJSON bool
 }
+
+func (e *DecomposeOutputError) retriesAsContent() bool { return e.invalidJSON }
 
 // Error returns "decompose output unparseable: <reason>".
 func (e *DecomposeOutputError) Error() string {
@@ -527,7 +531,9 @@ func ParsePlanning(raw string) (title string, stories []Story, err error) {
 		Stories []storyWire `json:"stories"`
 	}
 	if err := json.Unmarshal([]byte(cleaned), &doc); err != nil {
-		return "", nil, newDecomposeOutputError(fmt.Sprintf("parse: %v", err), cleaned)
+		perr := newDecomposeOutputError(fmt.Sprintf("parse: %v", err), cleaned)
+		perr.invalidJSON = true
+		return "", nil, perr
 	}
 	stories = make([]Story, len(doc.Stories))
 	for si := range doc.Stories {

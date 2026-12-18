@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // spawnTestClock is a deterministic, controllable Clock for spawn tests:
@@ -50,9 +52,12 @@ func (f *fakeLauncher) Launch(_ context.Context, req LaunchRequest) (*LaunchResu
 type fakeSink struct {
 	titles []string
 	bodies []string
+	levels []string
 }
 
-func (f *fakeSink) Alert(title, body string) {
+func (f *fakeSink) Alert(n alertspkg.Notice) {
+	title, body := n.Text()
+	f.levels = append(f.levels, n.Code()+" "+string(n.Level()))
 	f.titles = append(f.titles, title)
 	f.bodies = append(f.bodies, body)
 }
@@ -271,6 +276,12 @@ func TestFailedScheduleAlertAndRestart(t *testing.T) {
 	if len(sink.titles) != 1 {
 		t.Fatalf("alerts = %d, want 1", len(sink.titles))
 	}
+	if sink.titles[0] != "Supervisor spawn failed" || sink.levels[0] != "supervisor_spawn_failed warn" {
+		t.Errorf("alert = %q at %q, want the spawn-failed title at supervisor_spawn_failed warn", sink.titles[0], sink.levels[0])
+	}
+	if want := "project " + s.Project + ": schedule supervisor-spawn-demo failed: backend down"; sink.bodies[0] != want {
+		t.Errorf("alert body = %q, want %q", sink.bodies[0], want)
+	}
 	if !strings.Contains(sink.bodies[0], "supervisor-spawn-demo") {
 		t.Errorf("alert body %q does not name the failed schedule", sink.bodies[0])
 	}
@@ -289,6 +300,23 @@ func TestFailedScheduleAlertAndRestart(t *testing.T) {
 	// context appended.
 	if last.Prompt() == "" || !strings.Contains(last.Prompt(), "failed state") {
 		t.Errorf("restart prompt %q must carry the failed-schedule instruction", last.Prompt())
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestFailedScheduleWithoutADetailAlertsWithItsOwnCode(t *testing.T) {
+	clk := &spawnTestClock{now: time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)}
+	sink := &fakeSink{}
+	s := newTestSpawner(t, clk, &fakeLauncher{})
+	s.Alert = sink
+	if _, err := s.OnScheduleFailed(context.Background(), ""); err != nil {
+		t.Fatalf("OnScheduleFailed: %v", err)
+	}
+	if len(sink.levels) != 1 || sink.levels[0] != "supervisor_spawn_failed_no_detail warn" {
+		t.Fatalf("alerts = %q, want one supervisor_spawn_failed_no_detail warn", sink.levels)
+	}
+	if want := "project " + s.Project + ": a supervisor spawn schedule went to the failed state"; sink.bodies[0] != want || sink.titles[0] != "Supervisor spawn failed" {
+		t.Fatalf("alert = %q / %q, want %q", sink.titles[0], sink.bodies[0], want)
 	}
 }
 

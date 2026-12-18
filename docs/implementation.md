@@ -659,15 +659,18 @@ The classification settings are reachable on every surface (see [parity-status.m
 
 On a content-category task-verification failure, before the retry decision, the executor asks the classifier
 the closed question "A) one coherent change, B) bundles multiple separable units"
-(`internal/autonomous/scope_breadth.go`). It is a separate call site, not a guardrail, and does not depend on
-the verdict wiring. The answer is written to the additive `FailureReason.scope_too_broad` field; no existing
+(`internal/autonomous/scope_breadth.go`). It is a separate call site, not a guardrail, and uses the same
+verification-mode lookup that `SetGuardrailClassify` receives: the read is made on the task's own verification
+LLM, which must be in classify mode and have a backend (otherwise the `scope_breadth_infra` decision says so).
+The answer is written to the additive `FailureReason.scope_too_broad` field; no existing
 category changes. The read has its own calibration set: its fingerprint hashes the scope question
 (`ScopeBreadthFingerprint`), so a verifier calibration is never reused. `scope_too_broad` is true only when B
 wins and A is below the calibrated threshold.
 
 It never blocks. Missing runtime, stale calibration, missing scores, abstain, timeout or transport error leave
 `scope_too_broad` false, set `FailureReason.scope_breadth_note`, and append a `scope_breadth_infra` decision to
-the PRD. The consumer (auto-split) is not part of this feature.
+the PRD. Each completed read appends a `scope_breadth` decision (`unit=<task id> too_broad=<true|false>`) to
+the PRD decision log. The consumer (auto-split) is not part of this feature.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1255,11 +1258,11 @@ All messages use a common envelope:
 | `session_state` | When one session's state changes | `{"session": <Session>}` |
 | `output` | New output lines from a monitored session | `{"session_id": "a3f2", "lines": ["line1", "line2"]}` |
 | `needs_input` | Session enters `waiting_input` | `{"session_id": "a3f2", "prompt": "Do you want to continue? [y/N]"}` |
-| `notification` | General informational message | `{"message": "Session a3f2 killed."}` |
+| `notification` | General informational message | `{"code": "session_killed", "args": ["a3f2"]}` |
 | `error` | Command or protocol error | `{"message": "Session not found: zz99"}` |
 | `hello_ack` | Reply to `hello` | `{"session_list": "delta", "session_view": "summary", "output": "subscribed", "capabilities": ["ws.hello", ...]}` — the modes now in effect |
 | `session_removed` | A session left the list (`session_list=delta` clients only) | `{"session_id": "myhost-a3f2"}` |
-| `alert` | A new system alert | `<Alert>` — `{"id": "...", "level": "warn", "title": "...", "body": "...", "read": false, ...}` |
+| `alert` | A new system alert | `<Alert>` — `{"id": "...", "level": "warn", "code": "external", "args": ["...", "..."], "prompt": false, "read": false, ...}` |
 | `alerts_read` | Alerts were marked read on any client | `{"ids": ["..."], "unread_count": 2}` or `{"all": true, "unread_count": 0}` |
 
 With `session_view=summary`, `session_state` carries the compact
@@ -2653,7 +2656,7 @@ Settings for the weekly Automation that updates every dependency together. Defau
 
 | Key | Type | Default | Allowed |
 |---|---|---|---|
-| `enabled` | bool | `true` (unset reads true) | true or false |
+| `enabled` | bool | `false` (unset reads false) | true or false |
 | `schedule` | string | `monday 05:00` | `weekday HH:MM` in the daemon's local time: monday..sunday (case-insensitive) then a 24-hour time |
 | `max_majors` | integer | `5` | 0..20; 0 means no major updates in a run |
 
@@ -2678,9 +2681,9 @@ for the poll's contract.
   `poll_seconds` (minimum 60, 300 default), `alert_minutes` (0 turns the
   alert off, explicit 0 survives a merge round trip, unset reads the 30-
   minute default), `tag_count` (0 means no tags, unset reads the 5 default),
-  `hung_after_minutes` (minimum 1, 60 default), `security_workflows` (unset
-  reads the default list `CodeQL, dependency-review, owasp-zap, secret-scan,
-  security-scan`; an explicitly empty list means none), `delete_superseded`
+  `hung_after_minutes` (minimum 1, 60 default), `security_workflows` (no
+  shipped names; unset and an explicitly empty list both mean none, and each
+  recorded run then carries a note saying so), `delete_superseded`
   (report, the default, or delete). The per-repository infra retry budget is
   not a key here: unset reads 0, meaning no automatic reruns.
 - **Poll:** the coordinator lists the workflows on the head of main and on
@@ -3043,8 +3046,7 @@ The effective accessors are defined on `config.AutonomousAutomationConfig` and m
 - **Relationship to the other blocks:** the security workflow set is not
   a key here — it is the workflows to watch for the security signals,
   read from `autonomous.automation.repo_ci_watch.security_workflows`
-  (unset reads `CodeQL, dependency-review, owasp-zap, secret-scan,
-  security-scan`), and the alert time is the existing
+  (unset names none, so the pass assesses no run), and the alert time is the existing
   `autonomous.automation.triage_alert_minutes` (unset reads the 30-minute
   default).
 - **Surfaces:** the config block itself. The GET /api/config surface shows
@@ -3103,7 +3105,7 @@ The effective accessors are defined on `config.AutonomousAutomationConfig` and m
 ## Automation run-shape controls (set_max_parallel, set_stage_gate, decision wait insert)
 
 - **Settings:** `max_parallel` (an integer, `0` = no limit) and `stage_gate` (a boolean) on an Automation, a fork member's own `max_parallel`, and the `decision_wait` member kind with its `question` (`internal/autonomous/automation.go`). The engine behavior is documented in [docs/api/autonomous.md](api/autonomous.md) ("Parallel limit", "Stage gate", "Decision wait"). They are not daemon configuration keys, so there is no `config-reference.yaml` row.
-- **Operations:** `set_max_parallel` and `set_stage_gate` change only their own field (`Manager.SetMaxParallel`, `Manager.SetStageGate` in `internal/autonomous/automation_parallel_settings.go`), because the whole-record update replaces the description, budget and defaults it is not given. Allowed while the Automation is `draft`, `active`, `paused` or `blocked`; a stale positive `expected_version` is a `409`, omitted or `0` skips the check. On an active Automation the coordinator re-checks held members through the boot-reconcile admission path, so a raised limit or a turned-off gate starts waiting members at once. `insert_member` takes a `question` (`InsertMemberInput.Question`, `PendingInsert.Question`) and inserts a `decision_wait` member, held for approval on a started Automation like any insert.
+- **Operations:** `set_max_parallel` and `set_stage_gate` change only their own field (`Manager.SetMaxParallel`, `Manager.SetStageGate` in `internal/autonomous/automation_parallel_settings.go`), because a whole-record update refuses member edits on a started Automation. Allowed while the Automation is `draft`, `active`, `paused` or `blocked`; a stale positive `expected_version` is a `409`, omitted or `0` skips the check. On an active Automation the coordinator re-checks held members through the boot-reconcile admission path, so a raised limit or a turned-off gate starts waiting members at once. `insert_member` takes a `question` (`InsertMemberInput.Question`, `PendingInsert.Question`) and inserts a `decision_wait` member, held for approval on a started Automation like any insert.
 - **Surfaces:**
   - REST `POST /api/automations/{id}/set_max_parallel` and `.../set_stage_gate`, `POST .../insert_member` with `member.question`, and `max_parallel` / `stage_gate` on create and update (`internal/server/autonomous.go`, `internal/server/automation_ops.go`), audit actions `automation_set_max_parallel` and `automation_set_stage_gate`;
   - MCP `automation_set_max_parallel`, `automation_set_stage_gate`, `question` on `automation_insert_member`, `max_parallel` and `stage_gate` on `automation_create` / `automation_update` (`internal/mcp/automation_tools.go`), federation capability `autonomous:write` (`internal/federation/mcp_tool_caps.go`);
@@ -3258,8 +3260,7 @@ configuration only: it defines, validates and exposes the values.
     `tiny_fix.allowed_path_globs` (test files, docs, scripts, lint / rule
     config), `tiny_fix.allowed_kinds` (`test_only`, `docs_only`,
     `script_only`, `rule_tweak`, `lint_tweak`) and
-    `tiny_fix.operator_visible_path_globs` (`internal/server/web/**`,
-    `cmd/**`, `internal/server/api.go`).
+    `tiny_fix.operator_visible_path_globs` (`cmd/**`).
   - `projects.<name>.{batch,tiny_fix}.*` — per-project overrides of every
     batch and tiny-fix key.
 - **Accessors** — `EffectiveEnabled`, `EffectiveBatch`, `EffectiveTinyFix`

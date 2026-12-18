@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/inference"
 	"github.com/dmz006/datawatch/internal/session"
@@ -22,7 +23,7 @@ type fallbackSessions struct {
 // live LLM registry (nil before it is built: the kind defaults then apply);
 // alert tells the operator about a session that was not moved.
 func rateLimitFallback(cfg *config.Config, chain []string, reg useRegistry,
-	alert func(sessionID, title, body string), sessions fallbackSessions) func(*session.Session) {
+	alert func(sessionID string, n alertspkg.Notice), sessions fallbackSessions) func(*session.Session) {
 	return func(sess *session.Session) {
 		// Find which profile to use next
 		currentProfile := sess.Profile
@@ -55,9 +56,10 @@ func rateLimitFallback(cfg *config.Config, chain []string, reg useRegistry,
 				ref = string(inference.KindClaudeCode)
 			}
 			if err := inference.CheckUse(reg(), ref, use); err != nil {
-				msg := fmt.Sprintf("session %s was not moved to profile %q: %v", sess.ID, profileName, err)
+				n := alertspkg.CodeRateLimitFallbackNotStarted.Notice(alertspkg.LevelWarn, sess.ID, profileName, err.Error())
+				_, msg := n.Text()
 				fmt.Printf("[fallback] %s\n", msg)
-				alert(sess.FullID, "Rate-limit fallback not started", msg)
+				alert(sess.FullID, n)
 				return
 			}
 		}

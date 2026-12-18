@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/git"
 )
 
@@ -28,7 +29,7 @@ func TestStoreLockedWrites_PushOutcomeVsSnapshot(t *testing.T) {
 		t.Fatal("stored PRD missing")
 	}
 	// Keep the not-pushed branches quiet.
-	m.SetAlertSink(func(string, string, string) string { return "" })
+	m.SetAlertSink(func(n alerts.Notice) string { return "" })
 
 	const iterations = 200
 	pushed := git.PushResult{Pushed: true, Ref: "refs/heads/x", SHA: "abc"}
@@ -72,7 +73,7 @@ func TestStoreLockedWrites_PushOutcomeVsSnapshot(t *testing.T) {
 // metrics, so an unlocked metrics write races the snapshot copy.
 func TestStoreLockedWrites_CompletionMetricsVsSnapshot(t *testing.T) {
 	m, api := newFailureEscalationFixture(t, t.TempDir())
-	m.SetAlertSink(func(string, string, string) string { return "" })
+	m.SetAlertSink(func(n alerts.Notice) string { return "" })
 
 	spawn := func(_ context.Context, _ SpawnRequest) (SpawnResult, error) {
 		return SpawnResult{SessionID: "sess-1"}, nil

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 )
@@ -227,7 +228,7 @@ func TestJudgeSizeRouteEachBackendTriedOnceAndHoldStaysUnchanged(t *testing.T) {
 	var alerts []string
 	req := autonomouspkg.GuardrailInvocation{PRDID: "p1", UnitID: "u1", Guardrail: "g"}
 	verdict, err := runJudgeAttempts(req, choose, time.Minute,
-		func(level, title, body string) { alerts = append(alerts, level) }, nil, nil, nil,
+		func(n alertspkg.Notice) { alerts = append(alerts, string(n.Level())) }, nil, nil, nil,
 		func(backend string, att *judgeAttempt) (autonomouspkg.GuardrailVerdict, error) {
 			ran = append(ran, backend)
 			att.TimedOut = true

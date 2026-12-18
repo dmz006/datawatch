@@ -46,7 +46,7 @@ func TestSessionSendCommandSaysAMessageIsHeld(t *testing.T) {
 // which looks at the input box. The older command route and the terminal do
 // not.
 func TestSessionSendFromASessionUsesNoUncheckedRoute(t *testing.T) {
-	ok := daemonReply{200, `{"result":"[ab12] Input sent."}`}
+	ok := daemonReply{200, `{"code":"command_output","args":["[ab12] Input sent."],"failed":false}`}
 	for name, tc := range map[string]struct {
 		daemon  func(*testing.T) func() []string
 		wantErr string

@@ -91,13 +91,13 @@ func TestDefectTinyFix_TemplateIsSingleTask(t *testing.T) {
 
 func TestDefectTinyFix_RefusesOperatorVisibleChange(t *testing.T) {
 	cfg := config.DefectQueueConfig{}
-	files := []string{"a_test.go", "internal/server/web/app.js"}
+	files := []string{"a_test.go", "cmd/tool/main.go"}
 	before := append([]string(nil), files...)
 	r := CheckOperatorVisible(files, cfg, "p")
 	if !r.Refused {
 		t.Fatal("operator-visible change must be refused")
 	}
-	if !strings.Contains(r.Reason, "internal/server/web/app.js") {
+	if !strings.Contains(r.Reason, "operator-visible path(s) changed: cmd/tool/main.go") {
 		t.Errorf("reason must name the path: %s", r.Reason)
 	}
 	if strings.Contains(r.Reason, "a_test.go") {

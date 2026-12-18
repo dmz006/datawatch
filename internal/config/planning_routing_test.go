@@ -34,7 +34,7 @@ func TestPlanningRoutingDefaults(t *testing.T) {
 	}
 	if sec.Name != "security" ||
 		!reflect.DeepEqual(sec.Tags, []string{"security"}) ||
-		!reflect.DeepEqual(sec.PathGlobs, []string{"security/**", "internal/server/auth*"}) {
+		!reflect.DeepEqual(sec.PathGlobs, []string{"security/**"}) {
 		t.Fatalf("defaults: security class = %+v", sec)
 	}
 	des, ok := d.Classes["design"]

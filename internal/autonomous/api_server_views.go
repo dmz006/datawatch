@@ -10,6 +10,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/workarea"
 )
 
@@ -43,7 +44,7 @@ func (a *API) AppendTriageNote(prdID, source, text string) error {
 }
 
 // AlertSink is the daemon's operator alert callback.
-func (a *API) AlertSink() func(level, title, body string) string { return a.M.AlertSink() }
+func (a *API) AlertSink() alerts.Sink { return a.M.AlertSink() }
 
 // RecentLifecycleEvents returns the recorded lifecycle events since since.
 func (a *API) RecentLifecycleEvents(since time.Time) ([]LifecycleEvent, time.Time) {

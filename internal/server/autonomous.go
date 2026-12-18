@@ -4443,6 +4443,29 @@ func automationInput(req automationReq) autonomous.AutomationInput {
 	}
 }
 
+// Keys match as JSON does. The handler has decoded body as an object already,
+// so the error is ignored: null leaves raw nil and nothing is cleared.
+func automationClears(body []byte) []string {
+	var raw map[string]json.RawMessage
+	_ = json.Unmarshal(body, &raw)
+	var keys []string
+	for k, v := range raw {
+		k = strings.ToLower(k)
+		switch k {
+		case "description", "project_dir", "backend", "model", "effort",
+			"verification_backend", "verification_model", "verification_effort":
+			if string(v) == `""` {
+				keys = append(keys, k)
+			}
+		case "budget_policy":
+			if string(v) == "null" {
+				keys = append(keys, k)
+			}
+		}
+	}
+	return keys
+}
+
 // automationErrStatus maps a manager error to an HTTP status and message:
 // a "409: " prefix is a Conflict (version or state mismatch), a "404: "
 // prefix a Not Found; anything else is a Bad Request. The prefix is
@@ -4575,12 +4598,19 @@ func (s *Server) handleAutomations(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSONOK(w, s.withAutomationProject(a))
 	case http.MethodPut:
+		var body json.RawMessage
 		var req automationReq
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		err := json.NewDecoder(r.Body).Decode(&body)
+		if err == nil {
+			err = json.Unmarshal(body, &req)
+		}
+		if err != nil {
 			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-		a, err := s.autonomousMgr.UpdateAutomation(id, req.ExpectedVersion, automationInput(req), req.Actor)
+		in := automationInput(req)
+		in.Clear = automationClears(body)
+		a, err := s.autonomousMgr.UpdateAutomation(id, req.ExpectedVersion, in, req.Actor)
 		if err != nil {
 			code, msg := automationErrStatus(err)
 			http.Error(w, msg, code)

@@ -112,10 +112,13 @@ func (a *fakeAdmission) HoldNewWork(b, rung string, on bool) error {
 
 type fakeNotifier struct {
 	alerts    []string
+	notices   []alerts.Notice
 	questions []string
 }
 
-func (n *fakeNotifier) Alert(_ alerts.Level, title, body string) {
+func (n *fakeNotifier) Alert(notice alerts.Notice) {
+	title, body := notice.Text()
+	n.notices = append(n.notices, notice)
 	n.alerts = append(n.alerts, title+" | "+body)
 }
 func (n *fakeNotifier) Question(text string) error {
@@ -515,5 +518,68 @@ func TestBurnGuardProjectionGapRESTRefusesInvalidAndAcceptsZeroAndDefault(t *tes
 		if got.MaxProjectionGapPoints != v {
 			t.Fatalf("GET after PUT %v = %v", v, got.MaxProjectionGapPoints)
 		}
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestBurnGuardStepAlertCarriesItsCodeAndTheOldText(t *testing.T) {
+	cfg := rungFixtureConfig()
+	g, _, nt, _ := burnGuardRig(t, &cfg)
+	d := g.Tick(context.Background())
+	if len(nt.notices) != 1 {
+		t.Fatalf("notices = %d, want 1", len(nt.notices))
+	}
+	n := nt.notices[0]
+	title, body := n.Text()
+	wantArgs := []string{"climb", burnguard.RungLowerInflight, d.AlertText, "4"}
+	if n.Code() != "burn_guard_step_sessions" || n.Level() != alerts.LevelWarn || !reflect.DeepEqual(n.Args(), wantArgs) {
+		t.Errorf("notice = %q %q %q, want burn_guard_step_sessions warn %q", n.Code(), n.Level(), n.Args(), wantArgs)
+	}
+	if title != "Burn guard: climb lower_inflight" || body != d.AlertText+" 4 running session(s) were left alone." {
+		t.Errorf("text = (%q, %q)", title, body)
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestBurnGuardStepNoticeChoosesTheCodeByEntryAndSessions(t *testing.T) {
+	d := burnguard.Decision{Direction: burnguard.DirectionStepBack, Rung: "none", AlertText: "stepped back"}
+	for _, c := range []struct {
+		entry   string
+		counted bool
+		code    string
+		args    []string
+		title   string
+		body    string
+	}{
+		{"", false, "burn_guard_step", []string{"step_back", "none", "stepped back"}, "Burn guard: step_back none", "stepped back"},
+		{"", true, "burn_guard_step_sessions", []string{"step_back", "none", "stepped back", "3"}, "Burn guard: step_back none", "stepped back 3 running session(s) were left alone."},
+		{"claude-code", false, "burn_guard_step_entry", []string{"step_back", "none", "claude-code", "stepped back"}, "Burn guard: step_back none (claude-code)", "stepped back"},
+		{"claude-code", true, "burn_guard_step_entry_sessions", []string{"step_back", "none", "claude-code", "stepped back", "3"}, "Burn guard: step_back none (claude-code)", "stepped back 3 running session(s) were left alone."},
+	} {
+		n := burnGuardStepNotice(d, c.entry, c.counted, 3)
+		title, body := n.Text()
+		if n.Code() != c.code || n.Level() != alerts.LevelWarn || !reflect.DeepEqual(n.Args(), c.args) || title != c.title || body != c.body {
+			t.Errorf("entry %q counted %v: notice = %q %q (%q, %q), want %q %q (%q, %q)", c.entry, c.counted, n.Code(), n.Args(), title, body, c.code, c.args, c.title, c.body)
+		}
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestBurnGuardNotifierRaisesTheNoticeAsASystemAlert(t *testing.T) {
+	st, err := alerts.NewStore(filepath.Join(t.TempDir(), "alerts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	burnGuardNotifier{s: &Server{alertStore: st}}.Alert(alerts.CodeBurnGuardStep.Notice(alerts.LevelWarn, "climb", "lower_inflight", "stepped up"))
+	burnGuardNotifier{s: &Server{}}.Alert(alerts.CodeBurnGuardStep.Notice(alerts.LevelWarn, "climb", "lower_inflight", "ignored"))
+	burnGuardNotifier{}.Alert(alerts.CodeBurnGuardStep.Notice(alerts.LevelWarn, "climb", "lower_inflight", "ignored"))
+	got := st.List()
+	if len(got) != 1 {
+		t.Fatalf("alerts = %d, want 1", len(got))
+	}
+	wantNotice(t, got[0], "burn_guard_step", alerts.LevelWarn, []string{"climb", "lower_inflight", "stepped up"},
+		"Burn guard: climb lower_inflight", "stepped up")
+	if got[0].Source != "system" || got[0].SessionID != "" {
+		t.Errorf("alert source/session = %q/%q, want a system alert with no session", got[0].Source, got[0].SessionID)
 	}
 }

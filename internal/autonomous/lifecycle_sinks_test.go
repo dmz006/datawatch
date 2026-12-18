@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // alertRecorder captures RecordAlert calls for assertions.
@@ -13,7 +15,9 @@ type alertRecorder struct {
 	calls []string // "level|title|body"
 }
 
-func (a *alertRecorder) Record(level, title, body string) {
+func (a *alertRecorder) Record(n alerts.Notice) {
+	title, body := n.Text()
+	level := string(n.Level())
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.calls = append(a.calls, level+"|"+title+"|"+body)

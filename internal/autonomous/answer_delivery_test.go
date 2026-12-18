@@ -20,6 +20,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/session"
 )
 
@@ -55,7 +56,9 @@ func newDeliveryFixture(t *testing.T, errs ...error) *deliveryFixture {
 		f.errs = f.errs[1:]
 		return err
 	})
-	f.m.SetAlertSink(func(level, title, body string) string {
+	f.m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		f.smu.Lock()
 		defer f.smu.Unlock()
 		f.alerts = append(f.alerts, level+"|"+title+"|"+body)

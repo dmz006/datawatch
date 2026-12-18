@@ -64,14 +64,16 @@ merged" with the reason kept, so the Automation keeps its blocked outcome.
 
 ```mermaid
 flowchart LR
-    X[member Automaton goes back to running] --> Q{Automation blocked on this member<br/>because it was cancelled?}
+    X[member Automaton goes back to running] --> Q{Member had ended, and the Automation is blocked<br/>on it, or is active or blocked while its branch join still waits?}
     Q -- no --> N[nothing changes]
-    Q -- yes --> U[member running, Automation active,<br/>reopened decision recorded]
+    Q -- yes --> B{Branch join still waits and the<br/>Automation is blocked for another cause?}
+    B -- no --> U[member running, Automation active,<br/>reopened decision recorded]
+    B -- yes --> S[member running, Automation stays blocked,<br/>reopened decision recorded]
 ```
 
-A reopened member never revives an Automation that is cancelled, completed,
-paused or blocked for another reason, and a repeated running event does
-nothing a second time.
+A reopened member never revives an Automation that is cancelled, completed or
+paused. A branch member run again while its join still waits lifts no block,
+and a repeated running event does nothing a second time.
 
 ## Reading the result
 

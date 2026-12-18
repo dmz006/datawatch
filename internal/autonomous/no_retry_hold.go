@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // noRetryHoldSource is the FailureReason.Source of a task held for a no-retry
@@ -110,14 +112,10 @@ func (m *Manager) raiseNoRetryAlert(prd *PRD, t *Task, reason string, last *Task
 	if alert == nil {
 		return
 	}
-	worker := "none recorded"
-	if last != nil {
-		worker = escalationWorkerLabel(*last)
+	args := []string{prd.ID, prd.Title, t.ID, t.Title, reason}
+	if last == nil {
+		alert(alerts.CodeAutomatonTaskNoRetryNoWorker.Notice(alerts.LevelError, args...))
+		return
 	}
-	body := fmt.Sprintf(
-		"Automaton: %s (%s)\nTask: %s (%s)\n"+
-			"No retry — %s\nLast worker: %s\n"+
-			"Ways to act: change the task so it can be verified (give it files to write, a verification script, or a changeable spec), or cancel it.",
-		prd.ID, prd.Title, t.ID, t.Title, reason, worker)
-	alert("error", "Automaton task needs review (no retry)", body)
+	alert(alerts.CodeAutomatonTaskNoRetry.Notice(alerts.LevelError, append(args, escalationWorkerLabel(*last))...))
 }

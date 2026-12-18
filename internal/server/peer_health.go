@@ -30,6 +30,13 @@ func StartPeerHealthMonitor(ctx context.Context, store *multiserver.Store, alert
 	go runPeerHealthMonitor(ctx, store, alertStore)
 }
 
+func peerHealthNotice(peer *multiserver.Entry, up bool, err error) alerts.Notice {
+	if up {
+		return alerts.CodeFederationPeerRecovered.Notice(alerts.LevelInfo, peer.Name, peer.URL)
+	}
+	return alerts.CodeFederationPeerUnreachable.Notice(alerts.LevelWarn, peer.Name, peer.URL, fmt.Sprint(err))
+}
+
 func runPeerHealthMonitor(ctx context.Context, store *multiserver.Store, alertStore *alerts.Store) {
 	// Jitter the first tick up to 60s so multiple daemons started at the same
 	// time don't all probe at the same instant.
@@ -42,7 +49,10 @@ func runPeerHealthMonitor(ctx context.Context, store *multiserver.Store, alertSt
 
 	ticker := time.NewTicker(peerHealthInterval)
 	defer ticker.Stop()
+	runPeerHealthLoop(ctx, store, alertStore, ticker.C)
+}
 
+func runPeerHealthLoop(ctx context.Context, store *multiserver.Store, alertStore *alerts.Store, ticks <-chan time.Time) {
 	// reachable tracks last-known state per peer name (true = up).
 	// Start with all peers unknown (absent from map = never checked yet).
 	reachable := map[string]bool{}
@@ -65,17 +75,7 @@ func runPeerHealthMonitor(ctx context.Context, store *multiserver.Store, alertSt
 			if prev == up {
 				continue // state unchanged
 			}
-			if !up {
-				alertStore.AddSystem(alerts.LevelWarn,
-					fmt.Sprintf("Federation peer unreachable: %s", peer.Name),
-					fmt.Sprintf("Peer %q (%s) failed health check: %v\n\nIf the peer's IP changed, update its URL with:\n  datawatch server update %s --url <new-url>\n\nTip: use a Tailscale MagicDNS hostname to survive IP churn.", peer.Name, peer.URL, err, peer.Name),
-				)
-			} else {
-				alertStore.AddSystem(alerts.LevelInfo,
-					fmt.Sprintf("Federation peer recovered: %s", peer.Name),
-					fmt.Sprintf("Peer %q (%s) is reachable again.", peer.Name, peer.URL),
-				)
-			}
+			alertStore.AddSystemNotice(peerHealthNotice(peer, up, err))
 		}
 	}
 
@@ -84,7 +84,7 @@ func runPeerHealthMonitor(ctx context.Context, store *multiserver.Store, alertSt
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-ticks:
 			check()
 		}
 	}

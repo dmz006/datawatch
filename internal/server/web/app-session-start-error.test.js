@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
+const fs = require('fs');
 const { vm, buildSandbox, loadScript, makeStubElement, flushAsync } = require('./testutil_browser_stub');
 
 function setup(status, body) {
@@ -26,6 +27,7 @@ function setup(status, body) {
   });
   vm.createContext(sb);
   loadScript(path.join(__dirname, 'app.js'), sb);
+  sb.window._i18n.bundle = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
   const toasts = [];
   sb.showToast = (message, type) => toasts.push({ message, type });
   return { sb, toasts, startBtn, isRemoved: () => removed };

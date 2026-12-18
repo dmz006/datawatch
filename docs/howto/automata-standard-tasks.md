@@ -40,7 +40,9 @@ When a story is decomposed:
 2. The decomposer checks the story against the standard-task list. That list is built from the
    active packs by the pack resolver (see [How the list is resolved](#how-the-list-is-resolved)).
 3. Each standard task the planner did not already produce is appended to the story as a
-   new task. Its **mode** decides who carries it out: `llm` (a model session, like any
+   new task, when the project has the file or folder the task writes (see
+   [When a standard task is skipped](#when-a-standard-task-is-skipped-the-project-has-no-place-for-it)).
+   Its **mode** decides who carries it out: `llm` (a model session, like any
    other task), `daemon` (the daemon completes it with no model session) or `off` (it is
    not appended at all). See [Mode: who runs each task](#mode-who-runs-each-task).
 4. Applying is **idempotent**. A task an earlier apply already added is detected and never
@@ -161,6 +163,30 @@ Why the rule exists: a `docs_set` task on a merge-only spec has no feature behav
 document, so it could never produce a change and the Automaton stalled waiting on it.
 The rule removes that task for merge-only specs only. A spec that adds any work keeps
 its `docs_set` task.
+
+### When a standard task is skipped: the project has no place for it
+
+A standard task that names a fixed file or folder, in its `files` or in the pack task's
+`file_scopes`, is added only when the project has that place. For the built-in pack this
+means:
+
+| Standard task | Added when the project folder has |
+|---|---|
+| `changelog_entry` | the file `CHANGELOG.md` |
+| `parity_issue_draft` | the folder `docs/plans/parity-issues/` |
+| `docs_set` | the folder `docs/` |
+
+The same rule applies to your own templates. A path is read up to its first slot or glob,
+so `notes/{{feature}}.md` needs the folder `notes/`. A new file in a folder that already
+exists counts as present, a missing file in the project root does not, and a template that
+names several places needs only one of them. A template that names no fixed place, a
+`note` template and `final_gate` are not affected. Your template with a built-in id
+replaces the built-in one whole, so only its own `files` are read.
+
+If the Automaton has no project folder, or the folder is not on the daemon's machine,
+nothing is skipped. Each skipped task is logged once per planning run:
+`standard task changelog_entry skipped: the project has no CHANGELOG.md`. To get the task,
+create the file or folder and decompose the Automaton again.
 
 ## Mode: who runs each task
 

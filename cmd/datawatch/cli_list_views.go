@@ -16,6 +16,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // sessionListQuery builds the GET /api/sessions query from the session
@@ -119,5 +121,45 @@ func printAlertsCount(baseURL string) error {
 		return fmt.Errorf("decode alerts count: %w", err)
 	}
 	fmt.Printf("%d unread / %d total\n", c.UnreadCount, c.Total)
+	return nil
+}
+
+type alertRow struct {
+	ID        string   `json:"id"`
+	Level     string   `json:"level"`
+	Code      string   `json:"code"`
+	Args      []string `json:"args"`
+	Prompt    bool     `json:"prompt"`
+	CreatedAt string   `json:"created_at"`
+	Read      bool     `json:"read"`
+}
+
+func printAlertRows(w io.Writer, rows []alertRow) error {
+	type line struct{ title, body string }
+	lines := make([]line, len(rows))
+	for i, a := range rows {
+		if a.Code == "" {
+			return fmt.Errorf("alert %s has no code: the daemon is older than this command", a.ID)
+		}
+		title, body, ok := alertspkg.Render(a.Code, a.Args)
+		if !ok {
+			return fmt.Errorf("alert %s: code %q with %d values is not in this command's catalog", a.ID, a.Code, len(a.Args))
+		}
+		lines[i] = line{title, body}
+	}
+	for i, a := range rows {
+		marker := " "
+		if !a.Read {
+			marker = "*"
+		}
+		ts := a.CreatedAt
+		if len(ts) > 19 {
+			ts = ts[:19]
+		}
+		fmt.Fprintf(w, " %s [%s] %s — %s\n", marker, a.Level, ts, lines[i].title)
+		if lines[i].body != "" {
+			fmt.Fprintf(w, "     %s\n", lines[i].body)
+		}
+	}
 	return nil
 }

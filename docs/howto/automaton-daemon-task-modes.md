@@ -28,7 +28,9 @@ set, a final gate and so on). Each template runs in one of three **modes**:
 an LLM session, the daemon itself, or not at all. A closing check, the **script
 gate**, is run by the daemon with no session. This how-to covers the modes and
 the defaults, what no longer starts a session and how to bring a session back,
-the script gate, and the three settings that shape the gate.
+the script gate, and the three settings that shape the gate. Whatever its mode, a
+standard task is
+[skipped where the project has no place for it](automata-standard-tasks.md#when-a-standard-task-is-skipped-the-project-has-no-place-for-it).
 
 ## 1. The three modes, per template
 

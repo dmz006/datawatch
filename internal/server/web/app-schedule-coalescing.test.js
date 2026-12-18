@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
+const fs = require('fs');
 const { vm, buildSandbox, makeStubElement, loadScript, flushAsync } = require('./testutil_browser_stub');
 
 const APP_JS = path.join(__dirname, 'app.js');
@@ -95,6 +96,7 @@ test('a failed in-flight request still triggers the single trailing refresh and 
   const el = makeStubElement();
   sandbox.document.getElementById = (id) => (id === 'sessionSchedules' ? el : makeStubElement());
   loadApp(sandbox);
+  sandbox.window._i18n.bundle = JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
   const { calls, deferred } = installApiFetchCapture(sandbox);
 
   for (let i = 0; i < 50; i++) callLoad(sandbox, 'sess-err');

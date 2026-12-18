@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 )
 
@@ -36,7 +37,7 @@ func TestJudgeNeverAnswers(t *testing.T) {
 	var alerts []string
 	req := autonomouspkg.GuardrailInvocation{PRDID: "p1", UnitID: "u1", Guardrail: "rules"}
 	v, err := runJudgeAttempts(req, judgeChooserFromList(backends), 20*time.Millisecond,
-		func(level, title, body string) { alerts = append(alerts, level+": "+title) },
+		func(n alertspkg.Notice) { title, _ := n.Text(); alerts = append(alerts, string(n.Level())+": "+title) },
 		nil, nil, nil, neverAnsweringJudge(clock))
 	if err != nil {
 		t.Fatal(err)

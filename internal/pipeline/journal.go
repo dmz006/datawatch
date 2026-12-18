@@ -345,8 +345,7 @@ func (e *Executor) Resume() {
 		case why != "":
 			e.keep(p)
 			log.Printf("[pipeline] %s paused after a restart: %s", p.ID, why)
-			alerts.EmitSystem(alerts.LevelWarn, "Pipeline paused",
-				fmt.Sprintf("pipeline %s (%s) was paused after a restart: %s. Nothing more is started.", p.ID, p.Name, why))
+			alerts.EmitNotice(alerts.CodePipelinePausedAfterRestart.Notice(alerts.LevelWarn, p.ID, p.Name, why))
 		case !paused:
 			j.carriedOn(p.ID)
 			log.Printf("[pipeline] %s resumed after a restart", p.ID)

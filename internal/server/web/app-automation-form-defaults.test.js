@@ -238,7 +238,7 @@ test('buildAutomationFormPayload on edit replaces what the loaded Automation had
   assert.equal(body.model, '');
   assert.equal(body.effort, '');
   assert.equal(body.verification_backend, 'ollama');
-  assert.ok(!('budget_policy' in body), 'an empty ceiling sends no policy');
+  assert.equal(body.budget_policy, null, 'an empty ceiling removes the policy');
   assert.equal(body.expected_version, 3);
   assert.ok(!('planning_backend' in body) && !('planning_model' in body));
 });

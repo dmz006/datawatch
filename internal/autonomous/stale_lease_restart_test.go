@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/capacity"
 )
 
@@ -55,7 +56,9 @@ func newStaleLeaseRig(t *testing.T, n int, piSessions map[string]bool) *staleLea
 		}
 		return "", ""
 	})
-	r.m.SetAlertSink(func(level, title, body string) string {
+	r.m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, staleAlert{level, title, body})

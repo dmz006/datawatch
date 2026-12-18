@@ -107,7 +107,7 @@ func DefaultDefectTinyFixPathGlobs() []string {
 // DefaultDefectOperatorVisibleGlobs returns the built-in paths whose change
 // the operator can see, which disqualifies a change from being a tiny fix.
 func DefaultDefectOperatorVisibleGlobs() []string {
-	return []string{"internal/server/web/**", "cmd/**", "internal/server/api.go"}
+	return []string{"cmd/**"}
 }
 
 // DefectQueueBatch holds the batching settings. A zero or nil field is

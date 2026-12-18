@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -62,7 +63,9 @@ func newUncommittedHoldRig(t *testing.T, withStore bool) *uncommittedHoldRig {
 		r.acts = append(r.acts, action)
 		r.audits = append(r.audits, details)
 	})
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, level+"|"+title+"|"+body)

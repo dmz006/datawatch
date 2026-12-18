@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // Finding kinds of the standing check.
@@ -404,11 +406,12 @@ func (m *Manager) alertOutcomeFindings(rep OutcomeCheckReport) {
 		return
 	}
 	for _, f := range fresh {
-		subject := "daemon"
-		if f.Automaton != "" {
-			subject = "Automaton " + f.Automaton
+		kind := strings.ReplaceAll(f.Kind, "_", " ")
+		if f.Automaton == "" {
+			sink(alerts.CodeClosedWorkCheckDaemon.Notice(alerts.LevelWarn, kind, f.Detail))
+			continue
 		}
-		sink("warn", "Closed work check: "+strings.ReplaceAll(f.Kind, "_", " "), subject+": "+f.Detail)
+		sink(alerts.CodeClosedWorkCheck.Notice(alerts.LevelWarn, kind, f.Automaton, f.Detail))
 	}
 }
 

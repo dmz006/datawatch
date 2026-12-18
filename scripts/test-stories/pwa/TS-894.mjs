@@ -1,0 +1,99 @@
+// Source: docs/howto/automation-dependency-update.md, "How to turn it on".
+import { runStory, connectToPWA, navigateTo, screenshot, saveLog, env } from './lib.mjs';
+import https from 'node:https';
+
+const sandboxAgent = new https.Agent({ rejectUnauthorized: false });
+const API = env.tls;
+
+function api(path, { method = 'GET', headers: h = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    if (body) h = { ...h, 'Content-Length': Buffer.byteLength(body) };
+    const req = https.request(new URL(path, API), { method, headers: h, agent: sandboxAgent }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => JSON.parse(text || '{}'), text: async () => text });
+      });
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+const KEY = 'autonomous.automation.dependency_update.enabled';
+const LABEL = 'Dependency update (weekly Automation on or off)';
+const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${env.token}` };
+
+async function readEnabled() {
+  const r = await api('/api/config', { headers });
+  if (!r.ok) throw new Error(`GET /api/config -> ${r.status}`);
+  const cfg = await r.json();
+  const du = (cfg.autonomous && cfg.autonomous.automation && cfg.autonomous.automation.dependency_update) || {};
+  return du.enabled === true;
+}
+async function writeEnabled(v) {
+  const body = JSON.stringify({ [KEY]: v });
+  const r = await api('/api/config', { method: 'PUT', headers, body });
+  if (!r.ok) throw new Error(`PUT /api/config ${KEY}=${v} -> ${r.status}`);
+}
+async function waitFor(fn, what, timeout = 8000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (await fn()) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+const rowFinder = (label) => {
+  for (const l of document.querySelectorAll('.settings-label')) {
+    if (l.textContent.trim().startsWith(label)) return l.closest('.settings-row');
+  }
+  return null;
+};
+
+await runStory(async (page) => {
+  const original = await readEnabled();
+  try {
+    await page.goto(env.http, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => localStorage.setItem('cs_settings_tab', 'automata'));
+    await connectToPWA(page);
+    await navigateTo(page, 'settings');
+    await page.evaluate(() => window.switchSettingsTab && window.switchSettingsTab('automata'));
+
+    await page.waitForFunction(rowFinder, LABEL, { timeout: 10000 }).catch(() => {});
+    const rowSrc = rowFinder.toString();
+    const info = await page.evaluate(({ label, src }) => {
+      const find = new Function('return ' + src)();
+      const row = find(label);
+      if (!row) return null;
+      const label_el = row.querySelector('.settings-label');
+      const input = row.querySelector('input[type="checkbox"]');
+      return { help: label_el.getAttribute('title') || '', checked: !!(input && input.checked) };
+    }, { label: LABEL, src: rowSrc });
+    await saveLog('switch-row', JSON.stringify(info));
+    await screenshot(page, '01-switch-off');
+    if (!info) throw new Error(`no settings row labelled "${LABEL}"`);
+    if (!info.help) throw new Error('switch row has no help title');
+    if (info.checked) throw new Error('switch is on while the daemon reads false');
+
+    await page.evaluate(({ label, src }) => {
+      const find = new Function('return ' + src)();
+      find(label).querySelector('input[type="checkbox"]').click();
+    }, { label: LABEL, src: rowSrc });
+    await waitFor(() => readEnabled(), `${KEY} to read true after switching on`);
+    await screenshot(page, '02-switch-on');
+
+    await page.evaluate(({ label, src }) => {
+      const find = new Function('return ' + src)();
+      find(label).querySelector('input[type="checkbox"]').click();
+    }, { label: LABEL, src: rowSrc });
+    await waitFor(async () => !(await readEnabled()), `${KEY} to read false after switching off`);
+    await screenshot(page, '03-switch-off-again');
+    await saveLog('result', 'dependency update switch rendered off and round-tripped through GET/PUT /api/config');
+  } finally {
+    await writeEnabled(original).catch(() => {});
+  }
+});

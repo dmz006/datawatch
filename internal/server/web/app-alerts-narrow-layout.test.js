@@ -44,8 +44,8 @@ const SESSIONS = [
   { id: 'sess-long', name: LONG_NAME, state: 'running' },        // long session name
 ];
 const DATA = [
-  { id: 'n-1', level: 'error', title: 'step failed', body: LONG_MSG, session_id: NOBREAK_ID, created_at: '2026-01-01T00:00:09Z' },
-  { id: 'n-2', level: 'warn', title: EVIL, body: 'needs a reply — ' + 'x'.repeat(80), session_id: 'sess-long', created_at: '2026-01-01T00:00:08Z' },
+  { id: 'n-1', level: 'error', code: 'external', args: ['step failed', LONG_MSG], session_id: NOBREAK_ID, created_at: '2026-01-01T00:00:09Z' },
+  { id: 'n-2', level: 'warn', code: 'external', args: [EVIL, 'needs a reply — ' + 'x'.repeat(80)], session_id: 'sess-long', created_at: '2026-01-01T00:00:08Z' },
 ];
 
 function renderAt(width) {

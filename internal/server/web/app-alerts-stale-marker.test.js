@@ -29,8 +29,8 @@ const EN = LOCALE('en');
 
 const SESSION = { id: 'local-st', name: 'Local', state: 'running' };
 const SAMPLE = [
-  { id: 'al-st-1', level: 'warn', title: 'disk filling up', body: 'usage 91% on /data', session_id: 'local-st', created_at: '2026-01-01T00:00:05Z' },
-  { id: 'al-st-2', level: 'error', title: 'build failed <b title=x>', body: '', session_id: 'local-st', created_at: '2026-01-01T00:00:06Z' },
+  { id: 'al-st-1', level: 'warn', code: 'external', args: ['disk filling up', 'usage 91% on /data'], session_id: 'local-st', created_at: '2026-01-01T00:00:05Z' },
+  { id: 'al-st-2', level: 'error', code: 'external', args: ['build failed <b title=x>', ''], session_id: 'local-st', created_at: '2026-01-01T00:00:06Z' },
 ];
 
 function boot(bundle) {

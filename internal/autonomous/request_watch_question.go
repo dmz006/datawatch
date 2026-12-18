@@ -20,6 +20,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/requestwatch"
 )
@@ -36,8 +37,6 @@ const (
 	requestWatchAnswerDecisionKind = "request_watch_answer"
 	// requestWatchWithdrawActor is the actor of a withdrawal no operator made.
 	requestWatchWithdrawActor = "autonomous"
-	// requestWatchAlertTitle is the title of the no-progress alert.
-	requestWatchAlertTitle = "Automaton model request is not progressing"
 	// requestWatchNothingPerformed is the sentence every action option carries:
 	// this release records the choice and performs nothing.
 	requestWatchNothingPerformed = "This release only records your choice and performs nothing, so you act by hand."
@@ -196,26 +195,17 @@ func (m *Manager) raiseRequestWatchAlert(o requestwatch.Observation, cfg config.
 		return
 	}
 	automaton, task := m.requestWatchSubject(o)
-	var b strings.Builder
-	fmt.Fprintf(&b, "Automaton: %s (%s)\nTask: %s (%s)\nRole: %s\nNode: %s\nModel: %s\n",
-		automaton, o.AutomatonID, task, o.TaskID, o.Role, o.Node, o.Model)
-	fmt.Fprintf(&b, "No progress for: %s (limit %s)\n",
-		requestWatchMinutesText(requestWatchMinutes(o)), requestWatchMinutesText(cfg.EffectiveNoProgressMinutes()))
-	b.WriteString("Ways to act: keep waiting, since a slow request may still finish")
+	args := []string{automaton, o.AutomatonID, task, o.TaskID, o.Role, o.Node, o.Model,
+		requestWatchMinutesText(requestWatchMinutes(o)), requestWatchMinutesText(cfg.EffectiveNoProgressMinutes())}
 	if asked {
-		b.WriteString(", or answer the operator question for the task. " +
-			"Answering only records your choice; this release performs nothing, so you act by hand.")
-	} else {
-		b.WriteString(". The options are: ")
-		for i, opt := range options {
-			if i > 0 {
-				b.WriteString("; ")
-			}
-			b.WriteString(opt.Label)
-		}
-		b.WriteString(". This release only reports the situation and performs nothing, so you act by hand.")
+		alert(alerts.CodeAutomatonRequestNotProgressingAsked.Notice(alerts.LevelWarn, args...))
+		return
 	}
-	alert("warn", requestWatchAlertTitle, b.String())
+	labels := make([]string, len(options))
+	for i, opt := range options {
+		labels[i] = opt.Label
+	}
+	alert(alerts.CodeAutomatonRequestNotProgressing.Notice(alerts.LevelWarn, append(args, strings.Join(labels, "; "))...))
 }
 
 // raiseRequestWatchQuestion raises the one non-blocking question for a request

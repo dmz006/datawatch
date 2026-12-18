@@ -306,6 +306,10 @@ func ApplyTaskTemplatesForSpec(stories []Story, feature, projectDir, spec string
 	}
 	mergeOnly := IsMergeOnlySpec(spec)
 	templates := EffectiveTaskTemplates(cfg)
+	lacking := make(map[string]bool)
+	for _, s := range templatesMissingTheirFiles(templates, projectDir, cfg) {
+		lacking[s.id] = true
+	}
 	perStory := make([]config.TaskTemplateDef, 0, len(templates))
 	var finalGate []config.TaskTemplateDef
 	for _, def := range templates {
@@ -316,6 +320,9 @@ func ApplyTaskTemplatesForSpec(stories []Story, feature, projectDir, spec string
 		}
 		// A merge-only Automaton does not earn a docs set task.
 		if mergeOnly && id == TemplateDocsSet {
+			continue
+		}
+		if lacking[id] {
 			continue
 		}
 		perStory = append(perStory, def)

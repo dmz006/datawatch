@@ -25,6 +25,7 @@ func newDUHarness(t *testing.T, dir string) *duHarness {
 	}
 	h := &duHarness{t: t, m: m}
 	h.c = h.coordinator()
+	h.setEnabled(true)
 	return h
 }
 
@@ -88,6 +89,24 @@ func TestDependencyUpdatePassDueOnce(t *testing.T) {
 	h.tick("2026-11-10 09:00")
 	if h.count("dependency_update_started") != 1 || len(h.m.store.ListPRDs()) != 1 {
 		t.Fatalf("ran twice: %v", h.audits)
+	}
+}
+
+// Source: docs/howto/automation-dependency-update.md, "Dependency update": The weekly dependency update is off by default
+func TestDependencyUpdatePassUnsetStartsNothing(t *testing.T) {
+	h := newDUHarness(t, t.TempDir())
+	cfg := h.m.Config()
+	cfg.Automation.DependencyUpdate.Enabled = nil
+	h.m.mu.Lock()
+	h.m.cfg = cfg
+	h.m.mu.Unlock()
+	h.tick("2026-11-06 12:00")
+	h.tick("2026-11-09 06:00")
+	if len(h.audits) != 0 || len(h.m.store.ListPRDs()) != 0 {
+		t.Fatalf("unset pass acted: %v", h.audits)
+	}
+	if !h.c.DependencyUpdateRun().Next.IsZero() {
+		t.Fatal("next run reported while unset")
 	}
 }
 

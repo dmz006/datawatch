@@ -229,7 +229,7 @@ func TestAVanishedTerminalIsCompleteOnlyWhereTheRunShowedIt(t *testing.T) {
 				t.Run(name+"/"+route+"/"+string(state), func(t *testing.T) {
 					mgr, _ := newTestManagerWithFake(t)
 					sess := closedRecord(t, mgr, run, state)
-					n := watchNotices(mgr)
+					n := watchNotices(t, mgr)
 					closedRoutes()[route](mgr)
 					mgr.reportLostTerminals()
 					assertGoneState(t, mgr, sess.FullID, run.want)

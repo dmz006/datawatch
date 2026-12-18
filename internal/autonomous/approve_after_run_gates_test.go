@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/pause"
 )
 
@@ -33,7 +34,8 @@ func newApproveRig(t *testing.T) *approveRig {
 		return spawn(ctx, req)
 	}
 	api.verify = verify
-	m.SetAlertSink(func(_, title, body string) string {
+	m.SetAlertSink(func(n alerts.Notice) string {
+		title, body := n.Text()
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.alerts = append(r.alerts, title+": "+body)

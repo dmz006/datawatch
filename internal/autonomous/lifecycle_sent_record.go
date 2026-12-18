@@ -5,16 +5,16 @@ package autonomous
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 const (
 	sendSent        = "sent"
 	sendPaused      = "paused"
 	sendInterrupted = "interrupted"
-	sentPausedTitle = "Subscription paused: send outcome unknown"
 )
 
 // OneTimeSend is the record of the one call of a one-time webhook or peer
@@ -87,8 +87,7 @@ func (e *LifecycleSubscriptionEngine) resumeSend(sub Subscription) {
 // pauseSend ends a call that may or may not have been made. The notice is saved
 // before the state is, as reviewOneShot does.
 func (e *LifecycleSubscriptionEngine) pauseSend(sub Subscription) {
-	notice := e.prepareOneShotNotice("error", sentPausedTitle, fmt.Sprintf(
-		"subscription=%s sink=%s reason=%s. datawatch stopped while it was making this one-time call and cannot tell that it arrived, so it does not make it again. Check the receiver; delete the subscription when done.", sub.ID, sub.Sink.Type, sendInterrupted))
+	notice := e.prepareOneShotNotice(alerts.CodeLifecycleSendPaused.Notice(alerts.LevelError, sub.ID, sub.Sink.Type, sendInterrupted))
 	ok, err := e.store.setSend(sub.ID, func(cur Subscription) (*OneTimeSend, bool) {
 		if cur.Send == nil || cur.Send.State != DecisionSending {
 			return nil, false

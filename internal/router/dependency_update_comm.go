@@ -37,7 +37,7 @@ func checkDependencyUpdateConfigure(key, value string) error {
 	switch key {
 	case dependencyUpdateEnabledKey:
 		if _, err := strconv.ParseBool(value); err != nil {
-			return fmt.Errorf("%s: %q is not valid (allowed: true or false; unset reads true)", key, value)
+			return fmt.Errorf("%s: %q is not valid (allowed: true or false; unset reads false)", key, value)
 		}
 		return nil
 	case dependencyUpdateScheduleKey:

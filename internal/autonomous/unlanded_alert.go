@@ -20,10 +20,12 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -47,7 +49,6 @@ const (
 	UnlandedAlertNotDue         = "not_due"
 	UnlandedAlertAtOrBelow      = "at_or_below_threshold"
 	UnlandedAlertListFailed     = "list_failed"
-	unlandedAlertTitle          = "Pending Automaton branches above threshold"
 	unlandedAlertUnknownAgeText = "an unknown time"
 )
 
@@ -137,7 +138,7 @@ func (a *unlandedAlerter) lastAlertDay() string {
 // raises the operator alert. Neither is called on a day already alerted, and
 // list is not called while the alert is off.
 func (a *unlandedAlerter) check(ctx context.Context, enabled bool, threshold int,
-	list func(context.Context) ([]UnlandedBranch, error), alert func(title, body string)) UnlandedAlertResult {
+	list func(context.Context) ([]UnlandedBranch, error), alert func(alerts.Notice)) UnlandedAlertResult {
 	res := UnlandedAlertResult{Threshold: threshold}
 	if !enabled {
 		res.Outcome = UnlandedAlertDisabled
@@ -207,28 +208,29 @@ func (a *unlandedAlerter) check(ctx context.Context, enabled bool, threshold int
 	a.mu.Unlock()
 
 	if alert != nil {
-		alert(unlandedAlertTitle, unlandedAlertBody(res.Pending, threshold, oldest))
+		alert(unlandedAlertNotice(res.Pending, threshold, oldest))
 	}
 	res.Outcome = UnlandedAlertRaised
 	return res
 }
 
-// unlandedAlertBody renders the operator-facing alert text.
-func unlandedAlertBody(pending, threshold int, oldest *UnlandedOldestPending) string {
-	noun := "branches"
-	if pending == 1 {
-		noun = "branch"
-	}
-	body := fmt.Sprintf("%d pending Automaton %s wait for cleanup (threshold %d).", pending, noun, threshold)
-	if oldest != nil {
-		name := oldest.Branch
-		if oldest.Title != "" && oldest.Title != oldest.Branch {
-			name = fmt.Sprintf("%s (%s)", oldest.Branch, oldest.Title)
+func unlandedAlertNotice(pending, threshold int, oldest *UnlandedOldestPending) alerts.Notice {
+	args := []string{strconv.Itoa(pending), strconv.Itoa(threshold)}
+	if oldest == nil {
+		if pending == 1 {
+			return alerts.CodeUnlandedBranchOverThreshold.Notice(alerts.LevelWarn, args...)
 		}
-		body += fmt.Sprintf(" The oldest is %s, last commit %s ago.", name, oldest.AgeText)
+		return alerts.CodeUnlandedBranchesOverThreshold.Notice(alerts.LevelWarn, args...)
 	}
-	body += " Review them under unlanded work in Housekeeping, or with `datawatch autonomous unlanded-work`."
-	return body
+	name := oldest.Branch
+	if oldest.Title != "" && oldest.Title != oldest.Branch {
+		name = fmt.Sprintf("%s (%s)", oldest.Branch, oldest.Title)
+	}
+	args = append(args, name, oldest.AgeText)
+	if pending == 1 {
+		return alerts.CodeUnlandedBranchOverThresholdOldest.Notice(alerts.LevelWarn, args...)
+	}
+	return alerts.CodeUnlandedBranchesOverThresholdOldest.Notice(alerts.LevelWarn, args...)
 }
 
 // validateUnlandedAlertPatch checks the two keys of an autonomous config
@@ -273,8 +275,8 @@ func (m *Manager) UnlandedAlertCheck(ctx context.Context) UnlandedAlertResult {
 	if list == nil {
 		list = m.UnlandedWork
 	}
-	return m.unlandedAlert.check(ctx, enabled, threshold, list, func(title, body string) {
-		m.raiseUnlandedAlert(title, body, threshold)
+	return m.unlandedAlert.check(ctx, enabled, threshold, list, func(n alerts.Notice) {
+		m.raiseUnlandedAlert(n, threshold)
 	})
 }
 
@@ -296,9 +298,9 @@ func (m *Manager) startUnlandedAlertCheck(ctx context.Context) {
 
 // raiseUnlandedAlert sends the alert through the operator alert sink and
 // records it in the audit log.
-func (m *Manager) raiseUnlandedAlert(title, body string, threshold int) {
+func (m *Manager) raiseUnlandedAlert(n alerts.Notice, threshold int) {
 	if fn := m.AlertSink(); fn != nil {
-		fn("warn", title, body)
+		fn(n)
 	}
 	m.mu.Lock()
 	auditFn := m.auditFn

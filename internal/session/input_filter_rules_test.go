@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func newFilterStoreT(t *testing.T) *FilterStore {
@@ -180,7 +182,13 @@ func TestEngineUsesTheEditedPattern(t *testing.T) {
 	fs := newFilterStoreT(t)
 	fp, _ := fs.Add("old-text", FilterActionAlert, "x")
 	n := 0
-	e := NewFilterEngine(fs, ActionHandlers{AddAlert: func(_, _, _ string) { n++ }})
+	e := NewFilterEngine(fs, ActionHandlers{AddAlert: func(id string, note alertspkg.Notice) {
+		title, body := note.Text()
+		if id != "h-a" || note.Code() != "session_filter_match" || note.Level() != alertspkg.LevelInfo || title != "[a] filter match" || body != "x" {
+			t.Errorf("alert = %q %q %q %q %q", id, note.Code(), note.Level(), title, body)
+		}
+		n++
+	}})
 	sess := &Session{ID: "a", FullID: "h-a"}
 	e.ProcessLine(sess, "old-text")
 	if err := fs.Update(fp.ID, "new-text", "", "x", true); err != nil {

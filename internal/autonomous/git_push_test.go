@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // --- helpers ---------------------------------------------------------
@@ -91,7 +93,12 @@ func newPushHarness(t *testing.T, policy string) *pushHarness {
 		t.Fatalf("NewManager: %v", err)
 	}
 	alerts := &pushAlertRecorder{}
-	m.SetAlertSink(func(level, title, body string) string { alerts.record(level, title, body); return "" })
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
+		alerts.record(level, title, body)
+		return ""
+	})
 	m.SetGitPushSettings(func() (string, string) { return policy, "origin" })
 
 	bare := t.TempDir()

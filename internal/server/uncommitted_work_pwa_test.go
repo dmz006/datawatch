@@ -37,7 +37,7 @@ func uncommittedKeys(t *testing.T, lang string) []string {
 	t.Helper()
 	var keys []string
 	for k := range loadLocaleBundle(t, lang) {
-		if strings.Contains(k, "uncommitted_work") {
+		if strings.Contains(k, "uncommitted_work") && !strings.HasPrefix(k, "daemon_alert_") {
 			keys = append(keys, k)
 		}
 	}

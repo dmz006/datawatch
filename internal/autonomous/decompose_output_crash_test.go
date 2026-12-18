@@ -269,8 +269,8 @@ func TestDecomposeOutputCrash_UnparseableOutputFailsDecompose(t *testing.T) {
 	}
 	_, derr := m.Decompose(prd.ID)
 	checkDecomposeOutputError(t, derr)
-	if calls != 1 {
-		t.Errorf("planner called %d times, want 1 (no infra retry)", calls)
+	if calls != 2 {
+		t.Errorf("planner called %d times, want 2 (one content retry, no infra retry)", calls)
 	}
 	assertDecomposeParseFailure(t, m, prd.ID)
 }

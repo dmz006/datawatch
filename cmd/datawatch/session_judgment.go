@@ -815,8 +815,7 @@ func waitOneShotJSONSession(ctx context.Context, cfg *config.Config, prdID, sess
 						Limit:               idleLimit,
 					}
 					if idleStalled, idleReason := idleObs.Stalled(); idleStalled {
-						alertspkg.EmitSystem(alertspkg.LevelError, "Verifier session idle without completion",
-							fmt.Sprintf("prd=%s session=%s backend=%s model=%s: %s", prdID, startOut.ID, backend, model, idleReason))
+						alertspkg.EmitNotice(alertspkg.CodeVerifierSessionIdle.Notice(alertspkg.LevelError, prdID, startOut.ID, backend, model, idleReason))
 						return "", sessionID, autonomouspkg.SessionIdleError(idleObs)
 					}
 				}

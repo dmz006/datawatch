@@ -165,6 +165,8 @@ type stepEffects struct {
 	budget    *budgetEffect // set when the budget gate refused a member start
 	completed bool
 	info      string // completion text, when the step completes the Automation
+
+	completedMember string
 	// mergedAdvance is set when the chain moved on over a cancelled member whose
 	// branch was proved merged; afterAdvance raises the merged-member alert.
 	mergedAdvance *mergedMemberAlert
@@ -410,6 +412,7 @@ func (st *stepper) complete(name string) {
 	st.a.CurrentMemberID = ""
 	st.a.ActiveCursors = nil
 	st.eff.completed = true
+	st.eff.completedMember = name
 	st.eff.info = fmt.Sprintf("Automation %q completed: %s finished with no on_complete edge", st.a.Name, name)
 	st.advNote = st.eff.info
 	st.audit("automation_advance", copyDetails(st.eff.details))

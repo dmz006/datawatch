@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/capacity"
 )
 
@@ -109,7 +110,10 @@ func TestBootResumeBackoff_PersistedFlagHoldsBackendOthersDispatch(t *testing.T)
 		t.Fatal("restored flag must block opencode")
 	}
 	var alerts []string
-	m.SetAlertFn(func(title, body string) { alerts = append(alerts, title+": "+body) })
+	m.SetAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		alerts = append(alerts, title+": "+body)
+	})
 	m.RecordBackoffRestored(restored)
 	if len(alerts) != 1 || !strings.Contains(alerts[0], "opencode") {
 		t.Errorf("alerts = %v, want one naming opencode", alerts)

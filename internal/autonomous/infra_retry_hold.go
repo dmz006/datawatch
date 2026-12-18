@@ -17,9 +17,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -189,12 +191,7 @@ func (m *Manager) raiseInfraHoldAlert(prd *PRD, t *Task, class, cause string, re
 	if alert == nil {
 		return
 	}
-	body := fmt.Sprintf(
-		"Automaton: %s (%s)\nTask: %s (%s)\nInfrastructure failure: %s\nCause: %s\nInfrastructure retries used: %d\n"+
-			"Ways to act: retry the task now, which starts it with a fresh set of retries, "+
-			"or cancel it. Answer the operator question for the task, or resolve the task review.",
-		prd.ID, prd.Title, t.ID, t.Title, class, cause, retries)
-	alert("error", "Automaton task held after infrastructure retries", body)
+	alert(alerts.CodeAutomatonTaskInfraRetryHold.Notice(alerts.LevelError, prd.ID, prd.Title, t.ID, t.Title, class, cause, strconv.Itoa(retries)))
 }
 
 // operatorQuestionChannel returns the question store wired into the Manager

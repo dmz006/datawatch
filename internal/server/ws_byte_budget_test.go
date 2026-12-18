@@ -90,7 +90,7 @@ func (r *budgetReader) next(conn *websocket.Conn) budgetFrame {
 // before it. The sentinel itself is not returned.
 func (r *budgetReader) drain(h *Hub, conns ...*websocket.Conn) [][]budgetFrame {
 	r.t.Helper()
-	h.BroadcastNotification(budgetSentinel)
+	h.BroadcastNotification(replyCommandOutput.notice(budgetSentinel))
 	out := make([][]budgetFrame, len(conns))
 	for i, conn := range conns {
 		for {

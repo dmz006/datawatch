@@ -39,7 +39,7 @@ test('dependency update — types and defaults', () => {
   const m = fieldMap();
   const en = m.get(PREFIX + 'enabled');
   assert.equal(en.type, 'toggle');
-  assert.equal(en.default, true);
+  assert.equal(en.default, false);
   const sch = m.get(PREFIX + 'schedule');
   assert.equal(sch.type, 'text');
   assert.equal(sch.placeholder, 'monday 05:00');

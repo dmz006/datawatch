@@ -9,6 +9,8 @@ import (
 	"log"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // Merge block kinds (MergeBlock.Kind).
@@ -225,12 +227,33 @@ func dirtyWorktreeBlockWith(ctx context.Context, dir string, run driftGitRunner)
 		list += fmt.Sprintf(" and %d more", total-len(files))
 	}
 	return &MergeBlock{
-		Kind: MergeBlockKindDirtyWorktree,
-		Reason: fmt.Sprintf("The Automaton worktree %s has uncommitted edits to %s, so finished task branches cannot be merged into it",
-			dir, list),
+		Kind:   MergeBlockKindDirtyWorktree,
+		Reason: dirtyWorktreeReason(dir, list),
 		Action: "Commit or discard those edits in the worktree, then the merge is retried automatically",
 		Files:  files,
 	}
+}
+
+const (
+	dirtyWorktreeReasonLead = "The Automaton worktree "
+	dirtyWorktreeReasonMid  = " has uncommitted edits to "
+	dirtyWorktreeReasonTail = ", so finished task branches cannot be merged into it"
+)
+
+func dirtyWorktreeReason(dir, list string) string {
+	return dirtyWorktreeReasonLead + dir + dirtyWorktreeReasonMid + list + dirtyWorktreeReasonTail
+}
+
+func dirtyWorktreeReasonParts(reason string) (dir, list string, ok bool) {
+	rest, ok := strings.CutPrefix(reason, dirtyWorktreeReasonLead)
+	if !ok {
+		return "", "", false
+	}
+	rest, ok = strings.CutSuffix(rest, dirtyWorktreeReasonTail)
+	if !ok {
+		return "", "", false
+	}
+	return strings.Cut(rest, dirtyWorktreeReasonMid)
 }
 
 // alertMergeBlocked raises the one operator alert for a newly blocked task.
@@ -239,9 +262,17 @@ func (m *Manager) alertMergeBlocked(t *Task, b *MergeBlock) {
 		return
 	}
 	if fn := m.AlertSink(); fn != nil {
-		fn("warn", "Automaton merge blocked",
-			fmt.Sprintf("Task %q is finished but not merged. %s. %s.", t.Title, b.Reason, b.Action))
+		fn(mergeBlockedNotice(t.Title, b))
 	}
+}
+
+func mergeBlockedNotice(task string, b *MergeBlock) alerts.Notice {
+	if b.Kind == MergeBlockKindDirtyWorktree {
+		if dir, list, ok := dirtyWorktreeReasonParts(b.Reason); ok {
+			return alerts.CodeAutomatonMergeBlockedDirtyWorktree.Notice(alerts.LevelWarn, task, dir, list)
+		}
+	}
+	return alerts.CodeAutomatonMergeBlockedFailed.Notice(alerts.LevelWarn, task, b.Reason)
 }
 
 func mergeBlocksOf(snap *PRD) []TriageMergeBlock {

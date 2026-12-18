@@ -109,7 +109,7 @@ func TestDefectIntake_RefusalReasonSurfaced(t *testing.T) {
 	s := newDefectServer(b)
 	// Allowed by kind but the file is operator-visible: the lane refuses.
 	rec := defectPost(t, s.handleDefectIntake, "/x",
-		`{"id":"d4","title":"ui","project":"p","area":"web","files":["internal/server/web/app.js"],"kind":"lint_tweak"}`)
+		`{"id":"d4","title":"ui","project":"p","area":"web","files":["cmd/tool/main.go"],"kind":"lint_tweak"}`)
 	var dec autonomous.IntakeDecision
 	_ = json.Unmarshal(rec.Body.Bytes(), &dec)
 	if dec.Route == autonomous.IntakeRouteTinyFix {

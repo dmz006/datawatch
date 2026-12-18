@@ -1,6 +1,6 @@
 // Observer-peer silence watcher.
 //
-// Existing-path check: internal/alerts/store.go provides Store.AddSystem, the
+// Existing-path check: internal/alerts/store.go provides Store.AddSystemNotice, the
 // single system-alert path used by burn_guard, peer_health and the MCP
 // create_alert tool; this file reuses it through the PeerSilenceSink
 // interface (no second alert mechanism). internal/server/peer_health.go
@@ -11,7 +11,6 @@ package observer
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
@@ -20,7 +19,7 @@ import (
 
 // PeerSilenceSink is the alert sink; *alerts.Store satisfies it.
 type PeerSilenceSink interface {
-	AddSystem(level alerts.Level, title, body string) *alerts.Alert
+	AddSystemNotice(n alerts.Notice) *alerts.Alert
 }
 
 // PeerSilenceWatcher raises one alert per outage when a registered observer
@@ -92,17 +91,13 @@ func (w *PeerSilenceWatcher) Check(now time.Time) {
 			if !p.LastPushAt.IsZero() {
 				last = p.LastPushAt.UTC().Format(time.RFC3339)
 			}
-			w.sink.AddSystem(alerts.LevelWarn,
-				fmt.Sprintf("Observer peer silent: %s", p.Name),
-				fmt.Sprintf("Peer %q has not pushed stats for %s (threshold %s). Last push: %s.",
-					p.Name, silent.Round(time.Second), limit, last))
+			w.sink.AddSystemNotice(alerts.CodeObserverPeerSilent.Notice(alerts.LevelWarn,
+				p.Name, silent.Round(time.Second).String(), limit.String(), last))
 			w.outages[p.Name] = p.LastPushAt
 			continue
 		}
 		if down {
-			w.sink.AddSystem(alerts.LevelInfo,
-				fmt.Sprintf("Observer peer recovered: %s", p.Name),
-				fmt.Sprintf("Peer %q is pushing stats again.", p.Name))
+			w.sink.AddSystemNotice(alerts.CodeObserverPeerRecovered.Notice(alerts.LevelInfo, p.Name))
 			delete(w.outages, p.Name)
 		}
 	}

@@ -21,9 +21,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -44,8 +46,6 @@ const (
 	attemptCapQuestionAsker = "attempt-cap-hold"
 	// attemptCapActionForceReset is the question option that clears the count.
 	attemptCapActionForceReset = "force_reset"
-	// attemptCapAlertTitle is the title of the one alert raised at the cap.
-	attemptCapAlertTitle = "Automaton task reached its attempt cap"
 	// attemptCapCategory is the failure category of a task held at the cap.
 	attemptCapCategory = "policy"
 )
@@ -252,16 +252,12 @@ func (m *Manager) raiseAttemptCapAlert(prd *PRD, t *Task, total, maxTotal int, l
 	if alert == nil {
 		return
 	}
-	worker := "none recorded"
-	if last != nil {
-		worker = escalationWorkerLabel(*last)
+	args := []string{prd.ID, prd.Title, t.ID, t.Title, strconv.Itoa(total), strconv.Itoa(maxTotal)}
+	if last == nil {
+		alert(alerts.CodeAutomatonTaskAttemptCapNoWorker.Notice(alerts.LevelError, args...))
+		return
 	}
-	body := fmt.Sprintf(
-		"Automaton: %s (%s)\nTask: %s (%s)\nAttempts started: %d of %d\nLast worker: %s\n"+
-			"Nothing starts the task again until you force-reset it, which clears the count. "+
-			"Answer the operator question for the task, or cancel it.",
-		prd.ID, prd.Title, t.ID, t.Title, total, maxTotal, worker)
-	alert("error", attemptCapAlertTitle, body)
+	alert(alerts.CodeAutomatonTaskAttemptCap.Notice(alerts.LevelError, append(args, escalationWorkerLabel(*last))...))
 }
 
 // attemptCapQuestionKey is the dedupe key of the question for one hold.

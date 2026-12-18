@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/git"
 )
 
@@ -163,7 +164,9 @@ func TestRecordGitPushOutcomeSuccessFailureSuccess(t *testing.T) {
 	m := newGitPushTestManager(t)
 	prd, _ := m.CreatePRD("spec", "", "", "", "")
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})
@@ -273,7 +276,9 @@ func TestRecordGitPushOutcomeShadowAndEnforce(t *testing.T) {
 	m := newGitPushTestManager(t)
 	prd, _ := m.CreatePRD("spec", "", "", "", "")
 	var alerts [][]string
-	m.SetAlertSink(func(level, title, body string) string {
+	m.SetAlertSink(func(n alertspkg.Notice) string {
+		title, body := n.Text()
+		level := string(n.Level())
 		alerts = append(alerts, []string{level, title, body})
 		return ""
 	})

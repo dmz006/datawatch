@@ -255,8 +255,9 @@ func TestSmokeModelPlacement(t *testing.T) {
 		if len(raised) != 1 || raised[0].Level != alerts.LevelWarn {
 			t.Fatalf("want one warn deferred alert, got %+v", raised)
 		}
-		if !strings.Contains(raised[0].Title+" "+raised[0].Body, "beta") {
-			t.Errorf("the alert must name the refused reasons, got %q", raised[0].Title+" "+raised[0].Body)
+		title, body, _ := alerts.Render(raised[0].Code, raised[0].Args)
+		if !strings.Contains(title+" "+body, "beta") {
+			t.Errorf("the alert must name the refused reasons, got %q", title+" "+body)
 		}
 	})
 
@@ -375,8 +376,9 @@ func TestSmokeModelPlacement(t *testing.T) {
 		}
 		raised := rig.sink.snapshot()
 		for _, a := range raised {
-			if strings.Contains(a.Title+" "+a.Body, "placement") {
-				t.Errorf("a defaults run raises no placement alert, got %q", a.Title)
+			title, body, _ := alerts.Render(a.Code, a.Args)
+			if strings.Contains(title+" "+body, "placement") {
+				t.Errorf("a defaults run raises no placement alert, got %q", title)
 			}
 		}
 	})

@@ -43,7 +43,7 @@ var keystrokeCallSites = map[string]struct {
 	"internal/mcp/bl358_discussion_subscribe.go":           {1, "tool input, refused on a prompt (SendToolInput): discussion-sub"},
 	"internal/mcp/server.go":                               {3, "tool input, refused on a prompt (SendToolInput): send_input, send_saved_command, reply_to_parent"},
 	"internal/router/router.go":                            {2, "person: chat send and reply"},
-	"internal/server/api.go":                               {6, "person: web input, raw terminal keys, scroll keys, /api/sessions/send"},
+	"internal/server/api.go":                               {4, "person: web input, raw terminal keys, /api/sessions/send"},
 	"internal/server/rollback.go":                          {1, "person: session input API"},
 	"internal/session/filter.go":                           {1, "automated: filter"},
 	"internal/session/filter_input_rules.go":               {1, "automated: schedule or filter, via FireScheduled"},
@@ -52,7 +52,7 @@ var keystrokeCallSites = map[string]struct {
 	"internal/session/one_time_shell.go":                   {2, "guarded: a new one-time shell's own command, typed and entered only while the shell is proven untouched"},
 	"internal/session/paste_submit.go":                     {4, "submit Enter; retries stop at an approval menu"},
 	"internal/session/prompt_guard.go":                     {4, "guarded: rate-limit wait, MCP retry, raw keys"},
-	"internal/session/tmux.go":                             {8, "tmux layer"},
+	"internal/session/tmux.go":                             {9, "tmux layer; SendPaneKeys carries the scroll keys a person presses in the web scroll mode"},
 	"internal/session/tmux_kill_guard.go":                  {1, "launch shell setup"},
 	"internal/session/ui_prompt_dismiss.go":                {1, "one Esc only: declines, never approves"},
 }

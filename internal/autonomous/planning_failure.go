@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // PlanningFailureQuestionAsker is the asker name on the planning question.
@@ -305,7 +307,7 @@ func (m *Manager) onPlanningFailureTerminal(prd *PRD) {
 		alert := m.alertSink
 		m.mu.Unlock()
 		if alert != nil {
-			alert("warn", "Automaton could not be planned: "+planningFailureTitle(prd), planningFailureAlertBody(&fr))
+			alert(planningFailureNotice(prd, &fr))
 		}
 	}
 	if findings := LintSpecText(spec); specAllCorrectable(findings) {
@@ -313,13 +315,12 @@ func (m *Manager) onPlanningFailureTerminal(prd *PRD) {
 	}
 }
 
-func planningFailureAlertBody(fr *FailureReason) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Planning failed (%s, rule %s): %s", fr.Category, fr.Source, fr.Detail)
+func planningFailureNotice(prd *PRD, fr *FailureReason) alerts.Notice {
+	args := []string{planningFailureTitle(prd), fr.Category, fr.Source, fr.Detail}
 	if len(fr.Phrases) > 0 {
-		fmt.Fprintf(&b, "\nPhrases: %s", strings.Join(fr.Phrases, "; "))
+		return alerts.CodeAutomatonPlanningFailedPhrases.Notice(alerts.LevelWarn, append(args, strings.Join(fr.Phrases, "; "))...)
 	}
-	return b.String()
+	return alerts.CodeAutomatonPlanningFailed.Notice(alerts.LevelWarn, args...)
 }
 
 // BuildPlanningFailureQuestion builds the question that offers to reword the

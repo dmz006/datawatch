@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -299,7 +300,7 @@ func newAnswerGateRig(t *testing.T) *answerGateRig {
 	qs.SetChangeHook(m.RecordQuestionChange)
 	svc.ChainQuestionHook()
 	m.SetDecisionGate(qs, func() config.AutonomousQuestionsConfig { return qcfg })
-	m.SetAlertSink(func(_, _, _ string) string { return "" })
+	m.SetAlertSink(func(n alerts.Notice) string { return "" })
 
 	view, _, err := svc.Create(clearRecord(), DecisionSourceREST, "")
 	if err != nil {

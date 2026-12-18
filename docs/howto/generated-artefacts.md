@@ -347,8 +347,12 @@ curl -s -X PUT $BASE/api/config -H 'Content-Type: application/json' \
   -d '{"autonomous":{"generated_artefacts":{"gate_report":false}}}'
 ```
 
-The preview writes nothing and says whether the kind is enabled. A value that
-is not a boolean is a 400.
+The preview writes nothing. It returns the draft also for a kind that is
+switched off: a kind that is switched off is still rendered from the stored
+change record, so it can be read without being written to the project.
+`enabled` says whether the kind is written to the project; a regenerate of a
+kind that is off returns `disabled` and writes nothing. A value that is not a
+boolean is a 400.
 
 **MCP.** `generated_artefacts_get` reads the switches;
 `autonomous_prd_change_record`, `autonomous_prd_generated_artefact` and

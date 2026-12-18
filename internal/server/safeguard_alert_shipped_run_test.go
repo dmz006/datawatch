@@ -66,7 +66,7 @@ func TestSafeguardAlert_ScriptShippedForceRunRaisesOneAlert(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("alerts = %d, want 1: %+v", len(got), got)
 	}
-	text := got[0].Title + "\n" + got[0].Body
+	text := alertTitle(got[0]) + "\n" + alertBody(got[0])
 	for _, want := range []string{"127.0.0.1:41234", "curl/8.5.0", "prd-7", "re-land the hotfix by hand", "already shipped"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("alert text lacks %q:\n%s", want, text)

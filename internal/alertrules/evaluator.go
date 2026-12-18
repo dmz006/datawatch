@@ -3,8 +3,10 @@ package alertrules
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/observer"
 )
 
@@ -20,8 +22,8 @@ type Evaluator struct {
 	GetEnvelopes func() []observer.Envelope
 
 	// FireAlert emits a system alert through the daemon's alert store.
-	// name is the rule name; msg is the formatted message.
-	FireAlert func(name, msg string)
+	// The notice carries the rule name in its title and the formatted message.
+	FireAlert func(n alerts.Notice)
 
 	// ScaleNode adjusts the number of instances on a compute node by
 	// delta (positive = scale up, negative = scale down). This is a
@@ -37,7 +39,7 @@ type Evaluator struct {
 }
 
 // NewEvaluator constructs an Evaluator with sensible defaults.
-func NewEvaluator(store *Store, getEnvelopes func() []observer.Envelope, fireAlert func(name, msg string), scaleNode func(nodeName string, delta int) error) *Evaluator {
+func NewEvaluator(store *Store, getEnvelopes func() []observer.Envelope, fireAlert func(n alerts.Notice), scaleNode func(nodeName string, delta int) error) *Evaluator {
 	return &Evaluator{
 		Store:        store,
 		GetEnvelopes: getEnvelopes,
@@ -124,13 +126,13 @@ func (e *Evaluator) evaluate() {
 
 // fire executes the rule's Action and returns a short result string.
 func (e *Evaluator) fire(rule AlertRule, env observer.Envelope, val float64, now time.Time) string {
-	msg := fmt.Sprintf("alert-rule %q: %s=%.2f %s %.2f (envelope=%s)",
-		rule.Name, rule.Condition.Metric, val, rule.Condition.Operator, rule.Condition.Threshold, env.ID)
+	args := []string{rule.Name, rule.Condition.Metric, fmt.Sprintf("%.2f", val), rule.Condition.Operator,
+		fmt.Sprintf("%.2f", rule.Condition.Threshold), env.ID}
 
 	switch rule.Action.Kind {
 	case "alert":
 		if e.FireAlert != nil {
-			e.FireAlert(rule.Name, msg)
+			e.FireAlert(alerts.CodeAlertRuleFired.Notice(alerts.LevelWarn, args...))
 		}
 		return "alert emitted"
 
@@ -145,8 +147,8 @@ func (e *Evaluator) fire(rule AlertRule, env observer.Envelope, val float64, now
 			}
 		}
 		if e.FireAlert != nil {
-			e.FireAlert(rule.Name, fmt.Sprintf("[scale_up] %s — added %d instance(s) on %q",
-				msg, amount, rule.Action.ScaleTarget))
+			e.FireAlert(alerts.CodeAlertRuleScaledUp.Notice(alerts.LevelWarn,
+				append(args, strconv.Itoa(amount), rule.Action.ScaleTarget)...))
 		}
 		return fmt.Sprintf("scaled up %d on %s", amount, rule.Action.ScaleTarget)
 
@@ -161,8 +163,8 @@ func (e *Evaluator) fire(rule AlertRule, env observer.Envelope, val float64, now
 			}
 		}
 		if e.FireAlert != nil {
-			e.FireAlert(rule.Name, fmt.Sprintf("[scale_down] %s — removed %d instance(s) on %q",
-				msg, amount, rule.Action.ScaleTarget))
+			e.FireAlert(alerts.CodeAlertRuleScaledDown.Notice(alerts.LevelWarn,
+				append(args, strconv.Itoa(amount), rule.Action.ScaleTarget)...))
 		}
 		return fmt.Sprintf("scaled down %d on %s", amount, rule.Action.ScaleTarget)
 

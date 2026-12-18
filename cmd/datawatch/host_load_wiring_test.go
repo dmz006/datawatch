@@ -56,7 +56,7 @@ func TestHostLoadWiring_CheckReadsLiveConfigEveryTick(t *testing.T) {
 			return autonomouspkg.Config{HostLoadAlert: config.HostLoadAlertConfig{Mode: mode}}
 		},
 		func() []*session.Session { return nil },
-		func(string, string) { alerts++ },
+		func(n alertspkg.Notice) { alerts++ },
 	)
 	check.Load = func() (float64, error) { return 0, nil }
 	if res := check.Check(); res.Breached || res.Load != 0 {
@@ -81,7 +81,7 @@ func TestHostLoadWiring_StartStopsWithContext(t *testing.T) {
 	check := newHostLoadCheck(
 		func() autonomouspkg.Config { return autonomouspkg.Config{} },
 		func() []*session.Session { return nil },
-		func(string, string) {},
+		func(n alertspkg.Notice) {},
 	)
 	check.Load = func() (float64, error) { mu.Lock(); ticks++; mu.Unlock(); return 0, nil }
 	ctx, cancel := context.WithCancel(context.Background())
@@ -117,9 +117,9 @@ func TestHostLoadWiring_AlertSinkRaisesWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hostLoadAlertSink(store)("Host load high", "details")
+	hostLoadAlertSink(store)(alertspkg.ExternalNotice(alertspkg.LevelWarn, "Host load high", "details"))
 	all := store.List()
-	if len(all) != 1 || all[0].Level != alertspkg.LevelWarn || all[0].Title != "Host load high" {
+	if len(all) != 1 || all[0].Level != alertspkg.LevelWarn || all[0].Args[0] != "Host load high" {
 		t.Fatalf("alerts = %+v", all)
 	}
 }

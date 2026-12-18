@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 func gateFixture(t *testing.T) (*Manager, *API) {
@@ -380,7 +382,8 @@ func TestBootResumeGateAlertOnPark(t *testing.T) {
 		mu     sync.Mutex
 		alerts []string
 	)
-	m.SetAlertFn(func(title, body string) {
+	m.SetAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
 		mu.Lock()
 		alerts = append(alerts, title+" | "+body)
 		mu.Unlock()
@@ -491,7 +494,8 @@ func TestBootResumeGateFailedStaleParked(t *testing.T) {
 		mu     sync.Mutex
 		alerts []string
 	)
-	m.SetAlertFn(func(title, body string) {
+	m.SetAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
 		mu.Lock()
 		alerts = append(alerts, title+" | "+body)
 		mu.Unlock()

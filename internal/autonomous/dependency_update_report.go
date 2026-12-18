@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // DependencyUpdateOutcome is how a weekly run ended.
@@ -118,7 +120,7 @@ type DependencyUpdateAlerter struct {
 	mu     sync.Mutex
 	raised map[string]bool
 	// Alert is the existing alert path (the coordinator's alert method).
-	Alert func(level, title, body string)
+	Alert func(alerts.Notice)
 }
 
 // Raise sends one alert for runKey when the outcome calls for it. It returns
@@ -141,8 +143,7 @@ func (a *DependencyUpdateAlerter) Raise(runKey, runTitle string, r DependencyUpd
 	if r.Outcome == DependencyUpdateUpdated {
 		level = "info"
 	}
-	a.Alert(level, "Dependency update: "+runTitle+" — "+r.Summary,
-		fmt.Sprintf("The weekly dependency update Automaton %q finished with outcome %s (%s). Open it to review the change or answer its question.", runTitle, r.Outcome, r.Summary))
+	a.Alert(alerts.CodeDependencyUpdateReport.Notice(alerts.ParseLevel(level), runTitle, r.Summary, string(r.Outcome)))
 	return true
 }
 

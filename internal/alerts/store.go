@@ -31,11 +31,15 @@ func SetGlobal(s *Store) {
 // EmitSystem emits a system-sourced alert to the global store.
 // No-ops if SetGlobal has not been called.
 func EmitSystem(level Level, title, body string) {
+	EmitNotice(ExternalNotice(level, title, body))
+}
+
+func EmitNotice(n Notice) {
 	globalMu.Lock()
 	s := globalStore
 	globalMu.Unlock()
 	if s != nil {
-		s.AddSystem(level, title, body)
+		s.AddSystemNotice(n)
 	}
 }
 
@@ -52,8 +56,9 @@ const (
 type Alert struct {
 	ID        string    `json:"id"`
 	Level     Level     `json:"level"`
-	Title     string    `json:"title"`
-	Body      string    `json:"body"`
+	Code      string    `json:"code"`
+	Args      []string  `json:"args"`
+	Prompt    bool      `json:"prompt"`
 	SessionID string    `json:"session_id,omitempty"`
 	Source    string    `json:"source,omitempty"`
 	Read      bool      `json:"read"`
@@ -97,7 +102,29 @@ func (s *Store) load() error {
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(data, &s.alerts)
+	var all []*Alert
+	if err := json.Unmarshal(data, &all); err != nil {
+		return err
+	}
+	s.alerts = nil
+	skipped := 0
+	for _, a := range all {
+		if a == nil {
+			skipped++
+			continue
+		}
+		c, ok := lookupCode(a.Code)
+		if !ok || len(a.Args) != len(c.argNames) {
+			skipped++
+			continue
+		}
+		a.Prompt = c.prompt
+		s.alerts = append(s.alerts, a)
+	}
+	if skipped > 0 {
+		fmt.Fprintf(os.Stderr, "alerts: skipped %d stored alert(s) without a known code\n", skipped)
+	}
+	return nil
 }
 
 func (s *Store) save() error {
@@ -117,25 +144,30 @@ func (s *Store) AddListener(fn func(*Alert)) {
 
 // Add creates a new alert and persists it. Returns the created alert.
 func (s *Store) Add(level Level, title, body, sessionID string) *Alert {
-	return s.add(level, title, body, sessionID, false)
+	return s.AddNotice(ExternalNotice(level, title, body), sessionID)
 }
 
 // AddSkipCommFanout creates a session-less alert whose chat text the
 // caller delivers itself (see Alert.SkipCommFanout). It is stored and
 // announced to listeners like any other alert.
 func (s *Store) AddSkipCommFanout(level Level, title, body string) *Alert {
-	return s.add(level, title, body, "", true)
+	return s.AddSkipCommFanoutNotice(ExternalNotice(level, title, body))
 }
 
-func (s *Store) add(level Level, title, body, sessionID string, skipCommFanout bool) *Alert {
+func (s *Store) add(n Notice, sessionID, source string, skipCommFanout bool) *Alert {
+	if n.code == nil {
+		panic("alerts: a notice without a code was added")
+	}
 	b := make([]byte, 4)
 	rand.Read(b) //nolint:errcheck
 	a := &Alert{
 		ID:        hex.EncodeToString(b),
-		Level:     level,
-		Title:     title,
-		Body:      body,
+		Level:     n.level,
+		Code:      n.code.name,
+		Args:      n.Args(),
+		Prompt:    n.code.prompt,
 		SessionID: sessionID,
+		Source:    source,
 		Read:      false,
 		CreatedAt: time.Now(),
 
@@ -160,31 +192,30 @@ func (s *Store) add(level Level, title, body, sessionID string, skipCommFanout b
 
 // AddSystem creates a system-sourced alert (Source="system", no session).
 func (s *Store) AddSystem(level Level, title, body string) *Alert {
-	b := make([]byte, 4)
-	rand.Read(b) //nolint:errcheck
-	a := &Alert{
-		ID:        hex.EncodeToString(b),
-		Level:     level,
-		Title:     title,
-		Body:      body,
-		Source:    "system",
-		Read:      false,
-		CreatedAt: time.Now(),
-	}
-	s.mu.Lock()
-	s.alerts = append(s.alerts, a)
-	if len(s.alerts) > 500 {
-		s.alerts = s.alerts[len(s.alerts)-500:]
-	}
-	s.save() //nolint:errcheck
-	listeners := make([]func(*Alert), len(s.listeners))
-	copy(listeners, s.listeners)
-	s.mu.Unlock()
+	return s.AddSystemNotice(ExternalNotice(level, title, body))
+}
 
-	for _, fn := range listeners {
-		fn(a)
+func (s *Store) AddExternal(level Level, title, body string) *Alert {
+	return s.AddSystemNotice(ExternalNotice(level, title, body))
+}
+
+func (s *Store) AddNotice(n Notice, sessionID string) *Alert {
+	return s.add(n, sessionID, "", false)
+}
+
+func (s *Store) AddSystemNotice(n Notice) *Alert {
+	return s.add(n, "", "system", false)
+}
+
+func (s *Store) AddSkipCommFanoutNotice(n Notice) *Alert {
+	return s.add(n, "", "", true)
+}
+
+func (a *Alert) Text() (title, body string) {
+	if t, b, ok := Render(a.Code, a.Args); ok {
+		return t, b
 	}
-	return a
+	return a.Code, ""
 }
 
 // ListBySource returns all alerts with the given source (newest first).

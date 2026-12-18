@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -273,16 +274,25 @@ func (g *BurnGuard) paceApply(cfg config.BurnGuardConfig, e config.BurnGuardEntr
 	}
 	g.paceRecord(d)
 	if mode == burnguard.PaceModeOn && (d.Action == burnguard.PaceActionHold || d.Action == burnguard.PaceActionRelease) && g.notify != nil {
-		running := ""
-		if g.sessions != nil {
-			running = fmt.Sprintf(" %d running session(s) were left alone.", g.sessions.RunningCount())
+		count, counted := 0, g.sessions != nil
+		if counted {
+			count = g.sessions.RunningCount()
 		}
-		title := "Burn guard pace " + d.Action + ": " + d.Rule + " (" + e.LLM + ")"
-		if d.Action == burnguard.PaceActionRelease {
-			title = "Burn guard pace release (" + e.LLM + ")"
-		}
-		g.notify.Alert(alerts.LevelWarn, title, d.Reason+running)
+		g.notify.Alert(burnGuardPaceNotice(d, e.LLM, counted, count))
 	}
+}
+
+func burnGuardPaceNotice(d burnguard.PaceDecision, llm string, counted bool, running int) alerts.Notice {
+	if d.Action == burnguard.PaceActionRelease {
+		if counted {
+			return alerts.CodeBurnGuardPaceReleaseSessions.Notice(alerts.LevelWarn, llm, d.Reason, strconv.Itoa(running))
+		}
+		return alerts.CodeBurnGuardPaceRelease.Notice(alerts.LevelWarn, llm, d.Reason)
+	}
+	if counted {
+		return alerts.CodeBurnGuardPaceHoldSessions.Notice(alerts.LevelWarn, d.Rule, llm, d.Reason, strconv.Itoa(running))
+	}
+	return alerts.CodeBurnGuardPaceHold.Notice(alerts.LevelWarn, d.Rule, llm, d.Reason)
 }
 
 // paceSet changes a paceState under the runner's lock, so a status read never races a tick.

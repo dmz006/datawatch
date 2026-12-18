@@ -5405,9 +5405,9 @@ paths:
       summary: Automaton protected-paths status
       description: |
         The protected-paths state of the Automata. Some files, such as the
-        project rules file, the supervisor rules document, CODEOWNERS and the
-        workflows directory, must not change inside an Automaton task without the
-        operator. When a task commit changes one, `action` decides what happens.
+        project rules file, CODEOWNERS and the workflows directory, must not
+        change inside an Automaton task without the operator. When a task commit
+        changes one, `action` decides what happens.
         `action` (hold|warn|block|off) and `rules_source` (base_commit|worktree)
         are the settings in effect (`autonomous.automation.protected_paths_action`
         and `autonomous.automation.rules_review_source`). `paths` is the
@@ -7070,6 +7070,51 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/alerts/create:
+    post:
+      summary: Create an alert
+      description: |
+        Raises an alert from an outside caller (a monitor or a webhook). The
+        caller writes the text; the alert is stored with the code `external`
+        and the title and body as its two args, source `system`. The new alert
+        is answered in full. Needs the alerts write capability, which no
+        built-in group holds by default.
+      operationId: createAlert
+      tags: [Alerts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                level:
+                  type: string
+                  enum: [info, warn, error]
+                  description: Alert level. Empty reads as `info`.
+                title:
+                  type: string
+                  description: Title text. Required.
+                body:
+                  type: string
+                  description: Body text.
+      responses:
+        "201":
+          description: The stored alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "400":
+          description: Invalid JSON, missing title, or a level other than info, warn or error
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Federation peer lacks the alerts write capability
+        "503":
+          description: Alert store not available
+
   /api/alerts/count:
     get:
       summary: Alert counts
@@ -7110,7 +7155,7 @@ paths:
         | `output` | New output lines from a session |
         | `needs_input` | Session is waiting for user input |
         | `notification` | General text notification |
-        | `alert` | New system alert pushed to Web UI clients |
+        | `alert` | New system alert pushed to Web UI clients: `{"id": "...", "level": "warn", "code": "external", "args": ["...", "..."], "prompt": false, "read": false, "created_at": "..."}`, plus `session_id` and `source` when set. It carries a code and values, not a sentence |
         | `alerts_read` | Alerts were marked read: `{"ids": ["..."], "unread_count": N}` or `{"all": true, "unread_count": 0}` |
         | `hello_ack` | Reply to `hello`: `{"session_list": "full"\|"delta", "session_view": "full"\|"summary", "output": "all"\|"subscribed", "capabilities": [...]}` — the modes now in effect |
         | `session_removed` | `session_list=delta` clients only: `{"session_id": "..."}` — a session left the list |
@@ -8216,9 +8261,10 @@ paths:
       summary: Preview a generated artefact without writing it
       description: |
         Renders the artefact from the stored change record and returns the
-        text and its tracked path. Nothing is written. `enabled` is false and
-        `content` empty when the kind is switched off. 404 for an unknown id
-        or kind. Needs the autonomous read capability.
+        text and its tracked path. Nothing is written. `content` is rendered
+        also when the kind is switched off; `enabled` says whether the kind
+        is written to the project. 404 for an unknown id or kind. Needs the
+        autonomous read capability.
       operationId: autonomousPRDGeneratedArtefact
       tags: [Autonomous]
       parameters:
@@ -9610,10 +9656,12 @@ paths:
     put:
       summary: Update an Automation
       description: |
-        Replaces name, description, budget policy, execution and verification
-        defaults, `project_dir`, members and the entry member. A blank name
-        keeps the existing one. Members and the entry member may only
-        actually change while the Automation is a draft.
+        Changes only the keys sent; an absent key keeps the stored value.
+        `""` clears `description`, `goal`, `project_dir` and the execution and
+        verification defaults; `"budget_policy": null` clears the budget.
+        A blank name keeps the existing one. The planning pair is changed
+        with `set_llm`. Members and the entry member may only actually
+        change while the Automation is a draft.
         Optimistic concurrency: send the last `version` you saw as
         `expected_version`; a stale value is rejected and the record is left
         unchanged.
@@ -10342,8 +10390,8 @@ paths:
         `member_id` that is not a fork, is a 400.
 
         The call changes only this field, so unlike `PUT /api/automations/{id}`
-        (which replaces the description, budget and defaults it is not given)
-        it is safe on a running Automation. It is allowed while the Automation
+        (which refuses member edits on a started Automation) it is safe on a
+        running Automation. It is allowed while the Automation
         is `draft`, `active`, `paused` or `blocked`. On an `active` Automation
         it takes effect at once: raising or clearing the limit starts waiting
         members, and lowering it never stops a running member. `actor` and
@@ -10388,7 +10436,8 @@ paths:
         member's `stage` is only a label. `stage_gate` is required.
 
         The call changes only the gate, so unlike `PUT /api/automations/{id}`
-        it is safe on a running Automation. It is allowed while the Automation
+        (which refuses member edits on a started Automation) it is safe on a
+        running Automation. It is allowed while the Automation
         is `draft`, `active`, `paused` or `blocked`. On an `active` Automation
         it takes effect at once: turning the gate off starts held members, and
         turning it on holds members that have not started. `actor` and `reason`
@@ -16934,10 +16983,19 @@ components:
 
     CommandResponse:
       type: object
+      required: [code, args, failed]
       properties:
-        result:
+        code:
           type: string
-          description: Human-readable result message
+          description: Stable id of the reply.
+        args:
+          type: array
+          items:
+            type: string
+          description: Values for the placeholders of the reply, in order.
+        failed:
+          type: boolean
+          description: True when the daemon refused the command.
 
     HealthResponse:
       type: object
@@ -17376,17 +17434,33 @@ components:
 
     Alert:
       type: object
+      required: [id, level, code, args, prompt, read, created_at]
       properties:
         id:
           type: string
           description: Unique alert identifier
-        message:
-          type: string
-          description: Alert message text
         level:
           type: string
-          enum: [info, warning, error]
-          example: "warning"
+          enum: [info, warn, error]
+          example: "warn"
+        code:
+          type: string
+          description: Stable id of the alert. The web app shows its translation of `daemon_alert_<code>_title` and `daemon_alert_<code>_body`; an alert carries no sentence.
+          example: "external"
+        args:
+          type: array
+          items:
+            type: string
+          description: The values for the placeholders of the alert, in order.
+        prompt:
+          type: boolean
+          description: The alert asks a person for input.
+        session_id:
+          type: string
+          description: The session the alert belongs to; omitted for a system alert.
+        source:
+          type: string
+          description: "`system` for an alert that belongs to no session; omitted otherwise."
         read:
           type: boolean
           default: false

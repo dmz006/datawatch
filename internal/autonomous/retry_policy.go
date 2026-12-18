@@ -250,6 +250,28 @@ func (m *Manager) retryDecomposeFailure(prd *PRD, category, source, detail strin
 	return false
 }
 
+const decomposeNonJSONGuidance = "Reply with one valid JSON object of the shape the prompt names (a title and stories with tasks) and nothing before or after it."
+
+func (m *Manager) retryDecomposeParseFailure(prd *PRD, perr error, recovered bool) bool {
+	var oerr *DecomposeOutputError
+	if !errors.As(perr, &oerr) {
+		return m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) && !recovered
+	}
+	if !oerr.retriesAsContent() || recovered {
+		return false
+	}
+	detail := perr.Error() + " " + decomposeNonJSONGuidance
+	if m.retryDecomposeFailure(prd, "content", "decompose-parse", detail) {
+		return true
+	}
+	m.store.WithLock(func() {
+		if f := prd.LastDecomposeFailure; f != nil && f.Detail == detail {
+			f.Category = "invalid-response"
+		}
+	})
+	return false
+}
+
 // failDecomposeAttempt is the give-up tail shared by every decompose
 // failure branch in Decompose() and decomposeStreamingCore(), called only
 // after retryDecomposeFailure has decided no retry budget remains. It logs
@@ -273,7 +295,7 @@ func (m *Manager) failDecomposeAttempt(prd *PRD, source string, cause error) {
 	// unparseable plan (decompose-parse) is a content judgement — its
 	// content retry already happened before this give-up, so any recorded
 	// trace of it stays content and non-retryable AT THE MOMENT it is
-	// recorded: never an invalid-response terminal, never infra.
+	// recorded, never infra.
 	var hasFailure bool
 	m.store.WithLock(func() { hasFailure = prd.LastDecomposeFailure != nil })
 	if !hasFailure {
@@ -283,9 +305,7 @@ func (m *Manager) failDecomposeAttempt(prd *PRD, source string, cause error) {
 		case "decompose-parse":
 			// content (the default above) for a plan whose named field the
 			// planner could fix: its content retry already happened upstream.
-			// A DecomposeOutputError (panic, over-size, empty or non-JSON
-			// output) is the terminal invalid-response: never infra, never
-			// retryable.
+			// A DecomposeOutputError with no retry is terminal invalid-response, never infra.
 			if errors.Is(cause, ErrDecomposeOutputUnparseable) {
 				category = "invalid-response"
 			}

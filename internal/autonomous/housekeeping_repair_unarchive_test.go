@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -83,7 +84,10 @@ func newUnarchiveHarness(mode string, cands []UnarchiveCandidate) *unarchiveHarn
 	h.r = NewRepairer(RepairerHooks{
 		Settings: func() config.HousekeepingRepairsConfig { return set },
 		Log:      func(line string) { h.logs = append(h.logs, line) },
-		Alert:    func(level, title, body string) { h.alerts = append(h.alerts, title+" "+body) },
+		Alert: func(n alerts.Notice) {
+			title, body := n.Text()
+			h.alerts = append(h.alerts, title+" "+body)
+		},
 	}, NewUnarchiveRepairs(h.ops)...)
 	return h
 }

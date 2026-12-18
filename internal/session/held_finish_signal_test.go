@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 type hfRig struct {
@@ -33,7 +35,7 @@ func hfNew(t *testing.T) *hfRig {
 	r := &hfRig{mgr: mgr, fake: fake, store: store, sess: sess}
 	mgr.SetScheduleStore(store)
 	mgr.EnableScheduleTargetCheck()
-	mgr.SetNotDeliveredHook(func(_, _, body string) { r.told = append(r.told, body) })
+	mgr.SetNotDeliveredHook(func(_ string, n alertspkg.Notice) { _, body := n.Text(); r.told = append(r.told, body) })
 	mgr.SetInputAuditHook(func(ev InputAuditEvent) {
 		if ev.Action == InputAuditRefused && ev.Reason == ErrSessionFinishing.Error() {
 			r.refused = append(r.refused, ev.Source)

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 )
@@ -107,8 +108,9 @@ func TestJudgeVerifierChooserFallsBackToUnitBackendOnFirstAttemptOnly(t *testing
 type alertRecord struct{ level, title, body string }
 
 func recordAlerts(out *[]alertRecord) judgeAlertFn {
-	return func(level, title, body string) {
-		*out = append(*out, alertRecord{level, title, body})
+	return func(n alertspkg.Notice) {
+		title, body := n.Text()
+		*out = append(*out, alertRecord{string(n.Level()), title, body})
 	}
 }
 
@@ -219,5 +221,71 @@ func TestIsOneShotTimeoutOnlyForTimeLimitErrors(t *testing.T) {
 	}
 	if isOneShotTimeout(errors.New("session failed")) {
 		t.Fatal("an unrelated error is not a time-limit timeout")
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestJudgeTimeoutNoticeChoosesItsCodeAndCarriesItsValues(t *testing.T) {
+	// Equal Elapsed and Limit would let a swap of the two time arguments pass.
+	att := judgeAttempt{Backend: "claude-code", Limit: 10 * time.Minute, Elapsed: 11 * time.Minute}
+	waited := att
+	waited.Waiting = 2 * time.Minute
+	cases := []struct {
+		name     string
+		att      judgeAttempt
+		next     string
+		more     bool
+		wantCode string
+		wantArgs []string
+	}{
+		{"retry", att, "ollama", true, "judge_timed_out_retry", []string{"au1", "claude-code", "11m0s", "10m0s", "claude-code", "11m0s", "ollama"}},
+		{"retry after a wait", waited, "ollama", true, "judge_timed_out_retry_waited", []string{"au1", "claude-code", "11m0s", "10m0s", "2m0s", "claude-code", "13m0s", "ollama"}},
+		{"no backend left", att, "", false, "judge_timed_out_review", []string{"au1", "claude-code", "11m0s", "10m0s", "claude-code", "11m0s"}},
+		{"no backend left after a wait", waited, "", false, "judge_timed_out_review_waited", []string{"au1", "claude-code", "11m0s", "10m0s", "2m0s", "claude-code", "13m0s"}},
+	}
+	for _, c := range cases {
+		n := judgeTimeoutNotice("au1", c.att, []judgeAttempt{c.att}, c.next, c.more)
+		if title, _ := n.Text(); n.Code() != c.wantCode || n.Level() != alertspkg.LevelWarn || title != "judge timed out for Automaton au1" || !reflect.DeepEqual(n.Args(), c.wantArgs) {
+			t.Errorf("%s: notice = code %q level %q title %q args %q, want %q %q", c.name, n.Code(), n.Level(), title, n.Args(), c.wantCode, c.wantArgs)
+		}
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestJudgeHoldNoticeFollowsWhetherAnAttemptNeverGotASlot(t *testing.T) {
+	started := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	timedOut := judgeAttempt{Backend: "claude-code", Started: started, Limit: 10 * time.Minute, Elapsed: 10 * time.Minute, TimedOut: true}
+	noSlot := judgeAttempt{Backend: "ollama", Started: started.Add(10 * time.Minute), NoSlot: true}
+	n := judgeHoldNotice("au1", []judgeAttempt{timedOut})
+	if title, _ := n.Text(); n.Code() != "judge_held_timed_out" || n.Level() != alertspkg.LevelError || title != "Automaton au1 needs review: the judge timed out on every backend tried" ||
+		!reflect.DeepEqual(n.Args(), []string{"au1", "claude-code", "10m0s", "backend claude-code, started 2026-12-17T10:00:00Z: timed out after 10m0s of running (limit 10m0s)"}) {
+		t.Errorf("timed out hold = code %q level %q title %q args %q", n.Code(), n.Level(), title, n.Args())
+	}
+	n = judgeHoldNotice("au1", []judgeAttempt{timedOut, noSlot})
+	wantAttempts := "backend claude-code, started 2026-12-17T10:00:00Z: timed out after 10m0s of running (limit 10m0s); " +
+		"backend ollama, started 2026-12-17T10:10:00Z: no capacity slot within the wait, the judge did not run"
+	if title, _ := n.Text(); n.Code() != "judge_held_unfinished" || n.Level() != alertspkg.LevelError ||
+		title != "Automaton au1 needs review: the judge did not finish on any backend tried: timed out or no capacity slot" ||
+		!reflect.DeepEqual(n.Args(), []string{"au1", "claude-code, ollama", "10m0s", wantAttempts}) {
+		t.Errorf("unfinished hold = code %q level %q title %q args %q", n.Code(), n.Level(), title, n.Args())
+	}
+}
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
+func TestRunJudgeAttemptsRaisesTheTimeoutAndHoldCodes(t *testing.T) {
+	var codes []string
+	alert := func(n alertspkg.Notice) { codes = append(codes, n.Code()+" "+string(n.Level())) }
+	req := autonomouspkg.GuardrailInvocation{PRDID: "prd-77", Guardrail: "rules"}
+	_, err := runJudgeAttempts(req, judgeChooserFromList([]string{"claude-code", "qwen"}), 30*time.Minute, alert, nil, nil, nil,
+		func(backend string, att *judgeAttempt) (autonomouspkg.GuardrailVerdict, error) {
+			att.TimedOut = true
+			return autonomouspkg.GuardrailVerdict{Outcome: "block", Category: "infra"}, nil
+		})
+	if err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	want := []string{"judge_timed_out_retry warn", "judge_timed_out_review warn", "judge_held_timed_out error"}
+	if !reflect.DeepEqual(codes, want) {
+		t.Fatalf("alerts = %q, want %q", codes, want)
 	}
 }

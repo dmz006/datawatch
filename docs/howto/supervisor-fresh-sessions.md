@@ -59,7 +59,7 @@ The same request exists everywhere:
 The project must be registered under `projects:` in the config with its
 directory; an unknown name is refused. The project rules pack is read from
 `packs/build-supervisor/rules.md` inside that directory, and the project rules
-file is the file `autonomous.rules_file` names (`AGENT.md` when unset).
+file is the first of these that is set: the project's own entry in `autonomous.rules_context.projects`, then `autonomous.rules_context.rules_file`, then the older `autonomous.rules_file`, then `AGENT.md`.
 
 What it does: launches with the supervisor role, resolves the project
 directory, checks the model, generates the handover and makes sure one

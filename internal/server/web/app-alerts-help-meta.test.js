@@ -45,7 +45,7 @@ test('the alerts view gets the alerts_help_tip title, other views keep the gener
   assert.ok(region.includes('helpLink.title'), 'nav no longer sets the help link title per view');
   assert.ok(/view === 'alerts'/.test(region) && region.includes("t('alerts_help_tip')"),
     'alerts view does not use the alerts_help_tip tooltip');
-  assert.ok(region.includes("'Open documentation for this view'"),
+  assert.ok(region.includes("t('navigate_open_documentation_for_view')"),
     'the generic header help title is not restored for the other views');
 });
 

@@ -723,7 +723,7 @@ tail -50 ~/.datawatch/sessions/$SID/output.log
        thread/FD counts + optional GPU row.
 6. Scroll modes: `Aa ▾` font dropdown (A−, size, A+, Fit) + `📜
    Scroll` enters tmux scroll mode (Page Up / Page Down / ESC tied
-   into tmux's scroll-back).
+   into tmux's scroll-back). When the session is showing a full-screen program (one that switches the terminal to its alternate screen, for example Claude Code's agents view), Page Up and Page Down are sent to that program, because tmux keeps no history for it; leaving scroll mode never sends Escape to the program.
 7. State transitions appear as the badge updates (Running ↔
    WaitingInput ↔ Complete). The amber pulsing dot next to the badge
    means "no channel activity for >2 s" (early visual cue).

@@ -46,7 +46,7 @@ func openEventCount(rec *ServiceEventRecorder, name string) int {
 // no audit entries (both sinks are dummies).
 func quietRecorder() *ServiceEventRecorder {
 	return NewServiceEventRecorder(ServiceEventOptions{
-		Alert: func(level alerts.Level, title, body string) {},
+		Alert: func(alerts.Notice) {},
 		Audit: func(action, subject string, _ map[string]any) {},
 	})
 }

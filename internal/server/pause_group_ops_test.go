@@ -156,7 +156,7 @@ func TestPauseResumeRouteClearsAndRaisesTheSafeguardAlert(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("a script resume raised %d alerts, want 1: %+v", len(got), got)
 	}
-	text := got[0].Title + "\n" + got[0].Body
+	text := alertTitle(got[0]) + "\n" + alertBody(got[0])
 	for _, want := range []string{"cli", "resume", "global", "freeze is over"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("alert text lacks %q:\n%s", want, text)

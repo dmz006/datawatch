@@ -204,9 +204,10 @@ func TestPlacementRefusePolicyStopsBeforeLoad(t *testing.T) {
 	if a.Level != alerts.LevelWarn {
 		t.Errorf("alert level = %q, want warn", a.Level)
 	}
+	title, body, _ := alerts.Render(a.Code, a.Args)
 	for _, want := range []string{nodeLoadModel, "alpha", "no room for the model (disk)"} {
-		if !strings.Contains(a.Title+" "+a.Body, want) {
-			t.Errorf("alert %q / %q does not name %q", a.Title, a.Body, want)
+		if !strings.Contains(title+" "+body, want) {
+			t.Errorf("alert %q / %q does not name %q (code %q)", title, body, want, a.Code)
 		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/capacity"
 	"github.com/dmz006/datawatch/internal/pause"
 	"log"
@@ -1850,7 +1851,7 @@ type Manager struct {
 	// alertFn: operator-alert hook fired when boot-resume parks a PRD;
 	// wired in main.go to the daemon's alert store, nil = log-only.
 	bootResumeReport []BootResumeEntry
-	alertFn          func(title, body string)
+	alertFn          func(alerts.Notice)
 
 	// BL221 (v6.2.0) Phase 4 — type registry
 	typesMu sync.Mutex
@@ -2143,7 +2144,7 @@ type Manager struct {
 	// Guarded by mu. Nil = alerts silently skipped. It returns the id of
 	// the alert it recorded ("" when it cannot name one) so an emitter
 	// raising a warning alongside the alert can link the event to it.
-	alertSink func(level, title, body string) (id string)
+	alertSink alerts.Sink
 	// planWarn is nil until the unlinked-Automaton warning is wired. Guarded by mu.
 	planWarn *planLinkWarning
 	// resumes are the resumes of worker sessions under way (resume_slot.go).
@@ -2877,7 +2878,7 @@ func (m *Manager) budgetsSummary() []BudgetStatus {
 // SetAlertSink wires the operator-facing alert callback. Nil disables.
 // The sink returns the id of the alert it recorded ("" when it cannot
 // name one). Delivery notices raised before it are handed to it here.
-func (m *Manager) SetAlertSink(fn func(level, title, body string) (id string)) {
+func (m *Manager) SetAlertSink(fn alerts.Sink) {
 	m.mu.Lock()
 	m.alertSink = fn
 	m.mu.Unlock()
@@ -2887,7 +2888,7 @@ func (m *Manager) SetAlertSink(fn func(level, title, body string) (id string)) {
 }
 
 // AlertSink returns the configured alert callback, or nil when unset.
-func (m *Manager) AlertSink() func(level, title, body string) (id string) {
+func (m *Manager) AlertSink() alerts.Sink {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.alertSink
@@ -4256,14 +4257,9 @@ func (m *Manager) decomposePlan(prdID string, resume *plannerRound, beforeRound 
 			// LastDecomposeFailure hint) and let the planner fix it within
 			// the content budget (AutoFixRetries, default 1). Only when the
 			// content budget is spent does the attempt fail.
-			// A DecomposeOutputError (a panic, an over-size or empty output, or
-			// output that is not valid JSON) is terminal: nothing in it names a
-			// field the planner could fix, so it never takes the content retry.
-			// A recovered round is the exception: its parse failure is
-			// recorded as a content failure and ends the attempt, as an
-			// ingested plan always has.
-			if !errors.Is(perr, ErrDecomposeOutputUnparseable) &&
-				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) && !recoveredRound {
+			// Not-valid-JSON output is retried within the content budget; a
+			// panic, an over-size or empty output and a recovered round are not.
+			if m.retryDecomposeParseFailure(prd, perr, recoveredRound) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-parse", perr)
@@ -4503,11 +4499,9 @@ func (m *Manager) decomposeStreamingCore(prdID string, cb StoryCallback) (result
 			// (naming the failing field and task) riding back to the
 			// planner as the next attempt's guidance. Only spent budget
 			// fails the attempt.
-			// A DecomposeOutputError (a panic, an over-size or empty output, or
-			// output that is not valid JSON) is terminal: nothing in it names a
-			// field the planner could fix, so it never takes the content retry.
-			if !errors.Is(perr, ErrDecomposeOutputUnparseable) &&
-				m.retryDecomposeFailure(prd, "content", "decompose-parse", perr.Error()) {
+			// Not-valid-JSON output is retried within the content budget; a
+			// panic, an over-size or empty output is terminal.
+			if m.retryDecomposeParseFailure(prd, perr, false) {
 				continue
 			}
 			m.failDecomposeAttempt(prd, "decompose-parse", perr)

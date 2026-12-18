@@ -26,6 +26,7 @@ const PRD = { id: 'p1', status: 'needs_review', project_dir: '/repo' };
 
 test('renderTask shows a project dir badge only when overridden', () => {
   const sandbox = loadAppJS();
+  sandbox.window._i18n.bundle = require('./locales/en.json');
   const withDir = call(sandbox, 'renderTask', PRD, { id: 's1' }, { id: 't1', title: 'x', status: 'pending', project_dir: '/repo/sub' }, false);
   assert.match(withDir, /prd-task-projdir-badge/);
   assert.match(withDir, /dir: \/repo\/sub/);

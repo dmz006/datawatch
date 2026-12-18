@@ -6381,7 +6381,7 @@ except Exception:
 want=sys.argv[1]
 try:
   for a in json.load(sys.stdin).get("alerts") or []:
-    if want in (a.get("title") or ""): print(a.get("id","")); break
+    if a.get("code")=="external" and want in ((a.get("args") or [""])[0] or ""): print(a.get("id","")); break
 except Exception: pass' "Operator question raised (high priority): $Q2_HI" 2>/dev/null || echo "")
           [[ -n "$Q2_ALERT_ID" ]] && break
           sleep 0.5

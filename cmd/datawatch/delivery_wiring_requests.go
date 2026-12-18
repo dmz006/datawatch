@@ -19,6 +19,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/dmz006/datawatch/internal/acceptance"
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/delivery"
@@ -247,10 +248,11 @@ func (w *deliveryWiring) openRequests(d deliveryDeps, engine *delivery.Engine, l
 }
 
 // tell logs, raises a system alert, and, with a delivery list, lists it there.
-func (w *deliveryWiring) tell(d deliveryDeps, e *delivery.Engine, entry, state, title, body string) {
+func (w *deliveryWiring) tell(d deliveryDeps, e *delivery.Engine, entry, state string, n alertspkg.Notice) {
+	title, body := n.Text()
 	log.Printf("[delivery] %s: %s", title, body)
 	if d.alert != nil {
-		d.alert(title, body)
+		d.alert(n)
 	}
 	if e == nil {
 		return
@@ -263,21 +265,16 @@ func (w *deliveryWiring) tell(d deliveryDeps, e *delivery.Engine, entry, state, 
 
 func (w *deliveryWiring) tellRepaired(d deliveryDeps, e *delivery.Engine, r *delivery.RepairReport) {
 	w.tell(d, e, "requests_repaired:"+filepath.Base(r.Folder), delivery.WhyRepaired,
-		"Delivery request store repaired", r.Text())
+		alertspkg.CodeDeliveryRequestStoreRepaired.Notice(alertspkg.LevelError, r.Text()))
 }
 
 func (w *deliveryWiring) tellRequestsOff(d deliveryDeps, e *delivery.Engine, err error) {
-	w.tell(d, e, "requests_off", "requests_off", "Delivery requests are off",
-		"The delivery request store in "+filepath.Join(expandHome(d.cfg.DataDir), requestsDir)+
-			" cannot be used or repaired safely. Nothing in it was changed. Delivery requests are off, and so is "+
-			"the work queue if it had moved there. Everything else runs. Reason: "+err.Error())
+	w.tell(d, e, "requests_off", "requests_off", alertspkg.CodeDeliveryRequestsOff.Notice(alertspkg.LevelError,
+		filepath.Join(expandHome(d.cfg.DataDir), requestsDir), err.Error()))
 }
 
 func (w *deliveryWiring) tellKeyUnusable(d deliveryDeps, err error) {
-	w.tell(d, nil, "requests_off", "requests_off", "Delivery requests are off",
-		"datawatch cannot use the delivery store key. Delivery requests are off, and so is the delivery check, "+
-			"whose records that key seals. Done-when lists are unavailable, and so is the work queue if it had moved "+
-			"into queue.d. Nothing under queue.d or delivery was changed. Everything else runs. Reason: "+err.Error())
+	w.tell(d, nil, "requests_off", "requests_off", alertspkg.CodeDeliveryRequestsOffKey.Notice(alertspkg.LevelError, err.Error()))
 }
 
 // requestSource is the delivery check's "requests" source.

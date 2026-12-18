@@ -2106,11 +2106,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	var modelListSettled atomic.Bool
 	mgr.SetUseCheck(startUseCheck(fallbackRegistry.Load, modelListSettled.Load))
 	var fallbackAlerts atomic.Pointer[alertspkg.Store]
-	fallbackAlert := func(sessionID, title, body string) {
-		if st := fallbackAlerts.Load(); st != nil {
-			st.Add(alertspkg.LevelWarn, title, body, sessionID)
-		}
-	}
+	fallbackAlert := lazySessionNoticeSink(&fallbackAlerts)
 	if len(claudeFallbackChain) > 0 && len(cfg.Profiles) > 0 {
 		mgr.SetOnRateLimitFallback(rateLimitFallback(cfg, claudeFallbackChain,
 			fallbackRegistry.Load, fallbackAlert, fallbackSessions{
@@ -2390,9 +2386,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// After SetGlobal: starting the schedule timer first closes the fires a
 	// restart cut off, and alerts the operator about each one.
 	mgr.StartScheduleTimer(ctx)
-	go evalsRunner.ResumeInterrupted(func(title, body string) {
-		alertStore.AddSystem(alertspkg.LevelWarn, title, body)
-	})
+	go evalsRunner.ResumeInterrupted(systemNoticeSink(alertStore))
 
 	// One-shot push-on-complete (session manager): ad-hoc one-shots (no
 	// PRD owner) push their finished work after their own validation is
@@ -2425,16 +2419,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	gitpkg.SetDaemonScanPolicy(daemonSecretScan)
 	// Operator alert sink for one-shot push failures → the same alert
 	// store every other system alert goes to.
-	mgr.SetPushAlertFn(func(level, title, body string) {
-		lv := alertspkg.LevelInfo
-		switch level {
-		case "warn":
-			lv = alertspkg.LevelWarn
-		case "error":
-			lv = alertspkg.LevelError
-		}
-		alertStore.AddSystem(lv, title, body)
-	})
+	mgr.SetPushAlertFn(systemNoticeSink(alertStore))
 	// Startup cleanup: remove an RTK block that an older daemon appended to a
 	// tracked AGENT.md / CLAUDE.md, only when that restores the committed file
 	// byte for byte; otherwise one alert per worktree, file untouched.
@@ -2661,18 +2646,11 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	// git.push_on_complete policy ("never" skips the step entirely)
 	// and surface a push that did not land as a warn-level system
 	// alert. The hook runs inline inside Terminate and must be fast;
-	// alertStore.AddSystem is a local mutex-guarded append, which it
+	// alertStore.AddSystemNotice is a local mutex-guarded append, which it
 	// is.
 	agentMgr.PushPolicy = func() string { return cfg.Git.EffectivePushOnComplete() }
 	agentMgr.OnTeardownPushFailure = func(a *agentspkg.Agent, rep agentspkg.TeardownPushReport) {
-		reason := rep.Reason
-		if reason == "" {
-			reason = "unknown reason"
-		}
-		body := fmt.Sprintf(
-			"agent %s (project %s): teardown push did not land (attempted=%t, branch=%q, unpushed=%d) — %s",
-			a.ID, a.ProjectProfile, rep.Attempted, rep.Branch, rep.Count, reason)
-		alertStore.AddSystem(alertspkg.LevelWarn, "Agent teardown push failed", body)
+		alertStore.AddSystemNotice(teardownPushFailedNotice(a, rep))
 		fmt.Fprintf(os.Stderr, "[agents] teardown push for agent %s: %v\n", a.ID, rep)
 	}
 
@@ -2771,9 +2749,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 			return nil
 		},
-		AddAlert: func(sessID, title, body string) {
-			alertStore.Add(alertspkg.LevelInfo, title, body, sessID)
-		},
+		AddAlert: sessionNoticeSink(alertStore),
 		AddSchedule: func(sessID, filterID, command string) error {
 			_, err := schedStore.AddFilterInput(sessID, filterID, command)
 			return err
@@ -2817,11 +2793,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 	}))
 	// Create an alert when any session starts so it appears in alerts view for all backends
 	mgr.AddOnSessionStart(func(sess *session.Session) {
-		alertStore.Add(alertspkg.LevelInfo,
-			fmt.Sprintf("%s: started (%s)", sessionLabel(sess), sess.BackendFamily),
-			truncate(sess.Task, 100),
-			sess.FullID,
-		)
+		alertStore.AddNotice(sessionStartedNotice(sess), sess.FullID)
 		// alpha.34a #202 — auto-install Claude Code hook scripts so the
 		// Status sub-tab lights up. Default ON; YAML opt-out via
 		// session.auto_install_hooks=false. Best-effort: failures don't
@@ -3619,7 +3591,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		if ghQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "github_inbox.json"), encKey, 0); qErr != nil {
 			log.Printf("[warn] github webhook inbox: %v", qErr)
 		} else {
-			ghQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
+			ghQueue.SetAlert(queueNoticeSink(alertStore))
 			ghB.SetQueue(ghQueue)
 		}
 		r := newRouter(cfg.Hostname, "github", ghB)
@@ -3897,12 +3869,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					// alert, at most once per peer per daemon run (the
 					// one-line warning itself is also logged and surfaced in
 					// create/update responses).
-					tlsWarnTracker := server.NewTLSPeerWarnTracker(func(peerName, warning string) {
-						alertStore.AddSystem(
-							alertspkg.LevelWarn,
-							"Peer certificate not verified",
-							warning,
-						)
+					tlsWarnTracker := server.NewTLSPeerWarnTracker(func(peerName, _ string) {
+						alertStore.AddSystemNotice(alertspkg.CodePeerCertificateNotVerified.Notice(alertspkg.LevelWarn, peerName))
 					})
 					httpServer.SetTLSPeerWarnTracker(tlsWarnTracker)
 					// Startup sweep: a seeded/stored peer whose certificate
@@ -4356,9 +4324,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		// fingerprint; never the matched secret).
 		// A message refused because its one-shot worker has said it is
 		// finished is named in an alert on that session.
-		mgr.SetNotDeliveredHook(func(sessionID, title, body string) {
-			alertStore.Add(alertspkg.LevelWarn, title, body, sessionID)
-		})
+		mgr.SetNotDeliveredHook(sessionNoticeSink(alertStore))
 		// Text an output filter types, and every automated send refused
 		// because a prompt waits for a person, lands in the audit log.
 		mgr.SetInputAuditHook(func(ev session.InputAuditEvent) {
@@ -5138,7 +5104,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 		//                                     (autonomousVerify verifier selection,
 		//                                      via ResolveVerificationLLM + selectVerifierLLM)
 		//   VerificationBackend / VerificationModel (autonomousGuardrail)
-		//   PlanningBackend (BL221 scan-grader askFn)
+		//   PlanningBackend (BL221 rule-editor askFn)
 		// Boot-time-only reads (defaults before NewManager, NewManager's
 		// own construction, the startup amgrCfg.Enabled gate) are
 		// intentionally untouched.
@@ -5819,8 +5785,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 								// normal budget and finally fails the task with it.
 								log.Printf("[autonomous] attempt limit hit for session %s task %s/%s: %v",
 									task.SessionID, task.PRDID, task.ID, limErr)
-								alertspkg.EmitSystem(alertspkg.LevelError, "Task attempt limit hit",
-									fmt.Sprintf("session=%s prd=%s task=%s: %v", task.SessionID, prd.ID, task.Title, limErr))
+								alertspkg.EmitNotice(alertspkg.CodeTaskAttemptLimitHit.Notice(alertspkg.LevelError,
+									task.SessionID, prd.ID, task.Title, limErr.Error()))
 								stallErr = limErr
 								break waitLoop
 							}
@@ -6009,8 +5975,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 										autonomousMgrRef.SetTaskRunnerEvidence(task, newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model))
 									}
 									_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerIdleDetector, Reason: idleDetectorEndReason(idleObs)})
-									alertspkg.EmitSystem(alertspkg.LevelError, "Task session idle without completion",
-										fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, idleReason))
+									alertspkg.EmitNotice(alertspkg.CodeTaskSessionIdle.Notice(alertspkg.LevelError,
+										prd.ID, task.Title, idleReason))
 									stallErr = withRunnerExitStatus(autonomouspkg.SessionIdleError(idleObs), task.RunnerEvidence)
 									break waitLoop
 								}
@@ -6037,8 +6003,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 								log.Printf("[autonomous] pi failure line found for session %s task %s/%s; failing the attempt at once",
 									task.SessionID, task.PRDID, task.ID)
 								_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerExitSilence, Reason: exitSilenceEndReason(reason)})
-								alertspkg.EmitSystem(alertspkg.LevelError, "Task session failed",
-									fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, reason))
+								alertspkg.EmitNotice(alertspkg.CodeTaskSessionFailed.Notice(alertspkg.LevelError,
+									prd.ID, task.Title, reason))
 								stallErr = withRunnerExitStatus(autonomouspkg.ExitSilenceError(reason), task.RunnerEvidence)
 								break waitLoop
 							}
@@ -6065,8 +6031,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 									autonomousMgrRef.SetTaskRunnerEvidence(task, newRunnerEvidence(pane, s.TmuxSession, staleLogPath, sessionEvidenceNode(s), s.Model))
 								}
 								_ = mgr.EndSession(task.SessionID, session.EndReason{Caller: endCallerExitSilence, Reason: exitSilenceEndReason(reason)})
-								alertspkg.EmitSystem(alertspkg.LevelError, "Task session exited silently",
-									fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, reason))
+								alertspkg.EmitNotice(alertspkg.CodeTaskSessionExitedSilently.Notice(alertspkg.LevelError,
+									prd.ID, task.Title, reason))
 								stallErr = withRunnerExitStatus(autonomouspkg.ExitSilenceError(reason), task.RunnerEvidence)
 								break waitLoop
 							}
@@ -6132,8 +6098,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 											appendDescendantEvidence(ev, descendantEvidenceLines(ended))
 											appendDescendantEvidence(ev, descendantEvidenceLines(survivors))
 										})
-										alertspkg.EmitSystem(alertspkg.LevelError, "Task worker descendant-only stall",
-											fmt.Sprintf("prd=%s task=%s: %s", prd.ID, task.Title, reason))
+										alertspkg.EmitNotice(alertspkg.CodeTaskWorkerDescendantStall.Notice(alertspkg.LevelError,
+											prd.ID, task.Title, reason))
 										stallErr = withRunnerExitStatus(autonomouspkg.DescendantStallError(reason), task.RunnerEvidence)
 										break waitLoop
 									}
@@ -7222,7 +7188,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				return autonomousMgrRef.Store().GetPRD(id)
 			})
 			route := judgeRouteForSize(ctx, autonomousMgrRef, req, gcfg, unitBackend, size)
-			alert := func(level, title, body string) { emitJudgeAlert(autonomousMgrRef, level, title, body) }
+			alert := func(n alertspkg.Notice) { emitJudgeAlert(autonomousMgrRef, n) }
 			lines := 0
 			if size.Err == nil {
 				lines = size.Lines
@@ -7388,10 +7354,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						autonomouspkg.RecordScoresEnabled(cfg.Autonomous.VerificationRecordScores))
 				})
 			// Scope-breadth classifier: off unless autonomous.scope_breadth_enabled.
-			amgr.SetScopeBreadth(func() bool { return cfg.Autonomous.ScopeBreadthEnabled },
-				func(ctx context.Context, text string) autonomouspkg.ScopeBreadthResult {
-					return runScopeBreadth(ctx, text)
-				})
+			amgr.SetScopeBreadth(func() bool { return cfg.Autonomous.ScopeBreadthEnabled }, runScopeBreadth)
 			// Worker profiles: the daemon-wide name, role/kind defaults and user
 			// profiles are read from the live config at every launch, so a
 			// settings change applies to the next launch without a restart.
@@ -7665,15 +7628,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						return secretspkg.ResolveRef(ref, secretsStore)
 					},
 					Audit: lifecycleAuditFn,
-					RaiseAlert: func(level, title, body string) {
-						lv := alertspkg.LevelInfo
-						switch level {
-						case "warn":
-							lv = alertspkg.LevelWarn
-						case "error":
-							lv = alertspkg.LevelError
-						}
-						_ = alertStore.AddSystem(lv, title, body)
+					RaiseAlert: func(n alertspkg.Notice) {
+						_ = alertStore.AddSystemNotice(n)
 					},
 				})
 				// The local name is the federation self-name, the same one the
@@ -7688,15 +7644,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// skip-verify behave as on every other peer call.
 					NewClient: multiserver.PeerHTTPClient,
 					Audit:     lifecycleAuditFn,
-					RaiseAlert: func(level, title, body string) {
-						lv := alertspkg.LevelInfo
-						switch level {
-						case "warn":
-							lv = alertspkg.LevelWarn
-						case "error":
-							lv = alertspkg.LevelError
-						}
-						_ = alertStore.AddSystem(lv, title, body)
+					RaiseAlert: func(n alertspkg.Notice) {
+						_ = alertStore.AddSystemNotice(n)
 					},
 				})
 				// Peer event subscriber: reads a registered peer's lifecycle events into
@@ -7712,15 +7661,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						Settings:   lifecycleForwardSettings,
 						NewClient:  multiserver.PeerHTTPClient,
 						Audit:      lifecycleAuditFn,
-						RaiseAlert: func(level, title, body string) {
-							lv := alertspkg.LevelInfo
-							switch level {
-							case "warn":
-								lv = alertspkg.LevelWarn
-							case "error":
-								lv = alertspkg.LevelError
-							}
-							_ = alertStore.AddSystem(lv, title, body)
+						RaiseAlert: func(n alertspkg.Notice) {
+							_ = alertStore.AddSystemNotice(n)
 						},
 					})
 					httpServer.SetPeerEvents(server.NewPeerEventControl(peerEventsCtx, peerSub, func() bool {
@@ -7741,7 +7683,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				if fwdQueue, qErr := inboundq.Open(filepath.Join(expandHome(cfg.DataDir), "forward_inbox.json"), encKey, 0); qErr != nil {
 					log.Printf("[warn] forwarded events inbox: %v", qErr)
 				} else {
-					fwdQueue.SetAlert(func(title, body string) { alertStore.Add(alertspkg.LevelWarn, title, body, "") })
+					fwdQueue.SetAlert(queueNoticeSink(alertStore))
 					amgr.SetForwardInbox(fwdQueue)
 				}
 				lifeSubEngine := autonomouspkg.NewLifecycleSubscriptionEngine(amgr, lifeSubStore, autonomouspkg.SessionPushConfig{
@@ -7773,15 +7715,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					SendInput: mgr.SendInput, // source tag "lifecycle-sub" is set by the engine
 					HoldInput: mgr.HoldIfBusy,
 					Comm:      autonomouspkg.CommSinkConfig{Send: lifeSubCommSend, Window: 5 * time.Second},
-					RecordAlert: func(level, title, body string) {
-						lv := alertspkg.LevelInfo
-						switch level {
-						case "warn":
-							lv = alertspkg.LevelWarn
-						case "error":
-							lv = alertspkg.LevelError
-						}
-						_ = alertStore.Add(lv, title, body, "")
+					RecordAlert: func(n alertspkg.Notice) {
+						_ = alertStore.AddNotice(n, "")
 					},
 					PublishTopics: func(topics []string, title, message string) {
 						for _, tp := range topics {
@@ -7991,8 +7926,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						},
 						Audit:  lifecycleAuditFn,
 						Notify: httpServer.NotifyQuestionRaised,
-						FallbackAlert: func(sessionID, title, body string) {
-							alertStore.Add(alertspkg.LevelError, title, body, sessionID)
+						FallbackAlert: func(sessionID string, n alertspkg.Notice) {
+							alertStore.AddNotice(n, sessionID)
 						},
 						Logf: log.Printf,
 					}
@@ -8006,10 +7941,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						defer func() {
 							if r := recover(); r != nil {
 								log.Printf("[autonomous] ui prompt escalation handler panic for %s: %v", ev.SessionFullID, r)
-								alertStore.Add(alertspkg.LevelError,
-									"ui prompt escalation for "+ev.SessionFullID+" failed",
-									fmt.Sprintf("the escalation handler panicked: %v", r),
-									ev.SessionFullID)
+								alertStore.AddNotice(uiPromptEscalationFailedNotice(ev.SessionFullID, r), ev.SessionFullID)
 							}
 						}()
 						q, _, err := autonomouspkg.RaiseUIPromptEscalation(uiPromptEscalationDeps, ev)
@@ -8063,9 +7995,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			if ps := wirePause(cfg, amgr, httpServer); ps != nil {
 				deliveryWire.pause = ps
 			}
-			capLedger := wireCapacity(context.Background(), cfg, mgr, amgr, httpServer, headroom.Gate, func(title, body string) {
-				alertStore.AddSystem(alertspkg.LevelWarn, title, body)
-			}, alertStore)
+			capLedger := wireCapacity(context.Background(), cfg, mgr, amgr, httpServer, headroom.Gate, systemNoticeSink(alertStore), alertStore)
 			seedLiveCheckJudgeSlot(ctx, capLedger)
 			// Pin-time model check: refuse (or warn on) a worker or verifier
 			// model that no registered node serves.
@@ -8324,8 +8254,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			aAPI.SetExecutors(gateSpawnUse(modelRegistry, func() string { return cfg.Session.LLMBackend }, autonomousSpawn), autonomousVerify)
 			// B165 — boot-resume gate: alert the operator when a PRD is
 			// parked (stale work or removed project dir) instead of resumed.
-			amgr.SetAlertFn(func(title, body string) {
-				_ = alertStore.AddSystem(alertspkg.LevelWarn, title, body)
+			amgr.SetAlertFn(func(n alertspkg.Notice) {
+				_ = alertStore.AddSystemNotice(n)
 			})
 			// One-time landing migration: archived Automata whose branch is not
 			// on the default branch are marked pending; the count is logged and
@@ -8336,13 +8266,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			recordRestoredBackoff(amgr)
 			// Undeclared-edit detection: raise the operator alert at the
 			// level the manager asks for (warn by default).
-			amgr.SetAlertSink(func(level, title, body string) string {
-				a := alertStore.AddSystem(autonomousAlertLevel(level), title, body)
-				if a == nil {
-					return ""
-				}
-				return a.ID
-			})
+			amgr.SetAlertSink(systemAlertSink(alertStore))
 			// After the alert sink: the first pass raises its summary alert through it.
 			wirePlanLinkWarning(ctx, cfg, amgr, supervisorPlanRecords)
 			// Report records whose id already had a branch or worktree folder
@@ -8457,6 +8381,9 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				if backend == "" {
 					backend = "ollama"
 				}
+				if err := askBackendRefusal(modelRegistry(), backend); err != nil {
+					return "", err
+				}
 				if err := inference.CheckUse(modelRegistry(), backend, inference.UseCheck); err != nil {
 					return "", err
 				}
@@ -8488,41 +8415,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				}
 				return ans.Answer, nil
 			}
-			scanGrader := func(findings []scanpkg.Finding, projectDir string) (string, string, error) {
-				if len(findings) == 0 {
-					return "pass", "no findings", nil
-				}
-				var lines []string
-				for _, f := range findings {
-					loc := f.File
-					if f.Line > 0 {
-						loc = fmt.Sprintf("%s:%d", f.File, f.Line)
-					}
-					lines = append(lines, fmt.Sprintf("[%s][%s] %s — %s", f.Severity, f.RuleID, loc, f.Message))
-				}
-				prompt := fmt.Sprintf(`You are a security code reviewer. Evaluate these scan findings from project %q.
-Findings:
-%s
-
-Respond ONLY with a JSON object: {"verdict": "pass"|"warn"|"fail", "notes": "<brief explanation>"}`,
-					projectDir, strings.Join(lines, "\n"))
-				answer, err := askFn(prompt)
-				if err != nil {
-					return "fail", "", err
-				}
-				var resp struct {
-					Verdict string `json:"verdict"`
-					Notes   string `json:"notes"`
-				}
-				if err := json.Unmarshal([]byte(extractJSON(answer)), &resp); err != nil {
-					// v8.25.11: unparseable scan grader response = fail, not warn.
-					return "fail", "scan grader: unparseable LLM response", nil
-				}
-				if resp.Verdict == "" {
-					resp.Verdict = "fail"
-				}
-				return resp.Verdict, resp.Notes, nil
-			}
+			scanGrader := scanGraderViaJudge(autonomousGuardrail)
 			amgr.SetScanGrader(scanGrader)
 			amgr.SetRuleEditorFn(newRuleEditor(amgr, askFn))
 			recordReap := amgr.RecordSessionEndReap
@@ -8771,11 +8664,8 @@ Respond ONLY with a JSON object: {"verdict": "pass"|"warn"|"fail", "notes": "<br
 				}
 				return snap.Envelopes
 			}
-			fireAlert := func(name, msg string) {
-				alertStore.AddSystem(alertspkg.LevelWarn, "alert-rule: "+name, msg)
-			}
 			scaleNode := func(_ string, _ int) error { return nil }
-			arEval := alertrulespkg.NewEvaluator(arStore, getEnvelopes, fireAlert, scaleNode)
+			arEval := alertrulespkg.NewEvaluator(arStore, getEnvelopes, systemNoticeSink(alertStore), scaleNode)
 			go arEval.Start(context.Background())
 			fmt.Println("[alert-rules] store loaded; evaluator started")
 		}
@@ -10042,7 +9932,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 						unread := alertStore.UnreadCount()
 						err := apnsDispatcher.Send(ctx, token, apnspkg.Payload{
 							Aps: apnspkg.ApsPayload{
-								Alert:            &apnspkg.AlertPayload{Title: a.Title, Body: a.Body},
+								Alert:            apnsAlertPayload(a),
 								ContentAvailable: 1,
 								Badge:            &unread,
 							},
@@ -10103,9 +9993,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		acceptanceReviewBackend = newDaemonReviewerBackend(cfg, mgr.GetSession, func() *inference.Registry { return autonomousInferenceReg })
 		if _, err := deliveryWire.start(ctx, deliveryDeps{cfg: cfg, sessions: mgr, schedules: schedStore,
 			autonomy: autonomousMgrRef, pipelines: pipeExec, http: httpServer,
-			alert: func(title, body string) {
-				alertStore.AddSystem(alertspkg.LevelError, title, body)
-			}, queue: queueStore}); err != nil {
+			alert: systemNoticeSink(alertStore), queue: queueStore}); err != nil {
 			return fmt.Errorf("start the delivery check: %w", err)
 		}
 	}
@@ -10684,16 +10572,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		}
 		// Local alert store: skip running↔waiting_input oscillation to reduce noise
 		if !isPromptOscillation {
-			level := alertspkg.LevelInfo
-			if sess.State == session.StateKilled || sess.State == session.StateFailed {
-				level = alertspkg.LevelWarn
-			}
 			body, _ := stateAlertText(sess, old, event)
-			alertStore.Add(level,
-				fmt.Sprintf("%s: %s → %s", sessionLabel(sess), old, sess.State),
-				body,
-				sess.FullID,
-			)
+			alertStore.AddNotice(sessionStateChangedNotice(sess, old, body), sess.FullID)
 		}
 		// BL346 / GH#117 — publish FCM/push lifecycle events for terminal-state and start transitions.
 		// Skip oscillation AND waiting_input (NeedsInputHandler sends richer content for that).
@@ -10827,11 +10707,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 		}
 		remoteBundleMu.Unlock()
 		// Local alert store
-		alertStore.Add(alertspkg.LevelInfo,
-			fmt.Sprintf("%s: waiting for input", sessionLabel(sess)),
-			alertBody,
-			sess.FullID,
-		)
+		alertStore.AddNotice(alertspkg.CodeSessionWaitingForInput.Notice(alertspkg.LevelInfo, sessionLabel(sess), alertBody), sess.FullID)
 		fireInputSchedules(schedStore, mgr, sess)
 	}
 	// Alert gate: a needs-input detection becomes a real alert only after the
@@ -10873,11 +10749,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 
 	// BL355: zombie detection — alert when Claude process dies in active session.
 	mgr.SetClaudeAliveChangeHandler(func(sess *session.Session) {
-		alertStore.Add(alertspkg.LevelWarn,
-			fmt.Sprintf("%s: Claude process exited", sessionLabel(sess)),
-			fmt.Sprintf("Session %q appears active but the Claude process is no longer running in the tmux pane.", sess.Name),
-			sess.FullID,
-		)
+		alertStore.AddNotice(alertspkg.CodeSessionClaudeProcessExited.Notice(alertspkg.LevelWarn, sessionLabel(sess), sess.Name), sess.FullID)
 		server.PublishToTopic("alerts", server.PushEvent{
 			Title:   sessionLabel(sess) + " · zombie",
 			Message: fmt.Sprintf("Session %q: Claude process exited but session is still active.", sess.Name),
@@ -12257,17 +12129,11 @@ func newAlertsCmd() *cobra.Command {
 			}
 			defer resp.Body.Close() //nolint:errcheck
 			var data struct {
-				Alerts []struct {
-					ID        string `json:"id"`
-					Level     string `json:"level"`
-					Message   string `json:"message"`
-					CreatedAt string `json:"created_at"`
-					Read      bool   `json:"read"`
-				} `json:"alerts"`
-				UnreadCount int    `json:"unread_count"`
-				Total       int    `json:"total"`
-				HasMore     bool   `json:"has_more"`
-				NextBefore  string `json:"next_before"`
+				Alerts      []alertRow `json:"alerts"`
+				UnreadCount int        `json:"unread_count"`
+				Total       int        `json:"total"`
+				HasMore     bool       `json:"has_more"`
+				NextBefore  string     `json:"next_before"`
 			}
 			if resp.StatusCode != http.StatusOK {
 				b, _ := io.ReadAll(resp.Body)
@@ -12285,20 +12151,8 @@ func newAlertsCmd() *cobra.Command {
 			} else {
 				fmt.Printf("%d alerts (%d unread):\n\n", len(data.Alerts), data.UnreadCount)
 			}
-			for _, a := range data.Alerts {
-				marker := " "
-				if !a.Read {
-					marker = "*"
-				}
-				ts := a.CreatedAt
-				if len(ts) > 19 {
-					ts = ts[:19]
-				}
-				msg := a.Message
-				if msg == "" {
-					msg = "(state change)"
-				}
-				fmt.Printf(" %s [%s] %s — %s\n", marker, a.Level, ts, msg)
+			if err := printAlertRows(os.Stdout, data.Alerts); err != nil {
+				return err
 			}
 			if data.HasMore {
 				fmt.Printf("\nMore alerts are older than %s.\n", data.NextBefore)
@@ -13775,6 +13629,31 @@ func sessionLabel(sess *session.Session) string {
 		return fmt.Sprintf("%s: %s [%s]", sess.Hostname, sess.Name, sess.ID)
 	}
 	return fmt.Sprintf("%s: %s", sess.Hostname, sess.ID)
+}
+
+func teardownPushFailedNotice(a *agentspkg.Agent, rep agentspkg.TeardownPushReport) alertspkg.Notice {
+	reason := rep.Reason
+	if reason == "" {
+		reason = "unknown reason"
+	}
+	return alertspkg.CodeAgentTeardownPushFailed.Notice(alertspkg.LevelWarn,
+		a.ID, a.ProjectProfile, strconv.FormatBool(rep.Attempted), rep.Branch, strconv.Itoa(rep.Count), reason)
+}
+
+func sessionStartedNotice(sess *session.Session) alertspkg.Notice {
+	return alertspkg.CodeSessionStarted.Notice(alertspkg.LevelInfo, sessionLabel(sess), sess.BackendFamily, truncate(sess.Task, 100))
+}
+
+func uiPromptEscalationFailedNotice(sessionFullID string, recovered any) alertspkg.Notice {
+	return alertspkg.CodeSessionUIPromptEscalationFailed.Notice(alertspkg.LevelError, sessionFullID, fmt.Sprint(recovered))
+}
+
+func sessionStateChangedNotice(sess *session.Session, old session.State, detail string) alertspkg.Notice {
+	level := alertspkg.LevelInfo
+	if sess.State == session.StateKilled || sess.State == session.StateFailed {
+		level = alertspkg.LevelWarn
+	}
+	return alertspkg.CodeSessionStateChanged.Notice(level, sessionLabel(sess), string(old), string(sess.State), detail)
 }
 
 // truncate shortens a string to at most n runes, appending "..." if truncated.
@@ -20671,5 +20550,15 @@ func commConfigureFunc(cfg *config.Config) func(key, value string) error {
 			return errors.New(key + " " + config.PutConfigSkippedNote(raw))
 		}
 		return nil
+	}
+}
+
+func systemAlertSink(store *alertspkg.Store) alertspkg.Sink {
+	return func(n alertspkg.Notice) string {
+		a := store.AddSystemNotice(n)
+		if a == nil {
+			return ""
+		}
+		return a.ID
 	}
 }

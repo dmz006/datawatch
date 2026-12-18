@@ -3161,8 +3161,8 @@ PyYAML wherever `make lint` runs; it stops with an error if PyYAML is missing.
 Dependabot opens **security** pull requests only. Every ecosystem in
 `.github/dependabot.yml` (`gomod`, `docker`, `github-actions`) sets
 `open-pull-requests-limit: 0`, which switches off version-update pull requests
-but not security updates. Version updates come from one weekly Automation that
-moves all dependencies together, including Docker `FROM` lines built from build
+but not security updates. Version updates come from one weekly Automation, once
+it is switched on, that moves all dependencies together, including Docker `FROM` lines built from build
 arguments that Dependabot cannot see.
 
 `make lint` runs `make check-dependabot-security-only`
@@ -3174,8 +3174,10 @@ Operator review still needed: keep "Dependabot security updates" enabled in the
 hosting settings, confirm the weekly Automation is approved and active, and
 close any version-update pull requests that were open before the change.
 
-The Automation is tuned with `autonomous.automation.dependency_update.enabled`
-(default `true`), `.schedule` (default `monday 05:00`, `weekday HH:MM` in the
+The Automation is off by default and needs `scripts/dependency-outdated.sh` and
+`scripts/dependency-update-summary.py` in the repository. It is tuned with
+`autonomous.automation.dependency_update.enabled`
+(default `false`), `.schedule` (default `monday 05:00`, `weekday HH:MM` in the
 daemon's local time) and `.max_majors` (default 5, range 0-20). Set them in the
 PWA Settings, with `datawatch config set`, the chat `configure` verb, or MCP
 `config_set`; read status (settings, next run, last run and outcome) with the
@@ -5993,9 +5995,11 @@ process. The full cause analysis is in
   [howto/automaton-decompose-lint.md](howto/automaton-decompose-lint.md).
 - **It is a written verdict, never an infra retry.** The failure is the
   Automaton's planning failure, source `decompose-parse`, category
-  `invalid-response`, `retryable: false`, outside the `infra` budget — a
-  plan the model wrote that the daemon cannot parse, re-run the same way,
-  would only reproduce itself. On a give-up the Automaton rolls back to
+  `invalid-response`, `retryable: false`, outside the `infra` budget. A
+  reply that is not valid JSON is first retried once within the content
+  budget, with the failure and what is needed shown to the planner; an
+  empty reply, a reply over the size bound and a parser panic are not
+  retried, and neither is a re-attached planner ingest. On a give-up the Automaton rolls back to
   `draft` with the exact failure text kept as its last decompose failure
   (`last_decompose_failure`), one warning alert is raised, and the daemon
   keeps running — nothing restarts it. The raw output is kept at
@@ -6157,8 +6161,8 @@ every surface; there is no separate "source" field to set.
 A built-in `scope_drift` entry in `autonomous.scan.project_rules` flags
 a task spec containing code-creation language ("Implement ...", "Write
 code for ...", "Create .go files ...") whenever the parent PRD's own
-spec declares doc-only/no-code-changes work. Unlike the
-parity-inheritance rule, this is **not** enabled by default — a normal
+spec declares doc-only/no-code-changes work. Like every project rule,
+it is **not** enabled by default — a normal
 PRD with no such constraint saying "Implement X" is expected work, not
 drift, so defaulting it on would false-positive constantly. See
 `docs/config-reference.yaml`'s `scan.project_rules` for the commented-out
@@ -7676,7 +7680,7 @@ Repo CI watch stands over the repository's CI: on every poll it reads the head o
 | `autonomous.automation.repo_ci_watch.alert_minutes` | `30` | How long a non-green run may sit before the once-per-episode alert; `0` turns the alert off. |
 | `autonomous.automation.repo_ci_watch.tag_count` | `5` | Newest release tags covered per poll; `0` means none. |
 | `autonomous.automation.repo_ci_watch.hung_after_minutes` | `60` | Minutes a run may stay pending before it is hung (minimum 1). |
-| `autonomous.automation.repo_ci_watch.security_workflows` | `CodeQL`, `dependency-review`, `owasp-zap`, `secret-scan`, `security-scan` | Workflow names classified `security` (record-only, never rerun). |
+| `autonomous.automation.repo_ci_watch.security_workflows` | empty | Workflow names classified `security` (record-only, never rerun). No names are shipped: unset or empty means no run is classified `security`, and each recorded run carries a note saying that none are named. |
 | `autonomous.automation.repo_ci_watch.delete_superseded` | `report` | `report` (name the superseded runs, do not delete) or `delete` (in `on` mode the pass issues the retention deletions, on the later pass). |
 
 Every key is read live; a bad value is refused on write by every path (unknown `mode`, non-absolute repository path, `poll_seconds` below 60, negative `alert_minutes` or `tag_count`, `hung_after_minutes` below 1) and nothing is written. The infra retry budget is the Manager's `RetryPolicy["infra"]` (`retry_policy.infra`); **unset reads 0 — no automatic reruns at all**, and a rerun is at most once per run id, shared across the repository·ref·workflow while the budget holds; a rerun that errors is not counted as spent.
@@ -7716,7 +7720,7 @@ When a security check fails because of a dependency, the coordinator stops the A
 |---|---|---|
 | `autonomous.automation.security_failure.mode` | `shadow` (unset or empty reads `shadow`) | `off` (nothing is read, stored or stopped), `shadow` (the report is stored and a stop is only recorded as a would-do; nothing is stopped and no alert is raised) or `on` (the linked Automaton is stopped and one alert is raised at once). Any other value is refused on every write path. |
 
-The security workflow set is read from `autonomous.automation.repo_ci_watch.security_workflows` and the alert time from the existing `autonomous.automation.triage_alert_minutes`; there is no other security failure key. The repo CI watch must itself be in `shadow` or `on` for there to be any failed security runs to read. Change the mode with `PUT /api/config`, `datawatch config set autonomous.automation.security_failure.mode on`, the `config_set` MCP tool, `configure autonomous.automation.security_failure.mode=on` on the comm channel, or Settings → General → Autonomous in the PWA. It applies on the next poll — no restart.
+The security workflow set is read from `autonomous.automation.repo_ci_watch.security_workflows` and the alert time from the existing `autonomous.automation.triage_alert_minutes`; there is no other security failure key. With no workflow names set, no run is assessed, so an empty list of security failure reports does not mean the security workflows are green. The repo CI watch must itself be in `shadow` or `on` for there to be any failed security runs to read. Change the mode with `PUT /api/config`, `datawatch config set autonomous.automation.security_failure.mode on`, the `config_set` MCP tool, `configure autonomous.automation.security_failure.mode=on` on the comm channel, or Settings → General → Autonomous in the PWA. It applies on the next poll — no restart.
 
 **The recommendation.** `upgrade` (a fixed version is known, whatever the registry says), `keep` (no fix, and the registry holds an entry for the advisory), `keep_no_entry` (no fix, and no entry: the operator adds one through the registry) or `unknown` (no fix, and the lookup or the registry read failed). There is no age or waiting clock: an advisory published an hour ago is acted on exactly like one published a year ago, and a missing publication date reads `unknown`.
 
@@ -7835,7 +7839,7 @@ The `autonomous.housekeeping_repairs.planning` group (default `report`) has a pl
 
 ### Housekeeping repairs: reading the view
 
-Read what the repairs would do and did with `GET /api/autonomous/housekeeping-repairs` (MCP `housekeeping_repairs`, CLI `datawatch autonomous housekeeping-repairs [--json]`, chat `autonomous housekeeping-repairs`, or the **Housekeeping repairs** card on the Automation view's Housekeeping sub-tab, refreshed every 30 seconds). Per group (`task_chain`, `advance_judge`, `lane_fill`, `leftovers`, `planning`, `unarchive`) it shows the mode in effect (`off`, `report` or `on`), `would` (what a report-mode pass would do), `did` (what an on-mode pass did), `failed` and `skipped_unsafe`; each entry says what was found, what was done and how to undo it. The view is read-only: it repairs nothing, raises no alert and changes no mode (change a mode with config set, key `autonomous.housekeeping_repairs.<group>`). A federated peer needs the autonomous read capability. With the default `report` modes the pass records `would` entries as it sees findings; a group in `on` repairs and records `did`, `failed` and `skipped_unsafe` entries. See [howto/automaton-housekeeping-repairs.md](howto/automaton-housekeeping-repairs.md).
+Read what the repairs would do and did with `GET /api/autonomous/housekeeping-repairs` (MCP `housekeeping_repairs`, CLI `datawatch autonomous housekeeping-repairs [--json]`, chat `autonomous housekeeping-repairs`, or the **Housekeeping repairs** card on the Automation view's Housekeeping sub-tab, refreshed every 30 seconds). Per group (`task_chain`, `advance_judge`, `lane_fill`, `leftovers`, `planning`, `unarchive`) it shows the mode in effect (`off`, `report` or `on`), `would` (what a report-mode pass would do), `did` (what an on-mode pass did), `failed` and `skipped_unsafe`; each entry says what was found, what was done and how to undo it. The view is read-only: it repairs nothing, raises no alert and changes no mode (change a mode with config set, key `autonomous.housekeeping_repairs.<group>`). A federated peer needs the autonomous read capability. With the default `report` modes the pass records `would` entries as it sees findings; a group in `on` repairs and records `did`, `failed` and `skipped_unsafe` entries. A `would` or `skipped_unsafe` case is listed and logged once, and again only when what it says changes (what was found, what was done or its kind) or after a pass no longer found it and it came back; a restart does not list it again. In `on` every attempt is recorded. See [howto/automaton-housekeeping-repairs.md](howto/automaton-housekeeping-repairs.md).
 
 ### Finished work never sits unmerged
 
@@ -8200,7 +8204,7 @@ A merge-only Automaton (its spec only lands, merges or rebases existing branches
 
 ## Standard task modes (`autonomous.task_templates.mode`)
 
-Every decomposed story gets the built-in pack's closing tasks appended, and `autonomous.task_templates.mode` — a global map of **template id → mode**, not per-project — decides who performs each appended task: **`llm`** — a worker session runs it, verifier included, like any other task (the default for `docs_set`; also the default for `final_gate`, though the daemon's script gate performs it — see below); **`daemon`** — the daemon performs the task itself and completes it, spending no model session and running no verifier (the default for `changelog_entry`, `parity_issue_draft`, `bounded_load_step` and `version_bump_left_to_merge`); **`off`** — the standard task is not appended to the story at all. In daemon mode, `changelog_entry` and `parity_issue_draft` write their generated artefact with the same edit-protection rules as the generated-artefacts feature: a file already edited, or a kind switched off in the generated-artefact settings, is skipped with the reason recorded in the task's decision note, and the task still completes; a write it cannot make (for example no project directory) marks the task failed. `bounded_load_step` and `version_bump_left_to_merge` write nothing — their spec text is recorded as the story's decision note. A daemon-run task shows in the story record as completed with its decision note, and has **no worker session** in the session list; the structural checks (decompose lint, per-task verification script, report, file tokens) skip it, because a handler performs it, not a judge.
+Every decomposed story gets the built-in pack's closing tasks — the ones the project has a place for — appended, and `autonomous.task_templates.mode` — a global map of **template id → mode**, not per-project — decides who performs each appended task: **`llm`** — a worker session runs it, verifier included, like any other task (the default for `docs_set`; also the default for `final_gate`, though the daemon's script gate performs it — see below); **`daemon`** — the daemon performs the task itself and completes it, spending no model session and running no verifier (the default for `changelog_entry`, `parity_issue_draft`, `bounded_load_step` and `version_bump_left_to_merge`); **`off`** — the standard task is not appended to the story at all. In daemon mode, `changelog_entry` and `parity_issue_draft` write their generated artefact with the same edit-protection rules as the generated-artefacts feature: a file already edited, or a kind switched off in the generated-artefact settings, is skipped with the reason recorded in the task's decision note, and the task still completes; a write it cannot make (for example no project directory) marks the task failed. `bounded_load_step` and `version_bump_left_to_merge` write nothing — their spec text is recorded as the story's decision note. A daemon-run task shows in the story record as completed with its decision note, and has **no worker session** in the session list; the structural checks (decompose lint, per-task verification script, report, file tokens) skip it, because a handler performs it, not a judge.
 
 **Merge-only Automata skip the docs set task.** When the Automaton's spec only merges, rebases, resolves conflicts on or lands an existing finished branch and adds no new work, the `docs_set` standard task is not appended to any story. The rule is detected from the spec text (`IsMergeOnlySpec`), so a spec that carries any work verb (add, implement, create, write, fix, build) keeps its docs task. While decompose lint is `shadow` or `enforce`, the daemon log gets `docs set task skipped: merge-only Automaton` for each merge-only spec at decompose time, even when the `docs_set` task was already off. With decompose lint `off` no standard task is applied and no such line is written. Every other standard task, including `final_gate`, is applied as usual. Operators: if a merge-only spec genuinely needs a docs change, reword the spec to name that work so the docs task is kept.
 
@@ -8250,10 +8254,12 @@ of that category.
   content budget (the auto-fix retries, one at the default configuration),
   carrying the parse error — it names the offending field and task — back to
   the planner as the next attempt's guidance. It never consumes infra retry
-  budget; output that is not valid JSON, is empty, is over the size bound or
-  makes the parser panic stays the terminal invalid-response failure and takes
-  no retry. A spent budget leaves a non-retryable `content` record on the
-  usual alert and question path.
+  budget. A reply that is not valid JSON takes the same retry, and the
+  guidance adds what is needed (one valid JSON object of the shape the prompt
+  names, with nothing around it); once that is spent it ends as the terminal
+  invalid-response failure. An empty reply, a reply over the size bound and a
+  parser panic take no retry. A spent budget on a fixable field leaves a
+  non-retryable `content` record on the usual alert and question path.
   A `verification` value that is a plain string is accepted as an
   unverified result (`ok` false, the string as its summary) rather than
   rejected; a missing value or `null` means "no verification result".
@@ -8373,13 +8379,13 @@ The read is GET-only (any other method is 405), needs the autonomous read capabi
 
 ## Automaton protected paths (a task may not change the rules without a decision)
 
-A worker can edit any file inside the project, including the file that holds the project's rules, the supervisor rules, the code owners file and the workflow files, and the review that should catch it used to read the rules from the same tree the worker changed. Protected paths close that gap with two parts: a **gate** that, after a worker attempt, compares the task's directory with the base commit and acts when a protected path changed that the Automaton is not authorised for, and a **base-commit rules read** that gives the rules review the rules as they were before the work started. Neither is tied to one repository: the gate runs read-only git in the task's own directory and works for any project. Worker progress notes no longer reach the gate in the ordinary case either: every worker prompt that gets its rules and context block also gets a short, fixed rule that the Checkpoints sections of the rules files are operator- and supervisor-only and that a worker progress note belongs in `CHECKPOINT.md` ([worker progress notes no longer touch the rules file](howto/automaton-protected-paths.md#worker-progress-notes-no-longer-touch-the-rules-file)). The gate also covers the rule's failure mode: a worker that appends a checkpoint entry to the rules file anyway is not held when that entry is the file's entire change since the base commit — the gate strips the entry out of the file and records a `protected_paths_checkpoint_reverted` decision — and a change that goes beyond the entry is still held the same way (see [the checkpoint-entry revert](howto/automaton-protected-paths.md#the-checkpoint-entry-revert)). The operator guide is [howto/automaton-protected-paths.md](howto/automaton-protected-paths.md).
+A worker can edit any file inside the project, including the file that holds the project's rules, the code owners file and the workflow files, and the review that should catch it used to read the rules from the same tree the worker changed. Protected paths close that gap with two parts: a **gate** that, after a worker attempt, compares the task's directory with the base commit and acts when a protected path changed that the Automaton is not authorised for, and a **base-commit rules read** that gives the rules review the rules as they were before the work started. Neither is tied to one repository: the gate runs read-only git in the task's own directory and works for any project. Worker progress notes no longer reach the gate in the ordinary case either: every worker prompt that gets its rules and context block also gets a short, fixed rule that the Checkpoints sections of the rules files are operator- and supervisor-only and that a worker progress note belongs in `CHECKPOINT.md` ([worker progress notes no longer touch the rules file](howto/automaton-protected-paths.md#worker-progress-notes-no-longer-touch-the-rules-file)). The gate also covers the rule's failure mode: a worker that appends a checkpoint entry to the rules file anyway is not held when that entry is the file's entire change since the base commit — the gate strips the entry out of the file and records a `protected_paths_checkpoint_reverted` decision — and a change that goes beyond the entry is still held the same way (see [the checkpoint-entry revert](howto/automaton-protected-paths.md#the-checkpoint-entry-revert)). The operator guide is [howto/automaton-protected-paths.md](howto/automaton-protected-paths.md).
 
 **The three keys.**
 
 | Key | Meaning | Default | Allowed |
 |---|---|---|---|
-| `autonomous.automation.protected_paths` | The paths a task may not change without a decision | The project rules file (`autonomous.rules_file`, `AGENT.md` when unset), `docs/plans/2026-10-17-supervisor-rules-and-lessons.md`, `CODEOWNERS`, `.github/workflows/` | A list of repository-relative files, directories (trailing slash or `/**`) and globs (`*`, `?`, `[ ]`; a `*` never crosses a slash); at most 100 entries of at most 256 bytes; an absolute entry or a `..` segment is refused; an empty list reads the default; an explicit list replaces the default entirely |
+| `autonomous.automation.protected_paths` | The paths a task may not change without a decision | The project rules file (`autonomous.rules_file`, `AGENT.md` when unset), `CODEOWNERS`, `.github/workflows/` | A list of repository-relative files, directories (trailing slash or `/**`) and globs (`*`, `?`, `[ ]`; a `*` never crosses a slash); at most 100 entries of at most 256 bytes; an absolute entry or a `..` segment is refused; an empty list reads the default; an explicit list replaces the default entirely |
 | `autonomous.automation.protected_paths_action` | What happens when a task changes a protected path | `hold` | `hold`, `warn`, `block`, `off` (anything else is refused on every write surface; an unset key reads `hold`) |
 | `autonomous.automation.rules_review_source` | Where the rules review reads the project rules | `base_commit` | `base_commit`, `worktree` (anything else is refused on every write surface; an unset key reads `base_commit`) |
 
@@ -8546,7 +8552,7 @@ Set it with `datawatch config set autonomous.automation.merged_member_policy man
 
 **What is recorded.** Each time the proof took part in a member's end, the Automation's decision log gets one `merged_member` entry and the audit trail gets one `automation_merged_member` entry. Both carry the member, the branch, the default branch, the proving commit, the policy and the outcome: `advanced` (the Automation moved on) or `blocked` (it stayed for the operator).
 
-**Reopening a member.** Running a cancelled member again while the Automation is blocked on it because of that cancellation resumes the Automation: the member goes back to `running`, the Automation back to `active`, and a `reopened` decision is recorded. A reopened member never revives an Automation that is cancelled, completed, paused or blocked for another reason.
+**Reopening a member.** Running a cancelled, blocked or failed member again while the Automation is blocked on it, whatever the reason, resumes the Automation: the member goes back to `running`, the Automation back to `active`, and a `reopened` decision is recorded. On a fork, an ended branch member is also followed while the branch's join still waits, and a join blocked by its branches waits for it again. If the Automation is blocked for another cause while the join waits (a budget block, for example), the member is followed and the Automation stays blocked until it is resumed. A reopened member never revives an Automation that is cancelled, completed or paused. See [automation-merged-member.md](howto/automation-merged-member.md), section 6.
 
 **Surfaces.**
 

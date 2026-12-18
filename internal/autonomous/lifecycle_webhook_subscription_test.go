@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/audit"
 )
 
@@ -72,7 +73,9 @@ func newWebhookRig(t *testing.T, set WebhookSettings, sessions sessionTable) *we
 			defer r.mu.Unlock()
 			r.audits = append(r.audits, webhookAuditRec{action, details})
 		},
-		RaiseAlert: func(level, title, body string) {
+		RaiseAlert: func(n alerts.Notice) {
+			title, body := n.Text()
+			level := string(n.Level())
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.alerts = append(r.alerts, webhookAlertRec{level, title, body})

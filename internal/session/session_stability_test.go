@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // killWatch calls onKill just before the fake closes a pane.
@@ -173,11 +175,24 @@ func TestAFailedTaskLaunchIsRecordedFailed(t *testing.T) {
 	}
 }
 
-type notices struct{ got []string }
+type notices struct {
+	got   []string
+	codes []string
+	args  [][]string
+}
 
-func watchNotices(mgr *Manager) *notices {
+func watchNotices(t *testing.T, mgr *Manager) *notices {
+	t.Helper()
 	n := &notices{}
-	mgr.SetSessionNoticeHook(func(title, body string) { n.got = append(n.got, title+"\n"+body) })
+	mgr.SetSessionNoticeHook(func(note alertspkg.Notice) {
+		title, body := note.Text()
+		if note.Level() != alertspkg.LevelWarn {
+			t.Errorf("notice level = %q, want warn", note.Level())
+		}
+		n.got = append(n.got, title+"\n"+body)
+		n.codes = append(n.codes, note.Code())
+		n.args = append(n.args, note.Args())
+	})
 	return n
 }
 
@@ -196,11 +211,17 @@ func TestSessionsFoundDeadAtStartGiveOneNotice(t *testing.T) {
 	delete(f.Pane, dead2.TmuxSession)
 	f.mu.Unlock()
 	mgr.ResumeMonitors(t.Context())
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	mgr.ReportBootEnded()
 	mgr.ReportBootEnded()
 	if len(n.got) != 1 {
 		t.Fatalf("notices = %d, want 1: %q", len(n.got), n.got)
+	}
+	if n.codes[0] != "sessions_ended_at_start" || len(n.args[0]) != 2 || n.args[0][0] != "2" || strings.Count(n.args[0][1], "\n") != 1 {
+		t.Fatalf("notice = code %q args %q, want sessions_ended_at_start with the count 2 and the two lines", n.codes[0], n.args[0])
+	}
+	if title, body, _ := alertspkg.Render(n.codes[0], n.args[0]); title+"\n"+body != n.got[0] {
+		t.Fatalf("English = %q, want %q", title+"\n"+body, n.got[0])
 	}
 	for _, s := range []*Session{dead1, dead2} {
 		if !strings.Contains(n.got[0], s.ID) {
@@ -222,12 +243,18 @@ func TestSilentRunningSessionGivesOneNotice(t *testing.T) {
 	set(quiet, now.Add(-time.Hour))
 	set(waiting, now.Add(-time.Hour))
 	set(busy, now)
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	mgr.CheckSilentSessions(now, 30*time.Minute)
 	mgr.CheckSilentSessions(now.Add(time.Minute), 30*time.Minute)
 	if len(n.got) != 1 || !strings.Contains(n.got[0], quiet.ID) ||
 		strings.Contains(n.got[0], busy.ID) || strings.Contains(n.got[0], waiting.ID) {
 		t.Fatalf("notices = %q, want one naming only %s", n.got, quiet.ID)
+	}
+	if n.codes[0] != "sessions_silent" || len(n.args[0]) != 3 || n.args[0][0] != "1" || n.args[0][1] != "30m0s" || !strings.Contains(n.args[0][2], quiet.ID) {
+		t.Fatalf("notice = code %q args %q, want sessions_silent with 1, 30m0s and the line of %s", n.codes[0], n.args[0], quiet.ID)
+	}
+	if title, body, _ := alertspkg.Render(n.codes[0], n.args[0]); title+"\n"+body != n.got[0] {
+		t.Fatalf("English = %q, want %q", title+"\n"+body, n.got[0])
 	}
 	// Active again, then silent again: a new silence, a new notice.
 	set(quiet, now.Add(time.Minute))
@@ -323,7 +350,7 @@ func TestSessionsThatLoseTheirTerminalsAreFailedAndListedOnce(t *testing.T) {
 		addNamedHolder(t, mgr, f, "aa04", "four", StateStalled, idlePane),
 	}
 	first := addNamedHolder(t, mgr, f, "aa05", "five", StateRunning, idlePane)
-	n := watchNotices(mgr)
+	n := watchNotices(t, mgr)
 	lose := func(sessions ...*Session) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -349,6 +376,12 @@ func TestSessionsThatLoseTheirTerminalsAreFailedAndListedOnce(t *testing.T) {
 	mgr.reconcileSessions(t.Context())
 	if len(n.got) != 1 || !strings.HasPrefix(n.got[0], "4 session(s) lost their terminal") {
 		t.Fatalf("notices = %q, want one for the four", n.got)
+	}
+	if n.codes[0] != "sessions_lost_terminal" || len(n.args[0]) != 2 || n.args[0][0] != "4" {
+		t.Fatalf("notice = code %q args %q, want sessions_lost_terminal with the count 4", n.codes[0], n.args[0])
+	}
+	if title, body, _ := alertspkg.Render(n.codes[0], n.args[0]); title+"\n"+body != n.got[0] {
+		t.Fatalf("English = %q, want %q", title+"\n"+body, n.got[0])
 	}
 	for _, s := range lost {
 		check(s, StateFailed)
@@ -442,7 +475,7 @@ func TestATerminalServerThatCannotBeAskedLosesNoSession(t *testing.T) {
 			if err := os.WriteFile(sess.LogFile, []byte("made-up work\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			n := watchNotices(mgr)
+			n := watchNotices(t, mgr)
 			f.mu.Lock()
 			f.ListSessionsErr = errors.New("tmux list-sessions: fork/exec /usr/bin/tmux: resource temporarily unavailable")
 			f.Unanswerable = map[string]bool{sess.TmuxSession: true}

@@ -2437,27 +2437,29 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	cmd := router.Parse(req.Text)
 	cmd.ByAgent = agentStart(r)
 	origin := fmt.Sprintf("REST POST /api/command requested by %s", s.auditActor(r.Context()))
-	result := s.executeCommand(cmd, req.Text, origin)
+	reply := s.executeCommand(cmd, req.Text, origin)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"result": result}) //nolint:errcheck
+	json.NewEncoder(w).Encode(reply) //nolint:errcheck
 }
 
-// executeCommand runs a parsed command and returns a response string. origin
-// names the surface and actor that sent the command; a kill records it as the
-// session's end reason.
-func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
+// executeCommand runs a parsed command and returns its reply. origin names the
+// surface and actor; a kill records it as the session's end reason.
+func (s *Server) executeCommand(cmd router.Command, raw, origin string) commandReply {
 	// Handle tmux-copy-mode command: enters tmux copy-mode directly (more reliable than C-b [).
 	if strings.HasPrefix(raw, "tmux-copy-mode ") {
 		sessID := strings.TrimSpace(raw[15:])
 		sess, ok := s.manager.GetSession(sessID)
 		if !ok {
-			return fmt.Sprintf("Session %s not found", sessID)
+			return replySessionNotFound.reply(sessID)
 		}
-		if err := exec.Command("tmux", "copy-mode", "-t", sess.TmuxSession).Run(); err != nil {
-			return fmt.Sprintf("Error: %v", err)
+		if alt, inMode, _ := s.manager.PaneScreenState(sess.FullID); alt && !inMode {
+			return replyCopyModeFullScreen.reply(sessID)
 		}
-		return fmt.Sprintf("[%s] Copy mode entered", sessID)
+		if err := s.manager.EnterCopyMode(sess.FullID); err != nil {
+			return replyCommandError.reply(err.Error())
+		}
+		return replyCopyModeEntered.reply(sessID)
 	}
 
 	// v6.11.8 — explicit copy-mode page-up / page-down using `send-keys
@@ -2472,23 +2474,46 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 		sessID := strings.TrimSpace(raw[len("tmux-page-up "):])
 		sess, ok := s.manager.GetSession(sessID)
 		if !ok {
-			return fmt.Sprintf("Session %s not found", sessID)
+			return replySessionNotFound.reply(sessID)
 		}
-		if err := exec.Command("tmux", "send-keys", "-t", sess.TmuxSession, "-X", "page-up").Run(); err != nil {
-			return fmt.Sprintf("Error: %v", err)
+		keys := []string{"-X", "page-up"}
+		if alt, inMode, _ := s.manager.PaneScreenState(sess.FullID); alt && !inMode {
+			keys = []string{"PPage"}
 		}
-		return fmt.Sprintf("[%s] page-up", sessID)
+		if err := s.manager.SendPaneKeys(sess.FullID, keys...); err != nil {
+			return replyCommandError.reply(err.Error())
+		}
+		return replyPageUpSent.reply(sessID)
 	}
 	if strings.HasPrefix(raw, "tmux-page-down ") {
 		sessID := strings.TrimSpace(raw[len("tmux-page-down "):])
 		sess, ok := s.manager.GetSession(sessID)
 		if !ok {
-			return fmt.Sprintf("Session %s not found", sessID)
+			return replySessionNotFound.reply(sessID)
 		}
-		if err := exec.Command("tmux", "send-keys", "-t", sess.TmuxSession, "-X", "page-down").Run(); err != nil {
-			return fmt.Sprintf("Error: %v", err)
+		keys := []string{"-X", "page-down"}
+		if alt, inMode, _ := s.manager.PaneScreenState(sess.FullID); alt && !inMode {
+			keys = []string{"NPage"}
 		}
-		return fmt.Sprintf("[%s] page-down", sessID)
+		if err := s.manager.SendPaneKeys(sess.FullID, keys...); err != nil {
+			return replyCommandError.reply(err.Error())
+		}
+		return replyPageDownSent.reply(sessID)
+	}
+
+	if strings.HasPrefix(raw, "tmux-scroll-exit ") {
+		sessID := strings.TrimSpace(raw[len("tmux-scroll-exit "):])
+		sess, ok := s.manager.GetSession(sessID)
+		if !ok {
+			return replySessionNotFound.reply(sessID)
+		}
+		if _, inMode, _ := s.manager.PaneScreenState(sess.FullID); !inMode {
+			return replyScrollNotActive.reply(sessID)
+		}
+		if err := s.manager.SendPaneKeys(sess.FullID, "-X", "cancel"); err != nil {
+			return replyCommandError.reply(err.Error())
+		}
+		return replyScrollModeLeft.reply(sessID)
 	}
 
 	// Handle sendkey command: sends raw tmux key name(s) without appending Enter.
@@ -2501,27 +2526,27 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 			keyName := strings.TrimSpace(parts[1])
 			sess, ok := s.manager.GetSession(sessID)
 			if !ok {
-				return fmt.Sprintf("Session %s not found", sessID)
+				return replySessionNotFound.reply(sessID)
 			}
 			if err := s.manager.RefuseIfFinishing(sess.FullID, "sendkey", "keys "+keyName); err != nil {
-				return "Error: " + err.Error()
+				return replyCommandError.reply(err.Error())
 			}
 			s.manager.NoteOutsideInput(sess.FullID, "keys were sent to it with sendkey")
 			// Split into individual keys and send sequentially
 			keys := strings.Fields(keyName)
 			for _, k := range keys {
 				if err := exec.Command("tmux", "send-keys", "-t", sess.TmuxSession, k).Run(); err != nil {
-					return fmt.Sprintf("Error sending key %q: %v", k, err)
+					return replyKeySendFailed.reply(k, err.Error())
 				}
 			}
-			return fmt.Sprintf("[%s] Key sent: %s", sessID, keyName)
+			return replyKeySent.reply(sessID, keyName)
 		}
 	}
 
 	switch cmd.Type {
 	case router.CmdNew:
 		if cmd.Text == "" {
-			return "Usage: new: <task>"
+			return replyNewUsage.reply()
 		}
 		newOpts := &session.StartOptions{
 			ParentID:              cmd.ParentID,
@@ -2533,45 +2558,45 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 		}
 		sess, err := s.manager.Start(context.Background(), cmd.Text, "", cmd.ProjectDir, newOpts)
 		if err != nil {
-			return fmt.Sprintf("Error: %v", err)
+			return replyCommandError.reply(err.Error())
 		}
 		// Broadcast updated session list
 		s.broadcastSessionsAsync()
-		return fmt.Sprintf("[%s][%s] Started: %s\nTmux: %s", s.hostname, sess.ID, cmd.Text, sess.TmuxSession)
+		return startedReply(s.hostname, sess.ID, cmd.Text, sess.TmuxSession)
 
 	case router.CmdList:
 		sessions := s.manager.ListSessions()
 		if len(sessions) == 0 {
-			return "No active sessions."
+			return replyNoActiveSessions.reply()
 		}
 		var sb strings.Builder
 		for _, sess := range sessions {
 			fmt.Fprintf(&sb, "[%s] %s — %s\n  %s\n", sess.ID, sess.State, sess.UpdatedAt.Format("15:04:05"), truncate(sess.Task, 60))
 		}
-		return sb.String()
+		return replyCommandOutput.reply(sb.String())
 
 	case router.CmdStatus:
 		output, err := s.manager.TailOutput(cmd.SessionID, 20)
 		if err != nil {
-			return fmt.Sprintf("Error: %v", err)
+			return replyCommandError.reply(err.Error())
 		}
-		return output
+		return replyCommandOutput.reply(output)
 
 	case router.CmdSend:
 		err := s.manager.SendInput(cmd.SessionID, s.expandImageTags(cmd.Text), "web")
 		if err != nil {
-			return fmt.Sprintf("Error: %v", err)
+			return replyCommandError.reply(err.Error())
 		}
 		s.broadcastSessionsAsync()
-		return fmt.Sprintf("[%s] Input sent.", cmd.SessionID)
+		return replyInputSent.reply(cmd.SessionID)
 
 	case router.CmdKill:
 		err := s.manager.EndSession(cmd.SessionID, session.EndReason{Caller: endCallerCommandKill, Reason: origin})
 		if err != nil {
-			return fmt.Sprintf("Error: %v", err)
+			return replyCommandError.reply(err.Error())
 		}
 		s.broadcastSessionsAsync()
-		return fmt.Sprintf("[%s] Killed.", cmd.SessionID)
+		return replySessionKilled.reply(cmd.SessionID)
 
 	case router.CmdTail:
 		n := cmd.TailN
@@ -2580,23 +2605,23 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 		}
 		output, err := s.manager.TailOutput(cmd.SessionID, n)
 		if err != nil {
-			return fmt.Sprintf("Error: %v", err)
+			return replyCommandError.reply(err.Error())
 		}
-		return output
+		return replyCommandOutput.reply(output)
 
 	case router.CmdAttach:
 		sess, ok := s.manager.GetSession(cmd.SessionID)
 		if !ok {
-			return "Session not found."
+			return replySessionNotFoundShort.reply()
 		}
-		return session.TmuxAttachCommand(sess.TmuxSession, s.manager.DataDir())
+		return replyCommandOutput.reply(session.TmuxAttachCommand(sess.TmuxSession, s.manager.DataDir()))
 
 	case router.CmdHelp:
-		return router.HelpText(s.hostname)
+		return replyCommandOutput.reply(router.HelpText(s.hostname))
 
 	default:
 		_ = raw // suppress unused variable warning
-		return "Unknown command. Send 'help' for available commands."
+		return replyUnknownCommand.reply()
 	}
 }
 
@@ -2610,8 +2635,8 @@ func (s *Server) executeCommand(cmd router.Command, raw, origin string) string {
 // send for the same session).
 func wsOffloadImageSend(c *client, s *Server, cmd router.Command, raw, origin string) {
 	c.enqueueInput(cmd.SessionID, func() {
-		result := s.executeCommand(cmd, raw, origin)
-		respRaw, _ := json.Marshal(NotificationData{Message: result})
+		reply := s.executeCommand(cmd, raw, origin)
+		respRaw, _ := json.Marshal(NotificationData{Code: reply.Code, Args: reply.Args})
 		c.safeSend(mustMarshal(WSMessage{Type: MsgNotification, Data: respRaw, Timestamp: time.Now()}))
 	})
 }
@@ -2752,7 +2777,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		switch inMsg.Type {
 		case MsgCommand:
 			if !wsHasCap(federation.CapSessionsInput) {
-				respRaw, _ := json.Marshal(NotificationData{Message: "federation peer lacks capability: " + federation.CapSessionsInput})
+				respRaw, _ := json.Marshal(replyPeerLacksCapability.notice(federation.CapSessionsInput))
 				c.safeSend(mustMarshal(WSMessage{Type: MsgNotification, Data: respRaw, Timestamp: time.Now()}))
 				continue
 			}
@@ -2773,16 +2798,16 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			if cmd.Type == router.CmdSend {
 				c.awaitInputForSession(cmd.SessionID)
 			}
-			result := s.executeCommand(cmd, d.Text, wsOrigin)
+			reply := s.executeCommand(cmd, d.Text, wsOrigin)
 			// Send result back to this client
-			respRaw, _ := json.Marshal(NotificationData{Message: result})
+			respRaw, _ := json.Marshal(NotificationData{Code: reply.Code, Args: reply.Args})
 			resp := WSMessage{Type: MsgNotification, Data: respRaw, Timestamp: time.Now()}
 			respPayload, _ := json.Marshal(resp)
 			c.safeSend(respPayload)
 
 		case MsgNewSession:
 			if !wsHasCap(federation.CapSessionsWrite) {
-				respRaw, _ := json.Marshal(NotificationData{Message: "federation peer lacks capability: " + federation.CapSessionsWrite})
+				respRaw, _ := json.Marshal(replyPeerLacksCapability.notice(federation.CapSessionsWrite))
 				c.safeSend(mustMarshal(WSMessage{Type: MsgNotification, Data: respRaw, Timestamp: time.Now()}))
 				continue
 			}
@@ -2800,14 +2825,15 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 				d.ProjectDir, _ = os.UserHomeDir()
 			}
 			sess, err := s.manager.Start(context.Background(), d.Task, "", d.ProjectDir, opts)
-			var result string
+			var note NotificationData
 			if err != nil {
-				result = fmt.Sprintf("Error: %v", err)
+				note = replyCommandError.notice(err.Error())
 			} else {
-				result = fmt.Sprintf("[%s][%s] Started: %s\nTmux: %s", s.hostname, sess.ID, d.Task, sess.TmuxSession)
+				started := startedReply(s.hostname, sess.ID, d.Task, sess.TmuxSession)
+				note = NotificationData{Code: started.Code, Args: started.Args}
 				s.broadcastSessionsAsync()
 			}
-			respRaw, _ := json.Marshal(NotificationData{Message: result})
+			respRaw, _ := json.Marshal(note)
 			resp := WSMessage{Type: MsgNotification, Data: respRaw, Timestamp: time.Now()}
 			respPayload, _ := json.Marshal(resp)
 			c.safeSend(respPayload)
@@ -2842,15 +2868,15 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 					// Keys arrive one at a time: one view is told once.
 					if err := s.manager.SendRawKeys(sess.FullID, d.Text); errors.Is(err, session.ErrSessionFinishing) && c.refusedKeys != sess.FullID {
 						c.refusedKeys = sess.FullID
-						noteRaw, _ := json.Marshal(NotificationData{Message: "Error: " + err.Error()})
+						noteRaw, _ := json.Marshal(replyCommandError.notice(err.Error()))
 						note, _ := json.Marshal(WSMessage{Type: MsgNotification, Data: noteRaw, Timestamp: time.Now()})
 						c.safeSend(note)
 					}
 				}
 			} else {
 				cmd := router.Command{Type: router.CmdSend, SessionID: d.SessionID, Text: d.Text}
-				result := s.executeCommand(cmd, "", wsOrigin)
-				respRaw, _ := json.Marshal(NotificationData{Message: result})
+				reply := s.executeCommand(cmd, "", wsOrigin)
+				respRaw, _ := json.Marshal(NotificationData{Code: reply.Code, Args: reply.Args})
 				resp := WSMessage{Type: MsgNotification, Data: respRaw, Timestamp: time.Now()}
 				respPayload, _ := json.Marshal(resp)
 				c.safeSend(respPayload)
@@ -15277,8 +15303,8 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 //
 // Body: {"level": "info"|"warn"|"error", "title": "...", "body": "..."}
 // level defaults to "info" when empty or unrecognized. Delegates to
-// alertStore.AddSystem, the SAME call every other system-sourced
-// alert (peer health, alert-rule firings) already goes through — its
+// alertStore.AddExternal (code external, the caller's title and body as
+// its args), a system-sourced alert like the others — its
 // existing AddListener callback (main.go) already fans this out to
 // SSE/ntfy/UnifiedPush/APNs for every alert regardless of source, so
 // no new dispatch plumbing is needed here.
@@ -15319,7 +15345,7 @@ func (s *Server) handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "level must be info, warn, or error", http.StatusBadRequest)
 		return
 	}
-	a := s.alertStore.AddSystem(level, req.Title, req.Body)
+	a := s.alertStore.AddExternal(level, req.Title, req.Body)
 	s.audit(r.Context(), "create", "alert", a.ID, map[string]any{"level": string(level), "title": req.Title}) // GH#201 Phase 5
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -15801,9 +15827,7 @@ func (s *Server) handleRestart(w http.ResponseWriter, r *http.Request) {
 	if s.cfg != nil && s.cfg.Stats.EBPFEnabled {
 		binaryPath, _ := os.Executable()
 		if !stats.HasCapBPF(binaryPath) {
-			s.hub.Broadcast(MsgNotification, map[string]string{
-				"message": "Warning: eBPF enabled but CAP_BPF missing (a release replaces the binary file and removes its capabilities). Restart will start without eBPF. Run: datawatch setup ebpf — then restart again. " + binaryPath,
-			})
+			s.hub.Broadcast(MsgNotification, ebpfNotice(binaryPath))
 		}
 	}
 	force := restartForceRequested(r)
@@ -15831,7 +15855,7 @@ func (s *Server) handleRestart(w http.ResponseWriter, r *http.Request) {
 		resp["gates_interrupted"] = left
 	}
 	json.NewEncoder(w).Encode(resp) //nolint:errcheck
-	s.hub.Broadcast(MsgNotification, map[string]string{"message": "Daemon restarting…"})
+	s.hub.Broadcast(MsgNotification, restartingNotice())
 	go func() {
 		time.Sleep(500 * time.Millisecond)
 		// Declare the shutdown as API-initiated so the restarted process
@@ -16096,11 +16120,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 
 	// Respond immediately; the goroutine restarts the process after install.
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{ //nolint:errcheck
-		"status":  "installing",
-		"version": latest,
-		"message": "Downloading v" + latest + "… daemon will restart automatically.",
-	})
+	json.NewEncoder(w).Encode(updateInstallingBody(latest)) //nolint:errcheck
 
 	// Initial progress event so the PWA can pop the progress UI
 	// before the first byte lands.
@@ -16110,9 +16130,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		"downloaded": 0,
 		"total":      0,
 	})
-	s.hub.Broadcast(MsgNotification, map[string]string{
-		"message": "[update] Downloading v" + latest + "…",
-	})
+	s.hub.Broadcast(MsgNotification, updateDownloadingNotice(latest))
 
 	go func() {
 		// v4.0.6 — progress callback fans download bytes out as
@@ -16138,23 +16156,15 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		if err := s.installUpdate(latest, progress); err != nil {
-			s.hub.Broadcast(MsgUpdateProgress, map[string]any{
-				"version": latest,
-				"phase":   "failed",
-				"error":   err.Error(),
-			})
-			s.hub.Broadcast(MsgNotification, map[string]string{
-				"message": "[update] Install failed: " + err.Error(),
-			})
+			s.hub.Broadcast(MsgUpdateProgress, updateFailedFrame(latest, err.Error()))
+			s.hub.Broadcast(MsgNotification, updateFailedNotice(err.Error()))
 			return
 		}
 		s.hub.Broadcast(MsgUpdateProgress, map[string]any{
 			"version": latest,
 			"phase":   "installed",
 		})
-		s.hub.Broadcast(MsgNotification, map[string]string{
-			"message": "[update] Installed v" + latest + ". Daemon restarting…",
-		})
+		s.hub.Broadcast(MsgNotification, updateInstalledNotice(latest))
 		// Give clients 800ms to receive the message before the process exits.
 		s.hub.Broadcast(MsgUpdateProgress, map[string]any{
 			"version": latest,
@@ -16166,9 +16176,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 			// work without force. The new binary is installed either way; leave
 			// the daemon up and say so instead of exiting below.
 			if rep, ok := s.restartInterruptions(); ok && rep.NeedsForce {
-				s.hub.Broadcast(MsgNotification, map[string]string{
-					"message": "[update] Installed v" + latest + ". Restart deferred: running work would be interrupted. Restart with force to apply.",
-				})
+				s.hub.Broadcast(MsgNotification, updateDeferredNotice(latest))
 				return
 			}
 			// Mark as update-initiated so the cause record shows

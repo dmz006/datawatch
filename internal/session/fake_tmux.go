@@ -92,10 +92,14 @@ type FakeTmux struct {
 	// onLiteral, when set, runs as text is typed with SendKeysLiteral.
 	onLiteral func()
 
+	ScreenState map[string]FakeScreenState
+
 	// Socket is what SocketPath reports. Empty means the one socket every
 	// FakeTmux shares, so a "restarted" fake reaches the same server.
 	Socket string
 }
+
+type FakeScreenState struct{ AlternateOn, InMode bool }
 
 // echo appends typed text to the seeded pane unless NoEcho is set.
 func (f *FakeTmux) echo(session, keys string) {
@@ -426,6 +430,24 @@ func (f *FakeTmux) DisableAlternateScreen(session string) error {
 // SendTrustPromptAccept records the call; always succeeds in tests.
 func (f *FakeTmux) SendTrustPromptAccept(session string) error {
 	return f.record("SendTrustPromptAccept", session)
+}
+
+func (f *FakeTmux) PaneScreenState(session string) (alternateOn, inMode bool, err error) {
+	if err := f.record("screen-state", session); err != nil {
+		return false, false, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	st := f.ScreenState[session]
+	return st.AlternateOn, st.InMode, nil
+}
+
+func (f *FakeTmux) EnterCopyMode(session string) error {
+	return f.record("copy-mode", session)
+}
+
+func (f *FakeTmux) SendPaneKeys(session string, keys ...string) error {
+	return f.record("pane-keys", session, keys...)
 }
 
 // WithFakeTmux swaps in a FakeTmux on the given Manager and returns it.

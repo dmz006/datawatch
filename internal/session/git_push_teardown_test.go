@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	alertspkg "github.com/dmz006/datawatch/internal/alerts"
 )
 
 // teardownManager builds a bare Manager (store + hostname, no tmux) like
@@ -35,7 +37,10 @@ func teardownManager(t *testing.T, dir string) (*Manager, *Session, *[]string) {
 		t.Fatal(err)
 	}
 	alerts := []string{}
-	mgr.SetPushAlertFn(func(level, title, body string) { alerts = append(alerts, level+" | "+title+" | "+body) })
+	mgr.SetPushAlertFn(func(n alertspkg.Notice) {
+		title, body := n.Text()
+		alerts = append(alerts, string(n.Level())+" | "+title+" | "+body)
+	})
 	return mgr, sess, &alerts
 }
 

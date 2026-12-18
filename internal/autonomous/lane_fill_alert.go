@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // laneFillAlertCap bounds the recent alerts kept for the status view.
@@ -116,7 +118,7 @@ func (c *Coordinator) laneFillCheckAlerts(cfg LaneFillConfig, lanes []Lane, cand
 	c.lf.mu.Unlock()
 
 	for _, p := range toAlert {
-		c.alert(p.level, p.title, p.alert.Message)
+		c.alert(alerts.ExternalNotice(alerts.ParseLevel(p.level), p.title, p.alert.Message))
 	}
 }
 

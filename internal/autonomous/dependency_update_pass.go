@@ -28,6 +28,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // dependencyUpdateMinPollInterval is the minimum time between two polls of
@@ -229,8 +231,7 @@ func (c *Coordinator) dependencyUpdateAlertCannotStart(st dependencyUpdateState,
 	}
 	st.CannotStartAlerted = at
 	c.dependencyUpdateStore(st)
-	c.alert("warn", "Dependency update could not start",
-		fmt.Sprintf("The weekly dependency update scheduled for %s could not start: %s", at.Format("2006-01-02 15:04 MST"), why))
+	c.alert(alerts.CodeDependencyUpdateNotStarted.Notice(alerts.LevelWarn, at.Format("2006-01-02 15:04 MST"), why))
 }
 
 // dependencyUpdateStore keeps st in memory and writes it to disk.

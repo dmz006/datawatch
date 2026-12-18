@@ -56,8 +56,8 @@ func putDependencyUpdate(s *Server, patch map[string]interface{}) *httptest.Resp
 
 func TestDependencyUpdateConfigDefaultsSurface(t *testing.T) {
 	got := getDependencyUpdateSurface(t, newDependencyUpdateServer(t))
-	if !got.Enabled || got.Schedule != config.DependencyUpdateDefaultSchedule || got.MaxMajors != config.DependencyUpdateDefaultMaxMajors {
-		t.Errorf("default surface = %+v, want enabled, %q, %d", got, config.DependencyUpdateDefaultSchedule, config.DependencyUpdateDefaultMaxMajors)
+	if got.Enabled || got.Schedule != config.DependencyUpdateDefaultSchedule || got.MaxMajors != config.DependencyUpdateDefaultMaxMajors {
+		t.Errorf("default surface = %+v, want disabled, %q, %d", got, config.DependencyUpdateDefaultSchedule, config.DependencyUpdateDefaultMaxMajors)
 	}
 }
 
@@ -136,5 +136,24 @@ func TestDependencyUpdateConfigRejections(t *testing.T) {
 		if got.Enabled || got.Schedule != "tuesday 06:30" || got.MaxMajors != 3 {
 			t.Errorf("refused PUT %v changed the stored values: %+v", c.patch, got)
 		}
+	}
+}
+
+// Source: docs/howto/automation-dependency-update.md, "How to turn it on": Set `autonomous.automation.dependency_update.enabled` to `true`
+func TestDependencyUpdateSwitchedOnThroughConfigRouteSurvivesReload(t *testing.T) {
+	s := newDependencyUpdateServer(t)
+	s.cfg = config.DefaultConfig()
+	if rr := putDependencyUpdate(s, map[string]interface{}{"autonomous.automation.dependency_update.enabled": true}); rr.Code != http.StatusOK {
+		t.Fatalf("PUT enabled: want 200, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if got := getDependencyUpdateSurface(t, s); !got.Enabled {
+		t.Error("enabled after PUT true = false, want true")
+	}
+	saved, err := config.Load(s.cfgPath)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if e := saved.Autonomous.Automation.DependencyUpdate.Enabled; e == nil || !*e {
+		t.Fatalf("saved enabled = %v, want an explicit true", e)
 	}
 }

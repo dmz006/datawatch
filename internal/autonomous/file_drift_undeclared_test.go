@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 func TestCommittedLineStatsSince(t *testing.T) {
@@ -48,7 +50,9 @@ type undeclaredAlertRecorder struct {
 	alerts []string
 }
 
-func (r *undeclaredAlertRecorder) fn(level, title, body string) string {
+func (r *undeclaredAlertRecorder) fn(n alerts.Notice) string {
+	title, body := n.Text()
+	level := string(n.Level())
 	r.alerts = append(r.alerts, level+"|"+title+"|"+body)
 	return ""
 }

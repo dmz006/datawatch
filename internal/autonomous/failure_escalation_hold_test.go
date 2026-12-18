@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/alerts"
 )
 
 // holdAlertLog records every operator alert a test run raises.
@@ -19,7 +21,9 @@ type holdAlert struct {
 	level, title, body string
 }
 
-func (l *holdAlertLog) sink(level, title, body string) string {
+func (l *holdAlertLog) sink(n alerts.Notice) string {
+	title, body := n.Text()
+	level := string(n.Level())
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.alerts = append(l.alerts, holdAlert{level, title, body})
