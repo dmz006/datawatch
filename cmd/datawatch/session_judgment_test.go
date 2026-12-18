@@ -889,9 +889,8 @@ func TestRunOneShotJudgeSession_AdoptLookupOnlyForJudgeNames(t *testing.T) {
 	})
 }
 
-// Source: AGENT.md "Test Rule" (a behaviour test per new condition); the
-// verifier-idle alert is raised when a verifier session sits in waiting_input
-// past the idle limit, with the prd, session, backend and model as its values.
+// Source: AGENT.md "Test Rule" (a behaviour test per new condition).
+// The idle alert's values are positional: prd, session, backend, model, reason.
 func TestRunOneShotJSONSessionCaptureID_RaisesTheVerifierIdleAlert(t *testing.T) {
 	projectDir := t.TempDir()
 	dataDir := t.TempDir()

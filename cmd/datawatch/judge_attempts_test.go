@@ -226,7 +226,7 @@ func TestIsOneShotTimeoutOnlyForTimeLimitErrors(t *testing.T) {
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 func TestJudgeTimeoutNoticeChoosesItsCodeAndCarriesItsValues(t *testing.T) {
-	// Elapsed and Limit differ so a swap of the two time arguments is caught.
+	// Equal Elapsed and Limit would let a swap of the two time arguments pass.
 	att := judgeAttempt{Backend: "claude-code", Limit: 10 * time.Minute, Elapsed: 11 * time.Minute}
 	waited := att
 	waited.Waiting = 2 * time.Minute
