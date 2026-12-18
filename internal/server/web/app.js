@@ -64320,7 +64320,7 @@ function loadCommBackendsStatus() {
           else sp.innerHTML = `<span style="color:var(--error,#ef4444);">● ${escHtml(t('load_comm_backends_status_disconnected'))}</span>`;
         }).catch(() => {
           const sp = document.getElementById('matrixLiveStatus');
-          if (sp) sp.innerHTML = `<span style="color:var(--text2);">${escHtml(t('load_comm_backends_status_unavailable'))}</span>`;
+          if (sp) sp.innerHTML = `<span style="color:var(--text2);">${escHtml(t('settings_finished_oneshots_unavailable'))}</span>`;
         });
       }
     })
@@ -69832,11 +69832,11 @@ function loadCostRatesConfig() {
               <td style="padding:4px 6px;color:var(--text);">${escHtml(name)}</td>
               <td style="padding:4px 6px;text-align:right;">
                 <input type="number" step="0.0001" min="0" class="form-input cost-rate-in" data-backend="${escHtml(name)}"
-                  value="${r.in_per_k != null ? r.in_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="${escHtml(t('load_cost_rates_config_default'))}" />
+                  value="${r.in_per_k != null ? r.in_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="${escHtml(t('memory_ceiling_source_default'))}" />
               </td>
               <td style="padding:4px 6px;text-align:right;">
                 <input type="number" step="0.0001" min="0" class="form-input cost-rate-out" data-backend="${escHtml(name)}"
-                  value="${r.out_per_k != null ? r.out_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="${escHtml(t('load_cost_rates_config_default'))}" />
+                  value="${r.out_per_k != null ? r.out_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="${escHtml(t('memory_ceiling_source_default'))}" />
               </td>
             </tr>`;
           }).join('')}

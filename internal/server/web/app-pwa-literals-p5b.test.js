@@ -15,7 +15,6 @@ const NEW_KEYS = [
   ["load_comm_backends_status_checking", "checking…"],
   ["load_comm_backends_status_connected", "connected"],
   ["load_comm_backends_status_disconnected", "disconnected"],
-  ["load_comm_backends_status_unavailable", "unavailable"],
   ["render_observer_peers_card_config", "Config"],
   ["render_observer_peers_card_shape_agent", "agent"],
   ["render_observer_peers_card_shape_standalone", "standalone"],
@@ -56,7 +55,6 @@ const NEW_KEYS = [
   ["load_cost_rates_config_usd_per_1000_tokens", "USD per 1,000 tokens. Leave blank to keep current value."],
   ["load_cost_rates_config_in_per_1k", "In / 1K"],
   ["load_cost_rates_config_out_per_1k", "Out / 1K"],
-  ["load_cost_rates_config_default", "default"],
   ["load_cost_rates_config_save_rates", "Save rates"],
   ["load_cost_rates_config_reset_to_defaults", "Reset to defaults"],
   ["load_cost_rates_config_failed_to_load", "Failed to load cost rates."],
@@ -88,7 +86,7 @@ const NEW_KEYS = [
   ["render_evals_panel_vs_threshold", "(vs %1$s%)"]
 ];
 
-const REUSED_KEYS = ["state_config_unavailable", "action_test", "state_unavailable", "obs_peer_no_peers", "sessions_never", "dash_card_remove", "channel_routing_add", "compute_add_btn", "automata_type_registry_description", "btn_create", "action_run", "btn_cancel", "automata_tmpl_field_title", "automata_detail_backend", "btn_save", "state_saved", "compute_drain_reason_label", "usage_backoff_clear", "dash_series_date", "stats_row_total", "action_ok", "evals_passed", "evals_failed", "stats_no_sessions_range", "comm_matrix_test_success", "channel_routing_desc", "channel_routing_pattern", "channel_routing_peer", "channel_routing_automata_type", "channel_routing_project_dir", "channel_routing_title", "channel_routing_no_rules", "evals_intro", "evals_empty_suites", "evals_threshold", "evals_cases", "evals_btn_run", "evals_recent", "evals_btn_detail", "evals_running"];
+const REUSED_KEYS = ["state_config_unavailable", "action_test", "state_unavailable", "obs_peer_no_peers", "sessions_never", "dash_card_remove", "channel_routing_add", "compute_add_btn", "automata_type_registry_description", "btn_create", "action_run", "btn_cancel", "automata_tmpl_field_title", "automata_detail_backend", "btn_save", "state_saved", "compute_drain_reason_label", "usage_backoff_clear", "dash_series_date", "stats_row_total", "action_ok", "evals_passed", "evals_failed", "stats_no_sessions_range", "settings_finished_oneshots_unavailable", "memory_ceiling_source_default", "comm_matrix_test_success", "channel_routing_desc", "channel_routing_pattern", "channel_routing_peer", "channel_routing_automata_type", "channel_routing_project_dir", "channel_routing_title", "channel_routing_no_rules", "evals_intro", "evals_empty_suites", "evals_threshold", "evals_cases", "evals_btn_run", "evals_recent", "evals_btn_detail", "evals_running"];
 
 const FALLBACKS = {
   "comm_matrix_test_success": "Matrix test message sent",
@@ -114,7 +112,7 @@ const FALLBACKS = {
   "evals_failed": "FAIL"
 };
 
-const OLD_REUSED_LITERALS = ["Config unavailable", "Test", "Unavailable", "no peers registered", "never", "Remove", "Add rule", "Add", "Description (optional)", "Create", "Run", "Cancel", "Title (required)", "Backend", "Save", "Saved.", "Reason (optional)", "Clear", "Date", "Total", "OK", "PASS", "FAIL"];
+const OLD_REUSED_LITERALS = ["Config unavailable", "Test", "Unavailable", "no peers registered", "never", "Remove", "Add rule", "Add", "Description (optional)", "Create", "Run", "Cancel", "Title (required)", "Backend", "Save", "Saved.", "unavailable", "default", "Reason (optional)", "Clear", "Date", "Total", "OK", "PASS", "FAIL"];
 
 const SAME_AS_ENGLISH = {
   de: {"render_observer_peers_card_snapshot": "Snapshot is the German word too", "render_observer_peers_card_peers_count": "Peers is the German word, as in obs_peer_no_peers", "render_observer_peers_card_live": "live is the German word too"},
@@ -229,6 +227,9 @@ async function drive(bundleObj) {
   h.reply(R({ '/api/config': { matrix: { enabled: true } }, '/api/matrix/status': { connected: false } }));
   sb.loadCommBackendsStatus();
   await tick();
+  h.reply(R({ '/api/config': { matrix: { enabled: true } }, '/api/matrix/status': null }));
+  sb.loadCommBackendsStatus();
+  await tick();
   h.reply(R({ '/api/config': { matrix: { enabled: true } }, '/api/matrix/status': FAIL }));
   sb.loadCommBackendsStatus();
   await tick();
@@ -242,7 +243,7 @@ async function drive(bundleObj) {
   const now = Date.now();
   h.reply(R({
     '/api/observer/stats': { up: 1 },
-    '/api/observer/peers': { peers: [{ name: 'n1', shape: 'A', last_push_at: new Date(now - 2000).toISOString() }, { name: 'n2', shape: 'B' }, { name: 'n3', shape: 'C' }] },
+    '/api/observer/peers': { peers: [{ name: 'n1', shape: 'A', last_push_at: new Date(now - 2000).toISOString() }, { name: 'n2', shape: 'B' }, { name: 'n3', shape: 'C' }, { name: 'n4' }] },
     '/api/observer/config': { k: 'v' },
   }));
   sb.renderObserverPeersCard('observerPeersPanel');
@@ -263,7 +264,11 @@ async function drive(bundleObj) {
   h.reply(R({ '/api/routing-rules': { rules: [] } }));
   sb.routingAddRule();
   set('routingPattern', 'x');
+  sb.routingAddRule();
+  set('routingPattern', '');
   set('routingBackend', 'b');
+  sb.routingAddRule();
+  set('routingPattern', 'x');
   sb.routingAddRule();
   await tick();
   sb.routingDeleteRule(0);
@@ -287,7 +292,11 @@ async function drive(bundleObj) {
   await tick();
   sb.channelRoutingAddRule();
   set('crPattern', 'x');
+  sb.channelRoutingAddRule();
+  set('crPattern', '');
   set('crPeer', 'y');
+  sb.channelRoutingAddRule();
+  set('crPattern', 'x');
   sb.channelRoutingAddRule();
   await tick();
   sb.channelRoutingDeleteRule(0);
@@ -467,8 +476,14 @@ test('with the German bundle the settings panels are German and the arguments ke
     assert.ok(toasts.includes(want), want + ' in ' + JSON.stringify(toasts));
   }
   assert.ok(h.confirms.includes('Diesen Graphen abbrechen/löschen?'), JSON.stringify(h.confirms));
+  const count = (list, text) => list.filter(x => x === text).length;
+  assert.equal(count(toasts, 'Muster und Backend sind erforderlich'), 3, 'routing rule needs pattern and backend, each missing alone refused');
+  assert.equal(count(toasts, 'Muster und Partner sind erforderlich'), 3, 'channel rule needs pattern and peer, each missing alone refused');
+  assert.equal(seen.split('Erfolgsquote:').length - 1, 1, 'success rate shown only when the answer has one');
+  assert.equal(seen.split('● getrennt').length - 1, 2, 'a missing and a false connected state both read disconnected');
+  assert.ok(seen.includes('>?<'), 'a peer without a shape shows a question mark');
   for (const want of ['Konfiguration nicht verfügbar', 'Keine Kommunikations-Backends aktiviert.', 'wird geprüft…', 'getrennt', 'nicht verfügbar',
-    'Peers (3)', 'Regeln (1)', 'Graphen (3)', 'Aktiv — noch 5m', 'Kein aktiver Cooldown', 'Erfolgsquote: 50.0%',
+    'Peers (4)', 'Regeln (1)', 'Graphen (3)', 'Aktiv — noch 5m', 'Kein aktiver Cooldown', 'Erfolgsquote: 50.0%',
     'leitet an <strong>b1</strong>', 'Fehler: a1', 'keine Übereinstimmung — verwendet Standard-Backend', 'wird getestet…',
     '(gegen 80%)', 'Muster (Regex)', 'Ein / 1K', 'Fehl.', 'Gespeichert.', 'Keine Tarifdaten — Daemon nicht verfügbar.',
     'Cooldown-Status konnte nicht geladen werden.', 'Analysen konnten nicht geladen werden.', 'Splash-Informationen konnten nicht geladen werden.',
