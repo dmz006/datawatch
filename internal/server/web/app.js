@@ -66235,7 +66235,7 @@ function loadAutomataSettingsPanel() {
   // Load scan config
   if (scanEl) {
     apiFetch('/api/autonomous/scan/config').then(sc => {
-      if (!sc) { scanEl.innerHTML = '<em style="color:var(--text2);">autonomous disabled</em>'; return; }
+      if (!sc) { scanEl.innerHTML = '<em style="color:var(--text2);">' + escHtml(t('load_automata_settings_panel_autonomous_disabled')) + '</em>'; return; }
       const toggleRow = (key, label, val) => `
         <div class="settings-row" style="justify-content:space-between;">
           <div class="settings-label">${escHtml(label)}</div>
@@ -66256,82 +66256,82 @@ function loadAutomataSettingsPanel() {
         </div>`;
       scanEl.innerHTML = `
         <div class="settings-subsection">
-          ${toggleRow('enabled', t('scan_config_enabled')||'Scan enabled', sc.enabled)}
-          ${toggleRow('sast_enabled', t('scan_config_sast')||'SAST scanner', sc.sast_enabled)}
-          ${toggleRow('secrets_enabled', t('scan_config_secrets')||'Secrets scanner', sc.secrets_enabled)}
-          ${toggleRow('deps_enabled', t('scan_config_deps')||'Dependency scanner', sc.deps_enabled)}
-          ${selectRow('fail_on_severity', t('scan_config_fail_on')||'Fail on severity', sc.fail_on_severity||'error', ['info','warning','error','critical'])}
-          ${numRow('max_findings', 'Max findings (0=unlimited)', sc.max_findings)}
-          ${toggleRow('rules_grader_enabled', t('scan_config_grader')||'LLM rules grader', sc.rules_grader_enabled)}
-          ${toggleRow('fix_loop_enabled', t('scan_config_fix_loop')||'Auto-fix loop', sc.fix_loop_enabled)}
-          ${numRow('fix_loop_max_retries', t('scan_config_fix_retries')||'Fix loop max retries', sc.fix_loop_max_retries)}
+          ${toggleRow('enabled', t('scan_config_enabled'), sc.enabled)}
+          ${toggleRow('sast_enabled', t('scan_config_sast'), sc.sast_enabled)}
+          ${toggleRow('secrets_enabled', t('scan_config_secrets'), sc.secrets_enabled)}
+          ${toggleRow('deps_enabled', t('scan_config_deps'), sc.deps_enabled)}
+          ${selectRow('fail_on_severity', t('scan_config_fail_on'), sc.fail_on_severity||'error', ['info','warning','error','critical'])}
+          ${numRow('max_findings', t('load_automata_settings_panel_max_findings_unlimited'), sc.max_findings)}
+          ${toggleRow('rules_grader_enabled', t('scan_config_grader'), sc.rules_grader_enabled)}
+          ${toggleRow('fix_loop_enabled', t('scan_config_fix_loop'), sc.fix_loop_enabled)}
+          ${numRow('fix_loop_max_retries', t('scan_config_fix_retries'), sc.fix_loop_max_retries)}
         </div>`;
     }).catch(() => {
-      if (scanEl) scanEl.innerHTML = '<em style="color:var(--text2);">not available</em>';
+      if (scanEl) scanEl.innerHTML = `<em style="color:var(--text2);">${escHtml(t('load_automata_settings_panel_not_available'))}</em>`;
     });
   }
 
   // Load autonomous general config
   if (aEl) {
     apiFetch('/api/autonomous/config').then(ac => {
-      if (!ac) { aEl.innerHTML = '<em style="color:var(--text2);">autonomous disabled</em>'; return; }
+      if (!ac) { aEl.innerHTML = `<em style="color:var(--text2);">${escHtml(t('load_automata_settings_panel_autonomous_disabled'))}</em>`; return; }
       aEl.innerHTML = `
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label">Poll interval (s)</div>
+          <div class="settings-label">${escHtml(t('load_automata_settings_panel_poll_interval'))}</div>
           <input type="number" min="5" value="${ac.poll_interval_seconds||30}" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.poll_interval_seconds',+this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('settings_max_concurrent_tasks_hint')||'Daemon-wide default. An Automaton\'s own setting overrides it.')}">${escHtml(t('settings_max_concurrent_tasks')||'Max concurrent tasks per Automaton (1 = one at a time)')}</div>
+          <div class="settings-label" title="${escHtml(t('settings_max_concurrent_tasks_hint'))}">${escHtml(t('settings_max_concurrent_tasks'))}</div>
           <input type="number" min="1" value="${ac.max_concurrent_tasks||1}" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.max_concurrent_tasks',+this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('settings_gate_disagreement_hint')||'warn records both results and lets the task finish; block fails the task on a real regression from a valid baseline. An invalid gate never blocks.')}">${escHtml(t('settings_gate_disagreement')||'When the gate disagrees with a passing verifier')}</div>
+          <div class="settings-label" title="${escHtml(t('settings_gate_disagreement_hint'))}">${escHtml(t('settings_gate_disagreement'))}</div>
           <select class="form-input" style="width:auto;font-size:12px;" onchange="saveGeneralField('autonomous.gate_disagreement',this.value)">
-            <option value="warn" ${(!ac.gate_disagreement||ac.gate_disagreement==='warn')?'selected':''}>${escHtml(t('settings_gate_disagreement_warn')||'warn')}</option>
-            <option value="block" ${ac.gate_disagreement==='block'?'selected':''}>${escHtml(t('settings_gate_disagreement_block')||'block')}</option>
+            <option value="warn" ${(!ac.gate_disagreement||ac.gate_disagreement==='warn')?'selected':''}>${escHtml(t('settings_gate_disagreement_warn'))}</option>
+            <option value="block" ${ac.gate_disagreement==='block'?'selected':''}>${escHtml(t('settings_gate_disagreement_block'))}</option>
           </select>
         </div>
         <!-- Failure escalation — the global default; an Automaton or task override wins per field. -->
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label">${escHtml(t('settings_failure_escalation_enabled')||'Failure escalation enabled')}</div>
+          <div class="settings-label">${escHtml(t('settings_failure_escalation_enabled'))}</div>
           <label class="toggle-switch"><input type="checkbox" ${(ac.failure_escalation || {}).enabled === false ? '' : 'checked'} onchange="saveGeneralField('autonomous.failure_escalation.enabled',this.checked)"><span class="toggle-slider"></span></label>
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label">${escHtml(t('settings_failure_escalation_max_failures')||'Failed attempts before the task is held for review (minimum 1, default 3)')}</div>
+          <div class="settings-label">${escHtml(t('settings_failure_escalation_max_failures'))}</div>
           <input type="number" min="1" step="1" placeholder="3" value="${(ac.failure_escalation || {}).max_failures || 3}" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.failure_escalation.max_failures',Number(this.value))">
         </div>
         <div class="settings-row" style="flex-direction:column;align-items:stretch;">
-          <div class="settings-label">${escHtml(t('settings_failure_escalation_steps')||'Escalation steps (backend:model@attempts, comma separated)')}</div>
+          <div class="settings-label">${escHtml(t('settings_failure_escalation_steps'))}</div>
           <input type="text" class="form-input" style="font-size:12px;margin-top:4px;" placeholder="ollama:qwen3.8:27b@2,claude-code:claude-sonnet-5-5" value="${escHtml(_failureEscalationStepsText((ac.failure_escalation || {}).steps))}"
             onchange="saveGeneralField('autonomous.failure_escalation.steps',this.value)">
-          <div style="font-size:10px;color:var(--text2);margin-top:4px;">${escHtml(t('settings_failure_escalation_steps_hint')||'Each step covers its attempts, and the last step covers the rest.')}</div>
+          <div style="font-size:10px;color:var(--text2);margin-top:4px;">${escHtml(t('settings_failure_escalation_steps_hint'))}</div>
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('settings_resume_max_age_hint')||'Applies when the daemon restarts: an Automaton left running is resumed only if its newest activity is within this many seconds. 0 = never auto-resume, -1 = no age limit. Automata that do not auto-resume are parked as blocked with a reason and raise an alert.')}">${escHtml(t('settings_resume_max_age')||'Resume stale Automata at startup only if active within (sec; 0 = never, -1 = always)')}</div>
+          <div class="settings-label" title="${escHtml(t('settings_resume_max_age_hint'))}">${escHtml(t('settings_resume_max_age'))}</div>
           <!-- 0 (never resume) and -1 (always) are meaningful, so no min bound. -->
           <input type="number" value="${(ac.resume_max_age_seconds === undefined || ac.resume_max_age_seconds === null) ? 3600 : ac.resume_max_age_seconds}" placeholder="3600" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.resume_max_age_seconds',+this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label">${escHtml(t('max_engines_per_node')||'Max engines per node (1 = one at a time)')}</div>
+          <div class="settings-label">${escHtml(t('max_engines_per_node'))}</div>
           <input type="number" min="1" value="${ac.max_engines_per_node||1}" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.max_engines_per_node',+this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('capacity_rate_requests_help')||'')}">${escHtml(t('capacity_rate_requests_label')||'Rate ceiling per LLM: requests per window (0 = none)')}</div>
+          <div class="settings-label" title="${escHtml(t('capacity_rate_requests_help')||'')}">${escHtml(t('capacity_rate_requests_label'))}</div>
           <input type="number" min="0" value="${ac.capacity_rate_requests||0}" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.capacity_rate_requests',+this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('capacity_rate_tokens_help')||'')}">${escHtml(t('capacity_rate_tokens_label')||'Rate ceiling per LLM: tokens per window (0 = none)')}</div>
+          <div class="settings-label" title="${escHtml(t('capacity_rate_tokens_help')||'')}">${escHtml(t('capacity_rate_tokens_label'))}</div>
           <input type="number" min="0" value="${ac.capacity_rate_tokens||0}" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.capacity_rate_tokens',+this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('capacity_rate_window_seconds_help')||'')}">${escHtml(t('capacity_rate_window_seconds_label')||'Rate ceiling window (sec, 0 = 3600)')}</div>
+          <div class="settings-label" title="${escHtml(t('capacity_rate_window_seconds_help')||'')}">${escHtml(t('capacity_rate_window_seconds_label'))}</div>
           <input type="number" min="0" value="${ac.capacity_rate_window_seconds||0}" style="width:80px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.capacity_rate_window_seconds',+this.value)">
         </div>
@@ -66342,19 +66342,19 @@ function loadAutomataSettingsPanel() {
         </div>
         <!-- BL406 — project-rules enforcement: operator-configured paths, never hardcoded. -->
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('autonomous_rules_file_hint')||'This project\'s prescriptive rules file (its AGENT.md equivalent). Default: AGENT.md')}">Rules file</div>
+          <div class="settings-label" title="${escHtml(t('autonomous_rules_file_hint'))}">${escHtml(t('load_automata_settings_panel_rules_file'))}</div>
           <input type="text" placeholder="AGENT.md" value="${escHtml(ac.rules_file||'')}" style="width:160px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.rules_file',this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;">
-          <div class="settings-label" title="${escHtml(t('autonomous_context_file_hint')||'This project\'s descriptive state-of-the-project doc. Optional — leave blank if you don\'t have one.')}">Context file</div>
+          <div class="settings-label" title="${escHtml(t('autonomous_context_file_hint'))}">${escHtml(t('load_automata_settings_panel_context_file'))}</div>
           <input type="text" placeholder="CONTEXT.md" value="${escHtml(ac.context_file||'')}" style="width:160px;font-size:12px;" class="form-input"
             onchange="saveGeneralField('autonomous.context_file',this.value)">
         </div>
         <div class="settings-row" style="justify-content:space-between;align-items:flex-start;">
-          <div class="settings-label" title="${escHtml(t('autonomous_upstream_repos_hint')||'Named upstream repos a project-rule can file an issue into. JSON array: [{\"name\":\"app\",\"owner_repo\":\"org/repo\"}]')}">Upstream repos (JSON)</div>
+          <div class="settings-label" title="${escHtml(t('autonomous_upstream_repos_hint'))}">${escHtml(t('load_automata_settings_panel_upstream_repos_json'))}</div>
           <textarea rows="2" style="width:220px;font-size:11px;font-family:monospace;" class="form-input"
-            onchange="try{saveGeneralField('autonomous.upstream_repos',JSON.parse(this.value||'[]'))}catch(e){showToast('Invalid JSON: '+e.message,'error')}"
+            onchange="try{saveGeneralField('autonomous.upstream_repos',JSON.parse(this.value||'[]'))}catch(e){showToast(t('load_automata_settings_panel_invalid_json',[e.message]),'error')}"
           >${escHtml(JSON.stringify(ac.upstream_repos||[]))}</textarea>
         </div>`;
       // Planning/verification pairing warnings (see autonomous.PairingWarnings).
@@ -66364,12 +66364,12 @@ function loadAutomataSettingsPanel() {
         if (!ws.length || !aEl) return;
         aEl.insertAdjacentHTML('afterbegin', `
         <div class="settings-row" role="alert" style="flex-direction:column;align-items:stretch;border-left:3px solid var(--warning);padding-left:8px;margin-bottom:8px;">
-          <div style="font-size:12px;font-weight:600;">${escHtml(t('automata_pairing_warnings_title')||'Model pairing warnings')}</div>
+          <div style="font-size:12px;font-weight:600;">${escHtml(t('automata_pairing_warnings_title'))}</div>
           ${ws.map(w => `<div style="font-size:12px;color:var(--text2);margin-top:4px;">${escHtml(w)}</div>`).join('')}
         </div>`);
       }).catch(() => {});
     }).catch(e => {
-      if (aEl) aEl.innerHTML = `<em style="color:var(--text2);">${escHtml(_fedMsg(e, 'not available'))}</em>`;
+      if (aEl) aEl.innerHTML = `<em style="color:var(--text2);">${escHtml(_fedMsg(e, t('load_automata_settings_panel_not_available')))}</em>`;
     });
   }
 }
@@ -66393,7 +66393,7 @@ function loadAutomataTypeRegistryPanel() {
     const typeRow = (tp) => {
       const dot = tp.color ? `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${escHtml(tp.color)};margin-right:6px;flex-shrink:0;"></span>` : '';
       const badge = _BUILTIN_TYPE_IDS.has(tp.id)
-        ? `<span style="font-size:10px;background:var(--accent2,#6366f1);color:#fff;border-radius:8px;padding:1px 6px;margin-left:6px;">${escHtml(t('automata_type_registry_builtin')||'built-in')}</span>`
+        ? `<span style="font-size:10px;background:var(--accent2,#6366f1);color:#fff;border-radius:8px;padding:1px 6px;margin-left:6px;">${escHtml(t('automata_type_registry_builtin'))}</span>`
         : '';
       return `<div style="display:flex;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);gap:8px;">
         <div style="flex:0 0 auto;display:flex;align-items:center;">${dot}</div>
@@ -66404,28 +66404,28 @@ function loadAutomataTypeRegistryPanel() {
       </div>`;
     };
 
-    const sectionDesc = t('automata_type_registry_section_desc') || 'Register custom automaton types with labels and color badges.';
-    const emptyCustom = `<div style="font-size:12px;color:var(--text2);padding:6px 0;">${escHtml(t('automata_type_registry_empty')||'No custom types registered.')}</div>`;
+    const sectionDesc = t('automata_type_registry_section_desc');
+    const emptyCustom = `<div style="font-size:12px;color:var(--text2);padding:6px 0;">${escHtml(t('automata_type_registry_empty'))}</div>`;
 
     panel.innerHTML = `
       <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">${escHtml(sectionDesc)}</div>
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('automata_type_registry_builtin')||'Built-in')}</div>
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('automata_type_registry_builtin'))}</div>
       <div style="margin-bottom:14px;">${builtins.map(typeRow).join('')}</div>
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">Custom</div>
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('load_automata_type_registry_panel_custom'))}</div>
       <div id="automataTypeCustomList" style="margin-bottom:14px;">${custom.length ? custom.map(typeRow).join('') : emptyCustom}</div>
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;">
-        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('automata_type_registry_register')||'Register type')}</div>
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('automata_type_registry_register'))}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-          <input id="atrID" type="text" placeholder="${escHtml(t('automata_type_registry_id')||'ID (e.g. devops)')}"
+          <input id="atrID" type="text" placeholder="${escHtml(t('automata_type_registry_id'))}"
             style="font-size:12px;padding:5px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-          <input id="atrLabel" type="text" placeholder="${escHtml(t('automata_type_registry_label')||'Label')}"
+          <input id="atrLabel" type="text" placeholder="${escHtml(t('automata_type_registry_label'))}"
             style="font-size:12px;padding:5px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-          <input id="atrDesc" type="text" placeholder="${escHtml(t('automata_type_registry_description')||'Description (optional)')}"
+          <input id="atrDesc" type="text" placeholder="${escHtml(t('automata_type_registry_description'))}"
             style="font-size:12px;padding:5px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-          <input id="atrColor" type="color" value="#6366f1" title="${escHtml(t('automata_type_registry_color')||'Color')}"
+          <input id="atrColor" type="color" value="#6366f1" title="${escHtml(t('automata_type_registry_color'))}"
             style="font-size:12px;padding:2px 4px;height:32px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);cursor:pointer;">
         </div>
-        <button class="btn-primary" style="font-size:12px;padding:5px 16px;" onclick="automataTypeRegister()">${escHtml(t('automata_type_registry_register')||'Register')}</button>
+        <button class="btn-primary" style="font-size:12px;padding:5px 16px;" onclick="automataTypeRegister()">${escHtml(t('automata_type_registry_register'))}</button>
       </div>`;
   }).catch(err => {
     const panel = document.getElementById('automataTypeRegistryPanel');
@@ -69203,7 +69203,7 @@ function loadGuardrailLibraryPanel(el) {
   el.innerHTML = `<div style="padding:6px 12px;color:var(--text2);">${loadingEyeBlock()}</div>`;
   apiFetch('/api/autonomous/guardrails').then(items => {
     if (!items || items.length === 0) {
-      el.innerHTML = `<div style="padding:6px 12px;color:var(--text2);font-size:12px;">${escHtml(t('guardrail_library_empty')||'No guardrails registered')}</div>`;
+      el.innerHTML = `<div style="padding:6px 12px;color:var(--text2);font-size:12px;">${escHtml(t('guardrail_library_empty'))}</div>`;
       return;
     }
     const rows = items.map(g => `
@@ -69214,7 +69214,7 @@ function loadGuardrailLibraryPanel(el) {
       </div>`).join('');
     el.innerHTML = `<div style="padding:6px 0;">${rows}</div>`;
   }).catch(() => {
-    el.innerHTML = `<div style="padding:6px 12px;color:var(--error);font-size:12px;">Failed to load guardrail library</div>`;
+    el.innerHTML = `<div style="padding:6px 12px;color:var(--error);font-size:12px;">${escHtml(t('load_guardrail_library_panel_failed_to_load'))}</div>`;
   });
 }
 
@@ -69270,13 +69270,13 @@ function loadGuardrailProfilesPanel() {
 window.loadGuardrailProfilesPanel = loadGuardrailProfilesPanel;
 
 function guardrailProfileOpenCreate() {
-  const name = prompt(t('guardrail_profile_name')||'Profile name');
+  const name = prompt(t('guardrail_profile_name'));
   if (!name) return;
-  const csv = prompt(t('guardrail_profile_guardrails')||'Guardrails (comma-separated)', '');
+  const csv = prompt(t('guardrail_profile_guardrails'), '');
   const guardrails = (csv||'').split(',').map(s=>s.trim()).filter(Boolean);
   // Third prompt: the profile's notification-event kinds (blank =
   // inherit the global default).
-  const eventsCsv = prompt(t('notify_events_profile_prompt')||'Notification events (comma-separated kinds, blank to inherit)', '');
+  const eventsCsv = prompt(t('notify_events_profile_prompt'), '');
   const notifyEvents = (eventsCsv||'').split(',').map(s=>s.trim()).filter(Boolean);
   apiFetch('/api/autonomous/guardrail_profiles', {
     method: 'POST',
@@ -69284,7 +69284,7 @@ function guardrailProfileOpenCreate() {
     body: JSON.stringify({name, guardrails, notify_events: notifyEvents})
   }).then(() => {
     loadGuardrailProfilesPanel();
-  }).catch(e => showToast('Create profile failed: ' + ((e && e.message) || String(e)), 'error', 6000));
+  }).catch(e => showToast(t('guardrail_profile_open_create_create_profile_failed', [(e && e.message) || String(e)]), 'error', 6000));
 }
 window.guardrailProfileOpenCreate = guardrailProfileOpenCreate;
 
@@ -69314,10 +69314,10 @@ function guardrailProfileEditNotify(id) {
 window.guardrailProfileEditNotify = guardrailProfileEditNotify;
 
 function guardrailProfileDelete(id) {
-  if (!confirm(t('guardrail_profile_delete_confirm')||'Delete this guardrail profile?')) return;
+  if (!confirm(t('guardrail_profile_delete_confirm'))) return;
   apiFetch('/api/autonomous/guardrail_profiles/' + id, {method: 'DELETE'}).then(() => {
     loadGuardrailProfilesPanel();
-  }).catch(e => showError('Delete profile failed: ' + e));
+  }).catch(e => showError(t('guardrail_profile_delete_delete_profile_failed', [e])));
 }
 window.guardrailProfileDelete = guardrailProfileDelete;
 
@@ -69359,15 +69359,15 @@ function loadRetryProfilesPanel() {
 window.loadRetryProfilesPanel = loadRetryProfilesPanel;
 
 function retryProfileOpenCreate() {
-  const name = prompt(t('retry_profile_name')||'Profile name');
+  const name = prompt(t('retry_profile_name'));
   if (!name) return;
-  const csv = prompt(t('retry_profile_budgets')||'Budgets, e.g. infra=4,content=1,scope=0,policy=1', '');
+  const csv = prompt(t('retry_profile_budgets'), '');
   const budgets = {};
   (csv||'').split(',').forEach(pair => {
     const [k, v] = pair.split('=').map(s => (s||'').trim());
     if (k && v && !isNaN(Number(v))) budgets[k] = Number(v);
   });
-  const ceilingStr = prompt(t('retry_profile_ceiling')||'Ceiling total (0 = inherit global)', '0');
+  const ceilingStr = prompt(t('retry_profile_ceiling'), '0');
   const ceiling_total = parseInt(ceilingStr, 10) || 0;
   apiFetch('/api/autonomous/retry_profiles', {
     method: 'POST',
@@ -69375,15 +69375,15 @@ function retryProfileOpenCreate() {
     body: JSON.stringify({name, budgets, ceiling_total})
   }).then(() => {
     loadRetryProfilesPanel();
-  }).catch(e => showError('Create profile failed: ' + e));
+  }).catch(e => showError(t('guardrail_profile_open_create_create_profile_failed', [e])));
 }
 window.retryProfileOpenCreate = retryProfileOpenCreate;
 
 function retryProfileDelete(id) {
-  if (!confirm(t('retry_profile_delete_confirm')||'Delete this retry profile?')) return;
+  if (!confirm(t('retry_profile_delete_confirm'))) return;
   apiFetch('/api/autonomous/retry_profiles/' + id, {method: 'DELETE'}).then(() => {
     loadRetryProfilesPanel();
-  }).catch(e => showError('Delete profile failed: ' + e));
+  }).catch(e => showError(t('guardrail_profile_delete_delete_profile_failed', [e])));
 }
 window.retryProfileDelete = retryProfileDelete;
 
