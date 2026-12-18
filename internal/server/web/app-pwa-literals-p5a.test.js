@@ -254,7 +254,7 @@ const MIN_DRAWN = {
   "common_cancel_failed": 1,
   "common_save_failed": 3,
   "council_add_persona_from_form_added_persona": 1,
-  "council_add_persona_from_form_name_system_prompt_required": 1,
+  "council_add_persona_from_form_name_system_prompt_required": 2,
   "council_ai_backend": 6,
   "council_ai_hint": 6,
   "council_btn_detail": 4,
@@ -333,7 +333,7 @@ const MIN_DRAWN = {
   "council_run_council_done_rounds": 1,
   "council_run_council_start_failed": 1,
   "council_running": 3,
-  "council_save_cfg_retention_must_be_0": 1,
+  "council_save_cfg_retention_must_be_0": 2,
   "council_save_cfg_saved": 1,
   "council_status_running": 9,
   "council_view_run_round": 1,
@@ -510,6 +510,8 @@ async function drive(bundleObj) {
 
   set('councilCfgRetention', '-1');
   sb.councilSaveCfg();
+  set('councilCfgRetention', 'abc');
+  sb.councilSaveCfg();
   set('councilCfgRetention', '5');
   sb.councilSaveCfg();
   await tick();
@@ -651,6 +653,9 @@ async function drive(bundleObj) {
   await tick();
   h.reply(OK);
 
+  sb.councilAddPersonaFromForm();
+  set('newPersonaName', '   ');
+  set('newPersonaPrompt', 'sp');
   sb.councilAddPersonaFromForm();
   set('newPersonaName', 'x');
   set('newPersonaPrompt', 'sp');
