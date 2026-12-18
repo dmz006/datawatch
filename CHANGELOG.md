@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.24 — web app texts of the settings tabs and Automaton modals translated, alert matchers in six scripts, three browser stories
+
+
 ### Changed
 - The web app texts in the Automaton modals, comm and memory settings, wizards and dependency graph are shown in the language of the person.
 - The labels of all 63 fields of the general settings table (log level, update schedule, session limits, scheduled command settle time, Automata planning, verification and approval, retry ceiling, orchestrator limits, plugins, voice transcription and others) are shown in the language of the person; the four labels that named PRDs or a tracker id now say Automata and carry no tracker id.

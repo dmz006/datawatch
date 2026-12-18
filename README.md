@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.23 (2026-12-18).** The daemon's replies and alerts are a code and values with one English catalog, and the web app shows them (and most of its own texts) in the language of the person; a blocked Automation follows a member that is run again; an Automation update changes only the fields it is given; the weekly dependency update, the repo CI watch security workflow names and the scan rules ship off or empty. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.24 (2026-12-18).** The web app shows the Automaton modals, the settings tabs, the general settings labels, the profile forms, the wizards and the progress line of an Automaton row in the language of the person (English, German, Spanish, French and Japanese); the last six smoke and live-check scripts read an alert by its own code; three more browser stories read the translated texts. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 
