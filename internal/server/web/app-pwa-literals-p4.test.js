@@ -179,7 +179,7 @@ const DOWN = "(() => Promise.reject(new Error('down')))";
 const el = (id, extra) => "window.__els[" + JSON.stringify(id) + "] = Object.assign({ innerHTML: '', textContent: '', value: '', style: {} }, " + JSON.stringify(extra || {}) + ");";
 
 const CASES = [
-  ['alertSendCmd sent', "fetch = (u) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(String(u).indexOf('/api/command') === 0 ? { result: 'ok' } : { count: 0, questions: [] }), text: () => Promise.resolve('{}') }); alertSendCmd('local-s', 'Stop');", ['alert_send_cmd_sent']],
+  ['alertSendCmd sent', "fetch = (u) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(String(u).indexOf('/api/command') === 0 ? { code: 'input_sent', args: ['ab12'], failed: false } : { count: 0, questions: [] }), text: () => Promise.resolve('{}') }); alertSendCmd('local-s', 'Stop');", ['alert_send_cmd_sent']],
   ['alertSendCmd refused by the network', "fetch = (u) => String(u).indexOf('/api/command') === 0 ? Promise.reject(new Error('down')) : Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ count: 0, questions: [] }), text: () => Promise.resolve('{}') }); alertSendCmd('local-s', 'Stop');", ['common_error_detail']],
   ['addDetPattern ok', el('det_k_add', { value: 'abc' }) + " apiFetch = () => Promise.resolve({}); addDetPattern('k');", ['add_det_pattern_pattern_added']],
   ['addDetPattern fails', el('det_k_add', { value: 'abc' }) + " apiFetch = " + DOWN + "; addDetPattern('k');", ['common_failed_detail']],
