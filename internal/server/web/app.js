@@ -71141,8 +71141,8 @@ function _renderCouncilPanel(panel, personas, runs) {
   // unmissable. Same target — the existing modal already supports
   // view + add + delete.
   const intro = `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-    <span>${escHtml(t('council_intro')||'Multi-persona structured debate. Pick personas, type a proposal, and run.')}</span>
-    <button class="btn-secondary" style="font-size:11px;padding:4px 10px;" onclick="councilOpenPersonasView()" title="${escHtml(t('council_personas_view_title')||'View / edit / add persona YAMLs at ~/.datawatch/council/personas/')}">⚙ ${escHtml(t('council_personas_view_btn')||'View / edit / add personas')}</button>
+    <span>${escHtml(t('council_intro'))}</span>
+    <button class="btn-secondary" style="font-size:11px;padding:4px 10px;" onclick="councilOpenPersonasView()" title="${escHtml(t('council_personas_view_title'))}">⚙ ${escHtml(t('council_personas_view_btn'))}</button>
   </div>`;
   const personaCheckboxes = personas.map(p => {
     const id = 'council-p-' + escHtml(p.name);
@@ -71153,28 +71153,28 @@ function _renderCouncilPanel(panel, personas, runs) {
   }).join('');
   const runForm = `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
     <div style="display:flex;flex-wrap:wrap;gap:8px;">${personaCheckboxes}</div>
-    <textarea id="councilProposal" rows="3" placeholder="${escHtml(t('council_proposal_ph')||'Proposal text...')}" style="font-size:12px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:inherit;"></textarea>
+    <textarea id="councilProposal" rows="3" placeholder="${escHtml(t('council_proposal_ph'))}" style="font-size:12px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:inherit;"></textarea>
     <div style="display:flex;gap:6px;align-items:center;">
       <select id="councilMode" style="font-size:12px;padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-        <option value="quick">${escHtml(t('council_mode_quick')||'Quick (1 round)')}</option>
-        <option value="debate">${escHtml(t('council_mode_debate')||'Debate (3 rounds)')}</option>
+        <option value="quick">${escHtml(t('council_mode_quick'))}</option>
+        <option value="debate">${escHtml(t('council_mode_debate'))}</option>
       </select>
-      <button class="btn-primary" style="font-size:12px;padding:6px 14px;" onclick="councilRun()">${escHtml(t('council_btn_run')||'Run Council')}</button>
+      <button class="btn-primary" style="font-size:12px;padding:6px 14px;" onclick="councilRun()">${escHtml(t('council_btn_run'))}</button>
     </div>
   </div>`;
   let runsHtml = '';
   if (runs && runs.length > 0) {
-    runsHtml = `<div style="font-size:11px;font-weight:600;color:var(--text2);margin:10px 0 4px;">${escHtml(t('council_recent')||'Recent Runs')}</div>` +
+    runsHtml = `<div style="font-size:11px;font-weight:600;color:var(--text2);margin:10px 0 4px;">${escHtml(t('council_recent'))}</div>` +
       runs.map(r => {
         const idJ = escHtml(JSON.stringify(r.id));
-        const runningTag = r.running ? `<span style="font-size:9px;background:rgba(34,197,94,0.2);color:#22c55e;padding:1px 5px;border-radius:8px;">${escHtml(t('council_status_running')||'running')}</span>` : '';
-        const noteLine = r.note ? `<div style="flex-basis:100%;font-size:10px;color:var(--text2);">${escHtml(t('council_note_label')||'Note')}: ${escHtml(r.note)}</div>` : '';
+        const runningTag = r.running ? `<span style="font-size:9px;background:rgba(34,197,94,0.2);color:#22c55e;padding:1px 5px;border-radius:8px;">${escHtml(t('council_status_running'))}</span>` : '';
+        const noteLine = r.note ? `<div style="flex-basis:100%;font-size:10px;color:var(--text2);">${escHtml(t('council_note_label'))}: ${escHtml(r.note)}</div>` : '';
         return `<div style="padding:4px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;">
           <span style="font-size:9px;background:rgba(99,102,241,0.15);color:var(--accent,#6366f1);padding:1px 5px;border-radius:8px;">${escHtml(r.mode||'')}</span>
           ${runningTag}
-          <span style="color:var(--text2);">${(r.personas||[]).length} ${escHtml(t('council_personas_count')||'personas')} × ${(r.rounds||[]).length} ${escHtml(t('council_rounds_count')||'rounds')}</span>
+          <span style="color:var(--text2);">${(r.personas||[]).length} ${escHtml(t('council_personas_count'))} × ${(r.rounds||[]).length} ${escHtml(t('council_rounds_count'))}</span>
           <span style="color:var(--text2);font-size:10px;font-family:monospace;">${escHtml(r.id.substring(0,8))}</span>
-          <button class="btn-icon" style="font-size:11px;padding:2px 6px;margin-left:auto;" onclick="councilViewRun(${idJ})">${escHtml(t('council_btn_detail')||'detail')}</button>
+          <button class="btn-icon" style="font-size:11px;padding:2px 6px;margin-left:auto;" onclick="councilViewRun(${idJ})">${escHtml(t('council_btn_detail'))}</button>
           ${noteLine}
         </div>`;
       }).join('');
@@ -71182,25 +71182,25 @@ function _renderCouncilPanel(panel, personas, runs) {
   // BL297 v6.22.4 — Council subsystem runtime config block (parity fix).
   // Shows draft_retention_days, llm_ref, max_parallel, comm_firehose; operator can edit + save inline.
   const cfgBlock = `<details style="margin-top:14px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);">
-    <summary style="cursor:pointer;padding:6px 10px;font-size:11px;font-weight:600;color:var(--text2);">${escHtml(t('council_cfg_section')||'Council subsystem config')}</summary>
+    <summary style="cursor:pointer;padding:6px 10px;font-size:11px;font-weight:600;color:var(--text2);">${escHtml(t('council_cfg_section'))}</summary>
     <div style="padding:10px;display:flex;flex-direction:column;gap:8px;">
-      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_llm_ref_label')||'LLM registry entry for debates (e.g. ollama)')}</label>
+      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_llm_ref_label'))}</label>
       <input id="councilCfgLLMRef" type="text" class="form-input" style="font-size:12px;padding:4px 6px;" placeholder="ollama" />
-      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_backends_label')||'Backend pool — LLMs available for per-persona assignment below')}</label>
+      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_backends_label'))}</label>
       <div id="councilCfgBackends" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;">${loadingEyeBlock()}</div>
-      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_max_parallel_label')||'Per-round persona concurrency (0 = serial, default 2)')}</label>
+      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_max_parallel_label'))}</label>
       <input id="councilCfgMaxParallel" type="number" min="0" class="form-input" style="width:120px;font-size:12px;padding:4px 6px;" />
       <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);cursor:pointer;">
         <input id="councilCfgFirehose" type="checkbox" />
-        ${escHtml(t('council_cfg_firehose_label')||'Comm firehose — push every persona response to channels (default: milestones only)')}
+        ${escHtml(t('council_cfg_firehose_label'))}
       </label>
-      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_retention_label')||'Persona-wizard draft retention (days; 0 disables auto-GC)')}</label>
+      <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_cfg_retention_label'))}</label>
       <div style="display:flex;gap:6px;align-items:center;">
         <input id="councilCfgRetention" type="number" min="0" class="form-input" style="width:120px;font-size:12px;padding:4px 6px;" />
-        <button class="btn-primary" type="button" style="font-size:11px;padding:4px 10px;" onclick="councilSaveCfg()">${escHtml(t('council_cfg_save_btn')||'Save')}</button>
+        <button class="btn-primary" type="button" style="font-size:11px;padding:4px 10px;" onclick="councilSaveCfg()">${escHtml(t('council_cfg_save_btn'))}</button>
         <span id="councilCfgStatus" style="font-size:10px;color:var(--text2);"></span>
       </div>
-      <div style="font-size:10px;color:var(--text2);">${escHtml(t('council_cfg_retention_hint')||'Live: GC ticker re-reads on next 24h sweep. Default 7.')}</div>
+      <div style="font-size:10px;color:var(--text2);">${escHtml(t('council_cfg_retention_hint'))}</div>
     </div>
   </details>`;
   // v7.0.0 S4 — live-watch active runs section (multi-watch
@@ -71237,7 +71237,7 @@ function _councilRenderBackendsPicker(selected) {
     if (!el2) return;
     const backends = state._prdBackends || [];
     if (backends.length === 0) {
-      el2.innerHTML = `<em style="color:var(--text2);">${escHtml(t('council_cfg_backends_none')||'No LLM registry entries configured yet.')}</em>`;
+      el2.innerHTML = `<em style="color:var(--text2);">${escHtml(t('council_cfg_backends_none'))}</em>`;
       return;
     }
     el2.innerHTML = backends.map(b => {
@@ -71248,7 +71248,7 @@ function _councilRenderBackendsPicker(selected) {
       </label>`;
     }).join('');
   }).catch(() => {
-    el.innerHTML = `<em style="color:var(--error);">${escHtml(t('council_cfg_backends_error')||'Failed to load LLM registry.')}</em>`;
+    el.innerHTML = `<em style="color:var(--error);">${escHtml(t('council_cfg_backends_error'))}</em>`;
   });
 }
 
@@ -71256,7 +71256,7 @@ window.councilSaveCfg = function() {
   const inp = document.getElementById('councilCfgRetention');
   const status = document.getElementById('councilCfgStatus');
   const v = parseInt((inp||{}).value || '', 10);
-  if (isNaN(v) || v < 0) { showError('retention must be >= 0'); return; }
+  if (isNaN(v) || v < 0) { showError(t('council_save_cfg_retention_must_be_0')); return; }
   const llmRef = (document.getElementById('councilCfgLLMRef')||{}).value || '';
   const backends = Array.from(document.querySelectorAll('.council-cfg-backend-cb:checked')).map(el => el.value);
   const maxPRaw = parseInt((document.getElementById('councilCfgMaxParallel')||{}).value || '2', 10);
@@ -71267,18 +71267,18 @@ window.councilSaveCfg = function() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ draft_retention_days: v, llm_ref: llmRef, backends: backends, max_parallel: maxP, comm_firehose: firehose }),
   }).then(() => {
-    if (status) { status.textContent = '✓ saved'; setTimeout(()=>{ status.textContent=''; }, 2500); }
-  }).catch(e => showError('Save failed', String(e.message||e)));
+    if (status) { status.textContent = t('council_save_cfg_saved'); setTimeout(()=>{ status.textContent=''; }, 2500); }
+  }).catch(e => showError(t('common_save_failed'), String(e.message||e)));
 };
 
 window.councilRun = function() {
   const proposal = ((document.getElementById('councilProposal')||{}).value || '').trim();
-  if (!proposal) { showToast(t('council_proposal_required')||'Proposal text required', 'warning', 3000); return; }
+  if (!proposal) { showToast(t('council_proposal_required'), 'warning', 3000); return; }
   const mode = (document.getElementById('councilMode')||{}).value || 'quick';
   const personas = Array.from(document.querySelectorAll('#councilPanel input[type=checkbox]:checked'))
     .map(el => el.getAttribute('data-persona'))
     .filter(Boolean);
-  showToast(t('council_running')||'Council started — watching live…', 'info', 2000);
+  showToast(t('council_running'), 'info', 2000);
   // v7.0.0 S4 — async-first. POST returns id immediately; SSE delivers
   // round-by-round events into the live-watch card.
   apiFetch('/api/council/run', {
@@ -71289,10 +71289,10 @@ window.councilRun = function() {
       councilOpenLiveWatch(d.id, {proposal, personas, mode});
     } else {
       // Legacy blocking fallback (older daemon).
-      showToast((t('council_done')||'Council done — ') + ((d.rounds||[]).length) + ' rounds', 'success', 3000);
+      showToast(t('council_run_council_done_rounds', [(d.rounds||[]).length]), 'success', 3000);
       loadCouncilPanel();
     }
-  }).catch(e => showError('Council start failed', String(e.message||e)));
+  }).catch(e => showError(t('council_run_council_start_failed'), String(e.message||e)));
 };
 
 // v7.0.0 S4 — open a collapsible live-watch card for a council run +
@@ -71312,11 +71312,11 @@ window.councilOpenLiveWatch = function(runID, init) {
   card.style.cssText = 'border:1px solid var(--accent);border-radius:6px;background:var(--bg2);';
   card.innerHTML = `
     <summary style="cursor:pointer;padding:6px 10px;display:flex;align-items:center;gap:6px;font-size:12px;">
-      <span style="font-size:9px;background:rgba(34,197,94,0.2);color:#22c55e;padding:1px 5px;border-radius:8px;" id="councilLiveStatus-${runID}">running</span>
+      <span style="font-size:9px;background:rgba(34,197,94,0.2);color:#22c55e;padding:1px 5px;border-radius:8px;" id="councilLiveStatus-${runID}">${escHtml(t('council_status_running'))}</span>
       <strong>${escHtml(idShort)}</strong>
       <span style="color:var(--text2);font-size:11px;">${escHtml((init.mode||'quick'))}</span>
-      <span style="color:var(--text2);font-size:11px;">${(init.personas||[]).length} personas</span>
-      <button class="btn-icon" style="margin-left:auto;font-size:11px;padding:2px 6px;" onclick="event.preventDefault();event.stopPropagation();councilCancelRun('${runID}')">✕ ${escHtml(t('council_cancel_btn')||'cancel')}</button>
+      <span style="color:var(--text2);font-size:11px;">${escHtml(t('council_open_live_watch_personas', [(init.personas||[]).length]))}</span>
+      <button class="btn-icon" style="margin-left:auto;font-size:11px;padding:2px 6px;" onclick="event.preventDefault();event.stopPropagation();councilCancelRun('${runID}')">✕ ${escHtml(t('council_cancel_btn'))}</button>
     </summary>
     <div style="padding:8px 10px;font-size:11px;color:var(--text2);">
       <div style="font-weight:600;color:var(--text);margin-bottom:4px;">${escHtml((init.proposal||'').slice(0,200))}</div>
@@ -71345,7 +71345,7 @@ window.councilOpenLiveWatch = function(runID, init) {
     const el = document.createElement('details');
     el.open = true;
     el.style.cssText = 'margin:2px 0;border:1px solid var(--border);border-radius:4px;background:var(--bg2);';
-    el.innerHTML = `<summary style="cursor:pointer;padding:3px 6px;font-family:monospace;font-size:10px;${color ? 'color:'+color+';' : ''}">${escHtml(label)}</summary><div id="${blockId}" style="padding:6px 8px;font-family:var(--font,sans-serif);font-size:11px;line-height:1.5;"><em style="color:var(--text2);">${escHtml(t('council_rendering')||'Rendering…')}</em></div>`;
+    el.innerHTML = `<summary style="cursor:pointer;padding:3px 6px;font-family:monospace;font-size:10px;${color ? 'color:'+color+';' : ''}">${escHtml(label)}</summary><div id="${blockId}" style="padding:6px 8px;font-family:var(--font,sans-serif);font-size:11px;line-height:1.5;"><em style="color:var(--text2);">${escHtml(t('council_rendering'))}</em></div>`;
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
     window._ensureMarkdownLibs().then(() => {
@@ -71369,30 +71369,30 @@ window.councilOpenLiveWatch = function(runID, init) {
         let payload = {};
         try { payload = JSON.parse(ev.data || '{}'); } catch (_) {}
         switch (et) {
-          case 'hello': append('● connected', '#22c55e'); break;
-          case 'run_started': append(`▶ run started — mode=${payload.mode}, personas=${(payload.personas||[]).join(',')}, max_parallel=${payload.max_parallel}`, '#22c55e'); break;
-          case 'round_started': append(`── round ${payload.round} ──`, '#6366f1'); break;
-          case 'persona_responding': append(`  ⏳ ${payload.persona} responding...`, '#f59e0b'); break;
+          case 'hello': append(t('council_open_live_watch_connected'), '#22c55e'); break;
+          case 'run_started': append(t('council_open_live_watch_run_started', [payload.mode, (payload.personas||[]).join(','), payload.max_parallel]), '#22c55e'); break;
+          case 'round_started': append(t('council_open_live_watch_round_started', [payload.round]), '#6366f1'); break;
+          case 'persona_responding': append(t('council_open_live_watch_persona_responding', [payload.persona]), '#f59e0b'); break;
           case 'persona_response': {
             appendMarkdown(`✓ ${payload.persona}`, String(payload.text||''), '#22c55e');
             break;
           }
-          case 'persona_error': append(`  ✗ ${payload.persona} ERROR: ${payload.error}`, '#ef4444'); break;
-          case 'round_completed': append(`── round ${payload.round} done ──`, '#6366f1'); break;
-          case 'synthesis_started': append(`◆ synthesizing...`, '#a855f7'); break;
+          case 'persona_error': append(t('council_open_live_watch_persona_error', [payload.persona, payload.error]), '#ef4444'); break;
+          case 'round_completed': append(t('council_open_live_watch_round_completed', [payload.round]), '#6366f1'); break;
+          case 'synthesis_started': append(t('council_open_live_watch_synthesizing'), '#a855f7'); break;
           case 'run_completed':
-            append(`✅ run completed`, '#22c55e');
-            if (payload.consensus) appendMarkdown('CONSENSUS', String(payload.consensus), '#22c55e');
-            if (payload.dissent) appendMarkdown('DISSENT', String(payload.dissent), '#f59e0b');
+            append(t('council_open_live_watch_run_completed'), '#22c55e');
+            if (payload.consensus) appendMarkdown(t('council_open_live_watch_consensus'), String(payload.consensus), '#22c55e');
+            if (payload.dissent) appendMarkdown(t('council_open_live_watch_dissent'), String(payload.dissent), '#f59e0b');
             const st = document.getElementById('councilLiveStatus-' + runID);
-            if (st) { st.textContent = 'completed'; st.style.background = 'rgba(99,102,241,0.2)'; st.style.color = '#6366f1'; }
+            if (st) { st.textContent = t('automata_status_completed'); st.style.background = 'rgba(99,102,241,0.2)'; st.style.color = '#6366f1'; }
             es.close(); delete window._councilLiveES[runID];
             loadCouncilPanel();
             break;
           case 'run_cancelled':
-            append(`✕ run cancelled`, '#ef4444');
+            append(t('council_open_live_watch_run_cancelled'), '#ef4444');
             const st2 = document.getElementById('councilLiveStatus-' + runID);
-            if (st2) { st2.textContent = 'cancelled'; st2.style.background = 'rgba(239,68,68,0.2)'; st2.style.color = '#ef4444'; }
+            if (st2) { st2.textContent = t('automata_status_cancelled'); st2.style.background = 'rgba(239,68,68,0.2)'; st2.style.color = '#ef4444'; }
             es.close(); delete window._councilLiveES[runID];
             loadCouncilPanel();
             break;
@@ -71403,18 +71403,18 @@ window.councilOpenLiveWatch = function(runID, init) {
       });
     });
     es.onerror = () => {
-      append('⚠ SSE connection lost (will not auto-reconnect; refresh to re-subscribe)', '#ef4444');
+      append(t('council_open_live_watch_sse_connection_lost'), '#ef4444');
     };
   } catch (e) {
-    append('⚠ SSE not supported in this browser: ' + e.message, '#ef4444');
+    append(t('council_open_live_watch_sse_not_supported', [e.message]), '#ef4444');
   }
 };
 
 window.councilCancelRun = function(runID) {
-  if (!confirm('Cancel council run ' + runID.slice(0,8) + '?')) return;
+  if (!confirm(t('council_cancel_run_cancel_council_run', [runID.slice(0,8)]))) return;
   apiFetch('/api/council/runs/' + encodeURIComponent(runID) + '/cancel', { method: 'POST' })
-    .then(() => showToast('Cancel requested', 'info', 2000))
-    .catch(e => showError('Cancel failed', String(e.message||e)));
+    .then(() => showToast(t('council_cancel_run_cancel_requested'), 'info', 2000))
+    .catch(e => showError(t('common_cancel_failed'), String(e.message||e)));
 };
 // GH#181 — render a council run's persona replies/consensus/dissent as
 // markdown, collapsible per round/persona, instead of a raw alert()
@@ -71433,29 +71433,29 @@ window.councilViewRun = function(id) {
       const personaBlocks = Object.entries(rd.responses || {}).map(([persona, text]) => `
         <details style="border:1px solid var(--border);border-radius:6px;margin-bottom:6px;background:var(--bg2);" open>
           <summary style="cursor:pointer;padding:6px 10px;font-weight:600;">${escHtml(persona)}</summary>
-          <div class="council-run-md" data-persona="${escHtml(persona)}" data-round="${rd.index}" style="padding:10px;border-top:1px solid var(--border);"><em style="color:var(--text2);">${escHtml(t('council_rendering')||'Rendering…')}</em></div>
+          <div class="council-run-md" data-persona="${escHtml(persona)}" data-round="${rd.index}" style="padding:10px;border-top:1px solid var(--border);"><em style="color:var(--text2);">${escHtml(t('council_rendering'))}</em></div>
         </details>`).join('');
       return `<details style="margin-bottom:10px;" open>
-        <summary style="cursor:pointer;font-weight:700;font-size:13px;padding:4px 0;">Round ${rd.index + 1}</summary>
+        <summary style="cursor:pointer;font-weight:700;font-size:13px;padding:4px 0;">${escHtml(t('council_view_run_round', [rd.index + 1]))}</summary>
         ${personaBlocks}
       </details>`;
-    }).join('') || `<em style="color:var(--text2);">${escHtml(t('council_no_rounds')||'No rounds recorded.')}</em>`;
+    }).join('') || `<em style="color:var(--text2);">${escHtml(t('council_no_rounds'))}</em>`;
     modal.innerHTML = `<div class="response-modal" id="councilRunViewerPanel" style="max-width:min(860px,95vw);max-height:90vh;width:95vw;">
       <div class="response-modal-header">
         <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;" title="${escHtml(run.proposal||'')}">${escHtml((run.proposal||'').slice(0,80))}${(run.proposal||'').length>80?'…':''}</span>
-        <button class="btn-icon" onclick="document.getElementById('councilRunViewerModal').remove()" title="${escHtml(t('btn_close')||'Close')}">&#10005;</button>
+        <button class="btn-icon" onclick="document.getElementById('councilRunViewerModal').remove()" title="${escHtml(t('btn_close'))}">&#10005;</button>
       </div>
       <div class="response-modal-body" style="font-size:13px;line-height:1.6;">
-        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">${escHtml(run.mode||'')} · ${escHtml((run.personas||[]).join(', '))}${run.running?` · <span style="color:#22c55e;">${escHtml(t('council_status_running')||'running')}</span>`:''}${run.cancelled?' · <span style="color:var(--error);">cancelled</span>':''}</div>
-        ${run.note ? `<div style="font-size:11px;color:var(--text2);margin-bottom:10px;">${escHtml(t('council_note_label')||'Note')}: ${escHtml(run.note)}</div>` : ''}
+        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">${escHtml(run.mode||'')} · ${escHtml((run.personas||[]).join(', '))}${run.running?` · <span style="color:#22c55e;">${escHtml(t('council_status_running'))}</span>`:''}${run.cancelled?` · <span style="color:var(--error);">${escHtml(t('automata_status_cancelled'))}</span>`:''}</div>
+        ${run.note ? `<div style="font-size:11px;color:var(--text2);margin-bottom:10px;">${escHtml(t('council_note_label'))}: ${escHtml(run.note)}</div>` : ''}
         ${roundsHtml}
         ${run.consensus ? `<details open style="margin-top:14px;border-top:2px solid var(--success,#22c55e);padding-top:10px;">
-          <summary style="cursor:pointer;font-weight:700;color:var(--success,#22c55e);">${escHtml(t('council_consensus')||'Consensus')}</summary>
-          <div class="council-run-md" data-field="consensus" style="padding:8px 0;"><em style="color:var(--text2);">${escHtml(t('council_rendering')||'Rendering…')}</em></div>
+          <summary style="cursor:pointer;font-weight:700;color:var(--success,#22c55e);">${escHtml(t('council_consensus'))}</summary>
+          <div class="council-run-md" data-field="consensus" style="padding:8px 0;"><em style="color:var(--text2);">${escHtml(t('council_rendering'))}</em></div>
         </details>` : ''}
         ${run.dissent ? `<details open style="margin-top:10px;border-top:1px solid var(--warning,#f59e0b);padding-top:10px;">
-          <summary style="cursor:pointer;font-weight:700;color:var(--warning,#f59e0b);">${escHtml(t('council_dissent')||'Dissent')}</summary>
-          <div class="council-run-md" data-field="dissent" style="padding:8px 0;"><em style="color:var(--text2);">${escHtml(t('council_rendering')||'Rendering…')}</em></div>
+          <summary style="cursor:pointer;font-weight:700;color:var(--warning,#f59e0b);">${escHtml(t('council_dissent'))}</summary>
+          <div class="council-run-md" data-field="dissent" style="padding:8px 0;"><em style="color:var(--text2);">${escHtml(t('council_rendering'))}</em></div>
         </details>` : ''}
       </div>
     </div>`;
@@ -71497,9 +71497,9 @@ window.councilOpenPersonasView = function() {
         <summary style="cursor:pointer;padding:6px 10px;font-weight:600;display:flex;align-items:center;gap:8px;">
           <span>${escHtml(p.name)}</span>
           <span style="font-weight:normal;color:var(--text2);font-size:11px;">${escHtml(p.role || '')}</span>
-          <button style="margin-left:auto;background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--text);cursor:pointer;font-size:11px;padding:2px 6px;" title="${escHtml(t('council_persona_edit_btn_title')||'Edit prompt directly')}" onclick="event.stopPropagation();event.preventDefault();councilEditPersona(${safeName})">${escHtml(t('council_persona_edit_btn')||'✎ Edit')}</button>
-          <button style="background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--text);cursor:pointer;font-size:11px;padding:2px 6px;" title="${escHtml(t('council_persona_reinterview_btn_title')||'Re-run AI interview to rewrite this persona')}" onclick="event.stopPropagation();event.preventDefault();councilReinterviewPersona(${safeName})">${escHtml(t('council_persona_reinterview_btn')||'🤖 Re-interview')}</button>
-          <button style="background:transparent;border:none;color:var(--error);cursor:pointer;font-size:14px;" title="Remove persona" onclick="event.stopPropagation();event.preventDefault();councilRemovePersona(${safeName})">&times;</button>
+          <button style="margin-left:auto;background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--text);cursor:pointer;font-size:11px;padding:2px 6px;" title="${escHtml(t('council_persona_edit_btn_title'))}" onclick="event.stopPropagation();event.preventDefault();councilEditPersona(${safeName})">${escHtml(t('council_persona_edit_btn'))}</button>
+          <button style="background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--text);cursor:pointer;font-size:11px;padding:2px 6px;" title="${escHtml(t('council_persona_reinterview_btn_title'))}" onclick="event.stopPropagation();event.preventDefault();councilReinterviewPersona(${safeName})">${escHtml(t('council_persona_reinterview_btn'))}</button>
+          <button style="background:transparent;border:none;color:var(--error);cursor:pointer;font-size:14px;" title="${escHtml(t('council_open_personas_view_remove_persona'))}" onclick="event.stopPropagation();event.preventDefault();councilRemovePersona(${safeName})">&times;</button>
         </summary>
         <pre style="margin:0;padding:10px;font-size:11px;background:var(--bg);border-top:1px solid var(--border);white-space:pre-wrap;word-break:break-word;color:var(--text2);">${escHtml(p.system_prompt || '')}</pre>
         <div style="font-size:10px;color:var(--text2);padding:4px 10px 8px;font-family:monospace;">${escHtml(path)}${escHtml(p.name)}.yaml</div>
@@ -71510,40 +71510,40 @@ window.councilOpenPersonasView = function() {
     const llmConfigured = !!(state._whisperEnabled || (window.config && (config.ollama?.host || config.openwebui?.url)));
     const aiAssistRow = `
       <div class="council-ai-row" style="display:flex;gap:6px;align-items:center;margin-top:6px;">
-        <label style="font-size:11px;color:var(--text2);flex:0 0 auto;">${escHtml(t('council_ai_backend')||'AI backend')}</label>
+        <label style="font-size:11px;color:var(--text2);flex:0 0 auto;">${escHtml(t('council_ai_backend'))}</label>
         <select id="councilWizardBackend" class="form-select" style="flex:1;font-size:12px;padding:4px 6px;">
-          <option value="">(default — ollama if configured)</option>
+          <option value="">${escHtml(t('council_open_personas_view_default_ollama_if_configured'))}</option>
           <option value="ollama">Ollama</option>
           <option value="openwebui">OpenWebUI</option>
         </select>
         <button id="councilWizardLaunchBtn" class="btn-icon" type="button" onclick="councilWizardStart()"
-          title="${escHtml(t('council_wizard_btn_title')||'Launch the AI-assisted persona interview')}"
+          title="${escHtml(t('council_wizard_btn_title'))}"
           style="font-size:18px;padding:4px 8px;">&#129302;</button>
       </div>
       <div style="font-size:10px;color:var(--text2);margin-top:2px;padding-left:2px;">
-        ${escHtml(t('council_ai_hint')||'Type the prompt manually below, use 🎤, OR pick a backend and click 🤖 for an AI-assisted interview.')}
+        ${escHtml(t('council_ai_hint'))}
       </div>`;
     const addForm = `
       <details style="border:1px dashed var(--accent);border-radius:6px;margin-top:10px;background:var(--bg2);">
-        <summary style="cursor:pointer;padding:8px 10px;font-weight:600;color:var(--accent);">+ ${escHtml(t('council_persona_add_title')||'Add Persona')}</summary>
+        <summary style="cursor:pointer;padding:8px 10px;font-weight:600;color:var(--accent);">+ ${escHtml(t('council_persona_add_title'))}</summary>
         <div style="padding:10px;display:flex;flex-direction:column;gap:6px;">
           <label style="font-size:11px;color:var(--text2);">name</label>
-          <input id="newPersonaName" type="text" class="form-input" placeholder="e.g. cost-watcher" />
-          <label style="font-size:11px;color:var(--text2);">role (one-line summary)</label>
-          <input id="newPersonaRole" type="text" class="form-input" placeholder="e.g. Cost / budget impact" />
+          <input id="newPersonaName" type="text" class="form-input" placeholder="${escHtml(t('council_open_personas_view_name_placeholder'))}" />
+          <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_open_personas_view_role_one_line_summary'))}</label>
+          <input id="newPersonaRole" type="text" class="form-input" placeholder="${escHtml(t('council_open_personas_view_role_placeholder'))}" />
           ${aiAssistRow}
-          <label style="font-size:11px;color:var(--text2);">system_prompt (full directive)</label>
-          <textarea id="newPersonaPrompt" class="form-input" rows="5" placeholder="You are a ... For the proposal, ..."></textarea>
-          <button class="btn-primary" style="font-size:12px;padding:6px 12px;align-self:flex-end;" onclick="councilAddPersonaFromForm()">${escHtml(t('council_persona_add_btn')||'Add')}</button>
+          <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_open_personas_view_system_prompt_full_directive'))}</label>
+          <textarea id="newPersonaPrompt" class="form-input" rows="5" placeholder="${escHtml(t('council_open_personas_view_prompt_placeholder'))}"></textarea>
+          <button class="btn-primary" style="font-size:12px;padding:6px 12px;align-self:flex-end;" onclick="councilAddPersonaFromForm()">${escHtml(t('council_persona_add_btn'))}</button>
         </div>
       </details>`;
     const body = `
       <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">
-        ${escHtml(t('council_personas_modal_hint')||'Edit any persona YAML directly at ~/.datawatch/council/personas/<name>.yaml. The Add form below writes a new YAML there. Removing a persona deletes its YAML AND records the name so daemon restarts don\'t recreate it; restore a default later via the CLI.')}
+        ${escHtml(t('council_personas_modal_hint'))}
       </div>
-      ${rows || '<em>no personas loaded</em>'}
+      ${rows || `<em>${escHtml(t('council_open_personas_view_no_personas_loaded'))}</em>`}
       ${addForm}`;
-    showModal({ title: t('council_personas_modal_title')||'Council personas', body });
+    showModal({ title: t('council_personas_modal_title'), body });
   }).catch(e => showToast(String(e.message||e), 'error'));
 };
 
@@ -71557,34 +71557,34 @@ window.councilEditPersona = function(name) {
     ensureLLMModelLists(),
   ]).then(([d, cfg]) => {
     const p = (d||[]).find(x => x.name===name);
-    if (!p) { showError('persona not found: '+name); return; }
+    if (!p) { showError(t('council_edit_persona_persona_not_found', [name])); return; }
     // BL390 (v8.38.0) — backend options are the council's configured
     // pool (cfg.backends); fall back to every registry entry when no
     // pool has been configured yet, so the picker is never empty.
     const pool = (cfg && cfg.backends && cfg.backends.length) ? cfg.backends : (state._prdBackends||[]).map(b => b.name);
-    const backendOpts = [`<option value="">${escHtml(t('council_persona_backend_default')||'— council default —')}</option>`]
+    const backendOpts = [`<option value="">${escHtml(t('council_persona_backend_default'))}</option>`]
       .concat(pool.map(name2 => `<option value="${escHtml(name2)}" ${p.backend===name2?'selected':''}>${escHtml(name2)}</option>`));
     const body = `
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <div style="font-size:12px;color:var(--text2);">${escHtml(t('council_persona_edit_intro')||'Edit the persona directly. Save replaces the current one with the same name.')}</div>
+        <div style="font-size:12px;color:var(--text2);">${escHtml(t('council_persona_edit_intro'))}</div>
         <label style="font-size:11px;color:var(--text2);">role</label>
         <input id="cwEditRole" class="form-input" value="${escHtml(p.role||'')}" />
-        <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_persona_backend_label')||'Backend')}</label>
+        <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_persona_backend_label'))}</label>
         <select id="cwEditBackend" class="form-select" style="font-size:12px;" onchange="refreshLLMModelField('cwEditModelWrap','cwEditModelInner','cwEditBackend', ${escHtml(JSON.stringify(p.model||''))})">${backendOpts.join('')}</select>
         <div id="cwEditModelWrap" style="display:${p.backend?'':'none'};flex-direction:column;gap:4px;">
-          <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_persona_model_label')||'Model')}</label>
+          <label style="font-size:11px;color:var(--text2);">${escHtml(t('council_persona_model_label'))}</label>
           <div id="cwEditModelInner"></div>
         </div>
         <label style="font-size:11px;color:var(--text2);">system_prompt</label>
         <textarea id="cwEditPrompt" class="form-input" rows="14" style="font-family:monospace;font-size:12px;">${escHtml(p.system_prompt||'')}</textarea>
         <div style="display:flex;gap:6px;justify-content:flex-end;">
-          <button class="btn-secondary" type="button" onclick="closeModal()">${escHtml(t('council_wizard_cancel_btn')||'Cancel')}</button>
-          <button class="btn-primary" type="button" onclick="_councilEditPersonaSave('${encodeURIComponent(name)}')">✓ ${escHtml(t('council_wizard_save_btn')||'Save Persona')}</button>
+          <button class="btn-secondary" type="button" onclick="closeModal()">${escHtml(t('council_wizard_cancel_btn'))}</button>
+          <button class="btn-primary" type="button" onclick="_councilEditPersonaSave('${encodeURIComponent(name)}')">✓ ${escHtml(t('council_wizard_save_btn'))}</button>
         </div>
       </div>`;
-    showModal({ title: `✎ ${escHtml(t('council_persona_edit_title')||'Edit persona')} — ${escHtml(name)}`, body });
+    showModal({ title: `✎ ${escHtml(t('council_persona_edit_title'))} — ${escHtml(name)}`, body });
     if (p.backend) refreshLLMModelField('cwEditModelWrap', 'cwEditModelInner', 'cwEditBackend', p.model||'');
-  }).catch(e => showError('edit failed', String(e.message||e)));
+  }).catch(e => showError(t('council_edit_persona_edit_failed'), String(e.message||e)));
 };
 
 window._councilEditPersonaSave = function(encodedName) {
@@ -71609,18 +71609,18 @@ window._councilEditPersonaSave = function(encodedName) {
     body: JSON.stringify(payload),
   })
     .then(() => {
-      showToast('✓ Persona updated', 'success', 2000);
+      showToast(t('council_edit_persona_save_persona_updated'), 'success', 2000);
       closeModal();
       councilOpenPersonasView();
     })
-    .catch(e => showError('Save failed', String(e.message||e)));
+    .catch(e => showError(t('common_save_failed'), String(e.message||e)));
 };
 
 window.councilReinterviewPersona = function(name) {
   apiFetch('/api/council/personas').then(d => {
     const p = (d||[]).find(x => x.name===name);
-    if (!p) { showError('persona not found: '+name); return; }
-    if (!confirm(`Re-interview will rewrite "${name}" via the LLM wizard. The current prompt will be replaced after you save. Continue?`)) return;
+    if (!p) { showError(t('council_edit_persona_persona_not_found', [name])); return; }
+    if (!confirm(t('council_reinterview_persona_confirm', [name]))) return;
     const backend = '';
     apiFetch('/api/council/personas/draft', {
       method: 'POST',
@@ -71629,14 +71629,14 @@ window.councilReinterviewPersona = function(name) {
     }).then(dd => {
       window.councilWizardState = { draftId: dd.id, step: 'focus', history: {}, backend, replacing: name };
       _renderCouncilWizardStep();
-    }).catch(e => showError('Re-interview start failed', String(e.message||e)));
-  }).catch(e => showError('Re-interview lookup failed', String(e.message||e)));
+    }).catch(e => showError(t('council_reinterview_persona_start_failed'), String(e.message||e)));
+  }).catch(e => showError(t('council_reinterview_persona_lookup_failed'), String(e.message||e)));
 };
 
 window.councilRemovePersona = function(name) {
-  if (!confirm(`Remove persona "${name}"? Deletes the YAML and prevents daemon restart from recreating it.`)) return;
+  if (!confirm(t('council_remove_persona_confirm', [name]))) return;
   apiFetch('/api/council/personas/' + encodeURIComponent(name), { method: 'DELETE' })
-    .then(() => { showToast(`Removed persona "${name}"`, 'success', 2000); councilOpenPersonasView(); })
+    .then(() => { showToast(t('council_remove_persona_removed', [name]), 'success', 2000); councilOpenPersonasView(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
@@ -71661,7 +71661,7 @@ window.councilWizardStart = function() {
   const role = (document.getElementById('newPersonaRole')||{}).value || '';
   const backend = (document.getElementById('councilWizardBackend')||{}).value || '';
   if (!name.trim()) {
-    showError('Persona name required before launching AI-assist');
+    showError(t('council_wizard_start_persona_name_required'));
     return;
   }
   apiFetch('/api/council/personas/draft', {
@@ -71671,15 +71671,15 @@ window.councilWizardStart = function() {
   }).then(d => {
     window.councilWizardState = { draftId: d.id, step: d.current_step || 'focus', history: {}, backend };
     _renderCouncilWizardStep();
-  }).catch(e => showError('AI-assist start failed', String(e.message||e)));
+  }).catch(e => showError(t('council_wizard_start_ai_assist_start_failed'), String(e.message||e)));
 };
 
 const _COUNCIL_WIZARD_STEPS = [
-  { key: 'focus',         q: "What's their focus area / domain expertise?",   ph: 'e.g. k8s networking, PII regulations, perf budgets' },
-  { key: 'stance',        q: "What stance do they take in debate?",           ph: 'e.g. challenger, advocate, skeptic, pragmatic' },
-  { key: 'tone',          q: "What's their tone?",                            ph: 'e.g. blunt and concise; formal but warm; SRE-style dry humor' },
-  { key: 'anti_patterns', q: "What should they push back on most?",           ph: 'e.g. complexity creep, weak auth boundaries, unbounded queues' },
-  { key: 'examples',      q: "What kinds of proposals would they engage with?", ph: 'e.g. caching layers, auth-flow rewrites, retention policies' },
+  { key: 'focus',         q: 'council_wizard_steps_q_focus',         ph: 'council_wizard_steps_ph_focus' },
+  { key: 'stance',        q: 'council_wizard_steps_q_stance',        ph: 'council_wizard_steps_ph_stance' },
+  { key: 'tone',          q: 'council_wizard_steps_q_tone',          ph: 'council_wizard_steps_ph_tone' },
+  { key: 'anti_patterns', q: 'council_wizard_steps_q_anti_patterns', ph: 'council_wizard_steps_ph_anti_patterns' },
+  { key: 'examples',      q: 'council_wizard_steps_q_examples',      ph: 'council_wizard_steps_ph_examples' },
 ];
 
 function _renderCouncilWizardStep() {
@@ -71697,24 +71697,24 @@ function _renderCouncilWizardStep() {
   const stepTotal = _COUNCIL_WIZARD_STEPS.length;
   const body = `
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:11px;color:var(--text2);">Question ${stepNum} of ${stepTotal}</div>
-      <div style="font-size:14px;font-weight:600;color:var(--text);">${escHtml(cur.q)}</div>
-      <textarea id="cwAnswer" class="form-input" rows="4" placeholder="${escHtml(cur.ph)}">${escHtml(prefilled)}</textarea>
+      <div style="font-size:11px;color:var(--text2);">${escHtml(t('render_council_wizard_step_question_of', [stepNum, stepTotal]))}</div>
+      <div style="font-size:14px;font-weight:600;color:var(--text);">${escHtml(t(cur.q))}</div>
+      <textarea id="cwAnswer" class="form-input" rows="4" placeholder="${escHtml(t(cur.ph))}">${escHtml(prefilled)}</textarea>
       <div style="font-size:11px;color:var(--text2);">
-        ${escHtml(t('council_wizard_chat_hint')||'Tip: type your answer, OR ask the LLM for help by clicking 💬 Refine below.')}
+        ${escHtml(t('council_wizard_chat_hint'))}
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
-        <input id="cwRefine" class="form-input" placeholder="${escHtml(t('council_wizard_refine_ph')||'Ask the LLM to help with this answer (e.g., \"give me 3 example phrasings\")')}" style="flex:1;font-size:12px;" />
-        <button class="btn-secondary" type="button" onclick="_councilWizardRefineAnswer()" style="font-size:12px;padding:4px 10px;">💬 ${escHtml(t('council_wizard_refine_btn')||'Refine')}</button>
+        <input id="cwRefine" class="form-input" placeholder="${escHtml(t('council_wizard_refine_ph'))}" style="flex:1;font-size:12px;" />
+        <button class="btn-secondary" type="button" onclick="_councilWizardRefineAnswer()" style="font-size:12px;padding:4px 10px;">💬 ${escHtml(t('council_wizard_refine_btn'))}</button>
       </div>
       <div id="cwRefineOut" style="font-size:12px;color:var(--text2);max-height:160px;overflow:auto;padding:6px;background:var(--bg);border-radius:4px;display:none;"></div>
       <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px;">
-        <button class="btn-secondary" type="button" onclick="_councilWizardCancel()">${escHtml(t('council_wizard_cancel_btn')||'Cancel')}</button>
-        <button class="btn-secondary" type="button" onclick="_councilWizardBack()" ${stepNum===1?'disabled':''}>← ${escHtml(t('council_wizard_back_btn')||'Back')}</button>
-        <button class="btn-primary" type="button" onclick="_councilWizardNext()">${stepNum===stepTotal ? escHtml(t('council_wizard_done_btn')||'✨ Draft persona') : escHtml(t('council_wizard_next_btn')||'Next →')}</button>
+        <button class="btn-secondary" type="button" onclick="_councilWizardCancel()">${escHtml(t('council_wizard_cancel_btn'))}</button>
+        <button class="btn-secondary" type="button" onclick="_councilWizardBack()" ${stepNum===1?'disabled':''}>← ${escHtml(t('council_wizard_back_btn'))}</button>
+        <button class="btn-primary" type="button" onclick="_councilWizardNext()">${stepNum===stepTotal ? escHtml(t('council_wizard_done_btn')) : escHtml(t('council_wizard_next_btn'))}</button>
       </div>
     </div>`;
-  showModal({ title: `🤖 ${escHtml(t('council_wizard_title')||'Persona interview')}`, body });
+  showModal({ title: `🤖 ${escHtml(t('council_wizard_title'))}`, body });
 }
 
 window._councilWizardRefineAnswer = function() {
@@ -71723,27 +71723,27 @@ window._councilWizardRefineAnswer = function() {
   const out = document.getElementById('cwRefineOut');
   if (!inp || !ans || !out) return;
   const instruction = (inp.value || '').trim();
-  if (!instruction) { showError('Type a refine instruction first'); return; }
+  if (!instruction) { showError(t('council_wizard_refine_answer_type_instruction')); return; }
   // Use a side-call to /api/ask with the current step's context.
   const st = window.councilWizardState;
   const stepIdx = _COUNCIL_WIZARD_STEPS.findIndex(s => s.key === st.step);
   const cur = _COUNCIL_WIZARD_STEPS[stepIdx];
   const prompt = `You are helping someone fill in an interview answer for a Council Mode persona.
 
-Question: ${cur.q}
+Question: ${t(cur.q)}
 Their current draft answer: ${ans.value || '(blank)'}
 
 They asked: ${instruction}
 
 Respond with helpful suggestions or a refined answer. Keep it short (3-6 lines max). If they want example phrasings, give 2-3 distinct options. If they want a complete answer, write it concisely.`;
   out.style.display = 'block';
-  out.textContent = '⏳ asking the LLM…';
+  out.textContent = t('council_wizard_refine_answer_asking_the_llm');
   apiFetch('/api/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question: prompt, backend: st.backend || 'ollama' }),
-  }).then(d => { out.textContent = (d && d.answer) || '(no response)'; })
-    .catch(e => { out.textContent = ''; showError('Refine failed', String(e.message||e)); });
+  }).then(d => { out.textContent = (d && d.answer) || t('council_wizard_refine_answer_no_response'); })
+    .catch(e => { out.textContent = ''; showError(t('council_wizard_refine_answer_refine_failed'), String(e.message||e)); });
 };
 
 window._councilWizardNext = function() {
@@ -71787,7 +71787,7 @@ function _councilWizardKickDraft() {
   const st = window.councilWizardState;
   st.step = 'tune';
   // Show "drafting..." while LLM works.
-  showModal({ title: `🤖 ${escHtml(t('council_wizard_title')||'Persona interview')}`, body: '<div style="padding:20px;text-align:center;"><div>⏳ Asking the LLM to draft your persona…</div><div style="font-size:11px;color:var(--text2);margin-top:8px;">This can take 5–60 seconds depending on backend.</div></div>' });
+  showModal({ title: `🤖 ${escHtml(t('council_wizard_title'))}`, body: `<div style="padding:20px;text-align:center;"><div>${escHtml(t('council_wizard_kick_draft_asking_the_llm_to_draft'))}</div><div style="font-size:11px;color:var(--text2);margin-top:8px;">${escHtml(t('council_wizard_kick_draft_this_can_take'))}</div></div>` });
   apiFetch('/api/council/personas/draft/' + encodeURIComponent(st.draftId) + '/refine', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -71795,7 +71795,7 @@ function _councilWizardKickDraft() {
   }).then(d => {
     window.councilWizardState.draft = d;
     _renderCouncilWizardTune();
-  }).catch(e => showError('Persona draft failed', String(e.message||e)));
+  }).catch(e => showError(t('council_wizard_kick_draft_persona_draft_failed'), String(e.message||e)));
 }
 
 function _renderCouncilWizardTune() {
@@ -71804,26 +71804,26 @@ function _renderCouncilWizardTune() {
   const tags = (st.draft && st.draft.draft_tags) || '';
   const body = `
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:13px;color:var(--text2);">${escHtml(t('council_wizard_tune_intro')||'Drafted persona below. Edit directly OR ask the LLM to revise via the chat box.')}</div>
+      <div style="font-size:13px;color:var(--text2);">${escHtml(t('council_wizard_tune_intro'))}</div>
       <textarea id="cwDraft" class="form-input" rows="14" style="font-family:monospace;font-size:12px;">${escHtml(draft)}</textarea>
-      ${tags ? `<div style="font-size:11px;color:var(--text2);">tags: ${tags.split(',').map(t=>`<span class="automata-filter-badge active" style="font-size:10px;margin:0 2px;">${escHtml(t)}</span>`).join('')}</div>` : ''}
+      ${tags ? `<div style="font-size:11px;color:var(--text2);">${escHtml(t('render_council_wizard_tune_tags'))} ${tags.split(',').map(t=>`<span class="automata-filter-badge active" style="font-size:10px;margin:0 2px;">${escHtml(t)}</span>`).join('')}</div>` : ''}
       <div style="display:flex;gap:6px;align-items:center;">
-        <input id="cwTuneInstr" class="form-input" placeholder="${escHtml(t('council_wizard_tune_ph')||'e.g. \"make it more skeptical\" / \"shorter\" / \"add an example about retries\"')}" style="flex:1;font-size:12px;" />
-        <button class="btn-secondary" type="button" onclick="_councilWizardTuneRefine()" style="font-size:12px;padding:4px 10px;">🔄 ${escHtml(t('council_wizard_tune_btn')||'Refine via chat')}</button>
+        <input id="cwTuneInstr" class="form-input" placeholder="${escHtml(t('council_wizard_tune_ph'))}" style="flex:1;font-size:12px;" />
+        <button class="btn-secondary" type="button" onclick="_councilWizardTuneRefine()" style="font-size:12px;padding:4px 10px;">🔄 ${escHtml(t('council_wizard_tune_btn'))}</button>
       </div>
       <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px;">
-        <button class="btn-secondary" type="button" onclick="_councilWizardCancel()">${escHtml(t('council_wizard_cancel_btn')||'Cancel')}</button>
-        <button class="btn-primary" type="button" onclick="_councilWizardSave()">✓ ${escHtml(t('council_wizard_save_btn')||'Save Persona')}</button>
+        <button class="btn-secondary" type="button" onclick="_councilWizardCancel()">${escHtml(t('council_wizard_cancel_btn'))}</button>
+        <button class="btn-primary" type="button" onclick="_councilWizardSave()">✓ ${escHtml(t('council_wizard_save_btn'))}</button>
       </div>
     </div>`;
-  showModal({ title: `🤖 ${escHtml(t('council_wizard_title')||'Persona interview')} — tune & save`, body });
+  showModal({ title: `🤖 ${t('render_council_wizard_tune_title_tune_save', [escHtml(t('council_wizard_title'))])}`, body });
 }
 
 window._councilWizardTuneRefine = function() {
   const st = window.councilWizardState;
   const instr = (document.getElementById('cwTuneInstr')||{}).value || '';
   const editedDraft = (document.getElementById('cwDraft')||{}).value || '';
-  if (!instr.trim()) { showError('Type a refine instruction first'); return; }
+  if (!instr.trim()) { showError(t('council_wizard_refine_answer_type_instruction')); return; }
   // Save current edits as the starting draft for this refine round.
   apiFetch('/api/council/personas/draft/' + encodeURIComponent(st.draftId), {
     method: 'PATCH',
@@ -71836,7 +71836,7 @@ window._councilWizardTuneRefine = function() {
     })).then(d => {
       window.councilWizardState.draft = d;
       _renderCouncilWizardTune();
-    }).catch(e => showError('Refine failed', String(e.message||e)));
+    }).catch(e => showError(t('council_wizard_refine_answer_refine_failed'), String(e.message||e)));
 };
 
 window._councilWizardSave = function() {
@@ -71855,24 +71855,24 @@ window._councilWizardSave = function() {
     }))
     .then(() => apiFetch('/api/council/personas/draft/' + encodeURIComponent(st.draftId) + '/save', { method: 'POST' }))
     .then(() => {
-      showToast('✓ Persona saved', 'success', 2000);
+      showToast(t('council_wizard_save_persona_saved'), 'success', 2000);
       window.councilWizardState = { draftId: null, step: null, history: {} };
       closeModal();
       if (typeof councilOpenPersonasView === 'function') councilOpenPersonasView();
     })
-    .catch(e => showError('Save failed', String(e.message||e)));
+    .catch(e => showError(t('common_save_failed'), String(e.message||e)));
 };
 
 window.councilAddPersonaFromForm = function() {
   const name = (document.getElementById('newPersonaName')||{}).value || '';
   const role = (document.getElementById('newPersonaRole')||{}).value || '';
   const sp   = (document.getElementById('newPersonaPrompt')||{}).value || '';
-  if (!name.trim() || !sp.trim()) { showToast('name + system_prompt required', 'error', 2500); return; }
+  if (!name.trim() || !sp.trim()) { showToast(t('council_add_persona_from_form_name_system_prompt_required'), 'error', 2500); return; }
   apiFetch('/api/council/personas', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: name.trim(), role: role.trim(), system_prompt: sp.trim() }),
-  }).then(() => { showToast(`Added persona "${name}"`, 'success', 2000); councilOpenPersonasView(); })
+  }).then(() => { showToast(t('council_add_persona_from_form_added_persona', [name]), 'success', 2000); councilOpenPersonasView(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
