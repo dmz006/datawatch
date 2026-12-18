@@ -47,7 +47,7 @@ func TestBootNoticeIsOneSystemAlertForEverySurface(t *testing.T) {
 	if a.SessionID != "" || a.SkipCommFanout {
 		t.Errorf("would not reach the chat channels: %+v", a)
 	}
-	if !strings.Contains(a.Args[0], "2 session(s) found dead") || !strings.Contains(a.Args[1], "aa01") || !strings.Contains(a.Args[1], "aa02") {
-		t.Errorf("%s / %s", a.Args[0], a.Args[1])
+	if a.Code != "sessions_ended_at_start" || len(a.Args) != 2 || a.Args[0] != "2" || !strings.Contains(a.Args[1], "aa01") || !strings.Contains(a.Args[1], "aa02") {
+		t.Errorf("code %q args %q, want sessions_ended_at_start with the count 2 and both session ids", a.Code, a.Args)
 	}
 }
