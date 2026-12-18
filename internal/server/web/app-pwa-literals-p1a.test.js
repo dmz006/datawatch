@@ -8,8 +8,6 @@ const LOCALES = ['en', 'de', 'es', 'fr', 'ja'];
 const BUNDLES = Object.fromEntries(LOCALES.map(l => [l, JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', l + '.json'), 'utf8'))]));
 const EN = BUNDLES.en;
 
-// The English a person saw at these places before this change (the bundle value; a fallback
-// that never showed is not listed here, see SEEN_NOT_FALLBACK).
 const SEEN = {
   capacity_node_checking: 'Checking...',
   capacity_node_unreachable: 'Unreachable',
@@ -48,8 +46,6 @@ const SEEN = {
 };
 const KEYS = Object.keys(SEEN);
 
-// The English fallbacks that were in the code and never showed (the bundle value won). The page
-// must not show them any more under any bundle.
 const SEEN_NOT_FALLBACK = ['Checking…', 'PRD status', 'Live figures from the node\'s model server and the observer, refreshed about every 15 seconds.'];
 
 const SAME_AS_ENGLISH = {
