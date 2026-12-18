@@ -27639,7 +27639,7 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'release.section', type: 'release_section' },
     { key: 'session.kill_sessions_on_exit', label: '', labelKey: 'settings_session_kill_sessions_on_exit_label', type: 'toggle' },
     { key: 'session.mcp_max_retries', label: '', labelKey: 'settings_session_mcp_max_retries_label', type: 'number' },
-    { key: 'session.schedule_settle_ms', label: 'Scheduled command settle (ms) — B30', type: 'number' },
+    { key: 'session.schedule_settle_ms', label: '', labelKey: 'settings_session_schedule_settle_ms_label', type: 'number' },
     { key: 'session.input_filters_enabled', label: 'Let output filters type into sessions', labelKey: 'settings_input_filters_enabled', helpKey: 'settings_input_filters_enabled_help', docsKey: 'settings_input_filters_enabled', type: 'toggle' },
     // UI prompt handling — Claude Code interstitial prompts: the on/off
     // switch (default on) plus the three numeric knobs. Every row links to
@@ -27929,7 +27929,7 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'autonomous.security_scan_extensions', label: '', labelKey: 'settings_autonomous_security_scan_extensions_label', type: 'text', placeholder: '.py, .pyw', csv: true },
     // BL191 Q4 (v5.9.0) — recursive child PRDs.
     { key: 'autonomous.max_recursion_depth', label: '', labelKey: 'settings_autonomous_max_recursion_depth_label', type: 'number', placeholder: '5' },
-    { key: 'autonomous.auto_approve_children', label: 'Auto-approve spawned child PRDs', type: 'toggle' },
+    { key: 'autonomous.auto_approve_children', label: '', labelKey: 'settings_autonomous_auto_approve_children_label', type: 'toggle' },
     // BL191 Q6 (v5.10.0) — guardrails-at-all-levels. Comma-separated
     // guardrail names (rules, security, release-readiness, docs-diagrams-architecture).
     { key: 'autonomous.per_task_guardrails', label: '', labelKey: 'settings_autonomous_per_task_guardrails_label', type: 'text', placeholder: 'rules, security', csv: true },
@@ -27963,7 +27963,7 @@ const GENERAL_CONFIG_FIELDS = [
     // map (infra/content/scope/policy); edited via the Retry Profiles
     // card and the per-Automaton retry-policy setter, not this generic
     // text field, so only the scalar knobs are listed here.
-    { key: 'autonomous.retry_ceiling_total', label: 'Retry ceiling (total, per PRD)', type: 'number', placeholder: '5' },
+    { key: 'autonomous.retry_ceiling_total', label: '', labelKey: 'settings_autonomous_retry_ceiling_total_label', type: 'number', placeholder: '5' },
     { key: 'autonomous.infra_retry_escalate_after', label: '', labelKey: 'settings_autonomous_infra_retry_escalate_after_label', type: 'number', placeholder: '2' },
     { key: 'autonomous.content_auto_fix_enabled', label: '', labelKey: 'settings_autonomous_content_auto_fix_enabled_label', type: 'toggle' },
     { key: 'autonomous.auto_fix_skip_approval', label: '', labelKey: 'settings_autonomous_auto_fix_skip_approval_label', type: 'toggle' },
@@ -28527,7 +28527,7 @@ const GENERAL_CONFIG_FIELDS = [
     { key: 'orchestrator.guardrail_backend', label: '', labelKey: 'settings_orchestrator_guardrail_backend_label', type: 'llm_backend', pairedModelKey: 'orchestrator.guardrail_model' },
     { key: 'orchestrator.guardrail_model', label: '', labelKey: 'settings_orchestrator_guardrail_model_label', type: 'llm_model', backendKey: 'orchestrator.guardrail_backend' },
     { key: 'orchestrator.guardrail_timeout_ms', label: '', labelKey: 'settings_orchestrator_guardrail_timeout_ms_label', type: 'number', placeholder: '120000' },
-    { key: 'orchestrator.max_parallel_prds', label: 'Max parallel PRDs', type: 'number', placeholder: '2' },
+    { key: 'orchestrator.max_parallel_prds', label: '', labelKey: 'settings_orchestrator_max_parallel_prds_label', type: 'number', placeholder: '2' },
   ]},
   { id: 'plugins', section: 'Plugin framework', docs: 'agents.md', fields: [
     { key: 'plugins.enabled', label: '', labelKey: 'settings_plugins_enabled_label', type: 'toggle' },

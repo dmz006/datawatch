@@ -67,7 +67,11 @@ const LABELS = [
  ["whisper","whisper.venv_path","settings_whisper_venv_path_label","Python venv path (local whisper only)"],
  ["whisper","whisper.timeout_seconds","settings_whisper_timeout_seconds_label","Transcription deadline per request (sec; 0=automatic, otherwise 30 or more)"],
  ["whisper","whisper.chunk_seconds","settings_whisper_chunk_seconds_label","Longest audio slice per local whisper run (sec; 0=no chunking, otherwise 30 or more)"],
- ["whisper","whisper.test_button","settings_whisper_test_button_label","Test transcription endpoint"]
+ ["whisper","whisper.test_button","settings_whisper_test_button_label","Test transcription endpoint"],
+ ["sess","session.schedule_settle_ms","settings_session_schedule_settle_ms_label","Scheduled command settle (ms)"],
+ ["autonomous","autonomous.auto_approve_children","settings_autonomous_auto_approve_children_label","Auto-approve spawned child Automata"],
+ ["autonomous","autonomous.retry_ceiling_total","settings_autonomous_retry_ceiling_total_label","Retry ceiling (total, per Automaton)"],
+ ["orchestrator","orchestrator.max_parallel_prds","settings_orchestrator_max_parallel_prds_label","Max parallel Automata"]
 ];
 const REUSED = ['server_enabled_label', 'new_session_auto_git_init', 'new_session_auto_git_commit', 'task_routing_col_verification_backend', 'task_routing_col_verification_model'];
 const SAME_AS_ENGLISH = {
@@ -117,17 +121,21 @@ const rowOf = (html, marker) => {
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
 test('bundle parity: every general settings label key is in five bundles with the old English as the English value', () => {
-  assert.equal(LABELS.length, 59);
+  assert.equal(LABELS.length, 63);
   for (const [, , key, old] of LABELS) {
     for (const l of LOCALES) assert.equal(typeof BUNDLES[l][key], 'string', `${l} lacks ${key}`);
+    for (const l of LOCALES) assert.ok(BUNDLES[l][key].trim().length > 0, `${l}:${key} is empty`);
     assert.equal(EN[key], old, `en:${key} is not the old label`);
     for (const l of ['de', 'es', 'fr', 'ja']) {
       if (BUNDLES[l][key] === EN[key]) assert.ok(SAME_AS_ENGLISH[l + ':' + key], `${l}:${key} is English: "${EN[key]}"`);
     }
   }
+  for (const l of LOCALES) {
+    for (const [, , key] of LABELS) assert.ok(!/PRD|B30/.test(BUNDLES[l][key]), `${l}:${key} names PRD or a tracker id: "${BUNDLES[l][key]}"`);
+  }
   const fresh = LABELS.filter(l => !REUSED.includes(l[2]));
-  assert.equal(fresh.length, 54);
-  assert.equal(new Set(LABELS.map(l => l[2])).size, 59);
+  assert.equal(fresh.length, 58);
+  assert.equal(new Set(LABELS.map(l => l[2])).size, 63);
 });
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
@@ -162,6 +170,10 @@ test('one real language: the German bundle draws German labels for a toggle, a n
     ['autonomous', 'Autonome Schleife aktivieren'],
     ['whisper', 'Sprache — folgt der PWA-Sprache (Einstellungen → Info). Bei Bedarf per CLI/YAML überschreiben.'],
     ['plugins', 'Zeitlimit für den Aufruf (ms)'],
+    ['orchestrator', 'Maximal parallele Automaten'],
+    ['autonomous', 'Erzeugte untergeordnete Automaten automatisch genehmigen'],
+    ['autonomous', 'Obergrenze für Wiederholungen (gesamt, pro Automat)'],
+    ['sess', 'Beruhigungszeit geplanter Befehle (ms)'],
   ];
   for (const [sec, text] of want) assert.ok(html[sec].includes(text), `${sec}: German "${text}" is not drawn`);
 });
