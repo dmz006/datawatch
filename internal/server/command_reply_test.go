@@ -19,6 +19,7 @@ import (
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/router"
 	"github.com/dmz006/datawatch/internal/server/multiserver"
+	"github.com/dmz006/datawatch/internal/session"
 	"github.com/gorilla/websocket"
 )
 
@@ -663,6 +664,15 @@ func TestDaemonReplyWebSocketStartedAndFinishingRefusalNoticesHaveOnlyCodeAndArg
 	}
 }
 
+func seedTmuxSession(t *testing.T, s *Server, id, fullID string) {
+	t.Helper()
+	sess := seedSession(t, s, id, fullID, "")
+	sess.TmuxSession = "cs-" + fullID
+	if err := s.manager.SaveSession(sess); err != nil {
+		t.Fatalf("SaveSession(%s): %v", id, err)
+	}
+}
+
 func fakeTmuxOnPath(t *testing.T, exit string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -676,34 +686,44 @@ func fakeTmuxOnPath(t *testing.T, exit string) {
 func TestDaemonReplyTmuxFailuresAreCodedErrorsAndTheKeyFailureIsOutput(t *testing.T) {
 	fakeTmuxOnPath(t, "1")
 	s := newTestServer(t, nil, nil)
-	seedSession(t, s, "pr1", "testhost-pr1", "")
-	for _, raw := range []string{"tmux-copy-mode testhost-pr1", "tmux-page-up testhost-pr1", "tmux-page-down testhost-pr1"} {
-		r := replyOf(s, raw)
-		if r.Code != "command_error" || !r.Failed || len(r.Args) != 1 || r.Args[0] != "exit status 1" {
-			t.Errorf("%s = %+v", raw, r)
+	fake := s.manager.WithFakeTmux()
+	seedTmuxSession(t, s, "pr1", "testhost-pr1")
+	for _, c := range []struct{ raw, op string }{
+		{"tmux-copy-mode testhost-pr1", "copy-mode"},
+		{"tmux-page-up testhost-pr1", "pane-keys"},
+		{"tmux-page-down testhost-pr1", "pane-keys"},
+	} {
+		fake.FailNextOp = map[string]int{c.op: 1}
+		r := replyOf(s, c.raw)
+		if r.Code != "command_error" || !r.Failed || len(r.Args) != 1 || r.Args[0] != session.ErrInjected.Error() {
+			t.Errorf("%s = %+v", c.raw, r)
 		}
 	}
 	r := replyOf(s, "sendkey testhost-pr1: Up")
-	if r.Code != "command_output" || r.Failed || len(r.Args) != 1 || r.Args[0] != `Error sending key "Up": exit status 1` {
+	if r.Code != "key_send_failed" || r.Failed || len(r.Args) != 2 || r.Args[0] != "Up" || r.Args[1] != "exit status 1" {
 		t.Errorf("sendkey failure = %+v", r)
 	}
 }
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
-func TestDaemonReplyTmuxSuccessSentencesStayCommandOutput(t *testing.T) {
+func TestDaemonReplyTmuxSuccessesAreCodedReplies(t *testing.T) {
 	fakeTmuxOnPath(t, "0")
 	s := newTestServer(t, nil, nil)
-	seedSession(t, s, "pr1", "testhost-pr1", "")
+	s.manager.WithFakeTmux()
+	seedTmuxSession(t, s, "pr1", "testhost-pr1")
 	want := map[string]string{
-		"tmux-copy-mode testhost-pr1": "[testhost-pr1] Copy mode entered",
-		"tmux-page-up testhost-pr1":   "[testhost-pr1] page-up",
-		"tmux-page-down testhost-pr1": "[testhost-pr1] page-down",
-		"sendkey testhost-pr1: Up":    "[testhost-pr1] Key sent: Up",
+		"tmux-copy-mode testhost-pr1": "copy_mode_entered",
+		"tmux-page-up testhost-pr1":   "page_up_sent",
+		"tmux-page-down testhost-pr1": "page_down_sent",
 	}
-	for raw, sentence := range want {
+	for raw, code := range want {
 		r := replyOf(s, raw)
-		if r.Code != "command_output" || r.Failed || len(r.Args) != 1 || r.Args[0] != sentence {
-			t.Errorf("%s = %+v, want command_output %q", raw, r, sentence)
+		if r.Code != code || r.Failed || len(r.Args) != 1 || r.Args[0] != "testhost-pr1" {
+			t.Errorf("%s = %+v, want %s testhost-pr1", raw, r, code)
 		}
+	}
+	r := replyOf(s, "sendkey testhost-pr1: Up")
+	if r.Code != "key_sent" || r.Failed || len(r.Args) != 2 || r.Args[0] != "testhost-pr1" || r.Args[1] != "Up" {
+		t.Errorf("sendkey = %+v, want key_sent testhost-pr1 Up", r)
 	}
 }
