@@ -64292,9 +64292,9 @@ function loadCommBackendsStatus() {
   // Settings-tab federation pass (2026-10-08): was raw, non-proxy-aware.
   apiFetch('/api/config')
     .then(cfg => {
-      if (!cfg) { el.textContent = 'Config unavailable'; return; }
+      if (!cfg) { el.textContent = t('state_config_unavailable'); return; }
       const enabled = services.filter(s => cfg[s] && cfg[s].enabled);
-      if (!enabled.length) { el.textContent = 'No communication backends enabled.'; return; }
+      if (!enabled.length) { el.textContent = t('load_comm_backends_status_no_backends_enabled'); return; }
       const matrixCfg = cfg.matrix || {};
       // For Matrix, also fetch live status
       const matrixEnabled = matrixCfg.enabled;
@@ -64304,9 +64304,9 @@ function loadCommBackendsStatus() {
         if (s === 'matrix') {
           return `<div style="padding:4px 0;display:flex;align-items:center;justify-content:space-between;">
             <div style="display:flex;align-items:center;">${dot}<span style="text-transform:capitalize;">${escHtml(label)}</span>
-              <span id="matrixLiveStatus" style="margin-left:6px;font-size:10px;color:var(--text2);">checking…</span>
+              <span id="matrixLiveStatus" style="margin-left:6px;font-size:10px;color:var(--text2);">${escHtml(t('load_comm_backends_status_checking'))}</span>
             </div>
-            <button class="btn-secondary" style="font-size:10px;padding:2px 8px;" onclick="matrixSendTest()">Test</button>
+            <button class="btn-secondary" style="font-size:10px;padding:2px 8px;" onclick="matrixSendTest()">${escHtml(t('action_test'))}</button>
           </div>`;
         }
         return `<div style="padding:4px 0;display:flex;align-items:center;">${dot}<span style="text-transform:capitalize;">${escHtml(label)}</span></div>`;
@@ -64316,21 +64316,21 @@ function loadCommBackendsStatus() {
         apiFetch('/api/matrix/status').then(d => {
           const sp = document.getElementById('matrixLiveStatus');
           if (!sp) return;
-          if (d && d.connected) sp.innerHTML = `<span style="color:var(--success,#10b981);">● ${escHtml(d.user_id || 'connected')}</span>`;
-          else sp.innerHTML = `<span style="color:var(--error,#ef4444);">● disconnected</span>`;
+          if (d && d.connected) sp.innerHTML = `<span style="color:var(--success,#10b981);">● ${escHtml(d.user_id || t('load_comm_backends_status_connected'))}</span>`;
+          else sp.innerHTML = `<span style="color:var(--error,#ef4444);">● ${escHtml(t('load_comm_backends_status_disconnected'))}</span>`;
         }).catch(() => {
           const sp = document.getElementById('matrixLiveStatus');
-          if (sp) sp.innerHTML = `<span style="color:var(--text2);">unavailable</span>`;
+          if (sp) sp.innerHTML = `<span style="color:var(--text2);">${escHtml(t('load_comm_backends_status_unavailable'))}</span>`;
         });
       }
     })
-    .catch(e => { el.textContent = _fedMsg(e, 'Unavailable'); });
+    .catch(e => { el.textContent = _fedMsg(e, t('state_unavailable')); });
 }
 window.loadCommBackendsStatus = loadCommBackendsStatus;
 
 window.matrixSendTest = function() {
   apiFetch('/api/matrix/test', { method: 'POST', body: JSON.stringify({}) })
-    .then(() => showToast(t('comm_matrix_test_success') || 'Matrix test message sent', 'success', 2000))
+    .then(() => showToast(t('comm_matrix_test_success'), 'success', 2000))
     .catch(e => showToast(t('comm_matrix_test_error') || String(e.message || e), 'error'));
 };
 
@@ -64659,7 +64659,7 @@ function renderObserverPeersCard(targetId) {
         </div>`).join('')
     }</div>` : '';
     const cfgRow = cfg && Object.keys(cfg).length ? `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;">
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">Config</div>
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('render_observer_peers_card_config'))}</div>
       ${Object.entries(cfg).map(([k, v]) => {
         const display = (v !== null && typeof v === 'object')
           ? `<span style="opacity:0.5;font-size:10px;">{${Object.keys(v).join(', ')}}</span>`
@@ -64669,13 +64669,13 @@ function renderObserverPeersCard(targetId) {
     </div>` : '';
     const now = Date.now();
     const peerRows = peers.length === 0
-      ? '<div style="opacity:0.7;padding:8px 0;">no peers registered</div>'
+      ? `<div style="opacity:0.7;padding:8px 0;">${escHtml(t('obs_peer_no_peers'))}</div>`
       : peers.map(p => {
           const lastPush = p.last_push_at ? new Date(p.last_push_at).getTime() : 0;
           const ageMs = lastPush ? (now - lastPush) : Infinity;
           const dotColor = lastPush ? (ageMs < 15000 ? 'var(--success,#10b981)' : ageMs < 60000 ? 'var(--warning,#f59e0b)' : 'var(--error,#ef4444)') : 'var(--text2)';
-          const shapeText = ({A:'agent',B:'standalone',C:'cluster'}[(p.shape||'').toUpperCase()]) || (p.shape||'?');
-          const ageLabel = lastPush ? observerPeerAgo(ageMs) : 'never';
+          const shapeText = ({A:t('render_observer_peers_card_shape_agent'),B:t('render_observer_peers_card_shape_standalone'),C:t('render_observer_peers_card_shape_cluster')}[(p.shape||'').toUpperCase()]) || (p.shape||'?');
+          const ageLabel = lastPush ? observerPeerAgo(ageMs) : t('sessions_never');
           const safeName = JSON.stringify(p.name || '');
           return `<div class="obs-peer-row" style="padding:6px 0;border-top:1px solid var(--border);display:flex;align-items:center;flex-wrap:wrap;">
             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor};margin-right:6px;flex-shrink:0;"></span>
@@ -64683,15 +64683,15 @@ function renderObserverPeersCard(targetId) {
             <span style="opacity:0.55;font-size:10px;border:1px solid var(--text2);border-radius:3px;padding:0 4px;margin-left:4px;">${escHtml(shapeText)}</span>
             <span style="opacity:0.6;font-size:11px;margin-left:6px;">${escHtml(ageLabel)}</span>
             <div style="margin-left:auto;">
-              <button class="btn-icon obs-tap" style="font-size:11px;padding:1px 6px;" onclick='showObserverPeerSnapshot(${safeName})' title="Snapshot">&#128202;</button>
-              <button class="btn-icon obs-tap" style="font-size:11px;padding:1px 6px;" onclick='removeObserverPeer(${safeName})' title="Remove">&times;</button>
+              <button class="btn-icon obs-tap" style="font-size:11px;padding:1px 6px;" onclick='showObserverPeerSnapshot(${safeName})' title="${escHtml(t('render_observer_peers_card_snapshot'))}">&#128202;</button>
+              <button class="btn-icon obs-tap" style="font-size:11px;padding:1px 6px;" onclick='removeObserverPeer(${safeName})' title="${escHtml(t('dash_card_remove'))}">&times;</button>
             </div>
           </div>`;
         }).join('');
     el.innerHTML = statsRow + cfgRow
-      + `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">Peers (${peers.length})
-          <span class="live-dot" title="Auto-refreshing every 8s — no need to click refresh" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success,#10b981);margin-left:6px;animation:livePulse 2s ease-in-out infinite;vertical-align:middle;"></span>
-          <span style="opacity:0.5;font-weight:400;font-size:10px;margin-left:4px;">live</span>
+      + `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('render_observer_peers_card_peers_count', [peers.length]))}
+          <span class="live-dot" title="${escHtml(t('render_observer_peers_card_auto_refresh_hint'))}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success,#10b981);margin-left:6px;animation:livePulse 2s ease-in-out infinite;vertical-align:middle;"></span>
+          <span style="opacity:0.5;font-weight:400;font-size:10px;margin-left:4px;">${escHtml(t('render_observer_peers_card_live'))}</span>
         </div>`
       + peerRows;
   }).catch(err => {
@@ -65978,24 +65978,24 @@ function loadRoutingPanel() {
     const panel = document.getElementById('routingPanelBody');
     if (!panel) return;
     const rules = (data && data.rules) || [];
-    const inp = (id, ph) => `<input id="${id}" type="text" placeholder="${ph}" style="width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">`;
+    const inp = (id, ph) => `<input id="${id}" type="text" placeholder="${escHtml(ph)}" style="width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">`;
     panel.innerHTML = `
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">Add rule</div>
-        ${inp('routingPattern','Pattern (regex)')}${inp('routingBackend','Backend name')}${inp('routingDesc','Description (optional)')}
-        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="routingAddRule()">Add</button>
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('channel_routing_add'))}</div>
+        ${inp('routingPattern', t('load_routing_panel_pattern_regex'))}${inp('routingBackend', t('load_routing_panel_backend_name'))}${inp('routingDesc', t('automata_type_registry_description'))}
+        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="routingAddRule()">${escHtml(t('compute_add_btn'))}</button>
       </div>
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">Test routing</div>
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('load_routing_panel_test_routing'))}</div>
         <div style="display:flex;gap:6px;">
-          <input id="routingTestTask" type="text" placeholder="Task text…" style="flex:1;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-          <button class="btn-primary" style="font-size:12px;padding:6px 12px;" onclick="routingTest()">Test</button>
+          <input id="routingTestTask" type="text" placeholder="${escHtml(t('load_routing_panel_task_text'))}" style="flex:1;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
+          <button class="btn-primary" style="font-size:12px;padding:6px 12px;" onclick="routingTest()">${escHtml(t('action_test'))}</button>
         </div>
         <div id="routingTestResult" style="margin-top:6px;font-size:12px;color:var(--text2);"></div>
       </div>
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">Rules (${rules.length})</div>
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('load_routing_panel_rules_count', [rules.length]))}</div>
       ${rules.length === 0
-        ? '<div style="opacity:0.7;padding:4px 0;">no rules — tasks route to the default backend</div>'
+        ? `<div style="opacity:0.7;padding:4px 0;">${escHtml(t('load_routing_panel_no_rules_default_backend'))}</div>`
         : rules.map((r, i) => `<div style="padding:8px 0;border-top:1px solid var(--border);display:flex;align-items:flex-start;gap:8px;">
             <div style="flex:1;">
               <code style="font-size:12px;">${escHtml(r.pattern||'')}</code>
@@ -66021,17 +66021,17 @@ function loadChannelRoutingPanel() {
     const panel = document.getElementById('channelRoutingPanelBody');
     if (!panel) return;
     const rules = (data && data.rules) || [];
-    const inp = (id, ph) => `<input id="${id}" type="text" placeholder="${ph}" style="width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">`;
+    const inp = (id, ph) => `<input id="${id}" type="text" placeholder="${escHtml(ph)}" style="width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">`;
     panel.innerHTML = `
-      <div style="font-size:12px;color:var(--text2);margin-bottom:10px;">${escHtml(t('channel_routing_desc')||'Route incoming channel commands to federation peers')}</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px;">${escHtml(t('channel_routing_desc'))}</div>
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('channel_routing_add')||'Add rule')}</div>
-        ${inp('crPattern', t('channel_routing_pattern')||'Channel pattern (regex)')}${inp('crPeer', t('channel_routing_peer')||'Route to peer')}${inp('crAutomata', t('channel_routing_automata_type')||'Automata type (optional)')}${inp('crDir', t('channel_routing_project_dir')||'Project dir (optional)')}
-        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="channelRoutingAddRule()">${escHtml(t('channel_routing_add')||'Add')}</button>
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('channel_routing_add'))}</div>
+        ${inp('crPattern', t('channel_routing_pattern'))}${inp('crPeer', t('channel_routing_peer'))}${inp('crAutomata', t('channel_routing_automata_type'))}${inp('crDir', t('channel_routing_project_dir'))}
+        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="channelRoutingAddRule()">${escHtml(t('channel_routing_add'))}</button>
       </div>
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('channel_routing_title')||'Channel Routing')} (${rules.length})</div>
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">${escHtml(t('channel_routing_title'))} (${rules.length})</div>
       ${rules.length === 0
-        ? `<div style="opacity:0.7;padding:4px 0;">${escHtml(t('channel_routing_no_rules')||'No channel routing rules configured')}</div>`
+        ? `<div style="opacity:0.7;padding:4px 0;">${escHtml(t('channel_routing_no_rules'))}</div>`
         : rules.map((r, i) => `<div style="padding:8px 0;border-top:1px solid var(--border);display:flex;align-items:flex-start;gap:8px;">
             <div style="flex:1;">
               <code style="font-size:12px;">${escHtml(r.channel_pattern||'')}</code>
@@ -66054,7 +66054,7 @@ window.channelRoutingAddRule = function() {
   const peer = (document.getElementById('crPeer')||{}).value||'';
   const automata = (document.getElementById('crAutomata')||{}).value||'';
   const dir = (document.getElementById('crDir')||{}).value||'';
-  if (!pattern || !peer) { showToast('Pattern and peer are required', 'error'); return; }
+  if (!pattern || !peer) { showToast(t('channel_routing_add_rule_pattern_and_peer_required'), 'error'); return; }
   const el = document.getElementById('channelRoutingPanelBody');
   const existing = [...((el&&el._rules)||[])];
   const rule = { channel_pattern: pattern, peer_name: peer };
@@ -66062,14 +66062,14 @@ window.channelRoutingAddRule = function() {
   if (dir) rule.default_project_dir = dir;
   existing.push(rule);
   apiFetch('/api/channel/routing', { method: 'PUT', body: JSON.stringify({ rules: existing }) })
-    .then(() => { showToast('Rule added', 'success', 2000); loadChannelRoutingPanel(); })
+    .then(() => { showToast(t('channel_routing_add_rule_rule_added'), 'success', 2000); loadChannelRoutingPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 window.channelRoutingDeleteRule = function(idx) {
   const el = document.getElementById('channelRoutingPanelBody');
   const rules = ((el&&el._rules)||[]).filter((_,i)=>i!==idx);
   apiFetch('/api/channel/routing', { method: 'PUT', body: JSON.stringify({ rules }) })
-    .then(() => { showToast('Rule deleted', 'success', 2000); loadChannelRoutingPanel(); })
+    .then(() => { showToast(t('channel_routing_delete_rule_rule_deleted'), 'success', 2000); loadChannelRoutingPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 
@@ -66084,30 +66084,30 @@ window.routingAddRule = function() {
   const pattern = (document.getElementById('routingPattern')||{}).value||'';
   const backend = (document.getElementById('routingBackend')||{}).value||'';
   const desc = (document.getElementById('routingDesc')||{}).value||'';
-  if (!pattern || !backend) { showToast('Pattern and backend are required', 'error'); return; }
+  if (!pattern || !backend) { showToast(t('routing_add_rule_pattern_and_backend_required'), 'error'); return; }
   const el = document.getElementById('routingPanelBody');
   const rules = [...((el&&el._rules)||[]), { pattern, backend, description: desc }];
   apiFetch('/api/routing-rules', { method: 'POST', body: JSON.stringify({ rules }) })
-    .then(() => { showToast('Rule added', 'success', 2000); loadRoutingPanel(); })
+    .then(() => { showToast(t('channel_routing_add_rule_rule_added'), 'success', 2000); loadRoutingPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 window.routingDeleteRule = function(idx) {
   const el = document.getElementById('routingPanelBody');
   const rules = ((el&&el._rules)||[]).filter((_,i)=>i!==idx);
   apiFetch('/api/routing-rules', { method: 'POST', body: JSON.stringify({ rules }) })
-    .then(() => { showToast('Rule deleted', 'success', 2000); loadRoutingPanel(); })
+    .then(() => { showToast(t('channel_routing_delete_rule_rule_deleted'), 'success', 2000); loadRoutingPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 window.routingTest = function() {
   const task = (document.getElementById('routingTestTask')||{}).value||'';
   if (!task) return;
   const res = document.getElementById('routingTestResult');
-  if (res) res.textContent = 'testing…';
+  if (res) res.textContent = t('routing_test_testing');
   apiFetch('/api/routing-rules/test', { method: 'POST', body: JSON.stringify({ task }) })
     .then(d => { if (res) res.innerHTML = d.matched
-      ? `<span style="color:var(--success,#10b981);">✓ routes to <strong>${escHtml(d.backend)}</strong></span>`
-      : '<span style="opacity:0.7;">no match — uses default backend</span>'; })
-    .catch(e => { if (res) res.textContent = 'error: ' + String(e.message||e); });
+      ? `<span style="color:var(--success,#10b981);">✓ ${t('routing_test_routes_to', ['<strong>' + escHtml(d.backend) + '</strong>'])}</span>`
+      : `<span style="opacity:0.7;">${escHtml(t('routing_test_no_match_default_backend'))}</span>`; })
+    .catch(e => { if (res) res.textContent = t('routing_test_error', [String(e.message||e)]); });
 };
 
 // ── BL330 Push Notifications panel ───────────────────────────────────────────
@@ -66186,18 +66186,18 @@ function loadOrchestratorPanel() {
     const statusColor = { pending:'var(--text2)', running:'var(--accent,#6366f1)', done:'var(--success,#10b981)', failed:'var(--error,#ef4444)', cancelled:'var(--warning,#f59e0b)' };
     panel.innerHTML = `<div style="padding:6px 12px;">
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">New Automaton graph</div>
-        <input id="orchTitle" type="text" placeholder="Title (required)" style="width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-        <input id="orchDir" type="text" placeholder="Project directory (optional)" style="width:100%;box-sizing:border-box;margin-bottom:8px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="orchCreateGraph()">Create</button>
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:8px;">${escHtml(t('load_orchestrator_panel_new_automaton_graph'))}</div>
+        <input id="orchTitle" type="text" placeholder="${escHtml(t('automata_tmpl_field_title'))}" style="width:100%;box-sizing:border-box;margin-bottom:6px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
+        <input id="orchDir" type="text" placeholder="${escHtml(t('load_orchestrator_panel_project_directory_optional'))}" style="width:100%;box-sizing:border-box;margin-bottom:8px;font-size:13px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);">
+        <button class="btn-primary" style="font-size:12px;padding:6px 16px;" onclick="orchCreateGraph()">${escHtml(t('btn_create'))}</button>
       </div>
       <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:6px;">
-        Graphs (${graphs.length})
-          <span class="live-dot" title="Auto-refreshing every 8s" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success,#10b981);margin-left:6px;animation:livePulse 2s ease-in-out infinite;vertical-align:middle;"></span>
-          <span style="opacity:0.5;font-weight:400;font-size:10px;margin-left:4px;">live</span>
+        ${escHtml(t('load_orchestrator_panel_graphs_count', [graphs.length]))}
+          <span class="live-dot" title="${escHtml(t('load_orchestrator_panel_auto_refreshing'))}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success,#10b981);margin-left:6px;animation:livePulse 2s ease-in-out infinite;vertical-align:middle;"></span>
+          <span style="opacity:0.5;font-weight:400;font-size:10px;margin-left:4px;">${escHtml(t('render_observer_peers_card_live'))}</span>
       </div>
       ${graphs.length === 0
-        ? '<div style="opacity:0.7;padding:4px 0;">no graphs — create one above</div>'
+        ? `<div style="opacity:0.7;padding:4px 0;">${escHtml(t('load_orchestrator_panel_no_graphs'))}</div>`
         : graphs.map(g => {
             const color = statusColor[g.status||'pending'] || 'var(--text2)';
             const prdCount = (g.prd_ids||g.nodes||[]).length;
@@ -66206,21 +66206,21 @@ function loadOrchestratorPanel() {
               <div style="flex:1;">
                 <div style="display:flex;align-items:center;gap:6px;">
                   <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></span>
-                  <strong>${escHtml(g.title||g.id||'untitled')}</strong>
+                  <strong>${escHtml(g.title||g.id||t('load_orchestrator_panel_untitled'))}</strong>
                   <span style="opacity:0.6;font-size:11px;">${escHtml(g.status||'pending')}</span>
                 </div>
-                ${prdCount ? `<div style="opacity:0.6;font-size:11px;margin-top:2px;">${prdCount} automat${prdCount===1?'on':'a'}</div>` : ''}
+                ${prdCount ? `<div style="opacity:0.6;font-size:11px;margin-top:2px;">${escHtml(t(prdCount===1 ? 'load_orchestrator_panel_automaton_one' : 'load_orchestrator_panel_automaton_other', [prdCount]))}</div>` : ''}
                 <div style="opacity:0.5;font-size:10px;font-family:monospace;">${escHtml(g.id||'')}</div>
               </div>
               <div style="display:flex;gap:4px;align-items:center;">
-                <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick='orchRunGraph(${safeId})' title="Run">▶</button>
-                <button class="btn-icon" style="font-size:11px;padding:2px 8px;color:var(--error);" onclick='orchDeleteGraph(${safeId})' title="Cancel">&times;</button>
+                <button class="btn-icon" style="font-size:11px;padding:2px 8px;" onclick='orchRunGraph(${safeId})' title="${escHtml(t('action_run'))}">▶</button>
+                <button class="btn-icon" style="font-size:11px;padding:2px 8px;color:var(--error);" onclick='orchDeleteGraph(${safeId})' title="${escHtml(t('btn_cancel'))}">&times;</button>
               </div>
             </div>`;
           }).join('')}</div>`;
   }).catch(err => {
     const panel = document.getElementById('orchestratorPanelBody');
-    if (panel) panel.innerHTML = `<div style="padding:6px 12px;"><div style="color:var(--error);">${escHtml(String(err.message||'Orchestrator unavailable — set orchestrator.enabled: true'))}</div></div>`;
+    if (panel) panel.innerHTML = `<div style="padding:6px 12px;"><div style="color:var(--error);">${escHtml(String(err.message||t('load_orchestrator_panel_unavailable')))}</div></div>`;
   });
 }
 window.loadOrchestratorPanel = loadOrchestratorPanel;
@@ -69666,22 +69666,22 @@ window.renderOrchestratorView = renderOrchestratorView;
 window.orchCreateGraph = function() {
   const title = (document.getElementById('orchTitle')||{}).value||'';
   const dir = (document.getElementById('orchDir')||{}).value||'';
-  if (!title) { showToast('Title is required', 'error'); return; }
+  if (!title) { showToast(t('orch_create_graph_title_required'), 'error'); return; }
   const body = { title, prd_ids: [] };
   if (dir) body.project_dir = dir;
   apiFetch('/api/orchestrator/graphs', { method: 'POST', body: JSON.stringify(body) })
-    .then(() => { showToast('Graph created', 'success', 2000); loadOrchestratorPanel(); })
+    .then(() => { showToast(t('orch_create_graph_graph_created'), 'success', 2000); loadOrchestratorPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 window.orchRunGraph = function(id) {
   apiFetch(`/api/orchestrator/graphs/${encodeURIComponent(id)}/run`, { method: 'POST' })
-    .then(() => { showToast('Run started', 'success', 2000); loadOrchestratorPanel(); })
+    .then(() => { showToast(t('orch_run_graph_run_started'), 'success', 2000); loadOrchestratorPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 };
 window.orchDeleteGraph = function(id) {
-  showConfirmModal('Cancel/delete this graph?', () => {
+  showConfirmModal(t('orch_delete_graph_confirm_cancel_delete'), () => {
     apiFetch(`/api/orchestrator/graphs/${encodeURIComponent(id)}`, { method: 'DELETE' })
-      .then(() => { showToast('Graph cancelled', 'success', 2000); loadOrchestratorPanel(); })
+      .then(() => { showToast(t('orch_delete_graph_graph_cancelled'), 'success', 2000); loadOrchestratorPanel(); })
       .catch(e => showToast(String(e.message||e), 'error'));
   });
 };
@@ -69812,17 +69812,17 @@ function loadCostRatesConfig() {
     const rates = data?.rates || {};
     const backends = Object.keys(rates).sort();
     if (backends.length === 0) {
-      el.innerHTML = '<div style="color:var(--text2);font-size:12px;padding:8px 0;">No rate data — daemon unavailable.</div>';
+      el.innerHTML = `<div style="color:var(--text2);font-size:12px;padding:8px 0;">${escHtml(t('load_cost_rates_config_no_rate_data'))}</div>`;
       return;
     }
     el.innerHTML = `
-      <div style="font-size:11px;color:var(--text2);padding:0 0 8px;">USD per 1,000 tokens. Leave blank to keep current value.</div>
+      <div style="font-size:11px;color:var(--text2);padding:0 0 8px;">${escHtml(t('load_cost_rates_config_usd_per_1000_tokens'))}</div>
       <table style="width:100%;font-size:12px;border-collapse:collapse;">
         <thead>
           <tr>
-            <th style="text-align:left;padding:4px 6px;color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;">Backend</th>
-            <th style="text-align:right;padding:4px 6px;color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;">In / 1K</th>
-            <th style="text-align:right;padding:4px 6px;color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;">Out / 1K</th>
+            <th style="text-align:left;padding:4px 6px;color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;">${escHtml(t('automata_detail_backend'))}</th>
+            <th style="text-align:right;padding:4px 6px;color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;">${escHtml(t('load_cost_rates_config_in_per_1k'))}</th>
+            <th style="text-align:right;padding:4px 6px;color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;">${escHtml(t('load_cost_rates_config_out_per_1k'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -69832,22 +69832,22 @@ function loadCostRatesConfig() {
               <td style="padding:4px 6px;color:var(--text);">${escHtml(name)}</td>
               <td style="padding:4px 6px;text-align:right;">
                 <input type="number" step="0.0001" min="0" class="form-input cost-rate-in" data-backend="${escHtml(name)}"
-                  value="${r.in_per_k != null ? r.in_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="default" />
+                  value="${r.in_per_k != null ? r.in_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="${escHtml(t('load_cost_rates_config_default'))}" />
               </td>
               <td style="padding:4px 6px;text-align:right;">
                 <input type="number" step="0.0001" min="0" class="form-input cost-rate-out" data-backend="${escHtml(name)}"
-                  value="${r.out_per_k != null ? r.out_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="default" />
+                  value="${r.out_per_k != null ? r.out_per_k : ''}" style="width:80px;font-size:11px;text-align:right;" placeholder="${escHtml(t('load_cost_rates_config_default'))}" />
               </td>
             </tr>`;
           }).join('')}
         </tbody>
       </table>
       <div style="display:flex;gap:8px;padding:10px 0 4px;align-items:center;">
-        <button class="btn-primary" style="font-size:12px;" onclick="saveCostRates()">Save rates</button>
-        <button class="btn-secondary" style="font-size:12px;" onclick="resetCostRates()">Reset to defaults</button>
+        <button class="btn-primary" style="font-size:12px;" onclick="saveCostRates()">${escHtml(t('load_cost_rates_config_save_rates'))}</button>
+        <button class="btn-secondary" style="font-size:12px;" onclick="resetCostRates()">${escHtml(t('load_cost_rates_config_reset_to_defaults'))}</button>
         <span id="costRatesSaveStatus" style="font-size:11px;color:var(--text2);"></span>
       </div>`;
-  }).catch(e => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(_fedMsg(e, 'Failed to load cost rates.'))}</span>`; });
+  }).catch(e => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(_fedMsg(e, t('load_cost_rates_config_failed_to_load')))}</span>`; });
 }
 window.loadCostRatesConfig = loadCostRatesConfig;
 
@@ -69869,8 +69869,8 @@ function saveCostRates() {
     body: JSON.stringify({ rates }),
   }).then(() => {
     const s = document.getElementById('costRatesSaveStatus');
-    if (s) { s.textContent = t('state_saved') || 'Saved.'; s.style.color = 'var(--success,#22c55e)'; setTimeout(() => { if (s) s.textContent = ''; }, 2500); }
-  }).catch(() => showToast('Failed to save cost rates', 'error'));
+    if (s) { s.textContent = t('state_saved'); s.style.color = 'var(--success,#22c55e)'; setTimeout(() => { if (s) s.textContent = ''; }, 2500); }
+  }).catch(() => showToast(t('save_cost_rates_failed_to_save'), 'error'));
 }
 window.saveCostRates = saveCostRates;
 
@@ -69879,8 +69879,8 @@ function resetCostRates() {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rates: {} }),
-  }).then(() => { showToast('Cost rates reset to defaults', 'success', 2000); loadCostRatesConfig(); })
-    .catch(() => showToast('Failed to reset cost rates', 'error'));
+  }).then(() => { showToast(t('reset_cost_rates_reset_to_defaults'), 'success', 2000); loadCostRatesConfig(); })
+    .catch(() => showToast(t('reset_cost_rates_failed_to_reset'), 'error'));
 }
 window.resetCostRates = resetCostRates;
 
@@ -70201,21 +70201,21 @@ function loadCooldownStatus() {
     const reason = data?.reason || '';
     const remaining = untilMs ? Math.max(0, Math.ceil((untilMs - Date.now()) / 60000)) : 0;
     const statusHtml = active
-      ? `<span style="color:var(--warning,#f59e0b);font-weight:600;">&#9888; Active — ${remaining}m remaining${reason ? ' — ' + escHtml(reason) : ''}</span>`
-      : `<span style="color:var(--success,#22c55e);font-weight:600;">&#10003; No active cooldown</span>`;
+      ? `<span style="color:var(--warning,#f59e0b);font-weight:600;">&#9888; ${escHtml(t('load_cooldown_status_active_remaining', [remaining]))}${reason ? ' — ' + escHtml(reason) : ''}</span>`
+      : `<span style="color:var(--success,#22c55e);font-weight:600;">&#10003; ${escHtml(t('load_cooldown_status_no_active_cooldown'))}</span>`;
     el.innerHTML = `
       <div style="padding:4px 0 10px;font-size:12px;">${statusHtml}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
-        <span style="font-size:11px;color:var(--text2);white-space:nowrap;">Set for:</span>
+        <span style="font-size:11px;color:var(--text2);white-space:nowrap;">${escHtml(t('load_cooldown_status_set_for'))}</span>
         ${[15, 30, 60, 240, 480, 1440].map(m =>
           `<button class="btn-secondary obs-tap" style="font-size:11px;" onclick="setCooldown(${m})">${m >= 60 ? (m / 60) + 'h' : m + 'm'}</button>`
         ).join('')}
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
-        <input type="text" id="cooldownReason" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" placeholder="Reason (optional)" />
-        ${active ? `<button class="btn-secondary obs-tap" style="font-size:12px;background:rgba(239,68,68,0.15);color:#ef4444;" onclick="clearCooldown()">Clear</button>` : ''}
+        <input type="text" id="cooldownReason" class="form-input obs-tap obs-fluid" style="flex:1;font-size:11px;" placeholder="${escHtml(t('compute_drain_reason_label'))}" />
+        ${active ? `<button class="btn-secondary obs-tap" style="font-size:12px;background:rgba(239,68,68,0.15);color:#ef4444;" onclick="clearCooldown()">${escHtml(t('usage_backoff_clear'))}</button>` : ''}
       </div>`;
-  }).catch(() => { el.innerHTML = '<span style="color:var(--error);font-size:12px;">Failed to load cooldown status.</span>'; });
+  }).catch(() => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(t('load_cooldown_status_failed_to_load'))}</span>`; });
 }
 window.loadCooldownStatus = loadCooldownStatus;
 
@@ -70226,16 +70226,16 @@ function setCooldown(minutes) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ until_unix_ms: Date.now() + minutes * 60000, reason }),
   }).then(() => {
-    showToast('Cooldown set for ' + (minutes >= 60 ? (minutes / 60) + 'h' : minutes + 'm'), 'success', 2000);
+    showToast(t('set_cooldown_cooldown_set_for', [minutes >= 60 ? (minutes / 60) + 'h' : minutes + 'm']), 'success', 2000);
     loadCooldownStatus();
-  }).catch(() => showToast('Failed to set cooldown', 'error'));
+  }).catch(() => showToast(t('set_cooldown_failed_to_set'), 'error'));
 }
 window.setCooldown = setCooldown;
 
 function clearCooldown() {
   apiFetch('/api/cooldown', { method: 'DELETE' })
-    .then(() => { showToast('Cooldown cleared', 'success', 2000); loadCooldownStatus(); })
-    .catch(() => showToast('Failed to clear cooldown', 'error'));
+    .then(() => { showToast(t('clear_cooldown_cooldown_cleared'), 'success', 2000); loadCooldownStatus(); })
+    .catch(() => showToast(t('clear_cooldown_failed_to_clear'), 'error'));
 }
 window.clearCooldown = clearCooldown;
 
@@ -70351,19 +70351,18 @@ function loadBrandingPanel() {
   apiFetch('/api/splash/info').then(data => {
     el.innerHTML = `
       <div style="font-size:11px;color:var(--text2);padding:0 0 8px;">
-        Tagline and logo path are saved to <code>session.splash_tagline</code> and
-        <code>session.splash_logo_path</code> in config.
-        ${data.logo_url ? `<a href="${escHtml(data.logo_url)}" target="_blank" style="color:var(--accent);margin-left:4px;">View current logo</a>` : ''}
+        ${t('load_branding_panel_saved_to_config', ['<code>session.splash_tagline</code>', '<code>session.splash_logo_path</code>'])}
+        ${data.logo_url ? `<a href="${escHtml(data.logo_url)}" target="_blank" style="color:var(--accent);margin-left:4px;">${escHtml(t('load_branding_panel_view_current_logo'))}</a>` : ''}
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;gap:6px;align-items:center;">
-          <label style="font-size:11px;width:90px;flex-shrink:0;">Tagline</label>
-          <input id="splashTagline" type="text" class="form-input" style="flex:1;font-size:11px;" placeholder="e.g. AI-powered dev assistant"
+          <label style="font-size:11px;width:90px;flex-shrink:0;">${escHtml(t('load_branding_panel_tagline'))}</label>
+          <input id="splashTagline" type="text" class="form-input" style="flex:1;font-size:11px;" placeholder="${escHtml(t('load_branding_panel_tagline_placeholder'))}"
             value="${escHtml(data.tagline||'')}" />
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
-          <label style="font-size:11px;width:90px;flex-shrink:0;">Logo path</label>
-          <input id="splashLogoPath" type="text" class="form-input" style="flex:1;font-size:11px;" placeholder="Absolute path to PNG/SVG on server" value="" />
+          <label style="font-size:11px;width:90px;flex-shrink:0;">${escHtml(t('load_branding_panel_logo_path'))}</label>
+          <input id="splashLogoPath" type="text" class="form-input" style="flex:1;font-size:11px;" placeholder="${escHtml(t('load_branding_panel_logo_path_placeholder'))}" value="" />
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
           <label style="font-size:11px;width:130px;flex-shrink:0;">${t('settings_splash_min_seconds')}</label>
@@ -70376,7 +70375,7 @@ function loadBrandingPanel() {
         </div>
         <div style="font-size:10px;opacity:0.65;margin:0 0 6px 136px;">${t('settings_splash_min_seconds_new_version_hint')}</div>
         <div style="display:flex;gap:6px;padding-top:2px;">
-          <button class="btn-primary" style="font-size:11px;" onclick="saveBranding()">Save</button>
+          <button class="btn-primary" style="font-size:11px;" onclick="saveBranding()">${escHtml(t('btn_save'))}</button>
           <span id="brandingSaveStatus" style="font-size:10px;color:var(--text2);align-self:center;"></span>
         </div>
       </div>`;
@@ -70388,7 +70387,7 @@ function loadBrandingPanel() {
       const nv = document.getElementById('splashMinSecondsNewVersion');
       if (nv) nv.value = (cfg && cfg.ui && cfg.ui.splash_min_seconds_new_version != null) ? cfg.ui.splash_min_seconds_new_version : 9;
     }).catch(() => {});
-  }).catch(e => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(_fedMsg(e, 'Failed to load splash info.'))}</span>`; });
+  }).catch(e => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(_fedMsg(e, t('load_branding_panel_failed_to_load')))}</span>`; });
 }
 window.loadBrandingPanel = loadBrandingPanel;
 // splashSecondsEntry validates one splash minimum-dwell entry the same way
@@ -70408,9 +70407,9 @@ window.saveBranding = function() {
   const tagline = (document.getElementById('splashTagline')||{}).value||'';
   const logoPath = (document.getElementById('splashLogoPath')||{}).value||'';
   const minSeconds = splashSecondsEntry((document.getElementById('splashMinSeconds')||{}).value);
-  if (minSeconds === null) { showToast('Enter a whole number of seconds from 0 to 60', 'error'); return; }
+  if (minSeconds === null) { showToast(t('save_branding_enter_whole_number'), 'error'); return; }
   const minSecondsNewVersion = splashSecondsEntry((document.getElementById('splashMinSecondsNewVersion')||{}).value);
-  if (minSecondsNewVersion === null) { showToast('Enter a whole number of seconds from 0 to 60', 'error'); return; }
+  if (minSecondsNewVersion === null) { showToast(t('save_branding_enter_whole_number'), 'error'); return; }
   apiFetch('/api/config', {
     method: 'PUT',
     headers: {'Content-Type':'application/json'},
@@ -70422,8 +70421,8 @@ window.saveBranding = function() {
     }),
   }).then(() => {
     const s = document.getElementById('brandingSaveStatus');
-    if (s) { s.textContent = t('state_saved') || 'Saved.'; setTimeout(() => { if(s) s.textContent=''; }, 2500); }
-  }).catch(() => showToast('Failed to save branding', 'error'));
+    if (s) { s.textContent = t('state_saved'); setTimeout(() => { if(s) s.textContent=''; }, 2500); }
+  }).catch(() => showToast(t('save_branding_failed_to_save'), 'error'));
 };
 
 // ── BL220 Bundle F — Session Analytics ───────────────────────────────────────
@@ -70434,7 +70433,7 @@ function loadAnalyticsPanel() {
   const ranges = [7, 14, 30, 90];
   const selId = 'analyticsRange';
   el.innerHTML = `<div class="obs-row obs-row-flush" style="margin-bottom:8px;">
-    <label style="font-size:11px;">Range:</label>
+    <label style="font-size:11px;">${escHtml(t('load_analytics_panel_range'))}</label>
     <select id="${selId}" class="obs-tap" onchange="loadAnalyticsPanel()" style="font-size:11px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:2px 4px;">
       ${ranges.map(d => `<option value="${d}"${d===7?' selected':''}>${d}d</option>`).join('')}
     </select>
@@ -70445,20 +70444,20 @@ function loadAnalyticsPanel() {
   apiFetch(`/api/analytics?range=${range}d`).then(data => {
     const rate = document.getElementById('analyticsSuccessRate');
     if (rate && data.success_rate != null)
-      rate.textContent = `Success rate: ${(data.success_rate * 100).toFixed(1)}%`;
+      rate.textContent = t('load_analytics_panel_success_rate', [(data.success_rate * 100).toFixed(1)]);
     const buckets = data.buckets || [];
     const bucketsEl = document.getElementById('analyticsBuckets');
     if (!bucketsEl) return;
-    if (buckets.length === 0) { bucketsEl.textContent = t('stats_no_sessions_range') || 'No sessions in range.'; return; }
+    if (buckets.length === 0) { bucketsEl.textContent = t('stats_no_sessions_range'); return; }
     // API fields: session_count, completed, failed, killed (not total/errors)
     const maxTotal = Math.max(...buckets.map(b => b.session_count || 0), 1);
     bucketsEl.innerHTML = `<div class="obs-table-scroll"><table style="width:100%;border-collapse:collapse;font-size:11px;">
       <thead><tr style="opacity:0.5;">
-        <th style="text-align:left;padding:2px 4px;">Date</th>
-        <th style="text-align:right;padding:2px 4px;">Total</th>
-        <th style="text-align:right;padding:2px 4px;">OK</th>
-        <th style="text-align:right;padding:2px 4px;">Err</th>
-        <th style="text-align:left;padding:2px 4px 2px 8px;">Bar</th>
+        <th style="text-align:left;padding:2px 4px;">${escHtml(t('dash_series_date'))}</th>
+        <th style="text-align:right;padding:2px 4px;">${escHtml(t('stats_row_total'))}</th>
+        <th style="text-align:right;padding:2px 4px;">${escHtml(t('action_ok'))}</th>
+        <th style="text-align:right;padding:2px 4px;">${escHtml(t('load_analytics_panel_err'))}</th>
+        <th style="text-align:left;padding:2px 4px 2px 8px;">${escHtml(t('load_analytics_panel_bar'))}</th>
       </tr></thead><tbody>${
       buckets.map(b => {
         const total = b.session_count || 0;
@@ -70477,7 +70476,7 @@ function loadAnalyticsPanel() {
       }).join('')}</tbody></table></div>`;
   }).catch(() => {
     const bucketsEl = document.getElementById('analyticsBuckets');
-    if (bucketsEl) bucketsEl.innerHTML = '<span style="color:var(--error);">Failed to load analytics.</span>';
+    if (bucketsEl) bucketsEl.innerHTML = `<span style="color:var(--error);">${escHtml(t('load_analytics_panel_failed_to_load'))}</span>`;
   });
 }
 window.loadAnalyticsPanel = loadAnalyticsPanel;
@@ -71056,36 +71055,36 @@ function loadEvalsPanel() {
 window.loadEvalsPanel = loadEvalsPanel;
 
 function _renderEvalsPanel(panel, suites, runs) {
-  const intro = `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">${escHtml(t('evals_intro')||'Rubric-based grading suites at ~/.datawatch/evals/<name>.yaml. Replaces the legacy binary verifier.')}</div>`;
+  const intro = `<div style="font-size:11px;color:var(--text2);margin-bottom:8px;">${escHtml(t('evals_intro'))}</div>`;
   let suitesHtml = '';
   if (!suites || suites.length === 0) {
-    suitesHtml = `<div style="text-align:center;padding:8px;color:var(--text2);font-size:12px;">${escHtml(t('evals_empty_suites')||'No suites yet. Drop a YAML file into ~/.datawatch/evals/ and reload.')}</div>`;
+    suitesHtml = `<div style="text-align:center;padding:8px;color:var(--text2);font-size:12px;">${escHtml(t('evals_empty_suites'))}</div>`;
   } else {
     suitesHtml = suites.map(s => {
       const idJ = escHtml(JSON.stringify(s.name));
       const modeBadge = `<span style="font-size:9px;background:rgba(99,102,241,0.15);color:var(--accent,#6366f1);padding:1px 5px;border-radius:8px;margin-left:4px;">${escHtml(s.mode||'?')}</span>`;
       return `<div class="settings-row" style="padding:6px 4px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <strong style="font-size:12px;">${escHtml(s.name)}</strong>${modeBadge}
-        <span style="font-size:10px;color:var(--text2);">${escHtml(t('evals_threshold')||'threshold')} ${(s.pass_threshold||0).toFixed(2)}</span>
-        <span style="font-size:10px;color:var(--text2);">${(s.case_count||0)} ${escHtml(t('evals_cases')||'cases')}</span>
-        <button class="btn-primary" style="font-size:11px;padding:3px 8px;margin-left:auto;" onclick="evalsRun(${idJ})">${escHtml(t('evals_btn_run')||'Run')}</button>
+        <span style="font-size:10px;color:var(--text2);">${escHtml(t('evals_threshold'))} ${(s.pass_threshold||0).toFixed(2)}</span>
+        <span style="font-size:10px;color:var(--text2);">${(s.case_count||0)} ${escHtml(t('evals_cases'))}</span>
+        <button class="btn-primary" style="font-size:11px;padding:3px 8px;margin-left:auto;" onclick="evalsRun(${idJ})">${escHtml(t('evals_btn_run'))}</button>
       </div>`;
     }).join('');
   }
   let runsHtml = '';
   if (runs && runs.length > 0) {
-    runsHtml = `<div style="font-size:11px;font-weight:600;color:var(--text2);margin:10px 0 4px;">${escHtml(t('evals_recent')||'Recent Runs')}</div>` +
+    runsHtml = `<div style="font-size:11px;font-weight:600;color:var(--text2);margin:10px 0 4px;">${escHtml(t('evals_recent'))}</div>` +
       runs.map(r => {
         const passBadge = r.pass
-          ? `<span style="background:rgba(16,185,129,0.15);color:var(--success,#10b981);font-size:9px;padding:1px 5px;border-radius:8px;">PASS</span>`
-          : `<span style="background:rgba(239,68,68,0.15);color:var(--error,#ef4444);font-size:9px;padding:1px 5px;border-radius:8px;">FAIL</span>`;
+          ? `<span style="background:rgba(16,185,129,0.15);color:var(--success,#10b981);font-size:9px;padding:1px 5px;border-radius:8px;">${escHtml(t('evals_passed'))}</span>`
+          : `<span style="background:rgba(239,68,68,0.15);color:var(--error,#ef4444);font-size:9px;padding:1px 5px;border-radius:8px;">${escHtml(t('evals_failed'))}</span>`;
         const idJ = escHtml(JSON.stringify(r.id));
         return `<div style="padding:4px 4px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;font-size:11px;">
           ${passBadge}
           <strong>${escHtml(r.suite)}</strong>
-          <span style="color:var(--text2);">${(r.pass_rate*100).toFixed(0)}% (vs ${(r.threshold*100).toFixed(0)}%)</span>
+          <span style="color:var(--text2);">${(r.pass_rate*100).toFixed(0)}% ${escHtml(t('render_evals_panel_vs_threshold', [(r.threshold*100).toFixed(0)]))}</span>
           <span style="color:var(--text2);font-size:10px;font-family:monospace;">${escHtml(r.id.substring(0,8))}</span>
-          <button class="btn-icon" style="font-size:11px;padding:2px 6px;margin-left:auto;" onclick="evalsViewRun(${idJ})">${escHtml(t('evals_btn_detail')||'detail')}</button>
+          <button class="btn-icon" style="font-size:11px;padding:2px 6px;margin-left:auto;" onclick="evalsViewRun(${idJ})">${escHtml(t('evals_btn_detail'))}</button>
         </div>`;
       }).join('');
   }
@@ -71093,10 +71092,10 @@ function _renderEvalsPanel(panel, suites, runs) {
 }
 
 window.evalsRun = function(name) {
-  showToast((t('evals_running')||'Running ') + name + '…', 'info', 2000);
+  showToast(t('evals_running') + name + '…', 'info', 2000);
   apiFetch('/api/evals/run?suite=' + encodeURIComponent(name), { method: 'POST' })
     .then(run => {
-      const status = run.pass ? (t('evals_passed')||'PASS') : (t('evals_failed')||'FAIL');
+      const status = run.pass ? t('evals_passed') : t('evals_failed');
       showToast(name + ': ' + status + ' (' + (run.pass_rate*100).toFixed(0) + '%)', run.pass ? 'success' : 'error', 4000);
       loadEvalsPanel();
     })
