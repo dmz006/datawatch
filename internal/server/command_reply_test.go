@@ -541,16 +541,6 @@ func TestDaemonReplyStartedAttachSendAndKillAreCodedAndTheAttachCommandIsData(t 
 	}
 }
 
-func noticeText(t *testing.T, conn *websocket.Conn) string {
-	t.Helper()
-	d := wsNotification(t, conn)
-	args, _ := d["args"].([]any)
-	if !reflect.DeepEqual(sortedKeys(d), []string{"args", "code"}) || d["code"] != "command_output" || len(args) != 1 {
-		t.Fatalf("notice = %v, want code command_output with one arg and nothing else", d)
-	}
-	return args[0].(string)
-}
-
 func settleWS(t *testing.T, conn *websocket.Conn) {
 	t.Helper()
 	probe, _ := json.Marshal(map[string]any{"type": "command", "data": map[string]string{"text": "xyzzy"}})

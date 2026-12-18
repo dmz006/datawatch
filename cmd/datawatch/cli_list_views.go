@@ -156,9 +156,9 @@ func printAlertRows(w io.Writer, rows []alertRow) error {
 		if len(ts) > 19 {
 			ts = ts[:19]
 		}
-		fmt.Fprintf(w, " %s [%s] %s — %s\n", marker, a.Level, ts, lines[i].title)
+		_, _ = fmt.Fprintf(w, " %s [%s] %s — %s\n", marker, a.Level, ts, lines[i].title)
 		if lines[i].body != "" {
-			fmt.Fprintf(w, "     %s\n", lines[i].body)
+			_, _ = fmt.Fprintf(w, "     %s\n", lines[i].body)
 		}
 	}
 	return nil

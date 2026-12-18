@@ -37,5 +37,8 @@ func (s *runState) recordedChangelogDraft(id string) []byte {
 		log.Printf("[merge-pipeline] changelog entry of Automaton %s: %v", id, err)
 		return nil
 	}
+	if !preview.Enabled {
+		return nil
+	}
 	return []byte(preview.Content)
 }

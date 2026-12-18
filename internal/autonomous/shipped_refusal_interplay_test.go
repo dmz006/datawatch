@@ -144,6 +144,7 @@ func TestLaneFillReportsShippedNotPauseForShippedAutomaton(t *testing.T) {
 func TestShippedRefusalWinsOverAttemptCap(t *testing.T) {
 	r := newCapRig(t, t.TempDir(), noBackoff(2))
 	r.addPRD(t)
+	r.m.SeedAttemptCounts()
 	r.m.Store().MutatePRD(r.prd.ID, func(p *PRD) bool {
 		p.MergedInRelease, p.MergeCommit = shippedRelease, shippedCommit
 		return true

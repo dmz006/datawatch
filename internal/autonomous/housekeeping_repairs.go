@@ -278,7 +278,7 @@ func (r *Repairer) handle(ctx context.Context, rep Repair, mode string, f Repair
 	step := "repair:" + group
 	held := r.hooks.Ledger.Blocked(f.Subject, step, time.Time{}, rec.At, RefusalRetryHold) &&
 		strings.HasPrefix(r.hooks.Ledger.ReasonFor(f.Subject, step), "skipped as unsafe")
-	if led := r.hooks.Ledger; led != nil && !(said && held) {
+	if led := r.hooks.Ledger; led != nil && (!said || !held) {
 		switch rec.Kind {
 		case RepairFailed, RepairSkippedUnsafe:
 			led.RecordFirst(f.Subject, step, rec.Done, rec.At)

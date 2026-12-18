@@ -30,14 +30,6 @@ func otherNoticeStore(t *testing.T) *alertspkg.Store {
 	return store
 }
 
-func wantExternalNotice(t *testing.T, n alertspkg.Notice, level alertspkg.Level) (title, body string) {
-	t.Helper()
-	if n.Code() != "external" || n.Level() != level || len(n.Args()) != 2 {
-		t.Fatalf("notice = code %q level %q args %q, want external %q with two args", n.Code(), n.Level(), n.Args(), level)
-	}
-	return n.Text()
-}
-
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 func TestAlertNoticeOtherStoreSinksKeepLevelSessionAndSource(t *testing.T) {
 	store := otherNoticeStore(t)

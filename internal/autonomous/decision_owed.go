@@ -36,13 +36,6 @@ type OwedDecision struct {
 	WaitingNoticed bool `json:"waiting_noticed,omitempty"`
 }
 
-// Reason codes of the notice that a decision waits: the task is parked on
-// another open question, or an earlier decision line is not typed yet.
-const (
-	deliveryOtherQuestionOpen = "other_question_open"
-	deliveryEarlierUnfinished = "earlier_line_unfinished"
-)
-
 // owedQuestion reports whether the question is one a task's worker waits for.
 func owedQuestion(q *Question) bool {
 	return q.Blocking && q.TaskID != "" && q.AskerKind != QuestionAskerSystem && !isHeldQuestion(q)

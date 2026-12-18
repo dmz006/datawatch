@@ -302,7 +302,7 @@ func TestPlanLinkWarningDaemonStartWiresTheAlert(t *testing.T) {
 	}
 	d.say(http.MethodPost, "/api/autonomous/prds", fmt.Sprintf(`{"spec":"daemon work","project_dir":%q}`, project))
 	d.waitFor("the alert", func() bool {
-		return strings.Contains(d.say(http.MethodGet, "/api/alerts", ""), "Automaton not linked to a plan")
+		return strings.Contains(d.say(http.MethodGet, "/api/alerts", ""), "automaton_not_linked_to_plan")
 	})
 }
 
