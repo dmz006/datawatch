@@ -161,7 +161,7 @@ async function drive(bundleObj) {
   h.sb.loadDeviceAliasesPanel();
   await tick();
   grab();
-  return { h, seen: h.toasts.map(x => x.msg).concat(drawn).join('\n') };
+  return { h, drawn, seen: h.toasts.map(x => x.msg).concat(drawn).join('\n') };
 }
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
@@ -255,72 +255,6 @@ function pseudoHostile() {
   }
   return out;
 }
-
-async function drive(bundleObj) {
-  const h = boot(bundleObj);
-  const drawn = [];
-  const grab = () => {
-    for (const id of ['pushNotificationsPanel', 'deviceAliasesList', 'kgPanel', 'kgResults']) {
-      const e = h.ids[id];
-      drawn.push(String(e.innerHTML || '') + String(e.textContent || ''));
-    }
-  };
-  h.reply(() => Promise.resolve({ registrations: [{ id: 'r1', endpoint: 'https://x' }], aliases: [], success: true, model: 'm1', dimensions: 7, triples: [] }));
-  h.sb.loadPushPanel();
-  h.sb.loadDeviceAliasesPanel();
-  h.sb.loadKgPanel();
-  await tick();
-  grab();
-  h.reply((url) => Promise.resolve(url.includes('device-aliases') ? [{ alias: 'a', server: 's' }] : { registrations: [], triples: [{ subject: 's', predicate: 'p', object: 'o' }], success: true, model: 'm1', dimensions: 7 }));
-  h.sb.loadPushPanel();
-  h.sb.loadDeviceAliasesPanel();
-  await tick();
-  grab();
-  h.reply(() => Promise.resolve({ success: true, model: 'm1', dimensions: 7, triples: [{ subject: 's', predicate: 'p', object: 'o' }] }));
-  h.sb.kgQuery();
-  await tick();
-  grab();
-  h.reply(() => Promise.resolve({ success: true, model: 'm1', dimensions: 7, triples: [{ subject: 's', predicate: 'p', object: 'o' }, { subject: 's2', predicate: 'p', object: 'o' }] }));
-  h.sb.kgQuery();
-  await tick();
-  grab();
-  h.reply(() => Promise.resolve({ success: true, triples: [] }));
-  h.sb.kgQuery();
-  await tick();
-  grab();
-  h.sb.pushRegister();
-  h.sb.aliasCreate();
-  h.sb.kgAddTriple();
-  h.ids.pushEndpointInput.value = 'https://up.example.com/UP';
-  h.ids.aliasName.value = 'a';
-  h.ids.aliasServer.value = 's';
-  h.ids.kgSubject.value = 's';
-  h.ids.kgPredicate.value = 'p';
-  h.ids.kgObject.value = 'o';
-  h.reply(() => Promise.resolve({ success: true, model: 'm1', dimensions: 7 }));
-  h.sb.pushRegister();
-  h.sb.pushUnregister('r1');
-  h.sb.pushSendTest();
-  h.sb.aliasCreate();
-  h.sb.aliasDelete('a');
-  h.sb.kgAddTriple();
-  h.sb.testMemoryConnection();
-  h.sb.testAndEnableMemory({ checked: true });
-  await tick();
-  h.reply(() => Promise.resolve({ success: false, error: 'e1' }));
-  h.sb.testMemoryConnection();
-  h.sb.testAndEnableMemory({ checked: true });
-  await tick();
-  h.reply(() => Promise.reject(new Error('a1')));
-  h.sb.testMemoryConnection();
-  h.sb.testAndEnableMemory({ checked: true });
-  h.sb.loadPushPanel();
-  h.sb.loadDeviceAliasesPanel();
-  await tick();
-  grab();
-  return { h, drawn, seen: h.toasts.map(x => x.msg).concat(drawn).join('\n') };
-}
-
 
 // Source: AGENT.md "Localization Rule" (translated text is shown through t() and escaped when drawn into markup)
 test('every key drawn into markup is HTML-escaped', async () => {
