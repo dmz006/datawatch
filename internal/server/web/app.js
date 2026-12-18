@@ -64351,14 +64351,14 @@ function loadFederationPeersPanel() {
     const obsPeers = obsRes && Array.isArray(obsRes.peers) ? obsRes.peers : [];
     for (const o of obsPeers) { if (o && o.name) obsBy[o.name] = o; }
     if (!Array.isArray(peers) || peers.length === 0) {
-      el.innerHTML = `<div style="color:var(--text2);font-size:12px;padding:4px 0;">No federation peers registered.</div>`;
+      el.innerHTML = `<div style="color:var(--text2);font-size:12px;padding:4px 0;">${escHtml(t('load_federation_peers_panel_no_peers_registered'))}</div>`;
       return;
     }
     el.innerHTML = peers.map(p => {
-      const caps = (p.capabilities || []).join(', ') || 'none';
+      const caps = (p.capabilities || []).join(', ') || t('load_federation_peers_panel_none');
       const enabledDot = p.enabled
-        ? `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:4px;" title="enabled"></span>`
-        : `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#6b7280;margin-right:4px;" title="disabled"></span>`;
+        ? `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:4px;" title="${escHtml(t('stats_label_enabled'))}"></span>`
+        : `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#6b7280;margin-right:4px;" title="${escHtml(t('disabled'))}"></span>`;
       const safeName = escHtml(p.name);
       const safeURL = escHtml(p.url || '');
       const safeCaps = escHtml(caps);
@@ -64378,23 +64378,23 @@ function loadFederationPeersPanel() {
         src = 'pull';
       }
       const srcBadge = src
-        ? `<span style="font-size:10px;background:var(--bg3,#2d3148);padding:1px 6px;border-radius:10px;" title="${escHtml(t('federation_observer_pull_source')||'Source')}">${escHtml(t('federation_observer_pull_source_' + src) || src)}</span>`
+        ? `<span style="font-size:10px;background:var(--bg3,#2d3148);padding:1px 6px;border-radius:10px;" title="${escHtml(t('federation_observer_pull_source'))}">${escHtml(t('federation_observer_pull_source_' + src) || src)}</span>`
         : '';
       const staleBadge = stale
-        ? `<span style="font-size:10px;background:rgba(245,158,11,0.15);color:#f59e0b;padding:1px 6px;border-radius:10px;" title="${escHtml((t('federation_observer_pull_stale')||'stale') + (staleReason ? ' — ' + staleReason : ''))}">⚠ ${escHtml(t('federation_observer_pull_stale')||'stale')}${staleReason ? escHtml(' · ' + staleReason) : ''}</span>`
+        ? `<span style="font-size:10px;background:rgba(245,158,11,0.15);color:#f59e0b;padding:1px 6px;border-radius:10px;" title="${escHtml(t('federation_observer_pull_stale') + (staleReason ? ' — ' + staleReason : ''))}">⚠ ${escHtml(t('federation_observer_pull_stale'))}${staleReason ? escHtml(' · ' + staleReason) : ''}</span>`
         : '';
       return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap;">
         <span>${enabledDot}<strong>${safeName}</strong></span>
         <span style="color:var(--text2);font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;" title="${safeURL}">${safeURL}</span>
         ${srcBadge}
         ${staleBadge}
-        <span style="font-size:10px;background:var(--bg3,#2d3148);padding:1px 6px;border-radius:10px;" title="${t('federation_cap_group_label')||'Capability Group'}">${safeCaps}</span>
-        <button class="btn-secondary" style="font-size:10px;padding:2px 7px;" onclick="${escHtml(`testFedPeer(${JSON.stringify(p.name)})`)}">${t('federation_peer_test_btn')||'Test'}</button>
-        <button class="btn-secondary" style="font-size:10px;padding:2px 7px;color:#ef4444;" onclick="${escHtml(`deleteFedPeer(${JSON.stringify(p.name)})`)}">${t('federation_peer_delete_btn')||'Delete'}</button>
+        <span style="font-size:10px;background:var(--bg3,#2d3148);padding:1px 6px;border-radius:10px;" title="${escHtml(t('federation_cap_group_label'))}">${safeCaps}</span>
+        <button class="btn-secondary" style="font-size:10px;padding:2px 7px;" onclick="${escHtml(`testFedPeer(${JSON.stringify(p.name)})`)}">${escHtml(t('federation_peer_test_btn'))}</button>
+        <button class="btn-secondary" style="font-size:10px;padding:2px 7px;color:#ef4444;" onclick="${escHtml(`deleteFedPeer(${JSON.stringify(p.name)})`)}">${escHtml(t('federation_peer_delete_btn'))}</button>
       </div>`;
     }).join('');
     }).catch(err => {
-      el.innerHTML = `<div style="color:#ef4444;font-size:12px;padding:4px 0;">Error: ${escHtml(String(err))}</div>`;
+      el.innerHTML = `<div style="color:#ef4444;font-size:12px;padding:4px 0;">${escHtml(t('common_error_detail', [String(err)]))}</div>`;
     });
 }
 window.loadFederationPeersPanel = loadFederationPeersPanel;
@@ -64464,7 +64464,7 @@ function fedMatchDecision(id, action) {
   if (action !== 'confirm' && action !== 'reject') return;
   apiFetch('/api/federation/fingerprint-matches/' + encodeURIComponent(id) + '/' + action, { method: 'POST' })
     .then(() => {
-      showToast('✓ ' + (action === 'confirm' ? 'confirmed' : 'rejected') + ': ' + id, 'success', 2000);
+      showToast(t(action === 'confirm' ? 'fed_match_decision_confirmed' : 'fed_match_decision_rejected', [id]), 'success', 2000);
       loadFingerprintMatchesPanel();
     })
     .catch(e => showToast('✕ ' + (e.message || e), 'error', 3000));
@@ -64538,8 +64538,8 @@ function submitFedPeerForm() {
   const capsRaw = getBadgeInputValue('fedPeerFormCaps');
   const errEl = document.getElementById('fedPeerFormError');
 
-  if (!name) { if (errEl) { errEl.textContent = 'Name is required'; errEl.style.display = ''; } return; }
-  if (!url) { if (errEl) { errEl.textContent = 'URL is required'; errEl.style.display = ''; } return; }
+  if (!name) { if (errEl) { errEl.textContent = t('submit_fed_peer_form_name_required'); errEl.style.display = ''; } return; }
+  if (!url) { if (errEl) { errEl.textContent = t('submit_fed_peer_form_url_required'); errEl.style.display = ''; } return; }
 
   const channelIdentityRaw = (document.getElementById('fedPeerFormChannelIdentity') || {}).value || '';
   const tlsSkipVerify = !!(document.getElementById('fedPeerFormTLSSkipVerify') || {}).checked;
@@ -64597,7 +64597,7 @@ function submitFedPeerForm() {
     body: JSON.stringify(body),
   }).then(resp => {
     if (resp.status === 403) {
-      if (errEl) { errEl.textContent = t('federation_peer_readonly_hint') || 'Read-only (peer token)'; errEl.style.display = ''; }
+      if (errEl) { errEl.textContent = t('federation_peer_readonly_hint'); errEl.style.display = ''; }
       return;
     }
     if (!resp.ok) { resp.text().then(t => { if (errEl) { errEl.textContent = t; errEl.style.display = ''; } }); return; }
@@ -64618,23 +64618,23 @@ function testFedPeer(name) {
     headers: { ...(window._authHeaders || {}) },
   }).then(r => r.json()).then(d => {
     _surfaceResponseWarnings(d);
-    const msg = d.ok ? `OK — ${d.latency_ms}ms (${d.version || 'unknown version'})` : `FAIL: ${d.error || 'no error'}`;
-    showToast('federation peer test: ' + name + ' → ' + msg);
-  }).catch(err => showToast('test error: ' + String(err)));
+    const msg = d.ok ? t('test_fed_peer_ok', [d.latency_ms, d.version || t('test_fed_peer_unknown_version')]) : t('test_fed_peer_fail', [d.error || t('test_fed_peer_no_error')]);
+    showToast(t('test_fed_peer_result', [name, msg]));
+  }).catch(err => showToast(t('test_fed_peer_test_error', [String(err)])));
 }
 window.testFedPeer = testFedPeer;
 
 function deleteFedPeer(name) {
-  if (!confirm('Delete federation peer "' + name + '"?')) return;
+  if (!confirm(t('delete_fed_peer_confirm_delete', [name]))) return;
   // Proxy-aware (version-skew audit): _apiPath routes to the selected
   // peer (no-op for local/all).
   fetch(_apiPath('/api/federation/peers/' + encodeURIComponent(name)), {
     method: 'DELETE',
     headers: { ...(window._authHeaders || {}) },
   }).then(resp => {
-    if (resp.status === 403) { showToast(t('federation_peer_readonly_hint') || 'Read-only (peer token)'); return; }
+    if (resp.status === 403) { showToast(t('federation_peer_readonly_hint')); return; }
     loadFederationPeersPanel();
-  }).catch(err => showToast('delete error: ' + String(err)));
+  }).catch(err => showToast(t('delete_fed_peer_delete_error', [String(err)])));
 }
 window.deleteFedPeer = deleteFedPeer;
 
@@ -64739,21 +64739,21 @@ function loadToolingPanel() {
   apiFetch('/api/tooling/status').then(data => {
     const backends = Array.isArray(data.backends) ? data.backends : (data.status ? [data.status] : []);
     if (backends.length === 0) {
-      el.innerHTML = '<div style="opacity:0.7;font-size:12px;padding:8px 12px;">No backends configured.</div>';
+      el.innerHTML = `<div style="opacity:0.7;font-size:12px;padding:8px 12px;">${escHtml(t('load_tooling_panel_no_backends'))}</div>`;
       return;
     }
     el.innerHTML = backends.map(b => {
-      const present = (b.present||[]).join(', ') || 'none';
-      const ignored = b.ignored ? '✓' : '⚠ not ignored';
+      const present = (b.present||[]).join(', ') || t('load_tooling_panel_none');
+      const ignored = b.ignored ? '✓' : t('load_tooling_panel_not_ignored');
       return `<div style="padding:6px 12px;border-top:1px solid var(--border);font-size:12px;display:flex;gap:8px;align-items:center;">
         <code style="width:90px;color:var(--accent);">${escHtml(b.backend)}</code>
-        <span style="flex:1;color:var(--text2);">present: ${escHtml(present)}</span>
-        <span style="font-size:11px;color:${b.ignored?'var(--ok, #4caf50)':'var(--warn, #ff9800)'};">${ignored}</span>
+        <span style="flex:1;color:var(--text2);">${escHtml(t('load_tooling_panel_present', [present]))}</span>
+        <span style="font-size:11px;color:${b.ignored?'var(--ok, #4caf50)':'var(--warn, #ff9800)'};">${escHtml(ignored)}</span>
         <button class="btn-secondary" style="font-size:10px;padding:2px 6px;" onclick="${escHtml(`toolingGitignore(${JSON.stringify(b.backend)})`)}">gitignore</button>
-        <button class="btn-secondary" style="font-size:10px;padding:2px 6px;color:var(--error);" onclick="${escHtml(`toolingCleanup(${JSON.stringify(b.backend)})`)}">cleanup</button>
+        <button class="btn-secondary" style="font-size:10px;padding:2px 6px;color:var(--error);" onclick="${escHtml(`toolingCleanup(${JSON.stringify(b.backend)})`)}">${escHtml(t('load_tooling_panel_cleanup'))}</button>
       </div>`;
     }).join('');
-  }).catch(() => { el.innerHTML = '<span style="color:var(--error);font-size:12px;padding:8px 12px;">Failed to load tooling status.</span>'; });
+  }).catch(() => { el.innerHTML = `<span style="color:var(--error);font-size:12px;padding:8px 12px;">${escHtml(t('load_tooling_panel_failed_to_load'))}</span>`; });
 }
 window.loadToolingPanel = loadToolingPanel;
 window.toolingGitignore = function(backend) {
@@ -64777,19 +64777,19 @@ function loadFileServicePanel() {
     const peers = Array.isArray(data.peers) ? data.peers : [];
     const discs = Array.isArray(data.discussions) ? data.discussions : [];
     const peerHtml = peers.length
-      ? peers.map(p => `<div style="padding:2px 0;"><code style="color:var(--accent);">${escHtml(p.name)}</code> — ${p.file_count} file(s), ${p.bytes} bytes</div>`).join('')
-      : `<div style="opacity:0.7;">(no peer subdirectories)</div>`;
+      ? peers.map(p => `<div style="padding:2px 0;"><code style="color:var(--accent);">${escHtml(p.name)}</code> ${escHtml(t('load_file_service_panel_files_bytes', [p.file_count, p.bytes]))}</div>`).join('')
+      : `<div style="opacity:0.7;">${escHtml(t('load_file_service_panel_no_peer_subdirectories'))}</div>`;
     const discHtml = discs.length
-      ? discs.map(d => `<div style="padding:2px 0;"><code style="color:var(--accent);">${escHtml(d.name)}</code> — ${d.file_count} file(s), ${d.bytes} bytes</div>`).join('')
-      : `<div style="opacity:0.7;">(no discussion subdirectories)</div>`;
+      ? discs.map(d => `<div style="padding:2px 0;"><code style="color:var(--accent);">${escHtml(d.name)}</code> ${escHtml(t('load_file_service_panel_files_bytes', [d.file_count, d.bytes]))}</div>`).join('')
+      : `<div style="opacity:0.7;">${escHtml(t('load_file_service_panel_no_discussion_subdirectories'))}</div>`;
     el.innerHTML = `
-      <div style="margin-bottom:4px;font-size:11px;color:var(--text2);">Root: <code>${escHtml(data.root||'')}</code></div>
-      <div style="font-weight:600;margin-top:4px;">${escHtml(t('files_peer_files')||'Peer files')}</div>
+      <div style="margin-bottom:4px;font-size:11px;color:var(--text2);">${t('load_file_service_panel_root', [`<code>${escHtml(data.root||'')}</code>`])}</div>
+      <div style="font-weight:600;margin-top:4px;">${escHtml(t('files_peer_files'))}</div>
       ${peerHtml}
-      <div style="font-weight:600;margin-top:6px;">${escHtml(t('files_discussion_files')||'Discussion files')}</div>
+      <div style="font-weight:600;margin-top:6px;">${escHtml(t('files_discussion_files'))}</div>
       ${discHtml}
     `;
-  }).catch(e => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(_fedMsg(e, 'Failed to load file service metadata.'))}</span>`; });
+  }).catch(e => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(_fedMsg(e, t('load_file_service_panel_failed_to_load')))}</span>`; });
 }
 window.loadFileServicePanel = loadFileServicePanel;
 
@@ -64831,17 +64831,17 @@ function loadDiscussionPanel() {
   apiFetch('/api/memory/discussion').then(data => {
     const ids = Array.isArray(data.discussions) ? data.discussions : [];
     if (!ids.length) {
-      el.innerHTML = '<div style="opacity:0.7;">(no discussion scopes yet)</div>';
+      el.innerHTML = `<div style="opacity:0.7;">${escHtml(t('load_discussion_panel_no_scopes_yet'))}</div>`;
       return;
     }
     el.innerHTML = ids.map(id =>
       `<div style="padding:2px 0;display:flex;align-items:center;gap:8px;">
         <code style="color:var(--accent);flex:1;">${escHtml(id)}</code>
         <button class="btn-secondary" style="font-size:11px;padding:2px 6px;"
-          onclick="${escHtml(`discussionViewEntries(${JSON.stringify(id)})`)}">${escHtml(t('memory_recall') || 'Recall')}</button>
+          onclick="${escHtml(`discussionViewEntries(${JSON.stringify(id)})`)}">${escHtml(t('memory_recall'))}</button>
       </div>`
     ).join('');
-  }).catch(() => { el.innerHTML = '<span style="color:var(--error);font-size:12px;">Failed to load discussion scopes.</span>'; });
+  }).catch(() => { el.innerHTML = `<span style="color:var(--error);font-size:12px;">${escHtml(t('load_discussion_panel_failed_to_load'))}</span>`; });
 }
 window.loadDiscussionPanel = loadDiscussionPanel;
 
@@ -64878,10 +64878,10 @@ function docsSearchRun() {
   if (!el || !out) return;
   const q = (el.value || '').trim();
   if (!q) { out.innerHTML = ''; return; }
-  out.innerHTML = '<em>Searching…</em>';
+  out.innerHTML = `<em>${escHtml(t('docs_search_run_searching'))}</em>`;
   apiFetch('/api/docs/search?q=' + encodeURIComponent(q) + '&limit=10').then(d => {
     const hits = (d && d.hits) || [];
-    if (!hits.length) { out.innerHTML = '<em>No matches.</em>'; return; }
+    if (!hits.length) { out.innerHTML = `<em>${escHtml(t('docs_search_run_no_matches'))}</em>`; return; }
     out.innerHTML = hits.map(h => {
       const link = `/diagrams.html#docs/${escHtml(h.path)}${h.anchor ? '#' + escHtml(h.anchor) : ''}`;
       return `<div style="border-bottom:1px solid var(--border);padding:6px 0;">
@@ -64908,10 +64908,10 @@ function loadDocsTrustPanel() {
         ${removable ? `<button class="btn-secondary" style="font-size:10px;padding:1px 6px;" onclick="${escHtml(`docsTrustRemove(${JSON.stringify(e.source)})`)}">×</button>` : ''}
       </div>`;
     }).join('');
-  }).catch(()=>{ trustEl.textContent = 'failed'; });
+  }).catch(()=>{ trustEl.textContent = t('load_docs_trust_panel_failed'); });
   apiFetch('/api/docs/trust/pending').then(d => {
     const p = (d && d.pending) || [];
-    if (!p.length) { pendEl.innerHTML = '<em style="opacity:0.6;">none</em>'; return; }
+    if (!p.length) { pendEl.innerHTML = `<em style="opacity:0.6;">${escHtml(t('load_docs_trust_panel_none'))}</em>`; return; }
     // BL274 S6 — bulk-select pending-trust UX. Deferred from S4/S5 polish.
     // Each row gets a checkbox; the toolbar above the rows enables Trust /
     // Dismiss for every checked source in one round-trip via POST
@@ -64919,21 +64919,21 @@ function loadDocsTrustPanel() {
     const toolbar = `<div style="display:flex;gap:6px;padding:4px 0;align-items:center;border-bottom:1px solid var(--border);margin-bottom:4px;">
       <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
         <input type="checkbox" id="docsPendingSelectAll" onchange="docsTrustToggleAll(this.checked)" />
-        <span>${escHtml(t('docs_pending_select_all')||'select all')}</span>
+        <span>${escHtml(t('docs_pending_select_all'))}</span>
       </label>
       <span style="flex:1;"></span>
-      <button class="btn-success" style="font-size:10px;padding:2px 8px;" onclick="docsTrustBulkAccept()">${escHtml(t('docs_pending_bulk_trust')||'Trust selected')}</button>
-      <button class="btn-secondary" style="font-size:10px;padding:2px 8px;" onclick="docsTrustBulkDismiss()">${escHtml(t('docs_pending_bulk_dismiss')||'Dismiss selected')}</button>
+      <button class="btn-success" style="font-size:10px;padding:2px 8px;" onclick="docsTrustBulkAccept()">${escHtml(t('docs_pending_bulk_trust'))}</button>
+      <button class="btn-secondary" style="font-size:10px;padding:2px 8px;" onclick="docsTrustBulkDismiss()">${escHtml(t('docs_pending_bulk_dismiss'))}</button>
     </div>`;
     const rows = p.map(e => `<div class="docs-pending-row" style="display:flex;align-items:center;gap:6px;padding:2px 0;">
       <input type="checkbox" class="docs-pending-cb" data-source="${escHtml(e.source)}" />
       <code style="flex:1;">${escHtml(e.source)}</code>
       <span style="font-size:10px;opacity:0.7;">${escHtml(e.detail||'')}</span>
-      <button class="btn-success" style="font-size:10px;padding:1px 6px;" onclick="${escHtml(`docsTrustAccept(${JSON.stringify(e.source)})`)}">${escHtml(t('docs_accept_btn')||'Trust')}</button>
-      <button class="btn-secondary" style="font-size:10px;padding:1px 6px;" onclick="${escHtml(`docsTrustDismiss(${JSON.stringify(e.source)})`)}">${escHtml(t('docs_dismiss_btn')||'Dismiss')}</button>
+      <button class="btn-success" style="font-size:10px;padding:1px 6px;" onclick="${escHtml(`docsTrustAccept(${JSON.stringify(e.source)})`)}">${escHtml(t('docs_accept_btn'))}</button>
+      <button class="btn-secondary" style="font-size:10px;padding:1px 6px;" onclick="${escHtml(`docsTrustDismiss(${JSON.stringify(e.source)})`)}">${escHtml(t('docs_dismiss_btn'))}</button>
     </div>`).join('');
     pendEl.innerHTML = toolbar + rows;
-  }).catch(e => { pendEl.textContent = _fedMsg(e, 'failed'); });
+  }).catch(e => { pendEl.textContent = _fedMsg(e, t('load_docs_trust_panel_failed')); });
 }
 
 // BL274 S6 — bulk-trust helpers.
@@ -64946,21 +64946,21 @@ function docsTrustSelectedSources() {
 }
 function docsTrustBulkAccept() {
   const sources = docsTrustSelectedSources();
-  if (!sources.length) { showToast('Select one or more sources first', 'info', 2000); return; }
+  if (!sources.length) { showToast(t('docs_trust_bulk_accept_select_sources_first'), 'info', 2000); return; }
   apiFetch('/api/docs/trust/accept', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sources }),
-  }).then(d => { showToast('Trusted ' + (d && d.added || sources.length) + ' source(s)', 'success', 2000); loadDocsTrustPanel(); })
+  }).then(d => { showToast(t('docs_trust_bulk_accept_trusted_count', [d && d.added || sources.length]), 'success', 2000); loadDocsTrustPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 }
 window.docsTrustBulkAccept = docsTrustBulkAccept;
 function docsTrustBulkDismiss() {
   const sources = docsTrustSelectedSources();
-  if (!sources.length) { showToast('Select one or more sources first', 'info', 2000); return; }
+  if (!sources.length) { showToast(t('docs_trust_bulk_accept_select_sources_first'), 'info', 2000); return; }
   apiFetch('/api/docs/trust/dismiss', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sources }),
-  }).then(d => { showToast('Dismissed ' + (d && d.dismissed || sources.length) + ' source(s)', 'success', 2000); loadDocsTrustPanel(); })
+  }).then(d => { showToast(t('docs_trust_bulk_dismiss_dismissed_count', [d && d.dismissed || sources.length]), 'success', 2000); loadDocsTrustPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 }
 window.docsTrustBulkDismiss = docsTrustBulkDismiss;
@@ -64968,7 +64968,7 @@ window.loadDocsTrustPanel = loadDocsTrustPanel;
 
 function docsTrustRemove(source) {
   apiFetch('/api/docs/trust/' + encodeURIComponent(source), { method: 'DELETE' })
-    .then(()=>{ showToast('Untrusted ' + source, 'success', 1500); loadDocsTrustPanel(); })
+    .then(()=>{ showToast(t('docs_trust_remove_untrusted', [source]), 'success', 1500); loadDocsTrustPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 }
 window.docsTrustRemove = docsTrustRemove;
@@ -64978,7 +64978,7 @@ function docsTrustAccept(source) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sources: [source] }),
-  }).then(()=>{ showToast('Trusted ' + source, 'success', 1500); loadDocsTrustPanel(); })
+  }).then(()=>{ showToast(t('docs_trust_accept_trusted', [source]), 'success', 1500); loadDocsTrustPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 }
 window.docsTrustAccept = docsTrustAccept;
@@ -64988,7 +64988,7 @@ function docsTrustDismiss(source) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sources: [source] }),
-  }).then(()=>{ showToast('Dismissed ' + source, 'success', 1500); loadDocsTrustPanel(); })
+  }).then(()=>{ showToast(t('docs_trust_dismiss_dismissed', [source]), 'success', 1500); loadDocsTrustPanel(); })
     .catch(e => showToast(String(e.message||e), 'error'));
 }
 window.docsTrustDismiss = docsTrustDismiss;
@@ -64996,9 +64996,9 @@ window.docsTrustDismiss = docsTrustDismiss;
 function docsTrustExport() {
   apiFetch('/api/docs/trust/export').then(d => {
     showModal({
-      title: 'Trust list — YAML for config.yaml',
+      title: t('docs_trust_export_title'),
       body: `<pre style="background:var(--bg2);padding:10px;border-radius:4px;font-size:11px;white-space:pre-wrap;">${escHtml(d.yaml_snippet || '')}</pre>
-        <div style="font-size:11px;color:var(--text2);margin-top:6px;">Paste this into your config.yaml's docs_search.trust block to make runtime trust survive a wipe.</div>`,
+        <div style="font-size:11px;color:var(--text2);margin-top:6px;">${escHtml(t('docs_trust_export_paste_this_into'))}</div>`,
     });
   }).catch(e => showToast(String(e.message||e), 'error'));
 }
@@ -65637,10 +65637,10 @@ function loadPluginsPanel() {
     const renderPlugin = (p, isNative) => {
       const on = !!p.enabled;
       const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${on?'var(--success,#10b981)':'var(--text2)'};margin-right:6px;flex-shrink:0;"></span>`;
-      const tag = isNative ? `<span style="opacity:0.55;font-size:10px;border:1px solid var(--text2);border-radius:3px;padding:0 4px;margin-left:4px;">native</span>` : '';
+      const tag = isNative ? `<span style="opacity:0.55;font-size:10px;border:1px solid var(--text2);border-radius:3px;padding:0 4px;margin-left:4px;">${escHtml(t('load_plugins_panel_native_tag'))}</span>` : '';
       const ver = p.version ? ` <span style="opacity:0.6;font-size:11px;">v${escHtml(p.version)}</span>` : '';
       const desc = p.description ? `<div style="opacity:0.6;font-size:11px;margin-top:2px;">${escHtml(p.description)}</div>` : '';
-      const lastErr = p.last_error ? `<div style="color:var(--error);font-size:11px;margin-top:2px;" title="${escHtml(p.last_error)}">⚠ last error</div>` : '';
+      const lastErr = p.last_error ? `<div style="color:var(--error);font-size:11px;margin-top:2px;" title="${escHtml(p.last_error)}">${escHtml(t('load_plugins_panel_last_error'))}</div>` : '';
       // BL244 — Manifest v2.1 optional sections.
       const commCmds = (p.comm_commands && p.comm_commands.length)
         ? `<div style="font-size:11px;margin-top:3px;opacity:0.8;"><strong>${escHtml(t('plugin_detail_comm_commands'))}:</strong> ${p.comm_commands.map(c=>escHtml(c.name)).join(', ')}</div>` : '';
@@ -65673,16 +65673,16 @@ function loadPluginsPanel() {
         serviceModelsAnchors.push({ name: String(p.name), anchorId });
         modelsAnchor = `<div id="${anchorId}"></div>`;
       }
-      const acts = isNative ? '' : `<button class="btn-icon" style="font-size:11px;padding:2px 8px;white-space:nowrap;" onclick="pluginAction('${escHtml(p.name)}','${on?'disable':'enable'}')">${on?'Disable':'Enable'}</button>`;
+      const acts = isNative ? '' : `<button class="btn-icon" style="font-size:11px;padding:2px 8px;white-space:nowrap;" onclick="pluginAction('${escHtml(p.name)}','${on?'disable':'enable'}')">${escHtml(t(on ? 'load_plugins_panel_disable' : 'load_plugins_panel_enable'))}</button>`;
       return `<div style="padding:8px 0;border-top:1px solid var(--border);display:flex;align-items:flex-start;gap:8px;">
         <div style="flex:1;">${dot}<strong>${escHtml(p.name)}</strong>${tag}${ver}${desc}${lastErr}${commCmds}${cliSubs}${mobileSec}${sessInj}${svcCard}${modelsAnchor}${tokensAnchor}</div>
         ${acts}
       </div>`;
     };
-    panel.innerHTML = `<button class="btn-primary" style="font-size:12px;padding:6px 16px;margin-bottom:12px;" onclick="pluginReload()">Reload plugins</button>`
-      + (native.length ? `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:4px;">Native</div>${native.map(p=>renderPlugin(p,true)).join('')}` : '')
-      + `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-top:12px;margin-bottom:4px;">Subprocess</div>`
-      + (subs.length ? subs.map(p=>renderPlugin(p,false)).join('') : '<div style="opacity:0.7;">no subprocess plugins installed</div>');
+    panel.innerHTML = `<button class="btn-primary" style="font-size:12px;padding:6px 16px;margin-bottom:12px;" onclick="pluginReload()">${escHtml(t('load_plugins_panel_reload_plugins'))}</button>`
+      + (native.length ? `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-bottom:4px;">${escHtml(t('load_plugins_panel_native'))}</div>${native.map(p=>renderPlugin(p,true)).join('')}` : '')
+      + `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;opacity:0.6;margin-top:12px;margin-bottom:4px;">${escHtml(t('load_plugins_panel_subprocess'))}</div>`
+      + (subs.length ? subs.map(p=>renderPlugin(p,false)).join('') : `<div style="opacity:0.7;">${escHtml(t('load_plugins_panel_no_subprocess_plugins'))}</div>`);
     // Fill the model-use and tokens panels (one extra GET per service
     // plugin each) now that the anchors exist in the DOM.
     for (const mod of serviceModelsAnchors) {
@@ -69687,7 +69687,7 @@ window.orchDeleteGraph = function(id) {
 };
 
 function killOrphanedTmux() {
-  showConfirmModal('Kill all orphaned tmux sessions?', () => {
+  showConfirmModal(t('kill_orphaned_tmux_confirm_kill_all'), () => {
     // apiFetch already routes through /api/proxy/<peer>/... when a
     // remote server is selected, so this correctly targets whichever
     // host's orphans the About page is currently showing (2026-10-09:
@@ -69697,11 +69697,11 @@ function killOrphanedTmux() {
     // kill-orphans call below).
     apiFetch('/api/stats/kill-orphans', { method: 'POST' })
       .then(() => {
-        showToast('Orphaned sessions killed', 'success', 2000);
+        showToast(t('kill_orphaned_tmux_sessions_killed'), 'success', 2000);
         if (typeof loadStatsPanel === 'function') loadStatsPanel();
         if (typeof loadAboutOrphanedTmux === 'function') loadAboutOrphanedTmux();
       })
-      .catch(() => showToast('Failed to kill orphans', 'error'));
+      .catch(() => showToast(t('kill_orphaned_tmux_failed_to_kill'), 'error'));
   });
 }
 window.loadGlobalScheduleBadge = loadGlobalScheduleBadge;
@@ -70252,14 +70252,14 @@ function loadTemplatesPanel() {
     // "General session template and device alias … contents has no padding."
     el.innerHTML = `<div style="padding:6px 12px;">
       <details style="margin-bottom:8px;">
-        <summary style="cursor:pointer;font-size:11px;font-weight:600;color:var(--accent);padding:4px 0;">+ Add template</summary>
+        <summary style="cursor:pointer;font-size:11px;font-weight:600;color:var(--accent);padding:4px 0;">${escHtml(t('load_templates_panel_add_template'))}</summary>
         <div style="display:flex;flex-wrap:wrap;gap:4px;padding:6px 0;">
-          ${inp('tmplName','Name (required)')}${inp('tmplBackend','Backend')}${inp('tmplDir','Project dir')}${inp('tmplEffort','Effort')}${inp('tmplDesc','Description')}
-          <button class="btn-primary" style="font-size:11px;padding:4px 12px;" onclick="templateCreate()">Add</button>
+          ${inp('tmplName',t('new_prd_name_label'))}${inp('tmplBackend',t('automata_detail_backend'))}${inp('tmplDir',t('automata_detail_project'))}${inp('tmplEffort',t('automata_detail_effort'))}${inp('tmplDesc',t('automata_tmpl_field_desc'))}
+          <button class="btn-primary" style="font-size:11px;padding:4px 12px;" onclick="templateCreate()">${escHtml(t('load_templates_panel_add'))}</button>
         </div>
       </details>
       ${templates.length === 0
-        ? '<div style="opacity:0.7;font-size:12px;">No templates — add one above or via YAML <code>session.templates</code>.</div>'
+        ? `<div style="opacity:0.7;font-size:12px;">${t('load_templates_panel_no_templates', ['<code>session.templates</code>'])}</div>`
         : templates.map(t => {
             const safeName = JSON.stringify(t.name||'');
             const meta = [t.backend, t.profile, t.effort, t.project_dir].filter(Boolean).join(' · ');
@@ -70273,7 +70273,7 @@ function loadTemplatesPanel() {
             </div>`;
           }).join('')}
     </div>`;
-  }).catch(() => { el.innerHTML = '<div style="padding:6px 12px;"><span style="color:var(--error);font-size:12px;">Failed to load templates.</span></div>'; });
+  }).catch(() => { el.innerHTML = `<div style="padding:6px 12px;"><span style="color:var(--error);font-size:12px;">${escHtml(t('load_templates_panel_failed_to_load'))}</span></div>`; });
 }
 window.loadTemplatesPanel = loadTemplatesPanel;
 window.templateCreate = function() {
@@ -70494,12 +70494,12 @@ function loadAuditPanel() {
   if (action) qp.set('action', action);
   const loadingHtml = el._filters ? '' : `
     <div class="obs-row obs-row-flush" style="margin-bottom:8px;">
-      <input id="auditActorFilter" type="text" placeholder="Actor filter" class="obs-tap obs-fluid" style="flex:1;font-size:11px;padding:3px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
-      <input id="auditActionFilter" type="text" placeholder="Action filter" class="obs-tap obs-fluid" style="flex:1;font-size:11px;padding:3px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
+      <input id="auditActorFilter" type="text" placeholder="${escHtml(t('load_audit_panel_actor_filter'))}" class="obs-tap obs-fluid" style="flex:1;font-size:11px;padding:3px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
+      <input id="auditActionFilter" type="text" placeholder="${escHtml(t('load_audit_panel_action_filter'))}" class="obs-tap obs-fluid" style="flex:1;font-size:11px;padding:3px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);" />
       <select id="auditLimitFilter" class="obs-tap" style="font-size:11px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:3px 4px;">
         <option value="5" selected>5</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
       </select>
-      <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="loadAuditPanel()">Load</button>
+      <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="loadAuditPanel()">${escHtml(t('load_audit_panel_load'))}</button>
     </div>
     <div id="auditEntries" style="font-size:11px;color:var(--text2);">${loadingEyeBlock()}</div>`;
   if (!el._filters) { el.innerHTML = loadingHtml; el._filters = true; }
@@ -70509,7 +70509,7 @@ function loadAuditPanel() {
     const entries = (data && data.entries) || [];
     const target = document.getElementById('auditEntries');
     if (!target) return;
-    if (entries.length === 0) { target.textContent = t('audit_no_entries_range') || 'No audit entries in range.'; return; }
+    if (entries.length === 0) { target.textContent = t('audit_no_entries_range'); return; }
     target.innerHTML = entries.map(e => {
       const ts = e.ts ? new Date(e.ts).toLocaleString() : '';
       const details = e.details && Object.keys(e.details).length
@@ -70526,7 +70526,7 @@ function loadAuditPanel() {
     }).join('');
   }).catch(() => {
     const target = document.getElementById('auditEntries');
-    if (target) target.innerHTML = '<span style="color:var(--error);">Failed to load audit log.</span>';
+    if (target) target.innerHTML = `<span style="color:var(--error);">${escHtml(t('load_audit_panel_failed_to_load'))}</span>`;
   });
 }
 window.loadAuditPanel = loadAuditPanel;
@@ -70544,11 +70544,11 @@ function loadPipelinesPanel() {
     const pipelines = Array.isArray(data) ? data : [];
     const stateColor = { pending:'var(--text2)', running:'var(--accent,#6366f1)', completed:'var(--success,#10b981)', failed:'var(--error,#ef4444)', cancelled:'var(--text2)' };
     el.innerHTML = `<div style="padding:6px 12px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <span style="font-size:11px;opacity:0.7;">${pipelines.length} pipeline${pipelines.length===1?'':'s'}</span>
-      <span class="live-dot" title="Auto-refreshing every 8s" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success,#10b981);margin-left:6px;animation:livePulse 2s ease-in-out infinite;vertical-align:middle;"></span>
-      <span style="opacity:0.5;font-weight:400;font-size:10px;margin-left:4px;">live</span>
+      <span style="font-size:11px;opacity:0.7;">${escHtml(t(pipelines.length===1 ? 'load_pipelines_panel_pipeline_one' : 'load_pipelines_panel_pipeline_other', [pipelines.length]))}</span>
+      <span class="live-dot" title="${escHtml(t('load_orchestrator_panel_auto_refreshing'))}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success,#10b981);margin-left:6px;animation:livePulse 2s ease-in-out infinite;vertical-align:middle;"></span>
+      <span style="opacity:0.5;font-weight:400;font-size:10px;margin-left:4px;">${escHtml(t('render_observer_peers_card_live'))}</span>
     </div>` + (pipelines.length === 0
-      ? '<div style="opacity:0.7;font-size:12px;">No pipelines — start one via REST or CLI.</div>'
+      ? `<div style="opacity:0.7;font-size:12px;">${escHtml(t('load_pipelines_panel_no_pipelines'))}</div>`
       : pipelines.map(p => {
           const color = stateColor[p.state||'pending'] || 'var(--text2)';
           const tasksDone = (p.tasks||[]).filter(t=>t.state==='completed').length;
@@ -70559,13 +70559,13 @@ function loadPipelinesPanel() {
               <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></span>
               <strong style="font-size:12px;">${escHtml(p.name||p.id||'')}</strong>
               <span style="opacity:0.6;font-size:10px;">${escHtml(p.state||'')}</span>
-              ${(p.tasks||[]).length ? `<span style="opacity:0.5;font-size:10px;margin-left:auto;">${tasksDone}/${p.tasks.length} tasks</span>` : ''}
-              ${canCancel ? `<button class="btn-icon" style="font-size:11px;padding:2px 6px;color:var(--error);" onclick='pipelineCancel(${safeId})'>Cancel</button>` : ''}
+              ${(p.tasks||[]).length ? `<span style="opacity:0.5;font-size:10px;margin-left:auto;">${escHtml(t('load_pipelines_panel_tasks_done', [tasksDone, p.tasks.length]))}</span>` : ''}
+              ${canCancel ? `<button class="btn-icon" style="font-size:11px;padding:2px 6px;color:var(--error);" onclick='pipelineCancel(${safeId})'>${escHtml(t('btn_cancel'))}</button>` : ''}
             </div>
             <div style="opacity:0.5;font-size:10px;font-family:monospace;">${escHtml(p.id||'')}</div>
           </div>`;
         }).join('')) + '</div>';
-  }).catch(() => { el.innerHTML = '<div style="padding:6px 12px;"><span style="color:var(--error);font-size:12px;">Failed to load pipelines.</span></div>'; });
+  }).catch(() => { el.innerHTML = `<div style="padding:6px 12px;"><span style="color:var(--error);font-size:12px;">${escHtml(t('load_pipelines_panel_failed_to_load'))}</span></div>`; });
 }
 window.loadPipelinesPanel = loadPipelinesPanel;
 window.pipelineCancel = function(id) {
@@ -71973,11 +71973,11 @@ function loadWorkQueue() {
   apiFetch(url)
     .then(items => {
       if (!items || items.length === 0) {
-        el.innerHTML = '<div style="color:var(--text2);font-size:13px;padding:0 16px;">No queue items found.</div>';
+        el.innerHTML = `<div style="color:var(--text2);font-size:13px;padding:0 16px;">${escHtml(t('load_work_queue_no_items_found'))}</div>`;
         return;
       }
       let html = '<table style="width:100%;font-size:12px;border-collapse:collapse;">';
-      html += '<tr style="color:var(--text2);font-size:11px;"><th style="text-align:left;padding:2px 8px;">ID</th><th>Role</th><th>State</th><th>Claimed By</th><th>Created</th><th></th></tr>';
+      html += `<tr style="color:var(--text2);font-size:11px;"><th style="text-align:left;padding:2px 8px;">${escHtml(t('automata_detail_id'))}</th><th>${escHtml(t('identity_field_role'))}</th><th>${escHtml(t('stats_supervisor_loop_state'))}</th><th>${escHtml(t('load_work_queue_claimed_by'))}</th><th>${escHtml(t('automata_detail_created'))}</th><th></th></tr>`;
       for (const it of items) {
         const stateColor = it.state === 'pending' ? 'var(--ok)' : it.state === 'claimed' ? 'var(--warn)' : it.state === 'complete' ? 'var(--text2)' : 'var(--error)';
         html += `<tr style="border-top:1px solid var(--border);">
@@ -71986,32 +71986,32 @@ function loadWorkQueue() {
           <td style="padding:3px 8px;color:${stateColor};">${escHtml(it.state)}</td>
           <td style="padding:3px 8px;color:var(--text2);">${escHtml(it.claimed_by||'')}</td>
           <td style="padding:3px 8px;color:var(--text2);">${it.created_at ? new Date(it.created_at).toLocaleTimeString() : ''}</td>
-          <td style="padding:3px 8px;"><button class="btn-icon btn-icon-del" title="Delete" onclick="deleteQueueItem('${escHtml(it.id)}')">✕</button></td>
+          <td style="padding:3px 8px;"><button class="btn-icon btn-icon-del" title="${escHtml(t('action_delete'))}" onclick="deleteQueueItem('${escHtml(it.id)}')">✕</button></td>
         </tr>`;
       }
       html += '</table>';
       el.innerHTML = html;
     })
-    .catch(e => { el.innerHTML = `<div style="color:var(--error);font-size:13px;padding:0 16px;">${escHtml(_fedMsg(e, 'Failed to load queue items.'))}</div>`; });
+    .catch(e => { el.innerHTML = `<div style="color:var(--error);font-size:13px;padding:0 16px;">${escHtml(_fedMsg(e, t('load_work_queue_failed_to_load')))}</div>`; });
 }
 
 function deleteQueueItem(id) {
-  if (!confirm('Delete queue item ' + id + '?')) return;
+  if (!confirm(t('delete_queue_item_confirm_delete', [id]))) return;
   // Proxy-aware (version-skew audit): _apiPath routes the DELETE to the
   // selected peer when one is active; no-op for local/all.
   fetch(_apiPath('/api/queue/' + encodeURIComponent(id)), { method: 'DELETE', headers: tokenHeader() })
     .then(r => r.ok ? r.json() : Promise.reject(r))
     .then(() => loadWorkQueue())
-    .catch(() => alert('Failed to delete queue item ' + id));
+    .catch(() => alert(t('delete_queue_item_failed_to_delete', [id])));
 }
 
 function pushQueueItem() {
   const role = (document.getElementById('newQueueRole') || {}).value || '';
   const payloadStr = (document.getElementById('newQueuePayload') || {}).value || '';
-  if (!role) { alert('Role is required.'); return; }
+  if (!role) { alert(t('push_queue_item_role_required')); return; }
   let payload = {};
   if (payloadStr) {
-    try { payload = JSON.parse(payloadStr); } catch(e) { alert('Invalid payload JSON: ' + e.message); return; }
+    try { payload = JSON.parse(payloadStr); } catch(e) { alert(t('push_queue_item_invalid_payload_json', [e.message])); return; }
   }
   // Proxy-aware (version-skew audit): _apiPath routes the POST to the
   // selected peer when one is active; no-op for local/all.
@@ -72026,7 +72026,7 @@ function pushQueueItem() {
       if (document.getElementById('newQueuePayload')) document.getElementById('newQueuePayload').value = '';
       loadWorkQueue();
     })
-    .catch(() => alert('Failed to push queue item.'));
+    .catch(() => alert(t('push_queue_item_failed_to_push')));
 }
 
 // ── Shared work tile (Automata and Automation lists) ─────────────────────────
