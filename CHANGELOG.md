@@ -13,6 +13,25 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   only a goal also cleared the description, budget, project folder and model defaults, and every
   update over the API cleared the planning model. To clear a value, send it as `""` (or
   `"budget_policy": null`); leaving it out keeps it.
+- Tracker ids in plan names match only as whole words.
+- A decompose output that is not valid JSON takes the content retry, with the failure shown to the planner; the preview of a generated artefact renders also when its kind is switched off.
+- In scroll mode on a full-screen session Page Up and Page Down go to the app, and leaving scroll mode never sends Escape to it.
+- A blocked Automation follows a branch member that is run again, whatever blocked the Automation (failure included), and records it as a reopened decision; the stop stays for cancelled, completed and paused Automations.
+
+### Added
+- Alerts carry a stable code and values, with one English catalog; the alert dock and the Alerts tab show them in the language of the person, and the alert hooks of the session manager, supervisor loop, evals, inbound queue, autonomous package, start-up code and the rule evaluator take a notice instead of a title and body.
+- The daemon's replies to commands and the notices it pushes (capability refusal, restart, update, eBPF, scroll and key replies, session start, send, kill, list and attach) are a code and values with one English catalog; the web app translates them in every language.
+- The plan page of the web app can Remove and Move an Automaton, an Automation or a finding to another plan.
+- The web app texts of the sessions views, new session, scheduling, Automata detail, story and task dialogs, settings panels, compute node and LLM forms, alerts tab, observer, statistics, schedules, plugins, dashboard cards, push, memory test, device alias, knowledge graph, orchestrator, routing, analytics, council, tooling, pipelines, templates and the guardrail and retry profile panels are translated in all five languages (several attributes of one element can be translated, the page header and the shared success and failure words are keys).
+
+### Changed
+- Setup reads the rules file name configured for the project instead of a fixed name.
+- The built-in security risk class no longer names the datawatch source path, and the default operator-visible path for a tiny fix is `cmd/**` only.
+- The repo CI watch ships with no security workflow names and records a note on each run while none are named; the weekly dependency update is off unless it is switched on; the scan configuration ships with no project rules (the parity rule is a documented example); the standard docs task checks the project's own documents, and a standard task is added only where the project has the file or folder it writes; the default protected paths no longer hold the datawatch planning document.
+- The scan rules grader runs through the judge path, so it works whatever the planning backend is; the scope breadth check resolves the verification classifier and records its answer in the decision log; the gosec baseline is the count of the pre-tag scan, which loads every package, with no slack.
+
+### Internal
+- The test daemon library no longer reruns itself as the program from an inline `bash -c` driver, so a test daemon survives SIGHUP.
 
 ## v9.188.22 — compaction note fix, status history, rules requests, trust levels, cache sweep removed, decision history
 

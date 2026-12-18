@@ -3480,3 +3480,9 @@ The tests use temporary repositories and a test ledger, not a running daemon.
 - Trust levels: `go test ./internal/trust ./cmd/datawatch -run '^TestTrustLevel' -count=1` passes, including the daemon-start tests for sealing a plain file and for a key that cannot be used. No live daemon run was made.
 - Rules requests add release-smoke section 106.
 
+## Landing 1218 (v9.188.23)
+
+- The pieces were picked one at a time onto v9.188.22 and each was built, vetted and tested on its own changed packages; the full `go test ./...`, the node tests, the locale tests and the merge gates ran on the final commit (see the lander's result for the outcomes).
+- Rows 46 and 47 (literals stack 3) are not on this commit: `render_progress_bar_tasks` is one key with two different texts in stacks 1 and 3.
+- Not run: the browser stories (no Chrome in the sandbox), `go test -race`, and any run against the live daemon.
+
