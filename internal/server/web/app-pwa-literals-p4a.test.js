@@ -387,6 +387,7 @@ test('only the rows that name a fault are tinted, and a zero never is', () => {
   sb.__data = Object.assign(BASE_STATS(), { burn_guard_over_by_points: 1.5, supervisor_watch_findings_would_alert: 2, supervisor_loop_runs_escalated: 1 });
   run(sb, 'renderStatsData(__el, __data)');
   for (const [label, value] of [['Over by (points)', 1.5], ['Would alert', 2], ['Escalated', 1]]) assert.ok(el.innerHTML.includes(row(label, value, 'var(--warning)')), label);
+  assert.ok(el.innerHTML.includes(row('Failed writes', 0, 'var(--text)')), 'a zero write-error count is not tinted');
 });
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
@@ -397,4 +398,14 @@ test('with an empty bundle value the observer view and the peers list show nothi
   for (const english of ['Network Traffic', 'Backend Health', 'Certificates', 'Envelopes', 'Peer Resources', 'Add a memory\u2026', 'Add', 'Tags (comma-separated, optional)', 'Federated Peers']) assert.ok(!englishLeft(bare(view), english), 'fallback English came back: ' + english);
   const peers = await allPeersHtml(empty);
   for (const english of ['Group peers by their bound ComputeNode', 'Group by ComputeNode', 'attached to ComputeNode', 'no ComputeNode bound to this peer', 'free', 'Unbound peers (no ComputeNode)', 'no peers registered']) assert.ok(!englishLeft(peers, english), 'fallback English came back: ' + english);
+});
+
+// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+test('a translation that holds markup is shown as text in the peer age label and the pill labels', async () => {
+  const b = bundle('en');
+  b.load_observer_peers_never_pushed = '<b>never</b>';
+  b.load_observer_peers_agents = '<i>agents</i>';
+  const html = await peersHtml(b, {});
+  assert.ok(html.includes('&lt;b&gt;never&lt;/b&gt;') && !html.includes('<b>never</b>'), html);
+  assert.ok(html.includes('&lt;i&gt;agents&lt;/i&gt;') && !html.includes('<i>agents</i>'), html);
 });
