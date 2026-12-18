@@ -1579,6 +1579,18 @@ for (const sc of SCENARIOS) {
   });
 }
 
+// Source: AGENT.md "Localization Rule": the progress line of an Automaton row shows done, total and percent from one locale key in every language
+test('the Automaton row progress bar draws done, total and percent in English and German', () => {
+  const prd = { stories: [{ tasks: [{ status: 'completed' }, { status: 'pending' }] }] };
+  const draw = (lang) => {
+    const sb = loadApp(BUNDLES[lang]);
+    wire(sb, [], {});
+    return sb.renderProgressBar(prd);
+  };
+  assert.ok(draw('en').includes('1/2 tasks · 50%'), draw('en'));
+  assert.ok(draw('de').includes('1/2 Aufgaben · 50 %'), draw('de'));
+});
+
 test('coverage: every key a scenario was written for is drawn, and the list of keys no scenario reaches is printed', () => {
   const missing = KEYS.filter((k) => !DRAWN.has(k));
   console.log('UNREACHED ' + missing.length + ' ' + JSON.stringify(missing));
