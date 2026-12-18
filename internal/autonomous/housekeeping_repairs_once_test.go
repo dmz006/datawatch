@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/alerts"
 	"github.com/dmz006/datawatch/internal/config"
 )
 
@@ -18,9 +19,12 @@ func repairOnceHarness(t *testing.T, dir, mode string, grace int, reps ...Repair
 	h := &repairHarness{now: time.Unix(1000, 0), cfg: config.HousekeepingRepairsConfig{
 		TaskChain: mode, AdvanceJudge: mode, GraceSeconds: &grace}}
 	h.r = NewRepairer(RepairerHooks{
-		Settings:  func() config.HousekeepingRepairsConfig { return h.cfg },
-		Log:       func(l string) { h.logs = append(h.logs, l) },
-		Alert:     func(_, title, _ string) { h.alerts = append(h.alerts, title) },
+		Settings: func() config.HousekeepingRepairsConfig { return h.cfg },
+		Log:      func(l string) { h.logs = append(h.logs, l) },
+		Alert: func(n alerts.Notice) {
+			title, _ := n.Text()
+			h.alerts = append(h.alerts, title)
+		},
 		Now:       func() time.Time { return h.now },
 		StorePath: filepath.Join(dir, "repairs.json"),
 		Ledger:    NewRefusalLedger(dir),
