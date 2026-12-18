@@ -80,6 +80,7 @@ await runStory(async (page) => {
   await page.click('button[onclick*="openPRDAddStoryModal"]');
   same('add story: title', await text('#prdModal .response-modal-header strong'), 'prd_add_story_title');
   same('add story: placeholder', await page.$eval('#prdAddStoryTitle', (e) => e.placeholder), 'prd_add_story_title_ph');
+  same('add story: add button', await text('#prdModal button[type="submit"]'), 'btn_add');
   await screenshot(page, '01-add-story-de');
   await submit();
   await toast('add story: empty title', 'open_prd_add_story_modal_title_required');
@@ -124,6 +125,8 @@ await runStory(async (page) => {
   await page.click('button[onclick*="openPRDAddTaskModal"]');
   same('add task: title', await text('#prdModal .response-modal-header strong'), 'prd_add_task_title');
   same('add task: spec placeholder', await page.$eval('#prdAddTaskSpec', (e) => e.placeholder), 'prd_add_task_spec_ph');
+  same('add task: title placeholder', await page.$eval('#prdAddTaskTitle', (e) => e.placeholder), 'prd_add_task_title_ph');
+  same('add task: add button', await text('#prdModal button[type="submit"]'), 'btn_add');
   await submit();
   await toast('add task: empty title', 'open_prd_add_story_modal_title_required');
   await page.fill('#prdAddTaskTitle', 'New task');
