@@ -57636,26 +57636,26 @@ function loadObserverPeers() {
     const groupByNode = localStorage.getItem('cs_peer_group_by_node') === '1';
     const pills = peers.length > 0
       ? `<div class="obs-peer-pills" style="display:flex;gap:4px;padding:0 0 6px;flex-wrap:wrap;align-items:center;">
-          ${pillBtn('all','All')}
-          ${pillBtn('A','Agents')}
-          ${pillBtn('B','Standalone')}
-          ${pillBtn('C','Cluster')}
-          <button class="filter-toggle-btn" style="${groupByNode?'background:var(--accent2);color:var(--bg);':''}" onclick="togglePeerGroupByNode()" title="${escHtml(t('peer_group_by_node_tip')||'Group peers by their bound ComputeNode (alpha.24)')}">⊞ ${escHtml(t('peer_group_by_node')||'Group by ComputeNode')}</button>
-          <button class="filter-toggle-btn" style="margin-left:auto;background:rgba(96,165,250,0.18);" onclick="showCrossHostView()" title="local + every peer with cross-peer caller attribution">↔ Cross-host view</button>
+          ${pillBtn('all', escHtml(t('load_observer_peers_all')))}
+          ${pillBtn('A', escHtml(t('load_observer_peers_agents')))}
+          ${pillBtn('B', escHtml(t('load_observer_peers_standalone')))}
+          ${pillBtn('C', escHtml(t('load_observer_peers_cluster')))}
+          <button class="filter-toggle-btn" style="${groupByNode?'background:var(--accent2);color:var(--bg);':''}" onclick="togglePeerGroupByNode()" title="${escHtml(t('peer_group_by_node_tip'))}">⊞ ${escHtml(t('peer_group_by_node'))}</button>
+          <button class="filter-toggle-btn" style="margin-left:auto;background:rgba(96,165,250,0.18);" onclick="showCrossHostView()" title="${escHtml(t('load_observer_peers_cross_host_tip'))}">↔ ${escHtml(t('load_observer_peers_cross_host_view'))}</button>
         </div>` : '';
 
     if (!peers.length) {
       if (peersErr) {
-        list.innerHTML = pills + `<span style="opacity:0.85;">${escHtml(_fedMsg(peersErr, 'no peers registered'))}</span>`;
+        list.innerHTML = pills + `<span style="opacity:0.85;">${escHtml(_fedMsg(peersErr, t('obs_peer_no_peers')))}</span>`;
         return;
       }
-      list.innerHTML = pills + '<span style="opacity:0.7;">no peers registered</span> &middot; '
-        + '<span style="opacity:0.7;">deploy <code>datawatch-stats --datawatch &lt;url&gt; --name &lt;peer&gt;</code> on a remote host, or spawn an autonomous worker (it auto-peers). <a href="/docs/api/observer-peers.md" style="color:var(--accent);">docs</a></span>';
+      list.innerHTML = pills + '<span style="opacity:0.7;">' + escHtml(t('obs_peer_no_peers')) + '</span> &middot; '
+        + '<span style="opacity:0.7;">' + t('load_observer_peers_deploy_hint', ['<a href="/docs/api/observer-peers.md" style="color:var(--accent);">' + escHtml(t('load_observer_peers_docs')) + '</a>']) + '</span>';
       return;
     }
     const visible = filter === 'all' ? peers : peers.filter(p => (p.shape || '').toUpperCase() === filter);
     if (visible.length === 0) {
-      list.innerHTML = pills + `<span style="opacity:0.7;">no peers match the "${escHtml(filter)}" filter</span>`;
+      list.innerHTML = pills + `<span style="opacity:0.7;">${t('load_observer_peers_no_peers_match', [escHtml(filter)])}</span>`;
       return;
     }
     const now = Date.now();
@@ -57663,29 +57663,29 @@ function loadObserverPeers() {
       const lastPush = p.last_push_at ? new Date(p.last_push_at).getTime() : 0;
       const ageMs = lastPush ? (now - lastPush) : Infinity;
       let dotColor = 'var(--text2)';
-      let ageLabel = 'never pushed';
+      let ageLabel = t('load_observer_peers_never_pushed');
       if (lastPush) {
         if (ageMs < 15000) dotColor = 'var(--success,#10b981)';
         else if (ageMs < 60000) dotColor = 'var(--warning,#f59e0b)';
         else dotColor = 'var(--error,#ef4444)';
-        ageLabel = 'last push ' + observerPeerAgo(ageMs);
+        ageLabel = t('load_observer_peers_last_push', [observerPeerAgo(ageMs)]);
       }
       const dot = `<span class="obs-dot" style="background:${dotColor};margin-right:6px;"></span>`;
       // S13 — friendlier shape labels.
-      const shapeLabels = { A: 'agent', B: 'standalone', C: 'cluster' };
+      const shapeLabels = { A: t('load_observer_peers_shape_agent'), B: t('load_observer_peers_shape_standalone'), C: t('load_observer_peers_shape_cluster') };
       const shapeKey = (p.shape || '?').toUpperCase();
-      const shapeText = shapeLabels[shapeKey] || ('shape ' + (p.shape||'?'));
+      const shapeText = shapeLabels[shapeKey] || t('load_observer_peers_shape_unknown', [p.shape||'?']);
       const shapeTag = `<span style="opacity:0.55;font-size:11px;border:1px solid var(--text2);border-radius:3px;padding:0 4px;margin-left:4px;">${escHtml(shapeText)}</span>`;
       const ver = p.version ? ` <span style="opacity:0.6;">v${escHtml(p.version)}</span>` : '';
       const safeName = JSON.stringify(p.name || '');
       const actions = `
-        <button class="btn-icon" title="Last snapshot" style="font-size:11px;padding:1px 6px;margin-left:8px;" onclick='showObserverPeerSnapshot(${safeName})'>&#128202;</button>
-        <button class="btn-icon" title="Remove peer (rotates token; peer auto-re-registers)" style="font-size:11px;padding:1px 6px;" onclick='removeObserverPeer(${safeName})'>&times;</button>`;
+        <button class="btn-icon" title="${escHtml(t('load_observer_peers_last_snapshot'))}" style="font-size:11px;padding:1px 6px;margin-left:8px;" onclick='showObserverPeerSnapshot(${safeName})'>&#128202;</button>
+        <button class="btn-icon" title="${escHtml(t('load_observer_peers_remove_peer_tip'))}" style="font-size:11px;padding:1px 6px;" onclick='removeObserverPeer(${safeName})'>&times;</button>`;
       // alpha.23b — show attached ComputeNode(s) or "(free)".
       const bound = peerToNodes[p.name] || [];
       const attachTag = bound.length > 0
-        ? `<span title="${escHtml(t('observer_attached_to')||'attached to ComputeNode')}" style="margin-left:6px;font-size:11px;color:var(--accent2);border:1px solid var(--accent2);border-radius:3px;padding:0 4px;">⇄ ${escHtml(bound.join(', '))}</span>`
-        : `<span title="${escHtml(t('observer_free_tooltip')||'no ComputeNode bound to this peer')}" style="margin-left:6px;font-size:11px;color:var(--text2);border:1px dashed var(--text2);border-radius:3px;padding:0 4px;">${escHtml(t('observer_free')||'free')}</span>`;
+        ? `<span title="${escHtml(t('observer_attached_to'))}" style="margin-left:6px;font-size:11px;color:var(--accent2);border:1px solid var(--accent2);border-radius:3px;padding:0 4px;">⇄ ${escHtml(bound.join(', '))}</span>`
+        : `<span title="${escHtml(t('observer_free_tooltip'))}" style="margin-left:6px;font-size:11px;color:var(--text2);border:1px dashed var(--text2);border-radius:3px;padding:0 4px;">${escHtml(t('observer_free'))}</span>`;
       let staleTag = '';
       if (!p.is_self) {
         const staleStyle = 'margin-left:6px;font-size:11px;color:var(--warning,#f59e0b);';
@@ -57695,7 +57695,7 @@ function loadObserverPeers() {
           staleTag = `<span class="obs-peer-stale" style="${staleStyle}">${escHtml(t('observer_peer_stale'))} (${escHtml(observerPeerAgo(ageMs))})</span>`;
         }
       }
-      return `<div class="obs-peer-item" style="padding:4px 0;display:flex;align-items:center;flex-wrap:wrap;">${dot}<strong>${escHtml(p.name)}</strong>${shapeTag}${attachTag}${ver} &middot; <span style="opacity:0.7;">${ageLabel}</span>${staleTag}${actions}</div>`;
+      return `<div class="obs-peer-item" style="padding:4px 0;display:flex;align-items:center;flex-wrap:wrap;">${dot}<strong>${escHtml(p.name)}</strong>${shapeTag}${attachTag}${ver} &middot; <span style="opacity:0.7;">${escHtml(ageLabel)}</span>${staleTag}${actions}</div>`;
     }).join('');
     if (groupByNode) {
       // alpha.24 — render per-CN buckets, fetched from the meta-peers
@@ -57706,16 +57706,16 @@ function loadObserverPeers() {
         const nodeBlocks = Object.keys(byNode).sort().map(nodeName => {
           const bucket = byNode[nodeName];
           const obs = (bucket.observers || []).map(o =>
-            `<div style="padding:2px 0 2px 18px;font-size:12px;">↳ <strong>${escHtml(o.peer)}</strong> <span style="opacity:0.6;font-size:11px;">(primary ${escHtml(o.primary)}${o.shape ? '; shape '+escHtml(o.shape) : ''})</span></div>`
+            `<div style="padding:2px 0 2px 18px;font-size:12px;">↳ <strong>${escHtml(o.peer)}</strong> <span style="opacity:0.6;font-size:11px;">${escHtml(o.shape ? t('load_observer_peers_primary_shape', [o.primary, o.shape]) : t('load_observer_peers_primary', [o.primary]))}</span></div>`
           ).join('');
           return `<div style="border-left:2px solid var(--accent2);padding:6px 0 6px 8px;margin:6px 0;">
-            <div style="font-weight:600;font-size:12px;">⇄ ${escHtml(nodeName)} <span style="opacity:0.6;font-size:11px;font-weight:400;">${bucket.observer_count} observer${bucket.observer_count===1?'':'s'} · ${bucket.primary_count} primar${bucket.primary_count===1?'y':'ies'}</span></div>
+            <div style="font-weight:600;font-size:12px;">⇄ ${escHtml(nodeName)} <span style="opacity:0.6;font-size:11px;font-weight:400;">${escHtml(t(bucket.observer_count === 1 ? 'load_observer_peers_observers_one' : 'load_observer_peers_observers_other', [bucket.observer_count]))} · ${escHtml(t(bucket.primary_count === 1 ? 'load_observer_peers_primaries_one' : 'load_observer_peers_primaries_other', [bucket.primary_count]))}</span></div>
             ${obs}
           </div>`;
         }).join('');
         const unboundBlock = unbound.length > 0 ? `<div style="border-left:2px dashed var(--text2);padding:6px 0 6px 8px;margin:6px 0;">
-          <div style="font-weight:600;font-size:12px;color:var(--text2);">${escHtml(t('peer_group_unbound')||'Unbound peers (no ComputeNode)')}</div>
-          ${unbound.map(o => `<div style="padding:2px 0 2px 18px;font-size:12px;">↳ <strong>${escHtml(o.peer)}</strong> <span style="opacity:0.6;font-size:11px;">(primary ${escHtml(o.primary)})</span></div>`).join('')}
+          <div style="font-weight:600;font-size:12px;color:var(--text2);">${escHtml(t('peer_group_unbound'))}</div>
+          ${unbound.map(o => `<div style="padding:2px 0 2px 18px;font-size:12px;">↳ <strong>${escHtml(o.peer)}</strong> <span style="opacity:0.6;font-size:11px;">${escHtml(t('load_observer_peers_primary', [o.primary]))}</span></div>`).join('')}
         </div>` : '';
         list.innerHTML = pills + nodeBlocks + unboundBlock;
       }).catch(() => { list.innerHTML = pills + rows; }); // fallback to flat view on error
@@ -57723,9 +57723,9 @@ function loadObserverPeers() {
       list.innerHTML = pills + rows;
     }
   }).catch(err => {
-    const msg = (err && err.status === 503) ? 'off' : 'unavailable';
-    list.innerHTML = `<span style="opacity:0.7;">peer registry ${msg}</span> &middot; `
-      + `<span style="opacity:0.7;">enable with <code>observer.peers.allow_register: true</code></span>`;
+    const msg = t((err && err.status === 503) ? 'load_observer_peers_registry_off' : 'load_observer_peers_registry_unavailable');
+    list.innerHTML = `<span style="opacity:0.7;">${escHtml(msg)}</span> &middot; `
+      + `<span style="opacity:0.7;">${t('load_observer_peers_enable_hint')}</span>`;
   });
 }
 
@@ -58094,7 +58094,7 @@ function webSearchOpenHistoryView() {
 }
 
 function renderStatsData(el, data) {
-    if (!data || !data.timestamp) { el.innerHTML = `<div style="color:var(--text2);font-size:12px;padding:8px;">${t('stats_not_available')||'Stats not available.'}</div>`; return; }
+    if (!data || !data.timestamp) { el.innerHTML = `<div style="color:var(--text2);font-size:12px;padding:8px;">${t('stats_not_available')}</div>`; return; }
     // Preserve scroll position to prevent visible jump on real-time updates
     // Defensive guard: vm/test sandboxes may expose a plain stub without
     // Element.prototype.closest (mirrors the existing el.closest guard in
@@ -58123,58 +58123,58 @@ function renderStatsData(el, data) {
     let html = '<div class="stats-panel-grid" style="display:grid;gap:8px;padding:8px;">';
     // CPU (load as % of cores)
     const cpuPct = Math.min(100, Math.round(100 * data.cpu_load_avg_1 / data.cpu_cores));
-    html += bar('CPU Load', data.cpu_load_avg_1, data.cpu_cores, cpuPct > 80 ? 'var(--error)' : cpuPct > 50 ? 'var(--warning)' : 'var(--success)', data.cpu_load_avg_1.toFixed(2) + ' / ' + data.cpu_cores + ' cores');
+    html += bar(escHtml(t('render_stats_data_cpu_load')), data.cpu_load_avg_1, data.cpu_cores, cpuPct > 80 ? 'var(--error)' : cpuPct > 50 ? 'var(--warning)' : 'var(--success)', t('render_stats_data_cpu_load_cores', [data.cpu_load_avg_1.toFixed(2), data.cpu_cores]));
     // Memory
-    html += bar('Memory', data.mem_used, data.mem_total, pct(data.mem_used,data.mem_total) > 85 ? 'var(--error)' : 'var(--accent)', fmt(data.mem_used) + ' / ' + fmt(data.mem_total));
+    html += bar(escHtml(t('stats_row_memory')), data.mem_used, data.mem_total, pct(data.mem_used,data.mem_total) > 85 ? 'var(--error)' : 'var(--accent)', fmt(data.mem_used) + ' / ' + fmt(data.mem_total));
     // Disk
-    html += bar('Disk', data.disk_used, data.disk_total, pct(data.disk_used,data.disk_total) > 90 ? 'var(--error)' : 'var(--accent2)', fmt(data.disk_used) + ' / ' + fmt(data.disk_total));
+    html += bar(escHtml(t('render_stats_data_disk')), data.disk_used, data.disk_total, pct(data.disk_used,data.disk_total) > 90 ? 'var(--error)' : 'var(--accent2)', fmt(data.disk_used) + ' / ' + fmt(data.disk_total));
     // Swap
-    if (data.swap_total > 0) html += bar('Swap', data.swap_used, data.swap_total, 'var(--warning)', fmt(data.swap_used) + ' / ' + fmt(data.swap_total));
+    if (data.swap_total > 0) html += bar(escHtml(t('render_stats_data_swap')), data.swap_used, data.swap_total, 'var(--warning)', fmt(data.swap_used) + ' / ' + fmt(data.swap_total));
     // GPU
     if (data.gpu_name) {
-      html += bar('GPU ' + escHtml(data.gpu_name), data.gpu_util_pct, 100, data.gpu_util_pct > 80 ? 'var(--error)' : 'var(--success)', data.gpu_util_pct + '% ' + data.gpu_temp + '°C');
-      if (data.gpu_mem_total_mb > 0) html += bar('GPU VRAM', data.gpu_mem_used_mb, data.gpu_mem_total_mb, 'var(--accent2)', data.gpu_mem_used_mb + ' / ' + data.gpu_mem_total_mb + ' MB');
+      html += bar(escHtml(t('render_stats_data_gpu_name', [data.gpu_name])), data.gpu_util_pct, 100, data.gpu_util_pct > 80 ? 'var(--error)' : 'var(--success)', data.gpu_util_pct + '% ' + data.gpu_temp + '°C');
+      if (data.gpu_mem_total_mb > 0) html += bar(escHtml(t('render_stats_data_gpu_vram')), data.gpu_mem_used_mb, data.gpu_mem_total_mb, 'var(--accent2)', data.gpu_mem_used_mb + ' / ' + data.gpu_mem_total_mb + ' MB');
     } else if (data.gpu_error) {
       // A GPU probe exists but its last poll failed (e.g. a driver/library
       // version mismatch after an unattended update, before a reboot) —
       // say so plainly rather than showing nothing, which looks identical
       // to "no GPU present".
       html += `<div class="stat-card" style="grid-column:1/-1;border-color:var(--error);">
-        <div class="stat-label" style="color:var(--error);">${escHtml(t('stats_gpu_error_title')||'GPU probe failed')}</div>
+        <div class="stat-label" style="color:var(--error);">${escHtml(t('stats_gpu_error_title'))}</div>
         <div style="font-size:11px;color:var(--text);font-family:monospace;white-space:pre-wrap;">${escHtml(data.gpu_error)}</div>
       </div>`;
     }
     // Network — line-per-stat layout
-    const netLabel = data.ebpf_active ? 'Network (datawatch)' : 'Network (system)';
+    const netLabel = escHtml(t(data.ebpf_active ? 'render_stats_data_network_datawatch' : 'render_stats_data_network_system'));
     html += `<div class="stat-card"><div class="stat-label">${netLabel}</div>
       <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">&#8595; Download</span><span>${escHtml(fmt(data.net_rx_bytes || 0))}</span></div>
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">&#8593; Upload</span><span>${escHtml(fmt(data.net_tx_bytes || 0))}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_download'))}</span><span>${escHtml(fmt(data.net_rx_bytes || 0))}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_upload'))}</span><span>${escHtml(fmt(data.net_tx_bytes || 0))}</span></div>
       </div></div>`;
     // Daemon — line-per-stat layout
     const up = data.uptime_seconds || 0;
     const upStr = up > 3600 ? Math.floor(up/3600) + 'h ' + Math.floor((up%3600)/60) + 'm' : Math.floor(up/60) + 'm ' + (up%60) + 's';
-    html += `<div class="stat-card"><div class="stat-label">${t('stats_daemon')||'Daemon'}</div>
+    html += `<div class="stat-card"><div class="stat-label">${t('stats_daemon')}</div>
       <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">
-        ${data.hostname ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${t('stats_hostname')||'Hostname'}</span><span>${escHtml(data.hostname)}</span></div>` : ''}
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Memory</span><span>${escHtml(fmt(data.daemon_rss_bytes))} RSS</span></div>
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Goroutines</span><span>${escHtml(data.goroutines)}</span></div>
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">File descriptors</span><span>${escHtml(data.open_fds || 0)}</span></div>
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Uptime</span><span>${escHtml(upStr)}</span></div>
+        ${data.hostname ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${t('stats_hostname')}</span><span>${escHtml(data.hostname)}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_memory'))}</span><span>${escHtml(fmt(data.daemon_rss_bytes))} RSS</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_goroutines'))}</span><span>${escHtml(data.goroutines)}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_open_fds'))}</span><span>${escHtml(data.open_fds || 0)}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_uptime'))}</span><span>${escHtml(upStr)}</span></div>
       </div></div>`;
     // Infrastructure
     const host = data.bound_interfaces?.[0] || '0.0.0.0';
     const httpPort = data.web_port || 8080;
     const tlsPort = data.tls_port || 0;
     const hasTLS = data.tls_enabled && tlsPort > 0;
-    html += `<div class="stat-card"><div class="stat-label">${t('stats_infrastructure')||'Infrastructure'}</div>
+    html += `<div class="stat-card"><div class="stat-label">${t('stats_infrastructure')}</div>
       <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">
-        ${data.daemon_version ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${t('stats_daemon_version')||'Version'}</span><span>${escHtml(data.daemon_version)}</span></div>` : ''}
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">HTTP</span><span>http://${escHtml(host)}:${escHtml(httpPort)}${hasTLS ? ' <span style="color:var(--text2);">(→ HTTPS)</span>' : ''}</span></div>
-        ${hasTLS ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">HTTPS</span><span style="color:var(--success);">https://${escHtml(host)}:${escHtml(tlsPort)} <span style="color:var(--success);">🔒</span></span></div>` : ''}
+        ${data.daemon_version ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${t('stats_daemon_version')}</span><span>${escHtml(data.daemon_version)}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_http'))}</span><span>http://${escHtml(host)}:${escHtml(httpPort)}${hasTLS ? ' <span style="color:var(--text2);">(→ HTTPS)</span>' : ''}</span></div>
+        ${hasTLS ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_https'))}</span><span style="color:var(--success);">https://${escHtml(host)}:${escHtml(tlsPort)} <span style="color:var(--success);">🔒</span></span></div>` : ''}
         ${!hasTLS && data.tls_enabled ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">TLS</span><span style="color:var(--success);">https://${escHtml(host)}:${escHtml(httpPort)} 🔒</span></div>` : ''}
-        ${data.mcp_sse_port ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">MCP SSE</span><span>${escHtml(data.mcp_sse_host || '0.0.0.0')}:${escHtml(data.mcp_sse_port)}</span></div>` : ''}
-        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Tmux</span><span>${escHtml(data.tmux_sessions || 0)} sessions${data.orphaned_tmux?.length ? ' <span style="color:var(--warning);">(' + escHtml(data.orphaned_tmux.length) + ' orphan)</span>' : ''}</span></div>
+        ${data.mcp_sse_port ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_mcp_sse'))}</span><span>${escHtml(data.mcp_sse_host || '0.0.0.0')}:${escHtml(data.mcp_sse_port)}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_tmux'))}</span><span>${escHtml(t('render_stats_data_tmux_sessions', [data.tmux_sessions || 0]))}${data.orphaned_tmux?.length ? ' <span style="color:var(--warning);">' + escHtml(t('render_stats_data_tmux_orphans', [data.orphaned_tmux.length])) + '</span>' : ''}</span></div>
       </div></div>`;
     // RTK Token Savings
     if (data.rtk_installed) {
@@ -58186,38 +58186,38 @@ function renderStatsData(el, data) {
       // BL223 — store cmd on DOM via data-cmd; avoid JSON.stringify inside
       // onclick="..." attributes (double quotes break the HTML attribute).
       const updateBadge = data.rtk_update_available
-        ? ` <span class="rtk-update-badge" style="color:var(--error);font-weight:600;cursor:pointer;" title="Click to copy upgrade command" data-cmd="${escHtml(rtkInstallCmd)}">→ ${escHtml(data.rtk_latest_version)}</span>`
+        ? ` <span class="rtk-update-badge" style="color:var(--error);font-weight:600;cursor:pointer;" title="${escHtml(t('render_stats_data_copy_upgrade_command_tip'))}" data-cmd="${escHtml(rtkInstallCmd)}">→ ${escHtml(data.rtk_latest_version)}</span>`
         : ' <span style="color:var(--success);">✓</span>';
       const upgradeRow = data.rtk_update_available
-        ? `<div style="margin-top:2px;padding:4px 6px;background:var(--bg3);border-radius:4px;font-size:9px;color:var(--text2);">Upgrade: <code class="rtk-cmd-copy" style="cursor:pointer;color:var(--accent);user-select:all;word-break:break-all;" title="Click to copy" data-cmd="${escHtml(rtkInstallCmd)}">${escHtml(rtkInstallCmd)}</code></div>`
+        ? `<div style="margin-top:2px;padding:4px 6px;background:var(--bg3);border-radius:4px;font-size:9px;color:var(--text2);">${escHtml(t('render_stats_data_upgrade'))} <code class="rtk-cmd-copy" style="cursor:pointer;color:var(--accent);user-select:all;word-break:break-all;" title="${escHtml(t('render_stats_data_click_to_copy'))}" data-cmd="${escHtml(rtkInstallCmd)}">${escHtml(rtkInstallCmd)}</code></div>`
         : '';
-      html += `<div class="stat-card"><div class="stat-label">${t('stats_rtk_savings')||'RTK Token Savings'}</div>
+      html += `<div class="stat-card"><div class="stat-label">${t('stats_rtk_savings')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Version</span><span>${escHtml(data.rtk_version || '?')}${updateBadge}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_version'))}</span><span>${escHtml(data.rtk_version || '?')}${updateBadge}</span></div>
           ${upgradeRow}
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Hooks</span><span style="color:${data.rtk_hooks_active ? 'var(--success)' : 'var(--warning)'};">${data.rtk_hooks_active ? 'active' : 'inactive'}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Tokens saved</span><span>${escHtml(savTok)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Avg savings</span><span>${escHtml(savPct)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Commands</span><span>${escHtml(savCmds)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_hooks'))}</span><span style="color:${data.rtk_hooks_active ? 'var(--success)' : 'var(--warning)'};">${escHtml(t(data.rtk_hooks_active ? 'render_stats_data_hooks_active' : 'render_stats_data_hooks_inactive'))}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_tokens_saved'))}</span><span>${escHtml(savTok)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_avg_savings'))}</span><span>${escHtml(savPct)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_commands'))}</span><span>${escHtml(savCmds)}</span></div>
         </div></div>`;
     }
     {
       const memEnabled = data.memory_enabled;
-      const memStatus = memEnabled ? '<span style="color:var(--success);">enabled</span>' : '<span style="color:var(--text2);">disabled</span>';
-      html += `<div class="stat-card"><div class="stat-label">${t('stats_episodic_memory')||'Episodic Memory'}</div>
+      const memStatus = memEnabled ? '<span style="color:var(--success);">' + escHtml(t('stats_label_enabled')) + '</span>' : '<span style="color:var(--text2);">' + escHtml(t('stats_label_disabled')) + '</span>';
+      html += `<div class="stat-card"><div class="stat-label">${t('stats_episodic_memory')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Status</span><span>${memStatus}</span></div>`;
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_status'))}</span><span>${memStatus}</span></div>`;
       if (memEnabled) {
-        const encStatus = data.memory_encrypted ? `<span style="color:var(--success);">encrypted</span> (${escHtml(data.memory_key_fingerprint || '?')})` : '<span style="color:var(--text2);">plaintext</span>';
+        const encStatus = data.memory_encrypted ? `<span style="color:var(--success);">${escHtml(t('render_stats_data_encrypted'))}</span> (${escHtml(data.memory_key_fingerprint || '?')})` : '<span style="color:var(--text2);">' + escHtml(t('render_stats_data_plaintext')) + '</span>';
         html += `
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Backend</span><span>${escHtml(data.memory_backend || 'sqlite')}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Embedder</span><span>${escHtml(data.memory_embedder || '—')}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Encryption</span><span>${encStatus}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Total</span><span>${escHtml(data.memory_total_count || 0)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Manual</span><span>${escHtml(data.memory_manual_count || 0)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Sessions</span><span>${escHtml(data.memory_session_count || 0)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Learnings</span><span>${escHtml(data.memory_learning_count || 0)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">DB Size</span><span>${escHtml(fmt(data.memory_db_size_bytes || 0))}</span></div>`;
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('render_stats_data_backend'))}</span><span>${escHtml(data.memory_backend || 'sqlite')}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('render_stats_data_embedder'))}</span><span>${escHtml(data.memory_embedder || '—')}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('render_stats_data_encryption'))}</span><span>${encStatus}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_total'))}</span><span>${escHtml(data.memory_total_count || 0)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_manual'))}</span><span>${escHtml(data.memory_manual_count || 0)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_sessions'))}</span><span>${escHtml(data.memory_session_count || 0)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_learnings'))}</span><span>${escHtml(data.memory_learning_count || 0)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_db_size'))}</span><span>${escHtml(fmt(data.memory_db_size_bytes || 0))}</span></div>`;
       }
       html += `</div></div>`;
     }
@@ -58225,21 +58225,21 @@ function renderStatsData(el, data) {
       const os = data.ollama_stats;
       const running = os.running_models || [];
       const totalVRAM = running.reduce((a, m) => a + (m.size_vram || 0), 0);
-      html += `<div class="stat-card"><div class="stat-label">${t('stats_ollama_server')||'Ollama Server'}</div>
+      html += `<div class="stat-card"><div class="stat-label">${t('stats_ollama_server')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Host</span><span>${escHtml(os.host || '—')}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Status</span><span style="color:var(--success);">online</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Models</span><span>${escHtml(os.model_count || 0)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Disk Used</span><span>${escHtml(fmt(os.total_size_bytes || 0))}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Running</span><span>${escHtml(running.length)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">VRAM Used</span><span>${escHtml(fmt(totalVRAM))}</span></div>`;
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_host'))}</span><span>${escHtml(os.host || '—')}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_status'))}</span><span style="color:var(--success);">${escHtml(t('stats_label_online'))}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_models'))}</span><span>${escHtml(os.model_count || 0)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_disk_used'))}</span><span>${escHtml(fmt(os.total_size_bytes || 0))}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_running'))}</span><span>${escHtml(running.length)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('stats_row_vram_used'))}</span><span>${escHtml(fmt(totalVRAM))}</span></div>`;
       for (const m of running) {
         html += `<div style="display:flex;justify-content:space-between;padding-left:8px;"><span style="color:var(--accent2);">${escHtml(m.name)}</span><span>${escHtml(fmt(m.size_vram || 0))}</span></div>`;
       }
       html += `</div></div>`;
     } else if (data.ollama_stats) {
-      html += `<div class="stat-card"><div class="stat-label">${t('stats_ollama_server')||'Ollama Server'}</div>
-        <div style="font-size:10px;color:var(--error);">${escHtml(data.ollama_stats.error || 'offline')}</div></div>`;
+      html += `<div class="stat-card"><div class="stat-label">${t('stats_ollama_server')}</div>
+        <div style="font-size:10px;color:var(--error);">${escHtml(data.ollama_stats.error || t('stats_label_offline'))}</div></div>`;
     }
     // BL391 — Search Usage card: per-provider + total usage stats, a daily
     // mini-graph, and a link to recent-searches history. Usage rollups live
@@ -58251,7 +58251,7 @@ function renderStatsData(el, data) {
     // stats poll stacking" bug) ensures only one refresh timer ever exists
     // across repeated renderStatsData calls.
     html += `<div class="stat-card stats-panel-wide">
-      <div class="stat-label">${t('stats_web_search')||'Search Usage'}</div>
+      <div class="stat-label">${t('stats_web_search')}</div>
       <div id="websearchStatsCardBody" style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">${window._webSearchStatsHTML || ('<span style="color:var(--text2);">'+loadingEyeBlock()+'</span>')}</div>
     </div>`;
     if (!window._webSearchStatsInterval) {
@@ -58274,31 +58274,31 @@ function renderStatsData(el, data) {
       // gate warned but never blocked.
       const qgInvalid = data.quality_gate_invalid || 0;
       const qgInvalidLine = qgInvalid > 0
-        ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('prd_gate_invalid')||'Quality gate invalid')}</span><span style="color:var(--warning);">${escHtml(qgInvalid)}</span></div>`
+        ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('prd_gate_invalid'))}</span><span style="color:var(--warning);">${escHtml(qgInvalid)}</span></div>`
         : '';
-      html += `<div class="stat-card"><div class="stat-label">${t('stats_quality_gates')||'Quality Gates'}</div>
+      html += `<div class="stat-card"><div class="stat-label">${t('stats_quality_gates')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Runs</span><span>${escHtml(qgTotal)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Pass</span><span style="color:var(--success);">${escHtml(qgPass)}</span></div>
-          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Regressions</span><span style="color:${passColor};">${escHtml(qgFail)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('render_stats_data_runs'))}</span><span>${escHtml(qgTotal)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('render_stats_data_pass'))}</span><span style="color:var(--success);">${escHtml(qgPass)}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t('render_stats_data_regressions'))}</span><span style="color:${passColor};">${escHtml(qgFail)}</span></div>
           ${qgInvalidLine}
         </div></div>`;
     }
     // Worker question marker stats card (visible once a marker line has been
     // seen or a task has parked on a blocking question).
     const wqRows = [
-      ['stats_worker_questions_raised', 'Raised', data.worker_questions_raised],
-      ['stats_worker_questions_duplicate', 'Repeated', data.worker_questions_duplicate],
-      ['stats_worker_questions_refused', 'Refused', data.worker_questions_refused],
-      ['stats_worker_questions_parked', 'Parked', data.worker_questions_parked],
-      ['stats_worker_questions_resumed', 'Resumed', data.worker_questions_resumed],
+      ['stats_worker_questions_raised', data.worker_questions_raised],
+      ['stats_worker_questions_duplicate', data.worker_questions_duplicate],
+      ['stats_worker_questions_refused', data.worker_questions_refused],
+      ['stats_worker_questions_parked', data.worker_questions_parked],
+      ['stats_worker_questions_resumed', data.worker_questions_resumed],
     ];
-    if (wqRows.some(r => (r[2] || 0) > 0)) {
+    if (wqRows.some(r => (r[1] || 0) > 0)) {
       const wqLines = wqRows.map(r => {
-        const color = r[0] === 'stats_worker_questions_refused' && (r[2] || 0) > 0 ? 'var(--warning)' : 'var(--text)';
-        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0])||r[1])}</span><span style="color:${color};">${escHtml(r[2] || 0)}</span></div>`;
+        const color = r[0] === 'stats_worker_questions_refused' && (r[1] || 0) > 0 ? 'var(--warning)' : 'var(--text)';
+        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0]))}</span><span style="color:${color};">${escHtml(r[1] || 0)}</span></div>`;
       }).join('');
-      html += `<div class="stat-card"><div class="stat-label">${t('stats_worker_questions')||'Worker Questions'}</div>
+      html += `<div class="stat-card"><div class="stat-label">${t('stats_worker_questions')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">${wqLines}</div></div>`;
     }
     // Supervisor watch card: the mode, how long ago the coordinator last
@@ -58306,12 +58306,12 @@ function renderStatsData(el, data) {
     // the supervisor script. Left out until the daemon reports a mode.
     if (data.supervisor_watch_mode) {
       const swRows = [
-        ['stats_supervisor_watch_mode', 'Mode', data.supervisor_watch_mode],
-        ['stats_supervisor_watch_open', 'Open findings', data.supervisor_watch_findings_open || 0],
-        ['stats_supervisor_watch_would_alert', 'Would alert', data.supervisor_watch_findings_would_alert || 0],
-        ['stats_supervisor_watch_alerted', 'Alerted', data.supervisor_watch_findings_alerted || 0],
-        ['stats_supervisor_watch_poll_age', 'Last poll (s ago)', (data.supervisor_watch_last_poll_age_seconds || 0) < 0 ? '-' : (data.supervisor_watch_last_poll_age_seconds || 0)],
-        ['stats_supervisor_watch_agreed_days', 'Days of full agreement', data.supervisor_watch_agreed_days || 0],
+        ['stats_supervisor_watch_mode', data.supervisor_watch_mode],
+        ['stats_supervisor_watch_open', data.supervisor_watch_findings_open || 0],
+        ['stats_supervisor_watch_would_alert', data.supervisor_watch_findings_would_alert || 0],
+        ['stats_supervisor_watch_alerted', data.supervisor_watch_findings_alerted || 0],
+        ['stats_supervisor_watch_poll_age', (data.supervisor_watch_last_poll_age_seconds || 0) < 0 ? '-' : (data.supervisor_watch_last_poll_age_seconds || 0)],
+        ['stats_supervisor_watch_agreed_days', data.supervisor_watch_agreed_days || 0],
       ];
       // Per-band wait stats: one row per band that actually waits an
       // Automaton (its waiting count, its oldest wait in minutes, its
@@ -58324,20 +58324,16 @@ function renderStatsData(el, data) {
         ? data.supervisor_watch_priority_bands.filter(b => b && (b.waiting || 0) > 0)
         : [];
       const swBandLines = swBands.map(b => {
-        const label = t(swBandKeys[b.band] || ('stats_supervisor_watch_band_' + (b.band || '')));
-        const name = (label && label.indexOf('stats_supervisor_watch_band_') !== 0) ? label : ('Band ' + (b.band || ''));
-        const row = t('stats_supervisor_watch_band_row', [b.waiting || 0, b.oldest_waiting_minutes || 0, b.stalled || 0]);
-        const value = (row && row.indexOf('%1') === -1)
-          ? row
-          : ((b.waiting || 0) + ' waiting (oldest ' + (b.oldest_waiting_minutes || 0) + ' min, ' + (b.stalled || 0) + ' stalled)');
+        const name = swBandKeys[b.band] ? t(swBandKeys[b.band]) : t('render_stats_data_band', [b.band || '']);
+        const value = t('stats_supervisor_watch_band_row', [b.waiting || 0, b.oldest_waiting_minutes || 0, b.stalled || 0]);
         const warn = (b.stalled || 0) > 0;
         return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(name)}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(value)}</span></div>`;
       }).join('');
       const swLines = swRows.map(r => {
-        const warn = (r[0] === 'stats_supervisor_watch_alerted' || r[0] === 'stats_supervisor_watch_would_alert') && r[2] > 0;
-        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0])||r[1])}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[2])}</span></div>`;
+        const warn = (r[0] === 'stats_supervisor_watch_alerted' || r[0] === 'stats_supervisor_watch_would_alert') && r[1] > 0;
+        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0]))}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[1])}</span></div>`;
       }).join('');
-      html += `<div class="stat-card"><div class="stat-label">${t('stats_supervisor_watch')||'Supervisor watch'}</div>
+      html += `<div class="stat-card"><div class="stat-label">${t('stats_supervisor_watch')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">${swLines}${swBandLines}</div></div>`;
     }
     // Supervisor loop card: whether the loop is on, the jobs enabled, the stored
@@ -58345,21 +58341,21 @@ function renderStatsData(el, data) {
     // until the daemon reports the loop's jobs.
     if (data.supervisor_loop_jobs) {
       const slRows = [
-        ['stats_supervisor_loop_state', 'State', data.supervisor_loop_enabled ? (t('stats_supervisor_loop_on') || 'On') : (t('stats_supervisor_loop_off') || 'Off')],
-        ['stats_supervisor_loop_jobs', 'Jobs enabled', (data.supervisor_loop_jobs_enabled || 0) + ' / ' + data.supervisor_loop_jobs],
-        ['stats_supervisor_loop_runs', 'Runs stored', data.supervisor_loop_runs || 0],
-        ['stats_supervisor_loop_ok', 'Ok', data.supervisor_loop_runs_ok || 0],
-        ['stats_supervisor_loop_validator_failed', 'Validator failed', data.supervisor_loop_runs_validator_failed || 0],
-        ['stats_supervisor_loop_escalated', 'Escalated', data.supervisor_loop_runs_escalated || 0],
-        ['stats_supervisor_loop_error', 'Error', data.supervisor_loop_runs_error || 0],
-        ['stats_supervisor_loop_retries', 'Retries used', data.supervisor_loop_retries || 0],
-        ['stats_supervisor_loop_last_run', 'Last run (s ago)', (data.supervisor_loop_last_run_age_seconds == null || data.supervisor_loop_last_run_age_seconds < 0) ? '-' : data.supervisor_loop_last_run_age_seconds],
+        ['stats_supervisor_loop_state', data.supervisor_loop_enabled ? t('stats_supervisor_loop_on') : t('stats_supervisor_loop_off')],
+        ['stats_supervisor_loop_jobs', (data.supervisor_loop_jobs_enabled || 0) + ' / ' + data.supervisor_loop_jobs],
+        ['stats_supervisor_loop_runs', data.supervisor_loop_runs || 0],
+        ['stats_supervisor_loop_ok', data.supervisor_loop_runs_ok || 0],
+        ['stats_supervisor_loop_validator_failed', data.supervisor_loop_runs_validator_failed || 0],
+        ['stats_supervisor_loop_escalated', data.supervisor_loop_runs_escalated || 0],
+        ['stats_supervisor_loop_error', data.supervisor_loop_runs_error || 0],
+        ['stats_supervisor_loop_retries', data.supervisor_loop_retries || 0],
+        ['stats_supervisor_loop_last_run', (data.supervisor_loop_last_run_age_seconds == null || data.supervisor_loop_last_run_age_seconds < 0) ? '-' : data.supervisor_loop_last_run_age_seconds],
       ];
       const slLines = slRows.map(r => {
-        const warn = (r[0] === 'stats_supervisor_loop_escalated' || r[0] === 'stats_supervisor_loop_error') && r[2] > 0;
-        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0])||r[1])}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[2])}</span></div>`;
+        const warn = (r[0] === 'stats_supervisor_loop_escalated' || r[0] === 'stats_supervisor_loop_error') && r[1] > 0;
+        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0]))}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[1])}</span></div>`;
       }).join('');
-      html += `<div class="stat-card" data-stat="supervisor-loop"><div class="stat-label">${t('stats_supervisor_loop')||'Supervisor loop'}</div>
+      html += `<div class="stat-card" data-stat="supervisor-loop"><div class="stat-label">${t('stats_supervisor_loop')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">${slLines}</div></div>`;
     }
     // Burn guard card: the state, the ladder level, the projection against the
@@ -58367,47 +58363,47 @@ function renderStatsData(el, data) {
     if (data.burn_guard_state) {
       const bgNum = v => (typeof v === 'number' && isFinite(v)) ? (Math.round(v * 10) / 10) : '-';
       const bgRows = [
-        ['stats_burn_guard_state', 'State', data.burn_guard_state],
-        ['stats_burn_guard_level', 'Ladder level', data.burn_guard_level || 0],
-        ['stats_burn_guard_projected', 'Projected (%)', bgNum(data.burn_guard_projected_percent)],
-        ['stats_burn_guard_target', 'Pace line (%)', bgNum(data.burn_guard_target_percent)],
-        ['stats_burn_guard_over_by', 'Over by (points)', bgNum(data.burn_guard_over_by_points)],
-        ['stats_burn_guard_rate', 'Burn (points/hour)', bgNum(data.burn_guard_points_per_hour)],
-        ['stats_burn_guard_tick_age', 'Last check (s ago)', data.burn_guard_last_tick_age_seconds || 0],
-        ['stats_burn_guard_climbs', 'Climbs', data.burn_guard_climbs || 0],
-        ['stats_burn_guard_step_backs', 'Step backs', data.burn_guard_step_backs || 0],
-        ['stats_burn_guard_errors', 'Errors', data.burn_guard_errors || 0],
+        ['stats_burn_guard_state', data.burn_guard_state],
+        ['stats_burn_guard_level', data.burn_guard_level || 0],
+        ['stats_burn_guard_projected', bgNum(data.burn_guard_projected_percent)],
+        ['stats_burn_guard_target', bgNum(data.burn_guard_target_percent)],
+        ['stats_burn_guard_over_by', bgNum(data.burn_guard_over_by_points)],
+        ['stats_burn_guard_rate', bgNum(data.burn_guard_points_per_hour)],
+        ['stats_burn_guard_tick_age', data.burn_guard_last_tick_age_seconds || 0],
+        ['stats_burn_guard_climbs', data.burn_guard_climbs || 0],
+        ['stats_burn_guard_step_backs', data.burn_guard_step_backs || 0],
+        ['stats_burn_guard_errors', data.burn_guard_errors || 0],
       ];
       const bgLines = bgRows.map(r => {
-        const warn = (r[0] === 'stats_burn_guard_errors' && r[2] > 0) || (r[0] === 'stats_burn_guard_over_by' && r[2] > 0);
-        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0])||r[1])}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[2])}</span></div>`;
+        const warn = (r[0] === 'stats_burn_guard_errors' && r[1] > 0) || (r[0] === 'stats_burn_guard_over_by' && r[1] > 0);
+        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0]))}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[1])}</span></div>`;
       }).join('');
-      html += `<div class="stat-card" data-stat="burn-guard"><div class="stat-label">${t('stats_burn_guard')||'Burn guard'}</div>
+      html += `<div class="stat-card" data-stat="burn-guard"><div class="stat-label">${t('stats_burn_guard')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">${bgLines}</div></div>`;
     }
     // Tracing card: store totals and write counters from the trace store. Left
     // out while tracing is off (the daemon then reports no trace_enabled).
     if (data.trace_enabled) {
       const trRows = [
-        ['stats_trace_sessions', 'Traced sessions', data.trace_sessions || 0],
-        ['stats_trace_events', 'Stored events', data.trace_events || 0],
-        ['stats_trace_error_events', 'Error events', data.trace_error_events || 0],
-        ['stats_trace_appended', 'Events written', data.trace_appended_total || 0],
-        ['stats_trace_append_errors', 'Failed writes', data.trace_append_errors_total || 0],
-        ['stats_trace_pruned', 'Pruned by retention', data.trace_pruned_total || 0],
-        ['stats_trace_last_event_age', 'Last event (s ago)', data.trace_last_event_age_seconds || 0],
+        ['stats_trace_sessions', data.trace_sessions || 0],
+        ['stats_trace_events', data.trace_events || 0],
+        ['stats_trace_error_events', data.trace_error_events || 0],
+        ['stats_trace_appended', data.trace_appended_total || 0],
+        ['stats_trace_append_errors', data.trace_append_errors_total || 0],
+        ['stats_trace_pruned', data.trace_pruned_total || 0],
+        ['stats_trace_last_event_age', data.trace_last_event_age_seconds || 0],
       ];
       const trLines = trRows.map(r => {
-        const warn = r[0] === 'stats_trace_append_errors' && r[2] > 0;
-        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0])||r[1])}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[2])}</span></div>`;
+        const warn = r[0] === 'stats_trace_append_errors' && r[1] > 0;
+        return `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">${escHtml(t(r[0]))}</span><span style="color:${warn ? 'var(--warning)' : 'var(--text)'};">${escHtml(r[1])}</span></div>`;
       }).join('');
-      html += `<div class="stat-card" data-stat="trace"><div class="stat-label">${t('stats_trace')||'Tracing'}</div>
+      html += `<div class="stat-card" data-stat="trace"><div class="stat-label">${t('stats_trace')}</div>
         <div style="font-size:10px;font-family:monospace;color:var(--text);line-height:1.6;">${trLines}</div></div>`;
     }
     html += '</div>';
 
     // ── Session Statistics Card ──
-    html += `<div style="font-size:11px;color:var(--text2);font-weight:600;padding:8px 8px 4px;border-top:1px solid var(--border);">${t('stats_session_stats')||'Session Statistics'}</div>`;
+    html += `<div style="font-size:11px;color:var(--text2);font-weight:600;padding:8px 8px 4px;border-top:1px solid var(--border);">${t('stats_session_stats')}</div>`;
     // Mini donut: active sessions out of max concurrent
     const active = data.active_sessions || 0;
     const maxSess = state._maxSessions || 10; // loaded from config
@@ -58417,7 +58413,7 @@ function renderStatsData(el, data) {
         <div style="width:32px;height:32px;border-radius:50%;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--text);">${escHtml(fmtCountCompact(active))}</div>
       </div>
       <div style="font-size:11px;color:var(--text2);">
-        <div><span style="color:var(--success);font-weight:600;">${escHtml(active)}</span> of ${escHtml(maxSess)} max</div>
+        <div><span style="color:var(--success);font-weight:600;">${escHtml(active)}</span> ${escHtml(t('render_stats_data_of_max', [maxSess]))}</div>
       </div>
     </div>`;
     // (Orphaned tmux affordance moved to Settings → About per operator
@@ -58426,11 +58422,11 @@ function renderStatsData(el, data) {
     // eBPF status notice
     if (data.ebpf_enabled && !data.ebpf_active) {
       html += `<div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:8px 12px;margin:8px;font-size:11px;">
-        <strong style="color:var(--warning);">eBPF Degraded</strong>
-        <div style="color:var(--text2);margin-top:2px;">${escHtml(data.ebpf_message || 'eBPF enabled but not active')}</div>
+        <strong style="color:var(--warning);">${escHtml(t('render_stats_data_ebpf_degraded'))}</strong>
+        <div style="color:var(--text2);margin-top:2px;">${escHtml(data.ebpf_message || t('render_stats_data_ebpf_not_active'))}</div>
       </div>`;
     } else if (data.ebpf_enabled && data.ebpf_active) {
-      html += `<div style="font-size:10px;color:var(--success);padding:4px 12px;">● eBPF active — per-session network tracking</div>`;
+      html += `<div style="font-size:10px;color:var(--success);padding:4px 12px;">● ${escHtml(t('render_stats_data_ebpf_active'))}</div>`;
     }
 
     // Per-session stats with expandable rows
@@ -58442,7 +58438,7 @@ function renderStatsData(el, data) {
     ];
     if (allSessions.length > 0) {
       html += '<div style="padding:8px;border-top:1px solid var(--border);">';
-      html += `<div style="font-size:11px;color:var(--text2);font-weight:600;margin-bottom:6px;">${t('stats_sessions_section')||'Sessions'}</div>`;
+      html += `<div style="font-size:11px;color:var(--text2);font-weight:600;margin-bottom:6px;">${t('stats_sessions_section')}</div>`;
       allSessions.forEach((s) => {
         const sid = s.session_id;
         const isDaemon = sid === 'daemon';
@@ -58458,24 +58454,24 @@ function renderStatsData(el, data) {
             <span style="font-size:10px;color:var(--text2);">${escHtml(s.uptime || '')}</span>
           </div>
           ${isOpen ? `<div style="padding:4px 0 4px 16px;font-size:10px;color:var(--text2);">
-            <div>Backend: ${escHtml(s.backend)}${s.pane_pid ? ' · PID: ' + escHtml(s.pane_pid) : ''}</div>
-            <div>Memory: ${escHtml(memStr)}${s.cpu_percent ? ' · CPU: ' + escHtml(s.cpu_percent) + '%' : ''}</div>
+            <div>${escHtml(t('render_stats_data_session_backend', [s.backend]))}${s.pane_pid ? ' · ' + escHtml(t('render_stats_data_session_pid', [s.pane_pid])) : ''}</div>
+            <div>${escHtml(t('render_stats_data_session_memory', [memStr]))}${s.cpu_percent ? ' · ' + escHtml(t('render_stats_data_session_cpu', [s.cpu_percent])) : ''}</div>
             ${(s.net_tx_bytes || s.net_rx_bytes) ?
-              `<div>Network: ↓ ${escHtml(fmt(s.net_rx_bytes||0))} ↑ ${escHtml(fmt(s.net_tx_bytes||0))}</div>` :
-              data.ebpf_enabled ? '<div>Network: eBPF tracking (no data yet)</div>' : '<div>Network: enable eBPF for per-session tracking</div>'}
+              `<div>${escHtml(t('render_stats_data_session_network_rates', [fmt(s.net_rx_bytes||0), fmt(s.net_tx_bytes||0)]))}</div>` :
+              data.ebpf_enabled ? '<div>' + escHtml(t('render_stats_data_session_network_no_data')) + '</div>' : '<div>' + escHtml(t('render_stats_data_session_network_enable_ebpf')) + '</div>'}
           </div>` : ''}
         </div>`;
       });
       // Session count with link
       html += `<div style="font-size:10px;color:var(--text2);padding:4px 8px;text-align:center;">
-        <a href="#" onclick="event.preventDefault();state.showHistory=true;navigate('sessions');setTimeout(renderSessionsView,100)" style="color:var(--accent2);">${escHtml(data.total_sessions || 0)} sessions in store</a>
+        <a href="#" onclick="event.preventDefault();state.showHistory=true;navigate('sessions');setTimeout(renderSessionsView,100)" style="color:var(--accent2);">${escHtml(t('render_stats_data_sessions_in_store', [data.total_sessions || 0]))}</a>
       </div>`;
       html += '</div>';
     }
     // ── Communication Channels (expandable, split Chat / LLM) ──
     if (data.comm_stats && data.comm_stats.length > 0) {
       const fmtDur = (s) => s > 3600 ? (s/3600).toFixed(1) + 'h' : s > 60 ? Math.round(s/60) + 'm' : Math.round(s) + 's';
-      const fmtAgo = (ts) => { if (!ts) return '—'; const d = Math.floor(Date.now()/1000 - ts); return d < 60 ? d + 's ago' : d < 3600 ? Math.floor(d/60) + 'm ago' : Math.floor(d/3600) + 'h ago'; };
+      const fmtAgo = (ts) => { if (!ts) return '—'; const d = Math.floor(Date.now()/1000 - ts); return d < 60 ? t('render_stats_data_seconds_ago', [d]) : d < 3600 ? t('render_stats_data_minutes_ago', [Math.floor(d/60)]) : t('render_stats_data_hours_ago', [Math.floor(d/3600)]); };
       const chatChannels = data.comm_stats.filter(c => c.enabled && (c.type === 'messaging' || c.type === 'infra')).sort((a,b) => a.name.localeCompare(b.name));
       const llmChannels = data.comm_stats.filter(c => c.enabled && c.type === 'llm').sort((a,b) => a.name.localeCompare(b.name));
       const disabledChannels = data.comm_stats.filter(c => !c.enabled).sort((a,b) => a.name.localeCompare(b.name));
@@ -58496,24 +58492,24 @@ function renderStatsData(el, data) {
             <span style="font-size:11px;flex:1;">${escHtml(ch.name)}</span>
             ${ch.type === 'llm' && ch.active_sessions ? `<span style="font-size:9px;font-weight:700;color:var(--bg2);background:var(--success);padding:1px 6px;border-radius:8px;min-width:16px;text-align:center;">${escHtml(ch.active_sessions)}</span>` : ''}
             ${ch.type === 'llm' ? `<span style="font-size:10px;font-family:monospace;color:var(--text2);">${escHtml(ch.total_sessions || 0)}</span>` : ''}
-            ${ch.type === 'infra' && ch.connections ? `<span style="font-size:10px;font-family:monospace;color:var(--text2);">${escHtml(ch.connections)} conn</span>` : ''}
-            ${ch.type === 'messaging' && (ch.msg_recv || ch.msg_sent) ? `<span style="font-size:10px;font-family:monospace;color:var(--text2);">${escHtml(ch.msg_recv||0)} in / ${escHtml(ch.msg_sent||0)} out</span>` : ''}
+            ${ch.type === 'infra' && ch.connections ? `<span style="font-size:10px;font-family:monospace;color:var(--text2);">${escHtml(t('render_stats_data_connections_short', [ch.connections]))}</span>` : ''}
+            ${ch.type === 'messaging' && (ch.msg_recv || ch.msg_sent) ? `<span style="font-size:10px;font-family:monospace;color:var(--text2);">${escHtml(t('render_stats_data_messages_in_out', [ch.msg_recv||0, ch.msg_sent||0]))}</span>` : ''}
           </div>
           ${isOpen ? `<div style="padding:4px 0 4px 16px;font-size:10px;font-family:monospace;color:var(--text2);line-height:1.6;">` + (
             ch.type === 'llm' ? `
-              <div style="display:flex;justify-content:space-between;"><span>Active sessions</span><span style="color:var(--text);">${escHtml(ch.active_sessions || 0)}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>Total sessions</span><span style="color:var(--text);">${escHtml(ch.total_sessions || 0)}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>Avg duration</span><span style="color:var(--text);">${escHtml(ch.avg_duration_sec ? fmtDur(ch.avg_duration_sec) : '—')}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>Avg prompts/session</span><span style="color:var(--text);">${escHtml(ch.avg_prompts ? ch.avg_prompts.toFixed(1) : '—')}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_active_sessions'))}</span><span style="color:var(--text);">${escHtml(ch.active_sessions || 0)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_total_sessions'))}</span><span style="color:var(--text);">${escHtml(ch.total_sessions || 0)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_avg_duration'))}</span><span style="color:var(--text);">${escHtml(ch.avg_duration_sec ? fmtDur(ch.avg_duration_sec) : '—')}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_avg_prompts_per_session'))}</span><span style="color:var(--text);">${escHtml(ch.avg_prompts ? ch.avg_prompts.toFixed(1) : '—')}</span></div>
             ` : `
-              <div style="display:flex;justify-content:space-between;"><span>Endpoint</span><span style="color:var(--text);">${escHtml(ch.endpoint || '—')}</span></div>
-              ${ch.connections ? `<div style="display:flex;justify-content:space-between;"><span>Connections</span><span style="color:var(--text);">${escHtml(ch.connections)}</span></div>` : ''}
-              <div style="display:flex;justify-content:space-between;"><span>Requests in</span><span style="color:var(--text);">${escHtml(ch.msg_recv || 0)}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>Responses out</span><span style="color:var(--text);">${escHtml(ch.msg_sent || 0)}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>Data in</span><span style="color:var(--text);">${escHtml(fmt(ch.bytes_in || 0))}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>Data out</span><span style="color:var(--text);">${escHtml(fmt(ch.bytes_out || 0))}</span></div>
-              ${ch.errors ? `<div style="display:flex;justify-content:space-between;"><span>Errors</span><span style="color:var(--error);">${escHtml(ch.errors)}</span></div>` : ''}
-              ${ch.last_active ? `<div style="display:flex;justify-content:space-between;"><span>Last activity</span><span style="color:var(--text);">${escHtml(fmtAgo(ch.last_active))}</span></div>` : ''}
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_endpoint'))}</span><span style="color:var(--text);">${escHtml(ch.endpoint || '—')}</span></div>
+              ${ch.connections ? `<div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_connections'))}</span><span style="color:var(--text);">${escHtml(ch.connections)}</span></div>` : ''}
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_requests_in'))}</span><span style="color:var(--text);">${escHtml(ch.msg_recv || 0)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_responses_out'))}</span><span style="color:var(--text);">${escHtml(ch.msg_sent || 0)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_data_in'))}</span><span style="color:var(--text);">${escHtml(fmt(ch.bytes_in || 0))}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_data_out'))}</span><span style="color:var(--text);">${escHtml(fmt(ch.bytes_out || 0))}</span></div>
+              ${ch.errors ? `<div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_errors'))}</span><span style="color:var(--error);">${escHtml(ch.errors)}</span></div>` : ''}
+              ${ch.last_active ? `<div style="display:flex;justify-content:space-between;"><span>${escHtml(t('render_stats_data_last_activity'))}</span><span style="color:var(--text);">${escHtml(fmtAgo(ch.last_active))}</span></div>` : ''}
             `
           ) + '</div>' : ''}
         </div>`;
@@ -58521,14 +58517,14 @@ function renderStatsData(el, data) {
 
       // Chat channels section
       if (chatChannels.length > 0) {
-        html += `<div style="font-size:11px;color:var(--text2);font-weight:600;padding:8px 8px 4px;border-top:1px solid var(--border);">${t('stats_chat_channels')||'Chat Channels'}</div>`;
+        html += `<div style="font-size:11px;color:var(--text2);font-weight:600;padding:8px 8px 4px;border-top:1px solid var(--border);">${t('stats_chat_channels')}</div>`;
         html += '<div style="padding:0 8px;">';
         chatChannels.forEach(ch => { html += renderChanRow(ch); });
         html += '</div>';
       }
       // LLM backends section
       if (llmChannels.length > 0) {
-        html += `<div style="font-size:11px;color:var(--text2);font-weight:600;padding:8px 8px 4px;border-top:1px solid var(--border);">${t('stats_llm_backends')||'LLM Backends'}</div>`;
+        html += `<div style="font-size:11px;color:var(--text2);font-weight:600;padding:8px 8px 4px;border-top:1px solid var(--border);">${t('stats_llm_backends')}</div>`;
         html += '<div style="padding:0 8px;">';
         llmChannels.forEach(ch => { html += renderChanRow(ch); });
         html += '</div>';
@@ -58536,13 +58532,13 @@ function renderStatsData(el, data) {
       // Disabled channels — compact summary
       if (disabledChannels.length > 0) {
         html += '<div style="padding:6px 8px 2px;font-size:10px;color:var(--text2);border-top:1px solid var(--border);">';
-        html += '<span style="font-weight:600;">Inactive: </span>';
+        html += '<span style="font-weight:600;">' + escHtml(t('render_stats_data_inactive')) + ' </span>';
         html += disabledChannels.map(ch => escHtml(ch.name)).join(', ');
         html += '</div>';
       }
     }
 
-    html += '<div style="text-align:center;padding:4px;font-size:10px;color:var(--text2);">● Live — updates every 5s</div>';
+    html += '<div style="text-align:center;padding:4px;font-size:10px;color:var(--text2);">● ' + escHtml(t('render_stats_data_live_updates')) + '</div>';
     el.innerHTML = html;
     // Restore scroll position after DOM update
     if (scrollParent) scrollParent.scrollTop = savedScroll;
@@ -58556,7 +58552,7 @@ function renderStatsData(el, data) {
         if (!cmd) return;
         navigator.clipboard.writeText(cmd).then(() => {
           const orig = this.textContent;
-          this.textContent = 'copied!';
+          this.textContent = t('render_stats_data_copied');
           setTimeout(() => { this.textContent = orig; }, 1500);
         });
       });
@@ -64023,69 +64019,69 @@ function renderObserverView() {
     <div class="settings-view">
 
       <div class="settings-section">
-        ${settingsSectionHeader('stats', 'System Statistics', 'flow/observer-flow.md')}
+        ${settingsSectionHeader('stats', t('stats_section_system'), 'flow/observer-flow.md')}
         <div id="settings-sec-stats" style="${secContent('stats')}">
           <!-- BL379 — per-system stats grid: local + all observer peers, one card each -->
           <div id="perSystemGrid" style="padding:8px 8px 0;"></div>
           <!-- Local system detail (CPU/mem/disk/sessions/etc.) -->
           <div id="statsPanel" style="border-top:1px solid var(--border);margin-top:4px;"><div style="color:var(--text2);font-size:13px;padding:8px;">${loadingEyeBlock()}</div></div>
           <div id="ebpfStatusBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
-            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">eBPF (per-process net)</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('render_observer_view_ebpf_per_process_net'))}</div>
             <div id="ebpfStatusLine" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <div id="ebpfNetworkBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
-            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${t('ebpf_network_traffic')||'Network Traffic'}</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${t('ebpf_network_traffic')}</div>
             <div id="ebpfNetworkList" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <div id="pluginsStatusBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
-            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">Installed plugins</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('render_observer_view_installed_plugins'))}</div>
             <div id="pluginsStatusList" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <!-- GH#172 D78 — Backend Health card (Android parity): each
                configured LLM backend's availability/version at a glance. -->
           <div id="backendHealthBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
-            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('obs_backend_health')||'Backend Health')}</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('obs_backend_health'))}</div>
             <div id="backendHealthList" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <!-- BL397 — Certificates card: ACME cert health at a glance,
                hidden entirely when ACME isn't enabled (self-signed/manual
                TLS has no expiry worth watching here). -->
           <div id="acmeHealthBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;display:none;">
-            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('obs_certificates')||'Certificates')}</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('obs_certificates'))}</div>
             <div id="acmeHealthList" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <!-- GH#172 D78 — Envelopes card (Android parity): the observer's
                own live process-tree rollup (session/backend/container). -->
           <div id="envelopesBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
-            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('obs_envelopes')||'Envelopes')}</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('obs_envelopes'))}</div>
             <div id="envelopesList" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <!-- Live peer resource summary — GPU/CPU/mem for each attached peer -->
           <div id="peerResourceBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
             <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;display:flex;align-items:center;gap:8px;">
-              <span>${escHtml(t('obs_peer_resources')||'Peer Resources')}</span>
+              <span>${escHtml(t('obs_peer_resources'))}</span>
               <span class="live-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success,#10b981);animation:livePulse 2s ease-in-out infinite;vertical-align:middle;"></span>
             </div>
             <div id="peerResourceList" style="font-size:12px;padding:0 12px 6px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <div id="observerPeersBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
             <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;display:flex;align-items:center;gap:8px;">
-              <span>Federated peers</span>
+              <span>${escHtml(t('render_observer_view_federated_peers'))}</span>
               <span style="opacity:0.6;font-weight:400;text-transform:none;letter-spacing:0;">(datawatch-stats)</span>
             </div>
             <div id="observerPeersList" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
           <div id="observerClusterBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;display:none;">
             <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;display:flex;align-items:center;gap:8px;">
-              <span>Cluster nodes</span>
+              <span>${escHtml(t('render_observer_view_cluster_nodes'))}</span>
             </div>
             <div id="observerClusterList" style="font-size:12px;padding:0 12px 4px;color:var(--text2);"></div>
           </div>
           <div id="channelBridgeBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
             <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;display:flex;align-items:center;gap:8px;cursor:pointer;" onclick="_togObsSection('channelBridgeBody','channelBridgeChevron')">
               <span id="channelBridgeChevron" style="font-size:9px;transition:transform 0.15s;">▶</span>
-              <span>MCP channel bridge</span>
-              <a href="docs/howto/setup-and-install.md#mcp-channel-bridge" style="opacity:0.6;font-weight:400;text-transform:none;letter-spacing:0;" onclick="event.stopPropagation()">help</a>
+              <span>${escHtml(t('render_observer_view_mcp_channel_bridge'))}</span>
+              <a href="docs/howto/setup-and-install.md#mcp-channel-bridge" style="opacity:0.6;font-weight:400;text-transform:none;letter-spacing:0;" onclick="event.stopPropagation()">${escHtml(t('render_observer_view_help'))}</a>
             </div>
             <div id="channelBridgeBody" style="display:none;">
               <div id="channelBridgeStatus" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
@@ -64095,8 +64091,8 @@ function renderObserverView() {
           <div id="channelDiagBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
             <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;display:flex;align-items:center;gap:8px;cursor:pointer;" onclick="_togObsSection('channelDiagBody','channelDiagChevron')">
               <span id="channelDiagChevron" style="font-size:9px;transition:transform 0.15s;">▶</span>
-              <span>Channel bridge diagnostics</span>
-              <button onclick="event.stopPropagation();loadChannelDiagnostics()" style="font-size:10px;padding:1px 6px;background:var(--btn-bg,var(--surface2));border:1px solid var(--border);border-radius:4px;cursor:pointer;color:var(--text2);">refresh</button>
+              <span>${escHtml(t('render_observer_view_channel_bridge_diagnostics'))}</span>
+              <button onclick="event.stopPropagation();loadChannelDiagnostics()" style="font-size:10px;padding:1px 6px;background:var(--btn-bg,var(--surface2));border:1px solid var(--border);border-radius:4px;cursor:pointer;color:var(--text2);">${escHtml(t('render_observer_view_refresh'))}</button>
             </div>
             <div id="channelDiagBody" style="display:none;">
               <div id="channelDiagStatus" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
@@ -64104,21 +64100,21 @@ function renderObserverView() {
           </div>
           <!-- BL241 — Communication backends live status -->
           <div id="commBackendsBlock" style="border-top:1px solid var(--border);margin-top:8px;padding-top:10px;">
-            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">Communication backends</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;padding:0 12px 6px;">${escHtml(t('render_observer_view_communication_backends'))}</div>
             <div id="commBackendsStatus" style="font-size:12px;padding:0 12px 4px;color:var(--text2);">${loadingEyeBlock()}</div>
           </div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('membrowser', 'Memory Browser')}
+        ${settingsSectionHeader('membrowser', t('render_observer_view_memory_browser'))}
         <div id="settings-sec-membrowser" style="${secContent('membrowser')}">
           <!-- GH#172 D78 — quick add-memory (Android parity): manual save
                straight from the Observer tab, no separate memory_remember
                call site needed. -->
           <div class="obs-row obs-row-nowrap">
-            <input type="text" id="memoryQuickAddInput" class="form-input obs-fluid" style="flex:1;" placeholder="${escHtml(t('obs_add_memory_placeholder')||'Add a memory…')}" onkeydown="if(event.key==='Enter')addMemoryQuick()" />
-            <button class="btn-primary obs-tap" style="font-size:11px;" onclick="addMemoryQuick()">${escHtml(t('obs_add_memory')||'Add')}</button>
+            <input type="text" id="memoryQuickAddInput" class="form-input obs-fluid" style="flex:1;" placeholder="${escHtml(t('obs_add_memory_placeholder'))}" onkeydown="if(event.key==='Enter')addMemoryQuick()" />
+            <button class="btn-primary obs-tap" style="font-size:11px;" onclick="addMemoryQuick()">${escHtml(t('obs_add_memory'))}</button>
           </div>
           <!-- GH#192 D78a — tags, optional, comma-separated. Checked
                server-side first before assuming front-end-only: no tags
@@ -64126,36 +64122,36 @@ function renderObserverView() {
                added end-to-end; this input sends it in the same
                POST /api/memory/save addMemoryQuick already calls. -->
           <div style="padding:0 12px 4px;">
-            <input type="text" id="memoryQuickAddTags" class="form-input obs-fluid obs-tap" style="width:100%;font-size:11px;" placeholder="${escHtml(t('obs_add_memory_tags_placeholder')||'Tags (comma-separated, optional)')}" onkeydown="if(event.key==='Enter')addMemoryQuick()" />
+            <input type="text" id="memoryQuickAddTags" class="form-input obs-fluid obs-tap" style="width:100%;font-size:11px;" placeholder="${escHtml(t('obs_add_memory_tags_placeholder'))}" onkeydown="if(event.key==='Enter')addMemoryQuick()" />
           </div>
           <div class="obs-row obs-filter-row">
-            <input type="text" id="memorySearchInput" class="form-input obs-fluid obs-search" style="flex:1;" placeholder="Search memories…" />
+            <input type="text" id="memorySearchInput" class="form-input obs-fluid obs-search" style="flex:1;" placeholder="${escHtml(t('render_observer_view_search_memories'))}" />
             <select id="memoryRoleFilter" class="form-select obs-tap obs-select" style="font-size:11px;">
-              <option value="">All roles</option>
-              <option value="manual">Manual</option>
-              <option value="session">Session</option>
-              <option value="learning">Learning</option>
-              <option value="output_chunk">Chunks</option>
+              <option value="">${escHtml(t('render_observer_view_all_roles'))}</option>
+              <option value="manual">${escHtml(t('stats_row_manual'))}</option>
+              <option value="session">${escHtml(t('render_observer_view_role_session'))}</option>
+              <option value="learning">${escHtml(t('render_observer_view_role_learning'))}</option>
+              <option value="output_chunk">${escHtml(t('render_observer_view_role_chunks'))}</option>
             </select>
             <select id="memorySinceFilter" class="form-select obs-tap obs-select" style="font-size:11px;">
-              <option value="">All time</option>
-              <option value="7">Last 7 days</option>
-              <option value="30">Last 30 days</option>
-              <option value="90">Last 90 days</option>
+              <option value="">${escHtml(t('render_observer_view_all_time'))}</option>
+              <option value="7">${escHtml(t('render_observer_view_last_7_days'))}</option>
+              <option value="30">${escHtml(t('render_observer_view_last_30_days'))}</option>
+              <option value="90">${escHtml(t('render_observer_view_last_90_days'))}</option>
             </select>
-            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="searchMemories()">Search</button>
-            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="listMemories()">List</button>
-            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="exportMemories()" title="Download JSON backup">Export</button>
+            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="searchMemories()">${escHtml(t('render_observer_view_search'))}</button>
+            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="listMemories()">${escHtml(t('render_observer_view_list'))}</button>
+            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="exportMemories()" title="${escHtml(t('render_observer_view_download_json_backup'))}">${escHtml(t('render_observer_view_export'))}</button>
           </div>
           <div id="memoryBrowserList" class="obs-list" style="padding:4px 12px;max-height:400px;overflow-y:auto;"></div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('memscopes', 'Memory Scopes', 'memory.md')}
+        ${settingsSectionHeader('memscopes', t('render_observer_view_memory_scopes'), 'memory.md')}
         <div id="settings-sec-memscopes" style="${secContent('memscopes')}">
-          <div style="font-size:10px;color:var(--text2);padding:0 12px 6px;">Recall walks every scope layer top-down and merges the hits — the dropdown below isn't a recall filter, it's the default target when you promote an entry. See <a href="/diagrams.html#docs/memory.md" target="_blank" rel="noopener">docs/memory.md</a> for the full model.</div>
-          <div id="memScopeInventory" class="obs-table-scroll" style="padding:4px 12px;margin-bottom:8px;"><em style="color:var(--text2);">${loadingEyeBlock('Loading inventory…')}</em></div>
+          <div style="font-size:10px;color:var(--text2);padding:0 12px 6px;">${t('render_observer_view_recall_walks_every_scope')}</div>
+          <div id="memScopeInventory" class="obs-table-scroll" style="padding:4px 12px;margin-bottom:8px;"><em style="color:var(--text2);">${loadingEyeBlock(t('render_observer_view_loading_inventory'))}</em></div>
           <div class="obs-row obs-scope-row">
             <select id="memScopeSelect" class="form-select obs-tap obs-select" style="font-size:11px;">
               <option value="session-local">session-local</option>
@@ -64167,46 +64163,46 @@ function renderObserverView() {
             </select>
             <input type="text" id="memScopePRDID" class="form-input obs-tap obs-scope-input" style="font-size:11px;" placeholder="prd_id" />
             <input type="text" id="memScopeStoryID" class="form-input obs-tap obs-scope-input" style="font-size:11px;" placeholder="story_id" />
-            <input type="text" id="memScopePersona" class="form-input obs-tap obs-scope-input" style="font-size:11px;" placeholder="persona" />
-            <input type="text" id="memScopeProject" class="form-input obs-tap obs-scope-input" style="font-size:11px;" placeholder="project dir" onchange="loadMemoryScopeInventory()" />
-            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="memoryScopeRecall()">Recall</button>
+            <input type="text" id="memScopePersona" class="form-input obs-tap obs-scope-input" style="font-size:11px;" placeholder="${escHtml(t('render_observer_view_persona'))}" />
+            <input type="text" id="memScopeProject" class="form-input obs-tap obs-scope-input" style="font-size:11px;" placeholder="${escHtml(t('render_observer_view_project_dir'))}" onchange="loadMemoryScopeInventory()" />
+            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="memoryScopeRecall()">${escHtml(t('memory_recall'))}</button>
           </div>
           <div id="memScopeRecallList" class="obs-list" style="padding:4px 12px;max-height:300px;overflow-y:auto;"></div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('memmaint', 'Memory Maintenance', 'memory.md')}
+        ${settingsSectionHeader('memmaint', t('render_observer_view_memory_maintenance'), 'memory.md')}
         <div id="settings-sec-memmaint" style="${secContent('memmaint')}">
           <div class="obs-maint-grid">
             <div>
-              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">Similarity-stale eviction <span style="color:var(--text2);font-weight:normal;font-size:10px;">(sweeper.py)</span></div>
-              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">Drops rows that never surface in any search and are older than the cutoff. Manual + pinned rows exempt.</div>
+              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">${escHtml(t('render_observer_view_similarity_stale_eviction'))} <span style="color:var(--text2);font-weight:normal;font-size:10px;">(sweeper.py)</span></div>
+              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('render_observer_view_eviction_description'))}</div>
               <div class="obs-maint-sweep">
-                <input type="number" id="memSweepDays" class="form-input obs-tap obs-sweep-days" style="font-size:11px;" placeholder="days" value="90" min="1" />
-                <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="memorySweepStale(true)">Dry-run</button>
-                <button class="btn-secondary obs-tap" style="font-size:11px;background:rgba(239,68,68,0.18);color:#ef4444;" onclick="memorySweepStale(false)" title="Actually delete eviction candidates">Apply</button>
+                <input type="number" id="memSweepDays" class="form-input obs-tap obs-sweep-days" style="font-size:11px;" placeholder="${escHtml(t('render_observer_view_days'))}" value="90" min="1" />
+                <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="memorySweepStale(true)">${escHtml(t('render_observer_view_dry_run'))}</button>
+                <button class="btn-secondary obs-tap" style="font-size:11px;background:rgba(239,68,68,0.18);color:#ef4444;" onclick="memorySweepStale(false)" title="${escHtml(t('render_observer_view_delete_eviction_candidates'))}">${escHtml(t('render_observer_view_apply'))}</button>
               </div>
               <div id="memSweepResult" style="font-size:10px;color:var(--text2);margin-top:4px;"></div>
             </div>
             <div>
-              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">Spellcheck <span style="color:var(--text2);font-weight:normal;font-size:10px;">(spellcheck.py)</span></div>
-              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">Conservative Levenshtein-based suggestions on text. Never rewrites — preview only.</div>
-              <textarea id="memSpellInput" class="form-input obs-fluid" rows="2" style="font-size:11px;width:100%;" placeholder="Paste text to check…"></textarea>
-              <button class="btn-secondary obs-tap" style="font-size:11px;margin-top:4px;" onclick="memorySpellCheck()">Run spellcheck</button>
+              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">${escHtml(t('render_observer_view_spellcheck'))} <span style="color:var(--text2);font-weight:normal;font-size:10px;">(spellcheck.py)</span></div>
+              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('render_observer_view_spellcheck_description'))}</div>
+              <textarea id="memSpellInput" class="form-input obs-fluid" rows="2" style="font-size:11px;width:100%;" placeholder="${escHtml(t('render_observer_view_paste_text_to_check'))}"></textarea>
+              <button class="btn-secondary obs-tap" style="font-size:11px;margin-top:4px;" onclick="memorySpellCheck()">${escHtml(t('render_observer_view_run_spellcheck'))}</button>
               <div id="memSpellResult" style="font-size:10px;color:var(--text2);margin-top:4px;"></div>
             </div>
             <div>
-              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">Extract facts <span style="color:var(--text2);font-weight:normal;font-size:10px;">(general_extractor.py)</span></div>
-              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">Heuristic schema-free SVO triple extraction. Useful for KG pre-population.</div>
-              <textarea id="memExtractInput" class="form-input obs-fluid" rows="2" style="font-size:11px;width:100%;" placeholder="Paste text to extract triples from…"></textarea>
-              <button class="btn-secondary obs-tap" style="font-size:11px;margin-top:4px;" onclick="memoryExtractFacts()">Extract triples</button>
+              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">${escHtml(t('render_observer_view_extract_facts'))} <span style="color:var(--text2);font-weight:normal;font-size:10px;">(general_extractor.py)</span></div>
+              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('render_observer_view_extract_description'))}</div>
+              <textarea id="memExtractInput" class="form-input obs-fluid" rows="2" style="font-size:11px;width:100%;" placeholder="${escHtml(t('render_observer_view_paste_text_to_extract'))}"></textarea>
+              <button class="btn-secondary obs-tap" style="font-size:11px;margin-top:4px;" onclick="memoryExtractFacts()">${escHtml(t('render_observer_view_extract_triples'))}</button>
               <div id="memExtractResult" style="font-size:10px;color:var(--text2);margin-top:4px;"></div>
             </div>
             <div>
-              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">Schema version <span style="color:var(--text2);font-weight:normal;font-size:10px;">(migrate.py)</span></div>
-              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">Highest schema_version row applied to the active memory backend.</div>
-              <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="memorySchemaVersion()">Check schema</button>
+              <div style="font-size:11px;font-weight:600;margin-bottom:4px;">${escHtml(t('render_observer_view_schema_version'))} <span style="color:var(--text2);font-weight:normal;font-size:10px;">(migrate.py)</span></div>
+              <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">${escHtml(t('render_observer_view_schema_description'))}</div>
+              <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="memorySchemaVersion()">${escHtml(t('render_observer_view_check_schema'))}</button>
               <div id="memSchemaResult" style="font-size:10px;color:var(--text2);margin-top:4px;"></div>
             </div>
           </div>
@@ -64214,47 +64210,47 @@ function renderObserverView() {
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('schedules', 'Scheduled Events')}
+        ${settingsSectionHeader('schedules', t('render_observer_view_scheduled_events'))}
         <div id="settings-sec-schedules" style="${secContent('schedules')}">
           <div id="schedulesList" class="obs-panel"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('cooldown', 'Global Cooldown', 'api/sessions.md')}
+        ${settingsSectionHeader('cooldown', t('render_observer_view_global_cooldown'), 'api/sessions.md')}
         <div id="settings-sec-cooldown" style="${secContent('cooldown')}">
           <div id="cooldownStatus" class="obs-panel"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('analytics', 'Session Analytics', 'api/sessions.md')}
+        ${settingsSectionHeader('analytics', t('render_observer_view_session_analytics'), 'api/sessions.md')}
         <div id="settings-sec-analytics" style="${secContent('analytics')}">
           <div id="analyticsPanel" class="obs-panel"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('audit', 'Audit Log', 'architecture.md')}
+        ${settingsSectionHeader('audit', t('render_observer_view_audit_log'), 'architecture.md')}
         <div id="settings-sec-audit" style="${secContent('audit')}">
           <div id="auditPanel" class="obs-panel"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('kg', 'Knowledge Graph', 'memory.md')}
+        ${settingsSectionHeader('kg', t('render_observer_view_knowledge_graph'), 'memory.md')}
         <div id="settings-sec-kg" style="${secContent('kg')}">
           <div id="kgPanel" class="obs-panel"><div style="color:var(--text2);font-size:13px;">${loadingEyeBlock()}</div></div>
         </div>
       </div>
 
       <div class="settings-section">
-        ${settingsSectionHeader('daemonlog', 'Daemon Log')}
+        ${settingsSectionHeader('daemonlog', t('render_observer_view_daemon_log'))}
         <div id="settings-sec-daemonlog" style="${secContent('daemonlog')}">
           <div id="daemonLogPanel" class="obs-log" style="font-size:11px;font-family:monospace;color:var(--text2);max-height:300px;overflow-y:auto;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px;">${loadingEyeBlock()}</div>
           <div class="obs-row obs-log-actions">
-            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="loadDaemonLog(0)">Newest</button>
-            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="loadDaemonLog((state._logOffset||0)+50)">Older</button>
+            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="loadDaemonLog(0)">${escHtml(t('render_observer_view_newest'))}</button>
+            <button class="btn-secondary obs-tap" style="font-size:11px;" onclick="loadDaemonLog((state._logOffset||0)+50)">${escHtml(t('render_observer_view_older'))}</button>
             <span id="daemonLogInfo" style="font-size:10px;color:var(--text2);"></span>
           </div>
         </div>
@@ -64263,7 +64259,7 @@ function renderObserverView() {
       <!-- BL247-followup v6.7.3 — Federated Peers card lives at the bottom
            of the Observer view (per operator clarification). -->
       <div class="settings-section">
-        ${settingsSectionHeader('observer_peers', t('monitor_section_observer_peers') || 'Federated Peers', 'flow/observer-flow.md')}
+        ${settingsSectionHeader('observer_peers', t('monitor_section_observer_peers'), 'flow/observer-flow.md')}
         <div id="settings-sec-observer_peers" style="${secContent('observer_peers')}">
           <div id="observerPeersPanel" class="obs-panel" style="font-size:12px;color:var(--text2);">${loadingEyeBlock()}</div>
         </div>

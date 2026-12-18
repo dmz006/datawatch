@@ -119,6 +119,8 @@ function makeEnv() {
 
   vm.createContext(sandbox);
   loadScript(APP_JS, sandbox);
+  const en = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'locales', 'en.json'), 'utf8'));
+  vm.runInContext('window._i18n = ' + JSON.stringify({ bundle: en, fallback: en }) + ';', sandbox);
 
   sandbox.document.getElementById = (id) => {
     if (id === 'perSystemGrid') return grid;

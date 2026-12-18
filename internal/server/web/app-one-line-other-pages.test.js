@@ -84,7 +84,7 @@ const PAGES = [
     fn: 'renderObserverView',
     headerMarker: 'view.innerHTML',
     reasonWord: 'Memory Browser',
-    keep: ['perSystemGrid', 'System Statistics'],
+    keep: ['perSystemGrid', 'stats_section_system'],
   },
   {
     page: 'Dashboard',
