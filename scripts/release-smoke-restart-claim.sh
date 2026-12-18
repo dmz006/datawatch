@@ -128,7 +128,7 @@ start_daemon() {
 
 record() { api "$URL/api/sessions" | jq -c --arg id "$SID" '(if type=="array" then . else .sessions end)[] | select(.full_id==$id)'; }
 paused() { api "$URL/api/schedules" | jq -e --arg id "$SID" '[(if type=="array" then . else .schedules end)[] | select(.session_id==$id and .not_typed_again and .state=="pending")] | length == 1' >/dev/null 2>&1; }
-alerted() { api "$URL/api/alerts" | jq -e '[(if type=="array" then . else .alerts end)[] | select(.code=="external" and ((.args[0] // "") | startswith("Task paused, not shown to have arrived")))] | length >= 1' >/dev/null 2>&1; }
+alerted() { api "$URL/api/alerts" | jq -e '[(if type=="array" then . else .alerts end)[] | select(.code=="schedule_task_paused" or .code=="schedule_task_paused_named")] | length >= 1' >/dev/null 2>&1; }
 await() {
   local secs=$1
   shift
@@ -221,6 +221,6 @@ sleep 5
 lost() { SID="$1" record | jq -e '.state == "failed" and .terminal_lost == true' >/dev/null 2>&1; }
 both_lost() { lost "$CL" && lost "$SH"; }
 if await 45 both_lost; then pass "sessions whose terminal server vanished read failed, never complete"; else fail "after the terminal server vanished: $(SID="$CL" record | jq -c '{state,terminal_lost,end_note}') $(SID="$SH" record | jq -c '{state,terminal_lost,end_note}')"; fi
-listed() { api "$URL/api/alerts" | jq -e --arg a "${CL##*-}" --arg b "${SH##*-}" '[(if type=="array" then . else .alerts end)[] | select(.code=="external" and ((.args[0] // "") | endswith("lost their terminal")))] | length == 1 and ((.[0].args[1] // "") | contains("[" + $a + "]") and contains("[" + $b + "]"))' >/dev/null 2>&1; }
+listed() { api "$URL/api/alerts" | jq -e --arg a "${CL##*-}" --arg b "${SH##*-}" '[(if type=="array" then . else .alerts end)[] | select(.code=="sessions_lost_terminal")] | length == 1 and ((.[0].args[1] // "") | contains("[" + $a + "]") and contains("[" + $b + "]"))' >/dev/null 2>&1; }
 if await 20 listed; then pass "one alert lists every session that lost its terminal"; else fail "no single alert lists them: $(api "$URL/api/alerts" | head -c 400)"; fi
 [[ "$FAILS" -eq 0 ]]
