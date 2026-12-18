@@ -39082,8 +39082,8 @@ function capacityFmtBytes(n) {
 }
 // t() does not fill the {placeholder} style used by the capacity_node_*
 // locale strings, so substitute them here (values pre-escaped by the caller).
-function capacityNodeT(key, fallback, vars) {
-  let s = (t(key) && t(key) !== key) ? t(key) : (fallback || '');
+function capacityNodeT(key, vars) {
+  let s = t(key);
   if (vars) s = Object.keys(vars).reduce((acc, k) => acc.split('{' + k + '}').join(String(vars[k] != null ? vars[k] : '')), s);
   return s;
 }
@@ -39246,31 +39246,31 @@ window.capacityNodeUsageHtml = function(p, now) {
   const rows = [];
   const state = u.state;
   if (state === 'pending') {
-    rows.push(`<div style="${CAPACITY_USAGE_ROW}">${escHtml(capacityNodeT('capacity_node_checking', 'Checking…'))}</div>`);
+    rows.push(`<div style="${CAPACITY_USAGE_ROW}">${escHtml(capacityNodeT('capacity_node_checking'))}</div>`);
   } else {
     if (state === 'unreachable') {
-      rows.push(`<div style="${CAPACITY_USAGE_ROW}"><span style="display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;border:1px solid var(--warning,#f59e0b);color:var(--warning,#f59e0b);" title="${escHtml(u.error || '')}">${escHtml(capacityNodeT('capacity_node_unreachable', 'Unreachable'))}</span></div>`);
+      rows.push(`<div style="${CAPACITY_USAGE_ROW}"><span style="display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;border:1px solid var(--warning,#f59e0b);color:var(--warning,#f59e0b);" title="${escHtml(u.error || '')}">${escHtml(capacityNodeT('capacity_node_unreachable'))}</span></div>`);
     }
     // Loaded-model lines, only for node kinds that expose a model list.
     if (u.models_supported) {
       const models = Array.isArray(u.models) ? u.models : [];
       if (state === 'ok' && models.length === 0) {
-        rows.push(`<div style="${CAPACITY_USAGE_ROW}">${escHtml(capacityNodeT('capacity_node_no_model', 'No model loaded'))}</div>`);
+        rows.push(`<div style="${CAPACITY_USAGE_ROW}">${escHtml(capacityNodeT('capacity_node_no_model'))}</div>`);
       }
-      const modelLabel = escHtml(capacityNodeT('capacity_node_model', 'Model'));
+      const modelLabel = escHtml(capacityNodeT('capacity_node_model'));
       models.forEach(m => {
         const name = escHtml(String(m.name || ''));
-        const size = escHtml(capacityNodeT('capacity_node_in_memory', '{size} in memory', { size: capacityFmtBytes(m.size_bytes) }));
+        const size = escHtml(capacityNodeT('capacity_node_in_memory', { size: capacityFmtBytes(m.size_bytes) }));
         let when = '';
         if (m.no_expiry) {
-          when = escHtml(capacityNodeT('capacity_node_never_expires', 'stays loaded'));
+          when = escHtml(capacityNodeT('capacity_node_never_expires'));
         } else if (m.expires_at) {
           const msMs = new Date(m.expires_at).getTime();
           const at = now == null ? Date.now() : now;
           if (!Number.isNaN(msMs) && msMs <= at) {
-            when = escHtml(capacityNodeT('capacity_node_expires_now', 'expiring now'));
+            when = escHtml(capacityNodeT('capacity_node_expires_now'));
           } else if (!Number.isNaN(msMs)) {
-            when = escHtml(capacityNodeT('capacity_node_expires', 'expires in {time}', { time: capacityFmtUntil(m.expires_at, now) }));
+            when = escHtml(capacityNodeT('capacity_node_expires', { time: capacityFmtUntil(m.expires_at, now) }));
           }
         }
         rows.push(`<div style="${CAPACITY_USAGE_ROW}">${modelLabel}: ${name} — ${size}${when ? ' · ' + when : ''}</div>`);
@@ -39284,10 +39284,10 @@ window.capacityNodeUsageHtml = function(p, now) {
       const color = pct >= 100 ? 'var(--error,#ef4444)' : pct >= 75 ? 'var(--warning,#f59e0b)' : 'var(--success,#22c55e)';
       const parts = [
         escHtml(String(g.name || '')),
-        `<span style="font-variant-numeric:tabular-nums;color:${color};">${escHtml(capacityNodeT('capacity_node_gpu_util', 'GPU {pct}%', { pct: pct }))}</span>`,
+        `<span style="font-variant-numeric:tabular-nums;color:${color};">${escHtml(capacityNodeT('capacity_node_gpu_util', { pct: pct }))}</span>`,
       ];
       if ((Number(g.mem_total_bytes) || 0) > 0) {
-        parts.push(escHtml(capacityNodeT('capacity_node_gpu_mem', 'GPU memory {used} of {total}', {
+        parts.push(escHtml(capacityNodeT('capacity_node_gpu_mem', {
           used: capacityFmtBytes(g.mem_used_bytes),
           total: capacityFmtBytes(g.mem_total_bytes),
         })));
@@ -39295,11 +39295,11 @@ window.capacityNodeUsageHtml = function(p, now) {
       rows.push(`<div style="${CAPACITY_USAGE_ROW}">${parts.join(' · ')}</div>`);
     });
     if (state === 'ok' && gpus.length === 0) {
-      rows.push(`<div style="${CAPACITY_USAGE_ROW}">${escHtml(capacityNodeT('capacity_node_no_gpu_data', 'No GPU data from the observer'))}</div>`);
+      rows.push(`<div style="${CAPACITY_USAGE_ROW}">${escHtml(capacityNodeT('capacity_node_no_gpu_data'))}</div>`);
     }
   }
   if (rows.length === 0) return '';
-  return `<div class="cap-node-usage" title="${escHtml(capacityNodeT('capacity_node_usage_hint', 'Live figures from the node\'s model server and the observer, refreshed about every 15 seconds.'))}">${rows.join('')}</div>`;
+  return `<div class="cap-node-usage" title="${escHtml(capacityNodeT('capacity_node_usage_hint'))}">${rows.join('')}</div>`;
 };
 function capacityPoolsHtml(cap, now) {
   const allPools = (cap && cap.pools) || [];
@@ -40622,23 +40622,23 @@ window.usageBackoffStatusHtml = function (status) {
 
 window.usageBackoffCardHtml = function () {
   const st = window._usageBackoff || {};
-  const lbl = (k, d) => escHtml(t(k) || d);
+  const lbl = (k) => escHtml(t(k));
   const inp = 'style="min-width:0;max-width:100%;padding:4px 6px;"';
   const msg = st.error
     ? `<div class="usage-backoff-error" style="color:var(--error,#ef4444);font-size:12px;">${escHtml(st.error)}</div>`
     : (st.message ? `<div class="usage-backoff-message" style="color:var(--success,#22c55e);font-size:12px;">${escHtml(st.message)}</div>` : '');
   return `<div class="usage-backoff-card" style="border:1px solid var(--border,#333);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0;">`
-    + `<div style="font-weight:600;">${lbl('usage_backoff_card_title', 'Usage back-off')}</div>`
+    + `<div style="font-weight:600;">${lbl('usage_backoff_card_title')}</div>`
     + `<div id="usageBackoffStatus">${window.usageBackoffStatusHtml(st.status)}</div>`
     + `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;">`
-    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_backend', 'Backend')}<input id="usageBackoffBackend" type="text" placeholder="claude-code" ${inp}></label>`
-    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_minutes', 'Minutes')}<input id="usageBackoffMinutes" type="number" min="1" step="1" placeholder="60" ${inp}></label>`
-    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_models', 'Models (optional, comma separated)')}<input id="usageBackoffModels" type="text" placeholder="${lbl('usage_backoff_models_placeholder', 'empty = whole backend')}" ${inp}></label>`
-    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_reason', 'Reason')}<input id="usageBackoffReason" type="text" ${inp}></label>`
-    + `<button class="btn-secondary" onclick="usageBackoffSet()">${lbl('usage_backoff_set', 'Set back-off')}</button>`
-    + `<button class="btn-secondary" onclick="usageBackoffClear()">${lbl('usage_backoff_clear', 'Clear')}</button>`
+    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_backend')}<input id="usageBackoffBackend" type="text" placeholder="claude-code" ${inp}></label>`
+    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_minutes')}<input id="usageBackoffMinutes" type="number" min="1" step="1" placeholder="60" ${inp}></label>`
+    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_models')}<input id="usageBackoffModels" type="text" placeholder="${lbl('usage_backoff_models_placeholder')}" ${inp}></label>`
+    + `<label style="display:flex;flex-direction:column;font-size:12px;">${lbl('usage_backoff_reason')}<input id="usageBackoffReason" type="text" ${inp}></label>`
+    + `<button class="btn-secondary" onclick="usageBackoffSet()">${lbl('usage_backoff_set')}</button>`
+    + `<button class="btn-secondary" onclick="usageBackoffClear()">${lbl('usage_backoff_clear')}</button>`
     + `</div>`
-    + `<div style="font-size:11px;color:var(--text2);">${lbl('usage_backoff_models_hint', 'Name models to hold or clear only those models of the backend; leave empty for the whole backend.')}</div>`
+    + `<div style="font-size:11px;color:var(--text2);">${lbl('usage_backoff_models_hint')}</div>`
     + `<div id="usageBackoffMsg">${msg}</div>`
     + `</div>`;
 };
@@ -45708,19 +45708,13 @@ function _pcSection(titleKey, body) {
 
 const PC_GROUP_FIELDS = { project: 'by_project', automation: 'by_automation', automaton: 'by_automaton' };
 const PC_GROUP_AXES = [
-  ['overall', 'progress_group_overall', 'Overall'], ['project', 'progress_group_by_project', 'By project'],
-  ['automation', 'progress_group_by_automation', 'By Automation'], ['automaton', 'progress_group_by_automaton', 'By Automaton'],
+  ['overall', 'progress_group_overall'], ['project', 'progress_group_by_project'],
+  ['automation', 'progress_group_by_automation'], ['automaton', 'progress_group_by_automaton'],
 ];
-// _pgT is t() with a fallback for a key the locale bundles do not carry yet.
-function _pgT(key, fallback, vars) {
-  const r = t(key, vars);
-  if (r !== key) return r;
-  return vars ? String(fallback).replace(/%(\d+)\$[sd]/g, (_, n) => (vars[parseInt(n, 10) - 1] !== undefined ? String(vars[parseInt(n, 10) - 1]) : '')) : fallback;
-}
 function _pcGroupSelector(axis) {
-  const btns = PC_GROUP_AXES.map(([id, key, fb]) => {
+  const btns = PC_GROUP_AXES.map(([id, key]) => {
     const on = id === axis;
-    return `<button type="button" class="btn-secondary progress-group-btn${on ? ' active' : ''}" data-progress-group="${id}" aria-pressed="${on}" onclick="window.setProgressGroup('${id}')" style="font-size:11px;padding:2px 8px;${on ? 'border-color:var(--accent2,#60a5fa);font-weight:600;' : ''}">${escHtml(_pgT(key, fb))}</button>`;
+    return `<button type="button" class="btn-secondary progress-group-btn${on ? ' active' : ''}" data-progress-group="${id}" aria-pressed="${on}" onclick="window.setProgressGroup('${id}')" style="font-size:11px;padding:2px 8px;${on ? 'border-color:var(--accent2,#60a5fa);font-weight:600;' : ''}">${escHtml(t(key))}</button>`;
   }).join('');
   return `<div class="progress-group-selector" role="group" aria-label="${escHtml(t('progress_group_label'))}" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;">${btns}</div>`;
 }
@@ -45729,7 +45723,7 @@ function _pcPurpose(data, stale) {
   const tot = data.totals || {};
   const state = stale ? t('progress_state_stale') : (tot.running > 0 ? t('progress_state_running') : t('progress_state_idle'));
   const why = stale ? t('progress_why_stale')
-    : _pgT('progress_why_counts', '%1$s Automata, %2$s tasks left.', [_pcNumT(tot.prds), _pcNumT(tot.tasks_left)]);
+    : t('progress_why_counts', [_pcNumT(tot.prds), _pcNumT(tot.tasks_left)]);
   const next = stale ? t('progress_next_stale') : t('progress_next_pick');
   return `<div class="progress-card-purpose" style="font-size:12px;color:var(--text2);">${escHtml(t('progress_purpose'))} ` +
     `<strong>${escHtml(state)}</strong> · ${escHtml(why)} ${escHtml(next)}</div>`;
@@ -45737,7 +45731,7 @@ function _pcPurpose(data, stale) {
 function _pcEstimateBasis(data) {
   const c = data.completion || {};
   if (!_pcIsNum(c.sample_records) || !_pcIsNum(c.sample_tasks)) return '';
-  return `<div class="progress-card-estimate-basis" style="font-size:11px;color:var(--text2);margin-top:4px;">${escHtml(_pgT('progress_estimate_basis', 'Estimate based on %1$s finished records and %2$s completed tasks.', [c.sample_records, c.sample_tasks]))}</div>`;
+  return `<div class="progress-card-estimate-basis" style="font-size:11px;color:var(--text2);margin-top:4px;">${escHtml(t('progress_estimate_basis', [c.sample_records, c.sample_tasks]))}</div>`;
 }
 function _pcHelp() {
   return `<a class="progress-card-help" href="/diagrams.html#docs/howto/automata-progress.md#what-it-is" target="_blank" rel="noopener" title="${escHtml(t('progress_help_tip'))}" aria-label="${escHtml(t('progress_help_label'))}" style="color:var(--accent2,#60a5fa);text-decoration:none;font-size:11px;border:1px solid var(--accent2,#60a5fa);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;margin-left:6px;">?</a>`;
@@ -47424,12 +47418,7 @@ function _renderDetailHeader(prd, typeBadge, tplBadge) {
       profile:   'notify_events_source_profile',
       global:    'notify_events_source_global',
     };
-    const srcFallbacks = {
-      automaton: 'this Automaton',
-      profile:   'guardrail profile',
-      global:    'global default',
-    };
-    const srcLabel = t(srcKeys[neff.source] || srcKeys.automaton) || srcFallbacks[neff.source] || srcFallbacks.automaton;
+    const srcLabel = t(srcKeys[neff.source] || srcKeys.automaton);
     return `<div style="font-size:11px;color:var(--text2);margin-bottom:6px;"><strong>${escHtml(t('notify_events_label'))}</strong>: ${kindsText} (<span>${escHtml(srcLabel)}</span>)</div>`;
   })() : '';
   const titleClickable = `<h2 style="margin:0;font-size:16px;font-weight:700;color:var(--text);cursor:pointer;flex:1;min-width:0;" title="${escHtml(t('prd_edit_title_tip'))}" onclick="openPRDEditModal(${escHtml(idJ)},${escHtml(JSON.stringify(title))},${escHtml(JSON.stringify(prd.spec || ''))})">${escHtml(title)}</h2>`;
@@ -47657,25 +47646,25 @@ function _lifecycleSubOpenForm(prdId, subId) {
 // offered too; whether they can deliver comes from the live settings
 // (_lifecycleSubLoadSettings), since both ship disabled.
 const _LIFECYCLE_SUB_KIND_GROUPS = [
-  ['lifecycle_sub_form_group_prd', 'PRD status', [
+  ['lifecycle_sub_form_group_prd', [
     'prd.draft', 'prd.planning', 'prd.needs_review', 'prd.approved', 'prd.revisions_asked',
     'prd.active', 'prd.running', 'prd.completed', 'prd.rejected', 'prd.cancelled',
     'prd.archived', 'prd.blocked', 'prd.failed', 'prd.paused', 'prd.held']],
-  ['lifecycle_sub_form_group_task', 'Task status', [
+  ['lifecycle_sub_form_group_task', [
     'task.pending', 'task.queued', 'task.in_progress', 'task.running_tests',
     'task.verifying', 'task.completed', 'task.failed', 'task.blocked',
     'task.cancelled', 'task.waiting_capacity', 'task.awaiting_approval',
     'task.review_needed']],
-  ['lifecycle_sub_form_group_other', 'Other', [
+  ['lifecycle_sub_form_group_other', [
     'task.session_started', 'task.session_cleared', 'prd.updated',
     'question.answered', 'question.withdrawn']],
-  ['lifecycle_sub_form_group_warnings', 'Warnings (opt-in)', [
+  ['lifecycle_sub_form_group_warnings', [
     'scope_warning', 'guardrail_warn', 'automaton.stuck_running', 'automaton.merge_ready',
     'automaton.tasks_done_or_cancelled', 'task.capacity_wait_too_long',
     'burn_guard.rung_changed', 'judge.verdict_block', 'judge.verdict_warn',
     'judge.verdict_pass', 'task.final_gate_failed', 'priority_stall']],
 ];
-const _LIFECYCLE_SUB_KINDS = _LIFECYCLE_SUB_KIND_GROUPS.reduce((all, g) => all.concat(g[2]), []);
+const _LIFECYCLE_SUB_KINDS = _LIFECYCLE_SUB_KIND_GROUPS.reduce((all, g) => all.concat(g[1]), []);
 // The kinds the checkboxes stand for, in render order. It starts as the
 // built-in list above and is replaced by the daemon's list once the picker has
 // loaded it (_lifecycleSubLoadKinds), so index i is always checkbox lcSubKind_i.
@@ -47970,7 +47959,7 @@ let _lifecycleSubPreviewTimer = null;
 
 // The built-in groups in the picker's shape (no descriptions).
 function _lifecycleSubBuiltinPickerGroups() {
-  return _LIFECYCLE_SUB_KIND_GROUPS.map(([key, fallback, kinds]) => [t(key) || fallback, kinds.map(k => ({ kind: k, description: '' }))]);
+  return _LIFECYCLE_SUB_KIND_GROUPS.map(([key, kinds]) => [t(key), kinds.map(k => ({ kind: k, description: '' }))]);
 }
 
 // Turns the event-kinds body into [[label, [{kind, description}]]]: the five
