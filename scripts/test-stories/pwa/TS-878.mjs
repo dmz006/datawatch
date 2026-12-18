@@ -18,7 +18,8 @@ const prdRun = {
   }],
 };
 
-const SAME_IN_GERMAN = ['open_prd_set_story_profile_modal_story_id', 'prd_add_story_title', 'prd_add_story_title_ph', 'prd_add_task_title', 'prd_add_task_title_ph', 'prd_add_task_spec_ph', 'btn_add'];
+const SAME_IN_GERMAN = ['open_prd_set_story_profile_modal_story_id'];
+const REFUSED = 'Error: {"error":"injected failure"}';
 
 const fill = (v, args = []) => args.reduce((s, a, i) => s.split('%' + (i + 1) + '$s').join(a), v);
 
@@ -53,16 +54,10 @@ await runStory(async (page) => {
     if (got !== want) bad.push(`${what}: shows "${got}", want the German "${want}" (${key})`);
     else if (de[key] === en[key] && !SAME_IN_GERMAN.includes(key)) bad.push(`${what}: ${key} is the English text in de`);
   };
-  const starts = (what, got, key) => {
-    if (typeof de[key] !== 'string') { bad.push(`${what}: ${key} is not in the German bundle`); return; }
-    const prefix = de[key].split('%1$s')[0];
-    seen.push({ what, key, got });
-    if (!got.startsWith(prefix) || prefix === en[key].split('%1$s')[0]) bad.push(`${what}: shows "${got}", want it to start with the German "${prefix}" (${key})`);
-  };
-  const toast = async (what, key, args, { prefix = false } = {}) => {
+  const toast = async (what, key, args) => {
     await page.waitForFunction(() => window._alertDock.alerts.length > 0, null, { timeout: 10000 });
     const got = await page.evaluate(() => window._alertDock.alerts[0].message);
-    prefix ? starts(what, got, key) : same(what, got, key, args);
+    same(what, got, key, args);
     await page.evaluate(() => { window._alertDock.alerts.length = 0; });
   };
   const clearToasts = () => page.evaluate(() => { window._alertDock.alerts.length = 0; });
@@ -91,7 +86,7 @@ await runStory(async (page) => {
   await page.fill('#prdAddStoryTitle', 'New story');
   postMode = 'fail';
   await submit();
-  await toast('add story: refused by the daemon', 'open_prd_add_story_modal_add_failed', null, { prefix: true });
+  await toast('add story: refused by the daemon', 'open_prd_add_story_modal_add_failed', [REFUSED]);
   postMode = 'ok';
   await submit();
   await toast('add story: added', 'open_prd_add_story_modal_story_added');
@@ -134,7 +129,7 @@ await runStory(async (page) => {
   await page.fill('#prdAddTaskTitle', 'New task');
   postMode = 'fail';
   await submit();
-  await toast('add task: refused by the daemon', 'open_prd_add_story_modal_add_failed', null, { prefix: true });
+  await toast('add task: refused by the daemon', 'open_prd_add_story_modal_add_failed', [REFUSED]);
   postMode = 'ok';
   await submit();
   await toast('add task: added', 'open_prd_add_task_modal_task_added');
@@ -153,9 +148,9 @@ await runStory(async (page) => {
   await toast('approve story', 'prd_story_approve_story_approved');
   postMode = 'fail';
   await page.click('button[onclick*="_prdStoryApprove"]');
-  await toast('approve story: refused by the daemon', 'prd_story_approve_approve_failed', null, { prefix: true });
+  await toast('approve story: refused by the daemon', 'prd_story_approve_approve_failed', [REFUSED]);
   await page.click('button[onclick*="_prdTaskApprove"]');
-  await toast('approve task: refused by the daemon', 'prd_story_approve_approve_failed', null, { prefix: true });
+  await toast('approve task: refused by the daemon', 'prd_story_approve_approve_failed', [REFUSED]);
   postMode = 'ok';
   await page.click('button[onclick*="_prdTaskApprove"]');
   await toast('approve task', 'prd_task_approve_task_approved');
@@ -169,7 +164,7 @@ await runStory(async (page) => {
   postMode = 'fail';
   page.once('dialog', async (d) => { await d.accept('not ready'); });
   await page.click('button[onclick*="_prdStoryReject"]');
-  await toast('reject story: refused by the daemon', 'prd_story_reject_reject_failed', null, { prefix: true });
+  await toast('reject story: refused by the daemon', 'prd_story_reject_reject_failed', [REFUSED]);
   await screenshot(page, '03-approval-de');
 
   await saveLog('story-dialogs-de', JSON.stringify({ seen, posts }, null, 2));
