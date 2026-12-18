@@ -36264,7 +36264,7 @@ function renderProgressBar(prd) {
   const pct = Math.round((done / total) * 100);
   const fillClass = pct === 100 ? 'automata-progress-fill complete' : 'automata-progress-fill';
   return `<div class="automata-progress-wrap"><div class="${fillClass}" style="width:${escHtml(pct)}%;"></div></div>
-          <div style="font-size:10px;color:var(--text2);">${escHtml(t('render_progress_bar_tasks', [done, total, pct]))}${_prdHeldBadgeHTML(prd) ? ' ' + _prdHeldBadgeHTML(prd) : ''}</div>`;
+          <div style="font-size:10px;color:var(--text2);">${escHtml(t('render_progress_bar_tasks_pct', [done, total, pct]))}${_prdHeldBadgeHTML(prd) ? ' ' + _prdHeldBadgeHTML(prd) : ''}</div>`;
 }
 
 function renderCurrentPosition(prd) {
