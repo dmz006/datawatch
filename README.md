@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.22 (2026-12-16).** A finished session that ends on Claude Code's idle-compaction note closes again whichever symbol the note starts with; datawatch records status changes in a history file; a rules change makes a rules request for each running session with a launch role; the setting `autonomous.automation.cleanup_shared_cache_sweep` is removed (datawatch deletes only folders it recorded); a finished or waiting Automaton no longer counts as holding a lane. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.23 (2026-12-18).** The daemon's replies and alerts are a code and values with one English catalog, and the web app shows them (and most of its own texts) in the language of the person; a blocked Automation follows a member that is run again; an Automation update changes only the fields it is given; the weekly dependency update, the repo CI watch security workflow names and the scan rules ship off or empty. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 

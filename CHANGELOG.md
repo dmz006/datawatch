@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.23 — daemon replies and alerts as a code and values, web app texts translated, small fixes
+
+
 ### Fixed
 - A housekeeping repair in report mode (or a case skipped as unsafe) is now
   listed and logged once, not on every pass. It is listed again when what it says
