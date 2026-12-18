@@ -12,8 +12,8 @@ import (
 
 // Source: docs/operations.md, "Housekeeping repairs: reading the view".
 
-// onceHarness is a repair harness with a stored record and a refusal ledger, as the daemon wires them.
-func onceHarness(t *testing.T, dir, mode string, grace int, reps ...Repair) *repairHarness {
+// repairOnceHarness is a repair harness with a stored record and a refusal ledger, as the daemon wires them.
+func repairOnceHarness(t *testing.T, dir, mode string, grace int, reps ...Repair) *repairHarness {
 	t.Helper()
 	h := &repairHarness{now: time.Unix(1000, 0), cfg: config.HousekeepingRepairsConfig{
 		TaskChain: mode, AdvanceJudge: mode, GraceSeconds: &grace}}
@@ -61,7 +61,7 @@ func onceFindings() []RepairFinding {
 
 func TestRepairReportOnceThreePasses(t *testing.T) {
 	f := &fakeRepair{group: RepairGroupTaskChain, findings: onceFindings()}
-	h := onceHarness(t, t.TempDir(), "report", 0, f)
+	h := repairOnceHarness(t, t.TempDir(), "report", 0, f)
 	if got := h.r.Run(context.Background()); len(got) != 2 {
 		t.Fatalf("first pass added %+v", got)
 	}
@@ -80,7 +80,7 @@ func TestRepairReportOnceThreePasses(t *testing.T) {
 
 func TestRepairReportOnceChangedCase(t *testing.T) {
 	f := &fakeRepair{group: RepairGroupTaskChain, findings: []RepairFinding{{Subject: "a", Summary: "1 commit"}}}
-	h := onceHarness(t, t.TempDir(), "report", 0, f)
+	h := repairOnceHarness(t, t.TempDir(), "report", 0, f)
 	h.passes(2)
 	f.findings = []RepairFinding{{Subject: "a", Summary: "2 commits"}}
 	h.passes(2)
@@ -99,7 +99,7 @@ func TestRepairReportOnceChangedCase(t *testing.T) {
 
 func TestRepairReportOnceGoneThenBack(t *testing.T) {
 	f := &fakeRepair{group: RepairGroupTaskChain, findings: onceFindings()}
-	h := onceHarness(t, t.TempDir(), "report", 0, f)
+	h := repairOnceHarness(t, t.TempDir(), "report", 0, f)
 	h.passes(2)
 	f.findings = nil
 	h.passes(2)
@@ -113,9 +113,9 @@ func TestRepairReportOnceGoneThenBack(t *testing.T) {
 func TestRepairReportOnceAcrossRestart(t *testing.T) {
 	dir := t.TempDir()
 	f := &fakeRepair{group: RepairGroupTaskChain, findings: onceFindings()}
-	onceHarness(t, dir, "report", 0, f).passes(1)
+	repairOnceHarness(t, dir, "report", 0, f).passes(1)
 
-	h := onceHarness(t, dir, "report", 90, f)
+	h := repairOnceHarness(t, dir, "report", 90, f)
 	h.now = h.now.Add(RefusalRetryHold + time.Hour)
 	h.passes(4) // the first two passes are inside the grace time
 	h.wantCounts(t, "restart", 2, 0, 0)
@@ -129,7 +129,7 @@ func TestRepairReportOnceAcrossRestart(t *testing.T) {
 
 func TestRepairReportOnceThenOnRepairs(t *testing.T) {
 	f := &fakeRepair{group: RepairGroupTaskChain, findings: []RepairFinding{{Subject: "a", Summary: "stuck"}}}
-	h := onceHarness(t, t.TempDir(), "report", 0, f)
+	h := repairOnceHarness(t, t.TempDir(), "report", 0, f)
 	h.passes(3)
 	h.cfg.TaskChain = "on"
 	h.passes(1)
@@ -149,7 +149,7 @@ func TestRepairReportOnceThenOnRepairs(t *testing.T) {
 // A group switched off makes no pass, so its cases have not gone away.
 func TestRepairReportOnceOffIsNotGone(t *testing.T) {
 	f := &fakeRepair{group: RepairGroupTaskChain, findings: onceFindings()}
-	h := onceHarness(t, t.TempDir(), "report", 0, f)
+	h := repairOnceHarness(t, t.TempDir(), "report", 0, f)
 	h.passes(1)
 	h.cfg.TaskChain = "off"
 	h.passes(1)
@@ -161,7 +161,7 @@ func TestRepairReportOnceOffIsNotGone(t *testing.T) {
 func TestRepairReportOnceTwoRepairsOfOneGroup(t *testing.T) {
 	f1 := &fakeRepair{group: RepairGroupTaskChain, findings: []RepairFinding{{Subject: "a", Summary: "s"}}}
 	f2 := &fakeRepair{group: RepairGroupTaskChain, findings: []RepairFinding{{Subject: "b", Summary: "s"}}}
-	h := onceHarness(t, t.TempDir(), "report", 0, f1, f2)
+	h := repairOnceHarness(t, t.TempDir(), "report", 0, f1, f2)
 	h.passes(3)
 	h.wantCounts(t, "two repairs", 2, 2, 0)
 }
@@ -181,7 +181,7 @@ func (c cancellingRepair) Detect(ctx context.Context) []RepairFinding {
 func TestRepairReportOnceCutShortPassForgetsNothing(t *testing.T) {
 	first := &cancellingRepair{fakeRepair: &fakeRepair{group: RepairGroupTaskChain}}
 	second := &fakeRepair{group: RepairGroupTaskChain, findings: []RepairFinding{{Subject: "b", Summary: "s"}}}
-	h := onceHarness(t, t.TempDir(), "report", 0, first, second)
+	h := repairOnceHarness(t, t.TempDir(), "report", 0, first, second)
 	h.passes(1)
 	ctx, cancel := context.WithCancel(context.Background())
 	first.cancel = cancel
@@ -194,7 +194,7 @@ func TestRepairReportOnceCutShortPassForgetsNothing(t *testing.T) {
 // A failed repair stays held for the refusal time, gone and back or not: acting is unchanged.
 func TestRepairReportOnceKeepsTheFailedHold(t *testing.T) {
 	f := &fakeRepair{group: RepairGroupTaskChain, findings: []RepairFinding{{Subject: "a", Summary: "s"}}, err: context.DeadlineExceeded}
-	h := onceHarness(t, t.TempDir(), "on", 0, f)
+	h := repairOnceHarness(t, t.TempDir(), "on", 0, f)
 	h.passes(1)
 	findings := f.findings
 	f.findings = nil
@@ -210,7 +210,7 @@ func TestRepairReportOnceKeepsTheFailedHold(t *testing.T) {
 func TestRepairReportOnceFirstSkipAfterFailedRepairAlerts(t *testing.T) {
 	f := &fakeRepair{group: RepairGroupTaskChain, err: errors.New("boom"),
 		findings: []RepairFinding{{Subject: "a", Summary: "stuck"}}}
-	h := onceHarness(t, t.TempDir(), "on", 0, f)
+	h := repairOnceHarness(t, t.TempDir(), "on", 0, f)
 	h.passes(1)
 	h.wantCounts(t, "failed repair", 1, 1, 0)
 	f.findings = []RepairFinding{{Subject: "a", Summary: "stuck", Unsafe: true, UnsafeReason: "has uncommitted work"}}
