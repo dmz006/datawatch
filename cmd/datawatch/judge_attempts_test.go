@@ -226,7 +226,8 @@ func TestIsOneShotTimeoutOnlyForTimeLimitErrors(t *testing.T) {
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); operator decision 2026-12-16 q-18f1d907fc124bc28106: a code and values instead of a sentence, no compatibility
 func TestJudgeTimeoutNoticeChoosesItsCodeAndCarriesItsValues(t *testing.T) {
-	att := judgeAttempt{Backend: "claude-code", Limit: 10 * time.Minute, Elapsed: 10 * time.Minute}
+	// Elapsed and Limit differ so a swap of the two time arguments is caught.
+	att := judgeAttempt{Backend: "claude-code", Limit: 10 * time.Minute, Elapsed: 11 * time.Minute}
 	waited := att
 	waited.Waiting = 2 * time.Minute
 	cases := []struct {
@@ -237,10 +238,10 @@ func TestJudgeTimeoutNoticeChoosesItsCodeAndCarriesItsValues(t *testing.T) {
 		wantCode string
 		wantArgs []string
 	}{
-		{"retry", att, "ollama", true, "judge_timed_out_retry", []string{"au1", "claude-code", "10m0s", "10m0s", "claude-code", "10m0s", "ollama"}},
-		{"retry after a wait", waited, "ollama", true, "judge_timed_out_retry_waited", []string{"au1", "claude-code", "10m0s", "10m0s", "2m0s", "claude-code", "12m0s", "ollama"}},
-		{"no backend left", att, "", false, "judge_timed_out_review", []string{"au1", "claude-code", "10m0s", "10m0s", "claude-code", "10m0s"}},
-		{"no backend left after a wait", waited, "", false, "judge_timed_out_review_waited", []string{"au1", "claude-code", "10m0s", "10m0s", "2m0s", "claude-code", "12m0s"}},
+		{"retry", att, "ollama", true, "judge_timed_out_retry", []string{"au1", "claude-code", "11m0s", "10m0s", "claude-code", "11m0s", "ollama"}},
+		{"retry after a wait", waited, "ollama", true, "judge_timed_out_retry_waited", []string{"au1", "claude-code", "11m0s", "10m0s", "2m0s", "claude-code", "13m0s", "ollama"}},
+		{"no backend left", att, "", false, "judge_timed_out_review", []string{"au1", "claude-code", "11m0s", "10m0s", "claude-code", "11m0s"}},
+		{"no backend left after a wait", waited, "", false, "judge_timed_out_review_waited", []string{"au1", "claude-code", "11m0s", "10m0s", "2m0s", "claude-code", "13m0s"}},
 	}
 	for _, c := range cases {
 		n := judgeTimeoutNotice("au1", c.att, []judgeAttempt{c.att}, c.next, c.more)
