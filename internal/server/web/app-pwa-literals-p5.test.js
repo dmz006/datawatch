@@ -245,7 +245,7 @@ test('a missing field in the alias or triple form shows the translated toast and
   ]);
 });
 
-// The pseudo bundle with markup in every value: a key drawn without escapeHtml shows the raw <u>.
+// Markup in every value, so a key drawn without escapeHtml leaves a raw <u> in the markup.
 function pseudoHostile() {
   const en = bundle('en');
   const out = {};
@@ -322,6 +322,7 @@ async function drive(bundleObj) {
 }
 
 
+// Source: AGENT.md "Localization Rule" (translated text is shown through t() and escaped when drawn into markup)
 test('every key drawn into markup is HTML-escaped', async () => {
   const { drawn } = await drive(pseudoHostile());
   const html = drawn.join('\n');
