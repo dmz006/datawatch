@@ -508,13 +508,13 @@ test('with the German bundle the panels are German and the arguments keep their 
   assert.ok(h.modals.some(x => x.startsWith('Vertrauensliste — YAML für config.yaml\n')), 'export title');
   assert.ok(h.modals.some(x => x.includes('docs_search.trust Ihrer config.yaml')), 'export hint');
   for (const want of ['Name ist erforderlich', 'URL ist erforderlich', 'Schreibgeschützt (Peer-Token)', 'Keine Föderations-Peers registriert.',
-    'Fehler: Error: a1', 'Keine Backends konfiguriert.', 'Tooling-Status konnte nicht geladen werden.',
+    '>Fehler: Error: a1<', 'Keine Backends konfiguriert.', 'Tooling-Status konnte nicht geladen werden.',
     'Metadaten des Dateidienstes konnten nicht geladen werden.', 'Keine Audit-Einträge im Zeitraum.',
     'Audit-Log konnte nicht geladen werden.', '(noch keine Diskussionsbereiche)', 'Diskussionsbereiche konnten nicht geladen werden.',
     'Keine Warteschlangeneinträge gefunden.', 'Warteschlangeneinträge konnten nicht geladen werden.', 'Suche läuft…', 'Keine Treffer.',
     'Vorlagen konnten nicht geladen werden.', 'Pipelines konnten nicht geladen werden.',
     'keine Subprozess-Plugins installiert', '— 2 Datei(en), 3 Bytes', '— 4 Datei(en), 5 Bytes', 'Stammverzeichnis: <code>/r1</code>',
-    '1/2 Aufgaben', '>1 Pipeline<', '>2 Pipelines<', 'vorhanden: x1', 'vorhanden: keine', '⚠ nicht ignoriert', 'placeholder="Akteur-Filter"',
+    '1/2 Aufgaben', '>1 Pipeline<', '>2 Pipelines<', '>vorhanden: x1<', '>vorhanden: keine<', '>⚠ nicht ignoriert<', 'placeholder="Akteur-Filter"',
     'placeholder="Aktions-Filter"', '>Laden<', '>Beansprucht von<', '>Rolle<', '>Zustand<', '>Erstellt<', '+ Vorlage hinzufügen',
     '>Hinzufügen<', 'placeholder="Name (erforderlich)"', 'Keine Vorlagen — oben eine hinzufügen oder per YAML <code>session.templates</code>.',
     '>nativ<', '⚠ letzter Fehler', '>Deaktivieren<', '>Aktivieren<', '>Plugins neu laden<', '>Nativ<', '>Subprozess<',
@@ -540,8 +540,12 @@ test('a quote in a translated placeholder stays inside the attribute of the temp
   b.new_prd_name_label = 'p"q';
   b.load_audit_panel_actor_filter = 'c"d';
   b.federation_cap_group_label = 'e"f';
+  b.load_tooling_panel_not_ignored = 'g<h';
+  b.load_tooling_panel_present = 'i<j %1$s';
   const { seen } = await drive(b);
   assert.ok(seen.includes('placeholder="p&quot;q"'), 'template name placeholder is escaped');
   assert.ok(seen.includes('placeholder="c&quot;d"'), 'audit actor placeholder is escaped');
   assert.ok(seen.includes('title="e&quot;f"'), 'capability group title is escaped');
+  assert.ok(seen.includes('>g&lt;h<'), 'tooling ignored state is escaped');
+  assert.ok(seen.includes('>i&lt;j x1<'), 'tooling present line is escaped');
 });
