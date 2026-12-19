@@ -442,7 +442,7 @@ func (s *Store) CommitPRDIfRev(id string, expectedRev int, mutate func(p *PRD) b
 }
 
 func (s *Store) refuseDroppedBlockReason(p *PRD) error {
-	if blockedWithNoReason(p) && s.savedStatus[p.ID] == PRDBlocked && !s.sumIdx[p.ID].blockedNoReason {
+	if blockedWithNoReason(p) && !s.sumIdx[p.ID].blockedNoReason {
 		return fmt.Errorf("prd %q: refusing to save status blocked with no reason", p.ID)
 	}
 	return nil

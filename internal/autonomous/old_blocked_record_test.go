@@ -36,7 +36,7 @@ func wantStillBlockedWithNoReason(t *testing.T, st *Store, title string) {
 	}
 }
 
-// audit/true-done/plan-v7.md section 3, "Stored records": the upgrade rewrites no stored record,
+// Source: audit/true-done/plan-v7.md section 3, "Stored records": the upgrade rewrites no stored record,
 // so an old blocked record with no reason must still save.
 func TestOldBlockedRecordWithNoReasonCanBeSaved(t *testing.T) {
 	t.Run("SavePRD", func(t *testing.T) {
@@ -92,6 +92,25 @@ func TestOldBlockedRecordWithNoReasonCanBeSaved(t *testing.T) {
 		}
 		if got, _ := st.GetPRD("p1"); got.BlockedReason != "guardrail blocked" {
 			t.Errorf("reason after the refused commit = %q, want it kept", got.BlockedReason)
+		}
+	})
+	t.Run("a blocked Automaton with a reason saves again and leaving blocked clears it", func(t *testing.T) {
+		st := newFinishTimeStore(t)
+		if err := st.SavePRD(&PRD{ID: "p1", Status: PRDBlocked, BlockedReason: "guardrail blocked"}); err != nil {
+			t.Fatal(err)
+		}
+		p, _ := st.GetPRD("p1")
+		p.Title = "renamed"
+		if err := st.SavePRD(p); err != nil {
+			t.Fatalf("save of a blocked Automaton with a reason: %v", err)
+		}
+		p.Status, p.BlockedReason = PRDRunning, ""
+		if err := st.SavePRD(p); err != nil {
+			t.Fatalf("leaving blocked: %v", err)
+		}
+		again, _ := st.GetPRD("p1")
+		if again.Status != PRDRunning || again.Title != "renamed" {
+			t.Errorf("stored = %s / %q, want running / renamed", again.Status, again.Title)
 		}
 	})
 	t.Run("a new Automaton is still refused", func(t *testing.T) {
