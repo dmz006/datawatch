@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Source: docs/howto/plan-records.md, "The Plans browser": each Automaton, Automation and finding row has Remove and Move to another plan.
+// Source: docs/howto/plan-records.md, "Rolling plan status up from the work": a set by hand badge shows when the status was written by hand and nothing is linked; built work reads Built, awaiting proof.
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { env, screenshot } from './lib.mjs';
@@ -169,6 +170,38 @@ await runPerfStory(async (page) => {
     same(await automataOf(s.src), [a3, a4], 'a refused move leaves the Automaton at its earlier place');
 
     await screenshot(page, 'plan-row-move-refused');
+
+    const bare = await newPlan('Hand status bare');
+    const held = await newPlan('Hand status linked');
+    const builtPrd = await api('POST', '/api/autonomous/prds', {
+      spec: `Built ${RUN}`, title: `Built ${RUN}`, project_dir: path.join(process.env.TEST_DATA, 'prd-worktrees', PROJECT),
+    });
+    made.automata.push(builtPrd.id);
+    await attach(held, 'automaton', builtPrd.id);
+    const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    await page.route((u) => u.pathname === `/api/projects/${PROJECT}/plans`, async (route) => {
+      const body = await (await route.fetch()).json();
+      for (const pl of [...(body.plans || []), ...((body.backlog || {}).plans || [])]) if (pl.id === bare || pl.id === held) pl.set_by_hand = true;
+      await json(route, body);
+    });
+    await page.route((u) => u.pathname === `/api/plans/${held}/automata`, async (route) => {
+      const body = await (await route.fetch()).json();
+      for (const a of body.automata || []) { a.state = 'built_awaiting_proof'; a.run = 'built'; }
+      await json(route, body);
+    });
+    await page.evaluate(() => _plansBrowserLoad(false));
+    const plan = (id) => page.locator(`.plans-browser-plan[data-plan="${id}"]`);
+    await plan(held).waitFor({ state: 'visible', timeout: 30000 });
+    await page.locator('.plans-browser-backlog-toggle').click({ timeout: 30000 });
+    await plan(bare).locator('.plans-browser-by-hand').waitFor({ state: 'visible', timeout: 30000 });
+    same(await plan(held).locator('.plans-browser-by-hand').count(), 0, 'a plan with linked work shows no set by hand badge');
+    same(await plan(bare).locator('.plans-browser-by-hand').count(), 1, 'a plan with nothing linked shows the set by hand badge');
+    await plan(held).locator('.plans-browser-toggle').click({ timeout: 30000 });
+    const builtRun = plan(held).locator(`.plans-browser-automaton[data-automaton="${builtPrd.id}"] .plans-browser-run`);
+    await builtRun.waitFor({ state: 'visible', timeout: 30000 });
+    same((await builtRun.innerText()).trim(), 'Built, awaiting proof', 'a built Automaton row reads Built, awaiting proof and never a key');
+    await builtRun.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await screenshot(page, 'plan-row-built-label');
     check(errors.length === 0, `no page errors (got: ${errors.slice(0, 3).join(' | ')})`);
   } finally {
     await cleanup();
