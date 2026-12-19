@@ -6,7 +6,7 @@ import "github.com/dmz006/datawatch/internal/session"
 // scope?" — identity (id, full_id, hostname, state, name), which MCP server
 // name its channel was registered under (the per-session
 // ChannelServerName(FullID), the authoritative one for claude-code
-// user-scope registration), the shared/global .mcp.json entry name
+// sessions, kept in the session's launch file), the shared/global .mcp.json entry name
 // (ProjectMCPEntryName), which mode it runs in (host vs container/agent
 // per the F10 AgentID marker), the project/tmux surface it occupies, and —
 // for isolation clarity — every other session on the daemon with each one's

@@ -470,7 +470,7 @@ func sessionChannelName(tmuxSession string) string {
 // launchChannelName is the server name the development flag gets. Claude Code accepts a
 // channel only from a configured server with exactly that name. A strict
 // profile launch configures nothing but its own MCP file, where the bridge is
-// "datawatch"; any other launch has the per-session registration.
+// "datawatch"; any other launch has its own entry in its channel launch file.
 func launchChannelName(tmuxSession string, w WorkerProfileLaunch, profileFlags string) string {
 	if strings.Contains(profileFlags, "--strict-mcp-config") && w.Profile.MCP.Includes(channel.ProjectMCPEntryName) {
 		if _, ok := w.MCPServers[channel.ProjectMCPEntryName]; ok {
@@ -478,6 +478,16 @@ func launchChannelName(tmuxSession string, w WorkerProfileLaunch, profileFlags s
 		}
 	}
 	return sessionChannelName(tmuxSession)
+}
+
+func (b *Backend) channelFileFlag(tmuxSession, profileFlags string) string {
+	if !b.channelEnabled || strings.Contains(profileFlags, "--strict-mcp-config") {
+		return ""
+	}
+	if path := channel.SessionChannelConfigPath(tmuxSession); path != "" {
+		return " --mcp-config " + shellQuote(path)
+	}
+	return ""
 }
 
 func (b *Backend) Launch(ctx context.Context, task, tmuxSession, projectDir, logFile string) error {
@@ -511,7 +521,7 @@ func (b *Backend) LaunchWithProfileFallback(ctx context.Context, w WorkerProfile
 	if err != nil {
 		return "", err
 	}
-	pre := b.preFlagsStr(launchChannelName(tmuxSession, w, profileFlags))
+	pre := b.preFlagsStr(launchChannelName(tmuxSession, w, profileFlags)) + b.channelFileFlag(tmuxSession, profileFlags)
 	post := b.postFlagsStr() + profileFlags
 
 	// Derive a deterministic session ID from the tmux session name so that
@@ -570,7 +580,7 @@ func (b *Backend) LaunchResumeWithProfileFallback(ctx context.Context, w WorkerP
 	if err != nil {
 		return "", err
 	}
-	pre := b.preFlagsStr(launchChannelName(tmuxSession, w, profileFlags))
+	pre := b.preFlagsStr(launchChannelName(tmuxSession, w, profileFlags)) + b.channelFileFlag(tmuxSession, profileFlags)
 	post := b.postFlagsStr() + profileFlags
 
 	// If resumeID is not a UUID, derive the deterministic UUID from the name

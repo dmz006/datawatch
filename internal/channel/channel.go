@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 )
 
 //go:embed embed/channel.js
@@ -174,9 +175,7 @@ func RegisterMCP(channelJSPath string, env map[string]string) error {
 	return registerMCPNamed("datawatch", channelJSPath, env)
 }
 
-// RegisterSessionMCP registers a per-session MCP channel server as "datawatch-{sessionID}".
-// The CLAUDE_SESSION_ID env var is set so the channel server can identify itself in callbacks.
-// DATAWATCH_CHANNEL_PORT=0 makes each session use a random port to avoid conflicts.
+// RegisterSessionMCP registers "datawatch-{sessionID}" at user scope: now only the fallback for a session without its channel file.
 func RegisterSessionMCP(sessionID, channelJSPath string, env map[string]string) error {
 	name := "datawatch-" + sessionID
 	merged := make(map[string]string, len(env)+2)
@@ -199,6 +198,15 @@ func UnregisterSessionMCP(sessionID string) {
 		forgetRegistrationLocked(name)
 		removeRowsLocked(name)
 	}
+}
+
+// DropUserEntry removes the entry an earlier build registered, so the launch file and the user config never both define it.
+func DropUserEntry(sessionID string) {
+	names, err := userConfigServerNames()
+	if err != nil || !slices.Contains(names, ChannelServerName(sessionID)) {
+		return
+	}
+	UnregisterSessionMCP(sessionID)
 }
 
 // ChannelServerName returns the MCP server name for a given session.
@@ -344,31 +352,7 @@ func BridgeKind() string {
 // v5.27.10.
 func BridgePath() string { return channelBinPathForReg }
 
-// duplicate-bridge: the "stray duplicate" bridge that announces ready for
-// the same session from a different random port is started by ANY OTHER
-// CLAUDE PROCESS RUNNING ON THE SAME HOST (other datawatch worker sessions,
-// decompose sessions, operator Claude Code instances) — not by the daemon.
-// RegisterSessionMCP writes the per-session entry ("datawatch-<session id>",
-// with CLAUDE_SESSION_ID baked into the entry's environment and
-// DATAWATCH_CHANNEL_PORT=0 for a random port) at `claude mcp add --scope
-// user`, i.e. into the host's shared user-scope MCP config. Every Claude
-// process on that host loads every user-scope entry and spawns its own
-// copy of that session's bridge; each copy therefore calls ready with
-// the same session id but its own random port (DATAWATCH_CHANNEL_PORT=0).
-// This is harmless in the steady state: the ready handler
-// (handleChannelReady, GH#202) keeps the session on its already
-// registered port while that bridge still answers and rejects the
-// duplicate's announce with "ignored_existing_alive"; a duplicate can
-// only win when the real bridge hasn't announced yet (or has gone quiet),
-// and once the real bridge (re)announces while its port still answers it
-// takes the session back. The session-scoped entry must stay user scope:
-// a per-session CLAUDE_CONFIG_DIR (local/project scope) broke auth and
-// onboarding worse than the duplicate (see the GH#202 comment in the
-// ready handler). The legacy global "datawatch" entry (RegisterMCP) is
-// no longer registered: registration is per session, the startup cleanup
-// removes a global entry this data folder recorded (one made before records
-// were kept stays until the operator removes it), and the pre-launch
-// path removes any stale project-scoped "datawatch" .mcp.json entry.
+// registerMCPNamed writes a user-level entry that every Claude process of the user loads, so it is only the fallback.
 func registerMCPNamed(name, channelJSPath string, env map[string]string) (err error) {
 	newRow := claimRegistration(name)
 
