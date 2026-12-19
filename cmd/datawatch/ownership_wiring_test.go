@@ -10,9 +10,42 @@ import (
 	auditpkg "github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/llm/scratch"
 	"github.com/dmz006/datawatch/internal/ownership"
 	planrecordspkg "github.com/dmz006/datawatch/internal/planrecords"
 )
+
+// Source: docs/operations.md "Ownership ledger": when a session ends, temporary files and folders known only from the ledger are removed with cleanup_mode on.
+func TestLedgerOnlyPathIsRemovedOnlyWhenCleanupIsOn(t *testing.T) {
+	prev := ownership.Default()
+	ownership.SetDefault(nil)
+	defer ownership.SetDefault(prev)
+	scratch.SetCleanupMode(nil)
+	t.Cleanup(func() { scratch.SetCleanupMode(nil) })
+
+	cfg := &config.Config{DataDir: t.TempDir(), Hostname: "host-a"}
+	cfg.Autonomous.Automation.CleanupMode = "on"
+	wireOwnershipLedger(cfg, make([]byte, 32), nil)
+
+	// A row an earlier daemon run left: the path is in the ledger but not in this process's record.
+	path := filepath.Join(t.TempDir(), "datawatch-old-task.txt")
+	if err := os.WriteFile(path, []byte("task"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ownership.Default().Register(ownership.Row{
+		Kind: ownership.KindFolder, Name: path,
+		Owner:     ownership.Ref{Level: ownership.LevelSession, ID: "old-sid"},
+		EndsWhen:  ownership.EndsWhen{Rule: ownership.EndsWithOwner},
+		CreatedBy: ownership.Creator{Place: "scratch.RecordPath"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	scratch.ReleaseSession("old-sid")
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("ledger-only path with cleanup_mode on still exists: %v", err)
+	}
+}
 
 // Source: docs/operations.md "Ownership ledger", every write is in the audit log as ownership_row_created or ownership_row_updated.
 func TestOwnershipWiringAuditsWritesInBothFormats(t *testing.T) {

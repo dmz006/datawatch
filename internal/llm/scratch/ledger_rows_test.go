@@ -183,3 +183,17 @@ func TestCommitGuardFolderHasARowAndKeepsItsOwnerFile(t *testing.T) {
 		t.Errorf("row states %v, want removed", got)
 	}
 }
+
+// Source: docs/operations.md "Ownership ledger": one entry for each thing datawatch creates, with its owner and state.
+func TestRecordPathTwiceMakesOneRow(t *testing.T) {
+	openLedger(t, t.TempDir())
+	path := filepath.Join(t.TempDir(), "datawatch-again")
+	RecordPath("cs-host-dd01", path)
+	RecordPath("cs-host-dd01", path)
+	if n := len(sessionRows("cs-host-dd01")); n != 1 {
+		t.Fatalf("rows = %d, want 1", n)
+	}
+	if got := Paths("cs-host-dd01"); len(got) != 1 {
+		t.Fatalf("paths = %v, want one", got)
+	}
+}

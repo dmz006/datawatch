@@ -95,3 +95,21 @@ func TestSessionFolderRowUsesTheDefaultRetention(t *testing.T) {
 		t.Errorf("ends when = %+v, want %+v", rows[0].EndsWhen, want)
 	}
 }
+
+// Source: docs/operations.md "Ownership ledger": a removed session folder's row keeps the evidence of what the folder held.
+func TestFolderBytesCountsFilesNotFolders(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), make([]byte, 100), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "b.txt"), make([]byte, 50), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := folderBytes(dir); got != 150 {
+		t.Fatalf("folder bytes = %d, want 150 (the two files, no folder entries)", got)
+	}
+}
