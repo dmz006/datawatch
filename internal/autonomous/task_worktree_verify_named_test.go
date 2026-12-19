@@ -78,7 +78,7 @@ func TestSiblingTaskWorktreesAreSetUpRaceFree(t *testing.T) {
 	}
 }
 
-// 06-F061: a helper the Automaton has of its own wins over the main checkout's file of that name.
+// Source: docs/howto/automaton-parallel-tasks.md: "For each file name the first copy found is used".
 func TestATaskWorktreePrefersTheAutomatonsOwnHelper(t *testing.T) {
 	repo, wtDir, prd := prdWorktreeFixture(t)
 	writeRestoreTestScript(t, filepath.Join(repo, ".datawatch", "verify"), "lib.sh", "# main checkout\n")

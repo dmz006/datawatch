@@ -14,8 +14,8 @@ import (
 	"github.com/dmz006/datawatch/internal/config"
 )
 
-// 05-F032: a verdict is applied at daemon start through wireVerifierResume's hooks. Stand-in for runStart's own call,
-// which the restart matrix row verify-session (scripts/restart-matrix/states-session.sh) covers.
+// Source: docs/datawatch-definitions.md, Verifying restart behavior: "re-attaches a waiter to the live verifier session".
+// Stand-in for runStart's call; the restart matrix row verify-session covers that.
 func TestWiredVerifierHooksApplyAVerdictWhenTheManagerStarts(t *testing.T) {
 	for name, alive := range map[string]bool{"verifier ended": false, "verifier still running": true} {
 		t.Run(name, func(t *testing.T) {

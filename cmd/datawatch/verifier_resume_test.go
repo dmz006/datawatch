@@ -92,7 +92,7 @@ func TestVerifierResumeWaiterAppliesTheSurvivingSessionsVerdict(t *testing.T) {
 	}
 }
 
-// 05-F032: a verdict nothing applied is left where the verifier wrote it.
+// Source: docs/datawatch-definitions.md, Verifying restart behavior: "uses the verdict it left".
 func TestVerifierResumeWaiterKeepsAVerdictItDidNotApply(t *testing.T) {
 	useRunCapFastPoll(t)
 	amgr, cfg, dir, prdID, taskID := verifierResumeFixture(t)
