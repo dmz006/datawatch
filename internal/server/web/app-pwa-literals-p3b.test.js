@@ -277,8 +277,8 @@ const KEYED_BEFORE = {
   ]
 };
 
-// held for the operator: the English of these two keyed entries differs from what the page drew before this branch
-const HELD_FOR_OPERATOR = {
+// chosen by the operator: the English of these two keyed entries differs from what the page drew before this branch
+const OPERATOR_CHOSEN_LABELS = {
   "settings_vision_describe_timeout": ["", "Describe timeout (seconds, 0 = default 5)"],
   "settings_cross_session_enabled": ["Inject policy into spawned claude-code sessions", "Inject Cross-Session Communication Rule into spawned sessions"]
 };
@@ -340,7 +340,7 @@ test('the English bundle draws the same labels as before', async () => {
     }
   }
   const llmHtml = await draw(b, 'llmtab');
-  for (const [key, [before, now]] of Object.entries(HELD_FOR_OPERATOR)) {
+  for (const [key, [before, now]] of Object.entries(OPERATOR_CHOSEN_LABELS)) {
     assert.equal(b[key], now, 'the English bundle value of ' + key);
     assert.notEqual(before, now, key + ' is listed because its English changed');
     assert.ok(showsText(llmHtml, now), 'llmtab shows "' + now + '" from ' + key);
