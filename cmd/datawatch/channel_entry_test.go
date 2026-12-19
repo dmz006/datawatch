@@ -67,3 +67,27 @@ func TestEnsureChannelEntry_RegistersTheOldWayOnlyWithoutTheFile(t *testing.T) {
 		t.Errorf("no warning printed:\n%s", out)
 	}
 }
+
+// Source: docs/operations.md "MCP Channel Cleanup": with its channel file a launch removes the user-level entry
+// an earlier build left under the session's own name, so the launch file and the user config never both define it.
+func TestEnsureChannelEntry_DropsTheEarlierBuildsUserEntryWithTheFile(t *testing.T) {
+	calls := fakeClaudeCLI(t)
+	cfgDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	user := `{"mcpServers":{"datawatch-host-cccc":{"type":"stdio","command":"x"}}}`
+	if err := os.WriteFile(filepath.Join(cfgDir, ".claude.json"), []byte(user), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := newLaunchMCPFixture(t)
+	sess := launchMCPSession("cccc", "claude-code", t.TempDir(), false)
+	f.preLaunch(t, sess, "token-c", nil)
+	if channel.SessionChannelConfigPath(sess.TmuxSession) == "" {
+		t.Fatal("the channel file was not written, so the file branch is not what runs")
+	}
+	ensureChannelEntry(sess, "", map[string]string{"DATAWATCH_TOKEN": "token-c"})
+	if !strings.Contains(calls(), "mcp remove datawatch-host-cccc -s user") {
+		t.Errorf("the earlier build's user entry was not removed:\n%s", calls())
+	}
+}

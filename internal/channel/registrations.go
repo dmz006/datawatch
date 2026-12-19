@@ -192,8 +192,7 @@ func cleanupStaleJS(ctx context.Context) []string {
 	return removed
 }
 
-// ReconcileSessionEntries removes the entries of sessions that are not live with `claude mcp remove -s user` only:
-// the config is read, never written (other Claude processes write it), and `claude mcp list` is not run. isLive gets <hostname>-<id>.
+// The config is read, never written (other Claude processes write it), and claude mcp list is not run.
 func ReconcileSessionEntries(ctx context.Context, hostname string, isLive func(string) bool) {
 	names, err := userConfigServerNames()
 	if err != nil {
@@ -236,8 +235,7 @@ func isSessionEntry(name string) bool {
 	return ok && id != ""
 }
 
-// isSessionEntryName reports whether name is datawatch-<hostname>-<hex id>; the hex check keeps another
-// hostname that starts with this one (dw and dw-test) out.
+// The hex check keeps another hostname that starts with this one (dw and dw-test) out.
 func isSessionEntryName(name, hostname string) bool {
 	id, ok := strings.CutPrefix(name, "datawatch-"+hostname+"-")
 	if !ok || id == "" || hostname == "" {
@@ -287,16 +285,14 @@ func userConfigFile() (string, error) {
 	return filepath.Join(home, ".claude.json"), nil
 }
 
-// processArgs lists the command lines of every process of the host; a variable
-// so a test can name a process that does not exist.
+// A variable so a test can name a process that does not exist.
 var processArgs = func(ctx context.Context) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, mcpRemoveTimeout)
 	defer cancel()
 	return exec.CommandContext(ctx, "ps", "-eo", "args").Output() // #nosec G204 -- fixed argv
 }
 
-// namesInRunningProcesses returns the names running processes were started with (server:<name>):
-// another daemon's sessions on this host are unknown here and their entries are not stale.
+// Another daemon's sessions on this host are unknown here, so their entries are not stale.
 func namesInRunningProcesses(ctx context.Context) (map[string]bool, error) {
 	out, err := processArgs(ctx)
 	if err != nil {
@@ -311,8 +307,7 @@ func namesInRunningProcesses(ctx context.Context) (map[string]bool, error) {
 	return named, nil
 }
 
-// removeSessionEntry removes one per-session entry unless a registration of this run claimed it;
-// a removal that fails keeps its record, so a later pass tries again.
+// A removal that fails keeps its record, so a later pass tries again.
 func removeSessionEntry(ctx context.Context, name string) bool {
 	regMu.Lock()
 	defer regMu.Unlock()
