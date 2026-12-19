@@ -6595,8 +6595,7 @@ function _plansHasLinkedWork(plan) {
   return (Array.isArray(plan.automaton_ids) && plan.automaton_ids.length > 0) ||
     (Array.isArray(plan.automation_ids) && plan.automation_ids.length > 0);
 }
-// _plansStateChipHTML is the plan's status, as the roll-up last wrote it.
-// "set by hand" badge only on a plan with nothing linked: linked work decides the status.
+// The "set by hand" badge shows only on a plan with nothing linked: linked work decides the status.
 function _plansStateChipHTML(plan, cls) {
   const badge = plan.set_by_hand && !_plansHasLinkedWork(plan)
     ? ` <span class="plans-browser-by-hand" title="${escHtml(t('plans_browser_by_hand_hint'))}" style="font-size:11px;border:1px solid var(--border);border-radius:8px;padding:0 6px;color:var(--text2);white-space:nowrap;">${escHtml(t('plans_browser_by_hand'))}</span>`
