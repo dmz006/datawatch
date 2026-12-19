@@ -15,16 +15,6 @@ import (
 	"github.com/dmz006/datawatch/internal/ownership"
 )
 
-// claude's user-scope MCP list is shared by everything that runs as this user:
-// other daemons, also ones with the same hostname, included. The startup
-// cleanup therefore removes an entry only when
-//
-//   - this daemon's data folder recorded registering it, and
-//   - nothing in this run has registered that name.
-//
-// An entry no record names stays, also a stale one from a build that kept no
-// record.
-
 // Time limits for the claude calls of the startup cleanup. They bound
 // datawatch's own housekeeping: a call cut off here is tried again at the next
 // start.
@@ -170,21 +160,15 @@ func writeRecordLocked(names []string) {
 	}
 }
 
-// CleanupStaleRegistrations removes this data folder's old entries from
-// claude's MCP list. Every claude call has a time limit and ends, with the
-// processes it started, when ctx is cancelled.
-//
-// With the Go bridge, entries that still point at node + channel.js go first.
-// Then the legacy global "datawatch" entry and every "datawatch-<session>"
-// entry whose session sessionExists does not know.
-func CleanupStaleRegistrations(ctx context.Context, usingGoBridge bool, sessionExists func(string) bool) {
+// CleanupStaleRegistrations removes old entries: channel.js ones (Go bridge), the legacy "datawatch" one, then session entries.
+func CleanupStaleRegistrations(ctx context.Context, usingGoBridge bool, hostname string, isLive func(string) bool) {
 	if usingGoBridge {
 		if cleaned := cleanupStaleJS(ctx); len(cleaned) > 0 {
 			fmt.Printf("[channel] removed stale JS-bridge MCP registration(s): %s\n", strings.Join(cleaned, ", "))
 		}
 	}
 	removeIfStale(ctx, "datawatch", "user")
-	cleanupStaleSessions(ctx, sessionExists)
+	ReconcileSessionEntries(ctx, hostname, isLive)
 }
 
 // cleanupStaleJS returns what it removed as name@scope.
@@ -208,25 +192,138 @@ func cleanupStaleJS(ctx context.Context) []string {
 	return removed
 }
 
-func cleanupStaleSessions(ctx context.Context, sessionExists func(string) bool) {
-	out, err := cleanupOutput(ctx, mcpListTimeout, "mcp", "list")
+// ReconcileSessionEntries removes the entries of sessions that are not live with `claude mcp remove -s user` only:
+// the config is read, never written (other Claude processes write it), and `claude mcp list` is not run. isLive gets <hostname>-<id>.
+func ReconcileSessionEntries(ctx context.Context, hostname string, isLive func(string) bool) {
+	names, err := userConfigServerNames()
 	if err != nil {
+		fmt.Printf("[channel] MCP entry cleanup skipped, user config not readable: %v\n", err)
+		return
+	}
+	var candidates []string
+	regMu.Lock()
+	recordedNames := recordedLocked()
+	regMu.Unlock()
+	for _, name := range names {
+		if isSessionEntryName(name, hostname) || (isSessionEntry(name) && slices.Contains(recordedNames, name)) {
+			candidates = append(candidates, name)
+		}
+	}
+	if len(candidates) == 0 {
+		return
+	}
+	named, err := namesInRunningProcesses(ctx)
+	if err != nil {
+		fmt.Printf("[channel] MCP entry cleanup skipped, running processes not readable: %v\n", err)
 		return
 	}
 	removed := 0
-	for _, line := range strings.Split(string(out), "\n") {
-		name, _, _ := strings.Cut(strings.TrimSpace(line), ":")
-		sessionID, ok := strings.CutPrefix(name, "datawatch-")
-		if !ok || sessionID == "" || sessionExists(sessionID) {
+	for _, name := range candidates {
+		if named[name] || isLive(strings.TrimPrefix(name, "datawatch-")) {
 			continue
 		}
-		if removeIfStale(ctx, name, "user") != "" {
+		if removeSessionEntry(ctx, name) {
 			removed++
 		}
 	}
 	if removed > 0 {
 		fmt.Printf("[channel] cleaned up %d stale MCP registration(s)\n", removed)
 	}
+}
+
+func isSessionEntry(name string) bool {
+	id, ok := strings.CutPrefix(name, "datawatch-")
+	return ok && id != ""
+}
+
+// isSessionEntryName reports whether name is datawatch-<hostname>-<hex id>; the hex check keeps another
+// hostname that starts with this one (dw and dw-test) out.
+func isSessionEntryName(name, hostname string) bool {
+	id, ok := strings.CutPrefix(name, "datawatch-"+hostname+"-")
+	if !ok || id == "" || hostname == "" {
+		return false
+	}
+	return strings.Trim(id, "0123456789abcdef") == ""
+}
+
+func userConfigServerNames() ([]string, error) {
+	file, err := userConfigFile()
+	if err != nil {
+		return nil, err
+	}
+	raw, err := os.ReadFile(file) // #nosec G304 -- claude's own user config
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var cfg struct {
+		MCPServers map[string]json.RawMessage `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	names := make([]string, 0, len(cfg.MCPServers))
+	for name := range cfg.MCPServers {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
+func userConfigFile() (string, error) {
+	dir := claudeConfigDir
+	if dir == "" {
+		dir = os.Getenv("CLAUDE_CONFIG_DIR")
+	}
+	if dir != "" {
+		return filepath.Join(dir, ".claude.json"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".claude.json"), nil
+}
+
+// processArgs lists the command lines of every process of the host; a variable
+// so a test can name a process that does not exist.
+var processArgs = func(ctx context.Context) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, mcpRemoveTimeout)
+	defer cancel()
+	return exec.CommandContext(ctx, "ps", "-eo", "args").Output() // #nosec G204 -- fixed argv
+}
+
+// namesInRunningProcesses returns the names running processes were started with (server:<name>):
+// another daemon's sessions on this host are unknown here and their entries are not stale.
+func namesInRunningProcesses(ctx context.Context) (map[string]bool, error) {
+	out, err := processArgs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	named := map[string]bool{}
+	for _, field := range strings.Fields(string(out)) {
+		if name, ok := strings.CutPrefix(field, "server:"); ok && name != "" {
+			named[name] = true
+		}
+	}
+	return named, nil
+}
+
+// removeSessionEntry removes one per-session entry unless a registration of this run claimed it;
+// a removal that fails keeps its record, so a later pass tries again.
+func removeSessionEntry(ctx context.Context, name string) bool {
+	regMu.Lock()
+	defer regMu.Unlock()
+	if registeredThisRun[name] {
+		return false
+	}
+	if _, err := cleanupOutput(ctx, mcpRemoveTimeout, "mcp", "remove", name, "-s", "user"); err != nil {
+		return false
+	}
+	forgetRegistrationLocked(name)
+	return true
 }
 
 // removeIfStale removes name from the first scope that has it, if the cleanup

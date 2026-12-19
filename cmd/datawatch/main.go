@@ -1434,10 +1434,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			}
 		}
 		// Old registrations are cleaned up beside the start, never before it.
-		startChannelMCPCleanup(usingGoBridge, func(sessionID string) bool {
-			_, ok := mgr.GetSession(sessionID)
-			return ok
-		})
+		startChannelMCPCleanup(usingGoBridge, cfg.Hostname, liveChannelSession(mgr.GetSession))
 		defer stopChannelMCPCleanup()
 	}
 
@@ -1895,20 +1892,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			if sess.BackendFamily != "claude-code" {
 				return
 			}
-			if err := channel.RegisterSessionMCP(sess.FullID, channelJSPath, sessionChannelEnv); err != nil {
-				fmt.Printf("[warn] register session MCP %s: %v\n", sess.FullID, err)
-			} else {
-				// v5.27.10 — surface the bridge kind + path so an operator
-				// reading the daemon log can answer "which bridge is this
-				// session using" without grepping or running `claude mcp list`.
-				kind := channel.BridgeKind()
-				bridgePath := channel.BridgePath()
-				if bridgePath == "" {
-					bridgePath = channelJSPath
-				}
-				fmt.Printf("[channel] session %s registered with %s bridge at %s\n",
-					sess.FullID, kind, bridgePath)
-			}
+			ensureChannelEntry(sess, channelJSPath, sessionChannelEnv)
+			reconcileChannelEntriesAfterLaunch(cfg.Hostname, liveChannelSession(mgr.GetSession))
 			// Auto-install memory hooks in project dir (BL65 per-session)
 			if cfg.Memory.Enabled && cfg.Memory.IsAutoHooks() {
 				if !memoryPkg.HooksInstalled(sess.ProjectDir) {
