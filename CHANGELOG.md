@@ -5,6 +5,28 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Automata have a new stored status, `built_awaiting_proof` (tasks done, work not yet landed), and every Automaton status has one class for the counts and views. Nothing writes the new status yet.
+- The status block of an Automaton, a story and a task is worked out from the facts of the record (fields `text` and `values`): a story or task never reads completed before its Automaton, a status with no cause is worded the same at every level, and only an approved Automaton that sits in no approved plan reads Held.
+- Project views and the Automaton list show built work apart: the project roll-up and plan dashboard count `built_awaiting_proof` on its own, not as finished, done or running; the Automaton list accepts `status=built_awaiting_proof` and `active=1` includes it.
+- Setting an Automaton's priority now writes one order entry to `status-history.log` with who set it (the operator, a session or a federation peer) and the old and new number; a priority never starts work ahead of what it is sequenced after. No screen, command or API reads the entries yet.
+- The data folder has a new `ownership` folder: the ledger of what datawatch creates, who owns it and when it ends (encrypted when encryption is on, each write in the audit log). It records the temporary files and folders made for a session and its commit-guard folder, new session folders and Automaton scratch folders, each per-session tool server entry added to Claude's MCP list, and the folders, work trees, branches, release tag marker and leftover processes of each merge run and the temporary folders and scope of each memory-limited command; a row is marked removed when its run, command or session closes the thing.
+- When a session ends, temporary files and folders made before the last daemon start and known only from the ledger are removed with `autonomous.automation.cleanup_mode` `on`, listed in the daemon log with `report` (the default) and left with `off`; nothing else is removed because of the ledger.
+
+### Changed
+- Automatic resets now leave held and paused work alone: a task reset by a repair or another non-operator caller is refused while the project is paused, the recovery of dependent tasks skips a paused Automaton until it is resumed, and the restart recovery of a failed Automaton no longer lifts a hold set while it was ending old sessions.
+- The daemon's start-up release of protected-path holds that turn out to be false now leaves a paused project and a paused Automaton alone, so the hold and its question stay until you answer the question or the next start checks it again. A housekeeping repair that resets a task that failed only because its dependency failed is no longer counted as done when the reset is refused, so it runs again once the pause is lifted and the repair's six-hour refusal hold has passed.
+- An Automaton that reads `built_awaiting_proof` (tasks done, work not yet landed) is left alone: its folder and branches are kept (both branch reapers list it as held), it is not archived, compacted, repaired or counted completed, and planning, approving, running or forcing it is refused until it is reset to draft.
+
+### Fixed
+- An Automaton that was already stored as blocked with no reason can be saved again while it stays blocked. A change into blocked with no reason is still refused.
+- The dormant-features read named a setting that does not exist for merge and deploy runs (`autonomous.automation.merge_deploy_run_enabled`). It now names `autonomous.merge_deploy_run_enabled`, the setting a config change accepts.
+- A task worktree whose verification files came from the main checkout is now removed with the task, not kept as if it held unsaved scripts.
+- The reply to a settings write that names an unknown key no longer says every other key was stored when a key was also skipped, and the API description now says which keys behave differently.
+
+### Internal
+- Release-smoke section 107 reads the verifier slot fields of the lane utilization route and CLI, and section 108 checks that a scan switch written through `PUT /api/config` is in force at once.
+
 ## v9.188.25 — Automata record a finish time, and a block with no reason is refused
 
 

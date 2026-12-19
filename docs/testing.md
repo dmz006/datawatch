@@ -1621,7 +1621,7 @@ default. Recorded as a follow-up in the backlog.
 | `node --check internal/server/web/app.js` | PASS |
 | `make build` | PASS (`bin/datawatch` → `datawatch v9.0.82`) |
 | `make install` + `systemctl --user restart datawatch` | PASS (`datawatch version` → `datawatch v9.0.82`; `/api/info` → `9.0.82`) |
-| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 109 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in), and the Automaton stale spec save section 98 (a save at an old revision is refused), and the proxy settings section 104 and the pull-request landing settings section 105; section 73 covers capabilities, the summary list, alert counts and API gzip) |
+| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 111 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in), and the Automaton stale spec save section 98 (a save at an old revision is refused), and the proxy settings section 104 and the pull-request landing settings section 105, and the verifier slots section 107 (the lane utilization route and CLI carry `verifier_slots`, read only) and the scan settings section 108 (a scan switch written through PUT /api/config is in force at once); section 73 covers capabilities, the summary list, alert counts and API gzip) |
 
 ## v9.0.83 — Session-tracker git growth: output.log out of history, no implicit auto-gc (2026-10-14)
 
@@ -3501,4 +3501,56 @@ The tests use temporary repositories and a test ledger, not a running daemon.
 - `internal/autonomous/prd_finish_time_test.go` runs the real store: it saves records through `SavePRD`, `CommitPRDIfRev` and `MutatePRDErr`, checks that `finished_at` is stamped once on the move to a finished status, kept by later finished saves and cleared on reopen, and that a move into `blocked` with no reason is refused while an old blocked record still saves. Remove the check in `settleFinishAndBlock` (`internal/autonomous/store.go`) and these tests fail.
 - The test records of 22 other test files that saved a blocked Automaton with no reason now give it one; `held_question_blocked_empty_test.go` writes its reasonless record through `MutatePRDErr`, which the new rule does not check, and the held-task REST fixture of `internal/server` carries a blocked reason.
 - No smoke section and no browser story is added: no endpoint, setting or web file changes.
+
+## Landing 1218c (v9.188.26)
+
+- Release-smoke section 107 reads `GET /api/autonomous/lane-utilization` and `autonomous lane-utilization --json` and checks that both carry `verifier_slots` with whole, non-negative `total`, `in_use` and `free` and that `in_use + free = total`; it changes nothing. Section 108 writes `autonomous.scan.sast_enabled` through `PUT /api/config`, reads it from the scan config route, and restores it. The script now carries 111 numbered sections and `TestSmokeSectionCountDocMatches` reads that count above.
+- The built-work tests (`cleanup_keeps_new_test.go`, `built_work_reap_test.go`, `rollup_new_test.go`) use records built by the test: nothing writes `built_awaiting_proof` yet, so no live run exists.
+- No browser story is added and no web app file or locale bundle changes.
+
+## The branch reapers removed branches of built work (2026-12-12)
+
+| Field | Value |
+|-------|-------|
+| **Description** | The task-branch reaper and the remote branch reaper did not look at an Automaton's status, so an Automaton that read `built_awaiting_proof` lost its task branches, and its work branch on origin, once the work's content was on the base branch. |
+| **Steps** | Offline sandbox with a local bare remote. `go test ./internal/autonomous -run '^(TestBranchReapKeepsBuiltWork|TestRemoteReapKeepsBuiltWork)$' -count=1 -timeout 30m -v`, with the two status checks and with them disabled. |
+| **Expected** | Built work: nothing is removed and each reaper lists it as waiting or held. The same branches are removed once the Automaton reads completed. |
+| **Actual** | With the checks both tests pass. With them disabled both fail: the task branch and origin's work branch are removed. No real remote was used. |
+| **Result** | PASS |
+
+## Old blocked records with no reason (2026-12-11)
+
+### BUG: an Automaton stored as blocked with no reason could not be saved again
+
+| Field | Details |
+|-------|---------|
+| **Description** | The store refused every save of a blocked Automaton with an empty reason, so a record stored that way could never be saved while it stayed blocked. |
+| **Steps** | `go test ./internal/autonomous/ -run TestOldBlockedRecordWithNoReasonCanBeSaved -count=1 -v` |
+| **Expected** | The old record saves and stays blocked; a change into blocked with no reason is refused. |
+| **Actual** | Without the fix the SavePRD and CommitPRDIfRev cases fail with "refusing to save status blocked with no reason"; with it all seven cases pass. |
+| **Result** | PASS |
+
+## Dormant-features read names settings the config patch accepts
+
+### BUG: the merge and deploy run row named a setting that does not exist
+
+| Field | Details |
+|-------|---------|
+| **Description** | The dormant-features read listed `autonomous.automation.merge_deploy_run_enabled`; a config patch with that key stored nothing. |
+| **Steps** | `go test ./internal/server -run TestDormantFeatureKeysAreAcceptedByConfigPatch` |
+| **Expected** | Every one of the 13 listed keys is accepted by the config patch, and its row then leaves the list. |
+| **Actual** | Passes. With the old key put back, it fails: the key is reported unknown and the row stays listed as off. |
+| **Result** | PASS |
+
+## Settings writes: the 400 reply names skipped keys
+
+### BUG: the 400 reply to a settings write said every other key was stored when one was skipped
+
+| Field | Details |
+|-------|---------|
+| **Description** | A `PUT /api/config` that named an unknown key answered that every other key of the request was stored, also when one of them was skipped. |
+| **Steps** | No daemon was started; the tests call the handlers directly. `go test ./internal/server -run '^TestConfigPut_'`. |
+| **Expected** | The error sentence excepts the keys listed under `skipped`, and says nothing of them when none was skipped. |
+| **Actual** | Fixed: `TestConfigPut_UnknownKeyReplyNamesSkippedKeys` passes, and fails with `api.go` from the released v9.188.25 laid over. |
+| **Result** | PASS (unit) |
 

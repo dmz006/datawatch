@@ -405,7 +405,7 @@ not track a file in any of these folders:
 | `.datawatch/reports/` | Reports of read-only tasks, and of gates with their own report path. The daemon's default gate report, `final-gate.txt`, does not count |
 | `.datawatch/dependency-update/` | Dependency update results (the Automaton record keeps only counts) |
 | `.datawatch/supervisor/` | Handover documents |
-| `.datawatch/verify/` | Verification scripts that have no identical saved copy |
+| `.datawatch/verify/` | Verification scripts that have no identical copy, saved or in the main checkout |
 
 In `on` mode the Automaton worktree's verification scripts are saved before the
 check, so a script directly in that folder does not keep it. A file in a
