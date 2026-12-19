@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+// Source: docs/howto/plan-records.md, "Rolling plan status up from the work": built work is not finished.
+func TestDerivePlanStatusCountsBuiltWork(t *testing.T) {
+	state, reason := DerivePlanStatus([]string{"completed", "built_awaiting_proof"})
+	if state != StateOpen {
+		t.Fatalf("state %q, want %q", state, StateOpen)
+	}
+	if want := "1 of 2 linked items finished, 1 built and awaiting proof"; reason != want {
+		t.Fatalf("reason %q, want %q", reason, want)
+	}
+}
+
 func TestDerivePlanStatus(t *testing.T) {
 	cases := []struct {
 		name   string

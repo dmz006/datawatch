@@ -1914,7 +1914,7 @@ call answers not found. Walkthrough: [plan-records.md](howto/plan-records.md).
 | `plan_record_search` | Search titles, older titles and notes (read-only) | `GET /api/plan-records/search` |
 | `plan_record_import` | Import a project's registry rows and findings files; previews unless `dry_run` is `false` | `POST /api/plan-records/import` |
 | `plan_migrate` | Build plans from the older project plan lists (arcs) and registry rows (mode `arcs`, the default), or file a project's Automata under release plans and themes (mode `release`: `project`, optional `current_release`, `next_release`, `marks`); previews unless `apply` is `true`, and a release write needs the `preview_id` of the preview | `POST /api/plans/migrate` |
-| `plan_rollup` | Roll plan statuses up from their linked Automata and Automations (optional `project`, `dry_run`); `dry_run` true previews and writes nothing, otherwise the changes are written; a status set by hand is kept and reported (`set_by_hand_kept`) | `GET /api/plans/rollup?dry_run=true` (preview) or `POST /api/plans/rollup` (apply) |
+| `plan_rollup` | Roll plan statuses up from their linked Automata and Automations (optional `project`, `dry_run`); `dry_run` true previews and writes nothing, otherwise the changes are written; linked work replaces a status set by hand (the old value is kept as `hand_state`); a plan with nothing linked keeps it, and a plan on hold is reported with `set_by_hand_kept` and not changed | `GET /api/plans/rollup?dry_run=true` (preview) or `POST /api/plans/rollup` (apply) |
 | `plan_create` | Create a plan in a registered project (`project`, `title`, optional `goal`; `plan_kind` `release` with a `release` label makes a release plan) | `POST /api/plans` |
 | `plan_rename` | Rename a plan (`plan`, `title`: one line, at most 100 characters, unique in the project); a taken title is refused and names the plan that has it; the old title stays as an older title | `PATCH /api/plans/{ref}` |
 | `plan_edit` | Set a plan's goal (`plan`, `goal`, at most 2000 characters; an empty goal clears it) | `PATCH /api/plans/{ref}` |
@@ -1941,8 +1941,8 @@ The release migration (`plan_migrate` with `mode` `release`) and
 tool's description links the how-to
 [plan-records.md](howto/plan-records.md#release-plans-and-themes).
 `plan_record_get` and `plan_record_list` show each record's `state` (the status)
-and `set_by_hand`, which is true when the status was written by hand so the plan
-roll-up keeps it.
+and `set_by_hand`, which is true when the status was written by hand and no work
+is linked yet; linked work replaces that status and `hand_state` keeps the old value.
 `project_set_arcs` stays as a deprecated alias for the older plan list (arcs).
 
 **Release plan tools: every surface side by side.** Each release plan tool

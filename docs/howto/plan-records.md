@@ -882,7 +882,7 @@ with `limit` (default 50, most 500) and `offset`.
   plan with its state and progress, what is next, and counts of plans, registry
   rows and findings by state.
 - `GET /api/plans/{ref}/automata` lists one plan's Automata in run order:
-  completed first (oldest completion first), then running, then next, then
+  completed first (oldest completion first), then built, then running, then next, then
   blocked, then held. Blocked and held Automata are shown and marked `skipped`;
   the next marker never lands on them.
 - `GET /api/plans/{ref}/tasks` lists the plan's tasks. Call it when a plan is

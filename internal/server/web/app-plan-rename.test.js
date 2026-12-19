@@ -105,6 +105,7 @@ async function expanded(opts) {
   return h;
 }
 
+// Source: docs/howto/plan-records.md, "Rolling plan status up from the work": linked work decides; set by hand shows only with nothing linked.
 test('a plan shows its rolled-up status, and "set by hand" shows only on a plan with nothing linked', async () => {
   const { sb } = load();
   await openPlans(sb);

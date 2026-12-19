@@ -2706,7 +2706,7 @@ paths:
       summary: A plan's Automata in run order
       description: |
         Lists the plan's Automata in run order: completed ones first by completion
-        time, then running, then next, then blocked, then held. Blocked and held ones
+        time, then built ones, then running, then next, then blocked, then held. Blocked and held ones
         are shown, marked `skipped`, and never carry the next marker. The `next`
         marker covers the whole list, not only the page. Paged with `limit` and
         `offset`. `{ref}` is a plan id, uid or exact title. Answers from the summary
