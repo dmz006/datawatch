@@ -515,6 +515,9 @@ decompose an Automaton in either of these cases, whatever started the request
 - **It is archived, cancelled, completed or rejected** (`work_closed`): a start
   is refused with the status named, and the status is left as it was. The
   refusal is written once on the Automaton as a `closed_work_refused` decision.
+- **It is built, awaiting proof** (`built_awaiting_proof`): a start is refused
+  whatever the rule says, also with it in `shadow` or `off`, and force does not
+  lift it. Reset it to draft to run it again.
 
 Only the Automaton's own record counts. A shipped record on a different
 Automaton, such as one it is sequenced after or one in the same Automation,
@@ -523,6 +526,7 @@ shipped record for this rule.
 
 The rule is `autonomous.shipped_refusal`: `on` (the default) enforces it,
 `shadow` only logs what it would refuse and changes nothing, `off` disables it.
+A built Automaton is refused in every mode, and force does not lift it.
 Set it with `datawatch config set autonomous.shipped_refusal shadow`, the
 Settings page, chat (`configure autonomous.shipped_refusal=shadow`), MCP
 (`autonomous_config_set`, key `shipped_refusal`) or REST (`PUT /api/config`).

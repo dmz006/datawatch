@@ -3573,7 +3573,7 @@ autonomous:
   # merge commit both set) or that is archived, cancelled, completed or
   # rejected, and mark shipped queued work delivered (completed, never
   # cancelled) on every lane fill poll. shadow only logs what it would
-  # refuse and changes nothing; off disables the rule. Applies live. An
+  # refuse and changes nothing; off disables the rule. A built Automaton (`built_awaiting_proof`) is refused in every mode, and force does not lift it. Applies live. An
   # operator runs shipped work anyway with `datawatch autonomous prd-run <id>
   # --force --reason "..."` (audited).
   shipped_refusal: on

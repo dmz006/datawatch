@@ -89,7 +89,7 @@ func TestOperatorPriorityClearsTheIntakeMark(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Store().MutatePRD(prd.ID, func(p *PRD) bool { p.PriorityFromIntake = true; return true })
-	if err := m.SetPRDPriority(prd.ID, 3); err != nil {
+	if err := m.SetPRDPriority(prd.ID, 3, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	again, err := NewManager(dir, Config{}, nil)

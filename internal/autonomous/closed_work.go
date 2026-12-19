@@ -157,6 +157,8 @@ func closedWorkRefusal(p *PRD) (code, text string) {
 	return "", ""
 }
 
+const builtNoStartText = "is built and waiting to land: it does not run again unless it is reset"
+
 // shadowNoted keeps the shadow log to one line per Automaton and reason.
 var shadowNoted sync.Map
 
@@ -166,7 +168,7 @@ var shadowNoted sync.Map
 // delivered as a side effect, so it drops out of every queue; closed work is
 // left as it is and the refusal is recorded once. With the rule in shadow mode
 // it only logs, and with the rule off it does nothing. Call it with no store
-// lock held.
+// lock held. Built work is refused whatever the rule says: planning has no other guard.
 func (m *Manager) refuseClosedWork(prd *PRD) error {
 	if m == nil || prd == nil {
 		return nil
@@ -175,6 +177,12 @@ func (m *Manager) refuseClosedWork(prd *PRD) error {
 	// setting says (closed_record.go).
 	if err := m.refuseClosedOutcome(prd); err != nil {
 		return err
+	}
+	var built bool
+	m.readLocked(func() { built = NormalizePRDStatus(prd.Status) == PRDBuiltAwaitingProof })
+	if built {
+		m.recordClosedRefusal(prd.ID, builtNoStartText)
+		return fmt.Errorf("automaton %q %s", prd.ID, builtNoStartText)
 	}
 	mode := m.Config().EffectiveShippedRefusal()
 	if mode == ShippedRefusalOff {
@@ -312,6 +320,10 @@ func (m *Manager) ForceClosedWork(id, actor, reason string) (*PRD, error) {
 	at := m.holdNow()
 	var refuse error
 	err := m.store.CommitPRDIfRev(id, rev, func(p *PRD) bool {
+		if NormalizePRDStatus(p.Status) == PRDBuiltAwaitingProof {
+			refuse = fmt.Errorf("automaton %q %s", id, builtNoStartText)
+			return false
+		}
 		if forceStands(p) {
 			refuse = fmt.Errorf("automaton %q already carries a force for commit %s", id, shortCommit(p.ClosedWorkOverride.Commit))
 			return false

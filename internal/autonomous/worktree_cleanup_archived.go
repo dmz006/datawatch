@@ -61,8 +61,8 @@ func refInFolder(ref, dir string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// worktreeNeededBy returns the id of an Automaton, other than owner, that has
-// not finished and still points at the folder (or below it) or at the branch:
+// worktreeNeededBy returns the id of an Automaton, other than owner unless owner is built and awaiting
+// proof, that has not finished and still points at the folder (or below it) or at the branch:
 // as its project directory, its work branch, its base branch, or a task's
 // directory, worktree or branch. Empty when none does. folder or branch may be
 // empty.
@@ -74,7 +74,8 @@ func (m *Manager) worktreeNeededBy(owner, folder, branch string) string {
 	found := ""
 	m.store.WithLock(func() {
 		for _, p := range prds {
-			if p == nil || p.ID == owner {
+			// Built work needs its own folder and branches until it has landed.
+			if p == nil || (p.ID == owner && NormalizePRDStatus(p.Status) != PRDBuiltAwaitingProof) {
 				continue
 			}
 			switch NormalizePRDStatus(p.Status) {

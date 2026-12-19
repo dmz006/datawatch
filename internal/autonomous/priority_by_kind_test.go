@@ -121,7 +121,7 @@ func TestCreatePRD_ResolvesPriorityFromKindTable(t *testing.T) {
 	}
 	// An explicit pin recorded right after creation still wins when the
 	// capacity reader resolves the same PRD.
-	if err := m.SetPRDPriority(prd.ID, 30); err != nil {
+	if err := m.SetPRDPriority(prd.ID, 30, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	got, src := ResolvePriority(prd, m.PriorityByKind())
@@ -129,7 +129,7 @@ func TestCreatePRD_ResolvesPriorityFromKindTable(t *testing.T) {
 		t.Errorf("after SetPRDPriority(30): want (30, %q), got (%d, %q)", PrioritySourceExplicit, got, src)
 	}
 	// ...and an explicit zero still reads 0, not the table's 20.
-	if err := m.SetPRDPriority(prd.ID, 0); err != nil {
+	if err := m.SetPRDPriority(prd.ID, 0, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	if got, src := ResolvePriority(prd, m.PriorityByKind()); got != 0 || src != PrioritySourceExplicit {
@@ -147,7 +147,7 @@ func TestSetPRDPriority_RecordsExplicitSourceInStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetPRDPriority(prd.ID, 0); err != nil {
+	if err := m.SetPRDPriority(prd.ID, 0, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	stored, ok := m.store.GetPRD(prd.ID)

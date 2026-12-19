@@ -2422,8 +2422,8 @@ func (a *API) SetPRDConcurrency(prdID string, n int) (any, error) {
 }
 
 // SetPRDPriority sets the PRD's capacity-queue priority.
-func (a *API) SetPRDPriority(prdID string, n int) (any, error) {
-	if err := a.M.SetPRDPriority(prdID, n); err != nil {
+func (a *API) SetPRDPriority(prdID string, n int, actor string) (any, error) {
+	if err := a.M.SetPRDPriority(prdID, n, actor); err != nil {
 		return nil, err
 	}
 	a.M.EmitPRDUpdate(prdID)

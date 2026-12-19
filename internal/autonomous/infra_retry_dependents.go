@@ -168,8 +168,8 @@ func (m *Manager) recoverInfraDependents(prd *PRD) []string {
 		now       = time.Now()
 	)
 	m.store.WithLock(func() {
-		if prd.Status == PRDHeld {
-			return // a held Automaton keeps every task as it is
+		if prd.Status == PRDHeld || prd.Status == PRDPaused {
+			return // the run after a release or resume recovers them
 		}
 		var all []*Task
 		for si := range prd.Story {

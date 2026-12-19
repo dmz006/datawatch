@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmz006/datawatch/internal/ownership"
 	"github.com/dmz006/datawatch/internal/platformcontext"
 	"github.com/dmz006/datawatch/internal/secfile"
 )
@@ -29,7 +30,11 @@ func NewTracker(dataDir string, sess *Session) (*Tracker, error) {
 	sessionDir := filepath.Join(dataDir, "sessions", sess.FullID)
 	t := &Tracker{sessionDir: sessionDir, session: sess}
 
+	row := registerSessionFolder(sessionDir, sess)
 	if err := os.MkdirAll(sessionDir, 0755); err != nil {
+		if row != "" {
+			_, _ = ownership.Default().NeverMade(row)
+		}
 		return nil, fmt.Errorf("create session dir: %w", err)
 	}
 
@@ -59,6 +64,38 @@ func NewTracker(dataDir string, sess *Session) (*Tracker, error) {
 	}
 
 	return t, nil
+}
+
+// registerSessionFolder records the folder before it is made and returns the id of a row it wrote.
+// A ledger that cannot be written never stops a session.
+func registerSessionFolder(dir string, sess *Session) string {
+	l := ownership.Default()
+	if len(l.Named(ownership.KindFolder, "", dir)) > 0 {
+		return ""
+	}
+	var parents []ownership.Ref
+	if sess.TaskID != "" {
+		parents = append(parents, ownership.Ref{Level: ownership.LevelTask, ID: sess.TaskID})
+	}
+	if sess.PRDID != "" {
+		parents = append(parents, ownership.Ref{Level: ownership.LevelAutomaton, ID: sess.PRDID})
+	}
+	days := int(rowRetentionDays.Load())
+	if days <= 0 {
+		days = defaultSessionRetentionDays
+	}
+	row, err := l.Register(ownership.Row{
+		Kind:      ownership.KindFolder,
+		Name:      dir,
+		Owner:     ownership.Ref{Level: ownership.LevelSession, ID: sess.FullID},
+		Parents:   parents,
+		EndsWhen:  ownership.EndsWhen{Rule: ownership.EndsDaysAfterOwner, Days: days},
+		CreatedBy: ownership.Creator{Place: "internal/session NewTracker"},
+	})
+	if err != nil {
+		fmt.Printf("[warn] record session folder %s: %v\n", dir, err)
+	}
+	return row.ID
 }
 
 // ResumeTracker opens an existing tracker without re-initializing.

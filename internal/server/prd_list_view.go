@@ -22,7 +22,7 @@ const (
 )
 
 // prdListActiveStatuses are the statuses active=1 selects: running, queued,
-// waiting, awaiting approval and blocked work.
+// waiting, awaiting approval, awaiting a landing and blocked work.
 var prdListActiveStatuses = map[string]bool{
 	"running":         true,
 	"active":          true,
@@ -35,6 +35,8 @@ var prdListActiveStatuses = map[string]bool{
 	"approved":        true,
 	"blocked":         true,
 	"paused":          true,
+
+	string(autonomous.PRDBuiltAwaitingProof): true,
 }
 
 // prdListStatusWords is the ?status filter vocabulary of the PRD list: the
@@ -53,6 +55,7 @@ var prdListStatusWords = []string{
 	"queued",
 	"waiting",
 	"waiting_input",
+	string(autonomous.PRDBuiltAwaitingProof),
 	string(autonomous.PRDCompleted),
 	string(autonomous.PRDRejected),
 	string(autonomous.PRDCancelled),

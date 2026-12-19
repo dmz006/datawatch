@@ -1115,7 +1115,7 @@ type AutonomousAPI interface {
 	// BL370 — per-PRD max_concurrent_tasks override.
 	SetPRDConcurrency(prdID string, n int) (any, error)
 	SetPRDDirs(prdID string, readDirs, writeDirs []string) (any, error)
-	SetPRDPriority(prdID string, n int) (any, error)
+	SetPRDPriority(prdID string, n int, actor string) (any, error)
 	SetPRDKind(prdID, kind string) (any, error)
 	SetPRDReleaseSize(prdID, size string) (any, error)
 	SetPRDBreakingChange(prdID string, breaking bool) (any, error)
@@ -9114,7 +9114,11 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if notStored = append(notStored, refusals...); len(notStored) > 0 {
 		resp["status"] = "error"
-		resp["error"] = "not stored, " + strings.Join(notStored, "; ") + "; every other key of this request was stored"
+		msg := "not stored, " + strings.Join(notStored, "; ") + "; every other key of this request was stored"
+		if len(skipped) > 0 {
+			msg += ", except those listed under skipped"
+		}
+		resp["error"] = msg
 		w.WriteHeader(http.StatusBadRequest)
 	}
 	json.NewEncoder(w).Encode(resp) //nolint:errcheck

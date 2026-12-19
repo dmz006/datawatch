@@ -237,8 +237,11 @@ func (m *Manager) automationCompletedEvidence(ctx context.Context, git MergeGitR
 			return e
 		}
 		var pe completedEvidence
-		var done bool
-		m.readLocked(func() { done = p.Status == PRDCompleted })
+		var done, built bool
+		m.readLocked(func() { done, built = p.Status == PRDCompleted, p.Status == PRDBuiltAwaitingProof })
+		if built {
+			return e // its shipped record or branch is not yet proof of completion
+		}
 		if done && !p.IsShipped() {
 			// Completed without a shipped record: a member the migration just
 			// completed lends its recorded completion time; any other adds

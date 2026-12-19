@@ -2877,7 +2877,7 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-		updated, err := s.autonomousMgr.SetPRDPriority(id, req.Priority)
+		updated, err := s.autonomousMgr.SetPRDPriority(id, req.Priority, s.auditActor(r.Context()))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

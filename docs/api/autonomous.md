@@ -58,7 +58,7 @@ POST   /api/autonomous/prds/{id}/set_tags  replace the Automaton's tags; body: {
 POST   /api/autonomous/prds/{id}/set_kind  Automaton kind; body: {kind} (feature|bug|other; "" derives it again); 400 on an unknown kind, 404 on an unknown id
 POST   /api/autonomous/prds/{id}/set_lane_preference  lane an Automaton may take; body: {lane_preference: gpu|claude|any} ("" means any); 400 on an unknown value, 404 on an unknown id
 POST   /api/autonomous/prds/{id}/set_notify_events  set the lifecycle event kinds the Automaton notifies on; body: {notify_events[]} — absent/null/[] clears (inherit); the reply carries the computed notify_events_effective
-POST   /api/autonomous/prds/{id}/run       kick the executor for this PRD; refused (400, naming already_shipped or work_closed) for shipped or closed work; body {force: true, reason} runs shipped work anyway, audited; a forced run made by a caller that is not the web app or a session credential also raises one safeguard alert (see Safeguard alert in the definitions)
+POST   /api/autonomous/prds/{id}/run       kick the executor for this PRD; refused (400, naming already_shipped or work_closed) for shipped or closed work, and for built work awaiting proof (`built_awaiting_proof`), which force does not lift; body {force: true, reason} runs shipped work anyway, audited; a forced run made by a caller that is not the web app or a session credential also raises one safeguard alert (see Safeguard alert in the definitions)
 GET    /api/autonomous/prds?tag={id}[&include_sub=false]  Automata carrying a tag (and, by default, any descendant tag)
 
 GET    /api/autonomous/tags[?include_sub=&counts=]  tag tree (parent_id) with Automata counts; counts=true adds subtree, direct and session counts and an untagged object
@@ -1081,7 +1081,7 @@ Fetch one Automaton in full with `GET /api/autonomous/prds/{id}`.
 | `cursor=<opaque>` | The `next_cursor` of the previous page. Pages run newest `updated_at` first, ties by id descending. An invalid cursor returns 400. `next_cursor` is absent on the last page. |
 | `status=<list>` | Comma list of statuses to keep, e.g. `running,blocked` or `held` (Automata on an operator hold). Matches the displayed status, so `completed` includes a cancelled record whose work landed. `shipped` is still accepted as a legacy alias that selects records carrying shipped state. |
 | `shipped=<true|false>` | The shipped selection: `true` keeps only records that carry shipped state (a non-empty `merge_commit`), `false` only records that do not. Absent, the server's `autonomous.shipped.filter_default` view applies. Orthogonal to `status` — set either, both, or neither. |
-| `active=1` | Keep only running, queued, waiting, approved, blocked and paused work. |
+| `active=1` | Keep only running, queued, waiting, approved, blocked, paused and built, awaiting proof (`built_awaiting_proof`) work. |
 | `q=<text>` | Case-insensitive match against title and id. |
 | `tag=<id>` | Keep Automata carrying that tag. `tag_id` is the same parameter. |
 | `full=1` | The original shape: every Automaton in full under `prds`, with stories and tasks. Ignores the paging and filter parameters. Can be tens of megabytes on a daemon with a long history. |

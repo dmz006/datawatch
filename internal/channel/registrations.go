@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmz006/datawatch/internal/ownership"
 )
 
 // claude's user-scope MCP list is shared by everything that runs as this user:
@@ -65,13 +67,62 @@ func SetRegistrationRecord(dataDir string) {
 // claimRegistration marks name as registered in this run and records it. It
 // runs before the first claude call of a registration: from here on the cleanup
 // leaves the name alone, and a removal already under way has ended.
-func claimRegistration(name string) {
+func claimRegistration(name string) (newRow string) {
 	regMu.Lock()
 	defer regMu.Unlock()
 	registeredThisRun[name] = true
 	names := recordedLocked()
 	if !slices.Contains(names, name) {
 		writeRecordLocked(append(names, name))
+	}
+	return addRowLocked(name)
+}
+
+// A ledger failure never fails a registration: the row is a record, not a gate.
+func addRowLocked(name string) string {
+	sessionID, ok := strings.CutPrefix(name, "datawatch-")
+	ledger := ownership.Default()
+	if !ok || len(ledger.Named(ownership.KindMCPRegistration, "", name)) > 0 {
+		return ""
+	}
+	row, err := ledger.Register(ownership.Row{
+		Kind:      ownership.KindMCPRegistration,
+		Name:      name,
+		Owner:     ownership.Ref{Level: ownership.LevelSession, ID: sessionID},
+		EndsWhen:  ownership.EndsWhen{Rule: ownership.EndsWithOwner},
+		CreatedBy: ownership.Creator{Place: "channel.claimRegistration"},
+	})
+	if err != nil {
+		fmt.Printf("[channel] %s is not in the ownership ledger: %v\n", name, err)
+	}
+	return row.ID
+}
+
+func removeRowsLocked(name string) {
+	ledger := ownership.Default()
+	for _, row := range ledger.Named(ownership.KindMCPRegistration, "", name) {
+		_, err := ledger.End(row.ID)
+		if err == nil {
+			_, err = ledger.Remove(row.ID, ownership.Evidence{})
+		}
+		if err != nil {
+			fmt.Printf("[channel] ownership ledger: %v\n", err)
+		}
+	}
+}
+
+// closeRowsAfterFailedAdd keeps the ledger true when no entry came of a claim.
+// With nothing removed and no new row, an earlier entry may still be there.
+func closeRowsAfterFailedAdd(name, newRow string, oldRemoved bool) {
+	regMu.Lock()
+	defer regMu.Unlock()
+	switch {
+	case oldRemoved:
+		removeRowsLocked(name)
+	case newRow != "":
+		if _, err := ownership.Default().NeverMade(newRow); err != nil {
+			fmt.Printf("[channel] ownership ledger: %v\n", err)
+		}
 	}
 }
 
@@ -190,6 +241,7 @@ func removeIfStale(ctx context.Context, name string, scopes ...string) string {
 	for _, scope := range scopes {
 		if _, err := cleanupOutput(ctx, mcpRemoveTimeout, "mcp", "remove", name, "-s", scope); err == nil {
 			forgetRegistrationLocked(name)
+			removeRowsLocked(name)
 			return scope
 		}
 	}

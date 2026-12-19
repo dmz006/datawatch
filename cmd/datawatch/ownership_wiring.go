@@ -5,6 +5,7 @@ import (
 
 	auditpkg "github.com/dmz006/datawatch/internal/audit"
 	"github.com/dmz006/datawatch/internal/config"
+	"github.com/dmz006/datawatch/internal/llm/scratch"
 	"github.com/dmz006/datawatch/internal/ownership"
 )
 
@@ -22,5 +23,6 @@ func wireOwnershipLedger(cfg *config.Config, encKey []byte, auditLog *auditpkg.L
 		fmt.Printf("[warn] ownership ledger is off: %v\n", err)
 		return
 	}
+	scratch.SetCleanupMode(func() string { return cfg.Autonomous.Automation.EffectiveCleanupMode() })
 	ownership.SetDefault(ledger)
 }

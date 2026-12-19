@@ -40,10 +40,13 @@ func (b *builder) cannotTell() {
 	b.add(NoEngineValue, fact(FactUnreadable), "cannot_tell", KindStopped, textCannotTell)
 }
 
-// proofStates records the two states no engine value exists for yet: built
-// and not yet proved, and waiting for a recheck.
+// Only the Automaton stores a value for built-and-unproved; other levels have to establish it.
 func (b *builder) proofStates() {
-	b.add(NoEngineValue, fact(FactBuiltAwaitingProof), "built_awaiting_proof", KindWaiting, "Built, awaiting proof")
+	engine, cause := NoEngineValue, fact(FactBuiltAwaitingProof)
+	if b.level == LevelAutomaton {
+		engine, cause = "built_awaiting_proof", Cause{}
+	}
+	b.add(engine, cause, "built_awaiting_proof", KindWaiting, "Built, awaiting proof")
 	b.add(NoEngineValue, fact(FactUsedRedoneResult), "awaiting_recheck", KindWaiting, "{last}, awaiting recheck")
 }
 
@@ -204,6 +207,8 @@ func runningMemberRows(b *builder) {
 	automaton("needs_review", "running_automaton_needs_review", KindWaiting, "Automaton planned, awaiting review")
 	automaton("revisions_asked", "running_automaton_revisions_asked", KindWaiting, "Revision requested, awaiting new planning")
 	automaton("approved", "running_automaton_approved", KindWaiting, "Automaton approved, awaiting start")
+	automaton("built_awaiting_proof", "running_automaton_built_awaiting_proof", KindWaiting,
+		"Automaton built, awaiting proof")
 	automaton("completed", "running_automaton_completed", KindWaiting,
 		"Automaton completed, awaiting {next}")
 	automaton("paused", "running_automaton_paused", KindStopped,
@@ -251,6 +256,8 @@ func automatonRows() []Entry {
 	const textHeld = "Held: {reason}; way out: release the hold"
 	b.value("held", "held", KindStopped, textHeld)
 	b.add("held", laneFill("operator_hold"), "held", KindStopped, textHeld)
+	b.add(NoEngineValue, fact(FactUnplanned), "held_unplanned", KindStopped,
+		"Held: not under an approved plan; way out: put it under an approved plan")
 
 	// Closed records. Lane fill's work_closed refuses a start of closed work
 	// and changes nothing about what the record is.

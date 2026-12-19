@@ -13,12 +13,15 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/git"
+	"github.com/dmz006/datawatch/internal/ownership"
 )
 
 const (
@@ -191,7 +194,7 @@ func (s *runState) openIsolation(ctx context.Context) error {
 	}
 	// The folder is named for the run: whatever a killed run left running
 	// can be recognised before its merge lock is taken over.
-	if i.root, err = os.MkdirTemp(project.ScratchRoot, scratchDirName+s.run.ID+"-"); err != nil {
+	if i.root, err = makeRunDir(s.run.ID, project.ScratchRoot, scratchDirName+s.run.ID+"-"); err != nil {
 		return fmt.Errorf("make the scratch folder: %w", err)
 	}
 	s.iso = i // from here close() cleans up
@@ -201,12 +204,14 @@ func (s *runState) openIsolation(ctx context.Context) error {
 	}
 	// Directly under the system temporary folder: a tmux socket path has a
 	// short length limit.
-	if i.tmux, err = os.MkdirTemp("", scratchTmuxName); err != nil {
+	if i.tmux, err = makeRunDir(s.run.ID, "", scratchTmuxName); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(i.root, scratchTmuxNote), []byte(i.tmux), 0o600); err != nil {
 		return err
 	}
+	addRunRow(s.run.ID, ownership.KindWorktree, project.Dir, i.tree)
+	addRunRow(s.run.ID, ownership.KindBranch, project.Dir, i.branch)
 	if _, err := i.git.gitOK(ctx, project.Dir, "worktree", "add", "--quiet", "-b", i.branch, i.tree, base); err != nil {
 		return fmt.Errorf("make the scratch worktree: %w", err)
 	}
@@ -251,6 +256,10 @@ func (i *isolation) sweep(ctx context.Context, remoteHead string) {
 			}
 		}
 	}
+	left := i.leftoverRuns(ctx)
+	for _, id := range left {
+		noteRunProcesses(id)
+	}
 	if list, err := i.git.gitOK(ctx, repo, "worktree", "list", "--porcelain"); err == nil {
 		path := ""
 		for _, line := range strings.Split(list, "\n") {
@@ -269,6 +278,9 @@ func (i *isolation) sweep(ctx context.Context, remoteHead string) {
 	}
 	_, _ = i.git.git(ctx, repo, "worktree", "prune")
 	i.deleteBranches(ctx, scratchBranchPrefix)
+	for _, id := range left {
+		i.settleRows(ctx, id)
+	}
 }
 
 // removeNotedTmuxDir removes the tmux folder a killed run noted in its
@@ -298,12 +310,31 @@ func (i *isolation) deleteTag(ctx context.Context, tag, commit string) {
 	}
 }
 
-func (i *isolation) deleteBranches(ctx context.Context, prefix string) {
+func (i *isolation) scratchRefs(ctx context.Context) []string {
 	out, err := i.git.gitOK(ctx, i.git.Dir, "for-each-ref", "--format=%(refname)", "refs/heads/"+strings.TrimSuffix(scratchBranchPrefix, "/"))
 	if err != nil {
-		return
+		return nil
 	}
-	for _, ref := range strings.Fields(out) {
+	return strings.Fields(out)
+}
+
+// A run's branches are "run-<id>" and "run-<id>-b<n>" below the prefix.
+func (i *isolation) leftoverRuns(ctx context.Context) []string {
+	var ids []string
+	for _, ref := range i.scratchRefs(ctx) {
+		parts := strings.SplitN(strings.TrimPrefix(ref, "refs/heads/"+scratchBranchPrefix), "-", 3)
+		if len(parts) < 2 {
+			continue
+		}
+		if id := parts[0] + "-" + parts[1]; !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func (i *isolation) deleteBranches(ctx context.Context, prefix string) {
+	for _, ref := range i.scratchRefs(ctx) {
 		if strings.HasPrefix(ref, "refs/heads/"+prefix) {
 			_, _ = i.git.git(ctx, i.git.Dir, "update-ref", "-d", ref)
 		}
@@ -319,6 +350,7 @@ func (s *runState) closeIsolation(parent context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 2*time.Minute)
 	defer cancel()
+	noteRunProcesses(i.runID)
 	if s.tagMade != "" {
 		mark := scratchTagMarks + s.tagMade
 		if commit, err := i.git.revParse(ctx, i.git.Dir, mark); err == nil {
@@ -339,6 +371,106 @@ func (s *runState) closeIsolation(parent context.Context) {
 	}
 	_, _ = i.git.git(ctx, i.git.Dir, "worktree", "prune")
 	i.deleteBranches(ctx, i.branch)
+	i.settleRows(ctx, i.runID)
+}
+
+// The ledger names no level of its own for a merge run.
+const levelMergeRun ownership.Level = "merge_run"
+
+// Variables so that a test needs no real process.
+var (
+	runProcesses   = autonomous.ProcessesOfMergeRun
+	processStarted = readProcessStart
+)
+
+// A ledger failure never stops a merge: a row is a record, not a gate.
+func addRunRow(runID string, kind ownership.Kind, repository, name string) string {
+	row, err := ownership.Default().Register(ownership.Row{
+		Kind:       kind,
+		Repository: repository,
+		Name:       name,
+		Owner:      ownership.Ref{Level: levelMergeRun, ID: runID},
+		EndsWhen:   ownership.EndsWhen{Rule: ownership.EndsWithOwner},
+		CreatedBy:  ownership.Creator{Place: "mergepipeline.isolation"},
+	})
+	if err != nil {
+		log.Printf("[merge-pipeline] %s is not in the ownership ledger: %v", name, err)
+	}
+	return row.ID
+}
+
+// Named here and not by os.MkdirTemp, so the folder's row is written first.
+func makeRunDir(runID, parent, prefix string) (string, error) {
+	if parent == "" {
+		parent = os.TempDir()
+	}
+	dir := filepath.Join(parent, prefix+strings.TrimPrefix(newRunID(), "run-"))
+	row := addRunRow(runID, ownership.KindFolder, "", dir)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		_, _ = ownership.Default().NeverMade(row)
+		return "", err
+	}
+	return dir, nil
+}
+
+// A project command starts these, so they can only be recorded once seen.
+func noteRunProcesses(runID string) {
+	ledger := ownership.Default()
+	if ledger == nil {
+		return
+	}
+	pids, _ := runProcesses(runID)
+	for _, pid := range pids {
+		started, ok := processStarted(pid)
+		name := fmt.Sprintf("%d %s", pid, started)
+		if ok && len(ledger.Named(ownership.KindProcess, "", name)) == 0 {
+			addRunRow(runID, ownership.KindProcess, "", name)
+		}
+	}
+}
+
+// Only what is gone is marked, so a removal that failed keeps its row.
+func (i *isolation) settleRows(ctx context.Context, runID string) {
+	ledger := ownership.Default()
+	for _, row := range ledger.Under(levelMergeRun, runID) {
+		if row.State == ownership.StateRemoved || !i.gone(ctx, row) {
+			continue
+		}
+		_, err := ledger.End(row.ID)
+		if err == nil {
+			_, err = ledger.Remove(row.ID, ownership.Evidence{})
+		}
+		if err != nil {
+			log.Printf("[merge-pipeline] ownership ledger: %v", err)
+		}
+	}
+}
+
+func (i *isolation) gone(ctx context.Context, row ownership.Row) bool {
+	switch row.Kind {
+	case ownership.KindBranch:
+		res, err := i.git.git(ctx, row.Repository, "show-ref", "--verify", "--quiet", "refs/heads/"+row.Name)
+		return err == nil && res.Code == 1
+	case ownership.KindRef:
+		res, err := i.git.git(ctx, row.Repository, "show-ref", "--verify", "--quiet", row.Name)
+		return err == nil && res.Code == 1
+	case ownership.KindProcess:
+		pid, was, _ := strings.Cut(row.Name, " ")
+		n, err := strconv.Atoi(pid)
+		if err != nil {
+			return false
+		}
+		now, ok := processStarted(n)
+		return !ok || now != was
+	}
+	_, err := os.Lstat(row.Name)
+	return errors.Is(err, os.ErrNotExist)
+}
+
+// The start time tells a process from a later one with the same pid.
+func readProcessStart(pid int) (string, bool) {
+	_, started, ok := autonomous.ProcessStat(pid)
+	return started, ok
 }
 
 // resetCandidate starts the candidate over on the remote's new main.
@@ -407,6 +539,7 @@ func (s *runState) rebaseCandidates(ctx context.Context) (string, error) {
 		}
 		i.seq++
 		ref := fmt.Sprintf("%s-b%d", i.branch, i.seq)
+		addRunRow(i.runID, ownership.KindBranch, i.git.Dir, ref)
 		if _, err := i.git.gitOK(ctx, i.git.Dir, "update-ref", "refs/heads/"+ref, head); err != nil {
 			return fail(err.Error(), err)
 		}
@@ -424,7 +557,9 @@ func (s *runState) rebaseCopy(ctx context.Context, commit, main string) (string,
 	defer func() {
 		_, _ = s.m.git(context.WithoutCancel(ctx), s.r.Dir, "worktree", "remove", "--force", tmp)
 		_ = os.RemoveAll(tmp)
+		s.iso.settleRows(context.WithoutCancel(ctx), s.iso.runID)
 	}()
+	addRunRow(s.iso.runID, ownership.KindWorktree, s.iso.git.Dir, tmp)
 	if _, err := s.iso.git.gitOK(ctx, s.iso.git.Dir, "worktree", "add", "--quiet", "--detach", tmp, commit); err != nil {
 		return "", err
 	}
@@ -801,6 +936,10 @@ func (d Definition) StepsAShadowDoesNotRun() []string {
 // A project's own version and changelog commands may write and commit; the
 // push still needs a clean tree.
 func (s *runState) guardCandidate(ctx context.Context, step Step, run func() (string, error)) (string, error) {
+	if s.scratch() {
+		// After each command, so a run killed later has what it left on record.
+		defer noteRunProcesses(s.iso.runID)
+	}
 	if !s.scratch() || step.Kind == KindVersionBump || step.Kind == KindChangelog {
 		return run()
 	}

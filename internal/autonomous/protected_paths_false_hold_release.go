@@ -39,8 +39,8 @@ const protectedPathBlockedErrPrefix = "protected_path_blocked: "
 // A task is a candidate when its status is TaskBlocked and it carries a
 // ProtectedPathHold, or a Task.Error starting with "protected_path_blocked:
 // ". It stays held when the operator already answered its question, when the
-// question is no longer open for any other reason, and when the Automaton
-// works on its own branch and the task records no directory of its own (its
+// question is no longer open for any other reason, when its project or its
+// Automaton is paused, and when the Automaton works on its own branch and the task records no directory of its own (its
 // task worktree may have been removed, and the Automaton worktree does not
 // hold the task's unmerged change). Otherwise its held paths are re-checked
 // with pathsNotProvenDaemonOnly against the task's directory and the stored
@@ -69,8 +69,11 @@ func (m *Manager) ReleaseFalseProtectedPathHolds(ctx context.Context) []string {
 			return released
 		}
 		prd, ok := m.store.SnapshotPRD(listed.ID)
-		if !ok || prd.Status == PRDHeld || closedRecordReason(prd) != "" {
-			continue // a held or closed Automaton's tasks are never released
+		if !ok || prd.Status == PRDHeld || prd.Status == PRDPaused || closedRecordReason(prd) != "" {
+			continue // a held, paused or closed Automaton's tasks are never released
+		}
+		if _, paused := m.pauseBlock(prd.ProjectDir); paused {
+			continue // the hold and its question stay until you answer the question or the next start checks it again
 		}
 		for si := range prd.Story {
 			for ti := range prd.Story[si].Tasks {

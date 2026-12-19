@@ -10,11 +10,11 @@ import (
 // 02-F032: the dormant-features read lists every shipped switch that is off.
 func TestDormantListsTheSwitchesItMissed(t *testing.T) {
 	missed := map[string]string{
-		"supervisor_loop.wake.enabled":                   "off",
-		"autonomous.enabled":                             "off",
-		"autonomous.automation.merge_deploy_run_enabled": "off",
-		"autonomous.automation.cleanup_mode":             "report",
-		"autonomous.notify.webhook.enabled":              "off",
+		"supervisor_loop.wake.enabled":        "off",
+		"autonomous.enabled":                  "off",
+		"autonomous.merge_deploy_run_enabled": "off",
+		"autonomous.automation.cleanup_mode":  "report",
+		"autonomous.notify.webhook.enabled":   "off",
 	}
 	cfg := &config.Config{}
 	before := &config.Config{}

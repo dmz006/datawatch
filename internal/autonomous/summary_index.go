@@ -86,6 +86,10 @@ type SummaryEntry struct {
 	// a list read fetches the record only for those rows.
 	HasPlanningFailure bool `json:"-"`
 
+	// Callers edit the stored pointer before they save, so only the index
+	// still knows whether the record was already blocked with no reason.
+	blockedNoReason bool
+
 	// Row is the list row of the Automaton, built once per record change.
 	// It is never edited in place: a read copies the value and fills the
 	// read-time fields (project, inherited tags, display state) on the copy.
@@ -233,6 +237,7 @@ func buildSummaryEntry(p *PRD) SummaryEntry {
 	e.GuardrailProfile = p.GuardrailProfile
 	e.Row = buildIndexedSummaryRow(p)
 	e.HasPlanningFailure = p.LastDecomposeFailure != nil
+	e.blockedNoReason = blockedWithNoReason(p)
 	var workers, verifiers, judges, decompose, all idSet
 	for _, v := range p.Verdicts {
 		judges.add(v.JudgeSessionID)

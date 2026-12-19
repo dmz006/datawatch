@@ -87,8 +87,8 @@ const (
 // other work path gives the word in its own data.
 const SoftwarePathActivity = "Building"
 
-// The CauseFact values. No engine constant exists for any of them: whoever
-// uses the table has to establish the fact.
+// The CauseFact values. Whoever uses the table has to establish the fact;
+// only the Automaton level stores built-and-unproved as an engine value.
 const (
 	// FactUnreadable: the facts needed for a status cannot be read.
 	FactUnreadable = "facts_unreadable"
@@ -124,6 +124,7 @@ const (
 	// waits for a slot (autonomous.ResumeSlotWait). Its wait reason keeps
 	// the park prefix, so ask this before the reason's WaitCause.
 	FactResumeAwaitingSlot = "resume_awaiting_slot"
+	FactUnplanned          = "not_under_approved_plan"
 )
 
 // Cause is why an engine value is worded the way an entry words it. The zero

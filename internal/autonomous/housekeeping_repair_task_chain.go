@@ -174,15 +174,15 @@ func (r *dependentResetRepair) Apply(ctx context.Context, f RepairFinding) (stri
 	if !found {
 		return "", errors.New("the task is gone or no longer failed; nothing was reset")
 	}
+	if err := r.ops.ResetTask(ctx, aid, tid); err != nil {
+		return "", err
+	}
 	r.mu.Lock()
 	if r.done == nil {
 		r.done = map[string]bool{}
 	}
 	r.done[f.Subject] = true
 	r.mu.Unlock()
-	if err := r.ops.ResetTask(ctx, aid, tid); err != nil {
-		return "", err
-	}
 	return "reset the task so it runs again now its dependency is done", nil
 }
 
@@ -555,6 +555,8 @@ func (o ManagerChainOps) ChainTasks(_ context.Context) []ChainTask {
 		switch prd.Status {
 		case PRDCompleted, PRDRejected, PRDCancelled, PRDArchived:
 			continue
+		case PRDBuiltAwaitingProof:
+			continue // only landing moves it on; a repair would run it again
 		case PRDHeld:
 			// The tasks of a held Automaton are never reset or repaired.
 			continue

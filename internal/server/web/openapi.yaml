@@ -1005,9 +1005,16 @@ paths:
         of `GET /api/info`); any other name answers 400 and nothing of the request
         is stored.
 
-        A key that is not a setting this route can store is not dropped quietly:
-        the reply is HTTP 400 and names it in `unknown_keys`. Every other key of
-        the same request is still stored.
+        A key that is not a setting normally makes the reply HTTP 400 and is named
+        in `unknown_keys`. The other keys of the request are still stored, except
+        any listed under `skipped` (`server.token` and `mcp.token`, which this route
+        never stores, task routing keys that fail validation, and an
+        `observer.pull.default_interval_s` below 5 or a negative
+        `observer.pull.default_timeout_s`). Two groups differ:
+        an unknown `delivery.*` or `tracing.backends.*` key can be ignored and still
+        listed under `applied`, and an unknown `projects_defaults.*`,
+        `autonomous.tags.placement.*` or `autonomous.requirements.min_ollama.*` key
+        refuses the whole request.
 
         Scan keys: `autonomous.scan.enabled`, `.sast_enabled`, `.secrets_enabled`,
         `.deps_enabled`, `.rules_grader_enabled`, `.fix_loop_enabled` (true|false),
@@ -1382,8 +1389,9 @@ paths:
           description: >-
             Either the request was refused (invalid body or a value that failed
             validation), or it named a key that is not a setting. In the second
-            case the body is the JSON object below and every other key of the
-            request was stored.
+            case the body is normally the JSON object below, and the other keys of
+            the request were stored, except any listed under skipped. Some key
+            groups refuse the whole request with a plain-text message instead.
           content:
             application/json:
               schema:
@@ -1407,6 +1415,13 @@ paths:
                     type: array
                     items: {type: string}
                     description: "As in the 200 reply, for the other keys."
+                  skipped:
+                    type: array
+                    items: {type: string}
+                    description: "Keys this route did not store for another reason. Omitted when there are none."
+                  skipped_reason:
+                    type: string
+                    description: "Why the skipped keys were not stored."
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -8208,6 +8223,10 @@ paths:
       operationId: autonomousPRDList
       tags: [Autonomous]
       description: |
+        `status=built_awaiting_proof` selects Automata whose tasks are done and
+        whose work has not landed. `status=completed` does not select them and
+        `active=1` includes them.
+
         A row of the list can carry the derived, read-only merge_state field,
         with the value finished_not_merged when a finished record (completed,
         or since archived) still holds commits on its working branch that
@@ -9150,7 +9169,10 @@ paths:
         The daemon refuses to start an Automaton whose own record says its
         work already shipped (a release and a merge commit both set) and any
         archived, cancelled, completed or rejected one. The 400 body names the
-        reason (already_shipped or work_closed). Shipped queued work is marked
+        reason (already_shipped or work_closed). An Automaton that is built and
+        awaiting proof (`built_awaiting_proof`) is refused the same way, also
+        when the rule is `shadow` or `off`, and force does not lift it; reset it
+        to draft to run it again. Shipped queued work is marked
         delivered (completed, never cancelled) with the reason on the
         Automaton. A shipped record on another Automaton never blocks this
         one. The rule is `autonomous.shipped_refusal` (on by default, shadow
@@ -13388,7 +13410,9 @@ paths:
         on the project's default branch, or when it carries a shipped record; its
         finish time is the merge or ship time when known, else its last update. A
         task counts from its own completion time, whatever the Automaton's final
-        status, and never twice.
+        status, and never twice. An Automaton in `built_awaiting_proof` is not
+        finished; each group counts those in `built_awaiting_proof`, left out when
+        there are none.
       operationId: projectsRollup
       tags: [Singletons]
       parameters:
@@ -13428,7 +13452,8 @@ paths:
         release work) merged with the project's daily progress snapshots, newest
         first and paged. `gantt` gives one row per Automaton and one per task
         with start, end and state from the stored timestamps. Gantt rows cover
-        every matching Automaton and are not paged.
+        every matching Automaton and are not paged. Automata in
+        `built_awaiting_proof` are not listed.
       operationId: projectsHistory
       tags: [Singletons]
       parameters:

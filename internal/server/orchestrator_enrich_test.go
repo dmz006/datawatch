@@ -301,7 +301,7 @@ func (f *fakeOrchAutonomous) DecomposeStreaming(string, func(int, int, any)) (an
 // BL370 — per-PRD concurrency stub.
 func (f *fakeOrchAutonomous) SetPRDConcurrency(string, int) (any, error)         { return nil, nil }
 func (f *fakeOrchAutonomous) SetPRDDirs(string, []string, []string) (any, error) { return nil, nil }
-func (f *fakeOrchAutonomous) SetPRDPriority(string, int) (any, error)            { return nil, nil }
+func (f *fakeOrchAutonomous) SetPRDPriority(string, int, string) (any, error)    { return nil, nil }
 func (f *fakeOrchAutonomous) SetPRDKind(string, string) (any, error)             { return nil, nil }
 func (f *fakeOrchAutonomous) SetPRDReleaseSize(string, string) (any, error)      { return nil, nil }
 func (f *fakeOrchAutonomous) SetPRDBreakingChange(string, bool) (any, error)     { return nil, nil }

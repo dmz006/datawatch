@@ -452,7 +452,10 @@ in the queue. The hold always stays when:
   use one worktree per task is treated the same way: answer its question
   yourself;
 - the question cannot be withdrawn;
-- the hold came from the `block` action, which stores no base commit.
+- the hold came from the `block` action, which stores no base commit;
+- the project or Automaton is paused: a pause holds no restart, so the check
+  leaves the hold and the question alone; answer the question yourself, or
+  the next start will check it again.
 
 ## Checkpoint entries in the rules file
 

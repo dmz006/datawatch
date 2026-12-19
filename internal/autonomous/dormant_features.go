@@ -31,7 +31,7 @@ const (
 	DormantKeyMergePending    = "autonomous.automation.merge_pending_mode"
 	DormantKeyWake            = "supervisor_loop.wake.enabled"
 	DormantKeyAutonomous      = "autonomous.enabled"
-	DormantKeyMergeDeployRun  = "autonomous.automation.merge_deploy_run_enabled"
+	DormantKeyMergeDeployRun  = config.MergeDeployRunKey
 	DormantKeyCleanupMode     = "autonomous.automation.cleanup_mode"
 	DormantKeyNotifyWebhook   = "autonomous.notify.webhook.enabled"
 )

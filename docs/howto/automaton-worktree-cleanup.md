@@ -185,10 +185,11 @@ whose state is unknown counts as alive. A path the file system refuses —
 unreadable while the sweep is walking, or refused while it is removing — is
 left in place and counted as **skipped for reason `unreadable`**, not as a
 failure; any other error still lands in the pass's errors. A symbolic link is
-never followed and never removed. Nothing outside the temporary directory is touched. Because the
-record of what the daemon created is kept in memory, scratch left behind by an
-earlier daemon process (one that crashed, or ran before a restart) is not
-attributed and is left alone; remove those by hand if you want them gone.
+never followed and never removed. Nothing outside the temporary directory is touched. The sweep reads only the record of what this daemon process created, so it
+leaves scratch from an earlier process alone. The ownership ledger keeps that
+list over a restart: with `cleanup_mode` `on`, a session that ends after the
+restart removes what the ledger lists for it. Remove anything else by hand if
+you want it gone.
 
 The daemon removes only temp folders it recorded, so Go build cache
 (`go-build`) and Trivy scan-cache folders in your temp directory are yours to

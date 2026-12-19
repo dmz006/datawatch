@@ -53,6 +53,9 @@ const (
 	PRDFailed         PRDStatus = "failed"  // one or more tasks failed after all retries; PRD did not complete
 	PRDPaused         PRDStatus = "paused"  // GH#172 D52 — operator paused an in-flight Run; in-progress tasks finish, no new ones dispatch
 	PRDHeld           PRDStatus = "held"    // operator hold — waiting by decision; not blocked, failed or in review, and nothing starts it
+
+	// Not completed: that needs the work on the default branch.
+	PRDBuiltAwaitingProof PRDStatus = "built_awaiting_proof"
 )
 
 // NormalizePRDStatus maps legacy stored status values to current constants.
