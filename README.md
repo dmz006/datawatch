@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.25 (2026-12-18).** An Automaton record carries the time it finished (`finished_at`); a save that moves an Automaton into blocked with no reason is refused, and every block the daemon makes itself now records one. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.26 (2026-12-19).** Automata can read `built_awaiting_proof` (tasks done, work not yet landed) and project views show it apart; automatic resets leave held and paused work alone; a priority change writes one order entry with its caller; the ownership ledger records session, scratch, tool-server and merge-run folders; an old blocked record with no reason saves again. See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 

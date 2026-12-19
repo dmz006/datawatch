@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.26 — built work is kept apart, the ownership ledger records more, and old blocked records save again
+
+
 ### Added
 - Automata have a new stored status, `built_awaiting_proof` (tasks done, work not yet landed), and every Automaton status has one class for the counts and views. Nothing writes the new status yet.
 - The status block of an Automaton, a story and a task is worked out from the facts of the record (fields `text` and `values`): a story or task never reads completed before its Automaton, a status with no cause is worded the same at every level, and only an approved Automaton that sits in no approved plan reads Held.
