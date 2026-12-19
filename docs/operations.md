@@ -4042,31 +4042,46 @@ Supported commands: `help`, `list`, `status <id>`, `tail <id>`, `send <id>: <msg
 
 ### MCP Channel Cleanup
 
-On daemon startup, old MCP channel registrations are removed from Claude's MCP
-config. This keeps the MCP server list from growing without bound.
+A claude-code session's own channel entry, `datawatch-<hostname>-<id>`, lives
+in its private launch file `<data_dir>/launch/<tmux session>/channel-mcp.json`
+and is passed to Claude with `--mcp-config`. It is not written into Claude's
+user-level config (`~/.claude.json`, or `$CLAUDE_CONFIG_DIR/.claude.json`),
+which every Claude process of the same user reads: a session started from it
+would load every other session's entry and its tool list. If the file cannot
+be written, that one session gets a user-level entry the old way and a warning
+in the daemon log.
 
-Claude's user-scope MCP list is shared by everything that runs as the same user,
-including other daemons with the same `hostname`. The daemon records each
-registration it makes in `<data_dir>/channel-mcp-registrations.json`. The
-cleanup removes an entry only when that record names it and no session start or
-resume has registered it in this daemon run:
+Earlier daemon versions did write one user-level entry per session. The cleanup
+removes what they left, on daemon start and again, in the background, after each
+claude-code launch. It reads the names in the user-level config (it does not
+write the file and does not run `claude mcp list`) and removes with
+`claude mcp remove <name> -s user` an entry only when all of these hold:
 
-- the legacy global `datawatch` entry;
-- with the native bridge, a `datawatch*` entry that still runs `channel.js`;
-- a `datawatch-<session>` entry whose session the daemon does not know.
+- its name is `datawatch-<this daemon's hostname>-<hex id>`, or this daemon's
+  data folder recorded it in `<data_dir>/channel-mcp-registrations.json`;
+- no session start in this daemon run has registered it;
+- the daemon does not know a live session with that id (a session in a terminal
+  state is not live);
+- no running process on the host names it in a `server:<name>` argument (the
+  sessions of another daemon on the same host).
 
-**Entries the record does not name stay.** That includes every entry made before
-the daemon kept a record, an old global `datawatch` entry among them, and entries
-made with another data folder. Remove one by hand:
-`claude mcp remove <name> -s user`.
+The same cleanup also removes the legacy global `datawatch` entry that this
+data folder recorded, and with the native bridge a recorded `datawatch*` entry
+that still runs `channel.js`. Those two still use `claude mcp list`, which
+connects to every MCP server in the list: one unreachable server holds that
+call for its connect timeout.
+
+**What stays:** entries with another hostname, any other name starting with
+`datawatch-`, the global `datawatch` entry when no record names it, and your
+own servers. Remove one by hand: `claude mcp remove <name> -s user`. To see
+what is configured, run `claude mcp list` (it connects to every server, so it
+can take a while); do not print the config file itself, it holds tokens.
 
 The cleanup runs beside the start, so the daemon answers while it is still
-running. It uses `claude mcp list`, which connects to every MCP server in that
-list: one unreachable server holds the command for its whole connect timeout. A
-list call is ended after 2 minutes and a removal after 30 seconds; a stop or
-restart of the daemon ends the running call and the processes it started. What
-was not removed is tried again at the next start. A daemon that is killed
-outright (SIGKILL or a crash) cannot end a running call.
+running. A removal is ended after 30 seconds, and a list call after 2 minutes;
+a stop or restart of the daemon ends the running call and the processes it
+started. What was not removed is tried again at the next launch or start. A
+daemon that is killed outright (SIGKILL or a crash) cannot end a running call.
 
 ### MCP config files the daemon writes
 

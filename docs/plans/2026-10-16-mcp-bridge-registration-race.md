@@ -74,3 +74,5 @@ Filed so this doesn't get lost after tonight's investigation — not urgent
 (nothing is currently broken by it), but a real correctness gap worth fixing
 deliberately rather than rediscovering cold next time a stray-bridge log line
 shows up.
+
+**Status:** direction 1 is done: a claude-code session's own entry now lives in its private launch file, passed with `--mcp-config`, and is no longer written at user scope.

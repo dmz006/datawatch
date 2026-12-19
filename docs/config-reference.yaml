@@ -473,9 +473,9 @@ server:
 #                            (default http://localhost:8080). Wrong value → bridge starts but
 #                            tool discovery fails; sessions show "reply-only" mode.
 #   DATAWATCH_TOKEN          Bearer token the bridge authenticates with against the parent daemon
-#                            API. In a session's private launch file
-#                            (<data_dir>/launch/<tmux session>/session-mcp.json, 0600) or its
-#                            per-session registration this is the session's scoped,
+#                            API. In a session's private launch files
+#                            (<data_dir>/launch/<tmux session>/session-mcp.json or
+#                            channel-mcp.json, 0600) this is the session's scoped,
 #                            short-lived credential (default session-default grant), minted at
 #                            session start and revoked when the session ends or is killed. No
 #                            daemon token is written into a project folder.
