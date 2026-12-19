@@ -232,3 +232,18 @@ func TestPauseLiftSweepsOncePerLiftAndNotWithoutOne(t *testing.T) {
 		t.Fatalf("cleared %d, swept %d times; want 2 and 1", out.Cleared, c.n)
 	}
 }
+
+// Source: docs/howto/pause-new-work.md, "When a pause lifts": every resume that clears a pause, from any surface, runs the check again.
+func TestPauseLiftSweepsOnTheOpsRouteWithoutARequest(t *testing.T) {
+	r := newPlsRig(t)
+	project := t.TempDir()
+	r.pause(t, pause.ScopeProject, project)
+	falseHold := r.hold(t, filepath.Join(project, "a"), plsInject)
+	if _, err := r.s.pauseResume(context.Background(), nil, pauseRequest{Scope: "project", Project: project}); err != nil {
+		t.Fatal(err)
+	}
+	r.lift.wait(t)
+	if r.held(t, falseHold.ID) {
+		t.Error("the false hold survived the ops-route resume")
+	}
+}
