@@ -281,7 +281,7 @@ func timelineTaskStatus(st autonomous.TaskStatus) string {
 // A shipped Automaton reads completed whatever its status, cancelled and rejected too, except
 // built work the operator reopened: its old merge commit does not prove the rebuilt work.
 func timelineAutomatonStatus(p *autonomous.SummaryEntry) string {
-	if (p.IsShipped() || p.MergedInRelease != "") && !(p.Status == autonomous.PRDBuiltAwaitingProof && p.ShippedReopened) {
+	if (p.IsShipped() || p.MergedInRelease != "") && (p.Status != autonomous.PRDBuiltAwaitingProof || !p.ShippedReopened) {
 		return tlStatusCompleted
 	}
 	switch p.Status {
