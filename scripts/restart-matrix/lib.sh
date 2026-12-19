@@ -253,7 +253,9 @@ case "\$role" in
     ;;
   verifier)
     sleep "\$(num verifier_delay 0)"
-    [[ -n "\$out" ]] && printf '%s\n' '{"ok":true,"severity":"info","summary":"fake verifier accepts"}' >"\$out"
+    reply='{"ok":true,"severity":"info","summary":"fake verifier accepts"}'
+    [[ -e "\$ctrl/verifier.prose" ]] && reply='I read the change and could not decide whether it is right.'
+    [[ -n "\$out" ]] && printf '%s\n' "\$reply" >"\$out"
     echo "\$(date +%s) done" >>"\$ctrl/verifier.done"
     ;;
   guardrail)
@@ -342,6 +344,10 @@ EOF
   # Opt-in: the plan checks that cost a further planner round, and the plan review.
   if [[ "${RM_LINT_ENFORCE:-0}" == 1 ]]; then
     printf '  decompose_lint:\n    mode: enforce\n    max_retries: 2\n' >>"$RM_CONFIG"
+  fi
+  # Opt-in: one verifier-only retry after a second, so a state that makes the verifier fail ends in minutes.
+  if [[ "${RM_FAST_VERIFIER_RETRY:-0}" == 1 ]]; then
+    printf '  infra_retry:\n    max_tries: 1\n    backoff_seconds: [1]\n' >>"$RM_CONFIG"
   fi
   if [[ "${RM_PLAN_REVIEW:-0}" == 1 ]]; then
     printf '  plan_review_mode: warn\n  plan_review_backend: shell\n  plan_review_model: matrix-fake\n' >>"$RM_CONFIG"
