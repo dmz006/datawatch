@@ -7989,6 +7989,7 @@
   "plans_browser_run_next": "Als Nächstes",
   "plans_browser_run_blocked": "Blockiert",
   "plans_browser_run_held": "Angehalten",
+  "plans_browser_run_built": "Gebaut, wartet auf Nachweis",
   "plans_browser_completed_at": "abgeschlossen %1$s",
   "plans_browser_next_marker": "Als Nächstes",
   "plans_browser_tasks": "Aufgaben",

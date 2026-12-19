@@ -8017,6 +8017,7 @@
   "plans_browser_run_next": "次",
   "plans_browser_run_blocked": "ブロック中",
   "plans_browser_run_held": "保留中",
+  "plans_browser_run_built": "構築済み、検証待ち",
   "plans_browser_completed_at": "%1$s に完了",
   "plans_browser_next_marker": "次",
   "plans_browser_tasks": "タスク",

@@ -8035,6 +8035,7 @@
   "plans_browser_run_next": "Next",
   "plans_browser_run_blocked": "Blocked",
   "plans_browser_run_held": "Held",
+  "plans_browser_run_built": "Built, awaiting proof",
   "plans_browser_completed_at": "completed %1$s",
   "plans_browser_next_marker": "Next",
   "plans_browser_tasks": "Tasks",

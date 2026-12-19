@@ -129,6 +129,22 @@ test('a plan shows its rolled-up status, and "set by hand" shows only on a plan 
   assert.doesNotMatch(sb._plansStateChipHTML(viaAutomation, 'plans-browser-state'), /plans-browser-by-hand/, 'a linked Automation counts as linked work');
 });
 
+// Source: docs/howto/plan-records.md, "Rolling plan status up from the work": a built Automaton is listed as "Built, awaiting proof".
+test('a built Automaton row reads "Built, awaiting proof" in every language and never a raw key', async () => {
+  const wanted = { en: 'Built, awaiting proof', de: 'Gebaut, wartet auf Nachweis', es: 'Construido, pendiente de prueba', fr: 'Construit, en attente de preuve', ja: '構築済み、検証待ち' };
+  const { sb } = load();
+  await openPlans(sb);
+  const st = vm.runInContext('_plansBrowser', sb);
+  const plan = { id: 'login-flow', automaton_ids: ['a1'] };
+  for (const lang of LANGS) {
+    sb._i18n.bundle = bundle(lang);
+    const row = sb._plansAutomatonRowHTML(st, plan, { id: 'a1', title: 'Build it', run: 'built', points: 1 }, 0, 1);
+    assert.match(row, /data-run="built"/);
+    assert.ok(row.includes('>' + wanted[lang] + '<'), lang + ' shows the built label');
+    assert.doesNotMatch(row, /plans_browser_run_built|built_awaiting_proof/, lang + ' shows no raw key');
+  }
+});
+
 test('the detail of a plan has Rename and Edit goal controls; a collapsed plan has none', async () => {
   const { sb } = load();
   await openPlans(sb);

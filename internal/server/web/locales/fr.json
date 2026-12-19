@@ -8006,6 +8006,7 @@
   "plans_browser_run_next": "Suivant",
   "plans_browser_run_blocked": "Bloqué",
   "plans_browser_run_held": "En attente",
+  "plans_browser_run_built": "Construit, en attente de preuve",
   "plans_browser_completed_at": "terminé %1$s",
   "plans_browser_next_marker": "Suivant",
   "plans_browser_tasks": "Tâches",

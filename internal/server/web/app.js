@@ -6634,8 +6634,8 @@ function _plansRowActionsHTML(st, plan, kind, id) {
 }
 
 function _plansAutomatonRowHTML(st, plan, a, idx, count) {
-  const runKey = { completed: 'plans_browser_run_completed', running: 'plans_browser_run_running', next: 'plans_browser_run_next', blocked: 'plans_browser_run_blocked', held: 'plans_browser_run_held' }[a.run];
-  const runLabel = a.run === 'built' ? t('status.automaton.built_awaiting_proof') : runKey ? t(runKey) : String(a.run || '');
+  const runKey = { completed: 'plans_browser_run_completed', running: 'plans_browser_run_running', next: 'plans_browser_run_next', blocked: 'plans_browser_run_blocked', held: 'plans_browser_run_held', built: 'plans_browser_run_built' }[a.run];
+  const runLabel = runKey ? t(runKey) : String(a.run || '');
   const when = a.completed_at ? ` <span style="color:var(--text2);font-size:12px;">${escHtml(t('plans_browser_completed_at', [a.completed_at.replace('T', ' ').replace(/:\d\d(\.\d+)?Z$/, ' UTC')]))}</span>` : '';
   const nextMark = a.is_next ? ` <span class="plans-browser-next-marker" style="font-size:12px;font-weight:600;">${escHtml(t('plans_browser_next_marker'))}</span>` : '';
   const moves = _plansMoveButtons(_plansCall('plansBrowserMoveAutomaton', plan.id, a.id, -1), _plansCall('plansBrowserMoveAutomaton', plan.id, a.id, 1), idx > 0, idx < count - 1);
