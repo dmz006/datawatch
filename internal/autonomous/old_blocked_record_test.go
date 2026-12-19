@@ -81,6 +81,19 @@ func TestOldBlockedRecordWithNoReasonCanBeSaved(t *testing.T) {
 			t.Error("a blocked Automaton lost its reason on save")
 		}
 	})
+	t.Run("a stored reason cannot be removed by CommitPRDIfRev", func(t *testing.T) {
+		st := newFinishTimeStore(t)
+		if err := st.SavePRD(&PRD{ID: "p1", Status: PRDBlocked, BlockedReason: "guardrail blocked"}); err != nil {
+			t.Fatal(err)
+		}
+		rev, _ := st.PRDRev("p1")
+		if err := st.CommitPRDIfRev("p1", rev, func(p *PRD) bool { p.BlockedReason = ""; return true }); err == nil {
+			t.Error("a blocked Automaton lost its reason on commit")
+		}
+		if got, _ := st.GetPRD("p1"); got.BlockedReason != "guardrail blocked" {
+			t.Errorf("reason after the refused commit = %q, want it kept", got.BlockedReason)
+		}
+	})
 	t.Run("a new Automaton is still refused", func(t *testing.T) {
 		st := oldBlockedStore(t)
 		if err := st.SavePRD(&PRD{ID: "p2", Status: PRDBlocked}); err == nil {
