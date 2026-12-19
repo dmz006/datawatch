@@ -11707,7 +11707,7 @@ paths:
         "404": {description: Not found}
     put:
       summary: Update an LLM registry entry
-      description: A body that omits roles keeps the stored roles; an empty list clears them.
+      description: A body that omits roles keeps the stored roles; an empty list clears them. A body with a `models` list replaces the stored list; a body without `models` keeps it.
       operationId: llmsUpdate
       tags: [LLMs]
       requestBody:
