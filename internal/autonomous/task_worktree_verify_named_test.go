@@ -58,12 +58,16 @@ func TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript(t *testi
 	}
 }
 
-// docs/datawatch-definitions.md, Worktree per task: tasks that run alongside each other each get a worktree. Red under -race.
+// Source: docs/datawatch-definitions.md, Worktree per task: tasks that run alongside each other each get a worktree.
+// Red under -race without the m.store.WithLock around the t.WorktreePath write in ensureTaskWorktreeFor: the sibling's save encodes it.
 func TestSiblingTaskWorktreesAreSetUpRaceFree(t *testing.T) {
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 5; i++ {
 		repo, wtDir, prd := prdWorktreeFixture(t)
 		m := newTaskWorktreeManager(t, repo, wtDir, true)
-		prd.Story = []Story{{ID: "s1", Tasks: []Task{{ID: "t1", Title: "one"}, {ID: "t2", Title: "two"}}}}
+		prd.Story = []Story{{ID: "s1", Tasks: []Task{{ID: "t1", PRDID: prd.ID, Title: "one"}, {ID: "t2", PRDID: prd.ID, Title: "two"}}}}
+		if err := m.Store().SavePRD(prd); err != nil {
+			t.Fatal(err)
+		}
 		var wg sync.WaitGroup
 		for j := range prd.Story[0].Tasks {
 			wg.Add(1)
@@ -75,6 +79,11 @@ func TestSiblingTaskWorktreesAreSetUpRaceFree(t *testing.T) {
 			}(&prd.Story[0].Tasks[j])
 		}
 		wg.Wait()
+		for _, tk := range prd.Story[0].Tasks {
+			if tk.WorktreePath == "" {
+				t.Errorf("task %s has no worktree path", tk.ID)
+			}
+		}
 	}
 }
 

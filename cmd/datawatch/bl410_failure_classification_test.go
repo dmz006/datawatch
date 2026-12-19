@@ -66,8 +66,8 @@ func invalidResponseWants(categoryPad string) func(src string) error {
 
 const guardrailCategoryPad = "  "
 
-// Definitions "Verifier fault": a reply that is no verdict. Stand-in for runStart's two calls,
-// which no unit test or smoke section runs; TestDaemonVerifyWiring only counts them.
+// Source: docs/datawatch-definitions.md, Verifier fault: a reply that is no verdict. Stand-in for runStart's two calls:
+// no test, smoke section or restart-matrix row runs them yet; owed is a daemon run whose judge answers in prose.
 func checkUnreadableVerifierReply(t *testing.T, reply string) {
 	t.Helper()
 	res, ok := verdictFromVerifierReply(reply)
