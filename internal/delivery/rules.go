@@ -78,6 +78,8 @@ var automatonRules = map[string]statusRule{
 	"rejected":        {finished: true},
 	"cancelled":       {finished: true},
 	"archived":        {finished: true},
+
+	"built_awaiting_proof": {limit: LimitWaiting, reason: "not_on_main", waitsOn: WaitsOnOperator},
 }
 
 // How a task status is checked.
