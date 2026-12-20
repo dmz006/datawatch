@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.27 (2026-12-20).** A session's own channel entry is kept in its private launch file; projects land at the same time and a restarting deploy waits for every landing; products have web API routes and tools; `datawatch llm models remove` removes the model; the status words print on the command line and in chat; built work frees its lane and waits to be merged; the web app's settings labels follow the language. See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.28 (2026-12-20).** The server selector at the upper right of the header shows the connection state, a hold of about 600 ms reconnects, and the Servers window shows the state with Reconnect and Diagnostic console rows; on narrow Automata pages Identity and Help move into a More menu, the alert count stops at 99+ and Paused is an icon; a plan's status follows its linked work, and a built Automaton reads "Built, awaiting proof". See [CHANGELOG.md](CHANGELOG.md).
 
 Recent changes, newest first:
 

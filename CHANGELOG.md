@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.28 — the server selector shows the connection state, the Automata header has a More menu, and a plan status follows its linked work
+
+
 ### Changed
 - The connection light moved onto the server selector at the upper right of the header: its dot is green while connected, amber and pulsing while the app reconnects and red while offline, with an **Offline** or **Retry #n** note beside it. A hold of about 600 ms on the selector reconnects and checks for an app update, and a tap still opens the Servers window. The Servers window now shows the connection state in words and has two rows, **Reconnect and check for update** and **Diagnostic console**. The separate connection dot and its triple tap are gone. On a phone the header spacing is tighter, every header control is a 44 px hit area, and the alert count (0, 12, 123 or muted) stays on one line; the Sessions page, a session page and the Automata page fit from 320 px with every alert count, paused or not.
 - On a phone the Automata page keeps Identity and Help in a **More** menu (the three-dot button) at 400 px and narrower, so the whole header fits from 320 px; the alert count shows **99+** above 99 (the tooltip keeps the exact number); and on those narrow screens the **Paused** label shows as the pause icon, with "Automation work is paused" still as its tooltip and accessible name.
