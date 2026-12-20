@@ -33619,6 +33619,7 @@ function renderServerDropdown() {
     }
     const nm = document.getElementById('serverPickerName');
     if (nm) nm.textContent = _serverShortName(info.short);
+    updateStatusDot();
   } catch (_) { /* a partial shell must never break navigation */ }
 }
 
@@ -34282,37 +34283,36 @@ function _wsStateLabel(st, attempt) {
   return t('ws_state_label_reconnecting_attempt', [Math.max(1, attempt | 0)]);
 }
 
-function updateStatusDot() {
-  const dot = document.getElementById('statusDot');
+function _wsStateNow() {
   const online = (typeof navigator !== 'undefined' && navigator) ? navigator.onLine : true;
   const attempt = state.reconnectAttempt || 0;
   const st = _wsConnState(!!state.connected, attempt, online);
-  if (dot) {
-    dot.classList.toggle('connected', st === 'connected');
-    dot.classList.toggle('reconnecting', st === 'reconnecting');
-    dot.classList.toggle('offline', st === 'offline');
-    const label = _wsStateLabel(st, attempt);
-    dot.title = label;
-    // Non-blocking chip beside the dot, only while not connected. Only
-    // touches the chip; sessions list / terminal are never re-rendered here.
-    let chip = document.getElementById('wsStateChip');
-    if (st === 'connected') {
-      if (chip) chip.remove();
-    } else {
-      if (!chip && dot.parentNode && document.createElement) {
-        chip = document.createElement('span');
-        chip.id = 'wsStateChip';
-        chip.className = 'ws-state-chip';
-        dot.parentNode.insertBefore(chip, dot);
-      }
-      if (chip) {
-        chip.textContent = st === 'offline' ? t('ws_state_label_offline') : t('update_status_dot_retry', [Math.max(1, attempt | 0)]);
-        chip.className = 'ws-state-chip ' + st;
-      }
-    }
+  return { st, attempt, label: _wsStateLabel(st, attempt) };
+}
+
+function updateStatusDot() {
+  const dot = document.getElementById('serverPickerDot');
+  const now = _wsStateNow();
+  const line = document.getElementById('serverPickerConnState');
+  if (line) line.textContent = now.label;
+  if (!dot) return;
+  dot.setAttribute('data-ws', now.st);
+  dot.setAttribute('title', now.label);
+  const btn = document.getElementById('serverPickerBtn');
+  let chip = document.getElementById('wsStateChip');
+  if (now.st === 'connected') {
+    if (chip) chip.remove();
+    return;
   }
-  // v5.26.8 — auto badge removed entirely; header status dot is the
-  // single source of WS-state truth.
+  if (!chip && btn && document.createElement) {
+    chip = document.createElement('span');
+    chip.id = 'wsStateChip';
+    btn.parentNode.insertBefore(chip, btn);
+  }
+  if (chip) {
+    chip.textContent = now.st === 'offline' ? t('ws_state_label_offline') : t('update_status_dot_retry', [Math.max(1, now.attempt | 0)]);
+    chip.className = 'ws-state-chip ' + now.st;
+  }
 }
 
 // v7.0.0-alpha.15 (#229) — one-time migration toast on next load.
@@ -34332,21 +34332,9 @@ function checkV7MigrationStatus() {
   }).catch(() => {});
 }
 
-// Diagnostic panel — triple-tap status dot to open
-let _debugTapCount = 0, _debugTapTimer = null;
 document.addEventListener('DOMContentLoaded', () => {
   // Run migration-status check ~3s after load so the daemon is fully reachable.
   setTimeout(checkV7MigrationStatus, 3000);
-  const dot = document.getElementById('statusDot');
-  if (dot) dot.addEventListener('click', () => {
-    _debugTapCount++;
-    if (_debugTapTimer) clearTimeout(_debugTapTimer);
-    _debugTapTimer = setTimeout(() => { _debugTapCount = 0; }, 500);
-    if (_debugTapCount >= 3) {
-      _debugTapCount = 0;
-      showDebugPanel();
-    }
-  });
 
   // Header search-icon toggle — moved from the sessions card to the
   // top header bar (next to the status light) per operator feedback
@@ -34368,29 +34356,46 @@ document.addEventListener('DOMContentLoaded', () => {
     if (state.activeView === 'sessions') renderSessionsView();
   });
 
-  // Long-press on any server-status indicator (the header dot, the
-  // Settings → Comms → Servers indicator) force-refreshes the WS
-  // connection. Use event delegation so it works for indicators added
-  // later by re-renders. ~600 ms threshold and a small movement
-  // tolerance to keep clicks/taps from triggering it accidentally.
+  // Long-press on a server-status indicator (the header server selector, the
+  // Settings → Comms → Servers indicator) force-refreshes the WS connection.
   installStatusLongPressRefresh();
 });
 
 function installStatusLongPressRefresh() {
   const HOLD_MS = 600;
   const MOVE_TOLERANCE = 10;
+  const SWALLOW_MS = 1000;
   let timer = null;
   let startX = 0, startY = 0;
   let armedTarget = null;
 
+  function isSelector(el) {
+    return !!(el && el.closest && el.closest('#serverPickerBtn'));
+  }
+
   function isStatusIndicator(el) {
     if (!el) return false;
-    return !!(el.closest && (el.closest('#statusDot') || el.closest('.connection-indicator')));
+    return !!(el.closest && (el.closest('#serverPickerBtn') || el.closest('.connection-indicator')));
   }
 
   function clear() {
     if (timer) { clearTimeout(timer); timer = null; }
     armedTarget = null;
+  }
+
+  function swallowNextSelectorClick() {
+    const stop = () => {
+      document.removeEventListener('click', onClick, true);
+      clearTimeout(expiry);
+    };
+    const onClick = e => {
+      if (!isSelector(e.target)) return;
+      stop();
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    document.addEventListener('click', onClick, true);
+    const expiry = setTimeout(stop, SWALLOW_MS);
   }
 
   document.addEventListener('pointerdown', e => {
@@ -34400,7 +34405,9 @@ function installStatusLongPressRefresh() {
     timer = setTimeout(() => {
       timer = null;
       if (!armedTarget) return;
+      const heldSelector = isSelector(armedTarget);
       armedTarget = null;
+      if (heldSelector) swallowNextSelectorClick();
       forceRefreshConnection();
     }, HOLD_MS);
   }, { passive: true });
@@ -34409,6 +34416,10 @@ function installStatusLongPressRefresh() {
     if (!timer) return;
     if (Math.abs(e.clientX - startX) > MOVE_TOLERANCE || Math.abs(e.clientY - startY) > MOVE_TOLERANCE) clear();
   }, { passive: true });
+
+  document.addEventListener('contextmenu', e => {
+    if (isSelector(e.target)) e.preventDefault();
+  });
 
   document.addEventListener('pointerup', clear, { passive: true });
   document.addEventListener('pointercancel', clear, { passive: true });
@@ -59316,7 +59327,7 @@ function openServerPickerModal() {
     titleId: 'serverPickerModalTitle',
     titleText: t('server_picker_modal_title') || 'Servers',
     titleExtraHtml: _serverPickerHelpLink(),
-    bodyHtml: `<div id="serverPickerModalList" class="server-picker-list" role="group" aria-labelledby="serverPickerModalTitle">${loadingEyeBlock()}</div>`,
+    bodyHtml: _serverPickerActionsHtml() + `<div id="serverPickerModalList" class="server-picker-list" role="group" aria-labelledby="serverPickerModalTitle">${loadingEyeBlock()}</div>`,
     footerHtml: `<button type="button" class="btn-secondary header-modal-btn" onclick="_openAddServerFromPicker()">+ ${escHtml(t('server_picker_add') || 'Add server')}</button>`,
     closeOnclick: 'closeServerPickerModal()',
     openerId: 'serverPickerBtn',
@@ -59324,6 +59335,15 @@ function openServerPickerModal() {
   _loadServerPickerModalList();
 }
 window.openServerPickerModal = openServerPickerModal;
+
+function _serverPickerActionsHtml() {
+  const row = (action, mark, text, call) => `<button type="button" class="server-picker-row server-picker-action" data-picker-action="${action}" onclick="${escHtml(call)}"><span class="server-picker-row-mark" aria-hidden="true">${mark}</span><span class="server-picker-row-label">${escHtml(text)}</span></button>`;
+  return `<div id="serverPickerConnState" class="server-picker-conn-state" role="status">${escHtml(_wsStateNow().label)}</div>`
+    + `<div class="server-picker-actions" role="group">`
+    + row('reconnect', '&#8635;', t('server_picker_reconnect_row'), 'closeServerPickerModal();forceRefreshConnection();')
+    + row('diagnostic', '&#9776;', t('server_picker_diagnostic_row'), 'closeServerPickerModal();showDebugPanel();')
+    + `</div>`;
+}
 
 // The one close path for the server picker modal: the Close button, a row
 // click, back-to-local, add-server, Escape and the backdrop all end here (the
