@@ -20,6 +20,7 @@ const repoRoot = "../.."
 // A registration in these files is produced from a definition, so it is not written by hand.
 var producedAdapters = []string{
 	"internal/server/ops_http.go",
+	"internal/server/product_ops.go",
 	"internal/mcp/ops_tools.go",
 	"cmd/datawatch/ops_cli.go",
 	"internal/router/ops_cmd.go",
