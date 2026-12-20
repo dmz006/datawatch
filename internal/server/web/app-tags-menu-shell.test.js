@@ -43,12 +43,15 @@ function loadApp(stored = {}) {
 
 const run = (h, code) => vm.runInContext(code, h.sb);
 
-test('the Tags button sits before the status dot in the header', () => {
+// Source: docs/datawatch-definitions.md "Server selector": the server selector is the last control at the upper right of the header
+test('the Tags button sits after the install button and before the server selector, which is the last header control', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const btn = html.indexOf('id="headerTagsBtn"');
-  const dot = html.indexOf('id="statusDot"');
+  const selector = html.indexOf('id="serverPickerBtn"');
   const install = html.indexOf('id="headerInstallBtn"');
-  assert.ok(btn > install && btn < dot, 'button is after the install button and before statusDot');
+  assert.ok(btn > install && btn < selector, 'button is after the install button and before the server selector');
+  const afterSelector = html.slice(html.indexOf('</button>', selector) + '</button>'.length, html.indexOf('</header>'));
+  assert.equal(afterSelector.replace(/<!--[\s\S]*?-->/g, '').trim(), '', 'nothing follows the selector in the header');
   const tag = html.slice(html.lastIndexOf('<button', btn), html.indexOf('</button>', btn));
   for (const needle of ['type="button"', 'aria-haspopup="dialog"', 'aria-expanded="false"', 'aria-controls="headerTagsMenu"', 'class="header-tags-btn"']) {
     assert.ok(tag.includes(needle), needle);

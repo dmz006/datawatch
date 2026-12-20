@@ -105,7 +105,8 @@ async function expanded(opts) {
   return h;
 }
 
-test('a plan shows its rolled-up status, and a status set by hand carries a badge in the list and in the detail', async () => {
+// Source: docs/howto/plan-records.md, "Rolling plan status up from the work": linked work decides; set by hand shows only with nothing linked.
+test('a plan shows its rolled-up status, and "set by hand" shows only on a plan with nothing linked', async () => {
   const { sb } = load();
   await openPlans(sb);
   await sb.plansBrowserToggle('polish');
@@ -116,11 +117,32 @@ test('a plan shows its rolled-up status, and a status set by hand carries a badg
   assert.match(a, /In progress/);
   assert.doesNotMatch(a, /plans-browser-by-hand/, 'a derived status has no badge');
   assert.match(b, /Done/);
-  assert.equal((b.match(/plans-browser-by-hand/g) || []).length, 2, 'badge in the list row and in the detail');
-  assert.match(b, /set by hand/);
-  assert.match(b, /title="This status was set by hand/);
+  assert.doesNotMatch(b, /plans-browser-by-hand/, 'linked work decides, so a hand value has no badge');
   assert.match(b, /plans-browser-detail-state/);
   assert.match(b, /Status:/);
+  const alone = Object.assign({}, PLAN_B, { automaton_ids: [], automation_ids: [] });
+  const chip = sb._plansStateChipHTML(alone, 'plans-browser-state');
+  assert.match(chip, /plans-browser-by-hand/, 'a hand status with nothing linked carries the badge');
+  assert.match(chip, /set by hand/);
+  assert.match(chip, /title="This status was set by hand/);
+  const viaAutomation = Object.assign({}, alone, { automation_ids: ['chain-1'] });
+  assert.doesNotMatch(sb._plansStateChipHTML(viaAutomation, 'plans-browser-state'), /plans-browser-by-hand/, 'a linked Automation counts as linked work');
+});
+
+// Source: docs/howto/plan-records.md, "Rolling plan status up from the work": a built Automaton is listed as "Built, awaiting proof".
+test('a built Automaton row reads "Built, awaiting proof" in every language and never a raw key', async () => {
+  const wanted = { en: 'Built, awaiting proof', de: 'Gebaut, wartet auf Nachweis', es: 'Construido, pendiente de prueba', fr: 'Construit, en attente de preuve', ja: '構築済み、検証待ち' };
+  const { sb } = load();
+  await openPlans(sb);
+  const st = vm.runInContext('_plansBrowser', sb);
+  const plan = { id: 'login-flow', automaton_ids: ['a1'] };
+  for (const lang of LANGS) {
+    sb._i18n.bundle = bundle(lang);
+    const row = sb._plansAutomatonRowHTML(st, plan, { id: 'a1', title: 'Build it', run: 'built', points: 1 }, 0, 1);
+    assert.match(row, /data-run="built"/);
+    assert.ok(row.includes('>' + wanted[lang] + '<'), lang + ' shows the built label');
+    assert.doesNotMatch(row, /plans_browser_run_built|built_awaiting_proof/, lang + ' shows no raw key');
+  }
 });
 
 test('the detail of a plan has Rename and Edit goal controls; a collapsed plan has none', async () => {

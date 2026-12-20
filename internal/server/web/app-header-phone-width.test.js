@@ -287,6 +287,25 @@ test('(a) the header is one flex row that never wraps, at phone width or wider',
   assert.deepEqual(wrapRules.map(r => r.selectors.join(',')), [], 'no rule turns header wrapping on');
 });
 
+// Source: docs/howto/multi-servers.md "Phone-width header": the header fits 320 to 430 px with every control a 44 px hit area
+test('(a) at phone width the header closes its gaps to 2px and its side padding to 4px, and the pause, search and identity buttons are 44px hit areas', () => {
+  const header = { id: '', classes: ['header'], tag: 'header' };
+  const phone = computed(header, PHONE);
+  assert.equal(phone.gap, '2px');
+  assert.equal(phone['padding-left'], '4px');
+  assert.equal(phone['padding-right'], '4px');
+  assert.equal(computed(header, WIDE).gap, '12px', 'wider screens keep the full spacing');
+  ['headerIdentityBtn', 'headerSearchBtn', 'headerPauseBtn'].forEach(id => {
+    const cs = computed({ id, classes: [], tag: 'button' }, PHONE);
+    assert.equal(cs['min-width'], '44px', id + ' min-width');
+    assert.equal(cs['min-height'], '44px', id + ' min-height');
+  });
+  const pill = computed({ id: 'headerAlertPill', classes: ['header-alert-pill'], tag: 'span' }, PHONE);
+  assert.equal(pill['white-space'], 'nowrap', 'the pill text never wraps');
+  assert.equal(pill['min-width'], '44px');
+  assert.equal(pill.flex, '0 0 auto', 'the pill never shrinks below its text');
+});
+
 test('(a) every header control that holds text keeps it on one line', () => {
   ['serverPickerBtn', 'headerScopeBtn'].forEach(id => {
     const c = child(id);
@@ -465,8 +484,10 @@ test('(e) the header contains the server button and the scope button exactly onc
   assert.equal(CHILDREN.filter(c => c.id === 'serverPickerBtn').length, 1);
   assert.equal(CHILDREN.filter(c => c.id === 'headerScopeBtn').length, 1);
   const at = id => CHILDREN.findIndex(c => c.id === id);
-  assert.ok(at('headerTitle') < at('serverPickerBtn') && at('serverPickerBtn') < at('headerScopeBtn') && at('headerScopeBtn') < at('headerIdentityBtn'),
-    'title, server, scope, identity in that order');
+  assert.ok(at('headerTitle') < at('headerScopeBtn') && at('headerScopeBtn') < at('headerIdentityBtn') && at('headerIdentityBtn') < at('headerTagsBtn') && at('headerTagsBtn') < at('serverPickerBtn'),
+    'title, scope, identity, tags, server in that order');
+  assert.equal(CHILDREN[CHILDREN.length - 1].id, 'serverPickerBtn', 'the server selector is the last control at the upper right');
+  assert.equal(CHILDREN.filter(c => c.id === 'statusDot').length, 0, 'no separate connection dot');
 });
 
 test('(e) the old server chip row and dropdown are gone: nothing else in the header is a server picker', () => {
@@ -477,6 +498,6 @@ test('(e) the old server chip row and dropdown are gone: nothing else in the hea
 test('(e) the stylesheet parsed into the rules this file relies on', () => {
   // a guard against the parser silently reading nothing
   const has = sel => RULES.some(r => r.selectors.includes(sel));
-  ['.header', '.header-title', '.header > .header-server-btn', '.header > .header-scope-btn', '.header-server-name', '.status-dot'].forEach(s => assert.ok(has(s), 'rule for ' + s));
+  ['.header', '.header-title', '.header > .header-server-btn', '.header > .header-scope-btn', '.header-server-name', '.header-server-dot'].forEach(s => assert.ok(has(s), 'rule for ' + s));
   assert.ok(RULES.length > 500, 'many rules parsed: ' + RULES.length);
 });

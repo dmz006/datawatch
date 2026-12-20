@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+// Source: docs/howto/plan-records.md, "Rolling plan status up from the work": built work is not finished.
+func TestDerivePlanStatusCountsBuiltWork(t *testing.T) {
+	state, reason := DerivePlanStatus([]string{"completed", "built_awaiting_proof"})
+	if state != StateOpen {
+		t.Fatalf("state %q, want %q", state, StateOpen)
+	}
+	if want := "1 of 2 linked items finished, 1 built and awaiting proof"; reason != want {
+		t.Fatalf("reason %q, want %q", reason, want)
+	}
+}
+
 func TestDerivePlanStatus(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -45,6 +56,7 @@ func rollupPlan(t *testing.T, s *Store, title string, states ...string) Record {
 	return p
 }
 
+// Source: docs/howto/plan-records.md, plan status table (linked work decides the status; a hold is kept).
 func TestReconcilePlans(t *testing.T) {
 	var audits []map[string]any
 	s, err := Open(t.TempDir(), nil, Options{Audit: func(a, _ string, d map[string]any) {
@@ -67,9 +79,13 @@ func TestReconcilePlans(t *testing.T) {
 	if _, err := s.Update(hand.ID, Patch{State: &st}); err != nil {
 		t.Fatal(err)
 	}
+	held := rollupPlan(t, s, "held", "completed")
+	if _, err := s.HoldPlan(held.ID, "wait for the review", "tester"); err != nil {
+		t.Fatal(err)
+	}
 
 	want := map[string]State{"alldone": StateDone, "allshipped": StateShipped, "mixed": StateDone,
-		"failed": StateBlocked, "blocked": StateBlocked}
+		"failed": StateBlocked, "blocked": StateBlocked, "hand": StateDone}
 
 	// Dry run changes nothing.
 	ch, err := s.ReconcilePlans("proj", true)
@@ -84,6 +100,9 @@ func TestReconcilePlans(t *testing.T) {
 			t.Fatalf("dry run changed %s to %s", id, r.State)
 		}
 	}
+	if r, _ := s.Get(hand.ID); r.State != StateCancelled || !r.SetByHand || r.HandState != "" {
+		t.Fatalf("dry run touched the hand-set plan: %s %v note %q", r.State, r.SetByHand, r.HandState)
+	}
 	if len(audits) != 0 {
 		t.Fatalf("dry run audited: %v", audits)
 	}
@@ -96,12 +115,16 @@ func TestReconcilePlans(t *testing.T) {
 	for _, c := range ch {
 		if c.SetByHandKept {
 			kept++
-			if c.Plan != hand.ID || c.From != StateCancelled || c.To != StateDone {
+			if c.Plan != held.ID || c.From != StateDeferred || c.To != StateDone {
 				t.Fatalf("bad kept entry %+v", c)
 			}
 			continue
 		}
-		if want[c.Plan] != c.To || c.From != StateOpen || c.Reason == "" {
+		from, note := StateOpen, State("")
+		if c.Plan == hand.ID {
+			from, note = StateCancelled, StateCancelled
+		}
+		if want[c.Plan] != c.To || c.From != from || c.HandState != note || c.Reason == "" {
 			t.Fatalf("bad change %+v", c)
 		}
 	}
@@ -114,6 +137,9 @@ func TestReconcilePlans(t *testing.T) {
 			t.Fatalf("%s: state %s set_by_hand %v, want %s false", id, r.State, r.SetByHand, w)
 		}
 	}
+	if r, _ := s.Get(hand.ID); r.HandState != StateCancelled {
+		t.Fatalf("the replaced hand status is kept as a note: %q, want cancelled", r.HandState)
+	}
 	if r, _ := s.Get("alldone"); r.ClosedAt == "" {
 		t.Fatal("a done plan should be closed")
 	}
@@ -122,8 +148,8 @@ func TestReconcilePlans(t *testing.T) {
 			t.Fatalf("%s should stay open, is %s", id, r.State)
 		}
 	}
-	if r, _ := s.Get(hand.ID); r.State != StateCancelled || !r.SetByHand {
-		t.Fatalf("hand-set plan: %s %v", r.State, r.SetByHand)
+	if r, _ := s.Get(held.ID); r.State != StateDeferred || r.Hold == nil {
+		t.Fatalf("held plan: %s hold %+v, want deferred and held", r.State, r.Hold)
 	}
 	if len(audits) != len(want) {
 		t.Fatalf("%d audit lines, want %d", len(audits), len(want))
@@ -131,6 +157,9 @@ func TestReconcilePlans(t *testing.T) {
 	for _, d := range audits {
 		if d["actor"] != RollupActor {
 			t.Fatalf("audit actor %v", d["actor"])
+		}
+		if wantNote := d["from"] == string(StateCancelled); (d["hand_state"] == string(StateCancelled)) != wantNote {
+			t.Fatalf("audit hand_state %v for a change from %v", d["hand_state"], d["from"])
 		}
 	}
 
@@ -149,6 +178,7 @@ func TestReconcilePlans(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/plan-records.md, plan status table (linked work decides the status; a hold is kept).
 func TestSetByHandClearAndNoteLinkState(t *testing.T) {
 	s, err := Open(t.TempDir(), nil)
 	if err != nil {
@@ -166,7 +196,7 @@ func TestSetByHandClearAndNoteLinkState(t *testing.T) {
 	if _, err := s.NoteLinkState(LinkKindAutomaton, "nope", LinkInfo{State: "x"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err = %v", err)
 	}
-	// Hand-set, then cleared, lets the roll-up write again.
+	// Linked work replaces a hand status and keeps it as a note; a cleared flag leaves no note.
 	open := StateOpen
 	if _, err := s.Update(p.ID, Patch{State: &open}); err != nil {
 		t.Fatal(err)
@@ -174,14 +204,20 @@ func TestSetByHandClearAndNoteLinkState(t *testing.T) {
 	if r, _ := s.Get(p.ID); !r.SetByHand {
 		t.Fatal("explicit state should set set_by_hand")
 	}
-	if c, _ := s.RollupPlan(p.ID, false); c == nil || !c.SetByHandKept {
-		t.Fatalf("hand-set not kept: %+v", c)
+	if c, _ := s.RollupPlan(p.ID, false); c == nil || c.SetByHandKept || c.To != StateDone || c.HandState != StateOpen {
+		t.Fatalf("hand-set not replaced by its linked work: %+v", c)
+	}
+	if r, _ := s.Get(p.ID); r.State != StateDone || r.SetByHand || r.HandState != StateOpen {
+		t.Fatalf("plan %s set_by_hand %v note %q, want done, false, open", r.State, r.SetByHand, r.HandState)
+	}
+	if _, err := s.Update(p.ID, Patch{State: &open}); err != nil {
+		t.Fatal(err)
 	}
 	no := false
 	if _, err := s.Update(p.ID, Patch{SetByHand: &no}); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := s.RollupPlan(p.ID, false); c == nil || c.SetByHandKept || c.To != StateDone {
-		t.Fatalf("cleared plan not rolled up: %+v", c)
+	if c, _ := s.RollupPlan(p.ID, false); c == nil || c.SetByHandKept || c.To != StateDone || c.HandState != "" {
+		t.Fatalf("cleared plan not rolled up without a note: %+v", c)
 	}
 }

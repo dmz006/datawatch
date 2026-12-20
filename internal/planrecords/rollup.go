@@ -12,9 +12,8 @@ const RollupActor = "rollup"
 // AuditRolledUp is the audit action of a roll-up write.
 const AuditRolledUp = "plan_record_rolled_up"
 
-// RollupChange is one plan the roll-up looked at and found different from
-// its derived status. SetByHandKept is true when the plan's status was set by
-// hand: To is then what the roll-up would have written, and nothing was.
+// RollupChange is one plan whose status differs from the derived one. On a plan
+// on hold SetByHandKept is true and nothing was written; HandState is the replaced hand status.
 type RollupChange struct {
 	Title         string `json:"title"`
 	Plan          string `json:"plan"`
@@ -22,6 +21,7 @@ type RollupChange struct {
 	To            State  `json:"to"`
 	Reason        string `json:"reason"`
 	SetByHandKept bool   `json:"set_by_hand_kept,omitempty"`
+	HandState     State  `json:"hand_state,omitempty"`
 }
 
 // DerivePlanStatus derives a plan's status from the states last reported for
@@ -32,20 +32,22 @@ type RollupChange struct {
 //     that cannot go on is what the operator has to look at)
 //   - any running: open
 //   - all finished: shipped when every one is shipped, otherwise done
-//   - anything else (some work still waiting its turn or held): open
+//   - anything else (work still waiting, held, or built and not landed): open
 //
 // The second return value is a short reason for the audit line.
 func DerivePlanStatus(states []string) (State, string) {
 	if len(states) == 0 {
 		return StateOpen, "no linked work"
 	}
-	var blocked, running, shipped, finished int
+	var blocked, running, shipped, finished, built int
 	for _, st := range states {
 		switch RunClass(st) {
 		case RunBlocked:
 			blocked++
 		case RunRunning:
 			running++
+		case RunBuilt:
+			built++
 		case RunCompleted:
 			finished++
 			if strings.ToLower(strings.TrimSpace(st)) == "shipped" {
@@ -62,6 +64,9 @@ func DerivePlanStatus(states []string) (State, string) {
 		return StateShipped, fmt.Sprintf("all %d linked items shipped", len(states))
 	case finished == len(states):
 		return StateDone, fmt.Sprintf("all %d linked items finished", len(states))
+	}
+	if built > 0 {
+		return StateOpen, fmt.Sprintf("%d of %d linked items finished, %d built and awaiting proof", finished, len(states), built)
 	}
 	return StateOpen, fmt.Sprintf("%d of %d linked items finished", finished, len(states))
 }
@@ -93,15 +98,23 @@ func (s *Store) rollupLocked(plan Record, dryRun bool) (*RollupChange, error) {
 		return nil, nil
 	}
 	ch := &RollupChange{Title: plan.Title, Plan: plan.ID, From: plan.State, To: to, Reason: reason}
-	if plan.SetByHand {
+	if plan.Hold != nil {
+		// A hold is stored as a status set by hand and must keep reading held.
 		ch.SetByHandKept = true
 		return ch, nil
+	}
+	if plan.SetByHand {
+		ch.HandState = plan.State
 	}
 	if dryRun {
 		return ch, nil
 	}
 	next := plan.clone()
 	next.State = to
+	if plan.SetByHand {
+		next.SetByHand = false
+		next.HandState = plan.State
+	}
 	s.touch(&next)
 	switch {
 	case IsClosed(next.Kind, next.State) && !IsClosed(plan.Kind, plan.State):
@@ -114,13 +127,15 @@ func (s *Store) rollupLocked(plan Record, dryRun bool) (*RollupChange, error) {
 	}
 	s.audit(AuditRolledUp, next, map[string]any{
 		"changed": []string{"state"}, "state": string(to), "from": string(ch.From), "reason": reason,
+		"hand_state": string(ch.HandState),
 	}, RollupActor)
 	return ch, nil
 }
 
 // RollupPlan derives the status of one plan from its linked work and, unless
 // dryRun, writes it. It returns nil when the plan already has that status or
-// has no linked work. A status set by hand is kept and reported.
+// has no linked work. Linked work replaces a status set by hand, which is kept
+// as a note; a plan on hold is kept and reported.
 func (s *Store) RollupPlan(ref string, dryRun bool) (*RollupChange, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -2149,8 +2149,8 @@ paths:
       description: |
         Lists the project's plans in priority order, each with its goal, state (the
         status, derived from the linked work by `POST /api/plans/rollup` unless it was
-        set by hand), `set_by_hand` (true when the status was written by hand, so the
-        roll-up keeps it), progress (Automata done out of total, with a whole-number percent for a bar),
+        set by hand), `set_by_hand` (true when the status was written by hand and
+        the plan has no linked work, so the roll-up keeps it), progress (Automata done out of total, with a whole-number percent for a bar),
         points, the ids of its Automations and Automata, and a next marker naming the
         Automaton that runs next. Plans with no Automaton yet are in the `backlog`
         group, in priority order. Paged with `limit` and `offset` (default 50, at most
@@ -2226,7 +2226,7 @@ paths:
       summary: A plan's Automata in run order
       description: |
         Lists the plan's Automata in run order: completed ones first by completion
-        time, then running, then next, then blocked, then held. Blocked and held ones
+        time, then built ones, then running, then next, then blocked, then held. Blocked and held ones
         are shown, marked `skipped`, and never carry the next marker. The `next`
         marker covers the whole list, not only the page. Paged with `limit` and
         `offset`. `{ref}` is a plan id, uid or exact title. Answers from the summary
@@ -2333,8 +2333,12 @@ paths:
         to it: no linked work leaves the plan alone; any failed or blocked item makes
         it `blocked`; any running item keeps it `open`; all items shipped makes it
         `shipped`; all items finished makes it `done`; anything else keeps it `open`.
-        A plan whose status was set by hand is never changed: it is listed with
-        `set_by_hand_kept` true and the status the roll-up would have written.
+        Linked work decides: a status set by hand on a plan that has linked work is
+        replaced, and the hand value is kept as a note (`hand_state` on the change).
+        Work that is built but not yet landed is neither next nor done and keeps
+        the plan `open`. A plan on hold is listed with `set_by_hand_kept` true and
+        the status the roll-up would have written, and stays on hold. A plan with
+        nothing linked keeps the status written by hand.
         `dry_run` defaults to true on this route and `dry_run=false` is refused with
         400: a read never writes, so use `POST /api/plans/rollup` to apply. `project`
         limits it to one registered project alias; without it every project is
@@ -2364,8 +2368,9 @@ paths:
         Derives each plan's status from its linked work (see `GET /api/plans/rollup`
         for the rules) and writes it. It applies by default; `{"dry_run": true}` in the
         body, or `?dry_run=true`, only reports what would change and writes nothing, so
-        the same request can be run both ways. A plan whose status was set by hand is
-        kept and reported with `set_by_hand_kept` true. A plan that becomes closed
+        the same request can be run both ways. A status set by hand on a plan with linked
+        work is replaced and kept as `hand_state`; a plan on hold is kept and
+        reported with `set_by_hand_kept` true. A plan that becomes closed
         gets its `closed_at`; one that becomes open again loses it. Each write is
         recorded in the audit log with the actor `rollup`. Both body fields are
         optional; an empty body rolls every project up. Needs the autonomous write
@@ -15586,7 +15591,7 @@ components:
           items: {type: object, properties: {kind: {type: string}, ref: {type: string}}}
         aliases: {type: array, items: {type: string}}
         needs_review: {type: boolean}
-        set_by_hand: {type: boolean, description: "True when the status (state) was written by hand, so the plan roll-up keeps it. Always present"}
+        set_by_hand: {type: boolean, description: "True when the status (state) was written by hand and no linked work has replaced it. Always present"}
         review_reason: {type: string}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
@@ -15601,8 +15606,8 @@ components:
         goal: {type: string}
         state:
           type: string
-          description: The plan's status. Derived from its linked work by the roll-up unless set_by_hand is true.
-        set_by_hand: {type: boolean, description: "True when the status was written by hand; the roll-up keeps it and a client marks it (by hand)"}
+          description: The plan's status. Derived from its linked work by the roll-up; a status written by hand stands only while nothing is linked to the plan.
+        set_by_hand: {type: boolean, description: "True when the status was written by hand and nothing has replaced it; the roll-up keeps it only while no work is linked, and a client marks it (by hand) only then"}
         order: {type: integer}
         progress: {type: object, properties: {done: {type: integer}, total: {type: integer}, percent: {type: integer}}}
         points: {type: number}
@@ -15627,7 +15632,8 @@ components:
         from: {type: string, description: The status the plan has}
         to: {type: string, description: The status the roll-up derives}
         reason: {type: string}
-        set_by_hand_kept: {type: boolean, description: "True when the status was set by hand: `to` is what the roll-up would have written and nothing was"}
+        set_by_hand_kept: {type: boolean, description: "True when the plan is on hold: `to` is what the roll-up would have written and nothing was"}
+        hand_state: {type: string, description: "The status that was set by hand and that linked work replaced, kept as a note. Absent when none was"}
     PlanRollupResult:
       type: object
       properties:

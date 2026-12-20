@@ -28,7 +28,7 @@ Five surfaces. In the web app the server choice is one **server icon button** in
 | Surface | What was added |
 |---------|---------------|
 | PWA Settings → Comms → **Remote Servers** card | Add / edit / delete / test remote server connections |
-| PWA header server icon button | One compact button (server icon, status dot and, on wider screens, a short name) in the fixed app header, present on every page; it opens the **Servers** window and the app remembers the entry this browser picked (see [Switch between servers (header server button)](#switch-between-servers-header-server-button), below) |
+| PWA header server icon button | One compact button (server icon, a dot that shows the connection state and, on wider screens, a short name) at the upper right of the fixed app header, present on every page; a tap opens the **Servers** window, a hold of about 600 ms reconnects, and the app remembers the entry this browser picked (see [Switch between servers (header server button)](#switch-between-servers-header-server-button), below) |
 | REST | `GET/POST /api/servers`, `GET/PUT/DELETE /api/servers/{name}`, `POST /api/servers/{name}/test` |
 | MCP | `server_list`, `server_add`, `server_delete`, `server_test` tools |
 | CLI | `datawatch server {list,add,delete,test}` |
@@ -168,16 +168,27 @@ the peer's certificate is stable.
 
 ## Switch between servers (header server button)
 
-Every page has a **server button** in the fixed app header
-(`id="serverPickerBtn"`). It replaces the old server dropdown. It shows a
-server icon, a small status dot and — on screens wider than a phone
-(over 600 px) — the selected server's short name (about 14 characters, then an
-ellipsis); on a phone only the icon and the dot show, so the header never
-wraps or pushes its other controls off screen. The dot tells the choices apart:
-one colour for this server, another for a remote peer, another for **All
-servers**, and the warning colour when the selected peer is not answering.
-The full name is always in the button's tooltip and its accessible name
-(**Server: \<name\>**).
+Every page has a **server button** at the upper right of the fixed app
+header, as its last control (`id="serverPickerBtn"`). It replaces the old
+server dropdown. It shows a server icon, a
+small dot and — on screens wider than a phone (over 600 px) — the selected
+server's short name (about 14 characters, then an ellipsis); on a phone only
+the icon and the dot show, so the header never wraps or pushes its other
+controls off screen. The full name is always in the button's tooltip and its
+accessible name (**Server: \<name\>**).
+
+The dot shows the connection state: **green** while the app is connected to the
+chosen server, **amber and pulsing** while it reconnects, **red** while the
+browser is offline. While the connection is down, **Offline** or **Retry #n**
+appears beside the button. While connected, the dot's colour tells the choices
+apart: one colour for this server, another for a remote peer, another for
+**All servers**, and the warning colour when the selected peer is not
+answering. Hover the dot for the state in words (**Connected**, **Offline** or
+**Reconnecting (attempt n)**).
+
+**Hold the button for about 600 ms** (move less than 10 px) to reconnect: the app
+shows a short notice, checks for a new app version and closes and reopens its
+connection. A tap still opens the **Servers** window; the end of a hold does not.
 
 There are two ways to open the same **Servers** window:
 
@@ -186,7 +197,14 @@ There are two ways to open the same **Servers** window:
 | Mouse, touch or keyboard | Press the header server button (focus it with **Tab**, then **Enter** or **Space**) |
 | Three-finger swipe up | On a touch screen, put three fingers on any page and drag up by at least 64 px (the average of the three fingers is measured). It opens the same window as the button, from any page. A second swipe within half a second is ignored, and you lift your fingers and start again to repeat it |
 
-The window has one row per choice:
+At the top the window shows the connection state in words and two rows:
+
+| Row | What it does |
+|-----|--------------|
+| **Reconnect and check for update** | Closes the window, checks for a new app version and reconnects, the same as holding the button |
+| **Diagnostic console** | Closes the window and opens a pop-up with the last 50 logged events, with **Clear** and **Copy JSON** |
+
+Below them the window has one row per choice:
 
 | Entry | Behaviour |
 |------|-----------|
@@ -285,15 +303,24 @@ button once each, this page and
 [projects-tab.md](projects-tab.md#the-header-scope-button) still cross-link,
 and the header regression tests (`app-header-*.test.js`) still pass.
 - **Phone-width header.** On a phone the header no longer wraps: the
-server button shrinks to icon and status dot (its name label hides at
-600 px and below, while the row in the **Servers** window, the
+server button, the last control at the upper right, shrinks to icon and dot (its name
+label hides at 600 px and below, while the row in the **Servers** window, the
 **Showing: <name>** line and the tooltip still say which server is
 active), the scope button stays icon-only with its small **Filter
 active** badge, and the three-finger swipe still opens the same
-**Servers** window at that width. Nothing wraps, overlaps or produces a
-horizontal scrollbar down to 320 px.
-- **Unreachable-peer dot.** The dot colours tell This server / peer / All /
-unreachable apart (green / blue / light-blue / warning). With a peer
+**Servers** window at that width. On the Sessions page and on a session page
+nothing wraps, overlaps or produces a horizontal scrollbar down to 320 px, with
+the alert count at 0, 12, 99, **99+** or **muted**, paused or not. The Automata page
+carries two more buttons (scope and identity), so at 400 px and narrower the
+Identity wizard and the Help (?) link move into a **More** menu (the three-dot
+button, one extra tap; it closes on a tap outside, Escape, a choice or a page
+change), (on every page and width) the alert count shows **99+** above 99 (the tooltip keeps the exact
+number), and the **Paused** word becomes the pause icon alone, still named
+"Automation work is paused" in its tooltip and accessible name. With those, the Automata page fits
+at every width from 320 px with every count, paused or not, and every control
+keeps a 44 px hit area. Above 400 px the row is unchanged.
+- **Unreachable-peer dot.** While connected, the dot colours tell This server /
+peer / All / unreachable apart (green / blue / light-blue / warning). With a peer
 that is not answering selected, the header server button's dot turns to
 the warning colour and its tooltip reads **(unreachable)**; the peer's
 row stays listed and selectable in the **Servers** window (never

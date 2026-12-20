@@ -435,7 +435,8 @@ test('(d) a failed Automation read leaves the plan with no members and never loo
 
 // ── (e) button, badge, banner ──────────────────────────────────────────────
 
-test('(e) index.html carries the scope button beside the server button, before the identity button', () => {
+// Source: docs/datawatch-definitions.md "Server selector": the server selector is the last control at the upper right of the header
+test('(e) index.html carries the scope button after the title, before the identity button and the server selector', () => {
   const src = fs.readFileSync(INDEX_HTML, 'utf8');
   const header = src.slice(src.indexOf('<header class="header">'), src.indexOf('</header>'));
   assert.equal((src.match(/id="headerScopeBtn"/g) || []).length, 1);
@@ -448,7 +449,8 @@ test('(e) index.html carries the scope button beside the server button, before t
   assert.match(tag, /style="display:none"/);
   assert.match(tag, /aria-label="[^"]+"/);
   const at = header.indexOf('id="headerScopeBtn"');
-  assert.ok(header.indexOf('id="serverPickerBtn"') < at, 'after the server button');
+  assert.ok(header.indexOf('id="headerTitle"') < at, 'after the title');
+  assert.ok(at < header.indexOf('id="serverPickerBtn"'), 'before the server selector');
   assert.ok(at < header.indexOf('id="headerIdentityBtn"'), 'before the identity button');
   const block = header.slice(at, header.indexOf('</button>', at));
   assert.match(block, /<svg[^>]*aria-hidden="true"/, 'the icon is decorative');

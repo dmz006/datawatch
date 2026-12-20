@@ -1168,7 +1168,6 @@ func TestLocales_CommonNavKeysPresent(t *testing.T) {
 		"header_scope_button_label_all",
 		"header_search_button_label",
 		"header_server_button_label_local",
-		"header_status_dot_title",
 		"navigate_open_documentation_for_view",
 		"navigate_toggle_automata_filters",
 		"navigate_toggle_search_filters",
@@ -1559,6 +1558,9 @@ func TestLocales_CommonNavKeysPresent(t *testing.T) {
 		"classif_low_confidence",
 		// The Planning routing card in Settings → Automata.
 		"planning_routing_title",
+		"server_picker_reconnect_row",
+		"server_picker_diagnostic_row",
+		"header_overflow_button_label",
 		"open_prd_create_modal_click_to_browse",
 		"open_prd_create_modal_create_failed",
 		"open_prd_create_modal_local_service_instance_daemon_side",

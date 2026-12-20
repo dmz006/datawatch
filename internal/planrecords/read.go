@@ -12,24 +12,29 @@ import (
 // listed after the rest and are skipped by the next marker.
 const (
 	RunCompleted = "completed"
-	RunRunning   = "running"
-	RunNext      = "next"
-	RunBlocked   = "blocked"
-	RunHeld      = "held"
+	// RunBuilt is work whose tasks are all done and whose branch has not
+	// landed: it is not next and does not count done.
+	RunBuilt   = "built"
+	RunRunning = "running"
+	RunNext    = "next"
+	RunBlocked = "blocked"
+	RunHeld    = "held"
 )
 
 func runRank(class string) int {
 	switch class {
 	case RunCompleted:
 		return 0
-	case RunRunning:
+	case RunBuilt:
 		return 1
-	case RunNext:
+	case RunRunning:
 		return 2
-	case RunBlocked:
+	case RunNext:
 		return 3
+	case RunBlocked:
+		return 4
 	}
-	return 4
+	return 5
 }
 
 // RunClass maps the state last reported for a linked Automaton to its run
@@ -38,6 +43,8 @@ func RunClass(state string) string {
 	switch strings.ToLower(strings.TrimSpace(state)) {
 	case "completed", "archived", "done", "shipped":
 		return RunCompleted
+	case "built_awaiting_proof", "completed_awaiting_merge":
+		return RunBuilt
 	case "running", "active", "planning", "in_progress":
 		return RunRunning
 	case "blocked", "failed":
