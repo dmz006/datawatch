@@ -26,7 +26,7 @@ The alert dock has two visible components that are always present in
 the PWA:
 
 1. **Header badge** (`🔔 N`) — lives in the global header bar on
-   every page. Shows the total unread count. Dimmed when the count is
+   every page. Shows the total unread count. Above 99 it shows `🔔 99+`; the tooltip keeps the exact number. Dimmed when the count is
    zero; full-color accent when one or more alerts are waiting.
    Clicking it opens the dock panel. When muted, shows `🔕 muted`.
 

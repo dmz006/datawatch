@@ -314,7 +314,7 @@ the alert count at 0, 12, 99, **99+** or **muted**, paused or not. The Automata 
 carries two more buttons (scope and identity), so at 400 px and narrower the
 Identity wizard and the Help (?) link move into a **More** menu (the three-dot
 button, one extra tap; it closes on a tap outside, Escape, a choice or a page
-change), the alert count shows **99+** above 99 (the tooltip keeps the exact
+change), (on every page and width) the alert count shows **99+** above 99 (the tooltip keeps the exact
 number), and the **Paused** word becomes the pause icon alone, still named
 "Automation work is paused" in its tooltip and accessible name. With those, the Automata page fits
 at every width from 320 px with every count, paused or not, and every control
