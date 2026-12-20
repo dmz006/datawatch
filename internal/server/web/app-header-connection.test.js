@@ -408,7 +408,7 @@ test('picker Diagnostic console row closes the window and opens #debugPanel with
 });
 
 // Source: docs/howto/multi-servers.md "Phone-width header": the header fits 320 to 430 px with every control a 44 px hit area
-test('pill: renderAlertPill at 0, 12, 123 and muted writes the text and only state styles', () => {
+test('pill: renderAlertPill at 0, 12, 99, 100, 123 and muted writes the text and only state styles', () => {
   const h = load();
   const pill = h.mk('span', 'headerAlertPill', 'header-alert-pill');
   h.header.appendChild(pill);
@@ -419,7 +419,9 @@ test('pill: renderAlertPill at 0, 12, 123 and muted writes the text and only sta
   };
   assert.equal(draw([], false), '\u{1F514} 0');
   assert.equal(draw([{ n: 12 }], false), '\u{1F514} 12');
-  assert.equal(draw([{ n: 100 }, { n: 23 }], false), '\u{1F514} 123');
+  assert.equal(draw([{ n: 99 }], false), '\u{1F514} 99');
+  assert.equal(draw([{ n: 100 }], false), '\u{1F514} 99+');
+  assert.equal(draw([{ n: 100 }, { n: 23 }], false), '\u{1F514} 99+');
   assert.equal(draw([{ n: 3 }], true), '\u{1F515} ' + bundle('en').alert_dock_muted_short);
   const written = Object.keys(pill.style).sort();
   assert.deepEqual(written, ['background', 'borderColor', 'display', 'opacity'], 'the script writes state colours and display only: ' + written.join(','));

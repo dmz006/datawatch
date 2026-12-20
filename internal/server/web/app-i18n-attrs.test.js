@@ -93,6 +93,7 @@ const HEADER = {
   headerScopeBtn: { 'aria-label': 'header_scope_button_label_all', title: 'header_scope_button_label_all' },
   headerIdentityBtn: { title: 'header_identity_button_title', 'aria-label': 'header_identity_button_label' },
   headerHelpLink: { title: 'navigate_open_documentation_for_view', 'aria-label': 'progress_help_label' },
+  headerOverflowBtn: { title: 'header_overflow_button_label', 'aria-label': 'header_overflow_button_label' },
   headerSearchBtn: { title: 'navigate_toggle_search_filters', 'aria-label': 'header_search_button_label' },
   headerPauseBtn: { title: 'pause_badge_title_idle', 'aria-label': 'pause_badge_title_idle' },
   headerAlertPill: { title: 'alert_pill_tip' },

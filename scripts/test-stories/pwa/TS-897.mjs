@@ -1,10 +1,12 @@
 // TS-897, source docs/datawatch-definitions.md "Server selector" and docs/howto/multi-servers.md "Phone-width header": the header selector layout, the state dot and the hold gestures.
 import { runStory, connectToPWA, screenshot, env } from './lib.mjs';
 
-const WIDTHS = [320, 360, 390, 430];
-const PILLS = [{ name: '0', n: 0 }, { name: '12', n: 12 }, { name: '123', n: 123 }, { name: 'muted', muted: true }];
+const W = 400;
+const WIDTHS = [320, 360, 390, W, W + 1, 430];
+const PILLS = [{ name: '0', n: 0 }, { name: '12', n: 12 }, { name: '99', n: 99 }, { name: '100', n: 100 }, { name: '123', n: 123 }, { name: 'muted', muted: true }];
+const pillText = (pill) => (pill.muted ? '\u{1F515} muted' : `\u{1F514} ${pill.n > 99 ? '99+' : pill.n}`);
 const NOT_CONTROLS = new Set(['headerTitle', 'headerRefreshSpinner', 'wsStateChip']);
-const AUTOMATA_OPEN = (w, pill) => w <= 360 || (w === 390 && pill === 'muted');
+const AUTOMATA_OPEN = () => false;
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -64,8 +66,21 @@ function measureHeader() {
     const tops = new Set(Array.from(g.getClientRects()).map((q) => Math.round(q.top)));
     kids.push({ id: el.id || el.className || el.tagName, left: r.left, right: r.right, width: r.width, height: r.height, textW: g.getBoundingClientRect().width, lines: tops.size });
   }
+  const pauseBtn = document.getElementById('headerPauseBtn');
+  const pauseLabel = document.getElementById('headerPauseLabel');
+  const pauseStyle = getComputedStyle(pauseBtn);
+  const pillEl = document.getElementById('headerAlertPill');
   return {
     kids,
+    pill: pillEl ? pillEl.textContent : null,
+    pause: {
+      labelDisplay: getComputedStyle(pauseLabel).display,
+      labelText: pauseLabel.textContent,
+      label: pauseBtn.getAttribute('aria-label'),
+      title: pauseBtn.title,
+      color: pauseStyle.color,
+      opacity: pauseStyle.opacity,
+    },
     height: hr.height,
     scrollWidth: h.scrollWidth,
     clientWidth: h.clientWidth,
@@ -75,7 +90,8 @@ function measureHeader() {
   };
 }
 
-function violations(m, width, pillName) {
+function violations(m, width, pillCase, where, paused, bundles) {
+  const pillName = pillCase.name;
   const bad = [];
   const controls = m.kids.filter((k) => !NOT_CONTROLS.has(k.id));
   for (const k of controls) {
@@ -90,6 +106,23 @@ function violations(m, width, pillName) {
   const last = controls[controls.length - 1];
   if (!last || last.id !== 'serverPickerBtn') bad.push(`the last control is ${last && last.id}, not serverPickerBtn`);
   if (m.hasStatusDot) bad.push('#statusDot exists');
+  const ids = controls.map((k) => k.id);
+  const narrowAutomata = where === 'automata' && width <= W;
+  if (narrowAutomata) {
+    if (!ids.includes('headerOverflowBtn')) bad.push('the More button is not in the row');
+    if (ids.includes('headerIdentityBtn') || ids.includes('headerHelpLink')) bad.push('Identity or Help is still in the row');
+    const pb = controls.find((k) => k.id === 'headerPauseBtn');
+    if (!pb || pb.width > 44.5 || pb.height > 44.5) bad.push(`the pause button is not the 44x44 icon (${pb && pb.width.toFixed(1)}x${pb && pb.height.toFixed(1)})`);
+    if (m.pause.labelDisplay !== 'none') bad.push('the pause word is still shown');
+  } else {
+    if (ids.includes('headerOverflowBtn')) bad.push('a More button outside narrow Automata');
+    if (where === 'automata' && !(ids.includes('headerIdentityBtn') && ids.includes('headerHelpLink'))) bad.push('Identity and Help are not both in the row');
+    if (where !== 'automata' && (!ids.includes('headerHelpLink') || ids.includes('headerIdentityBtn'))) bad.push('the row is not Help without Identity');
+    if (paused && (m.pause.labelDisplay === 'none' || m.pause.labelText !== bundles.en.pause_badge_paused)) bad.push(`the Paused word is not shown (${m.pause.labelDisplay}, "${m.pause.labelText}")`);
+  }
+  if (paused && m.pause.label !== bundles.en.pause_badge_title_paused) bad.push(`the paused button name is "${m.pause.label}"`);
+  if (paused && m.pause.title !== bundles.en.pause_badge_title_paused) bad.push(`the paused button tooltip is "${m.pause.title}"`);
+  if (m.pill !== pillText(pillCase)) bad.push(`the pill reads "${m.pill}", want "${pillText(pillCase)}"`);
   return bad;
 }
 
@@ -248,6 +281,7 @@ await runStory(async (page) => {
   }), 'start session');
   const sid = started.full_id || started.id;
   const open = [];
+  const looks = {};
   let cases = 0;
   let height = null;
   try {
@@ -261,7 +295,7 @@ await runStory(async (page) => {
             await setPill(page, pill);
             const m = await page.evaluate(measureHeader);
             const label = `${where} at ${w}px, ${paused ? 'paused' : 'not paused'}, pill ${pill.name}`;
-            const bad = violations(m, w, pill.name);
+            const bad = violations(m, w, pill, where, paused, bundles);
             if (height === null) height = m.height;
             if (m.height !== height) bad.push(`the header is ${m.height}px high, not ${height}px`);
             if (bad.length) {
@@ -273,9 +307,101 @@ await runStory(async (page) => {
             }
             cases++;
             if (pill.name === '12' && !paused) await screenshot(page, `30-${where}-${w}`);
+            if (where === 'automata' && w === 360 && pill.name === '12') {
+              looks[paused ? 'paused' : 'idle'] = m.pause;
+              if (paused) await screenshot(page, '32-automata-360-paused-icon');
+            }
+            if (where === 'automata' && w === 360 && !paused && pill.name === '99') await screenshot(page, '33-pill-99');
+            if (where === 'automata' && w === 360 && !paused && pill.name === '100') await screenshot(page, '34-pill-99plus');
             if (pill.name === '123' && paused && w === 320 && where === 'sessions') await screenshot(page, '31-pill-123-paused-320');
           }
         }
+      }
+    }
+    check(looks.idle && looks.paused, 'the pause button was not read idle and paused at 360px');
+    check(looks.idle.color !== looks.paused.color && looks.idle.opacity !== looks.paused.opacity, `the narrow pause icon looks the same idle (${looks.idle.color}, ${looks.idle.opacity}) and paused (${looks.paused.color}, ${looks.paused.opacity})`);
+    check(looks.idle.label === bundles.en.pause_badge_title_idle, `the idle pause button name is ${looks.idle.label}`);
+
+    await setPaused(page, false);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await goTo(page, 'automata', sid);
+    await setPill(page, PILLS[1]);
+    const menuState = () => page.evaluate(() => {
+      const menu = document.getElementById('headerOverflowMenu');
+      const btn = document.getElementById('headerOverflowBtn');
+      const r = menu.getBoundingClientRect();
+      return {
+        shown: !menu.hidden && getComputedStyle(menu).display !== 'none',
+        expanded: btn.getAttribute('aria-expanded'),
+        entries: Array.from(menu.querySelectorAll('.header-overflow-item')).map((e) => ({ id: e.id, text: e.textContent, h: e.getBoundingClientRect().height })),
+        active: document.activeElement && document.activeElement.id,
+        inside: r.left >= 0 && r.right <= window.innerWidth,
+      };
+    });
+    const btnBox = await page.locator('#headerOverflowBtn').boundingBox();
+    check(btnBox.width >= 43.5 && btnBox.height >= 43.5, `the More button is ${btnBox.width}x${btnBox.height}`);
+    check(!(await menuState()).shown, 'the More menu is open before any tap');
+    await page.click('#headerOverflowBtn');
+    let ms = await menuState();
+    check(ms.shown && ms.expanded === 'true' && ms.inside, `after a tap: ${JSON.stringify(ms)}`);
+    check(ms.entries.map((e) => e.text).join('|') === `${bundles.en.header_identity_button_title}|${bundles.en.navigate_open_documentation_for_view}`, `the menu entries are ${JSON.stringify(ms.entries)}`);
+    check(ms.entries.every((e) => e.h >= 43.5), `an entry is under 44px high: ${JSON.stringify(ms.entries)}`);
+    check(ms.active === 'headerOverflowIdentity', `focus is on ${ms.active}, not the first entry`);
+    await screenshot(page, '35-automata-360-more-menu');
+    await page.keyboard.press('Escape');
+    ms = await menuState();
+    check(!ms.shown && ms.expanded === 'false' && ms.active === 'headerOverflowBtn', `after Escape: ${JSON.stringify(ms)}`);
+    await page.click('#headerOverflowBtn');
+    await page.mouse.click(180, 400);
+    ms = await menuState();
+    check(!ms.shown && ms.expanded === 'false', `after a tap outside: ${JSON.stringify(ms)}`);
+    await page.focus('#headerOverflowBtn');
+    await page.keyboard.press('Enter');
+    check((await menuState()).shown, 'Enter on the More button did not open the menu');
+    await page.keyboard.press('Escape');
+    await page.focus('#headerOverflowBtn');
+    await page.keyboard.press('Space');
+    check((await menuState()).shown, 'Space on the More button did not open the menu');
+    await page.keyboard.press('Escape');
+
+    await page.click('#headerOverflowBtn');
+    const rowHelp = await page.evaluate(() => document.getElementById('headerHelpLink').href);
+    const menuHelp = await page.evaluate(() => { const a = document.getElementById('headerOverflowHelp'); return { href: a.href, target: a.target, rel: a.rel }; });
+    check(menuHelp.href === rowHelp && menuHelp.target === '_blank' && menuHelp.rel === 'noopener', `the Help entry is ${JSON.stringify(menuHelp)}, the row link ${rowHelp}`);
+    for (const [tab, anchor] of [['projects', 'automata'], ['automation', 'automation']]) {
+      await page.evaluate((t) => window.switchAutomataTab(t), tab);
+      const pair = await page.evaluate(() => ({ row: document.getElementById('headerHelpLink').href, menu: document.getElementById('headerOverflowHelp').href }));
+      check(pair.menu === pair.row && pair.menu.endsWith(`#${anchor}`), `on the ${tab} sub-tab the Help entry is ${pair.menu} and the row link ${pair.row}, want #${anchor}`);
+    }
+    await page.evaluate(() => { document.getElementById('headerOverflowHelp').addEventListener('click', (e) => e.preventDefault(), { once: true }); });
+    await page.click('#headerOverflowHelp');
+    check(!(await menuState()).shown, 'choosing Help left the menu open');
+
+    await page.click('#headerOverflowBtn');
+    await page.click('#headerOverflowIdentity');
+    await page.waitForSelector('#identityWizardModal', { state: 'visible', timeout: 10000 });
+    check(!(await menuState()).shown, 'choosing Identity left the menu open');
+    await page.evaluate(() => document.getElementById('identityWizardModal').remove());
+
+    await page.click('#headerOverflowBtn');
+    await goTo(page, 'sessions', sid);
+    check(!(await menuState()).shown, 'leaving Automata left the menu open');
+    await goTo(page, 'automata', sid);
+    await page.click('#headerOverflowBtn');
+    await page.setViewportSize({ width: W + 1, height: 800 });
+    await page.waitForFunction(() => document.getElementById('headerOverflowMenu').hidden === true, null, { timeout: 5000 });
+    check(!(await page.locator('#headerOverflowBtn').isVisible()), 'the More button is still shown at W+1');
+    await page.setViewportSize({ width: 360, height: 800 });
+
+    for (const [where, vw] of [['automata', 320], ['sessions', 320], ['automata', 1280], ['sessions', 1280]]) {
+      await page.setViewportSize({ width: vw, height: 800 });
+      await goTo(page, where, sid);
+      for (const pill of [PILLS[2], PILLS[3]]) {
+        await setPill(page, pill);
+        const text = await page.textContent('#headerAlertPill');
+        check(text === pillText(pill), `${where} at ${vw}px, pill ${pill.name}: the pill reads "${text}", want "${pillText(pill)}"`);
+        const tip = await page.getAttribute('#headerAlertPill', 'title');
+        check(tip.endsWith(`(${pill.n})`), `${where} at ${vw}px: the tooltip is "${tip}", want the exact ${pill.n}`);
       }
     }
   } finally {
@@ -283,5 +409,5 @@ await runStory(async (page) => {
     await api(page, 'POST', '/api/sessions/delete', { id: sid }).catch(() => {});
   }
   for (const line of open) console.log(`TS-897 open (Automata, waits for the operator): ${line}`);
-  console.log(`TS-897 ok: the selector is the last control and its dot shows connected, reconnecting and offline (chip before the button), a 700 ms hold reconnects without opening the Servers window, a tap opens it with the state line, Reconnect and Diagnostic console rows (also in German), and the header fits ${cases} cases at 320 to 430 px with ${open.length} Automata cases open`);
+  console.log(`TS-897 ok: the selector is the last control and its dot shows connected, reconnecting and offline (chip before the button), a 700 ms hold reconnects without opening the Servers window, a tap opens it with the state line, Reconnect and Diagnostic console rows (also in German), and the header fits ${cases} cases at 320 to 430 px with ${open.length} Automata cases open, and on the Automata page at ${W}px and narrower Identity and Help are in a More menu that opens by tap, Enter and Space and closes by Escape, an outside tap, a choice and a page change, the alert count stops at 99+ and the Paused word is the pause icon`);
 });
