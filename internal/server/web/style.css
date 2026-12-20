@@ -179,7 +179,8 @@ body {
   padding-top: env(safe-area-inset-top, 0);
 }
 
-/* Phone widths: the full spacing needs more than the screen, so gaps and side padding shrink while every control keeps a 44px hit area. */
+/* Phone widths: the full spacing needs more than the screen, so gaps and side padding shrink while every control keeps a 44px hit area.
+   On the Automata page at 400px and narrower Identity and Help sit in the More menu and the pause label hides (rules below). */
 @media (max-width: 480px) {
   .header { gap: 2px; padding-left: 4px; padding-right: 4px; }
   .header > #headerIdentityBtn,
@@ -196,6 +197,65 @@ body {
   .header > #headerPauseBtn { flex: 0 0 auto; }
   #headerPauseLabel { font-size: 12px; }
 }
+
+.header > #headerOverflowBtn {
+  display: none;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+}
+@media (max-width: 400px) {
+  .header.on-automata > #headerOverflowBtn { display: inline-flex; }
+  .header.on-automata > #headerIdentityBtn,
+  .header.on-automata > #headerHelpLink { display: none !important; }
+  .header.on-automata #headerPauseLabel { display: none; }
+}
+@media (max-width: 359px) {
+  .header.on-automata { gap: 0; padding-left: 0; padding-right: 0; }
+  .header.on-automata > #headerAlertPill { padding: 0 2px; font-size: 10px; }
+}
+.header-overflow-menu {
+  position: fixed;
+  top: var(--header-h);
+  right: 8px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  z-index: 110;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.header-overflow-menu[hidden] { display: none; }
+.header-overflow-item {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.header-overflow-item:hover,
+.header-overflow-item:focus-visible { background: var(--bg); }
 
 /* Header server button: icon + status dot + short name, opens the server
    picker modal. The header stays on one non-wrapping line at every width:
