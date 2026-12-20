@@ -318,6 +318,7 @@ func removeSessionEntry(ctx context.Context, name string) bool {
 		return false
 	}
 	forgetRegistrationLocked(name)
+	removeRowsLocked(name)
 	return true
 }
 
