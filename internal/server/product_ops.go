@@ -130,7 +130,7 @@ func (s *Server) productGetHandler(_ context.Context, _ ops.Call, in any) (any, 
 func (s *Server) productListHandler(_ context.Context, _ ops.Call, in any) (any, error) {
 	given := in.(planrecords.ProductListInput)
 	out := planrecords.ProductListOutput{Products: []planrecords.ProductView{}}
-	for _, rec := range s.planRecords.ListProducts(planrecords.ArchiveScope{IncludeArchived: given.IncludeArchived, ArchivedOnly: given.ArchivedOnly}) {
+	for _, rec := range s.planRecords.ListProducts(planrecords.ArchiveScope(given)) {
 		out.Products = append(out.Products, planrecords.NewProductView(rec))
 	}
 	return out, nil
