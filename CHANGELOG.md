@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.27 — projects land at the same time, products have routes, models remove works, and a session keeps its own channel entry
+
+
 ### Added
 - The supervisor watch records the request it would make to the doer role for each finding. Nothing is created or delivered yet, and no doer session is started; the decision is written to the daemon log.
 - Subscriptions accept a `session` level, four session event kinds and, over REST, a `session_id` filter; unfiltered subscribers do not receive session events, and nothing raises them yet.
