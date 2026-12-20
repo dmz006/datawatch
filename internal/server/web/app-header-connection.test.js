@@ -100,7 +100,7 @@ function boot(h) {
 const pickerOpen = (h) => !!h.dom.byId('serverPickerModal');
 const closePicker = (h) => vm.runInContext('closeServerPickerModal()', h.sb);
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('dot state: connected, reconnecting at attempt 3 and offline set data-ws and the title on the selector dot', () => {
   const h = load();
   const en = bundle('en');
@@ -116,7 +116,7 @@ test('dot state: connected, reconnecting at attempt 3 and offline set data-ws an
   assert.ok(!h.dot.className.split(/\s+/).some(c => ['connected', 'reconnecting', 'offline'].includes(c)), 'the state is never put in the class name');
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('dot state survives renderServerDropdown after a server switch and a navigation', () => {
   const h = load();
   setState(h, false, 2, true);
@@ -128,7 +128,7 @@ test('dot state survives renderServerDropdown after a server switch and a naviga
   assert.ok(h.dot.className.includes('is-local'));
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('renderServerDropdown paints the state itself when nothing called updateStatusDot yet', () => {
   const h = load();
   vm.runInContext('state.connected = false; state.reconnectAttempt = 0;', h.sb);
@@ -138,7 +138,7 @@ test('renderServerDropdown paints the state itself when nothing called updateSta
   assert.equal(h.dot.getAttribute('data-ws'), 'offline');
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('chip: made before the selector button while not connected, never inside it, gone when connected', () => {
   const h = load();
   const en = bundle('en');
@@ -159,7 +159,7 @@ test('chip: made before the selector button while not connected, never inside it
   assert.equal(h.dom.byId('wsStateChip'), null, 'removed once connected');
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
 test('long press: a 600 ms hold on the selector reconnects once', () => {
   const h = load();
   boot(h);
@@ -173,7 +173,7 @@ test('long press: a 600 ms hold on the selector reconnects once', () => {
   assert.equal(h.calls.reconnect, 1);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
 test('tap: a 599 ms press then click opens the picker and does not reconnect', () => {
   const h = load();
   boot(h);
@@ -186,7 +186,7 @@ test('tap: a 599 ms press then click opens the picker and does not reconnect', (
   assert.ok(pickerOpen(h));
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
 test('move cancels: a move of 11 px cancels the hold, a move of 10 px does not', () => {
   const h = load();
   boot(h);
@@ -201,7 +201,7 @@ test('move cancels: a move of 11 px cancels the hold, a move of 10 px does not',
   assert.equal(h.calls.reconnect, 1);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
 test('click after hold is consumed: the hold does not open the picker, a later tap does', () => {
   const h = load();
   boot(h);
@@ -223,7 +223,40 @@ test('click after hold is consumed: the hold does not open the picker, a later t
   assert.equal(h.calls.reconnect, 1);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
+test('swallow expiry: a hold that ends off the button leaves no click-eating listener, the next tap opens the picker', () => {
+  const h = load();
+  boot(h);
+  pointer(h, 'pointerdown', h.btn, 10, 10);
+  h.advance(700);
+  assert.equal(h.calls.reconnect, 1);
+  pointer(h, 'pointerup', h.btn, 10, 10);
+  h.advance(1100);
+  pointer(h, 'pointerdown', h.btn, 10, 10);
+  h.advance(100);
+  pointer(h, 'pointerup', h.btn, 10, 10);
+  click(h, h.btn);
+  assert.ok(pickerOpen(h), 'a tap after the swallow window expired opens the picker');
+  assert.equal(h.calls.reconnect, 1);
+});
+
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
+test('hold on the connection indicator: a click on the selector within a second still opens the picker', () => {
+  const h = load();
+  boot(h);
+  const ind = h.mk('div', 'ind', 'connection-indicator');
+  ind.closest = (sel) => (sel === '.connection-indicator' ? ind : null);
+  pointer(h, 'pointerdown', ind, 5, 5);
+  h.advance(600);
+  assert.equal(h.calls.reconnect, 1);
+  pointer(h, 'pointerup', ind, 5, 5);
+  h.advance(500);
+  click(h, h.btn);
+  assert.ok(pickerOpen(h), 'an indicator hold does not arm the selector swallow');
+  assert.equal(h.calls.reconnect, 1);
+});
+
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
 test('contextmenu on the selector is prevented, on another element it is not', () => {
   const h = load();
   boot(h);
@@ -237,7 +270,7 @@ test('contextmenu on the selector is prevented, on another element it is not', (
   assert.equal(ev2.prevented, false);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/howto/multi-servers.md "Switch between servers (header server button)": hold the button about 600 ms (move less than 10 px) to reconnect; a tap opens the Servers window
 test('connection indicator and toast Reconnect still reconnect', () => {
   const h = load();
   boot(h);
@@ -265,7 +298,7 @@ test('connection indicator and toast Reconnect still reconnect', () => {
   assert.equal(h.calls.reconnect, 2);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('triple tap does nothing: three quick clicks on the selector never open the console', () => {
   const h = load();
   boot(h);
@@ -274,7 +307,7 @@ test('triple tap does nothing: three quick clicks on the selector never open the
   assert.equal(h.calls.reconnect, 0);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('updateStatusDot with no dot or no selector button does not throw and makes no chip', () => {
   const h = load();
   h.header.children = [];
@@ -299,7 +332,7 @@ function openPicker(h) {
   return modal;
 }
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('picker rows: the state line, then Reconnect, then Diagnostic console, then the server list', () => {
   const h = load();
   const en = bundle('en');
@@ -320,7 +353,7 @@ test('picker rows: the state line, then Reconnect, then Diagnostic console, then
   assert.ok(h.dom.active() && h.dom.active().getAttribute('aria-current') === 'true', 'focus stays on the active server row');
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('picker state line reads Connected, Offline and Reconnecting (attempt 2) and follows updateStatusDot while open', () => {
   const h = load();
   setState(h, true, 0, true);
@@ -345,7 +378,7 @@ test('picker rows and state line read from the German bundle', () => {
   assert.notEqual(de.server_picker_reconnect_row, bundle('en').server_picker_reconnect_row);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('picker Reconnect row closes the window and reconnects once', () => {
   const h = load();
   const modal = openPicker(h);
@@ -356,7 +389,7 @@ test('picker Reconnect row closes the window and reconnects once', () => {
   assert.equal(h.dom.byId('debugPanel'), null);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/datawatch-definitions.md "Server selector": the dot shows the connection state, a hold reconnects and the Servers window lists the state and two rows
 test('picker Diagnostic console row closes the window and opens #debugPanel with the logged events', () => {
   const h = load();
   const en = bundle('en');
@@ -374,7 +407,7 @@ test('picker Diagnostic console row closes the window and opens #debugPanel with
   closePicker(h);
 });
 
-// Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
+// Source: docs/howto/multi-servers.md "Phone-width header": the header fits 320 to 430 px with every control a 44 px hit area
 test('pill: renderAlertPill at 0, 12, 123 and muted writes the text and only state styles', () => {
   const h = load();
   const pill = h.mk('span', 'headerAlertPill', 'header-alert-pill');

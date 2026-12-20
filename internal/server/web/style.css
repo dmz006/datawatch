@@ -179,10 +179,7 @@ body {
   padding-top: env(safe-area-inset-top, 0);
 }
 
-/* Phone widths: the bar holds scope, identity, help, search, pause (wider while
-   paused, with its label), alerts, tags and the server selector. At the full
-   spacing they need more than the screen, so the gaps and side padding shrink and
-   every control keeps a 44px hit area. */
+/* Phone widths: the full spacing needs more than the screen, so gaps and side padding shrink while every control keeps a 44px hit area. */
 @media (max-width: 480px) {
   .header { gap: 2px; padding-left: 4px; padding-right: 4px; }
   .header > #headerIdentityBtn,
@@ -646,7 +643,6 @@ body {
   margin-right: 2px;
 }
 
-/* ── Connection state ── */
 @keyframes ws-dot-pulse {
   50% { opacity: 0.4; }
 }

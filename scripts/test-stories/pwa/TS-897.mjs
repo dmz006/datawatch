@@ -1,4 +1,4 @@
-// TS-897, source AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals.
+// TS-897, source docs/datawatch-definitions.md "Server selector" and docs/howto/multi-servers.md "Phone-width header": the header selector layout, the state dot and the hold gestures.
 import { runStory, connectToPWA, screenshot, env } from './lib.mjs';
 
 const WIDTHS = [320, 360, 390, 430];
