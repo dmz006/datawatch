@@ -5,6 +5,34 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- The supervisor watch records the request it would make to the doer role for each finding. Nothing is created or delivered yet, and no doer session is started; the decision is written to the daemon log.
+- Subscriptions accept a `session` level, four session event kinds and, over REST, a `session_id` filter; unfiltered subscribers do not receive session events, and nothing raises them yet.
+- The daemon checks the ownership ledger against what is really there at start and in every periodic pass, and writes two kinds of finding into the plan records: a branch, folder, work tree or process datawatch made that has no ledger row, and a ledger row that ended while its thing is still there. Nothing is removed by this pass.
+- The command line, chat and the agent tools now print the status words of the `status_detail` block (for example "Built, awaiting proof"). `datawatch autonomous prd-list` and `prd-get` print one "status:" line on standard error beside the unchanged JSON, and chat's `automation status <id>` and the reply of an Automation action say those words in place of the raw status word. A reply from an older computer has no block and prints as before. The status words of an Automation, a member, a plan and a session are worked out from facts the record already holds.
+- **Products can be created, read, listed, changed and archived over the web API and as tools.** `POST` and `GET /api/products`, `GET /api/products/get`, `POST /api/products/update` and `POST /api/products/archive`, and the tools `product_create`, `product_get`, `product_list`, `product_update` and `product_archive`, work on a product that groups registered projects. A project can be in one product only, and a product shows no status. There is no command, chat verb or web app screen for products yet.
+
+### Changed
+- A landing from the queue, for a project other than the merge base repository, runs the refresh, the pipeline's check steps (kind test, lint or custom, and the version check), the merge, the push and the record of the landing. It makes no version, changelog heading or tag, and runs no deploy step, post-ship hook or command step of another kind, so a project that pushes with its own `ship` command is not pushed by the queue. The merge base repository keeps its whole pipeline. The release approval still applies. The queue also blames a piece of work only for a refusal of its own; a check that failed on a moved main before the redo's merge is not the work's fault.
+- The check of a resolved merge conflict now runs through the runner, with the same answers as before.
+- Merge runs for different projects now land at the same time; only two runs for one project still exclude each other (HTTP 409 with the lock's reason). A deploy that restarts the daemon, from `POST /api/autonomous/deploy/run` or the last step of datawatch's own pipeline, now waits until no project is landing instead of answering 409, and a merge run asked meanwhile waits for it. `GET /api/autonomous/deploy` reads `running` as true while any project lands and while a deploy waits or runs.
+- The daemon's start-up release of protected-path holds that turn out to be false now leaves a paused project and a paused Automaton alone, so the hold and its question stay until you answer the question or the check runs again. A housekeeping repair that resets a task that failed only because its dependency failed is no longer counted as done when the reset is refused, so it runs again once the pause is lifted and the repair's six-hour refusal hold has passed.
+- Resuming paused work, one project or everything, now runs the check for false protected-path holds again, so a project that was paused when the daemon started no longer keeps them; an Automaton with a released task runs on. Resuming a single paused Automaton does not run the check.
+- An Automaton in the `built_awaiting_proof` status counts as waiting for a merge: it is in the merge status, merge selection, finished-work and delivery lists, and as ended for dependency update and pairing checks.
+- An Automaton that is **Built, awaiting proof** frees its lane and worker slot and takes no new bugs into its batch, while the Automation, "sequenced after" work and a parent task that wait on it keep waiting until it has landed, and say so.
+- The field labels of the web server, MCP server, notification, memory, Goose, OpenCode, RTK and vision settings and of the communication and LLM backend setup popups are shown in the language of the person. The Settings label of the vision describe timeout now reads "Describe timeout (seconds, 0 = default 5)" (it was blank) and the cross-session label reads "Inject Cross-Session Communication Rule into spawned sessions" (it read "Inject policy into spawned claude-code sessions").
+- A `models` list in an update of an LLM entry now replaces the stored list, so it is said in both API descriptions.
+
+### Fixed
+- **`datawatch llm models remove` now works.** It called a route the daemon does not have and failed with HTTP 404. It now reads the entry, drops the model and sends the entry back, and clears `model` the same way.
+- **Removing the last model of an LLM entry now removes it.** On an entry with the older single `model` field set, the daemon rebuilt the model list from that field on every update, so `llm models remove` in chat and the agent tool put the model straight back. They now clear `model` in the same update when it names the removed model and no remaining entry uses it. An entry with no model left is accepted.
+- **Removing one model no longer copies its node and price onto the next one.** An update that sent a new `models` list was merged into the stored list, so a model that came first in the new list took the removed model's node and prices when it had none of its own.
+- A new claude-code session no longer loads the channel entries of other sessions, so it starts with a small context however many sessions are live. A session's own channel entry is now kept in its private launch file and handed to Claude with `--mcp-config`, and nothing per session is written into the shared Claude config any more. Stale `datawatch-<this host>-<id>` entries that earlier versions left there are removed at start and after each launch (entries of other hosts, other names and your own servers stay).
+
+### Internal
+- A rule test pins that the new session event packages hold no polling timer or sleep loop, and one pins that every stored record that names an action also holds who did it, the name given and the way in.
+- Release-smoke has a section for the session event level and the `session_id` filter (unnumbered, selected with `SMOKE_ONLY=Lifecycle`) and section 109 for the five product routes.
+
 ## v9.188.26 — built work is kept apart, the ownership ledger records more, and old blocked records save again
 
 
