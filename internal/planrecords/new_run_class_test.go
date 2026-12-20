@@ -1,6 +1,9 @@
 package planrecords
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Source: docs/howto/plan-records.md (the roll-up rule): built work is
 // neither next nor done.
@@ -39,6 +42,28 @@ func TestPlanRecordsNewStatus(t *testing.T) {
 	}
 	if autos[0].ID != "built-a0" || autos[0].Run != RunBuilt {
 		t.Fatalf("built Automaton reads %+v, want first in run order with run %q", autos[0], RunBuilt)
+	}
+}
+
+// Source: docs/howto/plan-records.md (GET /api/plans/{ref}/automata): the run
+// order is completed, built, running, then next.
+func TestPlanAutomataRunOrderPutsBuiltAfterCompleted(t *testing.T) {
+	s, err := Open(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := rollupPlan(t, s, "ord", "pending", "running", "built_awaiting_proof", "completed")
+	_, autos, _, err := s.PlanAutomataPage(p.ID, Page{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, a := range autos {
+		got = append(got, a.Run)
+	}
+	want := []string{RunCompleted, RunBuilt, RunRunning, RunNext}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("run order %v, want %v", got, want)
 	}
 }
 

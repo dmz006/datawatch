@@ -134,17 +134,7 @@
            The glyph is a filled tag icon (Tags glyph) drawn by style.css, not an outline.
            JavaScript sets the aria-label (with the active count) and the count chip. -->
       <button id="headerTagsBtn" class="header-tags-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="headerTagsMenu" onclick="toggleTagsMenu()"><svg width="22" height="22" viewBox="0 0 24 24" class="header-tags-icon" aria-hidden="true" focusable="false"><path class="header-tags-icon-body" d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle class="header-tags-icon-hole" cx="7" cy="7" r="2"/><path class="header-tags-icon-shine" d="M4.9 4.6h3.1"/></svg><span id="headerTagsCount" class="header-tags-count"></span></button>
-      <!-- Header server selector, the last control at the upper right. A compact
-           button (icon + dot + short name) opens the shared server picker window
-           (openServerPickerModal), the same one the three-finger swipe-up opens.
-           The dot shows the connection state (data-ws: green connected, amber
-           pulsing reconnecting, red offline); while connected its colour tells
-           this server, a remote peer and All apart, and the warning colour marks
-           an unreachable peer. A hold of about 600 ms reconnects. The short name
-           hides on phone widths; the full name travels in title and aria-label.
-           app.js (renderServerDropdown, updateStatusDot) syncs the dot, name,
-           labels and aria-expanded; the static text keeps the control meaningful
-           before the first JS render. -->
+      <!-- Server selector: the dot shows the connection state; a hold of about 600 ms reconnects. -->
       <button type="button" id="serverPickerBtn" data-i18n-attrs="aria-label:header_server_button_label_local;title:server_local_label" class="header-server-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Server: This server" title="This server" onclick="openServerPickerModal()"><svg class="header-server-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7" cy="7.5" r="1" fill="currentColor"/><circle cx="7" cy="16.5" r="1" fill="currentColor"/></svg><span id="serverPickerDot" class="header-server-dot is-local" aria-hidden="true"></span><span id="serverPickerName" class="header-server-name" data-i18n="server_local_label">This server</span></button>
     </header>
 

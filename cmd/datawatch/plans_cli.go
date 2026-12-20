@@ -283,11 +283,11 @@ func renderPlansRollup(w io.Writer, body []byte) error {
 	if res.Project != "" {
 		scope = "project " + res.Project
 	}
-	_, _ = fmt.Fprintf(w, "%s (%s): %s %d, kept as set by hand %d\n", head, scope, verb, res.Changed, res.Kept)
+	_, _ = fmt.Fprintf(w, "%s (%s): %s %d, kept on hold %d\n", head, scope, verb, res.Changed, res.Kept)
 	for _, c := range res.Changes {
 		s := fmt.Sprintf("  %s  [%s]: %s -> %s", oneLineText(c.Title), c.Plan, c.From, c.To)
 		if c.SetByHandKept {
-			s += " (kept: status set by hand)"
+			s += " (kept on hold)"
 		}
 		if c.Reason != "" {
 			s += " - " + c.Reason

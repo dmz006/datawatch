@@ -25,9 +25,9 @@ func TestRenderPlansRollup(t *testing.T) {
 	if err := renderPlansRollup(&out, []byte(cliRollup(true))); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Roll-up preview (project acme): would change 1, kept as set by hand 1",
+	for _, want := range []string{"Roll-up preview (project acme): would change 1, kept on hold 1",
 		"Ship it  [ship]: open -> done - all 2 linked items finished",
-		"Hand set  [hand]: cancelled -> done (kept: status set by hand)",
+		"Hand set  [hand]: cancelled -> done (kept on hold)",
 		"run the same command without --dry-run"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in\n%s", want, out.String())

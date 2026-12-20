@@ -11,9 +11,9 @@
 // refused with 400 so a read cannot change a plan by mistake; use POST to
 // apply. POST applies by default; the body {"project": "...", "dry_run": true}
 // (or ?dry_run=true) previews instead, so a caller can run the same request
-// both ways. A plan whose status was set by hand is never changed: it is
-// listed with set_by_hand_kept true and the status the roll-up would have
-// written.
+// both ways. A status set by hand on a plan with linked work is replaced and
+// kept as hand_state; a plan on hold is listed with set_by_hand_kept true and
+// the status the roll-up would have written.
 //
 // The project is optional; empty rolls up every project. A project that is
 // given must be a registered alias (400 otherwise).

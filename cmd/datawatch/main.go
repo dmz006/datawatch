@@ -4268,7 +4268,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					httpServer.SetPlanRecords(prStore)
 					supervisorPlanRecords = prStore
 					// Daily plan-status reconcile: roll every plan up from its
-					// linked work; a status set by hand is kept.
+					// linked work; a status set by hand is replaced once work is linked; a hold is kept.
 					go func() {
 						ticker := time.NewTicker(24 * time.Hour)
 						defer ticker.Stop()
