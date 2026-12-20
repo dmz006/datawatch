@@ -321,6 +321,34 @@ func (l *LLM) ApplyModelMigration() {
 	}
 }
 
+// RemoveModelPair drops matching pairs from body["models"] and clears body["model"]
+// when it names the removed model and no kept pair uses it; the daemon would rebuild the list from it.
+func RemoveModelPair(body map[string]any, model, node string) {
+	models, _ := body["models"].([]any)
+	kept := make([]any, 0, len(models))
+	for _, m := range models {
+		if pair, ok := m.(map[string]any); ok {
+			if pair["model"] == model && (node == "" || pair["node"] == node) {
+				continue
+			}
+		}
+		kept = append(kept, m)
+	}
+	body["models"] = kept
+	if len(kept) == len(models) {
+		return
+	}
+	if single, _ := body["model"].(string); single != model {
+		return
+	}
+	for _, m := range kept {
+		if pair, _ := m.(map[string]any); pair["model"] == model {
+			return
+		}
+	}
+	body["model"] = ""
+}
+
 // kindInflightClass classifies an LLM kind for conservative default
 // caps when neither MaxInflight nor PlanTier pins a value.
 type kindInflightClass int

@@ -3235,6 +3235,8 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 		switch {
 		case status == PRDCompleted:
 			return m.completeFromChild(parent, t, child, emitSaved)
+		case status == PRDBuiltAwaitingProof:
+			return m.waitForChild(t, child.ID, status, emitSaved)
 		case (!m.cfg.AutoApproveChildren || status == PRDRunning || status == PRDPaused || status == PRDHeld) &&
 			status != PRDDraft && status != PRDFailed &&
 			status != PRDCancelled && status != PRDRejected && status != PRDArchived:
@@ -3359,12 +3361,16 @@ func (m *Manager) recurseChildPRD(ctx context.Context, parent *PRD, t *Task, spa
 
 	// Roll up child outcome onto the parent task.
 	updated, _ := m.store.GetPRD(child.ID)
-	// A paused child has not ended: the parent waits, and the child's
-	// completion after Resume reopens it.
-	var childPaused bool
-	m.store.WithLock(func() { childPaused = updated != nil && updated.Status == PRDPaused })
-	if childPaused {
-		return m.waitForChild(t, child.ID, PRDPaused, emitSaved)
+	// A paused or built child has not ended: the parent waits, and the child's
+	// completion reopens it.
+	var childStatus PRDStatus
+	m.store.WithLock(func() {
+		if updated != nil {
+			childStatus = updated.Status
+		}
+	})
+	if childStatus == PRDPaused || childStatus == PRDBuiltAwaitingProof {
+		return m.waitForChild(t, child.ID, childStatus, emitSaved)
 	}
 	done := time.Now()
 	m.store.WithLock(func() { t.CompletedAt = &done })
@@ -3404,8 +3410,11 @@ func (m *Manager) completeFromChild(parent *PRD, t *Task, child *PRD, emitSaved 
 // completes.
 func (m *Manager) waitForChild(t *Task, childID string, childStatus PRDStatus, emitSaved func(TaskStatus) error) error {
 	why := fmt.Sprintf("waiting for child PRD %s (%s) to complete", childID, childStatus)
-	if childStatus == PRDNeedsReview {
+	switch childStatus {
+	case PRDNeedsReview:
 		why = fmt.Sprintf("waiting for operator approval on child PRD %s", childID)
+	case PRDBuiltAwaitingProof:
+		why = fmt.Sprintf("waiting for child Automaton %s to land (built, awaiting proof)", childID)
 	}
 	var old TaskStatus
 	m.store.WithLock(func() {

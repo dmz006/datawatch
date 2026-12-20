@@ -4042,31 +4042,46 @@ Supported commands: `help`, `list`, `status <id>`, `tail <id>`, `send <id>: <msg
 
 ### MCP Channel Cleanup
 
-On daemon startup, old MCP channel registrations are removed from Claude's MCP
-config. This keeps the MCP server list from growing without bound.
+A claude-code session's own channel entry, `datawatch-<hostname>-<id>`, lives
+in its private launch file `<data_dir>/launch/<tmux session>/channel-mcp.json`
+and is passed to Claude with `--mcp-config`. It is not written into Claude's
+user-level config (`~/.claude.json`, or `$CLAUDE_CONFIG_DIR/.claude.json`),
+which every Claude process of the same user reads: a session started from it
+would load every other session's entry and its tool list. If the file cannot
+be written, that one session gets a user-level entry the old way and a warning
+in the daemon log.
 
-Claude's user-scope MCP list is shared by everything that runs as the same user,
-including other daemons with the same `hostname`. The daemon records each
-registration it makes in `<data_dir>/channel-mcp-registrations.json`. The
-cleanup removes an entry only when that record names it and no session start or
-resume has registered it in this daemon run:
+Earlier daemon versions did write one user-level entry per session. The cleanup
+removes what they left, on daemon start and again, in the background, after each
+claude-code launch. It reads the names in the user-level config (it does not
+write the file and does not run `claude mcp list`) and removes with
+`claude mcp remove <name> -s user` an entry only when all of these hold:
 
-- the legacy global `datawatch` entry;
-- with the native bridge, a `datawatch*` entry that still runs `channel.js`;
-- a `datawatch-<session>` entry whose session the daemon does not know.
+- its name is `datawatch-<this daemon's hostname>-<hex id>`, or this daemon's
+  data folder recorded it in `<data_dir>/channel-mcp-registrations.json`;
+- no session start in this daemon run has registered it;
+- the daemon does not know a live session with that id (a session in a terminal
+  state is not live);
+- no running process on the host names it in a `server:<name>` argument (the
+  sessions of another daemon on the same host).
 
-**Entries the record does not name stay.** That includes every entry made before
-the daemon kept a record, an old global `datawatch` entry among them, and entries
-made with another data folder. Remove one by hand:
-`claude mcp remove <name> -s user`.
+The same cleanup also removes the legacy global `datawatch` entry that this
+data folder recorded, and with the native bridge a recorded `datawatch*` entry
+that still runs `channel.js`. Those two still use `claude mcp list`, which
+connects to every MCP server in the list: one unreachable server holds that
+call for its connect timeout.
+
+**What stays:** entries with another hostname, any other name starting with
+`datawatch-`, the global `datawatch` entry when no record names it, and your
+own servers. Remove one by hand: `claude mcp remove <name> -s user`. To see
+what is configured, run `claude mcp list` (it connects to every server, so it
+can take a while); do not print the config file itself, it holds tokens.
 
 The cleanup runs beside the start, so the daemon answers while it is still
-running. It uses `claude mcp list`, which connects to every MCP server in that
-list: one unreachable server holds the command for its whole connect timeout. A
-list call is ended after 2 minutes and a removal after 30 seconds; a stop or
-restart of the daemon ends the running call and the processes it started. What
-was not removed is tried again at the next start. A daemon that is killed
-outright (SIGKILL or a crash) cannot end a running call.
+running. A removal is ended after 30 seconds, and a list call after 2 minutes;
+a stop or restart of the daemon ends the running call and the processes it
+started. What was not removed is tried again at the next launch or start. A
+daemon that is killed outright (SIGKILL or a crash) cannot end a running call.
 
 ### MCP config files the daemon writes
 
@@ -7944,7 +7959,7 @@ Reading the status: `waiting_for_slot`, `waiting_for_stage` and `waiting_for_ope
 
 ## Merge-pending check (finished Automata whose branch is not on main)
 
-When an Automaton finishes, its work lives on its own branch (`automaton/<id>`) in the worktree base repository (`worktree_base_repo`). Nothing about finishing puts that work on `main`, so a completed Automaton can look done while its commits are still only on the branch. The merge-pending check compares each finished Automaton's branch with `main` — completed Automata always, and archived, `needs_review`, `blocked` and `failed` Automata too while `merge_pending_include_terminal` is on (the default) — so an operator can see which finished Automata are waiting to be merged, from every surface at once. The check is a **read**: it never merges, deletes or pushes anything, and it is **off by default**.
+When an Automaton finishes, its work lives on its own branch (`automaton/<id>`) in the worktree base repository (`worktree_base_repo`). Nothing about finishing puts that work on `main`, so a completed Automaton can look done while its commits are still only on the branch. The merge-pending check compares each finished Automaton's branch with `main` — completed and built, awaiting proof, Automata always, and archived, `needs_review`, `blocked` and `failed` Automata too while `merge_pending_include_terminal` is on (the default) — so an operator can see which finished Automata are waiting to be merged, from every surface at once. The check is a **read**: it never merges, deletes or pushes anything, and it is **off by default**.
 
 **The five states.** The check asks git, read-only, how many commits the branch has that `main` does not (`git rev-list --count main..branch`), whether each of those commits' patches is already on `main` (`git cherry`), and whether each commit's subject line appears in `main`'s log. It then reports one state:
 
@@ -7970,7 +7985,7 @@ When an Automaton finishes, its work lives on its own branch (`automaton/<id>`) 
 
 **The shadow counters and leaving shadow mode.** The merge read also returns two counters over the whole persisted history (not only the kept 1000 rows): `shadow_decisions_total`, how many shadow decisions have been made, and `shadow_decisions_false`, how many `would_alert` decisions were later found false — their episode ended with the branch `empty` or `needs_look` instead of `merged`, so the alert they stood for would have been a false one (that decision is marked `found_false`). No new decisions accumulate while the mode is `off` (the counters keep the value the shadow run left them at), and both are still reported in `on` mode, so after the switch you can still see how the shadow run went. A **clean shadow window** is a period with a real number of decisions in which `shadow_decisions_false` stayed at 0 (or only rose for cases you checked and accept). After a clean window, switch to `on`; the switch applies on the next tick. The daemon does not switch for you: the default stays `off`, and moving to `on` is an operator decision.
 
-**Terminal states (`merge_pending_include_terminal`).** Archived, `needs_review`, `blocked` and `failed` Automata can also leave work on a branch that never reaches `main`. While `autonomous.automation.merge_pending_include_terminal` is on (default; an unset key reads true) the check covers them the same way as completed Automata, in shadow and in `on` mode. Their alert names the Automaton, its state and the branch, and is raised once per episode (a repeated tick never raises a second one). Their episode is kept in daemon memory rather than in a triage record, and a `failed` or `blocked` Automaton's existing triage record is left untouched. Set the key to `false` to keep the check to completed Automata only. It is a regular config key: the YAML config file, `PUT /api/config`, the MCP tool `autonomous_config_set` (`automation_merge_pending_include_terminal`), `datawatch config set`, the comm `configure` verb and the PWA Settings toggle all read and write it, and it is read live like the other two keys.
+**Terminal states (`merge_pending_include_terminal`).** Archived, `needs_review`, `blocked` and `failed` Automata can also leave work on a branch that never reaches `main`. While `autonomous.automation.merge_pending_include_terminal` is on (default; an unset key reads true) the check covers them the same way as completed and built, awaiting proof, Automata, in shadow and in `on` mode. Their alert names the Automaton, its state and the branch, and is raised once per episode (a repeated tick never raises a second one). Their episode is kept in daemon memory rather than in a triage record, and a `failed` or `blocked` Automaton's existing triage record is left untouched. Set the key to `false` to keep the check to completed and built, awaiting proof, Automata only. It is a regular config key: the YAML config file, `PUT /api/config`, the MCP tool `autonomous_config_set` (`automation_merge_pending_include_terminal`), `datawatch config set`, the comm `configure` verb and the PWA Settings toggle all read and write it, and it is read live like the other two keys.
 
 **The alert and when it fires.** In `on` mode, when a finished Automaton is `pending`, the check writes a merge-pending record stamped with the time it was first seen. Once that record has stood for `autonomous.automation.merge_pending_alert_minutes` (default 30), one `warn` alert is raised through the existing alert sink, the same path the triage alert uses. The alert is titled "Automaton `<name>` merge pending (`<state>`, branch `<branch>`)" and its body names the Automaton and its id, its state, the work branch, how many commits are not on `main`, the Automation it is a member of (when it is), how long it has been waiting, and states that nothing has been merged, deleted or pushed. The time of the alert is stamped on the record (`alerted_at`). It fires **once per episode**: it does not repeat while the Automaton stays pending. An episode ends when the branch leaves `pending`, whether it was merged (`merged`) or ended up `empty` or `needs_look`; the record is then cleared and a later pending episode alerts again. `0` turns the alert off: the record is still written and shown, but no alert is ever raised. A branch that is `unknown` changes nothing, neither starting nor ending an episode.
 

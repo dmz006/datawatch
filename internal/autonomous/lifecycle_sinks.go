@@ -141,6 +141,10 @@ func describeWarningEvent(ev LifecycleEvent) string {
 // warning kinds (scope_warning, guardrail_warn) have no status
 // transition and render through describeWarningEvent instead.
 func DescribeLifecycleEvent(ev LifecycleEvent) string {
+	// First: a worker's session event also names an Automaton and would read as its status change.
+	if ev.Level == LevelSession {
+		return describeSessionEvent(ev)
+	}
 	if ev.Kind == KindScopeWarning || ev.Kind == KindGuardrailWarn {
 		return describeWarningEvent(ev)
 	}

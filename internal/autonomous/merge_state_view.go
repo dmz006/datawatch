@@ -75,7 +75,7 @@ func (m *Manager) AutomatonMergeStateOf(id string, status PRDStatus, branch, bas
 // branch reads empty. p is the record when the caller has it; otherwise it is
 // read from the store, and only when the branch is ahead.
 func (m *Manager) automatonMergeState(id string, status PRDStatus, branch, base string, p *PRD) string {
-	if m == nil || (status != PRDCompleted && status != PRDArchived) || branch == "" {
+	if m == nil || (!keepsMergeRecord(status) && status != PRDArchived) || branch == "" {
 		return ""
 	}
 	key := id + "\x00" + string(status) + "\x00" + branch

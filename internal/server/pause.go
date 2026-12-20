@@ -49,6 +49,7 @@ func (s *HTTPServer) SetPause(p *pause.Store) {
 	}
 	if p != nil && s.operations != nil {
 		s.bindPauseOperations()
+		s.bindProductOperations()
 	}
 }
 

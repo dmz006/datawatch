@@ -172,11 +172,7 @@ func (s *Server) handleAutonomousDeploy(w http.ResponseWriter, r *http.Request) 
 	}
 	data := s.statePath()
 	body := deployStatusBody{Settings: deployConfigSurface(s.deployConfig()), RunEnabled: s.mergeDeployRunEnabled()}
-	if mergeRunMu.TryLock() {
-		mergeRunMu.Unlock()
-	} else {
-		body.Running = true
-	}
+	body.Running = daemonLandingGate.Busy()
 	st, ok, err := deploy.FileStore{Path: filepath.Join(data, "deploy", "state.json")}.Load()
 	if err == nil && ok {
 		body.Phase = string(st.Phase)
@@ -191,8 +187,8 @@ func (s *Server) handleAutonomousDeploy(w http.ResponseWriter, r *http.Request) 
 	writeJSONOK(w, body)
 }
 
-// handleAutonomousDeployRun serves POST /api/autonomous/deploy/run. It shares
-// the merge run lock, so a merge or a deploy already running answers 409.
+// handleAutonomousDeployRun serves POST /api/autonomous/deploy/run. It waits
+// until no project is landing, and a deploy already running answers 409.
 // While autonomous.merge_deploy_run_enabled is off it answers 403.
 func (s *Server) handleAutonomousDeployRun(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -224,11 +220,20 @@ func (s *Server) handleAutonomousDeployRun(w http.ResponseWriter, r *http.Reques
 		http.Error(w, b.Message(), http.StatusConflict)
 		return
 	}
-	if !mergeRunMu.TryLock() {
-		http.Error(w, "a merge or deploy is already running", http.StatusConflict)
+	release, err := daemonLandingGate.Alone(r.Context(), true)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
-	defer mergeRunMu.Unlock()
+	defer release()
+	// The switch or the pause may have changed while this request waited.
+	if s.refuseMergeDeployRun(w, r, deployRunSubject) {
+		return
+	}
+	if b, paused := s.operatorPauseBlock(repo); paused {
+		http.Error(w, b.Message(), http.StatusConflict)
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), deployRunTimeout)
 	defer cancel()

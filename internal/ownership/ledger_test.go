@@ -265,3 +265,24 @@ func TestRegisterRefusesAnIncompleteRow(t *testing.T) {
 		t.Fatalf("rows = %d, want only the complete one", len(got))
 	}
 }
+
+// Source: docs/howto/automaton-worktree-cleanup.md, "What the ownership pass finds": the pass reads every row of the ledger.
+func TestAllListsEveryRowWhateverItsState(t *testing.T) {
+	l, err := Open(t.TempDir(), nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := Ref{Level: LevelProduct, ID: "all-test"}
+	one, _ := l.Register(Row{Kind: KindFolder, Name: "/a", Owner: owner, EndsWhen: EndsWhen{Rule: EndsWithOwner}})
+	_, _ = l.Register(Row{Kind: KindFolder, Name: "/b", Owner: Ref{Level: LevelSession, ID: "s1"}, EndsWhen: EndsWhen{Rule: EndsWithOwner}})
+	if _, err := l.NeverMade(one.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(l.All()); got != 2 {
+		t.Fatalf("All() has %d rows, want 2", got)
+	}
+	var none *Ledger
+	if got := none.All(); got != nil {
+		t.Fatalf("a nil ledger listed %d rows", len(got))
+	}
+}

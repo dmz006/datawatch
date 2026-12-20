@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/autonomous/statusmodel"
 )
 
 func newAutonomousCmd() *cobra.Command {
@@ -1079,6 +1080,9 @@ autonomous.shipped.filter_default view applies (all / shipped / unshipped).`,
 			for _, line := range autonomous.MergeStateListLines(body) {
 				_, _ = fmt.Fprintln(note, "branch not merged: "+line)
 			}
+			for _, line := range statusDetailListLines(body) {
+				_, _ = fmt.Fprintln(note, line)
+			}
 			return nil
 		},
 	}
@@ -1283,6 +1287,9 @@ func newAutonomousPRDGetCmd() *cobra.Command {
 			for _, line := range autonomous.PlanningFailureLines(body) {
 				_, _ = fmt.Fprintln(out, line)
 			}
+			if line := statusDetailGetLine(body); line != "" {
+				_, _ = fmt.Fprintln(out, line)
+			}
 			if line := autonomous.MergeStateGetLine(body); line != "" {
 				_, _ = fmt.Fprintln(out, line)
 			}
@@ -1315,6 +1322,50 @@ func newAutonomousPRDGetCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&detail, "detail", "", "Detail level: summary (no spec text), tasks (task statuses) or full (default: the daemon's full view). full returns the PRD spec, every story description and every task spec whole and uncut — read full before editing a spec; edits carrying a capped view's truncation marker are refused here and by the daemon")
 	return cmd
+}
+
+func statusDetailText(raw []byte) string {
+	var v struct {
+		StatusDetail statusmodel.Detail `json:"status_detail"`
+	}
+	if json.Unmarshal(raw, &v) != nil {
+		return ""
+	}
+	return v.StatusDetail.Text
+}
+
+func statusDetailGetLine(body []byte) string {
+	if text := statusDetailText(body); text != "" {
+		return "status: " + text
+	}
+	return ""
+}
+
+func statusDetailListLines(body []byte) []string {
+	var v struct {
+		PRDs []json.RawMessage `json:"prds"`
+	}
+	if json.Unmarshal(body, &v) != nil {
+		return nil
+	}
+	var out []string
+	for _, row := range v.PRDs {
+		text := statusDetailText(row)
+		if text == "" {
+			continue
+		}
+		var h struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		}
+		_ = json.Unmarshal(row, &h)
+		name := h.ID
+		if h.Title != "" {
+			name = h.Title + " (" + h.ID + ")"
+		}
+		out = append(out, name+": "+text)
+	}
+	return out
 }
 
 // prdPushLine renders the one-line git push status for prd-get from the

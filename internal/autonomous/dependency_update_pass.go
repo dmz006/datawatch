@@ -99,8 +99,7 @@ func (c *Coordinator) dependencyUpdateFinished(id string) (finished bool, status
 	}
 	var st PRDStatus
 	c.m.readLocked(func() { st = prd.Status })
-	switch st {
-	case PRDCompleted, PRDFailed, PRDCancelled, PRDRejected, PRDArchived:
+	if st == PRDFailed || ClassOfPRDStatus(st) != StatusClassOpen {
 		return true, string(st)
 	}
 	return false, string(st)

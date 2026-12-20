@@ -63,6 +63,16 @@ and written to the audit log with who and when.
 **Pause all** is the global pause. **Resume all** (`--all`, `all=true`, `resume all`)
 clears the global pause and every project pause in one action.
 
+## When a pause lifts
+
+The check for [false protected-path holds](automaton-protected-paths.md#the-check-at-daemon-start)
+runs at daemon start and skips whatever is paused then. So every resume that
+clears a pause, of one project or of everything, from any surface, runs it
+again. A project that is still paused is left alone. An Automaton with a
+released task runs on. The daemon log line `pause lifted: released N
+false-positive protected-paths hold(s)` names the released tasks. The resume
+does not wait for the check.
+
 ## Which server a pause goes to
 
 A pause belongs to the daemon it is sent to. It stops that daemon from placing new

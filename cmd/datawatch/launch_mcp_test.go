@@ -203,8 +203,8 @@ func TestLaunch_SessionEndRemovesOnlyItsOwnLaunchFolder(t *testing.T) {
 	if hits := filesHolding(t, f.dataDir, "token-of-session-a"); len(hits) > 0 {
 		t.Errorf("ended session's token still on disk: %v", hits)
 	}
-	if len(filesHolding(t, f.dataDir, "token-of-session-b")) != 1 {
-		t.Error("the live session's launch file was removed")
+	if len(filesHolding(t, f.dataDir, "token-of-session-b")) != 2 {
+		t.Error("the live session's launch files (its profile file and its channel file) were not both kept")
 	}
 	if got := channel.LaunchMCPServers(b.TmuxSession, project)[channel.ProjectMCPEntryName]; got.Env["DATAWATCH_TOKEN"] != "token-of-session-b" {
 		t.Errorf("live session lost its entry after the other one ended: %+v", got)
@@ -244,4 +244,64 @@ func TestLaunch_StaleDaemonEntryRemovedAndHandAddedEntryKept(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Source: docs/datawatch-definitions.md, the claude-code channel entry: every claude-code session gets a private
+// channel file with only its own entry, the project .mcp.json none, and its end removes the file.
+func TestLaunch_ClaudeSessionsGetOnlyTheirOwnChannelFile(t *testing.T) {
+	channel.SetBinaryHint("/opt/datawatch-channel")
+	t.Cleanup(func() { channel.SetBinaryHint("") })
+	f := newLaunchMCPFixture(t)
+	project := t.TempDir()
+	writeProjectMCP(t, project, `{"mcpServers":{"operator-tool":{"command":"/bin/tool","args":[]}}}`)
+	plain := launchMCPSession("aaaa", "claude-code", project, false)
+	profiled := launchMCPSession("bbbb", "claude-code", project, true)
+	fallen := launchMCPSession("cccc", "claude-code", project, true)
+	fallen.ProfileFallbackReason = "apply worker profile: write failed"
+	for _, s := range []*session.Session{plain, profiled, fallen} {
+		f.preLaunch(t, s, "token-of-"+s.ID, nil)
+	}
+	for _, s := range []*session.Session{plain, profiled, fallen} {
+		path := channel.SessionChannelConfigPath(s.TmuxSession)
+		if path != filepath.Join(f.dataDir, "launch", s.TmuxSession, channel.SessionChannelFileName) {
+			t.Fatalf("%s: channel file = %q", s.FullID, path)
+		}
+		servers := channel.SessionChannelServers(s.TmuxSession)
+		if len(servers) != 1 || servers["datawatch-"+s.FullID].Env["CLAUDE_SESSION_ID"] != s.FullID {
+			t.Errorf("%s: channel file holds %v, want only its own entry", s.FullID, servers)
+		}
+		if servers["datawatch-"+s.FullID].Env["DATAWATCH_TOKEN"] != "token-of-"+s.ID {
+			t.Errorf("%s: channel file holds another session's token", s.FullID)
+		}
+	}
+	for name := range projectMCPServers(t, project) {
+		if strings.HasPrefix(name, "datawatch") {
+			t.Errorf("project .mcp.json holds %q", name)
+		}
+	}
+	endSessionMCPFiles(plain, f.dataDir)
+	if channel.SessionChannelConfigPath(plain.TmuxSession) != "" {
+		t.Error("the ended session's channel file stayed")
+	}
+	if channel.SessionChannelConfigPath(profiled.TmuxSession) == "" {
+		t.Error("another session's channel file went with it")
+	}
+}
+
+// Source: docs/datawatch-definitions.md, the claude-code channel entry: the idle check knows a plain
+// session's own bridge from its channel file.
+func TestLaunch_IdleCheckKnowsThePlainSessionsChannelServer(t *testing.T) {
+	channel.SetBinaryHint("/opt/datawatch-channel")
+	t.Cleanup(func() { channel.SetBinaryHint("") })
+	f := newLaunchMCPFixture(t)
+	project := t.TempDir()
+	s := launchMCPSession("gggg", "claude-code", project, false)
+	f.preLaunch(t, s, "token-g", nil)
+	want := channel.SessionChannelServers(s.TmuxSession)["datawatch-"+s.FullID]
+	for _, spec := range sessionLaunchMCPSpecs(s.TmuxSession, project) {
+		if spec.Command == want.Command && spec.Env["CLAUDE_SESSION_ID"] == s.FullID {
+			return
+		}
+	}
+	t.Fatalf("idle check does not know the session's own bridge %+v", want)
 }

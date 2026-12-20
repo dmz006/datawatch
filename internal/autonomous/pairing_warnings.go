@@ -117,11 +117,7 @@ func dedupeStrings(ids []string) []string {
 // will not decompose again. Failed PRDs are not finished: they can be reset
 // and re-run.
 func prdFinishedForPairing(s PRDStatus) bool {
-	switch s {
-	case PRDCompleted, PRDCancelled, PRDRejected, PRDArchived:
-		return true
-	}
-	return false
+	return ClassOfPRDStatus(s) != StatusClassOpen
 }
 
 // pairingDecomposeRefs groups the non-finished PRDs by the decompose backend

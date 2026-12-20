@@ -1,6 +1,6 @@
 // GH#202 — channel registrations hijacked across sessions.
 //
-// Session channel MCP servers register at `claude mcp add --scope user`
+// Session channel MCP servers used to register at `claude mcp add --scope user`
 // (GH#128/v8.12.0: a per-session CLAUDE_CONFIG_DIR broke auth/onboarding
 // worse than this). That means every Claude process on a host loads every
 // session's channel entry, so a stray duplicate bridge process can call

@@ -434,8 +434,9 @@ blank lines changed. The start-up check below asks for more.
 
 ### The check at daemon start
 
-When the daemon starts, it looks once at the tasks still held on a protected
-path. A held path is cleared only if it passes the test above and also shows a
+When the daemon starts, and again each time a
+[pause lifts](pause-new-work.md#when-a-pause-lifts), it looks once at the tasks
+still held on a protected path. A held path is cleared only if it passes the test above and also shows a
 real daemon change: the two versions differ, and at least one of them carries a
 daemon section. An empty diff proves nothing, and neither does a change to
 blank lines alone in a file the daemon never wrote into. If every held path is
@@ -455,7 +456,8 @@ in the queue. The hold always stays when:
 - the hold came from the `block` action, which stores no base commit;
 - the project or Automaton is paused: a pause holds no restart, so the check
   leaves the hold and the question alone; answer the question yourself, or
-  the next start will check it again.
+  it is checked again when a daemon or project pause lifts and at the next
+  start. Resuming one paused Automaton does not run the check.
 
 ## Checkpoint entries in the rules file
 

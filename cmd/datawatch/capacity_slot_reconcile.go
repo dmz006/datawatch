@@ -47,8 +47,8 @@ type automatonFinishedFn func(unitID string) bool
 func (f automatonFinishedFn) AutomatonFinished(id string) bool { return f(id) }
 
 // managerAutomatonFinished reports whether the unit (a task or an Automaton)
-// is in a terminal state in the autonomous manager's store. An unknown id is
-// not finished.
+// needs no worker: it is terminal, or built and only waiting to land. An unknown
+// id is not finished.
 func managerAutomatonFinished(amgr *autonomous.Manager) automatonFinishedFn {
 	return func(unitID string) bool {
 		if amgr == nil || amgr.Store() == nil {
@@ -68,7 +68,8 @@ func managerAutomatonFinished(amgr *autonomous.Manager) automatonFinishedFn {
 			var status autonomous.PRDStatus
 			st.WithLock(func() { status = p.Status })
 			switch status {
-			case autonomous.PRDCompleted, autonomous.PRDCancelled, autonomous.PRDArchived, autonomous.PRDFailed:
+			case autonomous.PRDCompleted, autonomous.PRDCancelled, autonomous.PRDArchived, autonomous.PRDFailed,
+				autonomous.PRDBuiltAwaitingProof:
 				return true
 			}
 		}

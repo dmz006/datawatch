@@ -32,9 +32,8 @@ type launchMCPInput struct {
 // launch folder; the project .mcp.json gets the configured extras and no
 // datawatch entry.
 //
-// claude-code without a profile needs no file entry: its bridge is registered
-// per session (channel.RegisterSessionMCP), and a project "datawatch" entry
-// would spawn a second bridge on the default port.
+// Every claude-code session also gets its own channel file, kept apart: a non-strict launch
+// that loaded a "datawatch" entry would start a second bridge on the default port.
 func wireSessionMCPFiles(sess *session.Session, in launchMCPInput) {
 	// A file left by an earlier run under this name never carries into this one.
 	if err := channel.RemoveSessionMCPConfig(in.DataDir, sess.TmuxSession); err != nil {
@@ -82,10 +81,32 @@ func wireSessionMCPFiles(sess *session.Session, in launchMCPInput) {
 		}
 	}
 
+	if claude {
+		if path, err := channel.WriteSessionChannelConfig(in.DataDir, sess.TmuxSession, sess.FullID, in.ChannelJSPath, in.Env); err != nil {
+			fmt.Printf("[warn] session %s: channel file not written: %v\n", sess.FullID, err)
+		} else {
+			fmt.Printf("[channel] session %s: its channel entry is in its launch file %s (%s bridge)\n", sess.FullID, path, channel.BridgeKind())
+		}
+	}
+
 	// Extra MCP servers stay in the project file (no datawatch entry).
 	if err := channel.InjectExtrasIntoMCPConfig(sess.ProjectDir, in.Extras); err != nil {
 		fmt.Printf("[warn] session %s: %v\n", sess.FullID, err)
 	}
+}
+
+// ensureChannelEntry keeps a launch from naming a server that exists nowhere: without the channel file the entry
+// goes to the user config the old way; with it, an entry an earlier build left there under that name is removed.
+func ensureChannelEntry(sess *session.Session, channelJSPath string, env map[string]string) {
+	if channel.SessionChannelConfigPath(sess.TmuxSession) != "" {
+		channel.DropUserEntry(sess.FullID)
+		return
+	}
+	if err := channel.RegisterSessionMCP(sess.FullID, channelJSPath, env); err != nil {
+		fmt.Printf("[warn] register session MCP %s: %v\n", sess.FullID, err)
+		return
+	}
+	fmt.Printf("[warn] session %s: no channel file, registered its entry at user scope\n", sess.FullID)
 }
 
 // endSessionMCPFiles removes what belongs to one ended session: its private
@@ -108,6 +129,9 @@ func endSessionMCPFiles(sess *session.Session, dataDir string) {
 func sessionLaunchMCPSpecs(tmuxSession, projectDir string) []channel.MCPServerSpec {
 	specs := sessionOwnMCPServers(projectDir)
 	for _, spec := range channel.SessionMCPServers(tmuxSession) {
+		specs = append(specs, spec)
+	}
+	for _, spec := range channel.SessionChannelServers(tmuxSession) {
 		specs = append(specs, spec)
 	}
 	return specs

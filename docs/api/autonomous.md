@@ -78,7 +78,7 @@ GET    /api/autonomous/timeline[?project=&automaton=&stage=&kind=&tag=]  the Aut
 GET    /api/autonomous/lane-fill[?limit=N]  lane fill status: mode, lanes, queued eligible counts, pool evidence, newest decisions and idle alerts; limit 1..1000 (default 50), 400 outside that range
 GET    /api/autonomous/request-watch[?session=&automaton=]  model request progress: the watch settings in effect and one observation per watched worker or verifier session (state, time without progress, summary); read-only, makes no model call
 GET    /api/autonomous/deploy              deploy state: effective settings, whether a merge or deploy is running, last phase and outcome, any deferral, snapshot time and SHA-256
-POST   /api/autonomous/deploy/run          start the deploy sequence for the current build now; answers {status, note, error?}; 409 while a merge or deploy is running
+POST   /api/autonomous/deploy/run          start the deploy sequence for the current build now; answers {status, note, error?}; 409 while a deploy is running or waiting, or work is paused
 POST   /api/autonomous/merge/run           run a merge through the resolved merge pipeline: body {project?, title, branches}; answers {run, error?}; each step is recorded in pipeline_runs of the merge state
 GET    /api/autonomous/merge               merge state of finished Automata work branches: mode, alert_minutes, automata, shadow_decisions, merge_lock (the lock held on the base repository by a running merge, omitted when none); read-only, never runs git
 GET    /api/autonomous/merge/shadow        shadow merge state per project: stored plans, stored comparisons, per-release-size matched/different counts and the agreement streak (`length`, `total`, `threshold`, `met`); read-only, stores only
@@ -139,7 +139,8 @@ never matches a `peer` filter. The same field is the `peer` parameter of the MCP
 lifecycle events resource. No CLI flag, comm verb, `autonomous_subscribe` field
 or PWA control sets it yet.
 
-`filter.level` narrows to `prd` or `task` events, and the `sink` is
+`filter.level` narrows to `prd`, `task`, `automation` or `session` events,
+and the `sink` is
 where matching events are delivered (`comm` = the notify pipeline, `session`
 = a datawatch-managed session, `topic` = the push-topic bus, `alert` = the
 in-app alerts store). With `sink.type = session`, `action` may type
@@ -169,6 +170,7 @@ all derive from it, so a kind exists in one place or not at all. The groups:
 | `review` | `prd.needs_review`, `task.awaiting_approval`, `task.review_needed`, `judge.verdict_block`, `judge.verdict_warn`, `judge.verdict_pass`, `task.final_gate_failed`, `question.answered`, `question.withdrawn` |
 | `capacity` | `task.waiting_capacity`, `task.capacity_wait_too_long` |
 | `budget` | `burn_guard.rung_changed` |
+| `session` | `session.started`, `session.state_changed`, `session.finish_signalled`, `session.ended` (level `session`, see below) |
 
 `task.looping` is listed and emitted but is not accepted by a subscription
 filter (it was never part of the stored filter set). `prd.updated` is a
@@ -187,6 +189,17 @@ changes a status, a verdict or a gate outcome.
 | `burn_guard.rung_changed` | prd (no `prd_id`) | The burn guard's rung in force changed on a tick. Equal rungs emit nothing. With no Automaton to resolve, the **global** notify tier alone decides whether it is delivered, so list it in `autonomous.notify.default_events` | `old_status` / `new_status`: the old and new rung (empty = none applied); `details` |
 | `judge.verdict_block` / `judge.verdict_warn` / `judge.verdict_pass` | prd, or task when the verdict was on a task | A guardrail judge verdict with that outcome was recorded and saved. For a story-scoped verdict `story_id` is set with level `prd` | `guardrail`, `verdict` (outcome, summary, issues), `decision` — the same shape as `guardrail_warn` |
 | `task.final_gate_failed` | task | A final gate task finished without passing | `details`: `final gate failed: <reason>` |
+
+The session kinds have level `session` and are not notify events. Only a
+filter that names the level `session` or one of these kinds receives them;
+`filter.session_id` selects one session. Nothing raises them yet.
+
+| Kind | When it fires |
+|---|---|
+| `session.started` | A session started |
+| `session.state_changed` | A session moved to a different state |
+| `session.finish_signalled` | A session's worker signalled that it finished; the session has not ended yet |
+| `session.ended` | A session ended |
 
 A plugin or another Go user of the package may **extend** the registry at
 start-up with `autonomous.RegisterEventKind` (kind name of lowercase
@@ -2216,7 +2229,7 @@ Neither of these two reads takes a query parameter or merges, deletes or pushes.
 
 ### `POST /api/autonomous/merge/run`
 
-Runs a merge of `branches` (in order) in the configured worktree base repo through the pipeline in effect: the project's own file, else the daemon record, else the built-in pipeline, as `autonomous.merge_pipeline` sets. The built-in pipeline reproduces the merge helper script. A conflict is settled by `autonomous.merge_pipeline.conflict_policy`; the version files the release-version step edits come from `autonomous.merge_pipeline.version_files` (none by default). Tag, push, deploy and hook steps run only when the pipeline lists them. The run is synchronous and answers `200` with `{"run": {...}, "error": "..."}` — a failing step is in `run.steps`, not an HTTP error. Other answers: `405` (not POST, `Allow: POST`), `503` (Automata disabled, or no worktree base repo), `403` (federated peer without the autonomous write capability), `409` (a merge is already running). Every step (step, start, end, result) and the source in effect is listed under `pipeline_runs` of `GET /api/autonomous/merge`, newest run first; secrets are removed from the recorded text.
+Runs a merge of `branches` (in order) in the configured worktree base repo through the pipeline in effect: the project's own file, else the daemon record, else the built-in pipeline, as `autonomous.merge_pipeline` sets. The built-in pipeline reproduces the merge helper script. A conflict is settled by `autonomous.merge_pipeline.conflict_policy`; the version files the release-version step edits come from `autonomous.merge_pipeline.version_files` (none by default). Tag, push, deploy and hook steps run only when the pipeline lists them. The run is synchronous and answers `200` with `{"run": {...}, "error": "..."}` — a failing step is in `run.steps`, not an HTTP error. Other answers: `405` (not POST, `Allow: POST`), `503` (Automata disabled, or no worktree base repo), `403` (federated peer without the autonomous write capability), `409` (another run holds the project's merge lock, the operator paused new work, or the request ended while it waited for a deploy). Every step (step, start, end, result) and the source in effect is listed under `pipeline_runs` of `GET /api/autonomous/merge`, newest run first; secrets are removed from the recorded text.
 
 ### Deploy after ship
 
@@ -2229,7 +2242,7 @@ Read-only; a federated peer needs the autonomous read capability (`403` otherwis
 | Field | Type | Meaning |
 |---|---|---|
 | `settings` | object | The seven keys as text; the two timeouts have their defaults (`10m`, `2m`) filled in |
-| `running` | bool | A merge or deploy is running now |
+| `running` | bool | A project is landing, or a deploy waits or runs |
 | `phase` | string | Last phase: `deferred`, `restarting`, `install_failed`, `restart_failed`, `done`, `rolled_back` or `rollback_failed`; absent when no deploy is recorded |
 | `outcome` | string | Last recorded outcome: `ok`, `rolled_back` or `rollback_failed`; absent when none |
 | `deferred` | object | Present in the `deferred` phase: `reason` and `at` |
@@ -2237,7 +2250,7 @@ Read-only; a federated peer needs the autonomous read capability (`403` otherwis
 
 #### `POST /api/autonomous/deploy/run`
 
-Takes no body. Runs the deploy for the current build in the configured worktree base repo, the same step the merge pipeline's deploy step runs, under the merge run lock. Needs the autonomous write capability (`403` otherwise). Answers `200`:
+Takes no body. Runs the deploy for the current build in the configured worktree base repo, the same step the merge pipeline's deploy step runs. It waits until no project is landing; while it waits or runs, new merge runs wait for it. Needs the autonomous write capability (`403` otherwise). Answers `200`:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -2245,7 +2258,7 @@ Takes no body. Runs the deploy for the current build in the configured worktree 
 | `note` | string | What happened, in plain words |
 | `error` | string | Present only when the step returned an error |
 
-Other answers: `405` (`Allow` names the right method), `503` (Automata disabled, or no worktree base repo), `409` (a merge or deploy is already running). A `restarting` answer means the restart command ran; the health check and any rollback finish after the daemon is back.
+Other answers: `405` (`Allow` names the right method), `503` (Automata disabled, or no worktree base repo), `409` (a deploy is already running or waiting, or the operator paused new work). A `restarting` answer means the restart command ran; the health check and any rollback finish after the daemon is back.
 
 The same reads and writes: MCP `autonomous_deploy_get` and `autonomous_deploy_run` (no arguments), the command line `datawatch autonomous deploy show|run` (`--json`), and the chat verb `autonomous deploy [show|run]`.
 

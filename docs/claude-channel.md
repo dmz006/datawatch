@@ -103,8 +103,9 @@ datawatch over MCP protocol — independently of the terminal.
 
 **Per-session architecture:** Each session's channel server binds to a random available
 port, eliminating port conflicts and enabling true multi-session support. The global
-MCP registration (`claude mcp add ... datawatch`) has been removed — channel servers
-are now scoped to individual sessions. If a channel server fails to start, datawatch
+Neither a global nor a per-session registration (`claude mcp add`) is written any more:
+a session's channel server is its own entry in its private launch file, passed with
+`--mcp-config`, so channel servers are scoped to individual sessions. If a channel server fails to start, datawatch
 automatically retries up to `mcp.max_retries` times (default: 3) with exponential
 backoff.
 

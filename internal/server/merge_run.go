@@ -19,7 +19,6 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/alerts"
@@ -87,6 +86,17 @@ func mergeArea(ctx context.Context, src interface{ MergeBaseRepo() string }, pro
 	return mergeAreaAt(src.MergeBaseRepo(), project), nil
 }
 
+func mergeProjectOf(src any, automaton, repo string) string {
+	if pl, ok := src.(interface {
+		EffectiveProject(id string) (project, source string)
+	}); ok && automaton != "" {
+		if project, _ := pl.EffectiveProject(automaton); strings.TrimSpace(project) != "" {
+			return strings.TrimSpace(project)
+		}
+	}
+	return filepath.Base(repo)
+}
+
 func mergeAreaAt(folder, project string) workarea.Area {
 	return workarea.Area{Project: project, Place: workarea.Place{Machine: workarea.MachineLocal, Path: folder}}
 }
@@ -122,9 +132,6 @@ type mergeRunBody struct {
 
 // mergeReconcileTimeout bounds one pass over the push journal.
 const mergeReconcileTimeout = 5 * time.Minute
-
-// mergeRunMu allows one merge run at a time.
-var mergeRunMu sync.Mutex
 
 // newMergeRunner builds the Runner for one project from the operator's
 // settings. Nothing here names a repository or path: the project directory is
@@ -299,7 +306,7 @@ func (s *Server) handleAutonomousMergeRun(w http.ResponseWriter, r *http.Request
 	}
 	project := body.Project
 	if project == "" {
-		project = filepath.Base(repo)
+		project = mergeProjectOf(mr, body.Automaton, repo)
 	}
 	area, err := mergeArea(r.Context(), mr, project)
 	if err != nil {
@@ -312,18 +319,24 @@ func (s *Server) handleAutonomousMergeRun(w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
-	if !mergeRunMu.TryLock() {
-		http.Error(w, "a merge is already running", http.StatusConflict)
+	hold, err := daemonLandingGate.Shared(r.Context())
+	if err != nil {
+		http.Error(w, "gave up waiting for a deploy to finish: "+err.Error(), http.StatusConflict)
 		return
 	}
-	defer mergeRunMu.Unlock()
+	defer hold.Release()
 
 	ctx, cancel := context.WithTimeout(r.Context(), mergeRunTimeout)
 	defer cancel()
 	res, err := newMergeRunner(mr, s.mergePipelineConfig(), area, s.statePath(), s.mergeShipRunner(), s.planRecordsOption(), s.gitHostsOption(),
-		withMergeSwitch(func() bool { return s.cfg != nil && s.cfg.Autonomous.MergeDeployRunEnabled })).Run(ctx, mergepipeline.RunRequest{
+		withMergeSwitch(func() bool { return s.cfg != nil && s.cfg.Autonomous.MergeDeployRunEnabled }),
+		withDeployAfterLanding(hold)).Run(ctx, mergepipeline.RunRequest{
 		Title: body.Title, Branches: body.Branches, AutomatonID: body.Automaton,
 	})
+	if errors.Is(err, autonomous.ErrMergeLockHeld) {
+		http.Error(w, res.Run.Reason, http.StatusConflict)
+		return
+	}
 	if err == nil && body.Automaton != "" {
 		writePostShipTriageNotes(mr, body.Automaton, res.Run)
 	}

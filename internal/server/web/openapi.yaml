@@ -3911,7 +3911,7 @@ paths:
       description: |
         Starts the deploy sequence (snapshot, build, wait for final-gate tasks,
         install, restart) for the current build, the same step the merge pipeline
-        runs after a ship. It takes no body and shares the merge run lock. An empty
+        runs after a ship. It takes no body. It waits until no project is landing; while it waits or runs, new merge runs wait for it. An empty
         setting means that step does nothing; with no build, install or restart
         command set the answer is `skipped`. `restarting` means the restart command
         ran; the health check and any rollback finish after the daemon is back. A
@@ -3931,7 +3931,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403": {description: "autonomous.merge_deploy_run_enabled is off, or a federated peer lacks the autonomous write capability"}
         "405": {description: Method not allowed}
-        "409": {description: "A merge or deploy is already running, or the operator paused new work (the body names the pause)"}
+        "409": {description: "A deploy is already running or waiting, or the operator paused new work (the body names the pause)"}
         "503": {description: Automata is disabled, or no worktree base repository is set}
 
   /api/autonomous/merge/run:
@@ -3959,7 +3959,7 @@ paths:
             schema:
               type: object
               properties:
-                project: {type: string, description: "Project for per-project settings; empty uses the base repository's directory name"}
+                project: {type: string, description: "Project for per-project settings; empty uses the Automaton's project, else the base repository's directory name"}
                 title: {type: string}
                 branches: {type: array, items: {type: string}}
                 automaton: {type: string, description: "The Automaton the run belongs to"}
@@ -3975,7 +3975,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403": {description: "autonomous.merge_deploy_run_enabled is off, or a federated peer lacks the autonomous write capability"}
         "405": {description: Method not allowed}
-        "409": {description: "A merge is already running, or new work is paused by the operator in the base repository or in the run's folder"}
+        "409": {description: "Another run holds the project's merge lock (the body names it), the operator paused new work (the body names the pause), or the request ended while it waited for a deploy"}
         "503": {description: Automata is disabled, or no worktree base repository is set}
 
   /api/autonomous/merge-pipeline:
@@ -9732,12 +9732,13 @@ paths:
                 owner: {type: string, description: "Optional owner tag; also usable as the list filter."}
                 filter:
                   type: object
-                  description: "At least one of kinds or level; level is prd|task|automation."
+                  description: "At least one of kinds or level; level is prd|task|automation|session. Session-level events are delivered only to a filter that names that level or one of its kinds."
                   properties:
                     kinds: {type: array, items: {type: string}, description: "Known lifecycle event kinds."}
                     level: {type: string}
                     prd_id: {type: string}
                     task_id: {type: string}
+                    session_id: {type: string, description: "Only events of this session. Needs kinds or level as well."}
                 sink:
                   type: object
                   description: "comm, session, topic, alert or mcp_queue target."
@@ -12186,7 +12187,7 @@ paths:
         "404": {description: Not found}
     put:
       summary: Update an LLM registry entry
-      description: A body that omits roles keeps the stored roles; an empty list clears them.
+      description: A body that omits roles keeps the stored roles; an empty list clears them. A body with a `models` list replaces the stored list; a body without `models` keeps it.
       operationId: llmsUpdate
       tags: [LLMs]
       requestBody:
@@ -12813,6 +12814,103 @@ paths:
       responses:
         "200": {description: OK. cleared counts the pauses removed}
         "403": {description: Refused because the caller is not the operator, with the reason}
+  /api/products:
+    get:
+      summary: List products by title, archived ones left out unless asked. A product groups registered projects; it has no stored status. Needs autonomous:read
+      operationId: productList
+      tags: [Singletons]
+      parameters:
+        - {name: include_archived, in: query, required: false, schema: {type: string, enum: ["1", "true"]}, description: Also list archived products}
+        - {name: archived_only, in: query, required: false, schema: {type: string, enum: ["1", "true"]}, description: List archived products only}
+      responses:
+        "200": {description: "OK. { products: [product] }"}
+        "503": {description: Plan records are not available}
+    post:
+      summary: Create a product, a named group of registered projects with an optional goal, relations between its projects and a release plan as its roadmap. A project belongs to at most one product. Needs autonomous:write
+      operationId: productCreate
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, description: The product's name; unique among products}
+                goal: {type: string}
+                projects:
+                  type: array
+                  items: {type: string}
+                  description: Registered project names
+                relations:
+                  type: array
+                  items: {$ref: "#/components/schemas/ProductRelation"}
+                roadmap_plan: {type: string, description: A release plan (id, uid or title)}
+      responses:
+        "200": {description: OK. The product}
+        "400": {description: Missing title, an unregistered project, a relation that names a project outside the product, or a roadmap plan that is not a release plan}
+        "403": {description: The caller lacks autonomous:write}
+        "409": {description: The title is taken, or a project already belongs to another product}
+  /api/products/get:
+    get:
+      summary: Show one product by id, uid or title. Needs autonomous:read
+      operationId: productGet
+      tags: [Singletons]
+      parameters:
+        - {name: ref, in: query, required: true, schema: {type: string}, description: The product's id, uid or title}
+      responses:
+        "200": {description: OK. The product}
+        "400": {description: ref is missing}
+        "404": {description: No product matches}
+  /api/products/update:
+    post:
+      summary: Change a product's title, goal, projects, relations or roadmap plan. A field left out keeps its value and a list is replaced whole; a refused call changes nothing. Needs autonomous:write
+      operationId: productUpdate
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref]
+              properties:
+                ref: {type: string, description: The product's id, uid or title}
+                title: {type: string}
+                goal: {type: string}
+                projects:
+                  type: array
+                  items: {type: string}
+                relations:
+                  type: array
+                  items: {$ref: "#/components/schemas/ProductRelation"}
+                roadmap_plan: {type: string}
+      responses:
+        "200": {description: OK. The product}
+        "400": {description: ref is missing, an unregistered project, or a relation that names a project outside the product}
+        "403": {description: The caller lacks autonomous:write}
+        "404": {description: No product matches}
+        "409": {description: The title is taken, or a project already belongs to another product}
+  /api/products/archive:
+    post:
+      summary: Archive a product. It leaves the default list, keeps its projects and can still be edited. Needs autonomous:write
+      operationId: productArchive
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref]
+              properties:
+                ref: {type: string, description: The product's id, uid or title}
+                reason: {type: string}
+      responses:
+        "200": {description: OK. The product}
+        "403": {description: The caller lacks autonomous:write}
+        "404": {description: No product matches}
   /api/usage-backoff:
     get:
       summary: Active per-backend usage back-off flags, effective config (mode, max_wait_minutes, reserve_for_review, reserve_tokens_per_hour), the reserve array (current-window per-hour reserve usage per backed-off backend; omitted when the review-reserve gate is not wired or no flag is live), pattern staleness (patterns_version, patterns_stale) and claude_cli_version
@@ -15338,6 +15436,14 @@ components:
             example: "unauthorized"
 
   schemas:
+    ProductRelation:
+      type: object
+      required: [from_project, to_project, kind]
+      properties:
+        from_project: {type: string}
+        to_project: {type: string, description: A different project of the same product}
+        kind: {type: string, enum: [parity, integration, depends_on]}
+        note: {type: string}
     DeliverySendResult:
       type: object
       properties:
@@ -16239,7 +16345,7 @@ components:
           type: object
           description: "The seven autonomous.deploy keys as text; the two timeouts have their defaults filled in"
           additionalProperties: true
-        running: {type: boolean, description: "A merge or deploy is running now"}
+        running: {type: boolean, description: "A project is landing, or a deploy waits or runs"}
         run_enabled: {type: boolean, description: "autonomous.merge_deploy_run_enabled: whether a merge run or deploy run request may act"}
         phase: {type: string, enum: [deferred, restarting, install_failed, restart_failed, done, rolled_back, rollback_failed], description: "Phase of the last deploy; absent when none is recorded"}
         outcome: {type: string, enum: [ok, rolled_back, rollback_failed], description: "Last recorded outcome; absent when none"}
@@ -16373,7 +16479,7 @@ components:
       properties:
         automaton_id: {type: string}
         name: {type: string, description: The Automaton's title, or its id when it has none}
-        automaton_state: {type: string, enum: [completed, archived, needs_review, blocked, failed], description: "The Automaton's own state; the non-completed states are listed while merge_pending_include_terminal is on"}
+        automaton_state: {type: string, enum: [completed, built_awaiting_proof, archived, needs_review, blocked, failed], description: "The Automaton's own state; the states other than completed and built_awaiting_proof are listed while merge_pending_include_terminal is on"}
         branch: {type: string, description: The Automaton's work branch}
         state:
           type: string
@@ -16402,7 +16508,7 @@ components:
         state: {type: string, enum: [merged, pending, needs_look, empty, unknown]}
         commits_ahead: {type: integer}
         would_alert: {type: boolean}
-        automaton_state: {type: string, enum: [completed, archived, needs_review, blocked, failed], description: "The Automaton's own state when the decision was made"}
+        automaton_state: {type: string, enum: [completed, built_awaiting_proof, archived, needs_review, blocked, failed], description: "The Automaton's own state when the decision was made"}
         found_false: {type: boolean, description: "True when this would_alert decision's episode later ended with the branch empty or needs_look rather than merged"}
         repeat_count: {type: integer, description: How many polls chose the same decision again}
         last_seen_at: {type: string, format: date-time}

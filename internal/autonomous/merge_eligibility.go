@@ -170,7 +170,7 @@ func mergeBarred(p *PRD) []string {
 	}
 	status := NormalizePRDStatus(p.Status)
 	switch status {
-	case PRDCompleted, PRDNeedsReview:
+	case PRDCompleted, PRDBuiltAwaitingProof, PRDNeedsReview:
 	case PRDFailed, PRDBlocked, PRDCancelled, PRDArchived, PRDRejected:
 		add("%s work is never merged", status)
 	case PRDHeld:

@@ -203,6 +203,9 @@ type Runner struct {
 	// StillAllowed is asked just before an isolated run pushes; an error
 	// stops the push.
 	StillAllowed func(ctx context.Context) error
+	// BeforeDeploy runs just before the deploy step and returns once nothing
+	// else may run; its done is called when the step ends. Nil means no wait.
+	BeforeDeploy func(ctx context.Context) (done func(), err error)
 }
 
 // ReleaseFacts is the release one Automaton's merge makes.
@@ -899,6 +902,13 @@ func (s *runState) hook(ctx context.Context, step Step) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if step.Kind == KindDeploy {
+		done, err := s.beforeDeploy(ctx)
+		if err != nil {
+			return "", err
+		}
+		defer done()
+	}
 	return s.r.Ship.Hook(ctx, dir, step)
 }
 
@@ -1507,6 +1517,11 @@ func (s *runState) tagRelease(ctx context.Context, tag string) (string, error) {
 // deploy runs the deploy step. Skipped and deferred are not failures: they
 // are recorded as skipped steps with their note, and the run goes on.
 func (s *runState) deploy(ctx context.Context) (string, error) {
+	done, err := s.beforeDeploy(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer done()
 	res, err := s.r.Ship.Deploy(ctx, s.r.Dir)
 	if err != nil {
 		return res.Note, err
@@ -1525,6 +1540,15 @@ func (s *runState) deploy(ctx context.Context) (string, error) {
 		return "deployed the new build", nil
 	}
 	return res.Note, nil
+}
+
+// beforeDeploy asks BeforeDeploy, which may be unset, before a deploy of
+// either shape.
+func (s *runState) beforeDeploy(ctx context.Context) (func(), error) {
+	if s.r.BeforeDeploy == nil {
+		return func() {}, nil
+	}
+	return s.r.BeforeDeploy(ctx)
 }
 
 // doneOr returns the success note, or no note with the error.

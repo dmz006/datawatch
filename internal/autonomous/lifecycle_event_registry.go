@@ -13,6 +13,7 @@ const (
 	EventGroupReview    = "review"
 	EventGroupCapacity  = "capacity"
 	EventGroupBudget    = "budget"
+	EventGroupSession   = "session"
 )
 
 // EventKindInfo describes one built-in lifecycle event kind.
@@ -26,7 +27,7 @@ type EventKindInfo struct {
 func validEventGroup(g string) bool {
 	switch g {
 	case EventGroupAutomaton, EventGroupTask, EventGroupReview,
-		EventGroupCapacity, EventGroupBudget:
+		EventGroupCapacity, EventGroupBudget, EventGroupSession:
 		return true
 	}
 	return false

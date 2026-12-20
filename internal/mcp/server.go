@@ -59,6 +59,7 @@ import (
 	"github.com/dmz006/datawatch/internal/delivery"
 	"github.com/dmz006/datawatch/internal/federation"
 	"github.com/dmz006/datawatch/internal/pause"
+	"github.com/dmz006/datawatch/internal/planrecords"
 	dwserver "github.com/dmz006/datawatch/internal/server"
 	"github.com/dmz006/datawatch/internal/session"
 	"github.com/dmz006/datawatch/internal/shutdowncause"
@@ -67,7 +68,7 @@ import (
 )
 
 // producedOperations are the tools built from a definition instead of a hand-written AddTool line.
-var producedOperations = pause.Operations()
+var producedOperations = append(pause.Operations(), planrecords.ProductOperations()...)
 
 // Server wraps the MCP server with session manager access.
 type Server struct {

@@ -277,6 +277,7 @@ func (m *Manager) supervisorWatchPoll(now time.Time, cfg SupervisorWatchConfig) 
 		if err != nil {
 			continue
 		}
+		m.supervisorWatchRequestDoer(rec)
 		if !existed && supervisorWatchAutomatonScoped(f.Kind) {
 			m.supervisorWatchTriageNote(prds, rec, now)
 		}
@@ -291,6 +292,7 @@ func (m *Manager) supervisorWatchPoll(now time.Time, cfg SupervisorWatchConfig) 
 		if err := m.ResolveSupervisorWatchFinding(key); err != nil {
 			continue
 		}
+		m.supervisorWatchReleaseDoer(key)
 		m.supervisorWatchForgetAlert(key)
 	}
 

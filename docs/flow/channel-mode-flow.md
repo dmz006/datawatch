@@ -23,20 +23,20 @@ the path that ran on the Node.js bridge prior to the native Go rewrite.
    │      • exec npm install --production                             │
    │                                                                  │
    │    channel.UnregisterGlobalMCP()  (drop legacy "datawatch")      │
-   │    channel.CleanupStaleMCP(sessionExists)                        │
+   │    channel.CleanupStaleRegistrations(…)                        │
    │                                                                  │
    └────────────────────────────┬─────────────────────────────────────┘
                                 │
                                 ▼
    ┌─── per-session start (session.Manager onPreLaunch) ──────────────┐
    │                                                                  │
-   │  channel.RegisterSessionMCP(sessionID, channelJSPath, env)       │
-   │      → claude mcp add --scope user datawatch-<id>                │
-   │            <node_path> <channel.js>                              │
-   │            --env CLAUDE_SESSION_ID=<id>                          │
-   │            --env DATAWATCH_PARENT_URL=…                          │
-   │            --env DATAWATCH_BEARER_TOKEN=…                        │
-   │            --env DATAWATCH_CHANNEL_PORT=0   (random)             │
+   │  channel.WriteSessionChannelConfig(…)                             │
+   │      → <data_dir>/launch/<tmux session>/channel-mcp.json         │
+   │            one server: datawatch-<id>                            │
+   │            <bridge or node + channel.js>                         │
+   │            env CLAUDE_SESSION_ID=<id>, DATAWATCH_TOKEN=…        │
+   │            env DATAWATCH_CHANNEL_PORT=0   (random)               │
+   │      → claude … --mcp-config <that file>   (not strict)          │
    │                                                                  │
    │  claude itself launches inside tmux (always — channel mode is    │
    │  additive; console mode + tmux pane stay live)                   │
@@ -83,7 +83,7 @@ the path that ran on the Node.js bridge prior to the native Go rewrite.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Startup `[warn] channel runtime not ready` | node / npm missing | `datawatch setup channel`, or disable `claude_channel_enabled` |
-| Session never reaches `channel_ready: true` | `claude mcp list` empty for `datawatch-<id>` | check `claude mcp` output; check daemon `[channel]` log lines |
+| Session never reaches `channel_ready: true` | the session's `channel-mcp.json` missing or `[warn] channel file not written` in the daemon log | check the launch file and the daemon `[channel]` log lines |
 | Permission prompt never arrives at operator | comm backend not configured | check Signal / Telegram backend status |
 | Replies show in tmux but not in chat history | bearer token mismatch | re-register MCP (restart session) |
 

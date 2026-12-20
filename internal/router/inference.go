@@ -265,16 +265,8 @@ func (r *Router) handleLLMCmd(cmd Command) {
 				}
 				models = append(models, entry)
 			} else {
-				var kept []any
-				for _, m := range models {
-					if mm, ok := m.(map[string]any); ok {
-						if mm["model"] == model && (node == "" || mm["node"] == node) {
-							continue
-						}
-					}
-					kept = append(kept, m)
-				}
-				models = kept
+				inference.RemoveModelPair(body, model, node)
+				models, _ = body["models"].([]any)
 			}
 			body["models"] = models
 			bodyJSON, _ := json.Marshal(body)

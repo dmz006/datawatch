@@ -27465,17 +27465,17 @@ function setActiveLLM(name) {
 // Comms tab config fields — web server, MCP server, proxy resilience
 const COMMS_CONFIG_FIELDS = [
   { id: 'websrv', section: 'Web Server', docs: 'operations.md', fields: [
-    { key: 'server.enabled', label: 'Enabled', type: 'toggle' },
-    { key: 'server.host', label: 'Bind interface', type: 'interface_select' },
-    { key: 'server.port', label: 'Port', type: 'number' },
-    { key: 'server.tls', label: 'TLS enabled', type: 'toggle' },
-    { key: 'server.tls_port', label: 'TLS port', type: 'number', placeholder: '8443' },
+    { key: 'server.enabled', labelKey: 'server_enabled_label', type: 'toggle' },
+    { key: 'server.host', labelKey: 'comms_config_fields_bind_interface', type: 'interface_select' },
+    { key: 'server.port', labelKey: 'compute_docker_port', type: 'number' },
+    { key: 'server.tls', labelKey: 'comms_config_fields_tls_enabled', type: 'toggle' },
+    { key: 'server.tls_port', labelKey: 'comms_config_fields_tls_port', type: 'number', placeholder: '8443' },
     // BL397 — certificate source selector (self-signed / custom / ACME),
     // replacing the three separate tls_auto_generate/tls_cert/tls_key
     // fields with one conditional card so Let's Encrypt is a mode of the
     // same control, not a disconnected feature.
-    { key: '_cert_source', label: 'Certificate source', type: 'acme_cert_source' },
-    { key: '_tls_install', label: 'Install cert on phone', type: 'html',
+    { key: '_cert_source', labelKey: 'comms_config_fields_certificate_source', type: 'acme_cert_source' },
+    { key: '_tls_install', labelKey: 'comms_config_fields_install_cert_on_phone', type: 'html',
       html: () => `<div style="font-size:11px;padding:8px 0;">
         <a href="/api/cert?format=der" style="color:var(--accent2);text-decoration:underline;font-weight:600;" download="datawatch-ca.crt">&#128274; ${escHtml(t('comms_config_tls_install_download_ca_certificate'))}</a>
         <span style="margin-left:8px;"><a href="/api/cert" style="color:var(--text2);text-decoration:underline;font-size:10px;" download="datawatch-ca.pem">${escHtml(t('comms_config_tls_install_pem_format'))}</a></span>
@@ -27495,21 +27495,21 @@ const COMMS_CONFIG_FIELDS = [
           </div>
         </details>
       </div>` },
-    { key: 'server.channel_port', label: 'Channel port (0=random)', type: 'number' },
-    { key: 'server.proxy_sandbox_port', label: 'Remote-PWA proxy sandbox port (0=disabled)', type: 'number', placeholder: '8444' },
+    { key: 'server.channel_port', labelKey: 'comms_config_fields_channel_port_0_random', type: 'number' },
+    { key: 'server.proxy_sandbox_port', labelKey: 'comms_config_fields_remote_pwa_proxy_sandbox_port', type: 'number', placeholder: '8444' },
     { key: 'server.acknowledge_unauthenticated', label: 'Acknowledge unauthenticated listeners', labelKey: 'settings_acknowledge_unauthenticated', helpKey: 'settings_acknowledge_unauthenticated_help', type: 'toggle' },
   ]},
   { id: 'mcpsrv', section: 'MCP Server', docs: 'mcp.md', fields: [
-    { key: 'mcp.enabled', label: 'Enabled (stdio)', type: 'toggle' },
-    { key: 'mcp.sse_enabled', label: 'SSE enabled (HTTP)', type: 'toggle' },
-    { key: 'mcp.sse_host', label: 'SSE bind interface', type: 'interface_select' },
-    { key: 'mcp.sse_port', label: 'SSE port', type: 'number' },
+    { key: 'mcp.enabled', labelKey: 'comms_config_fields_enabled_stdio', type: 'toggle' },
+    { key: 'mcp.sse_enabled', labelKey: 'comms_config_fields_sse_enabled_http', type: 'toggle' },
+    { key: 'mcp.sse_host', labelKey: 'comms_config_fields_sse_bind_interface', type: 'interface_select' },
+    { key: 'mcp.sse_port', labelKey: 'comms_config_fields_sse_port', type: 'number' },
     { key: 'mcp.public_url', label: 'SSE public URL (reverse proxy)', labelKey: 'settings_mcp_public_url', type: 'text', placeholder: 'https://proxy-host.example.net:8081' },
     { key: 'mcp.resource_subscriptions', label: 'Resource subscriptions (lifecycle events)', labelKey: 'settings_mcp_resource_subscriptions', helpKey: 'settings_mcp_resource_subscriptions_help', helpDocs: 'mcp.md#resource-subscriptions', type: 'toggle' },
-    { key: 'mcp.tls_enabled', label: 'TLS enabled', type: 'toggle' },
-    { key: 'mcp.tls_auto_generate', label: 'TLS auto-generate cert', type: 'toggle' },
-    { key: 'mcp.tls_cert', label: 'TLS cert path', type: 'text' },
-    { key: 'mcp.tls_key', label: 'TLS key path', type: 'text' },
+    { key: 'mcp.tls_enabled', labelKey: 'comms_config_fields_tls_enabled', type: 'toggle' },
+    { key: 'mcp.tls_auto_generate', labelKey: 'comms_config_fields_tls_auto_generate_cert', type: 'toggle' },
+    { key: 'mcp.tls_cert', labelKey: 'load_comms_config_tls_cert_path', type: 'text' },
+    { key: 'mcp.tls_key', labelKey: 'load_comms_config_tls_key_path', type: 'text' },
   ]},
   { id: 'notify', section: 'Notifications', docs: 'operations.md', fields: [
     // Found 2026-10-10 — operator-reported unexpected emails once the
@@ -27518,13 +27518,13 @@ const COMMS_CONFIG_FIELDS = [
     // across every comm channel (matches each backend's own Name():
     // signal, telegram, discord, slack, matrix, imap_mcp, ntfy, email,
     // webhook, github_webhook) -- one list, not a toggle per channel.
-    { key: 'notify_exclude', label: 'Exclude from notifications', type: 'text',
+    { key: 'notify_exclude', labelKey: 'comms_config_fields_exclude_from_notifications', type: 'text',
       placeholder: 'imap_mcp, ntfy', csv: true },
     // PRD/task lifecycle event kinds the autonomous built-in sinks (alert
     // store, topic push to `alerts` + `automaton-<id>`, comm fan-out)
     // act on. Empty list (the default) = nothing new is sent; channels
     // named in notify_exclude above still skip the comm fan-out.
-    { key: 'autonomous.notify.default_events', label: 'Lifecycle event sinks: kinds', type: 'text',
+    { key: 'autonomous.notify.default_events', labelKey: 'comms_config_fields_lifecycle_event_sinks_kinds', type: 'text',
       placeholder: 'prd.completed, task.failed' },
   ]},
 ];
@@ -28559,34 +28559,34 @@ const GENERAL_CONFIG_FIELDS = [
 // LLM tab config fields — memory and profiles rendered separately on the LLM tab
 const LLM_CONFIG_FIELDS = [
   { id: 'memory', section: 'Episodic Memory', docs: 'howto/cross-agent-memory.md', fields: [
-    { key: 'memory.enabled', label: 'Enable memory system', type: 'toggle' },
-    { key: 'memory.backend', label: 'Storage backend', type: 'select', options: ['sqlite','postgres'] },
-    { key: 'memory.embedder', label: 'Embedding provider', type: 'select', options: ['ollama','openai'] },
-    { key: 'memory.embedder_model', label: 'Embedding model', type: 'text', placeholder: 'nomic-embed-text' },
-    { key: 'memory.embedder_host', label: 'Compute Node', type: 'embedder_node' },
-    { key: 'memory.top_k', label: 'Search results (top-K)', type: 'number' },
-    { key: 'memory.auto_save', label: 'Auto-save session summaries', type: 'toggle' },
-    { key: 'memory.learnings_enabled', label: 'Extract task learnings', type: 'toggle' },
-    { key: 'memory.storage_mode', label: 'Storage mode', type: 'select', options: ['summary','verbatim'] },
-    { key: 'memory.entity_detection', label: 'Auto entity detection', type: 'toggle' },
-    { key: 'memory.session_awareness', label: 'Inject memory instructions into sessions', type: 'toggle' },
-    { key: 'memory.session_broadcast', label: 'Broadcast session summaries to active sessions', type: 'toggle' },
-    { key: 'memory.auto_hooks', label: 'Auto-install Claude Code hooks per session', type: 'toggle' },
-    { key: 'memory.hook_save_interval', label: 'Hook save interval (messages)', type: 'number' },
-    { key: 'memory.retention_days', label: 'Retention days (0 = forever)', type: 'number' },
-    { key: 'memory.db_path', label: 'SQLite database path', type: 'text', placeholder: '~/.datawatch/memory.db' },
-    { key: 'memory.postgres_url', label: 'PostgreSQL URL (enterprise)', type: 'text', placeholder: 'postgres://user:pass@host/db' },
+    { key: 'memory.enabled', labelKey: 'llm_config_fields_enable_memory_system', type: 'toggle' },
+    { key: 'memory.backend', labelKey: 'llm_config_fields_storage_backend', type: 'select', options: ['sqlite','postgres'] },
+    { key: 'memory.embedder', labelKey: 'llm_config_fields_embedding_provider', type: 'select', options: ['ollama','openai'] },
+    { key: 'memory.embedder_model', labelKey: 'llm_config_fields_embedding_model', type: 'text', placeholder: 'nomic-embed-text' },
+    { key: 'memory.embedder_host', labelKey: 'stats_card_compute_node', type: 'embedder_node' },
+    { key: 'memory.top_k', labelKey: 'llm_config_fields_search_results_top_k', type: 'number' },
+    { key: 'memory.auto_save', labelKey: 'llm_config_fields_auto_save_session_summaries', type: 'toggle' },
+    { key: 'memory.learnings_enabled', labelKey: 'llm_config_fields_extract_task_learnings', type: 'toggle' },
+    { key: 'memory.storage_mode', labelKey: 'llm_config_fields_storage_mode', type: 'select', options: ['summary','verbatim'] },
+    { key: 'memory.entity_detection', labelKey: 'llm_config_fields_auto_entity_detection', type: 'toggle' },
+    { key: 'memory.session_awareness', labelKey: 'llm_config_fields_inject_memory_instructions_into_sessions', type: 'toggle' },
+    { key: 'memory.session_broadcast', labelKey: 'llm_config_fields_broadcast_session_summaries_to_active', type: 'toggle' },
+    { key: 'memory.auto_hooks', labelKey: 'llm_config_fields_auto_install_claude_code_hooks', type: 'toggle' },
+    { key: 'memory.hook_save_interval', labelKey: 'llm_config_fields_hook_save_interval_messages', type: 'number' },
+    { key: 'memory.retention_days', labelKey: 'llm_config_fields_retention_days_0_forever', type: 'number' },
+    { key: 'memory.db_path', labelKey: 'llm_config_fields_sqlite_database_path', type: 'text', placeholder: '~/.datawatch/memory.db' },
+    { key: 'memory.postgres_url', labelKey: 'llm_config_fields_postgresql_url_enterprise', type: 'text', placeholder: 'postgres://user:pass@host/db' },
   ]},
   { id: 'goose', section: 'Goose (Block)', docs: 'howto/chat-and-llm-quickstart.md', fields: [
-    { key: 'goose.enabled', label: 'Enable Goose backend', type: 'toggle' },
-    { key: 'goose.binary', label: 'Goose binary path', type: 'text', placeholder: 'goose' },
-    { key: 'goose.provider', label: 'Provider (e.g. anthropic, openai, google)', type: 'text', placeholder: 'anthropic' },
-    { key: 'goose.model', label: 'Model (e.g. claude-sonnet-4-6)', type: 'text', placeholder: '' },
-    { key: 'goose.api_key_ref', label: 'API key (literal or ${secret:name})', type: 'text', placeholder: '${secret:goose-api-key}' },
-    { key: 'goose.channel_enabled', label: 'MCP channel bridge (connect Goose to this daemon)', type: 'toggle' },
+    { key: 'goose.enabled', labelKey: 'llm_config_fields_enable_goose_backend', type: 'toggle' },
+    { key: 'goose.binary', labelKey: 'llm_config_fields_goose_binary_path', type: 'text', placeholder: 'goose' },
+    { key: 'goose.provider', labelKey: 'llm_config_fields_provider_e_g_anthropic_openai', type: 'text', placeholder: 'anthropic' },
+    { key: 'goose.model', labelKey: 'llm_config_fields_model_e_g_claude_sonnet', type: 'text', placeholder: '' },
+    { key: 'goose.api_key_ref', labelKey: 'llm_config_fields_api_key_literal_or_secret', type: 'text', placeholder: '${secret:goose-api-key}' },
+    { key: 'goose.channel_enabled', labelKey: 'llm_config_fields_mcp_channel_bridge_connect_goose', type: 'toggle' },
   ]},
   { id: 'opencode', section: 'OpenCode', docs: 'howto/chat-and-llm-quickstart.md', fields: [
-    { key: 'opencode.default_model', label: 'Default model (e.g. opencode/big-pickle)', type: 'text', placeholder: 'opencode/big-pickle' },
+    { key: 'opencode.default_model', labelKey: 'llm_config_fields_default_model_e_g_opencode', type: 'text', placeholder: 'opencode/big-pickle' },
   ]},
   // BL391 — per-provider fields (url/engine/num_results/api_key) moved to the
   // dedicated Web Search Providers card below; this section now only holds
@@ -28597,22 +28597,22 @@ const LLM_CONFIG_FIELDS = [
     { key: 'web_search.cache_ttl_seconds', label: 'Default cache TTL (seconds)', labelKey: 'settings_web_search_cache_ttl', type: 'number', placeholder: '900' },
   ]},
   { id: 'rtk', section: 'RTK (Token Savings)', docs: 'rtk-integration.md', fields: [
-    { key: 'rtk.enabled', label: 'Enable RTK integration', type: 'toggle' },
-    { key: 'rtk.binary', label: 'RTK binary path', type: 'text', placeholder: 'rtk' },
-    { key: 'rtk.show_savings', label: 'Show token savings in stats', type: 'toggle' },
-    { key: 'rtk.auto_init', label: 'Auto-init hooks if missing', type: 'toggle' },
-    { key: 'rtk.auto_update', label: 'Auto-update RTK binary', type: 'toggle' },
-    { key: 'rtk.update_check_interval', label: 'Update check interval (sec, 0=off)', type: 'number', placeholder: '86400' },
-    { key: 'rtk.discover_interval', label: 'Discover interval (sec, 0=off)', type: 'number', placeholder: '0' },
+    { key: 'rtk.enabled', labelKey: 'llm_config_fields_enable_rtk_integration', type: 'toggle' },
+    { key: 'rtk.binary', labelKey: 'llm_config_fields_rtk_binary_path', type: 'text', placeholder: 'rtk' },
+    { key: 'rtk.show_savings', labelKey: 'llm_config_fields_show_token_savings_in_stats', type: 'toggle' },
+    { key: 'rtk.auto_init', labelKey: 'llm_config_fields_auto_init_hooks_if_missing', type: 'toggle' },
+    { key: 'rtk.auto_update', labelKey: 'llm_config_fields_auto_update_rtk_binary', type: 'toggle' },
+    { key: 'rtk.update_check_interval', labelKey: 'llm_config_fields_update_check_interval_sec_0', type: 'number', placeholder: '86400' },
+    { key: 'rtk.discover_interval', labelKey: 'llm_config_fields_discover_interval_sec_0_off', type: 'number', placeholder: '0' },
   ]},
   { id: 'vision', section: 'Vision (Image Descriptions)', docs: 'config-reference.yaml', fields: [
-    { key: 'vision.enabled', label: 'Enable vision backend (image attachment descriptions)', type: 'toggle' },
-    { key: 'vision.backend', label: 'Backend', type: 'select', options: ['ollama', 'openai', 'openai_compat'] },
-    { key: 'vision.endpoint', label: 'Endpoint URL', type: 'text', placeholder: 'http://localhost:11434' },
-    { key: 'vision.api_key', label: 'API key (required for openai; literal or ${secret:name})', type: 'text', placeholder: '${secret:openai-key}' },
-    { key: 'vision.model', label: 'Model (must be vision-capable)', type: 'text', placeholder: 'llava' },
-    { key: 'vision.default_prompt', label: 'Default prompt (overrides built-in)', type: 'text', placeholder: 'Describe this image concisely.' },
-    { key: 'vision.max_image_bytes', label: 'Max image size bytes (0 = 10 MB)', type: 'number', placeholder: '0' },
+    { key: 'vision.enabled', labelKey: 'llm_config_fields_enable_vision_backend_image_attachment', type: 'toggle' },
+    { key: 'vision.backend', labelKey: 'automata_wizard_backend', type: 'select', options: ['ollama', 'openai', 'openai_compat'] },
+    { key: 'vision.endpoint', labelKey: 'llm_config_fields_endpoint_url', type: 'text', placeholder: 'http://localhost:11434' },
+    { key: 'vision.api_key', labelKey: 'llm_config_fields_api_key_required_for_openai', type: 'text', placeholder: '${secret:openai-key}' },
+    { key: 'vision.model', labelKey: 'llm_config_fields_model_must_be_vision_capable', type: 'text', placeholder: 'llava' },
+    { key: 'vision.default_prompt', labelKey: 'llm_config_fields_default_prompt_overrides_built_in', type: 'text', placeholder: 'Describe this image concisely.' },
+    { key: 'vision.max_image_bytes', labelKey: 'llm_config_fields_max_image_size_bytes_0', type: 'number', placeholder: '0' },
     { key: 'vision.describe_timeout_seconds', label: '', labelKey: 'settings_vision_describe_timeout', helpKey: 'settings_vision_describe_timeout_help', helpDocs: 'howto/vision-image-descriptions.md', type: 'number', placeholder: '0' },
   ]},
   { id: 'cross_session', section: 'Cross-Session Communication Rule', docs: 'howto/cross-session-policy.md', fields: [
@@ -28648,6 +28648,10 @@ setInterval(() => {
   }
 }, 10000);
 
+function _cfgFieldLabel(f) {
+  return f.labelKey ? t(f.labelKey) : f.label;
+}
+
 function loadCommsConfig() {
   // Settings-tab federation pass (2026-10-08): both raw fetch()es --
   // never reflected a selected remote server's own comms config, and
@@ -28673,13 +28677,13 @@ function loadCommsConfig() {
           // named function on the window object so handlers can live
           // alongside other PWA code.
           html += `<div class="settings-row" style="justify-content:space-between;align-items:center;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <button class="btn-secondary" style="font-size:12px;" onclick="(window['${escHtml(f.action || '')}']||function(){showToast(t('load_comms_config_action_not_wired',['${escHtml(f.action || '')}']),'error',2000);})()">${escHtml(t('action_run'))}</button>
           </div>`;
         } else if (f.type === 'select') {
           const opts = (f.options || []).map(o => `<option value="${escHtml(o)}" ${String(val) === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('');
           html += `<div class="settings-row" style="justify-content:space-between;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <select class="form-select general-cfg-input" onchange="saveGeneralField('${f.key}', this.value)">${opts}</select>
           </div>`;
         } else if (f.type === 'plan_tier_table') {
@@ -28695,7 +28699,7 @@ function loadCommsConfig() {
             </label>`;
           }).join('');
           html += `<div class="settings-row" style="flex-direction:column;align-items:stretch;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
               ${tierInputs}
               <button class="btn-secondary" style="font-size:11px;" onclick="savePlanTierTable()">${escHtml(t('settings_plan_tier_save'))}</button>
@@ -28714,7 +28718,7 @@ function loadCommsConfig() {
             </label>`;
           }).join('');
           html += `<div class="settings-row" style="flex-direction:column;align-items:stretch;">
-            <div class="settings-label">${escHtml(f.labelKey ? (t(f.labelKey)||f.label) : f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
               ${tierInputs}
               <button class="btn-secondary" style="font-size:11px;" onclick="savePlanTierAllocationTable()">${escHtml(t('settings_plan_tier_save'))}</button>
@@ -28747,7 +28751,7 @@ function loadCommsConfig() {
             </label>`;
           }).join('');
           html += `<div class="settings-row" style="flex-direction:column;align-items:stretch;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <div class="iface-list" style="display:flex;flex-direction:column;gap:2px;margin-top:4px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
               ${checkboxes}
             </div>
@@ -28755,7 +28759,7 @@ function loadCommsConfig() {
         } else if (f.type === 'toggle') {
           const checked = !!val;
           html += `<div class="settings-row" style="justify-content:space-between;align-items:center;">
-            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(f.label)}</div>
+            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(_cfgFieldLabel(f))}</div>
             <label class="toggle-switch">
               <input type="checkbox" ${checked ? 'checked' : ''} onchange="saveGeneralField('${f.key}', this.checked)" />
               <span class="toggle-slider"></span>
@@ -28775,7 +28779,7 @@ function loadCommsConfig() {
           const certPath = (cfg.server && cfg.server.tls_cert) || '';
           const keyPath = (cfg.server && cfg.server.tls_key) || '';
           html += `<div class="settings-row" style="justify-content:space-between;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <select class="form-select general-cfg-input" onchange="onCertSourceChange(this.value)">
               <option value="selfsigned" ${mode === 'selfsigned' ? 'selected' : ''}>${escHtml(t('load_comms_config_self_signed_auto_generate'))}</option>
               <option value="custom" ${mode === 'custom' ? 'selected' : ''}>${escHtml(t('load_comms_config_custom_cert_path'))}</option>
@@ -28847,12 +28851,12 @@ function loadCommsConfig() {
           // when a value is derived/synced from somewhere else (e.g.
           // whisper.language tracks the PWA UI language picker).
           html += `<div class="settings-row" style="justify-content:space-between;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <div class="settings-value" style="font-family:monospace;color:var(--text2);">${escHtml(String(val || '—'))}</div>
           </div>`;
         } else {
           html += `<div class="settings-row" style="justify-content:space-between;">
-            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(f.label)}</div>
+            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(_cfgFieldLabel(f))}</div>
             <input type="${f.type === 'number' ? 'number' : 'text'}" data-cfg-key="${escHtml(f.key)}" class="form-input general-cfg-input" value="${escHtml(String(val === 0 ? 0 : (val || '')))}"
               placeholder="${escHtml(f.placeholder || '')}"${f.min !== undefined ? ` min="${f.min}"` : ''}
               onchange="saveGeneralField('${f.key}', this.value)" />
@@ -28970,7 +28974,7 @@ function loadLLMTabConfig() {
             ? `testAndEnableMemory(this)`
             : `saveGeneralField('${f.key}', this.checked)`;
           html += `<div class="settings-row" style="justify-content:space-between;align-items:center;">
-            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(f.label)}</div>
+            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(_cfgFieldLabel(f))}</div>
             <div style="display:flex;align-items:center;gap:6px;">
               ${f.key === 'memory.enabled' ? `<button class="btn-secondary" style="font-size:10px;padding:2px 6px;" onclick="testMemoryConnection()">${escHtml(t('action_test'))}</button>` : ''}
               <label class="toggle-switch">
@@ -28984,7 +28988,7 @@ function loadLLMTabConfig() {
           if (embedderProvider === 'openai') {
             const displayVal = val !== undefined && val !== null ? String(val) : '';
             html += `<div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">${escHtml(t('load_llmtab_config_url', [f.label]))}</div>
+              <div class="settings-label">${escHtml(t('load_llmtab_config_url', [_cfgFieldLabel(f)]))}</div>
               <input type="text" class="form-input general-cfg-input" value="${escHtml(displayVal)}"
                 placeholder="https://api.openai.com"
                 onchange="saveGeneralField('${f.key}', this.value)" />
@@ -28999,7 +29003,7 @@ function loadLLMTabConfig() {
               ...matchingNodes.map(n => `<option value="${escHtml(n.address)}" ${currentAddr === n.address ? 'selected' : ''}>${escHtml(n.name)} — ${escHtml(n.address)}</option>`),
             ].join('');
             html += `<div class="settings-row" style="justify-content:space-between;">
-              <div class="settings-label">${escHtml(f.label)}</div>
+              <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
               <select class="form-select general-cfg-input" onchange="saveGeneralField('${f.key}', this.value)">${nodeOpts}</select>
             </div>`;
           }
@@ -29007,7 +29011,7 @@ function loadLLMTabConfig() {
           const opts = f.options.map(o => `<option value="${escHtml(o)}" ${String(val || '') === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('');
           const selOnchange = f.onchange || `saveGeneralField('${f.key}', this.value)`;
           html += `<div class="settings-row" style="justify-content:space-between;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             <select class="form-select general-cfg-input" onchange="${selOnchange}">${opts}</select>
           </div>`;
         } else if (f.csv) {
@@ -29015,7 +29019,7 @@ function loadLLMTabConfig() {
           const displayVal = effectiveVal !== undefined && effectiveVal !== null ? String(effectiveVal) : '';
           const inputId = 'gcfg-input-' + f.key.replace(/[^a-z0-9_-]/gi, '-');
           html += `<div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
-            <div class="settings-label">${escHtml(f.label)}</div>
+            <div class="settings-label">${escHtml(_cfgFieldLabel(f))}</div>
             ${renderBadgeInput(inputId, displayVal, { freeform: true, placeholder: f.placeholder || 'Add item…' })}
           </div>`;
           // Wire save on change after insertion (deferred)
@@ -29030,7 +29034,7 @@ function loadLLMTabConfig() {
           const displayVal = effectiveVal !== undefined && effectiveVal !== null ? String(effectiveVal) : '';
           const inputId = 'gcfg-input-' + f.key.replace(/[^a-z0-9_-]/gi, '-');
           html += `<div class="settings-row" style="justify-content:space-between;">
-            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(f.label)}</div>
+            <div class="settings-label"${f.helpKey ? ` title="${escHtml(t(f.helpKey) || '')}"` : ''}>${escHtml(_cfgFieldLabel(f))}</div>
             <span style="display:flex;align-items:center;flex:1;justify-content:flex-end;">
               <input id="${inputId}" type="${f.type === 'number' ? 'number' : 'text'}" class="form-input general-cfg-input" value="${escHtml(displayVal)}"
                 placeholder="${escHtml(effectivePlaceholder)}"
@@ -32067,33 +32071,33 @@ function toggleBackend(service, enable) {
 // ── Backend config field definitions ──────────────────────────────────────────
 // Console size fields shared by all LLM backends
 const CONSOLE_SIZE_FIELDS = [
-  { key:'console_cols', label:'Console width (cols)', type:'number', placeholder:'80' },
-  { key:'console_rows', label:'Console height (rows)', type:'number', placeholder:'24' },
-  { key:'output_mode', label:'Output mode', type:'select_inline', options:['terminal','log','chat'], placeholder:'terminal' },
-  { key:'input_mode', label:'Input mode', type:'select_inline', options:['tmux','none'], placeholder:'tmux' },
+  { key:'console_cols', labelKey: 'llm_field_console_cols', type:'number', placeholder:'80' },
+  { key:'console_rows', labelKey: 'llm_field_console_rows', type:'number', placeholder:'24' },
+  { key:'output_mode', labelKey: 'llm_field_output_mode', type:'select_inline', options:['terminal','log','chat'], placeholder:'terminal' },
+  { key:'input_mode', labelKey: 'llm_field_input_mode', type:'select_inline', options:['tmux','none'], placeholder:'tmux' },
 ];
 const GIT_FIELDS = [
-  { key:'auto_git_init', label:'Auto git init', type:'checkbox', section:'session' },
-  { key:'auto_git_commit', label:'Auto git commit', type:'checkbox', section:'session' },
+  { key:'auto_git_init', labelKey: 'new_session_auto_git_init', type:'checkbox', section:'session' },
+  { key:'auto_git_commit', labelKey: 'new_session_auto_git_commit', type:'checkbox', section:'session' },
 ];
 
 const LLM_FIELDS = {
   // claude-code: all settings moved to LLM registry (openLLMSetup redirects to openLLMEditPanel).
   // Only claude_enabled remains in session config.
   'claude-code': [
-    { key:'claude_enabled', label:'Enabled', type:'checkbox', section:'session' },
+    { key:'claude_enabled', labelKey: 'server_enabled_label', type:'checkbox', section:'session' },
   ],
-  'aider':          [{ key:'binary', label:'Binary path', type:'text', placeholder:'aider' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'pi':             [{ key:'binary', label:'Binary path', type:'text', placeholder:'pi' }, { key:'model', label:'Model (provider/model, optional)', type:'text', placeholder:'ollama/qwen3.8:27b' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'pi-prompt':      [{ key:'binary', label:'Binary path', type:'text', placeholder:'pi' }, { key:'model', label:'Model (provider/model, optional)', type:'text', placeholder:'ollama/qwen3.8:27b' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'goose':          [{ key:'binary', label:'Binary path', type:'text', placeholder:'goose' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'gemini':         [{ key:'binary', label:'Binary path', type:'text', placeholder:'gemini' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'ollama':         [{ key:'model', label:'Model', type:'ollama_model_select' }, { key:'host', label:'Host URL', type:'text', placeholder:'http://localhost:11434' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS.filter(f => f.key !== 'output_mode')],
-  'opencode':       [{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, { key:'ollama_chunk_timeout_sec', label:'Ollama chunk timeout (sec)', type:'number', placeholder:'1200' }, { key:'ollama_header_timeout_sec', label:'Ollama header timeout (sec)', type:'number', placeholder:'900' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'opencode-acp':   [{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, { key:'acp_startup_timeout', label:'Startup timeout (sec)', type:'number', placeholder:'30' }, { key:'acp_health_interval', label:'Health interval (sec)', type:'number', placeholder:'5' }, { key:'acp_message_timeout', label:'Message timeout (sec)', type:'number', placeholder:'120' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'opencode-prompt':[{ key:'binary', label:'Binary path', type:'text', placeholder:'opencode' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'openwebui':      [{ key:'url', label:'Server URL', type:'text', placeholder:'http://localhost:3000' }, { key:'api_key', label:'API Key', type:'password' }, { key:'model', label:'Model', type:'openwebui_model_select' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
-  'shell':          [{ key:'script_path', label:'Script path (empty = interactive shell)', type:'text' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'aider':          [{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'aider' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'pi':             [{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'pi' }, { key:'model', labelKey: 'llm_fields_model_provider_model_optional', type:'text', placeholder:'ollama/qwen3.8:27b' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'pi-prompt':      [{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'pi' }, { key:'model', labelKey: 'llm_fields_model_provider_model_optional', type:'text', placeholder:'ollama/qwen3.8:27b' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'goose':          [{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'goose' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'gemini':         [{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'gemini' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'ollama':         [{ key:'model', labelKey: 'automata_wizard_model', type:'ollama_model_select' }, { key:'host', labelKey: 'llm_fields_host_url', type:'text', placeholder:'http://localhost:11434' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS.filter(f => f.key !== 'output_mode')],
+  'opencode':       [{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'opencode' }, { key:'ollama_chunk_timeout_sec', labelKey: 'llm_fields_ollama_chunk_timeout_sec', type:'number', placeholder:'1200' }, { key:'ollama_header_timeout_sec', labelKey: 'llm_fields_ollama_header_timeout_sec', type:'number', placeholder:'900' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'opencode-acp':   [{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'opencode' }, { key:'acp_startup_timeout', labelKey: 'llm_fields_startup_timeout_sec', type:'number', placeholder:'30' }, { key:'acp_health_interval', labelKey: 'llm_fields_health_interval_sec', type:'number', placeholder:'5' }, { key:'acp_message_timeout', labelKey: 'llm_fields_message_timeout_sec', type:'number', placeholder:'120' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'opencode-prompt':[{ key:'binary', labelKey: 'llm_field_binary', type:'text', placeholder:'opencode' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'openwebui':      [{ key:'url', labelKey: 'backend_fields_server_url', type:'text', placeholder:'http://localhost:3000' }, { key:'api_key', labelKey: 'llm_fields_api_key', type:'password' }, { key:'model', labelKey: 'automata_wizard_model', type:'openwebui_model_select' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
+  'shell':          [{ key:'script_path', labelKey: 'llm_fields_script_path_empty_interactive_shell', type:'text' }, ...GIT_FIELDS, ...CONSOLE_SIZE_FIELDS],
 };
 
 // Config section names in config.yaml for each LLM
@@ -32103,22 +32107,22 @@ const LLM_CFG_SECTION = {
 };
 
 const BACKEND_FIELDS = {
-  telegram:       [{ key:'token', label:'Bot Token', type:'password' }, { key:'chat_id', label:'Chat ID', type:'text' }, { key:'auto_manage_group', label:'Auto-manage group', type:'checkbox' }],
-  discord:        [{ key:'token', label:'Bot Token', type:'password' }, { key:'channel_id', label:'Channel ID', type:'text' }, { key:'auto_manage_channel', label:'Auto-manage channel', type:'checkbox' }],
-  slack:          [{ key:'token', label:'OAuth Bot Token', type:'password' }, { key:'channel_id', label:'Channel ID', type:'text' }, { key:'auto_manage_channel', label:'Auto-manage channel', type:'checkbox' }],
-  matrix:         [{ key:'homeserver', label:'Homeserver URL', type:'text' }, { key:'user_id', label:'User ID (@bot:host)', type:'text' }, { key:'access_token', label:'Access Token', type:'password', placeholder:'${secret:matrix-access-token}' }, { key:'room_id', label:'Room ID or Alias', type:'text', placeholder:'!roomid:matrix.org or #alias:matrix.org' }, { key:'auto_manage_room', label:'Auto-manage room', type:'checkbox' }, { key:'device_id', label:'Device ID (optional)', type:'text' }, { key:'device_name', label:'Device Name (optional)', type:'text' }],
-  ntfy:           [{ key:'server_url', label:'Server URL', type:'text', placeholder:'https://ntfy.sh' }, { key:'topic', label:'Topic', type:'text' }, { key:'token', label:'Token (optional)', type:'password' }],
-  email:          [{ key:'host', label:'SMTP Host', type:'text' }, { key:'port', label:'Port', type:'number', placeholder:'587' }, { key:'username', label:'Username', type:'text' }, { key:'password', label:'Password', type:'password' }, { key:'from', label:'From Address', type:'text' }, { key:'to', label:'To Address', type:'text' }],
-  twilio:         [{ key:'account_sid', label:'Account SID', type:'text' }, { key:'auth_token', label:'Auth Token', type:'password' }, { key:'from_number', label:'From Number', type:'text' }, { key:'to_number', label:'To Number', type:'text' }, { key:'webhook_addr', label:'Webhook Addr', type:'text', placeholder:'127.0.0.1:9003' }],
-  github_webhook: [{ key:'addr', label:'Listen Address', type:'text', placeholder:'127.0.0.1:9001' }, { key:'secret', label:'Webhook Secret', type:'password' }],
-  webhook:        [{ key:'addr', label:'Listen Address', type:'text', placeholder:'127.0.0.1:9002' }, { key:'token', label:'Token (optional)', type:'password' }],
-  signal:         [{ key:'group_id', label:'Group ID (base64)', type:'text' }, { key:'config_dir', label:'signal-cli config dir', type:'text' }, { key:'device_name', label:'Device name', type:'text' }],
-  dns_channel:    [{ key:'mode', label:'Mode', type:'text', placeholder:'server' }, { key:'domain', label:'Domain', type:'text', placeholder:'ctl.example.com' }, { key:'listen', label:'Listen (server)', type:'text', placeholder:':53' }, { key:'upstream', label:'Upstream (client)', type:'text', placeholder:'8.8.8.8:53' }, { key:'secret', label:'Shared Secret', type:'password' }, { key:'ttl', label:'TTL (seconds)', type:'number', placeholder:'0' }, { key:'max_response_size', label:'Max Response Size', type:'number', placeholder:'512' }, { key:'poll_interval', label:'Poll Interval', type:'text', placeholder:'5s' }, { key:'rate_limit', label:'Rate limit (per IP/min)', type:'number', placeholder:'30' }],
+  telegram:       [{ key:'token', labelKey: 'backend_fields_bot_token', type:'password' }, { key:'chat_id', labelKey: 'backend_fields_chat_id', type:'text' }, { key:'auto_manage_group', labelKey: 'backend_fields_auto_manage_group', type:'checkbox' }],
+  discord:        [{ key:'token', labelKey: 'backend_fields_bot_token', type:'password' }, { key:'channel_id', labelKey: 'backend_fields_channel_id', type:'text' }, { key:'auto_manage_channel', labelKey: 'backend_fields_auto_manage_channel', type:'checkbox' }],
+  slack:          [{ key:'token', labelKey: 'backend_fields_oauth_bot_token', type:'password' }, { key:'channel_id', labelKey: 'backend_fields_channel_id', type:'text' }, { key:'auto_manage_channel', labelKey: 'backend_fields_auto_manage_channel', type:'checkbox' }],
+  matrix:         [{ key:'homeserver', labelKey: 'comm_matrix_homeserver', type:'text' }, { key:'user_id', labelKey: 'backend_fields_user_id_bot_host', type:'text' }, { key:'access_token', labelKey: 'comm_matrix_access_token', type:'password', placeholder:'${secret:matrix-access-token}' }, { key:'room_id', labelKey: 'comm_matrix_room_id', type:'text', placeholder:'!roomid:matrix.org or #alias:matrix.org' }, { key:'auto_manage_room', labelKey: 'comm_matrix_auto_manage', type:'checkbox' }, { key:'device_id', labelKey: 'backend_fields_device_id_optional', type:'text' }, { key:'device_name', labelKey: 'backend_fields_device_name_optional', type:'text' }],
+  ntfy:           [{ key:'server_url', labelKey: 'backend_fields_server_url', type:'text', placeholder:'https://ntfy.sh' }, { key:'topic', labelKey: 'lifecycle_sub_form_sink_topic', type:'text' }, { key:'token', labelKey: 'backend_fields_token_optional', type:'password' }],
+  email:          [{ key:'host', labelKey: 'backend_fields_smtp_host', type:'text' }, { key:'port', labelKey: 'compute_docker_port', type:'number', placeholder:'587' }, { key:'username', labelKey: 'backend_fields_username', type:'text' }, { key:'password', labelKey: 'backend_fields_password', type:'password' }, { key:'from', labelKey: 'backend_fields_from_address', type:'text' }, { key:'to', labelKey: 'backend_fields_to_address', type:'text' }],
+  twilio:         [{ key:'account_sid', labelKey: 'backend_fields_account_sid', type:'text' }, { key:'auth_token', labelKey: 'backend_fields_auth_token', type:'password' }, { key:'from_number', labelKey: 'backend_fields_from_number', type:'text' }, { key:'to_number', labelKey: 'backend_fields_to_number', type:'text' }, { key:'webhook_addr', labelKey: 'backend_fields_webhook_addr', type:'text', placeholder:'127.0.0.1:9003' }],
+  github_webhook: [{ key:'addr', labelKey: 'backend_fields_listen_address', type:'text', placeholder:'127.0.0.1:9001' }, { key:'secret', labelKey: 'backend_fields_webhook_secret', type:'password' }],
+  webhook:        [{ key:'addr', labelKey: 'backend_fields_listen_address', type:'text', placeholder:'127.0.0.1:9002' }, { key:'token', labelKey: 'backend_fields_token_optional', type:'password' }],
+  signal:         [{ key:'group_id', labelKey: 'backend_fields_group_id_base64', type:'text' }, { key:'config_dir', labelKey: 'backend_fields_signal_cli_config_dir', type:'text' }, { key:'device_name', labelKey: 'backend_fields_device_name', type:'text' }],
+  dns_channel:    [{ key:'mode', labelKey: 'lane_fill_mode_label', type:'text', placeholder:'server' }, { key:'domain', labelKey: 'backend_fields_domain', type:'text', placeholder:'ctl.example.com' }, { key:'listen', labelKey: 'backend_fields_listen_server', type:'text', placeholder:':53' }, { key:'upstream', labelKey: 'backend_fields_upstream_client', type:'text', placeholder:'8.8.8.8:53' }, { key:'secret', labelKey: 'backend_fields_shared_secret', type:'password' }, { key:'ttl', labelKey: 'backend_fields_ttl_seconds', type:'number', placeholder:'0' }, { key:'max_response_size', labelKey: 'backend_fields_max_response_size', type:'number', placeholder:'512' }, { key:'poll_interval', labelKey: 'backend_fields_poll_interval', type:'text', placeholder:'5s' }, { key:'rate_limit', labelKey: 'backend_fields_rate_limit_per_ip_min', type:'number', placeholder:'30' }],
   // BL404 (operator-reported): imap-mcp channel had no PWA surface even
   // though GET/PUT /api/config carry imap_mcp.*. Token is a password field
   // and, like every other secret here, is never prefilled -- the server
   // masks it as "***" and saveBackendConfig skips empty values.
-  imap_mcp:       [{ key:'url', label:'imap-mcp API URL', type:'text', placeholder:'http://localhost:8765' }, { key:'account', label:'Account (empty = default)', type:'text' }, { key:'to', label:'Outbound recipient address', type:'text', placeholder:'you@example.com' }, { key:'subject_prefix', label:'Subject prefix', type:'text', placeholder:'datawatch' }, { key:'token', label:'Bearer token', type:'password', placeholder:'${secret:imap_mcp_token}' }],
+  imap_mcp:       [{ key:'url', labelKey: 'backend_fields_imap_mcp_api_url', type:'text', placeholder:'http://localhost:8765' }, { key:'account', labelKey: 'backend_fields_account_empty_default', type:'text' }, { key:'to', labelKey: 'backend_fields_outbound_recipient_address', type:'text', placeholder:'you@example.com' }, { key:'subject_prefix', labelKey: 'backend_fields_subject_prefix', type:'text', placeholder:'datawatch' }, { key:'token', labelKey: 'backend_fields_bearer_token', type:'password', placeholder:'${secret:imap_mcp_token}' }],
 };
 
 function openBackendSetup(service) {
@@ -32146,7 +32150,7 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
     const ph = currentValues[f.key] === '***' ? t('show_backend_config_popup_configured_enter_to_change') : (f.placeholder || '');
     if (f.type === 'ollama_model_select' || f.type === 'openwebui_model_select') {
       return `<div class="popup-field">
-        <label class="popup-field-label">${escHtml(f.label)}</label>
+        <label class="popup-field-label">${escHtml(_cfgFieldLabel(f))}</label>
         <select id="bkf_${escHtml(f.key)}" class="form-select" style="width:100%;" data-model-type="${f.type}">
           <option value="${escHtml(val)}">${escHtml(val || 'Loading…')}</option>
         </select>
@@ -32155,7 +32159,7 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
     if (f.type === 'checkbox') {
       const checked = !!val;
       return `<div class="popup-field" style="display:flex;align-items:center;justify-content:space-between;">
-        <label class="popup-field-label" style="margin-bottom:0;">${escHtml(f.label)}</label>
+        <label class="popup-field-label" style="margin-bottom:0;">${escHtml(_cfgFieldLabel(f))}</label>
         <label class="toggle-switch">
           <input type="checkbox" id="bkf_${escHtml(f.key)}" ${checked ? 'checked' : ''} />
           <span class="toggle-slider"></span>
@@ -32167,12 +32171,12 @@ function showBackendConfigPopup(service, currentValues, customFields, displayNam
         `<option value="${escHtml(o)}" ${String(val || f.placeholder) === o ? 'selected' : ''}>${escHtml(o)}</option>`
       ).join('');
       return `<div class="popup-field">
-        <label class="popup-field-label">${escHtml(f.label)}</label>
+        <label class="popup-field-label">${escHtml(_cfgFieldLabel(f))}</label>
         <select id="bkf_${escHtml(f.key)}" class="form-select" style="width:100%;">${opts}</select>
       </div>`;
     }
     return `<div class="popup-field">
-      <label class="popup-field-label">${escHtml(f.label)}</label>
+      <label class="popup-field-label">${escHtml(_cfgFieldLabel(f))}</label>
       <input type="${f.type||'text'}" id="bkf_${escHtml(f.key)}" class="form-input" value="${escHtml(val)}" placeholder="${escHtml(ph)}" autocomplete="off" />
     </div>`;
   }).join('');

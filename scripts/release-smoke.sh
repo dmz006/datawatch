@@ -3054,6 +3054,16 @@ if echo "$SM37A" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d.g
   else
     ko "alpha.37 — models[] field missing from GET response: $SM37A_GET"
   fi
+  # Remove the first pair the way `llm models remove` does: PUT the rest with `model` empty.
+  SM37A_PUT=$(curl "${curl_args[@]}" -s -X PUT "$BASE/api/llms/smoke-llm-models" -H 'Content-Type: application/json' \
+    -d '{"models":[{"node":"node2","model":"llama3"},{"node":"node1","model":"qwen3"}],"model":""}' 2>/dev/null || echo "{}")
+  SM37A_GET2=$(curl "${curl_args[@]}" -s "$BASE/api/llms/smoke-llm-models" 2>/dev/null || echo "{}")
+  if echo "$SM37A_PUT" | python3 -c 'import json,sys;assert json.load(sys.stdin).get("ok")==True' 2>/dev/null \
+     && echo "$SM37A_GET2" | python3 -c 'import json,sys;d=json.load(sys.stdin);m=[(x.get("node"),x.get("model")) for x in d["models"]];assert m==[("node2","llama3"),("node1","qwen3")] and not d.get("model")' 2>/dev/null; then
+    ok "model removal — PUT without the first pair keeps the other pairs unchanged and leaves no model"
+  else
+    ko "model removal — other pairs changed or model came back: $SM37A_PUT $SM37A_GET2"
+  fi
   curl "${curl_args[@]}" -s -X DELETE "$BASE/api/llms/smoke-llm-models" >/dev/null 2>&1
 else
   skip "alpha.37 — LLM create with models[] failed (may be schema mismatch): $SM37A"
@@ -8659,6 +8669,90 @@ else
     else
       ko "scan settings: restore wrote sast_enabled=$SC_BEFORE, scan config shows '$SC_RESTORED'"
     fi
+  fi
+fi
+
+H "Lifecycle subscriptions: session level and session_id"
+# docs/howto/automaton-lifecycle-subscriptions.md "Session events". Nothing raises these events yet.
+SS_KINDS=$(curl "${curl_args[@]}" "$BASE/api/autonomous/event-kinds" 2>/dev/null | python3 -c '
+import json, sys
+gs = json.load(sys.stdin).get("groups") or []
+print(",".join(sorted(k["kind"] for g in gs if g.get("group") == "session" for k in g.get("kinds") or [])))' 2>/dev/null)
+if [[ "$SS_KINDS" == "session.ended,session.finish_signalled,session.started,session.state_changed" ]]; then
+  ok "event-kinds lists the four session kinds"
+else
+  ko "event-kinds does not list the four session kinds: ${SS_KINDS:0:160}"
+fi
+SS_RESP=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json"   -d '{"filter":{"level":"session","session_id":"smoke-none"},"sink":{"type":"alert","target":"smoke"}}'   "$BASE/api/autonomous/subscriptions" 2>/dev/null || true)
+SS_ID=$(echo "$SS_RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' 2>/dev/null)
+if [[ -n "$SS_ID" ]]; then
+  add_cleanup qsub "$SS_ID"
+  if curl "${curl_args[@]}" "$BASE/api/autonomous/subscriptions" 2>/dev/null | SS_ID="$SS_ID" python3 -c '
+import json, os, sys
+d = json.load(sys.stdin)
+xs = d.get("subscriptions") if isinstance(d, dict) else d
+sys.exit(0 if any(x.get("id") == os.environ["SS_ID"] and x["filter"].get("session_id") == "smoke-none" for x in xs or []) else 1)' 2>/dev/null; then
+    ok "a session subscription keeps its session_id"
+  else
+    ko "subscription $SS_ID does not list its session_id"
+  fi
+  curl "${curl_args[@]}" -X DELETE "$BASE/api/autonomous/subscriptions/$SS_ID" >/dev/null 2>&1 || true
+else
+  ko "session subscription refused: ${SS_RESP:0:200}"
+fi
+
+# ---------------------------------------------------------------------------
+H "109. Products: create, get, update, list and archive over REST"
+# Source: docs/howto/plan-records.md, "Products" (the REST column and Archiving).
+if [[ "$SECTION_SKIP" == "1" ]]; then
+  : # SMOKE_ONLY excludes this section
+else
+  PRD_TITLE="smoke product $(date +%s)-$$"
+  PRD_NEW=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"title\":\"$PRD_TITLE\",\"goal\":\"smoke\"}" -w '\n%{http_code}' "$BASE/api/products" || true)
+  PRD_CODE=$(tail -n1 <<<"$PRD_NEW")
+  PRD_BODY=$(sed '$d' <<<"$PRD_NEW")
+  if [[ "$PRD_CODE" == "503" ]]; then
+    skip "products: plan records are not wired on this daemon"
+  elif PRD_ID=$(python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])' <<<"$PRD_BODY" 2>/dev/null) && [[ -n "$PRD_ID" ]]; then
+    ok "product create returned id $PRD_ID"
+    PRD_GET=$(curl "${curl_args[@]}" "$BASE/api/products/get?ref=$PRD_ID" || true)
+    if python3 -c 'import json,sys;assert json.load(sys.stdin)["title"]==sys.argv[1]' "$PRD_TITLE" <<<"$PRD_GET" 2>/dev/null; then
+      ok "product get returns the created title"
+    else
+      ko "product get did not return the created product: $(head -c 200 <<<"$PRD_GET")"
+    fi
+    PRD_UPD=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"ref\":\"$PRD_ID\",\"goal\":\"smoke updated\"}" "$BASE/api/products/update" || true)
+    if python3 -c 'import json,sys;assert json.load(sys.stdin)["goal"]=="smoke updated"' <<<"$PRD_UPD" 2>/dev/null; then
+      ok "product update changed the goal"
+    else
+      ko "product update did not change the goal: $(head -c 200 <<<"$PRD_UPD")"
+    fi
+    PRD_LIST=$(curl "${curl_args[@]}" "$BASE/api/products" || true)
+    if python3 -c 'import json,sys;assert any(p["id"]==sys.argv[1] for p in json.load(sys.stdin)["products"])' "$PRD_ID" <<<"$PRD_LIST" 2>/dev/null; then
+      ok "product list includes the new product"
+    else
+      ko "product list does not include the new product: $(head -c 200 <<<"$PRD_LIST")"
+    fi
+    PRD_ARC=$(curl "${curl_args[@]}" -X POST -H "Content-Type: application/json" -d "{\"ref\":\"$PRD_ID\",\"reason\":\"smoke\"}" "$BASE/api/products/archive" || true)
+    if python3 -c 'import json,sys;assert json.load(sys.stdin).get("archived") is True' <<<"$PRD_ARC" 2>/dev/null; then
+      ok "product archive marked it archived"
+    else
+      ko "product archive did not mark it archived: $(head -c 200 <<<"$PRD_ARC")"
+    fi
+    PRD_LIST2=$(curl "${curl_args[@]}" "$BASE/api/products" || true)
+    if python3 -c 'import json,sys;assert not any(p["id"]==sys.argv[1] for p in json.load(sys.stdin)["products"])' "$PRD_ID" <<<"$PRD_LIST2" 2>/dev/null; then
+      ok "default product list leaves out the archived product"
+    else
+      ko "default product list still shows the archived product"
+    fi
+    PRD_LISTA=$(curl "${curl_args[@]}" "$BASE/api/products?archived_only=1" || true)
+    if python3 -c 'import json,sys;assert any(p["id"]==sys.argv[1] for p in json.load(sys.stdin)["products"])' "$PRD_ID" <<<"$PRD_LISTA" 2>/dev/null; then
+      ok "archived_only product list includes it"
+    else
+      ko "archived_only product list does not include it: $(head -c 200 <<<"$PRD_LISTA")"
+    fi
+  else
+    ko "product create did not return an id (HTTP $PRD_CODE): $(head -c 200 <<<"$PRD_BODY")"
   fi
 fi
 

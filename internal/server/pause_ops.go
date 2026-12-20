@@ -141,6 +141,11 @@ func (s *Server) pauseResume(ctx context.Context, r *http.Request, req pauseRequ
 			Action: safeguardPauseResume, Target: pauseResumeTarget(req), Actor: actor, Claimed: req.Actor, Reason: req.Note,
 		})
 	}
+	if cleared > 0 {
+		if sw, ok := s.autonomousMgr.(interface{ SweepAfterPauseLift() }); ok {
+			sw.SweepAfterPauseLift()
+		}
+	}
 	out := s.pauseState()
 	out.Cleared = cleared
 	out.Peers = s.pauseSendToPeers(ctx, req, "/api/pause/resume", pauseRequest{

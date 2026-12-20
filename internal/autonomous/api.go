@@ -1527,6 +1527,10 @@ func (a *API) resumeAfterInfraRecovery(prdID string, before PRDStatus, since tim
 	if !recovered {
 		return nil
 	}
+	return a.wakeOrRun(prdID)
+}
+
+func (a *API) wakeOrRun(prdID string) error {
 	a.runMu.Lock()
 	_, live := a.runCancels[prdID]
 	if live {

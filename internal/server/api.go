@@ -15574,15 +15574,7 @@ func (s *Server) handleChannelReady(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 
-	// GH#202 — session channel bridges register at `claude mcp add --scope
-	// user` (GH#128/v8.12.0: a per-session CLAUDE_CONFIG_DIR broke auth and
-	// onboarding worse than this, so --scope user stayed). That means every
-	// Claude process on the host loads every session's channel entry, and
-	// a stray duplicate still carries the real session_id when it calls
-	// ready — only its port is wrong. Only move a session to a new port
-	// when its current one has actually gone quiet; otherwise whichever
-	// duplicate registers last would silently steal the session out from
-	// under its real, still-running bridge.
+	// GH#202: a stray duplicate bridge announces the real session id on a wrong port; keep the registered port while it answers.
 	if readySess != nil && readySess.ChannelReady && readySess.ChannelPort != 0 &&
 		readySess.ChannelPort != port && channelStillAlive(readySess) {
 		fmt.Printf("[channel] ignoring ready for %s on port %d — existing port %d is still alive (likely a stray duplicate bridge)\n",

@@ -23,12 +23,16 @@ const (
 	// SessionMCPFileName is the MCP config file inside a session's private
 	// launch folder. It has the "mcpServers" shape of .mcp.json.
 	SessionMCPFileName = "session-mcp.json"
+	// SessionChannelFileName holds only a claude-code session's own channel entry, passed with
+	// --mcp-config; the user-level Claude config never holds it.
+	SessionChannelFileName = "channel-mcp.json"
 )
 
 var (
-	launchMu    sync.Mutex
-	launchRoot  string                // data dir used for files written before a restart
-	launchFiles = map[string]string{} // tmux session -> its file
+	launchMu     sync.Mutex
+	launchRoot   string                // data dir used for files written before a restart
+	launchFiles  = map[string]string{} // tmux session -> its file
+	channelFiles = map[string]string{} // tmux session -> its channel file
 )
 
 // SetLaunchRoot tells the package the daemon's data directory, so the launch
@@ -74,6 +78,17 @@ func WriteSessionMCPConfig(dataDir, tmuxSession, channelJSPath string, env map[s
 			cfg.MCPServers[name] = extra
 		}
 	}
+	file, err := writeLaunchFile(dir, SessionMCPFileName, cfg)
+	if err != nil {
+		return "", err
+	}
+	launchMu.Lock()
+	launchFiles[tmuxSession] = file
+	launchMu.Unlock()
+	return file, nil
+}
+
+func writeLaunchFile(dir, fileName string, cfg MCPProjectConfig) (string, error) {
 	out, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return "", fmt.Errorf("session MCP config: %w", err)
@@ -86,7 +101,7 @@ func WriteSessionMCPConfig(dataDir, tmuxSession, channelJSPath string, env map[s
 			return "", fmt.Errorf("session MCP config: %w", err)
 		}
 	}
-	tmp, err := os.CreateTemp(dir, "."+SessionMCPFileName+".tmp-*") // 0600
+	tmp, err := os.CreateTemp(dir, "."+fileName+".tmp-*") // 0600
 	if err != nil {
 		return "", fmt.Errorf("session MCP config: %w", err)
 	}
@@ -98,19 +113,58 @@ func WriteSessionMCPConfig(dataDir, tmuxSession, channelJSPath string, env map[s
 	if err := tmp.Close(); err != nil {
 		return "", fmt.Errorf("session MCP config: %w", err)
 	}
-	file := filepath.Join(dir, SessionMCPFileName)
+	file := filepath.Join(dir, fileName)
 	if err := os.Rename(tmp.Name(), file); err != nil {
 		return "", fmt.Errorf("session MCP config: %w", err)
 	}
+	return file, nil
+}
+
+// WriteSessionChannelConfig writes the launch file with one claude-code session's own entry,
+// ChannelServerName(sessionFullID), and nothing else; env gets the session id and a random bridge port.
+func WriteSessionChannelConfig(dataDir, tmuxSession, sessionFullID, channelJSPath string, env map[string]string) (string, error) {
+	dir, err := sessionLaunchDir(dataDir, tmuxSession)
+	if err != nil {
+		return "", err
+	}
+	merged := make(map[string]string, len(env)+2)
+	for k, v := range env {
+		merged[k] = v
+	}
+	merged["CLAUDE_SESSION_ID"] = sessionFullID
+	merged["DATAWATCH_CHANNEL_PORT"] = "0"
+	spec, err := bridgeSpec(channelJSPath, merged)
+	if err != nil {
+		return "", fmt.Errorf("session MCP config: %w", err)
+	}
+	cfg := MCPProjectConfig{MCPServers: map[string]MCPServerSpec{ChannelServerName(sessionFullID): spec}}
+	file, err := writeLaunchFile(dir, SessionChannelFileName, cfg)
+	if err != nil {
+		return "", err
+	}
 	launchMu.Lock()
-	launchFiles[tmuxSession] = file
+	channelFiles[tmuxSession] = file
 	launchMu.Unlock()
 	return file, nil
 }
 
-// RemoveSessionMCPConfig removes one session's launch file and its folder.
-// Only that file is removed, and the folder only when nothing else is in it.
-// A session without one is not an error.
+func SessionChannelConfigPath(tmuxSession string) string {
+	launchMu.Lock()
+	file, root := channelFiles[tmuxSession], launchRoot
+	launchMu.Unlock()
+	if file == "" {
+		dir, err := sessionLaunchDir(root, tmuxSession)
+		if err != nil {
+			return ""
+		}
+		file = filepath.Join(dir, SessionChannelFileName)
+	}
+	if _, err := os.Stat(file); err != nil {
+		return ""
+	}
+	return file
+}
+
 func RemoveSessionMCPConfig(dataDir, tmuxSession string) error {
 	dir, err := sessionLaunchDir(dataDir, tmuxSession)
 	if err != nil {
@@ -118,9 +172,12 @@ func RemoveSessionMCPConfig(dataDir, tmuxSession string) error {
 	}
 	launchMu.Lock()
 	delete(launchFiles, tmuxSession)
+	delete(channelFiles, tmuxSession)
 	launchMu.Unlock()
-	if err := os.Remove(filepath.Join(dir, SessionMCPFileName)); err != nil && !os.IsNotExist(err) {
-		return err
+	for _, name := range []string{SessionMCPFileName, SessionChannelFileName} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
+			return err
+		}
 	}
 	if err := os.Remove(dir); err != nil && !os.IsNotExist(err) {
 		return err
@@ -140,6 +197,14 @@ func SessionMCPServers(tmuxSession string) map[string]MCPServerSpec {
 			return nil
 		}
 		file = filepath.Join(dir, SessionMCPFileName)
+	}
+	return readMCPServers(file)
+}
+
+func SessionChannelServers(tmuxSession string) map[string]MCPServerSpec {
+	file := SessionChannelConfigPath(tmuxSession)
+	if file == "" {
+		return nil
 	}
 	return readMCPServers(file)
 }

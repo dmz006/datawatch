@@ -4,6 +4,7 @@ package main
 
 import (
 	"crypto/tls"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -31,6 +32,7 @@ type startupDaemon struct {
 	healthURL string
 	webhook   int
 	data      string
+	home      string
 	process   *os.Process
 	exited    chan struct{}
 	stop      func()
@@ -61,8 +63,14 @@ type startupVariant struct {
 	flags       []string
 	webhookPort bool
 	upLine      string
+	tempFolders []string
 	extraYAML   string
 	seed        func(dataDir string)
+	claude      func(calls, home string) string
+	seedHome    func(home string)
+	// shortMux puts the tmux folder directly under the temp dir: a long test
+	// name makes the tmux socket path longer than the system allows.
+	shortMux bool
 }
 
 func startStartupDaemonAs(t *testing.T, v startupVariant, mcpList string, recorded ...string) *startupDaemon {
@@ -97,6 +105,19 @@ func startStartupDaemonOnce(t *testing.T, bin string, v startupVariant, mcpList 
 			t.Fatal(err)
 		}
 	}
+	for _, name := range v.tempFolders {
+		if err := os.MkdirAll(filepath.Join(dirs["tmp"], name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if v.shortMux {
+		short, err := os.MkdirTemp("", "m")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(short) })
+		dirs["mux"] = short
+	}
 	d := &startupDaemon{
 		t:        t,
 		calls:    filepath.Join(root, "claude-calls"),
@@ -104,6 +125,10 @@ func startStartupDaemonOnce(t *testing.T, bin string, v startupVariant, mcpList 
 		released: filepath.Join(root, "release-mcp-list"),
 		log:      filepath.Join(root, "daemon.log"),
 		data:     dirs["data"],
+		home:     dirs["home"],
+	}
+	if v.seedHome != nil {
+		v.seedHome(dirs["home"])
 	}
 	if len(recorded) > 0 {
 		body := `{"names":["` + strings.Join(recorded, `","`) + `"]}`
@@ -129,6 +154,9 @@ if [ "$1 $2" = "mcp list" ]; then
 fi
 exit 0
 `, d.calls, d.pids, d.released, listFile)
+	if v.claude != nil {
+		claude = v.claude(d.calls, dirs["home"])
+	}
 	for name, body := range map[string]string{"claude": claude, "datawatch-channel": "#!/bin/sh\nexit 0\n"} {
 		if err := os.WriteFile(filepath.Join(dirs["bin"], name), []byte(body), 0o700); err != nil {
 			t.Fatal(err)
@@ -345,36 +373,55 @@ func TestDaemonStart_DoesNotWaitForClaudeMCPList(t *testing.T) {
 	})
 }
 
-// claude's MCP list is shared by every daemon that runs as this user, also by
-// daemons with one hostname. A daemon may remove only what its own data folder
-// recorded registering.
-func TestDaemonStart_LeavesOtherDaemonsMCPRegistrations(t *testing.T) {
+// Rule changed on purpose (docs/operations.md "MCP Channel Cleanup"): an entry of this hostname that no session
+// runs is stale whichever data folder made it; other hostnames and the operator's own servers stay.
+func TestDaemonStart_RemovesStaleEntriesOfItsHostnameOnly(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts a real daemon")
 	}
 	others := []string{
 		"datawatch-otherhost-ab12",
 		"datawatch-" + startupHostname + "-second-cd34",
-		"datawatch-" + startupHostname + "-ab99", // same hostname, another data folder
 		"datawatch",
+		"homeassistant",
 	}
-	ownGone := "datawatch-" + startupHostname + "-ef56"
+	gone := []string{
+		"datawatch-" + startupHostname + "-ab99", // same hostname, another data folder
+		"datawatch-" + startupHostname + "-ef56", // recorded by this data folder
+	}
 	list := ""
-	for _, name := range append(append([]string{}, others...), ownGone) {
+	for _, name := range append(append([]string{}, others...), gone...) {
 		list += name + ": x - ok\n"
 	}
-	d := startStartupDaemon(t, list, ownGone)
+	d := startStartupDaemonAs(t, startupVariant{seedHome: func(home string) {
+		writeUserConfig(t, home, append(append([]string{}, others...), gone...))
+	}}, list, gone[1])
 	d.release()
 	d.waitFor("a health answer", d.healthy)
-	// The own registration is listed last, so once it is removed the others
-	// have been judged.
-	d.waitFor("the removal of this daemon's own stale registration", func() bool {
-		return strings.Contains(d.callLog(), "mcp remove "+ownGone+" -s user")
-	})
+	for _, name := range gone {
+		d.waitFor("the removal of "+name, func() bool {
+			return strings.Contains(d.callLog(), "mcp remove "+name+" -s user")
+		})
+	}
 	for _, name := range others {
 		if strings.Contains(d.callLog(), "mcp remove "+name+" ") {
-			t.Errorf("the daemon removed %s, which its data folder never recorded\nclaude calls:\n%s", name, d.callLog())
+			t.Errorf("the daemon removed %s\nclaude calls:\n%s", name, d.callLog())
 		}
+	}
+}
+
+func writeUserConfig(t *testing.T, home string, names []string) {
+	t.Helper()
+	servers := map[string]any{}
+	for _, n := range names {
+		servers[n] = map[string]any{"type": "stdio", "command": "x"}
+	}
+	raw, err := json.Marshal(map[string]any{"mcpServers": servers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 
