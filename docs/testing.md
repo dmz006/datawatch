@@ -31,7 +31,7 @@ curl -s -X POST http://localhost:8080/api/test/message \
 - Navigate to the relevant page/tab in browser
 - Check Chrome DevTools Console (F12) for JS errors
 - Verify elements render, buttons work, real-time updates arrive
-- **Debug panel**: triple-tap the status dot for last 50 errors/events
+- **Diagnostic console**: open the Servers window from the header server selector and tap **Diagnostic console** for the last 50 errors/events
 
 ### 4. WebSocket
 - Open browser DevTools → Network → WS tab
@@ -3560,6 +3560,31 @@ The tests use temporary repositories and a test ledger, not a running daemon.
 - The node tests in `internal/server/web/app-pwa-literals-p3b.test.js` run the real `app.js` in the node sandbox with a marker bundle, an empty bundle, the English bundle and the real German bundle, and cover the comms and LLM settings cards and the backend setup popups; the English test also pins the two operator-chosen labels (`settings_vision_describe_timeout`, `settings_cross_session_enabled`) and turns red when either English value moves. The browser story TS-892 (`pwa/TS-892.mjs`, run with `bash scripts/run-tests.sh --stories=TS-892`) runs the real daemon with a real Chrome, German selected, and shows 64 German labels of the Comms and Compute tabs and the Telegram and email popups. The node tests use no real model, no network and no daemon.
 - The status resolvers and the session event level have no caller outside the tests on this tree: the words print and the events are raised only once a later piece calls them, so no live run exists for them.
 - The built-work tests (`merge_pending_built_pass_test.go`, `chain_wait_proof_test.go`, `new_frees_slot_test.go`) use records built by the test: nothing writes `built_awaiting_proof` yet.
+
+## Landing 1218e (v9.188.28)
+
+### Header server selector, connection state and phone-width fit (TS-897)
+
+Steps:
+1. `env -u TMUX -u TMUX_TMPDIR node --test internal/server/web/app-header-connection.test.js internal/server/web/app-header-phone-width.test.js internal/server/web/app-tags-menu-shell.test.js internal/server/web/app-i18n-attrs.test.js internal/server/web/app-header-scope.test.js`
+2. `go test ./internal/server/ -run 'Locales|Locale' -count=1`
+3. `bash scripts/run-tests.sh --stories=TS-897` (or `TEST_BINARY=<daemon built from the branch> bash scripts/e2e-pwa.sh TS-897`), three runs.
+
+Expected: the node tests pass; the story prints one `TS-897 ok:` line. The story drives a real browser against a sandbox daemon at 320, 360, 390 and 430 px on Sessions, a session page and Automata, not paused and paused (the story pauses and resumes the sandbox daemon through `/api/pause`), with the alert count at 0, 12, 123 and muted; it checks every visible header control is at least 44 px both ways, nothing is outside the screen, no sideways scroll, the same header height, the pill text on one line inside its box, and the selector is the last control. It then forces offline and reconnecting to see the dot colour and the chip, closes the real WebSocket to see it reconnect, holds the selector for 700 ms with a real mouse (reconnects, the Servers window stays closed), taps it (the window opens with the state line and two rows), taps both rows, and reads the rows in German. The real `app.js` in the node sandbox and a real browser against a sandbox daemon were used; no real model, no network.
+
+### Automata header at phone widths (TS-897)
+
+Steps:
+1. `env -u TMUX -u TMUX_TMPDIR node --test internal/server/web/app-header-overflow.test.js internal/server/web/app-header-connection.test.js internal/server/web/app-header-phone-width.test.js internal/server/web/app-tags-menu-shell.test.js internal/server/web/app-i18n-attrs.test.js internal/server/web/app-header-scope.test.js internal/server/web/app-pause.test.js`
+2. `go test ./internal/server/ -run 'Locales|Locale' -count=1`
+3. `bash scripts/run-tests.sh --stories=TS-897` (or `TEST_BINARY=<daemon built from the branch> bash scripts/e2e-pwa.sh TS-897`), three runs.
+
+Expected: the node tests pass; the story prints one `TS-897 ok:` line with 216 cases and 0 open. The story drives a real browser against a sandbox daemon at 320, 360, 390, 400, 401 and 430 px on Sessions, a session page and Automata, not paused and paused (it pauses and resumes the sandbox daemon through `/api/pause`), with the alert count at 0, 12, 99, 100, 123 and muted. It checks every visible header control is at least 44 px both ways, nothing is outside the screen, no sideways scroll, the same header height, the pill text on one line inside its box and reading `99` at 99 and `99+` from 100, and the selector is the last control. On Automata at 400 px and narrower it checks the More button is in the row and Identity and Help are not, the pause button is the 44 by 44 icon with the word hidden and a different colour and opacity when paused; above 400 px and on the other pages there is no More button, Identity (Automata) and Help are in the row and the Paused word shows. At 360 px it taps the More button (two entries, each 44 px high, focus on Identity), closes it with Escape, an outside tap, a choice and a page change and at 401 px, opens it with Enter and Space, reads the Help entry's `href`, `target` and `rel` against the row link on both Automata sub-tabs, and taps Identity to open the Identity window. It reads the pill at 99 and 100 on Automata and Sessions at 320 and 1280 px. The earlier cases (dot, chip, hold, Servers window rows, German rows) are unchanged. The real `app.js` in the node sandbox and a real browser against a sandbox daemon were used; no real model, no network.
+
+### Plans browser: set by hand badge and built label (TS-867)
+
+`bash scripts/run-tests.sh --stories=TS-867` runs the plans step added by this landing: it seeds a plan with nothing linked and a plan with one linked Automaton through the real REST routes, marks both set by hand in the plans-list response and the Automaton built in the Automata response (the daemon has no route that writes either state, so two page routes rewrite the replies), and checks that only the unlinked plan shows the set by hand badge and that the built row reads "Built, awaiting proof", not a key.
+
 
 ## Removing a model of an LLM entry (2026-12-11)
 

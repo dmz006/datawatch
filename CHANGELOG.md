@@ -5,6 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The connection light moved onto the server selector at the upper right of the header: its dot is green while connected, amber and pulsing while the app reconnects and red while offline, with an **Offline** or **Retry #n** note beside it. A hold of about 600 ms on the selector reconnects and checks for an app update, and a tap still opens the Servers window. The Servers window now shows the connection state in words and has two rows, **Reconnect and check for update** and **Diagnostic console**. The separate connection dot and its triple tap are gone. On a phone the header spacing is tighter, every header control is a 44 px hit area, and the alert count (0, 12, 123 or muted) stays on one line; the Sessions page, a session page and the Automata page fit from 320 px with every alert count, paused or not.
+- On a phone the Automata page keeps Identity and Help in a **More** menu (the three-dot button) at 400 px and narrower, so the whole header fits from 320 px; the alert count shows **99+** above 99 (the tooltip keeps the exact number); and on those narrow screens the **Paused** label shows as the pause icon, with "Automation work is paused" still as its tooltip and accessible name.
+- A plan's status now follows its linked work: a status set by hand on a plan that has linked Automata or Automations is replaced by what the work says at the next roll-up and kept as a note (`hand_state`), work that is built but not yet landed ("Built, awaiting proof") is not next and does not count as done, a plan on hold stays on hold, and "set by hand" shows only on a plan with nothing linked.
+
+### Fixed
+- The header server selector's hold-to-reconnect no longer leaves a click-eating listener behind when the finger leaves the button, and the Servers window's state line and rows are covered by tests.
+- The documents now state the header alert count cap correctly: the count shows **99+** above 99 with the exact number in the tooltip on every page and every width (`datawatch-definitions.md` *Paused by operator*, `howto/alerts-and-notifications.md` Header badge, `howto/multi-servers.md` Phone-width header), where they read as if the cap held only on the narrow Automata page.
+- The Plans screen and the roll-up now agree with the rule that linked work decides a plan's status: a built Automaton is counted as built (not finished) in the roll-up reason, and the documents for the hand-status rule, `hand_state`, `set_by_hand_kept` and the Automata run order are corrected.
+- The Plans browser shows a built Automaton as "Built, awaiting proof" in all five languages, from a new key `plans_browser_run_built`, and no longer shows a raw key.
+
 ## v9.188.27 — projects land at the same time, products have routes, models remove works, and a session keeps its own channel entry
 
 
