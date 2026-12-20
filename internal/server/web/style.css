@@ -179,11 +179,25 @@ body {
   padding-top: env(safe-area-inset-top, 0);
 }
 
-/* Phone widths: the bar holds server, help, search, pause (wider while
-   paused, with its label), alerts, tags and the connection dot. At the full
-   spacing they need about 437px and the last ones leave the screen. */
+/* Phone widths: the bar holds scope, identity, help, search, pause (wider while
+   paused, with its label), alerts, tags and the server selector. At the full
+   spacing they need more than the screen, so the gaps and side padding shrink and
+   every control keeps a 44px hit area. */
 @media (max-width: 480px) {
-  .header { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .header { gap: 2px; padding-left: 4px; padding-right: 4px; }
+  .header > #headerIdentityBtn,
+  .header > #headerSearchBtn,
+  .header > #headerPauseBtn {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 !important;
+    margin: 0 !important;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .header > #headerPauseBtn { flex: 0 0 auto; }
+  #headerPauseLabel { font-size: 12px; }
 }
 
 /* Header server button: icon + status dot + short name, opens the server
@@ -195,7 +209,7 @@ body {
    other header controls (44px). */
 .header > .header-server-btn {
   flex: 0 0 auto;
-  box-sizing: content-box;
+  box-sizing: border-box;
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
@@ -237,6 +251,11 @@ body {
 .header-server-dot.is-peer { background: var(--accent); }
 .header-server-dot.is-all { background: var(--accent2); }
 .header-server-dot.is-down { background: var(--warning); }
+.header-server-dot[data-ws="reconnecting"] {
+  background: var(--warning);
+  animation: ws-dot-pulse 1.2s ease-in-out infinite;
+}
+.header-server-dot[data-ws="offline"] { background: var(--error); }
 @media (max-width: 600px) {
   .header-server-name { display: none; }
 }
@@ -246,7 +265,7 @@ body {
    a small dot shown only while a scope is active; its text is visually hidden. */
 .header > .header-scope-btn {
   flex: 0 0 auto;
-  box-sizing: content-box;
+  box-sizing: border-box;
   position: relative;
   min-width: 44px;
   min-height: 44px;
@@ -350,6 +369,8 @@ body {
 .header-modal-footer { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .header-modal-btn { font-size: 12px; padding: 4px 12px; }
 .server-picker-list { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow-y: auto; }
+.server-picker-conn-state { font-size: 12px; color: var(--text2); padding: 0 2px 6px; }
+.server-picker-actions { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .server-picker-loading { font-size: 12px; color: var(--text2); padding: 8px 10px; }
 .server-picker-row {
   display: flex;
@@ -394,7 +415,7 @@ body {
 /* mobile-fit gate 2026-10-22: the header's clickable controls carry only
    display/padding inline styles — their boxes came out 21-62px across
    viewports: 28px tap targets below the 40px floor, and (oversized at
-   extreme zoom) still pushing #statusDot / the pill off the right edge —
+   extreme zoom) still pushing the server selector / the pill off the right edge —
    measured at z130: help link 60px, alert pill 62px. Root cause: their
    inline padding + borders + the <a> underline add on top of any min-size.
    Fix: declare the 44px minimum on the CONTENT box (border-box + the
@@ -404,7 +425,7 @@ body {
    header (var(--header-h)) and keep the z200 row total (160 CSS px) inside
    the viewport. At ≤219 CSS px (200% zoom on phones) even 44px controls
    can't all fit, so the least-essential ones (help toggle, fullscreen
-   toggle) are hidden there — status dot, alert pill and the title keep the
+   toggle) are hidden there — the server selector, alert pill and the title keep the
    row inside the viewport. */
 .header > #headerTagsBtn,
 .header > #headerAlertPill,
@@ -425,8 +446,20 @@ body {
   text-align: center;
 }
 .header > #headerAlertPill {
-  padding: 0 !important;      /* inline 2px 8px + 1px border pushed the box to 62px (measured) */
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 0 4px;
+  margin: 0;
+  border: 1px solid var(--accent2);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+@media (max-width: 480px) {
+  .header > #headerAlertPill { padding: 0 3px; font-size: 12px; }
 }
 .header > #headerFullscreenBtn {
   padding: 0 !important;      /* inline 4px 6px */
@@ -583,7 +616,7 @@ body {
 /* Extreme zoom (200% on a 320px phone = 160 CSS px): even 44px controls
    can't all fit (44×3 + 10px dot + gaps + padding > 160). The spec floor
    is 40px and the fullscreen/help affordances are the least essential —
-   hide them below 220 CSS px so #statusDot and the alert pill stay on
+   hide them below 220 CSS px so the server selector and the alert pill stay on
    screen. (The matrix's z130 cells: 320→246, 360→277 … z200: 320→160,
    360→180, 390→195, 412→206 CSS px.) */
 @media (max-width: 219px) {
@@ -613,29 +646,7 @@ body {
   margin-right: 2px;
 }
 
-/* ── Status dot ── */
-.status-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--error);
-  flex-shrink: 0;
-  transition: background 0.3s ease;
-}
-
-.status-dot.connected {
-  background: var(--success);
-}
-
-.status-dot.reconnecting {
-  background: var(--warning, #d9a400);
-  animation: ws-dot-pulse 1.2s ease-in-out infinite;
-}
-
-.status-dot.offline {
-  background: var(--error);
-}
-
+/* ── Connection state ── */
 @keyframes ws-dot-pulse {
   50% { opacity: 0.4; }
 }
