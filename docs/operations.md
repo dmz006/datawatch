@@ -4435,7 +4435,7 @@ The PWA sends a heartbeat every 15 s and treats the socket as stale after 35 s w
 
 ### Connection-state indicator
 
-The status dot shows one of: **connected**, **reconnecting** (with the current attempt count), or **offline** (browser reports no network). The tooltip carries the detail.
+The dot on the header server selector shows one of: **connected** (green), **reconnecting** (amber, pulsing, with the current attempt count), or **offline** (red, browser reports no network). The tooltip carries the detail, and the **Servers** window shows the same state in words. Holding the selector for about 600 ms reconnects and checks for an app update.
 
 ### Update-available banner
 

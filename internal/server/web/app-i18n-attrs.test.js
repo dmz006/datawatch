@@ -99,7 +99,6 @@ const HEADER = {
   headerRefreshSpinner: { title: 'projects_card_refreshing', 'aria-label': 'branch_refresh_state_label' },
   headerFullscreenBtn: { title: 'apply_pwa_expanded_expand_window', 'aria-label': 'apply_pwa_expanded_expand_window' },
   headerInstallBtn: { title: 'header_install_button_label', 'aria-label': 'header_install_button_label' },
-  statusDot: { title: 'header_status_dot_title' },
   newSessionFab: { title: 'fab_new_session', 'aria-label': 'sessions_fab_new' },
 };
 
@@ -115,7 +114,6 @@ const NEW_KEYS = {
   header_scope_button_label_all: 'Scope: All',
   header_search_button_label: 'Toggle search',
   header_server_button_label_local: 'Server: This server',
-  header_status_dot_title: 'Long-press to reconnect + check for app update',
   navigate_open_documentation_for_view: 'Open documentation for this view',
   navigate_toggle_automata_filters: 'Toggle Automata filters',
   navigate_toggle_search_filters: 'Toggle search & filters',
@@ -294,7 +292,7 @@ test('under the Spanish bundle the header buttons change again', () => {
 });
 
 function recordingIds() {
-  const ids = ['headerSearchBtn', 'headerHelpLink', 'newSessionFab', 'serverPickerBtn', 'headerScopeBtn', 'serverPickerName', 'serverPickerDot', 'headerFullscreenBtn', 'statusDot'];
+  const ids = ['headerSearchBtn', 'headerHelpLink', 'newSessionFab', 'serverPickerBtn', 'headerScopeBtn', 'serverPickerName', 'serverPickerDot', 'headerFullscreenBtn'];
   const byId = {};
   ids.forEach(i => { byId[i] = fakeEl({}, '', i === 'headerFullscreenBtn'); });
   return byId;
@@ -404,7 +402,7 @@ test('the expand-window title stays English before the bundle loads and is repai
 });
 
 // Source: AGENT.md "Localization Rule": every user-facing string is a locale key shown through t(); never hardcode user-facing English in markup or JS string literals
-test('the connection dot title is written from the German bundle for each connection state', () => {
+test('the selector dot title is written from the German bundle for each connection state', () => {
   const byId = recordingIds();
   const sb = load(byId);
   useBundle(sb, 'de');
@@ -412,13 +410,13 @@ test('the connection dot title is written from the German bundle for each connec
   vm.runInContext('state.connected = true; state.reconnectAttempt = 0;', sb);
   sb.navigator.onLine = true;
   sb.updateStatusDot();
-  assert.equal(byId.statusDot.attrs.title, de.status_connected);
+  assert.equal(byId.serverPickerDot.attrs.title, de.status_connected);
   vm.runInContext('state.connected = false; state.reconnectAttempt = 3;', sb);
   sb.updateStatusDot();
-  assert.equal(byId.statusDot.attrs.title, de.ws_state_label_reconnecting_attempt.replace('%1$s', '3'));
+  assert.equal(byId.serverPickerDot.attrs.title, de.ws_state_label_reconnecting_attempt.replace('%1$s', '3'));
   sb.navigator.onLine = false;
   sb.updateStatusDot();
-  assert.equal(byId.statusDot.attrs.title, de.ws_state_label_offline);
+  assert.equal(byId.serverPickerDot.attrs.title, de.ws_state_label_offline);
 });
 
 Object.keys(NEW_KEYS).forEach(key => {
