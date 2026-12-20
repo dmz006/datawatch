@@ -1560,6 +1560,7 @@ func TestLocales_CommonNavKeysPresent(t *testing.T) {
 		"planning_routing_title",
 		"server_picker_reconnect_row",
 		"server_picker_diagnostic_row",
+		"header_overflow_button_label",
 		"open_prd_create_modal_click_to_browse",
 		"open_prd_create_modal_create_failed",
 		"open_prd_create_modal_local_service_instance_daemon_side",

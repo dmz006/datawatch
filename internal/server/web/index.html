@@ -108,6 +108,11 @@
            Sessions section; in-session view opens the in-session anchor.
            Visible state + target href set in app.js navigate(). -->
       <a id="headerHelpLink" data-i18n-attrs="title:navigate_open_documentation_for_view;aria-label:progress_help_label" href="/diagrams.html#docs/datawatch-definitions.md" target="_blank" rel="noopener" style="display:none;color:inherit;text-decoration:none;font-size:18px;padding:4px 8px;cursor:pointer;" title="Open documentation for this view" aria-label="Help">?</a>
+      <!-- More menu. On the Automata page, at 400px and narrower, Identity and Help leave the
+           row (style.css) and live in this menu. The button is hidden at every other width and
+           page. app.js (toggleOverflowMenu, _headerOverflowSync) opens and closes the panel
+           below the header and keeps the Help address in step with the row link. -->
+      <button type="button" id="headerOverflowBtn" data-i18n-attrs="title:header_overflow_button_label;aria-label:header_overflow_button_label" class="header-overflow-btn" aria-haspopup="true" aria-expanded="false" aria-controls="headerOverflowMenu" title="More actions" aria-label="More actions" onclick="toggleOverflowMenu()"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></button>
       <button class="header-search-btn" id="headerSearchBtn" data-i18n-attrs="title:navigate_toggle_search_filters;aria-label:header_search_button_label" style="display:none" title="Toggle search &amp; filters" aria-label="Toggle search">&#128269;</button>
       <!-- alpha.29 #271 — global alert pill. Visible on every page when
            the alert dock has pending alerts. Click → toggles dock. -->
@@ -147,6 +152,10 @@
     </header>
 
     <div id="headerTagsMenu" class="header-tags-menu" role="dialog" aria-labelledby="headerTagsBtn" hidden></div>
+    <div id="headerOverflowMenu" class="header-overflow-menu" role="menu" aria-labelledby="headerOverflowBtn" hidden>
+      <button type="button" id="headerOverflowIdentity" class="header-overflow-item" role="menuitem" data-i18n="header_identity_button_title" onclick="closeOverflowMenu();openIdentityWizard()">Operator Identity Wizard</button>
+      <a id="headerOverflowHelp" class="header-overflow-item" role="menuitem" data-i18n="navigate_open_documentation_for_view" href="/diagrams.html#docs/datawatch-definitions.md#automata" target="_blank" rel="noopener" onclick="closeOverflowMenu()">Open documentation for this view</a>
+    </div>
 
     <main class="view" id="view"></main>
 

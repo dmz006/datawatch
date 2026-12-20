@@ -2274,7 +2274,8 @@ function renderAlertPill() {
     bg = 'rgba(96,165,250,0.18)'; border = 'var(--accent2)'; opacity = '1';
   }
   const icon = dock.muted ? '🔕' : '🔔';
-  const label = dock.muted ? `${icon} ${tOr('alert_dock_muted_short', 'muted')}` : `${icon} ${total}`;
+  const shown = total > 99 ? '99+' : String(total);
+  const label = dock.muted ? `${icon} ${tOr('alert_dock_muted_short', 'muted')}` : `${icon} ${shown}`;
   const tip = dock.muted
     ? tOr('alert_dock_muted_tip', 'Alerts muted for this session — click to open dock + un-mute')
     : tOr('alert_pill_tip', 'Alert dock — click to expand') + ` (${total})`;
@@ -3300,6 +3301,8 @@ function navigate(view, sessionId, fromPopstate) {
   if (headerScopeBtn) {
     headerScopeBtn.style.display = view === 'autonomous' ? 'inline-flex' : 'none';
   }
+  closeOverflowMenu();
+  _headerOverflowSync();
   renderScopeButton();
 
   renderServerHeaderLine(); // shared shell: every page gets the stable server line
@@ -37490,6 +37493,7 @@ function switchAutomataTab(tab) {
     if (headerTitle) headerTitle.textContent = _automataHeaderTitle();
     const helpLink = document.getElementById('headerHelpLink');
     if (helpLink) helpLink.href = '/diagrams.html#docs/datawatch-definitions.md#' + (tab === 'automation' ? 'automation' : 'automata');
+    _headerOverflowSync();
   }
   _automataSyncFab(tab);
   _automataSyncActions(tab);
@@ -66728,6 +66732,72 @@ function _tagsPlacementMenuHTML() {
 
 window.toggleTagsMenu = toggleTagsMenu;
 window.closeTagsMenu = closeTagsMenu;
+
+const HEADER_OVERFLOW_MAX_WIDTH = 400;
+const HEADER_OVERFLOW_QUERY = `(max-width: ${HEADER_OVERFLOW_MAX_WIDTH}px)`;
+let _overflowMenuOpen = false;
+let _overflowMenuListening = false;
+
+function _headerOverflowQuery() {
+  return window.matchMedia ? window.matchMedia(HEADER_OVERFLOW_QUERY) : null;
+}
+
+function _headerOverflowActive() {
+  const mq = _headerOverflowQuery();
+  return state.activeView === 'autonomous' && !!mq && mq.matches;
+}
+
+function _headerOverflowSync() {
+  const header = document.querySelector('.header');
+  if (header) header.classList.toggle('on-automata', state.activeView === 'autonomous');
+  const rowHelp = document.getElementById('headerHelpLink');
+  const menuHelp = document.getElementById('headerOverflowHelp');
+  if (rowHelp && menuHelp) menuHelp.href = rowHelp.href;
+}
+
+function _headerOverflowListen() {
+  if (_overflowMenuListening) return;
+  _overflowMenuListening = true;
+  document.addEventListener('pointerdown', ev => {
+    if (!_overflowMenuOpen) return;
+    const btn = document.getElementById('headerOverflowBtn');
+    const panel = document.getElementById('headerOverflowMenu');
+    if ((btn && btn.contains(ev.target)) || (panel && panel.contains(ev.target))) return;
+    closeOverflowMenu();
+  });
+  document.addEventListener('keydown', ev => {
+    if (!_overflowMenuOpen || ev.key !== 'Escape') return;
+    closeOverflowMenu();
+    const btn = document.getElementById('headerOverflowBtn');
+    if (btn) btn.focus();
+  });
+  const mq = _headerOverflowQuery();
+  if (mq.addEventListener) mq.addEventListener('change', () => { if (!_headerOverflowActive()) closeOverflowMenu(); });
+}
+
+function closeOverflowMenu() {
+  _overflowMenuOpen = false;
+  const panel = document.getElementById('headerOverflowMenu');
+  if (panel) panel.hidden = true;
+  const btn = document.getElementById('headerOverflowBtn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleOverflowMenu() {
+  if (_overflowMenuOpen) { closeOverflowMenu(); return; }
+  if (!_headerOverflowActive()) return;
+  _overflowMenuOpen = true;
+  _headerOverflowListen();
+  const btn = document.getElementById('headerOverflowBtn');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  const panel = document.getElementById('headerOverflowMenu');
+  if (!panel) return;
+  panel.hidden = false;
+  const first = panel.querySelector('.header-overflow-item');
+  if (first) first.focus();
+}
+window.toggleOverflowMenu = toggleOverflowMenu;
+window.closeOverflowMenu = closeOverflowMenu;
 
 const _tagsState = { list: [], byId: {}, loaded: false, untagged: null, registry: null };
 

@@ -4392,6 +4392,7 @@
   "common_toggle_failed": "Umschalten fehlgeschlagen",
   "header_identity_button_label": "Identitäts-Assistent",
   "header_identity_button_title": "Identitäts-Assistent für den Operator",
+  "header_overflow_button_label": "Weitere Aktionen",
   "header_install_button_label": "App installieren",
   "header_scope_button_label_all": "Bereich: Alle",
   "header_search_button_label": "Suche umschalten",

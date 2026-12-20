@@ -4392,6 +4392,7 @@
   "common_toggle_failed": "Error al cambiar",
   "header_identity_button_label": "Asistente de identidad",
   "header_identity_button_title": "Asistente de identidad del operador",
+  "header_overflow_button_label": "Más acciones",
   "header_install_button_label": "Instalar la app",
   "header_scope_button_label_all": "Ámbito: Todos",
   "header_search_button_label": "Mostrar u ocultar la búsqueda",

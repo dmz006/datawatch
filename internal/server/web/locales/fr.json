@@ -4392,6 +4392,7 @@
   "common_toggle_failed": "Échec du basculement",
   "header_identity_button_label": "Assistant d'identité",
   "header_identity_button_title": "Assistant d'identité de l'opérateur",
+  "header_overflow_button_label": "Autres actions",
   "header_install_button_label": "Installer l'application",
   "header_scope_button_label_all": "Périmètre : Tous",
   "header_search_button_label": "Afficher ou masquer la recherche",

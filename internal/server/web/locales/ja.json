@@ -4392,6 +4392,7 @@
   "common_toggle_failed": "切り替えに失敗しました",
   "header_identity_button_label": "アイデンティティ・ウィザード",
   "header_identity_button_title": "オペレーターのアイデンティティ・ウィザード",
+  "header_overflow_button_label": "その他の操作",
   "header_install_button_label": "アプリをインストール",
   "header_scope_button_label_all": "スコープ: すべて",
   "header_search_button_label": "検索を切り替え",

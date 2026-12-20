@@ -4392,6 +4392,7 @@
   "common_toggle_failed": "Toggle failed",
   "header_identity_button_label": "Identity wizard",
   "header_identity_button_title": "Operator Identity Wizard",
+  "header_overflow_button_label": "More actions",
   "header_install_button_label": "Install app",
   "header_scope_button_label_all": "Scope: All",
   "header_search_button_label": "Toggle search",
