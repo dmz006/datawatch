@@ -163,14 +163,14 @@ func TestPauseLiftSweepsReturnsBeforeTheSweepEndsAndLogsTheRelease(t *testing.T)
 const plsWantUpdates = 2
 
 func TestPauseLiftSweepsEmitsOneUpdatePerAutomaton(t *testing.T) {
-	m, prd, task, _, repo := fpfRig(t)
+	m, prd, _, _, repo := fpfRig(t)
 	if err := m.Store().SetStories(prd.ID, []Story{{Title: "Story", Tasks: []Task{
 		{Title: "Task 1", Spec: "do task 1"}, {Title: "Task 2", Spec: "do task 2"},
 	}}}); err != nil {
 		t.Fatal(err)
 	}
 	prd, _ = m.Store().GetPRD(prd.ID)
-	task = &prd.Story[0].Tasks[0]
+	task := &prd.Story[0].Tasks[0]
 	other := &prd.Story[0].Tasks[1]
 	_, base := fpfHold(t, m, prd, task, repo, dscDaemonOnlyRules())
 	other.Status = TaskInProgress
