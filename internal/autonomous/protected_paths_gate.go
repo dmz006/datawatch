@@ -84,11 +84,18 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 		}
 	}
 
+	passed := func() (bool, error) {
+		if cerr == nil {
+			m.store.WithLock(func() { endHeldBaseline(t) })
+		}
+		return false, nil
+	}
+
 	// A recorded path that no longer matches counts whatever git lists now, and
 	// its record already sets the daemon's sections aside.
 	hits := withoutPaths(MatchProtectedPaths(changed, patterns), earlier.edited)
 	if len(hits) == 0 && len(earlier.edited) == 0 {
-		return false, nil
+		return passed()
 	}
 
 	// A hit whose only change against base is the daemon's own sections (its
@@ -119,7 +126,7 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 		m.recordProtectedPathsAuthorised(prd, t, allowed)
 	}
 	if len(needs) == 0 {
-		return false, nil
+		return passed()
 	}
 
 	switch action {
@@ -127,6 +134,7 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 		m.warnProtectedPaths(prd, t, needs, base)
 		return false, nil
 	case config.ProtectedPathsActionBlock:
+		m.store.WithLock(func() { holdBaseline(t) })
 		if berr := m.blockProtectedPaths(prd, t, needs, base); berr != nil {
 			return false, fmt.Errorf("block task %s for protected paths: %w", t.ID, berr)
 		}

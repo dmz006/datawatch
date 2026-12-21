@@ -147,9 +147,10 @@ it) the task is held. The daemon's own sections in a rules file are set aside
 when the record is taken and when it is compared.
 
 The record is kept across retries and daemon restarts. A reset drops it, and the
-next attempt takes a new one; a task held on protected paths keeps its record
-through a reset, so what the worker left never becomes the new starting point. A
-task with no record (launched before the record existed, or while the action was
+next attempt takes a new one. A task that was held on protected paths keeps its
+record through every reset, however many, until the protected check passes for
+it or you approve the change, so what the worker left never becomes the new
+starting point. A task with no record (launched before the record existed, or while the action was
 `off`) leaves out every file that was modified or untracked before it, unless a
 commit made since the base touched it.
 

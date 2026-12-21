@@ -8858,8 +8858,9 @@ paths:
         untracked before its first worker, each with a content hash or link
         target and the index entry, or an empty object when there were none.
         `protected_baseline` is absent when no record was taken (and after a
-        reset of a task that was not held); the other three are absent when
-        empty.
+        reset of a task that was never held); a task that was held keeps it
+        through every reset until the check passes or the change is approved;
+        the other three are absent when empty.
       operationId: autonomousPRDGet
       tags: [Autonomous]
       parameters:

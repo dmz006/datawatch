@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -364,6 +365,119 @@ func TestProtectedBaselineResetKeepsTheRecordOnlyForAHeldTask(t *testing.T) {
 	}
 	if got := done.task(t); got.ProtectedBaseline != nil {
 		t.Errorf("completed task reset: record = %+v; want it dropped", got.ProtectedBaseline)
+	}
+}
+
+// Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-14: a held task keeps its record through every reset until the check passes or the change is approved).
+func TestProtectedBaselineHeldTaskKeepsTheRecordThroughEveryReset(t *testing.T) {
+	r := newBaselineRig(t)
+	r.write(t, "AGENT.md", "rules v1\nmy own note\n")
+	wantHeldFor(t, r.run(t, func() { r.write(t, "AGENT.md", "rules v1\nmy own note\nworker rule\n") }), "AGENT.md")
+
+	for i := 1; i <= 2; i++ {
+		if i == 2 {
+			// The second attempt ends before the check, so nothing holds the task.
+			down := func(context.Context, *PRD, *Task) (VerificationResult, error) {
+				return VerificationResult{}, errors.New("verifier unreachable")
+			}
+			_ = r.m.Run(context.Background(), r.prdID, r.spawn(t, func(int) {}), down)
+			if got := r.task(t); got.ProtectedPathHold != nil || got.Status == TaskCompleted {
+				t.Fatalf("failed attempt: status = %s hold = %+v; want a task that is not held", got.Status, got.ProtectedPathHold)
+			}
+		}
+		if _, err := r.m.ResetTask(r.prdID, r.task(t).ID, "tester", false); err != nil {
+			t.Fatalf("reset %d: %v", i, err)
+		}
+		got := r.task(t)
+		if got.ProtectedBaseline == nil || len(got.ProtectedBaseline.Files) != 1 {
+			t.Fatalf("after reset %d: record = %+v; want the one for AGENT.md kept", i, got.ProtectedBaseline)
+		}
+		if got.ProtectedPathHold != nil {
+			t.Fatalf("after reset %d: hold = %+v; a reset ends the hold", i, got.ProtectedPathHold)
+		}
+	}
+	wantHeldFor(t, r.run(t, func() {}), "AGENT.md")
+}
+
+// Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-14: a held task keeps its record through every reset until the check passes or the change is approved).
+func TestProtectedBaselineRecordEndsWhenTheCheckPassesOrTheChangeIsApproved(t *testing.T) {
+	passes := newBaselineRig(t)
+	passes.write(t, "AGENT.md", "rules v1\nmy own note\n")
+	wantHeldFor(t, passes.run(t, func() { passes.write(t, "AGENT.md", "rules v1\nworker rule\n") }), "AGENT.md")
+	if _, err := passes.m.ResetTask(passes.prdID, passes.task(t).ID, "tester", true); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	task := passes.run(t, func() { passes.write(t, "AGENT.md", "rules v1\nmy own note\n") })
+	wantNotHeld(t, task)
+	if task.ProtectedBaseline != nil {
+		t.Errorf("after the check passed: record = %+v; want it dropped", task.ProtectedBaseline)
+	}
+
+	authorised := newBaselineRig(t)
+	authorised.write(t, "AGENT.md", "rules v1\nmy own note\n")
+	wantHeldFor(t, authorised.run(t, func() { authorised.write(t, "AGENT.md", "rules v1\nworker rule\n") }), "AGENT.md")
+	prd, _ := authorised.m.Store().GetPRD(authorised.prdID)
+	authorised.m.store.WithLock(func() { prd.AuthorizedProtectedPaths = []string{"AGENT.md"} })
+	if _, err := authorised.m.ResetTask(authorised.prdID, authorised.task(t).ID, "tester", false); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	task = authorised.run(t, func() {})
+	wantNotHeld(t, task)
+	if task.ProtectedBaseline != nil {
+		t.Errorf("after the paths were authorised: record = %+v; want it dropped", task.ProtectedBaseline)
+	}
+
+	approved := newBaselineRig(t)
+	approved.write(t, "AGENT.md", "rules v1\nmy own note\n")
+	wantHeldFor(t, approved.run(t, func() { approved.write(t, "AGENT.md", "rules v1\nworker rule\n") }), "AGENT.md")
+	q := approved.store.List(QuestionFilter{})[0]
+	if _, err := approved.store.Answer(q.ID, Answer{ChosenOptionID: ProtectedPathsOptionApprove, Actor: "tester"}); err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	if got := approved.task(t); got.ProtectedPathHold != nil || got.ProtectedBaseline != nil {
+		t.Errorf("after approval: hold = %+v record = %+v; want both gone", got.ProtectedPathHold, got.ProtectedBaseline)
+	}
+}
+
+// Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-14: a held task keeps its record through every reset until the check passes or the change is approved).
+func TestProtectedBaselineBlockedTaskKeepsTheRecordThroughAReset(t *testing.T) {
+	r := newBaselineRig(t)
+	r.m.SetConfig(withProtected(r.m.Config(), nil, config.ProtectedPathsActionBlock))
+	r.write(t, "AGENT.md", "rules v1\nmy own note\n")
+	task := r.run(t, func() { r.write(t, "AGENT.md", "rules v1\nworker rule\n") })
+	if task.Status != TaskBlocked || task.ProtectedPathHold != nil {
+		t.Fatalf("status = %s hold = %+v; want blocked with no hold", task.Status, task.ProtectedPathHold)
+	}
+	if _, err := r.m.ResetTask(r.prdID, task.ID, "tester", false); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	if got := r.task(t).ProtectedBaseline; got == nil || len(got.Files) != 1 {
+		t.Errorf("record = %+v; want the one for AGENT.md kept", got)
+	}
+}
+
+// Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-14: a held task keeps its record through every reset until the check passes or the change is approved).
+func TestProtectedBaselineRecordStaysWhenTheChangedFilesCouldNotBeRead(t *testing.T) {
+	r := newBaselineRig(t)
+	own := "rules v1\nmy own note\n"
+	r.write(t, "AGENT.md", own)
+	wantHeldFor(t, r.run(t, func() { r.write(t, "AGENT.md", "rules v1\nworker rule\n") }), "AGENT.md")
+	if _, err := r.m.ResetTask(r.prdID, r.task(t).ID, "tester", false); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	r.m.driftGit = func(ctx context.Context, dir string, args ...string) (string, error) {
+		if slices.Contains(args, "--cached") && len(args) == 5 {
+			return "", errors.New("index unreadable")
+		}
+		return defaultDriftGitRunner(ctx, dir, args...)
+	}
+	task := r.run(t, func() {
+		r.write(t, "AGENT.md", own)
+		r.write(t, "main.go", "package main // edited\n")
+	})
+	wantNotHeld(t, task)
+	if task.ProtectedBaseline == nil {
+		t.Error("the record was dropped although the check could not read every changed file")
 	}
 }
 

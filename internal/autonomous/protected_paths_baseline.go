@@ -22,6 +22,7 @@ import (
 // edited when it was taken.
 type ProtectedBaseline struct {
 	Files map[string]ProtectedFileMark `json:"files,omitempty"`
+	Held  bool                         `json:"held,omitempty"`
 }
 
 // ProtectedFileMark is one recorded path.
@@ -35,10 +36,28 @@ type ProtectedFileMark struct {
 	Untracked bool `json:"untracked,omitempty"`
 }
 
-// dropProtectedBaseline is the reset rule: the next attempt takes a new record,
-// unless the task is held, so that the worker's change never becomes it.
+// dropProtectedBaseline is the reset rule: a task that is or was held keeps its
+// record, any other takes a new one at its next attempt.
 func dropProtectedBaseline(t *Task) {
-	if t.ProtectedPathHold == nil {
+	if t.ProtectedBaseline == nil {
+		return
+	}
+	if t.ProtectedPathHold != nil {
+		t.ProtectedBaseline.Held = true
+	}
+	if !t.ProtectedBaseline.Held {
+		t.ProtectedBaseline = nil
+	}
+}
+
+func holdBaseline(t *Task) {
+	if t.ProtectedBaseline != nil {
+		t.ProtectedBaseline.Held = true
+	}
+}
+
+func endHeldBaseline(t *Task) {
+	if t.ProtectedBaseline != nil && t.ProtectedBaseline.Held {
 		t.ProtectedBaseline = nil
 	}
 }

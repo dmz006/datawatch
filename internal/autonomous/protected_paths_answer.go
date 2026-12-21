@@ -178,6 +178,7 @@ func (m *Manager) answerProtectedPathsApprove(ctx context.Context, r *protectedP
 		old = t.Status
 		t.ApprovedProtectedPaths = sortedUnion(t.ApprovedProtectedPaths, r.hold.Paths)
 		t.ProtectedPathHold = nil
+		t.ProtectedBaseline = nil
 		t.Error = ""
 		if t.FailureReason != nil && strings.HasPrefix(t.FailureReason.Source, "protected-paths") {
 			t.FailureReason = nil
