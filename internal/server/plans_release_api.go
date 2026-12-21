@@ -187,9 +187,8 @@ func (s *Server) releaseResolver(project string) planrecords.ReleaseResolver {
 	}
 }
 
-// releaseHeldFunc says whether a release plan holds an Automaton. An archived
-// release plan, and a plan that is not a release plan, does not count. It is
-// nil when plan records are off or not wired, which reads as "none holds it".
+// releaseHeldFunc says whether a live release plan holds an Automaton, itself or through its
+// Automation. It is nil when plan records are off or not wired, which reads as "none holds it".
 func (s *Server) releaseHeldFunc() func(automatonID string) bool {
 	if s == nil || s.planRecords == nil || s.cfg == nil || !s.cfg.Autonomous.PlanRecords.EffectiveEnabled() {
 		return nil
@@ -198,10 +197,37 @@ func (s *Server) releaseHeldFunc() func(automatonID string) bool {
 	for _, sm := range s.planRecords.ReleasePlans("") {
 		live[sm.UID] = true
 	}
+	automationOf := s.automationOfAutomaton()
 	return func(id string) bool {
-		ref, ok := s.planRecords.PlanOf(id)
+		if ref, ok := s.planRecords.PlanOf(id); ok && live[ref.UID] {
+			return true
+		}
+		ref, ok := s.planRecords.PlanOfAutomation(automationOf[id])
 		return ok && live[ref.UID]
 	}
+}
+
+func (s *Server) automationOfAutomaton() map[string]string {
+	out := map[string]string{}
+	if s.planFactsSource != nil {
+		facts, _ := s.planFactsSource()
+		for _, f := range facts {
+			out[f.ID] = f.Automation
+		}
+		return out
+	}
+	mgr := s.costReportAutonomousManager()
+	if mgr == nil {
+		return out
+	}
+	for _, a := range mgr.ListAutomations() {
+		for _, m := range a.Members {
+			if _, ok := out[m.PRDID]; !ok {
+				out[m.PRDID] = a.ID
+			}
+		}
+	}
+	return out
 }
 
 // unattributedAutomata counts the project's Automata that no release plan
