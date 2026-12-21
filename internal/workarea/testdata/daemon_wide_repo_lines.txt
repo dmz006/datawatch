@@ -3,6 +3,8 @@
 cmd/datawatch/lane_fill_wiring.go	return mgr.Config().WorktreeBaseRepo	2
 cmd/datawatch/main.go	WorktreeBaseRepo: acfgIn.WorktreeBaseRepo,	1	setting plumbing
 cmd/datawatch/progress_snapshot_settings.go	BacklogPath:   p.ResolveBacklogPath(cfg.Autonomous.WorktreeBaseRepo),	1
+cmd/datawatch/work_areas.go	BaseRepo:     amgr.MergeBaseRepo,	1
+internal/autonomous/api_server_views.go	func (a *API) MergeBaseRepo() string { return a.M.MergeBaseRepo() }	1
 internal/autonomous/archived_unmerged.go	return m.cfg.WorktreeBaseRepo	1
 internal/autonomous/automation_coordinator.go	if title, body, ok := c.mergePendingCheck(prd, mergeMode, cfg.WorktreeBaseRepo, now, mergeThreshold); ok {	2
 internal/autonomous/automation_merged_member_coordinator.go	proof := MergedMemberProof(ctx, c.mp.runner(), cfg.WorktreeBaseRepo, branch)	1
@@ -16,18 +18,26 @@ internal/autonomous/landing.go	repo = strings.TrimSpace(m.Config().WorktreeBaseR
 internal/autonomous/lane_fill_coordinator.go	c.laneFillCheckWorktrees(cfg, cands, worktrees, c.m.Config().WorktreeBaseRepo)	1
 internal/autonomous/main_checkout_guard.go	baseRepo := m.cfg.WorktreeBaseRepo	1
 internal/autonomous/manager.go	WorktreeBaseRepo string `json:"worktree_base_repo,omitempty"`	1	definition
+internal/autonomous/merge_eligibility.go	repo := strings.TrimSpace(m.MergeBaseRepo())	2
 internal/autonomous/merge_pipeline_run.go	func (m *Manager) MergeBaseRepo() string { return m.Config().WorktreeBaseRepo }	1
+internal/autonomous/merge_run_facts.go	b, blocked := m.pauseBlock(m.MergeBaseRepo())	1
+internal/autonomous/merge_shadow_selection.go	if repo := strings.TrimSpace(m.MergeBaseRepo()); repo != "" {	1
 internal/autonomous/merge_state_view.go	repo := m.cfg.WorktreeBaseRepo	1
 internal/autonomous/merge_status.go	repo := m.Config().WorktreeBaseRepo	1
+internal/autonomous/merge_status.go	repo := m.MergeBaseRepo()	1
+internal/autonomous/ownership_reconcile.go	base, wtDir := m.cfg.WorktreeBaseRepo, m.cfg.WorktreeDir	1
 internal/autonomous/project_link_backfill.go	name, dir := datawatchProjectTarget(projects, m.Config().WorktreeBaseRepo)	1
 internal/autonomous/reap_surface.go	repo := strings.TrimSpace(m.Config().WorktreeBaseRepo)	1
+internal/autonomous/shipped.go	repo := strings.TrimSpace(m.MergeBaseRepo())	1
 internal/autonomous/shipped_backfill.go	repo = strings.TrimSpace(m.Config().WorktreeBaseRepo)	1
 internal/autonomous/supervisor_loop_archive_branch.go	repo := m.cfg.WorktreeBaseRepo	1
+internal/autonomous/supervisor_loop_run_hold.go	if b, blocked := s.c.m.pauseBlock(s.c.m.MergeBaseRepo()); blocked {	1
 internal/autonomous/supervisor_watch_main_checkout.go	baseRepo := m.cfg.WorktreeBaseRepo	1
 internal/autonomous/supervisor_watch_pass.go	baseRepo := m.cfg.WorktreeBaseRepo	1
 internal/autonomous/task_worktree.go	repo, dir := m.cfg.WorktreeBaseRepo, m.cfg.WorktreeDir	1
 internal/autonomous/task_worktree.go	repo, wtDir := m.cfg.WorktreeBaseRepo, m.cfg.WorktreeDir	1
 internal/autonomous/unlanded_manager.go	repo = strings.TrimSpace(m.cfg.WorktreeBaseRepo)	1
+internal/autonomous/work_areas.go	return workarea.NewLocal(workarea.Lookups{BaseRepo: m.MergeBaseRepo, Task: m.TaskPlace})	1
 internal/autonomous/worktree.go	baseRepo := m.cfg.WorktreeBaseRepo	1
 internal/autonomous/worktree_cleanup.go	repo := m.cfg.WorktreeBaseRepo	2
 internal/autonomous/worktree_cleanup_archived.go	baseRepo, worktreeDir := m.cfg.WorktreeBaseRepo, m.cfg.WorktreeDir	1
@@ -36,10 +46,26 @@ internal/config/config.go	WorktreeBaseRepo string `yaml:"worktree_base_repo,omit
 internal/server/api.go	"worktree_base_repo": s.cfg.Autonomous.WorktreeBaseRepo,	1	setting plumbing
 internal/server/api.go	cfg.Autonomous.WorktreeBaseRepo = toString(v)	1	setting plumbing
 internal/server/autonomous.go	s.cfg != nil && strings.TrimSpace(s.cfg.Autonomous.WorktreeBaseRepo) != ""	1
+internal/server/deploy_api.go	repo := mr.MergeBaseRepo()	1
+internal/server/deploy_resume.go	dir = m.MergeBaseRepo()	1
+internal/server/merge_pipeline.go	if repo := mr.MergeBaseRepo(); repo != "" && filepath.Base(repo) == project {	1
+internal/server/merge_pipeline.go	if repo := mr.MergeBaseRepo(); repo != "" {	1
+internal/server/merge_run.go	MergeBaseRepo() string	1
+internal/server/merge_run.go	func mergeArea(ctx context.Context, src interface{ MergeBaseRepo() string }, project string) (workarea.Area, error) {	1
+internal/server/merge_run.go	repo := mr.MergeBaseRepo()	1
+internal/server/merge_run.go	return mergeAreaAt(src.MergeBaseRepo(), project), nil	1
+internal/server/merge_run_reconcile.go	repo := mgr.MergeBaseRepo()	1
+internal/server/merge_shadow_replay.go	repo := src.MergeBaseRepo()	1
+internal/server/merge_shadow_turn_on.go	if !ok || src.MergeBaseRepo() == "" {	1
+internal/server/merge_shadow_turn_on.go	repo := src.MergeBaseRepo()	1
 internal/server/overlap_create.go	base = s.cfg.Autonomous.WorktreeBaseRepo	1
 internal/server/progress.go	return s.cfg.Autonomous.Progress.ResolveBacklogPath(s.cfg.Autonomous.WorktreeBaseRepo)	1
 internal/server/project_rollup_cache.go	if e.GitBranch == "" || cfg.WorktreeBaseRepo == "" {	1
 internal/server/project_rollup_cache.go	out, err := git.Run(ctx, cfg.WorktreeBaseRepo, "log", "-1", "--format=%cI", proof.Commit)	1
 internal/server/project_rollup_cache.go	proof := autonomous.MergedMemberProof(ctx, git, cfg.WorktreeBaseRepo, e.GitBranch)	1
 internal/server/project_rollup_cache.go	return s.rollup.proofs.resolve(rollupProofKey(cfg.WorktreeBaseRepo, e), time.Now(), func() (bool, time.Time) {	1
+internal/server/release_tags.go	MergeBaseRepo() string	1
+internal/server/release_tags.go	repo = strings.TrimSpace(rr.MergeBaseRepo())	1
 internal/server/session_group_project.go	r.baseRepo = strings.TrimSpace(cfg.Autonomous.WorktreeBaseRepo)	1
+internal/server/supervisor_loop_wiring.go	if mgr.MergeBaseRepo() == "" {	1
+internal/server/supervisor_loop_wiring.go	repo := mgr.MergeBaseRepo()	3

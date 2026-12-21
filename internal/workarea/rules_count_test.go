@@ -28,7 +28,7 @@ func TestDaemonWideRepositoryReadsOnlyFall(t *testing.T) {
 		seen := map[int]bool{}
 		// Identifiers only, so a comment that mentions the setting is not a read.
 		ast.Inspect(tree, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && id.Name == "WorktreeBaseRepo" {
+			if id, ok := n.(*ast.Ident); ok && (id.Name == "WorktreeBaseRepo" || id.Name == "MergeBaseRepo") {
 				if line := fset.Position(id.Pos()).Line; !seen[line] {
 					seen[line] = true
 					text := strings.ReplaceAll(strings.TrimSpace(lines[line-1]), "\t", " ")
@@ -141,7 +141,7 @@ func barePathFields(st *ast.StructType) []string {
 
 func namesAPath(name string) bool {
 	name = strings.ToLower(name)
-	for _, word := range []string{"dir", "path", "folder", "repo"} {
+	for _, word := range []string{"dir", "dirs", "path", "paths", "folder", "folders", "repo", "repos"} {
 		if strings.HasSuffix(name, word) {
 			return true
 		}
