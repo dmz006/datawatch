@@ -1,15 +1,17 @@
 // Source: feature 05-F018 — a launch or restart records the model the launch
-// used on the session, or "unknown" when no model can be known.
+// used on the session.
 
 package session
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/llm"
+	"github.com/dmz006/datawatch/internal/llm/backends/pi"
 )
 
 func TestLaunchRecordsModel_PiAndPiPrompt(t *testing.T) {
@@ -76,22 +78,55 @@ func TestLaunchRecordsModel_PiAndPiPrompt(t *testing.T) {
 			if s := restart(""); s.Model != "configured-model" || stored(s) != "configured-model" {
 				t.Errorf("restart on the configured model recorded %q (stored %q), want %q", s.Model, stored(s), "configured-model")
 			}
+		})
+	}
+}
 
-			setConfigured("")
-			if s := start(""); s.Model != ModelUnknown || stored(s) != ModelUnknown {
-				t.Errorf("start with no model known recorded %q (stored %q), want %q", s.Model, stored(s), ModelUnknown)
-			}
-			if s := restart(""); s.Model != ModelUnknown {
-				t.Errorf("restart with no model known recorded %q, want %q", s.Model, ModelUnknown)
-			}
-			if got := b.last(); got != "" {
-				t.Errorf("restart of an unknown-model record ran on %q, want no model", got)
+// Source: internal/llm/backends/pi/backend.go, ErrNoModel: a pi-family launch with no model configured is refused, so no session records a model for it
+func TestLaunchWithNoModelOnRealPiBackendsIsRefusedAndRecordsNoModel(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		make func(string) llm.Backend
+	}{{"pi", pi.New}, {"pi-prompt", pi.NewPrompt}} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := tc.make("pi")
+			prev, prevErr := llm.Get(tc.name)
+			llm.Register(b)
+			t.Cleanup(func() {
+				if prevErr == nil {
+					llm.Register(prev)
+				}
+			})
+			mgr, _ := newTestManagerWithFake(t)
+			mgr.SetConfig(&config.Config{})
+			noModelRecorded := func() {
+				t.Helper()
+				for _, s := range mgr.store.List() {
+					if s.Model != "" {
+						t.Errorf("session %s records model %q, want none", s.FullID, s.Model)
+					}
+				}
 			}
 
-			setConfigured("configured-later")
-			if s := restart(ModelUnknown); s.Model != "configured-later" {
-				t.Errorf("restart of an unknown-model record recorded %q once a model is configured, want %q", s.Model, "configured-later")
+			_, err := mgr.Start(context.Background(), "task", "", t.TempDir(), &StartOptions{Backend: tc.name, BackendObj: b, LaunchFn: b.Launch})
+			if !errors.Is(err, pi.ErrNoModel) {
+				t.Fatalf("Start with no model = %v, want pi.ErrNoModel", err)
 			}
+			noModelRecorded()
+
+			sess := &Session{
+				ID: "r002", FullID: "testhost-r002", Hostname: "testhost", TmuxSession: "cs-r002",
+				BackendFamily: tc.name, State: StateKilled, Task: "task",
+				ProjectDir: t.TempDir(), CreatedAt: time.Now(), UpdatedAt: time.Now(),
+				LogFile: t.TempDir() + "/r002.log",
+			}
+			if err := mgr.store.Save(sess); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := mgr.Restart(context.Background(), sess.FullID); !errors.Is(err, pi.ErrNoModel) {
+				t.Fatalf("Restart with no model = %v, want pi.ErrNoModel", err)
+			}
+			noModelRecorded()
 		})
 	}
 }
