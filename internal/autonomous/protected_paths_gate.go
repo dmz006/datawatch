@@ -69,7 +69,9 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 		return false, nil
 	}
 
-	changed, cerr := m.protectedPathsChangedSet(ctx, dir, base, t)
+	earlier := m.earlierWork(ctx, dir, rulesFile, patterns, t)
+	changed, cerr := m.protectedPathsChangedSet(ctx, dir, base, t,
+		func(p string) bool { return earlier.counts(p, patterns) })
 	if cerr != nil {
 		if ctx.Err() != nil {
 			log.Printf("[autonomous] %s/%s protected-paths: stopped: %v", prd.ID, t.ID, ctx.Err())
@@ -77,20 +79,23 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 		}
 		m.recordProtectedPathsCheckSkipped(prd, t, "the changed files could not be read: "+protectedPathsCause(cerr))
 		// Paths that were listed before the failure are still judged.
-		if len(changed) == 0 {
+		if len(changed) == 0 && len(earlier.edited) == 0 {
 			return false, nil
 		}
 	}
 
-	hits := MatchProtectedPaths(changed, patterns)
-	if len(hits) == 0 {
+	// A recorded path that no longer matches counts whatever git lists now, and
+	// its record already sets the daemon's sections aside.
+	hits := withoutPaths(MatchProtectedPaths(changed, patterns), earlier.edited)
+	if len(hits) == 0 && len(earlier.edited) == 0 {
 		return false, nil
 	}
 
 	// A hit whose only change against base is the daemon's own sections (its
 	// rewrites of the rules file) is not a change the task made.
 	hits = m.withoutDaemonOnlyChanges(ctx, dir, base, hits)
-	hits = m.revertCheckpointOnlyHits(ctx, prd, t, dir, base, hits)
+	own, theirs := earlier.split(hits)
+	hits = sortedUnion(m.revertCheckpointOnlyHits(ctx, prd, t, dir, base, own), theirs, earlier.edited)
 	if len(hits) == 0 {
 		return false, nil
 	}
@@ -148,8 +153,8 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 // cannot be listed, the paths read from the rest are returned with the error.
 // A path that was already dirty or
 // untracked before the task started is the operator's own work and is left
-// out unless a commit made since base touched it.
-func (m *Manager) protectedPathsChangedSet(ctx context.Context, dir, base string, t *Task) ([]string, error) {
+// out unless a commit made since base touched it or counts says otherwise.
+func (m *Manager) protectedPathsChangedSet(ctx context.Context, dir, base string, t *Task, counts func(string) bool) ([]string, error) {
 	run := m.baseCommitRunner()
 	diffOut, err := run(ctx, dir, "diff", "--name-only", "--no-renames", base)
 	if err != nil {
@@ -206,7 +211,7 @@ func (m *Manager) protectedPathsChangedSet(ctx context.Context, dir, base string
 	var out []string
 	for _, c := range changed {
 		n := normalizeDriftPath(c)
-		if pre[n] && !inCommit[n] {
+		if pre[n] && !inCommit[n] && !counts(n) {
 			continue
 		}
 		out = append(out, c)

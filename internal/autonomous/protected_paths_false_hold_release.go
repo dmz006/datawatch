@@ -146,6 +146,9 @@ func (m *Manager) releaseFalseProtectedPathHold(ctx context.Context, prd *PRD, t
 		log.Printf("[autonomous] prd=%s task=%s: protected-paths hold has no readable task directory; leaving it held", prd.ID, t.ID)
 		return false
 	}
+	if len(recordedPaths(t.ProtectedBaseline, hold.Paths)) > 0 {
+		return false
+	}
 	base := hold.BaseCommit
 	if remaining := m.pathsNotProvenDaemonOnly(ctx, dir, base, hold.Paths); len(remaining) > 0 {
 		log.Printf("[autonomous] prd=%s task=%s: protected-paths re-check keeps %s against base %s; staying held", prd.ID, t.ID, strings.Join(remaining, ", "), base)

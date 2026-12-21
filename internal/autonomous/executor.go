@@ -2161,11 +2161,16 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				ProjectProfile: snapProjectProfile,
 				WriteDirs:      snapWriteDirs,
 			})
+			// Taken here so that it exists before any worker of the task does.
+			baseline := m.captureProtectedBaseline(ctx, prd, t)
 			// Saved before the launch: a daemon killed during it must still
 			// know that a worker may have run (see HadEarlierWorker). The last
 			// attempt's verdict is cleared in the same write: it must never
 			// count for, or against, the worker launched now.
 			m.store.WithLock(func() {
+				if baseline != nil {
+					t.ProtectedBaseline = baseline
+				}
 				t.WorkerLaunches++
 				t.PostVerify, t.Verification = nil, nil
 			})

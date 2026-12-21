@@ -8853,7 +8853,13 @@ paths:
         A task held because its commit changed protected paths carries
         `protected_path_hold` (shaped as ProtectedPathHold), and a task whose
         protected paths the operator approved carries `approved_protected_paths`,
-        the paths its commit may change. All three are absent when empty.
+        the paths its commit may change. A task launched while the protected-paths check was on carries
+        `protected_baseline`: the protected files that were modified or
+        untracked before its first worker, each with a content hash or link
+        target and the index entry, or an empty object when there were none.
+        `protected_baseline` is absent when no record was taken (and after a
+        reset of a task that was not held); the other three are absent when
+        empty.
       operationId: autonomousPRDGet
       tags: [Autonomous]
       parameters:

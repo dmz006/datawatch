@@ -5187,6 +5187,7 @@ func (m *Manager) recoverPendingTask(prd *PRD, si int, taskID, actor string) (*P
 			if s.Tasks[ti].ID == taskID {
 				s.Tasks[ti].BaseSHA = ""
 				s.Tasks[ti].AttemptCommitSHAs = nil
+				dropProtectedBaseline(&s.Tasks[ti])
 				break
 			}
 		}
@@ -5401,6 +5402,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 					// attempt's anchor.
 					t.BaseSHA = ""
 					t.AttemptCommitSHAs = nil
+					dropProtectedBaseline(t) // before the hold is cleared below
 					// BL427 — fired after the SavePRD below succeeds.
 					emitReset = func(dec *Decision) { m.emitPendingTaskEvents(prd, []pendingTaskEvent{resetEv}, dec) }
 					t.Verification = nil
@@ -7883,6 +7885,7 @@ func (m *Manager) InstantiateTemplate(templateID string, vars map[string]string,
 				t2.Spec = subst(t.Spec)
 				t2.Title = subst(t.Title)
 				t2.DaemonAdded = false
+				t2.ProtectedBaseline = nil
 				tasks2 = append(tasks2, t2)
 			}
 			st2.Tasks = tasks2
