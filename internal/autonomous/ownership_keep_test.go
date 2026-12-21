@@ -322,6 +322,29 @@ func TestDeleteRefusedWhileWorkIsUnlanded(t *testing.T) {
 		mustStillBeThere(t, r.repo, prd)
 	})
 
+	// Source: docs/howto/automaton-worktree-cleanup.md, "Deleting an Automaton": the delete is refused the same way when the branch holds commits that are not on the default branch, whatever cleanup_mode says
+	t.Run("an unlanded branch with a missing recorded base is refused", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		prd := r.automaton(t, "nobasefound", PRDCancelled, keepCases[0].mk)
+		prd.Git.BaseBranch = "no-such-base"
+		if err := r.m.Store().SavePRD(prd); err != nil {
+			t.Fatal(err)
+		}
+		err := r.m.DeletePRD(prd.ID)
+		if err == nil {
+			t.Fatal("delete was not refused")
+		}
+		for _, want := range []string{prd.ID, prd.Git.Branch, "nothing has been removed"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("refusal lacks %q: %v", want, err)
+			}
+		}
+		if _, ok := r.m.Store().GetPRD(prd.ID); !ok {
+			t.Fatal("the Automaton record was deleted")
+		}
+		mustStillBeThere(t, r.repo, prd)
+	})
+
 	t.Run("landed work no pass has judged yet is deleted", func(t *testing.T) {
 		r := newKeepRig(t, true)
 		prd := r.automaton(t, "landed", PRDCancelled, func(t *testing.T, r *keepRig, p *PRD) {
