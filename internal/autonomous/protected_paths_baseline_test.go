@@ -376,7 +376,6 @@ func TestProtectedBaselineHeldTaskKeepsTheRecordThroughEveryReset(t *testing.T) 
 
 	for i := 1; i <= 2; i++ {
 		if i == 2 {
-			// The second attempt ends before the check, so nothing holds the task.
 			down := func(context.Context, *PRD, *Task) (VerificationResult, error) {
 				return VerificationResult{}, errors.New("verifier unreachable")
 			}
