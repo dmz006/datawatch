@@ -1,5 +1,3 @@
-// protected_paths_baseline.go: protected files with uncommitted work are recorded
-// before a task's first worker, so that a further change still counts as its.
 package autonomous
 
 import (
@@ -18,26 +16,17 @@ import (
 	"github.com/dmz006/datawatch/internal/platformcontext"
 )
 
-// ProtectedBaseline is the record; empty Files means nothing protected was
-// edited when it was taken.
 type ProtectedBaseline struct {
 	Files map[string]ProtectedFileMark `json:"files,omitempty"`
 	Held  bool                         `json:"held,omitempty"`
 }
 
-// ProtectedFileMark is one recorded path.
 type ProtectedFileMark struct {
-	// Content is "sha256:<hex>", "link:<target>" or "absent".
-	Content string `json:"content"`
-	// Staged is the path's git index entry, empty when it has none.
-	Staged string `json:"staged,omitempty"`
-	// Untracked paths are relative to the task directory, others to the
-	// repository root.
-	Untracked bool `json:"untracked,omitempty"`
+	Content   string `json:"content"`
+	Staged    string `json:"staged,omitempty"`
+	Untracked bool   `json:"untracked,omitempty"`
 }
 
-// dropProtectedBaseline is the reset rule: a task that is or was held keeps its
-// record, any other takes a new one at its next attempt.
 func dropProtectedBaseline(t *Task) {
 	if t.ProtectedBaseline == nil {
 		return
@@ -66,7 +55,6 @@ const protectedMarkAbsent = "absent"
 
 var errNotAFile = errors.New("not a file or a symbolic link")
 
-// protectedFiles reads protected files the same way at capture and at compare.
 type protectedFiles struct {
 	run        driftGitRunner
 	dir, top   string
@@ -79,7 +67,6 @@ func (m *Manager) protectedFiles(ctx context.Context, dir, rulesFile string) pro
 		run: m.baseCommitRunner(), dir: dir, top: dir,
 		rulesFiles: checkpointCandidates(rulesFile), written: m.daemonRulesText(dir),
 	}
-	// git diff names paths from the repository root, which dir may be below.
 	if out, err := f.run(ctx, dir, "rev-parse", "--show-toplevel"); err == nil {
 		if top := strings.TrimSpace(out); filepath.IsAbs(top) {
 			f.top = top
@@ -88,7 +75,6 @@ func (m *Manager) protectedFiles(ctx context.Context, dir, rulesFile string) pro
 	return f
 }
 
-// mark reads rel.
 func (f protectedFiles) mark(ctx context.Context, rel string, untracked bool) (ProtectedFileMark, error) {
 	root := f.top
 	if untracked {
@@ -122,7 +108,6 @@ func (f protectedFiles) content(root, rel string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			// A link on the way is recorded with its position, never followed.
 			return "link:" + strings.Join(parts[:i+1], "/") + " -> " + target, nil
 		}
 		if last && !info.Mode().IsRegular() {
@@ -144,8 +129,6 @@ func contentHash(s string) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// captureProtectedBaseline returns nil when no record is to be taken: the task
-// has one or has started, the check is off, or there is no readable commit.
 func (m *Manager) captureProtectedBaseline(ctx context.Context, prd *PRD, t *Task) *ProtectedBaseline {
 	var taken bool
 	m.store.WithLock(func() { taken = t.ProtectedBaseline != nil || t.BaseSHA != "" })
@@ -174,8 +157,6 @@ func (m *Manager) captureProtectedBaseline(ctx context.Context, prd *PRD, t *Tas
 
 func (f protectedFiles) record(ctx context.Context, patterns []string) (*ProtectedBaseline, error) {
 	record := &ProtectedBaseline{Files: map[string]ProtectedFileMark{}}
-	// The tracked listings come first: a path git no longer tracks but still
-	// lists as changed is read from the repository root.
 	for _, list := range []struct {
 		untracked bool
 		args      []string
@@ -194,7 +175,6 @@ func (f protectedFiles) record(ctx context.Context, patterns []string) (*Protect
 				continue
 			}
 			mark, err := f.mark(ctx, rel, list.untracked)
-			// What cannot be compared is left unrecorded, so it counts.
 			if errors.Is(err, errNotAFile) {
 				continue
 			}
@@ -207,14 +187,9 @@ func (f protectedFiles) record(ctx context.Context, patterns []string) (*Protect
 	return record, nil
 }
 
-// earlierWork is what the gate knows of the work that was there before a task.
-// The zero value, a task with no record, changes nothing.
 type earlierWork struct {
 	record *ProtectedBaseline
-	// edited lists the recorded protected paths that no longer match.
 	edited []string
-	// theirs holds the recorded and pre-task paths, which the gate never
-	// rewrites.
 	theirs map[string]bool
 }
 
@@ -239,7 +214,6 @@ func (m *Manager) earlierWork(ctx context.Context, dir, rulesFile string, patter
 			continue
 		}
 		now, err := files.mark(ctx, rel, was.Untracked)
-		// A path that cannot be read is not shown to be unchanged.
 		if err != nil || now.Staged != was.Staged || now.Content != was.Content {
 			w.edited = append(w.edited, rel)
 		}
@@ -248,8 +222,6 @@ func (m *Manager) earlierWork(ctx context.Context, dir, rulesFile string, patter
 	return w
 }
 
-// counts reports whether a pre-task path that no commit touched is still to be
-// judged: a protected one that the record does not show as unchanged.
 func (w earlierWork) counts(rel string, patterns []string) bool {
 	if w.record == nil || len(MatchProtectedPaths([]string{rel}, patterns)) == 0 {
 		return false
@@ -258,7 +230,6 @@ func (w earlierWork) counts(rel string, patterns []string) bool {
 	return !recorded || slices.Contains(w.edited, rel)
 }
 
-// split parts hits into the task's alone and those that hold earlier work.
 func (w earlierWork) split(hits []string) (own, theirs []string) {
 	for _, p := range hits {
 		if w.theirs[normalizeDriftPath(p)] {
@@ -270,7 +241,6 @@ func (w earlierWork) split(hits []string) (own, theirs []string) {
 	return own, theirs
 }
 
-// recordedPaths returns the paths that held uncommitted work before the task.
 func recordedPaths(record *ProtectedBaseline, paths []string) []string {
 	if record == nil {
 		return nil

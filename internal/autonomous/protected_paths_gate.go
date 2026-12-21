@@ -91,8 +91,6 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 		return false, nil
 	}
 
-	// A recorded path that no longer matches counts whatever git lists now, and
-	// its record already sets the daemon's sections aside.
 	hits := withoutPaths(MatchProtectedPaths(changed, patterns), earlier.edited)
 	if len(hits) == 0 && len(earlier.edited) == 0 {
 		return passed()

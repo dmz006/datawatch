@@ -517,7 +517,6 @@ func TestProtectedPathsGateOperatorsOwnDirtyFileIsNotAttributedToTheTask(t *test
 	r.git.diff = "AGENT.md\n"
 	r.git.untracked = "CODEOWNERS\n"
 	r.git.logOut = "cmd/x.go\n"
-	// The record taken before the task matches the files as they still are.
 	for _, name := range []string{"AGENT.md", "CODEOWNERS"} {
 		if err := os.WriteFile(filepath.Join(r.prd.ProjectDir, name), []byte("mine\n"), 0o644); err != nil {
 			t.Fatal(err)

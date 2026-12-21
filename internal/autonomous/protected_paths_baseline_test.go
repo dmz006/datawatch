@@ -198,7 +198,6 @@ func TestProtectedBaselineLinkTargetIsRecordedNotFollowed(t *testing.T) {
 	wantHeldFor(t, r.run(t, func() { link("two.txt") }), "CODEOWNERS")
 }
 
-// git names a tracked path from the repository root, above the task directory.
 // Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-13 on protected files already edited).
 func TestProtectedBaselineTaskDirectoryBelowTheRepositoryRoot(t *testing.T) {
 	r := newBaselineRig(t)
@@ -283,7 +282,6 @@ func TestProtectedBaselineRetryKeepsTheFirstRecord(t *testing.T) {
 	verifies := 0
 	verify := func(ctx context.Context, p *PRD, tk *Task) (VerificationResult, error) {
 		if verifies++; verifies == 1 {
-			// A stalled attempt retries before the gate has run.
 			return VerificationResult{}, fmt.Errorf("no output: %w", ErrWorkerStalled)
 		}
 		return baselineVerifyOK(ctx, p, tk)
@@ -354,7 +352,6 @@ func TestProtectedBaselineResetKeepsTheRecordOnlyForAHeldTask(t *testing.T) {
 	if got := held.task(t); got.ProtectedBaseline == nil || got.BaseSHA != "" {
 		t.Errorf("held task reset: record = %+v base = %q; want the record kept", got.ProtectedBaseline, got.BaseSHA)
 	}
-	// What the worker left is still not the starting point.
 	task := held.run(t, func() {})
 	wantHeldFor(t, task, "AGENT.md")
 
@@ -557,7 +554,6 @@ func TestProtectedBaselineRejectLeavesEarlierWorkAlone(t *testing.T) {
 	}
 }
 
-// Text the operator had written is never stripped as a worker checkpoint.
 // Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-13 on protected files already edited).
 func TestProtectedBaselineEarlierWorkIsNeverRewrittenByTheCheckpointRevert(t *testing.T) {
 	r := newBaselineRig(t)
@@ -570,7 +566,6 @@ func TestProtectedBaselineEarlierWorkIsNeverRewrittenByTheCheckpointRevert(t *te
 	}
 }
 
-// An operator entry written between attempts is not in the record, so it is not stripped.
 // Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-13 on protected files already edited).
 func TestProtectedBaselineEntryWrittenBetweenAttemptsIsNotRewritten(t *testing.T) {
 	r := newBaselineRig(t)
@@ -592,7 +587,6 @@ func TestProtectedBaselineEntryWrittenBetweenAttemptsIsNotRewritten(t *testing.T
 	}
 }
 
-// Without pre-task lists (worktree mode) the unchanged file is still listed: not stripped.
 // Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-13 on protected files already edited).
 func TestProtectedBaselineRecordedEntryIsNotRewrittenWithoutPreTaskLists(t *testing.T) {
 	r := newBaselineRig(t)
@@ -610,7 +604,6 @@ func TestProtectedBaselineRecordedEntryIsNotRewrittenWithoutPreTaskLists(t *test
 	}
 }
 
-// What has no content to hash is left unrecorded; the rest is still recorded.
 // Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-13 on protected files already edited).
 func TestProtectedBaselineDirectoryWhereAFileWasDoesNotStopTheRecord(t *testing.T) {
 	r := newBaselineRig(t)

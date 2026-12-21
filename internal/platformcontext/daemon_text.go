@@ -34,8 +34,6 @@ func RemoveDaemonText(content string, written []string) (rest string, removed bo
 	return normalizeBlankLines(joinLines(kept)), true
 }
 
-// ComparableDaemonText returns content without the blocks that are exactly a
-// text from written, blank lines normalised.
 func ComparableDaemonText(content string, written []string) string {
 	lines := removeWrittenBlocks(strings.Split(content, "\n"), written)
 	return normalizeBlankLines(joinLines(lines))

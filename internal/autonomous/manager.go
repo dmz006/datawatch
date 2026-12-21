@@ -5402,7 +5402,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 					// attempt's anchor.
 					t.BaseSHA = ""
 					t.AttemptCommitSHAs = nil
-					dropProtectedBaseline(t) // before the hold is cleared below
+					dropProtectedBaseline(t)
 					// BL427 — fired after the SavePRD below succeeds.
 					emitReset = func(dec *Decision) { m.emitPendingTaskEvents(prd, []pendingTaskEvent{resetEv}, dec) }
 					t.Verification = nil
