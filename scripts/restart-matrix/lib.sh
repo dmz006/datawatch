@@ -324,7 +324,7 @@ shell_backend:
 autonomous:
   enabled: true
   planning_backend: shell
-  verification_backend: shell
+  verification_backend: ${RM_VERIFY_BACKEND:-shell}
   execution_backend: shell
   poll_interval_seconds: 1
   refuse_dirty_tree_start: false
@@ -349,6 +349,7 @@ EOF
   if [[ "${RM_FAST_VERIFIER_RETRY:-0}" == 1 ]]; then
     printf '  infra_retry:\n    max_tries: 1\n    backoff_seconds: [1]\n' >>"$RM_CONFIG"
   fi
+  [[ -n "${RM_VERIFY_MODEL:-}" ]] && printf '  verification_model: %s\n' "$RM_VERIFY_MODEL" >>"$RM_CONFIG"
   if [[ "${RM_PLAN_REVIEW:-0}" == 1 ]]; then
     printf '  plan_review_mode: warn\n  plan_review_backend: shell\n  plan_review_model: matrix-fake\n' >>"$RM_CONFIG"
   fi
@@ -634,7 +635,8 @@ rm_sandbox_down() {
 #                     approval. It also answers the one-token chat completion
 #                     (POST /v1/chat/completions) a pi launch on a multi-node entry
 #                     probes its node with, for the served model id only; without
-#                     it every such launch is deferred. It serves nothing else.
+#                     it every such launch is deferred. It also answers POST /api/generate
+#                     with prose that is no verdict and logs the call to <ctrl>/ask.requests.
 # The daemon gets the fake pi directory first on its PATH and PI_CODING_AGENT_DIR through
 # RM_DAEMON_ENV, so a real pi on the host can never be reached.
 
@@ -662,7 +664,7 @@ EOF
 {"providers": {"ollama": {"baseUrl": "http://127.0.0.1:1/v1", "api": "openai-completions", "apiKey": "none", "models": [{"id": "qwen3.8:27b"}]}}}
 EOF
   cat >"$RM_CTRL/node-stub.py" <<'EOF'
-import json, sys, threading
+import json, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 model = sys.argv[1]
@@ -688,6 +690,10 @@ class Handler(BaseHTTPRequestHandler):
             asked = None
         if self.path.rstrip("/") == "/v1/chat/completions" and asked == model:
             self.reply(200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": "h"}}]})
+        elif self.path.rstrip("/") == "/api/generate" and asked == model:
+            with open(os.path.join(os.environ["RM_STUB_CTRL"], "ask.requests"), "a") as log:
+                log.write("%d model=%s\n" % (time.time(), asked))
+            self.reply(200, {"model": model, "response": "I read the change and could not decide whether it is right.", "done": True})
         else:
             self.reply(404, {})
 
@@ -714,7 +720,7 @@ EOF
   RM_NODE_PORT_A="$(rm_free_port)"
   RM_NODE_PORT_B="$(rm_free_port)"
   while [[ "$RM_NODE_PORT_B" == "$RM_NODE_PORT_A" ]]; do RM_NODE_PORT_B="$(rm_free_port)"; done
-  python3 -I "$RM_CTRL/node-stub.py" "${RM_PI_MODEL#*/}" "$RM_NODE_PORT_A" "$RM_NODE_PORT_B" >>"$RM_SB/node-stub.log" 2>&1 &
+  RM_STUB_CTRL="$RM_CTRL" python3 -I "$RM_CTRL/node-stub.py" "${RM_PI_MODEL#*/}" "$RM_NODE_PORT_A" "$RM_NODE_PORT_B" >>"$RM_SB/node-stub.log" 2>&1 &
   RM_NODE_STUB_PID=$!
   RM_DAEMON_ENV=("PATH=$RM_SB/bin:$PATH" "PI_CODING_AGENT_DIR=$RM_SB/pi-agent")
   export RM_NODE_PORT_A RM_NODE_PORT_B
@@ -745,8 +751,10 @@ rm_pi_nodes_register() {
   done
   models="$(jq -nc --arg a "$RM_NODE_A" --arg b "$RM_NODE_B" --arg m "${RM_PI_MODEL#*/}" '[{node: $a, model: $m}, {node: $b, model: $m}]')"
   for n in ollama pi-prompt; do
-    body="$(jq -nc --arg name "$n" --arg a "$RM_NODE_A" --arg b "$RM_NODE_B" --argjson models "$models" \
-      '{name: $name, kind: $name, compute_nodes: [$a, $b], models: $models, max_inflight: 4}')"
+    extra='{}'
+    [[ "$n" == ollama && -n "${RM_OLLAMA_USES:-}" ]] && extra="$(jq -nc --argjson uses "$RM_OLLAMA_USES" '{uses: $uses}')"
+    body="$(jq -nc --arg name "$n" --arg a "$RM_NODE_A" --arg b "$RM_NODE_B" --argjson models "$models" --argjson extra "$extra" \
+      '{name: $name, kind: $name, compute_nodes: [$a, $b], models: $models, max_inflight: 4} + $extra')"
     # The daemon may have created the entry itself from the config (the pi-prompt binary), so
     # replace it in place; deleting it would only tombstone it. Create it when it is absent.
     { rm_api PUT "/api/llms/$n" "$body" | jq -e '.name' >/dev/null 2>&1 ||

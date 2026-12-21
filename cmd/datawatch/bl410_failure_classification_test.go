@@ -67,7 +67,7 @@ func invalidResponseWants(categoryPad string) func(src string) error {
 const guardrailCategoryPad = "  "
 
 // Source: docs/datawatch-definitions.md, Verifier fault: a reply that is no verdict. Stand-in for runStart's two calls:
-// restart-matrix state verify-bad-reply runs the session one on a sandbox daemon; no run covers the /api/ask one yet.
+// restart-matrix states verify-bad-reply (the session call) and verify-bad-reply-ask (the /api/ask call) run them on a sandbox daemon.
 func checkUnreadableVerifierReply(t *testing.T, reply string) {
 	t.Helper()
 	res, ok := verdictFromVerifierReply(reply)
