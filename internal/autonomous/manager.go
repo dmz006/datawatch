@@ -4842,11 +4842,11 @@ func (m *Manager) DeletePRD(id string) error {
 	}
 	keptCtx, cancelKept := context.WithTimeout(context.Background(), worktreeReleaseGitTimeout)
 	defer cancelKept()
-	if kept := keptWork(keptCtx, id); kept != "" {
+	if kept := keptOrUnlandedWork(keptCtx, prd); kept != "" {
 		return fmt.Errorf("prd %q is not deleted: its work is not on the default branch and is kept (%s); nothing has been removed", id, kept)
 	}
 	for _, child := range descendantsOf(id, all) {
-		if kept := keptWork(keptCtx, child.ID); kept != "" {
+		if kept := keptOrUnlandedWork(keptCtx, child); kept != "" {
 			return fmt.Errorf("descendant prd %q is not deleted, so neither is parent %q: its work is not on the default branch and is kept (%s); nothing has been removed", child.ID, id, kept)
 		}
 	}

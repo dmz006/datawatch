@@ -283,11 +283,124 @@ func TestDeleteRefusedWhileWorkIsUnlanded(t *testing.T) {
 		}
 	})
 
-	t.Run("work no pass has judged yet is not refused", func(t *testing.T) {
+	// Source: docs/howto/automaton-worktree-cleanup.md, "Deleting an Automaton": a permanent delete is also refused when no clean-up pass has judged the work yet and the work is not on the default branch; nothing is removed by the refusal
+	t.Run("unlanded work no pass has judged yet is refused", func(t *testing.T) {
 		r := newKeepRig(t, true)
-		prd := r.automaton(t, "unjudged", PRDCancelled, keepCases[1].mk)
+		prd := r.automaton(t, "unjudged", PRDCancelled, keepCases[0].mk)
+		err := r.m.DeletePRD(prd.ID)
+		if err == nil {
+			t.Fatal("delete was not refused")
+		}
+		for _, want := range []string{prd.ID, prd.Git.Branch, "nothing has been removed"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("refusal lacks %q: %v", want, err)
+			}
+		}
+		if _, ok := r.m.Store().GetPRD(prd.ID); !ok {
+			t.Fatal("the Automaton record was deleted")
+		}
+		mustStillBeThere(t, r.repo, prd)
+		if row := ownedRow(t, r.l, ownership.LevelAutomaton, prd.ID, ownership.KindBranch); row.State == ownership.StateKeep {
+			t.Fatalf("the refusal changed the branch row: %+v", row)
+		}
+		if n := len(r.questions(prd)); n != 0 {
+			t.Fatalf("questions after the refused delete = %d, want 0", n)
+		}
+	})
+
+	t.Run("unlanded work is refused with cleanup_mode off", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		r.m.mu.Lock()
+		r.m.cfg.Automation.CleanupMode = config.CleanupModeOff
+		r.m.mu.Unlock()
+		prd := r.automaton(t, "modeoff", PRDCancelled, keepCases[0].mk)
+		r.endPass(prd)
+		err := r.m.DeletePRD(prd.ID)
+		if err == nil || !strings.Contains(err.Error(), prd.Git.Branch) {
+			t.Fatalf("delete with cleanup_mode off = %v, want a refusal naming %s", err, prd.Git.Branch)
+		}
+		mustStillBeThere(t, r.repo, prd)
+	})
+
+	t.Run("landed work no pass has judged yet is deleted", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		prd := r.automaton(t, "landed", PRDCancelled, func(t *testing.T, r *keepRig, p *PRD) {
+			gitCmd(t, p.ProjectDir, "commit", "--allow-empty", "-m", "landed")
+			gitCmd(t, r.repo, "merge", "--ff-only", p.Git.Branch)
+		})
 		if err := r.m.DeletePRD(prd.ID); err != nil {
-			t.Fatalf("delete before any clean-up pass: %v", err)
+			t.Fatalf("delete of landed work: %v", err)
+		}
+	})
+
+	t.Run("landed work with other commit ids no pass has judged yet is deleted", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		prd := r.automaton(t, "picked", PRDCancelled, func(t *testing.T, r *keepRig, p *PRD) {
+			keepWrite(t, p.ProjectDir, "picked.txt", "work\n")
+			gitCmd(t, p.ProjectDir, "add", "picked.txt")
+			gitCmd(t, p.ProjectDir, "commit", "-m", "picked work")
+			gitCmd(t, r.repo, "commit", "--allow-empty", "-m", "trunk moved on")
+			gitCmd(t, r.repo, "cherry-pick", p.Git.Branch)
+		})
+		if err := r.m.DeletePRD(prd.ID); err != nil {
+			t.Fatalf("delete of work landed by cherry-pick: %v", err)
+		}
+	})
+
+	t.Run("an Automaton with no base branch recorded is not judged", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		prd := r.automaton(t, "nobase", PRDCancelled, keepCases[0].mk)
+		prd.Git.BaseBranch = ""
+		if err := r.m.Store().SavePRD(prd); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.m.DeletePRD(prd.ID); err != nil {
+			t.Fatalf("delete with no base branch to compare with: %v", err)
+		}
+	})
+
+	t.Run("only the Automaton's own branch is judged", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		prd := r.automaton(t, "taskwork", PRDCancelled, func(t *testing.T, r *keepRig, p *PRD) {
+			gitCmd(t, p.Story[0].Tasks[0].WorktreePath, "commit", "--allow-empty", "-m", "task commit")
+		})
+		if err := r.m.DeletePRD(prd.ID); err != nil {
+			t.Fatalf("delete with only a task branch ahead: %v", err)
+		}
+	})
+
+	t.Run("unjudged work whose branch was removed by hand is deleted", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		prd := r.automaton(t, "byhand", PRDCancelled, keepCases[0].mk)
+		gitCmd(t, r.repo, "worktree", "remove", "--force", prd.ProjectDir)
+		gitCmd(t, r.repo, "branch", "-D", prd.Git.Branch)
+		if err := r.m.DeletePRD(prd.ID); err != nil {
+			t.Fatalf("delete after the branch was removed by hand: %v", err)
+		}
+	})
+
+	t.Run("unjudged unlanded work of a completed Automaton is left to the finished-work sweep", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		prd := r.automaton(t, "finished", PRDCompleted, keepCases[0].mk)
+		if err := r.m.DeletePRD(prd.ID); err != nil {
+			t.Fatalf("delete of completed work: %v", err)
+		}
+	})
+
+	t.Run("unlanded work of a spawned Automaton no pass has judged refuses its parent", func(t *testing.T) {
+		r := newKeepRig(t, true)
+		parent := &PRD{ID: "parent2", Title: "parent", Status: PRDCancelled}
+		if err := r.m.Store().SavePRD(parent); err != nil {
+			t.Fatal(err)
+		}
+		child := r.automaton(t, "child2", PRDCancelled, keepCases[0].mk)
+		child.ParentPRDID = parent.ID
+		if err := r.m.Store().SavePRD(child); err != nil {
+			t.Fatal(err)
+		}
+		err := r.m.DeletePRD(parent.ID)
+		if err == nil || !strings.Contains(err.Error(), child.ID) || !strings.Contains(err.Error(), child.Git.Branch) {
+			t.Fatalf("parent delete = %v, want a refusal naming %s and %s", err, child.ID, child.Git.Branch)
 		}
 	})
 

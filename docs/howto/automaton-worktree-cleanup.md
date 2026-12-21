@@ -436,7 +436,11 @@ A permanent delete is refused with HTTP 400 while the Automaton's work, or a
 spawned Automaton's, is kept and not on the default branch. The message names
 the branch and what is in it. The refusal removes nothing: the worktree, the
 branch and the memories stay as they were, and the memory strategy (`purge` or
-`archive`) is not run.
+`archive`) is not run. A cancelled Automaton that no clean-up pass has judged
+yet is judged when you delete it, with one look at its branch: the delete is
+refused the same way when the branch holds commits that are not on the default
+branch, whatever `cleanup_mode` says. That look changes no record and raises no
+question.
 
 ## The three modes
 

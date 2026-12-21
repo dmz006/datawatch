@@ -8904,7 +8904,9 @@ paths:
         killed (best-effort) and the response names them so an operator can
         verify no unrelated session was stopped.
         A permanent delete is refused (400) while work of the Automaton or of a
-        spawned one is not on the default branch and is kept: the error names the
+        spawned one is not on the default branch and is kept, or when a
+        cancelled one's branch holds commits that are not on the default branch
+        and no clean-up pass has judged them yet: the error names the
         branch and what is in it. Nothing is removed by the refusal, and an
         Automaton that never made a work area is not refused.
       operationId: autonomousPRDCancel

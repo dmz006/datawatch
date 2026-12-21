@@ -368,3 +368,30 @@ func keptWork(ctx context.Context, prdID string) string {
 	}
 	return strings.Join(kept, "; ")
 }
+
+func keptOrUnlandedWork(ctx context.Context, prd *PRD) string {
+	if kept := keptWork(ctx, prd.ID); kept != "" {
+		return kept
+	}
+	return unlandedWork(ctx, prd)
+}
+
+func unlandedWork(ctx context.Context, prd *PRD) string {
+	l := ownership.Default()
+	base := prd.Git.BaseBranch
+	if l == nil || base == "" || prd.Status != PRDCancelled {
+		return ""
+	}
+	git := NewMergeGitRunner()
+	for _, r := range ownRows(l, prd.ID) {
+		if r.Kind != ownership.KindBranch || r.Owner.Level != ownership.LevelAutomaton {
+			continue
+		}
+		cmp := CompareBranchToMain(ctx, git, r.Repository, r.Name, base)
+		if cmp.State == MergeStateMerged || cmp.State == MergeStateEmpty || cmp.State == MergeStateUnknown && rowThingGone(ctx, r.Kind, r.Repository, r.Name) {
+			continue
+		}
+		return fmt.Sprintf("%s %s (%s)", r.Kind, r.Name, cleanupSkipCommits)
+	}
+	return ""
+}
