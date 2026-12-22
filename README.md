@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.31 (2026-12-22).** The header's More menu is on every page and holds Identity and Help, and the Automata tab strip has no Filter button: the header Search button opens its filter bar. See the [CHANGELOG](CHANGELOG.md).
+**Current release: v9.188.32 (2026-12-22).** The Automaton Timeline card has a "Release plans" filter, the capacity status shows free worker slots, and the `registry_row` post-ship hook is retired. See the [CHANGELOG](CHANGELOG.md).
 
 Recent changes, newest first:
 

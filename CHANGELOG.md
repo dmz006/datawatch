@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.32 — release plans filter the timeline, the capacity status has a pool summary and the registry hook is retired
+
+
 ### Added
 - The Automaton Timeline card on the dashboard has a "Release plans" checkbox, off until you turn it on. It groups each project's Automata under their release plans. The same filter is on the REST route (`release_plans=true`), the command line (`--release-plans`), chat (`release_plans=on`) and MCP (`release_plans`).
 - **The capacity status carries a pool summary.** `GET /api/capacity` (and `capacity_status`) has `pool_summary`: `free_slots`, the free room in the listed `host` and `node:<name>` pools that have a limit, and `next_node`, the node a worker start on the default backend would be admitted to now (empty when it would wait or names no node). `datawatch capacity` and the `capacity` chat command print both as one line.
