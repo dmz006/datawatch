@@ -25,10 +25,9 @@ func taskRoutingFixture(t *testing.T) (*Server, *autonomous.Manager, http.Handle
 	cfg.TaskRouting.Enabled = true
 	// The router writes a row's effort and verification choice, never its
 	// worker backend, so the rows carry an effort for a dry run to apply.
-	for typ, row := range cfg.TaskRouting.Profiles["default"] {
-		if row.WorkerBackend != "" {
-			row.Effort = "medium"
-			cfg.TaskRouting.Profiles["default"][typ] = row
+	for _, typ := range config.TaskRoutingTaskTypes() {
+		if typ != config.TaskTypeFinalGate {
+			cfg.TaskRouting.Profiles["default"][typ] = config.TaskRoutingRow{WorkerBackend: "claude-code", WorkerModel: "sonnet", Effort: "medium"}
 		}
 	}
 	mgr, err := autonomous.NewManager(t.TempDir(), cfg,
@@ -634,8 +633,8 @@ func TestTaskRoutingDuplicateRoutePatternsNotRegistered(t *testing.T) {
 	}
 }
 
-// A daemon whose LLM registry has none of the backends the shipped default
-// rows name (a fresh install, the release smoke's scratch daemon) must still
+// A daemon whose LLM registry has none of the backends the rows already in
+// force name (a config carried over from another machine) must still
 // save, activate, import and delete profiles: rows already in force are not
 // re-checked. A new row naming an unknown backend is still refused.
 func TestTaskRoutingRESTProfilesWorkWhenDefaultBackendsUnknown(t *testing.T) {
@@ -674,7 +673,8 @@ func TestTaskRoutingRESTProfilesWorkWhenDefaultBackendsUnknown(t *testing.T) {
 func TestTaskRoutingConfigPutBlockWithUnchangedUnknownRows(t *testing.T) {
 	s := newTaskRoutingConfigServer(t)
 	s.inferenceReg = inference.NewRegistry()
-	block := config.DefaultTaskRouting()
+	s.cfg.Autonomous.TaskRouting.Profiles["default"][config.TaskTypeTests] = config.TaskRoutingRow{WorkerBackend: "not-installed-here"}
+	block := s.cfg.Autonomous.TaskRouting.Clone()
 	block.Enabled = true
 	b, _ := json.Marshal(map[string]any{"autonomous.task_routing": block})
 	rr := taskRoutingPutConfig(t, s, string(b))
