@@ -302,8 +302,6 @@ func TestLocales_CommonNavKeysPresent(t *testing.T) {
 		"dash_card_html_height_click_toggle_rows",
 		"dash_card_html_width_click_to_cycle",
 		"dash_fetch_cost_report_cost_report_unavailable",
-		"dash_fetch_heatmap_failed_to_load",
-		"dash_render_guardrails_no_verdicts_yet",
 		"dash_render_memory_scope_total_entries",
 		"dash_render_smoke_click_run_to_expand",
 		"dash_render_smoke_no_runs",

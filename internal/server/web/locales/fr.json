@@ -6453,8 +6453,6 @@
   "dash_card_html_height_click_toggle_rows": "Hauteur (cliquer pour basculer 1/2 lignes)",
   "dash_card_html_width_click_to_cycle": "Largeur (cliquer pour changer)",
   "dash_fetch_cost_report_cost_report_unavailable": "rapport de coûts indisponible",
-  "dash_fetch_heatmap_failed_to_load": "Échec du chargement",
-  "dash_render_guardrails_no_verdicts_yet": "Aucun verdict pour l'instant",
   "dash_render_memory_scope_total_entries": "entrées au total",
   "dash_render_smoke_click_run_to_expand": "Cliquez sur une exécution pour la déplier",
   "dash_render_smoke_no_runs": "Aucune exécution — lancez <code>release-smoke.sh</code> ou <code>run-tests.sh</code>",

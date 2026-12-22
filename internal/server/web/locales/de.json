@@ -6453,8 +6453,6 @@
   "dash_card_html_height_click_toggle_rows": "Höhe (zum Umschalten 1/2 Zeilen klicken)",
   "dash_card_html_width_click_to_cycle": "Breite (zum Wechseln klicken)",
   "dash_fetch_cost_report_cost_report_unavailable": "Kostenbericht nicht verfügbar",
-  "dash_fetch_heatmap_failed_to_load": "Laden fehlgeschlagen",
-  "dash_render_guardrails_no_verdicts_yet": "Noch keine Urteile",
   "dash_render_memory_scope_total_entries": "Einträge gesamt",
   "dash_render_smoke_click_run_to_expand": "Einen Lauf anklicken, um ihn aufzuklappen",
   "dash_render_smoke_no_runs": "Keine Läufe — <code>release-smoke.sh</code> oder <code>run-tests.sh</code> starten",

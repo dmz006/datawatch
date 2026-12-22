@@ -6453,8 +6453,6 @@
   "dash_card_html_height_click_toggle_rows": "高さ (クリックで1/2行を切り替え)",
   "dash_card_html_width_click_to_cycle": "幅 (クリックで切り替え)",
   "dash_fetch_cost_report_cost_report_unavailable": "コストレポートは利用できません",
-  "dash_fetch_heatmap_failed_to_load": "読み込みに失敗しました",
-  "dash_render_guardrails_no_verdicts_yet": "判定はまだありません",
   "dash_render_memory_scope_total_entries": "エントリー合計",
   "dash_render_smoke_click_run_to_expand": "実行をクリックして展開",
   "dash_render_smoke_no_runs": "実行はありません — <code>release-smoke.sh</code> または <code>run-tests.sh</code> を開始してください",

@@ -58818,7 +58818,7 @@ function loadSavedCommands() {
   apiFetch('/api/commands')
     .then(cmds => {
       if (!cmds || cmds.length === 0) {
-        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">' + escHtml(t('load_saved_commands_no_saved_commands')) + '</div>';
+        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">' + t('load_saved_commands_no_saved_commands') + '</div>';
         return;
       }
       const ps = getPageSize('cmds');
@@ -58925,7 +58925,7 @@ function loadFilters() {
   apiFetch('/api/filters')
     .then(filters => {
       if (!filters || filters.length === 0) {
-        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">' + escHtml(t('load_filters_no_filters')) + '</div>';
+        el.innerHTML = '<div style="color:var(--text2);font-size:13px;">' + t('load_filters_no_filters') + '</div>';
         return;
       }
       const ps = getPageSize('filters');
@@ -62463,7 +62463,7 @@ function _dashFetchHeatmap() {
     soft(apiFetch('/api/autonomous/release-tags')),
   ]).then(([trend, counts, tags]) => {
     if (!trend && !counts && !tags) {
-      _dashSetFedError('heatmap', new Error(t('dash_fetch_heatmap_failed_to_load')));
+      _dashSetFedError('heatmap', new Error(t('state_failed_to_load')));
       return;
     }
     _dash._heatmapData = _heatmapActivityDays(
@@ -62610,7 +62610,7 @@ function _dashRenderGuardrails() {
   }
   const total = block + warn + pass;
   if (total === 0) {
-    el.innerHTML = `<div style="color:var(--text2);font-size:10px;padding:4px 0;">${escHtml(t('dash_render_guardrails_no_verdicts_yet'))}</div>`;
+    el.innerHTML = `<div style="color:var(--text2);font-size:10px;padding:4px 0;">${escHtml(t('dash_no_verdicts'))}</div>`;
     return;
   }
   let html = `<div style="display:flex;gap:10px;margin-bottom:6px;">
