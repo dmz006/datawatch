@@ -395,7 +395,7 @@ func TestAttemptRecordInterruptedLaunchIsNotRecordedAgainAsLost(t *testing.T) {
 	lt.Attempts = []TaskAttempt{{Number: 1, Kind: "note", Outcome: "cancelled", EndReason: "daemon_restart", SessionID: "sess-gone", EndedAt: time.Now()}}
 	prd := storedTask(t, m, lt)
 	m.resetInProgressTasksForResume(prd)
-	assertAttempts(t, &prd.Story[0].Tasks[0], outcomeWant{"cancelled", "", "daemon_restart"})
+	assertAttempts(t, &prd.Story[0].Tasks[0], outcomeWant{"cancelled", "", "worker_lost"})
 }
 
 func TestAttemptRecordStartFailedAtBoot(t *testing.T) {

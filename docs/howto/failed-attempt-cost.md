@@ -186,9 +186,11 @@ operator actions. Accepting a held task later does not rewrite the record of
 the attempt that was held. A task the daemon performs without starting a worker
 (a gate script it runs itself, a child Automaton) gets no record.
 
-One launch can have two records when a daemon stop cut it short: the stop
-records it as `cancelled`, and the next start records how it ended if it picks
-the same worker up again.
+A launch a daemon stop interrupted still has one record. The stop records it as
+`cancelled` with `end_reason` `daemon_restart`. When the next start settles that
+launch (the same worker finishes, or is found gone), the final end replaces that
+record: the entry keeps its `number`, its session and the worker facts of the
+launch, and the retry reports show it once, as it finally ended.
 
 The fields that matter for cost and for the next decision are:
 

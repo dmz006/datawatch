@@ -347,8 +347,12 @@ func (m *Manager) recordFailedAttempt(ctx context.Context, prd *PRD, t *Task, ru
 			}
 			t.CeilingKill = nil
 		}
-		rec.Number = len(t.Attempts) + 1
-		t.Attempts = append(t.Attempts, rec)
+		if i := interruptedRecord(t, sessionID); i >= 0 {
+			t.Attempts[i] = finishInterrupted(t.Attempts[i], rec)
+		} else {
+			rec.Number = len(t.Attempts) + 1
+			t.Attempts = append(t.Attempts, rec)
+		}
 		if !f.Requeue && !unbooked {
 			t.EscalationFailures++
 		}
@@ -457,7 +461,7 @@ func (m *Manager) recordInterruptedAttempt(prd *PRD, t *Task, run attemptRun) {
 			reason, detail = attemptEndCancelledByOperator, "cancelled by the operator while the attempt was running"
 		}
 	}
-	if cur.Status == TaskCompleted || len(cur.Attempts) != run.AttemptsBefore {
+	if cur.Status == TaskCompleted || !m.launchNeedsRecord(cur, run) {
 		return
 	}
 	m.recordFailedAttempt(context.Background(), prd, cur, run, attemptFailure{

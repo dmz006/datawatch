@@ -393,7 +393,7 @@ func (m *Manager) holdForLostTerminal(ctx context.Context, prd *PRD, t *Task, ru
 	m.store.WithLock(func() {
 		sid = t.SessionID
 		n := len(t.Attempts)
-		recorded = n > 0 && t.Attempts[n-1].SessionID == sid
+		recorded = n > 0 && t.Attempts[n-1].SessionID == sid && t.Attempts[n-1].EndReason != attemptEndDaemonRestart
 		t.AdoptedSession = false
 	})
 	var cut *RestartCutOff

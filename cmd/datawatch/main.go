@@ -6413,17 +6413,8 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					// claim, are judged by the AI checker.
 					claimNote := checkerNoteForClaim(task, taskDir, reportPresent, reportDeclared, autonomouspkg.NothingToDocumentClaim(ctx))
 					if reportVerdict, handled := verdictForReadOnlyReport(reportPresent, reportDeclared); handled && reportVerdict.OK && claimNote == "" {
-						if strings.TrimSpace(task.VerificationScript) != "" {
-							out, code, rerr := autonomouspkg.RunVerificationScriptExit(task.VerificationScript, taskDir)
-							if rerr != nil || code != 0 {
-								msg := fmt.Sprintf("verifier: read-only report %s exists, but the task's verification script %q failed (exit %d)", reportDeclared, task.VerificationScript, code)
-								issues := scriptFailureIssues(task.VerificationScript, code, out)
-								if rerr != nil {
-									msg = fmt.Sprintf("verifier: read-only report %s exists, but the task's verification script %q could not run: %v", reportDeclared, task.VerificationScript, rerr)
-									issues = []string{msg}
-								}
-								return autonomouspkg.VerificationResult{OK: false, Severity: "medium", Check: "verification_script", Summary: msg, Issues: issues, VerifiedAt: time.Now()}, nil
-							}
+						if failure, failed := readOnlyReportScriptFailure(task.VerificationScript, reportDeclared, taskDir, autonomouspkg.RunVerificationScriptExit); failed {
+							return failure, nil
 						}
 						return reportVerdict, nil
 					}

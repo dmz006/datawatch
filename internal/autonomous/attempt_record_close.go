@@ -1,6 +1,7 @@
 package autonomous
 
 import (
+	"cmp"
 	"context"
 	"slices"
 )
@@ -75,19 +76,51 @@ func (m *Manager) guardrailFailedCheck(t *Task, fixing bool) string {
 	return failedCheckGuardrailPrefix + name
 }
 
-// A daemon stop's record counts only with interrupted: the same worker can still
-// be picked up and finish. Callers hold the store lock.
-func launchRecorded(t *Task, sid string, interrupted bool) bool {
-	for _, a := range t.Attempts {
-		switch {
-		case a.SessionID != sid:
-		case t.StartedAt != nil && a.EndedAt.Before(*t.StartedAt):
-		case a.EndReason == attemptEndDaemonRestart && !interrupted:
-		default:
-			return true
-		}
+// Callers hold the store lock.
+func sameLaunch(t *Task, a TaskAttempt, sid string) bool {
+	return a.SessionID == sid && (t.StartedAt == nil || !a.EndedAt.Before(*t.StartedAt))
+}
+
+// A daemon stop's record does not count: the same worker can still be picked up
+// and finish. Callers hold the store lock.
+func launchRecorded(t *Task, sid string) bool {
+	return slices.ContainsFunc(t.Attempts, func(a TaskAttempt) bool {
+		return sameLaunch(t, a, sid) && a.EndReason != attemptEndDaemonRestart
+	})
+}
+
+// Callers hold the store lock.
+func interruptedRecord(t *Task, sid string) int {
+	return slices.IndexFunc(t.Attempts, func(a TaskAttempt) bool {
+		return sameLaunch(t, a, sid) && a.EndReason == attemptEndDaemonRestart
+	})
+}
+
+// Only the process that launched the worker knew these facts, so the end written
+// by the one that adopted it must not blank them.
+func finishInterrupted(old, end TaskAttempt) TaskAttempt {
+	end.Number = old.Number
+	end.Backend, end.Model, end.Effort = old.Backend, old.Model, old.Effort
+	end.Escalated, end.BackendReason = old.Escalated, old.BackendReason
+	end.Resumed, end.ResumeReason = old.Resumed, old.ResumeReason
+	end.WorkerProfile, end.WorkerRole = old.WorkerProfile, old.WorkerRole
+	end.ProfileFallbackReason = old.ProfileFallbackReason
+	end.StartupTokens, end.StartupTokenSource = old.StartupTokens, old.StartupTokenSource
+	end.TmuxSession = cmp.Or(end.TmuxSession, old.TmuxSession)
+	end.QueueWaitSeconds = cmp.Or(end.QueueWaitSeconds, old.QueueWaitSeconds)
+	end.VerifySeconds = cmp.Or(end.VerifySeconds, old.VerifySeconds)
+	if end.SnapshotRef == "" {
+		end.SnapshotRef, end.ChangedFiles = old.SnapshotRef, old.ChangedFiles
 	}
-	return false
+	end.RunnerExitStatus = cmp.Or(end.RunnerExitStatus, old.RunnerExitStatus)
+	if end.RunnerLastOutput == nil && end.RunnerProcesses == nil {
+		end.RunnerLastOutput, end.RunnerProcesses = old.RunnerLastOutput, old.RunnerProcesses
+	}
+	if !end.MemoryKilled {
+		end.MemoryKilled, end.KilledProcess = old.MemoryKilled, old.KilledProcess
+		end.PeakMemoryMB, end.CeilingMB = old.PeakMemoryMB, old.CeilingMB
+	}
+	return end
 }
 
 func (m *Manager) launchNeedsRecord(t *Task, run attemptRun) (needs bool) {
@@ -96,7 +129,7 @@ func (m *Manager) launchNeedsRecord(t *Task, run attemptRun) (needs bool) {
 	}
 	m.store.WithLock(func() {
 		// An adopted session's record may have been written before the restart.
-		needs = len(t.Attempts) == run.AttemptsBefore && !(run.Adopted && launchRecorded(t, run.SessionID, false))
+		needs = len(t.Attempts) == run.AttemptsBefore && !(run.Adopted && launchRecorded(t, run.SessionID))
 	})
 	return needs
 }
@@ -170,8 +203,7 @@ func (m *Manager) recordBootLaunchEnd(t *Task, f attemptFailure) {
 	skip := false
 	m.store.WithLock(func() {
 		run = attemptRun{SessionID: t.SessionID, Adopted: true, RefsBefore: len(t.AttemptRefs)}
-		skip = t.SessionID == "" || t.StartedAt == nil || t.SpawnPRD ||
-			launchRecorded(t, t.SessionID, f.Outcome != AttemptOutcomePassed)
+		skip = t.SessionID == "" || t.StartedAt == nil || t.SpawnPRD || launchRecorded(t, t.SessionID)
 	})
 	if !skip {
 		m.recordFailedAttempt(context.Background(), prd, t, run, f)
