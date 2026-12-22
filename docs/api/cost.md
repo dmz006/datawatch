@@ -191,7 +191,7 @@ level) carries a `cost` object: the same row the `group_by=automaton` report
 gives that Automaton, over the whole ledger, with a zero row when it has no
 spend.
 
-Each failed, stalled or cancelled entry in a task's `attempts` list (same
+Each entry in a task's `attempts` list, passed ones included (same
 response, `detail=full`) also carries `queue_wait_seconds` (lease request to
 grant) and `verify_seconds` (the end of the wait for the worker to the
 verdict, so the worker's run is not included). See

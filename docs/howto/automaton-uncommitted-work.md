@@ -91,7 +91,9 @@ at the worktree with `git status`:
    (including any outside the task's declared files), the task is **held**:
    it is parked as blocked with the reason and the list of files, and one
    question is raised for you (see *The question* below). It does not use up the
-   task's automatic-retry budget and records no failed attempt, because nothing
+   task's automatic-retry budget and books no failed attempt (the launch gets an
+   attempt record with `end_reason` `check_refused`, which no counter reads),
+   because nothing
    about the work failed; it is waiting for you.
 
 The daemon's own scratch files are never counted: the worker completion marker
