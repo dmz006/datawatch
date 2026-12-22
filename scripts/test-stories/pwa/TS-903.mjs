@@ -137,6 +137,8 @@ await runStory(async (page) => {
           check(JSON.stringify(shown) === JSON.stringify(['headerOverflowIdentity']), `${label}: the menu entries are ${JSON.stringify(shown)}, want Identity only`);
           if (w === 1280) await screenshot(page, '05-more-new-1280');
           await page.evaluate(() => window.closeNewSessionModal());
+          const after = await page.evaluate(() => Array.from(document.querySelectorAll('.header-overflow-item')).filter((e) => !e.hidden).map((e) => e.id));
+          check(JSON.stringify(after) === JSON.stringify(['headerOverflowIdentity', 'headerOverflowHelp']), `${label}: after closing the panel the menu entries are ${JSON.stringify(after)}, want Identity and Help`);
           continue;
         }
 

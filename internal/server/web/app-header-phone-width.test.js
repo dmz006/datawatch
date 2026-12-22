@@ -294,7 +294,7 @@ test('(a) at phone width the header closes its gaps to 2px and its side padding 
   assert.equal(phone.gap, '2px');
   assert.equal(phone['padding-left'], '4px');
   assert.equal(phone['padding-right'], '4px');
-  assert.equal(computed(header, WIDE).gap, '12px', 'wider screens keep the full spacing');
+  assert.equal(computed(header, WIDE).gap, '2px', 'the 480 px header on wide screens keeps the phone spacing');
   ['headerIdentityBtn', 'headerSearchBtn', 'headerPauseBtn'].forEach(id => {
     const cs = computed({ id, classes: [], tag: 'button' }, PHONE);
     assert.equal(cs['min-width'], '44px', id + ' min-width');
@@ -304,6 +304,23 @@ test('(a) at phone width the header closes its gaps to 2px and its side padding 
   assert.equal(pill['white-space'], 'nowrap', 'the pill text never wraps');
   assert.equal(pill['min-width'], '44px');
   assert.equal(pill.flex, '0 0 auto', 'the pill never shrinks below its text');
+});
+
+// Source: docs/howto/multi-servers.md "Phone-width header": the header is one row at every width.
+test('(a) the phone spacing also applies to the 480 px header on wide screens', () => {
+  const header = { id: '', classes: ['header'], tag: 'header' };
+  [480, 481, 600, 601, 1280].forEach(width => {
+    const env = { width, height: 900, coarse: false };
+    const cs = computed(header, env);
+    assert.equal(cs.gap, '2px', 'gap at ' + width);
+    assert.equal(cs['padding-left'], '4px', 'left padding at ' + width);
+    assert.equal(cs['padding-right'], '4px', 'right padding at ' + width);
+    ['headerSearchBtn', 'headerPauseBtn', 'headerOverflowBtn'].forEach(id => {
+      const b = computed({ id, classes: [], tag: 'button' }, env);
+      assert.ok(px(b['min-width']) >= 44, id + ' min-width at ' + width);
+      assert.ok(px(b['min-height']) >= 44, id + ' min-height at ' + width);
+    });
+  });
 });
 
 test('(a) every header control that holds text keeps it on one line', () => {
