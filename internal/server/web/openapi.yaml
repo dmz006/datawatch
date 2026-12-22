@@ -6284,6 +6284,12 @@ paths:
               schema:
                 type: object
                 properties:
+                  pool_summary:
+                    type: object
+                    description: Free worker slots and where the next worker goes.
+                    properties:
+                      free_slots: {type: integer, description: "Free slots summed over the listed host and node:<name> pools that have a limit. A pool over its limit adds 0, a pool with no limit adds nothing"}
+                      next_node: {type: string, description: "The node the admission query picks for a worker start on the default backend (autonomous.execution_backend, else session.llm_backend). Empty when that start would wait or names no node"}
                   pools:
                     type: array
                     description: Pool rows. A pool with a rate ceiling also carries rate_requests, rate_tokens, rate_window_seconds, requests_in_window, tokens_in_window and rate_resets_at; a pool without one serialises as before.

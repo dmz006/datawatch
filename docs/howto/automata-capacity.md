@@ -1194,6 +1194,16 @@ Text answers read `would be admitted now`, or `would be queued at position
 when there is one. All four surfaces give the same answer for the same
 state.
 
+**Pool summary.** The capacity status also carries `pool_summary`, so you
+do not have to add up the pool rows. `free_slots` is the free room in the
+listed `host` and `node:<name>` pools that have a limit: a pool over its limit
+counts as 0 and a pool with no limit adds nothing. `next_node` is the node a
+worker start on the default backend (`autonomous.execution_backend`, else
+`session.llm_backend`) would be admitted to now; it is empty when that start
+would wait or its backend names no node. `datawatch capacity` and the
+`capacity` chat command print both as one line, and `capacity_status` returns
+the field with the rest of the body.
+
 ## Why a task is waiting
 
 A waiting task always says why. The text below is what the product shows,

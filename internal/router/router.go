@@ -1264,7 +1264,7 @@ func (r *Router) handleCapacity() {
 			r.reply("capacity failed", err.Error())
 			return
 		}
-		r.reply("Capacity:", strings.TrimRight(text, "\n"))
+		r.reply("Capacity:", strings.TrimRight(text+PoolSummaryLine([]byte(body)), "\n"))
 		return
 	}
 	if r.capacityFn == nil {
@@ -1272,6 +1272,25 @@ func (r *Router) handleCapacity() {
 		return
 	}
 	r.send(fmt.Sprintf("[%s] Capacity:\n%s", r.hostname, r.capacityFn()))
+}
+
+// PoolSummaryLine is shared with the CLI; it is empty for a daemon that sends
+// no pool_summary.
+func PoolSummaryLine(body []byte) string {
+	var c struct {
+		Summary *struct {
+			FreeSlots int    `json:"free_slots"`
+			NextNode  string `json:"next_node"`
+		} `json:"pool_summary"`
+	}
+	if json.Unmarshal(body, &c) != nil || c.Summary == nil {
+		return ""
+	}
+	node := c.Summary.NextNode
+	if node == "" {
+		node = "none"
+	}
+	return fmt.Sprintf("Free worker slots: %d; next worker node: %s\n", c.Summary.FreeSlots, node)
 }
 
 // handleCapacityAdmission answers "capacity admission <backend> [node] [model]"
