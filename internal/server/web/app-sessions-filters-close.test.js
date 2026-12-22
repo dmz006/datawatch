@@ -65,8 +65,10 @@ const PATHS = {
   'the close button': (app) => app.run(app.onclick(/class="sessions-sheet-close" onclick="([^"]+)"/)),
   'Escape': (app) => [...app.live.keydown].forEach((fn) => fn({ key: 'Escape' })),
   'a tap on the backdrop': (app) => {
+    const code = app.onclick(/id="sessionsSheetBackdrop" onclick="([^"]+)"/);
     const backdrop = app.sb.document.getElementById(BACKDROP);
-    app.sb.sessionsFiltersBackdrop({ target: backdrop, currentTarget: backdrop });
+    app.sb.event = { target: backdrop, currentTarget: backdrop };
+    app.run(code);
   },
   'a tap outside the panel': (app) => [...app.live.click].forEach((fn) => fn({ target: { closest: () => null } })),
 };
