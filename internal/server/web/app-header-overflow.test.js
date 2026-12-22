@@ -377,3 +377,18 @@ test('the menu helpers neither throw nor act when header elements are missing', 
   assert.doesNotThrow(() => call(menuOnly, '_headerOverflowSync()'));
   assert.equal(menuOnly.dom.byId('headerOverflowHelp').getAttribute('href'), '/menu', 'no page map entry for the default view: the menu address stays');
 });
+
+// Source: docs/howto/multi-servers.md "Phone-width header": the row Help link and the More menu entry show the same page address.
+test('the row Help link carries the same address as the menu entry on each page and Automata sub-tab', () => {
+  const h = load(W);
+  const row = h.dom.byId('headerHelpLink');
+  ['sessions', 'alerts', 'settings'].forEach((view) => {
+    h.sb.navigate(view);
+    assert.equal(row.href, h.help.href, `${view}: the row and the menu agree`);
+  });
+  h.sb.navigate('autonomous');
+  ['projects', 'automation'].forEach((tab) => {
+    call(h, `switchAutomataTab(${JSON.stringify(tab)})`);
+    assert.equal(row.href, h.help.href, `Automata ${tab}: the row and the menu agree`);
+  });
+});
