@@ -168,3 +168,15 @@ func TestClashesAreReportedInRuleIdOrder(t *testing.T) {
 		t.Fatalf("clash order = %v", got)
 	}
 }
+
+// Source: 04-design-pieces.md, "5. Layers: published, community, local": a pack update keeps local changes and reports clashes.
+func TestAnUnchangedRepeatedIdReportsNoClash(t *testing.T) {
+	items := []RuleItem{
+		{ID: "rule-a", Project: "p1", AllRoles: true, Text: "one"},
+		{ID: "rule-a", Project: "p2", AllRoles: true, Text: "two"},
+	}
+	_, clashes := MergeRuleLayers(RuleLayer{Name: "published", Items: items}, RuleLayer{Name: "local", Items: items})
+	if len(clashes) != 0 {
+		t.Fatalf("clashes = %+v", clashes)
+	}
+}
