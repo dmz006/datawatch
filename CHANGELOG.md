@@ -5,6 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Every finished task attempt is recorded, passed ones too.** A task's `attempts` list now also holds the attempt that completed it (`outcome: passed`, `end_reason: completed`) and the attempts that ended without booking a failure, such as a guardrail block, a protected-paths hold or a worker that was gone after a restart. Each new entry names the task's `kind` and, when a check refused the work, that check in `failed_check`: `verifier`, `verification_script`, `guardrail:<name>`, `quality_gate`, `protected_paths` or `file_drift`. Recording only: retries, counters, holds, retry prompts and the failure counts do not read the new entries.
+
+### Changed
+- **A launch a daemon stop interrupted is one attempt record.** When the next start settles that launch, the final end replaces the `daemon_restart` entry under the same number, so the retry prompt, the review report, the held list and the cost failure counts show it once. Retry reports list such a launch only when its final end booked a failure; a final end that books no failure (such as `worker_lost`) is not listed. No retry counter or budget changes.
+- **The shipped drafts for a completed Automaton name no product or branch.** The parity draft is titled `[sync] <title>` with no release line and its settings section is headed `Settings added`; the changelog, parity and tracker drafts print `Base: merge base (<short sha>)`; the registry row says `(next patch)`. A project that wants its own wording puts a template at `.datawatch/templates/<kind>.tmpl`.
+- The header comments in the web app that still called the connection indicator a status dot or status light now describe the header server selector; no behaviour changed.
+
+### Fixed
+- Merge runs, hand-merge shadows and the turn-on report now use the project's default branch (the project record's `default_branch`, else what `origin/HEAD` names, else `main`) instead of always `main`. The turn-on report's next-push line names that branch.
+- A shadow of a project with no `check-outgoing` target now reads "not compared" on the leak result instead of "differs". A check that ran and failed reads as a difference, and a refused push or a secret finding still differs.
+
 ## v9.188.29 — a cancelled Automaton keeps unlanded work and protected files you already edited are held
 
 

@@ -3649,3 +3649,29 @@ Expected: the node tests pass; the story prints one `TS-897 ok:` line with 216 c
 ### Restart matrix: a verifier reply that is no verdict
 
 `bash scripts/restart-matrix/states-session.sh --strict --only verify-bad-reply` and `--only verify-bad-reply-ask` run a sandbox daemon whose verifier replies in prose, over the session call and over `/api/ask`. Expected: the task is held for `verifier-fault-hold` with the category `invalid-response`, the worker runs once, and it is still held after a restart.
+
+## Landing 1222b (v9.188.30)
+
+### BUG: merges and merge shadows always used main
+
+| Field | Details |
+|-------|---------|
+| **Description** | Merge runs, hand-merge shadows and the turn-on report used `main` for a project whose default branch has another name, and a project with no `check-outgoing` target read as "differs" on the leak result. |
+| **Steps** | `go test ./internal/mergepipeline ./internal/mergeshadow ./internal/server -count=1 -run '^TestMergeDefaultBranch'` |
+| **Expected** | The recorded branch, else `origin/HEAD`, else `main`; a missing target reads "not compared". |
+| **Actual** | Unit and real-git-repository tests pass; no live daemon. |
+| **Result** | PASS (tests only) |
+
+### BUG: draft templates named datawatch's release, app and branch
+
+| Field | Details |
+|-------|---------|
+| **Description** | Every project's parity draft was titled "(datawatch next release)" and spoke of the mobile app; the changelog, parity and tracker drafts said "merge base with main". |
+| **Steps** | `go test ./internal/genartifacts/ -count=1` |
+| **Expected** | The default drafts name no product, release, app or branch. |
+| **Actual** | Unit tests pass; no live Automaton run. |
+| **Result** | PASS (unit tests only) |
+
+### Attempt record: passed attempts, `kind`, `failed_check`, one record per interrupted launch
+
+`go test ./internal/autonomous/ ./internal/server/ ./cmd/datawatch/ -count=1 -run 'Attempt|TestCostFailures|AlreadyLandedFailingScript|TestReadOnlyReportScriptFailure'`. Go tests only, with fake spawn and verify; no live daemon or smoke run of a finished task was made.

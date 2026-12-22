@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.29 (2026-12-22).** A cancelled Automaton keeps work that is not on the default branch, asks about it once and refuses a permanent delete while it is there; a task that changes a protected file you had already edited is held; and a pi launch with no model records none. See the [CHANGELOG](CHANGELOG.md).
+**Current release: v9.188.30 (2026-12-22).** A task's attempt list now keeps passed attempts and names the check that refused the work; merges and merge shadows use the project's default branch; and the shipped drafts name no product or branch. See the [CHANGELOG](CHANGELOG.md).
 
 Recent changes, newest first:
 
