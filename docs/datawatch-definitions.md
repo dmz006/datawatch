@@ -2716,6 +2716,10 @@ A profile's scope is every way a session starts: a worker, verifier or judge tas
 
 The profile a role, a task kind or one of the six session kinds — `supervisor`, `operator_interactive`, `scheduled_command`, `planner`, `one_shot`, `review` — launches with, and the tier that set it: the daemon-wide name, the configured kind default, the configured role default, or the built-in default when nothing is set (or `none`, no profile applied). Read it on REST (`GET /api/config`, the `autonomous.in_force` block), MCP (`worker_profile_status`, its `in_force` block), the CLI (`datawatch config get` on the worker-profile keys), the comm channel (a bare `configure autonomous.worker_profile…` key) and the Profile in force section of the Worker session profiles group in the web settings. See [howto/worker-session-profiles.md](howto/worker-session-profiles.md#setting-and-reading-it).
 
+### Headless event
+
+A headless event is one typed event read from one line of a headless run's output: a headless run is one Claude Code process started with no terminal, and each line it prints is read into one or more events. The ten kinds are init, text, tool call, tool result, partial, retry, permission denied, result, settled and other. The raw line is always kept with its event, and a line of a kind the reader does not know is kept as an other event, never an error.
+
 ### Fallback to the full harness
 
 What a session starts with when its resolved profile cannot be applied: the session starts anyway, with the full harness, as it did before profiles existed, and the fallback and its reason land on the record (the session record for a start, the launch decision for a task launch). The fallback sticks: a resume or a restart of a session that fell back keeps it profile-less. Nothing is dropped silently. A launch with nothing configured is not a fallback — no profile is applied and the session starts with the full harness, with no reason. See [howto/worker-session-profiles.md](howto/worker-session-profiles.md#what-a-fallback-reason-means).
