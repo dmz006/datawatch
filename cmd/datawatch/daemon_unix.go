@@ -32,7 +32,7 @@ func runningUnderSystemd() bool {
 // trace an operator can actually read afterward.
 func restartLogPath() string {
 	cfg, err := loadConfig()
-	if err != nil || cfg == nil {
+	if err != nil {
 		return ""
 	}
 	return filepath.Join(expandHome(cfg.DataDir), "restart-attempt.log")
