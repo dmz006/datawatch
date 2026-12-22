@@ -436,6 +436,44 @@ func TestProtectedBaselineRecordEndsWhenTheCheckPassesOrTheChangeIsApproved(t *t
 }
 
 // Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-14: a held task keeps its record through every reset until the check passes or the change is approved).
+func TestProtectedBaselineRecordEndsWhenTheOnlyHitIsApproved(t *testing.T) {
+	r := newBaselineRig(t)
+	r.write(t, "AGENT.md", "rules v1\nmy own note\n")
+	held := r.run(t, func() { r.write(t, "CODEOWNERS", "* @worker\n") })
+	wantHeldFor(t, held, "CODEOWNERS")
+	q := r.store.List(QuestionFilter{})[0]
+	if _, err := r.store.Answer(q.ID, Answer{ChosenOptionID: ProtectedPathsOptionApprove, Actor: "tester"}); err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	a := r.run(t, func() {})
+	wantNotHeld(t, a)
+	if _, err := r.m.ResetTask(r.prdID, a.ID, "tester", true); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	h := r.run(t, func() { r.write(t, "AGENT.md", "rules v1\nworker rule\n") })
+	wantHeldFor(t, h, "AGENT.md")
+	if _, err := r.m.ResetTask(r.prdID, h.ID, "tester", false); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	task := r.run(t, func() {
+		r.write(t, "AGENT.md", "rules v1\nmy own note\n")
+		r.write(t, "CODEOWNERS", "* @worker2\n")
+	})
+	wantNotHeld(t, task)
+	if task.ProtectedBaseline != nil {
+		t.Errorf("after the check passed with the only hit approved: record = %+v; want it dropped", task.ProtectedBaseline)
+	}
+}
+
+// Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (the daemon's own sections in a rules file are set aside when the record is taken and when it is compared; other protected files are compared as written).
+func TestProtectedBaselineNonRulesFileBlankLineOnlyEditIsHeld(t *testing.T) {
+	r := newBaselineRig(t)
+	r.write(t, "CODEOWNERS", "* @owner\n\nmine\n")
+	task := r.run(t, func() { r.write(t, "CODEOWNERS", "* @owner\n\n\nmine\n") })
+	wantHeldFor(t, task, "CODEOWNERS")
+}
+
+// Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-14: a held task keeps its record through every reset until the check passes or the change is approved).
 func TestProtectedBaselineBlockedTaskKeepsTheRecordThroughAReset(t *testing.T) {
 	r := newBaselineRig(t)
 	r.m.SetConfig(withProtected(r.m.Config(), nil, config.ProtectedPathsActionBlock))

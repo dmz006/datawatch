@@ -102,7 +102,7 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 	own, theirs := earlier.split(hits)
 	hits = sortedUnion(m.revertCheckpointOnlyHits(ctx, prd, t, dir, base, own), theirs, earlier.edited)
 	if len(hits) == 0 {
-		return false, nil
+		return passed()
 	}
 
 	var approved []string
@@ -116,7 +116,7 @@ func (m *Manager) checkProtectedPaths(ctx context.Context, prd *PRD, t *Task) (h
 	})
 	hits = withoutPaths(hits, approved)
 	if len(hits) == 0 {
-		return false, nil
+		return passed()
 	}
 
 	needs, allowed := SplitAuthorized(hits, prd.AuthorizedProtectedPaths)
