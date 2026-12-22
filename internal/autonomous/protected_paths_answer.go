@@ -178,6 +178,7 @@ func (m *Manager) answerProtectedPathsApprove(ctx context.Context, r *protectedP
 		old = t.Status
 		t.ApprovedProtectedPaths = sortedUnion(t.ApprovedProtectedPaths, r.hold.Paths)
 		t.ProtectedPathHold = nil
+		t.ProtectedBaseline = nil
 		t.Error = ""
 		if t.FailureReason != nil && strings.HasPrefix(t.FailureReason.Source, "protected-paths") {
 			t.FailureReason = nil
@@ -280,6 +281,13 @@ func (m *Manager) answerProtectedPathsReject(ctx context.Context, r *protectedPa
 		return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreNoBaseCommit, "")
 	}
 	paths := sortedProtectedPaths(r.hold.Paths)
+	var record *ProtectedBaseline
+	m.store.WithLock(func() { record = t.ProtectedBaseline })
+	if earlier := recordedPaths(record, paths); len(earlier) > 0 {
+		return m.failProtectedPathsReject(r, alerts.CodeProtectedPathsRestoreFailed,
+			"uncommitted work from before the task was in "+
+				boundedFileList(earlier, protectedPathsQuestionFiles)+", which has to be restored by hand")
+	}
 	for _, p := range paths {
 		// Nothing is touched when any listed path is not inside the task
 		// directory.

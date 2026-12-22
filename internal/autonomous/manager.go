@@ -4840,6 +4840,16 @@ func (m *Manager) DeletePRD(id string) error {
 			return fmt.Errorf("descendant prd %q is running; cancel it before deleting parent %q", running.ID, id)
 		}
 	}
+	keptCtx, cancelKept := context.WithTimeout(context.Background(), worktreeReleaseGitTimeout)
+	defer cancelKept()
+	if kept := keptOrUnlandedWork(keptCtx, prd); kept != "" {
+		return fmt.Errorf("prd %q is not deleted: its work is not on the default branch and is kept (%s); nothing has been removed", id, kept)
+	}
+	for _, child := range descendantsOf(id, all) {
+		if kept := keptOrUnlandedWork(keptCtx, child); kept != "" {
+			return fmt.Errorf("descendant prd %q is not deleted, so neither is parent %q: its work is not on the default branch and is kept (%s); nothing has been removed", child.ID, id, kept)
+		}
+	}
 	if err := m.store.DeletePRD(id); err != nil {
 		return err
 	}
@@ -5177,6 +5187,7 @@ func (m *Manager) recoverPendingTask(prd *PRD, si int, taskID, actor string) (*P
 			if s.Tasks[ti].ID == taskID {
 				s.Tasks[ti].BaseSHA = ""
 				s.Tasks[ti].AttemptCommitSHAs = nil
+				dropProtectedBaseline(&s.Tasks[ti])
 				break
 			}
 		}
@@ -5391,6 +5402,7 @@ func (m *Manager) resetTaskRecord(prdID, taskID, actor string, force, cleanResta
 					// attempt's anchor.
 					t.BaseSHA = ""
 					t.AttemptCommitSHAs = nil
+					dropProtectedBaseline(t)
 					// BL427 — fired after the SavePRD below succeeds.
 					emitReset = func(dec *Decision) { m.emitPendingTaskEvents(prd, []pendingTaskEvent{resetEv}, dec) }
 					t.Verification = nil
@@ -7873,6 +7885,7 @@ func (m *Manager) InstantiateTemplate(templateID string, vars map[string]string,
 				t2.Spec = subst(t.Spec)
 				t2.Title = subst(t.Title)
 				t2.DaemonAdded = false
+				t2.ProtectedBaseline = nil
 				tasks2 = append(tasks2, t2)
 			}
 			st2.Tasks = tasks2

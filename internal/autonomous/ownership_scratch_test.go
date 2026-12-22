@@ -1,6 +1,8 @@
 package autonomous
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/ownership"
@@ -41,5 +43,32 @@ func TestAutomatonScratchHasARow(t *testing.T) {
 		if got := l.Under(ownership.LevelProduct, name); len(got) != 1 || got[0].EndsWhen.Rule != ownership.EndsOnRelease {
 			t.Errorf("%s: product rows = %+v, want one kept until released", name, got)
 		}
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": a folder that could not be made is recorded as never made, not left alive.
+func TestScratchDirThatCannotBeMadeIsRecordedNeverMade(t *testing.T) {
+	l, err := ownership.Open(t.TempDir(), nil, ownership.Options{Machine: "host"})
+	if err != nil {
+		t.Fatalf("open ledger: %v", err)
+	}
+	ownership.SetDefault(l)
+	t.Cleanup(func() { ownership.SetDefault(nil) })
+	dataDir := t.TempDir()
+	// A file where the PRD's folder should be makes MkdirAll fail.
+	root := filepath.Join(dataDir, "autonomous", "scratch")
+	if err := os.MkdirAll(root, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "a2"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ScratchDir(dataDir, "a2"); err == nil {
+		t.Fatal("ScratchDir over a file: want an error")
+	}
+	rows := l.Under(ownership.LevelAutomaton, "a2")
+	if len(rows) != 1 || rows[0].State != ownership.StateRemoved || rows[0].Evidence.Reason != "never made" {
+		t.Fatalf("rows = %+v, want one removed row with reason never made", rows)
 	}
 }

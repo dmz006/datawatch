@@ -6868,25 +6868,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 					// A run-cap end lands here too, as infra.
 					return verifierSessionInfraResult(serr), nil
 				}
-				parsed, uerr := parseVerifierReply(content)
-				if uerr != nil {
-					// Written but unreadable: an "invalid-response" verdict,
-					// not a finding about the work (an empty category would
-					// read as one and start content auto-fix). The executor
-					// runs only the verifier again.
-					return autonomouspkg.VerificationResult{
-						OK:         false,
-						Severity:   "medium",
-						Summary:    fmt.Sprintf("decompose judge returned %d bytes — its response could not be parsed as a verdict: %v", len(content), uerr),
-						VerifiedAt: time.Now(),
-						Category:   "invalid-response",
-						RawJudge:   truncate(content, 16*1024),
-						Issues:     []string{fmt.Sprintf("raw judge output (%d bytes): %s", len(content), truncate(content, 400))},
-					}, nil
-				}
-				parsed.RawJudge = truncate(content, 16*1024)
-				parsed.VerifiedAt = time.Now()
-				return parsed, nil
+				res, _ := verdictFromVerifierReply(content)
+				return res, nil
 			}
 			// /api/ask has no effort field — an override effort is only
 			// recorded (VerifierEffort) on this path, not applied.
@@ -6933,22 +6916,8 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			_ = json.Unmarshal(rb, &ask)
 			// v8.25.9: unparseable LLM response is a verification failure, not a
 			// pass: a verifier that could not respond never advances the DAG.
-			parsed, uerr := parseVerifierReply(ask.Answer)
-			if uerr != nil {
-				// "invalid-response", as on the session path above.
-				return autonomouspkg.VerificationResult{
-					OK:         false,
-					Severity:   "medium",
-					Summary:    fmt.Sprintf("verifier judge returned %d bytes — its response could not be parsed as a verdict: %v", len(ask.Answer), uerr),
-					VerifiedAt: time.Now(),
-					Category:   "invalid-response",
-					RawJudge:   truncate(ask.Answer, 16*1024),
-					Issues:     []string{fmt.Sprintf("raw judge output (%d bytes): %s", len(ask.Answer), truncate(ask.Answer, 400))},
-				}, nil
-			}
-			parsed.RawJudge = truncate(ask.Answer, 16*1024)
-			parsed.VerifiedAt = time.Now()
-			return parsed, nil
+			res, _ := verdictFromVerifierReply(ask.Answer)
+			return res, nil
 		}
 		// BL191 Q6 (v5.10.0) — per-story / per-task guardrail invocation.
 		// Same /api/ask loopback shape the BL25 verifier uses; backends

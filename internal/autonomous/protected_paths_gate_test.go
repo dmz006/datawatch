@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -515,6 +517,15 @@ func TestProtectedPathsGateOperatorsOwnDirtyFileIsNotAttributedToTheTask(t *test
 	r.git.diff = "AGENT.md\n"
 	r.git.untracked = "CODEOWNERS\n"
 	r.git.logOut = "cmd/x.go\n"
+	for _, name := range []string{"AGENT.md", "CODEOWNERS"} {
+		if err := os.WriteFile(filepath.Join(r.prd.ProjectDir, name), []byte("mine\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.task.ProtectedBaseline = r.m.captureProtectedBaseline(context.Background(), r.prd, r.task)
+	if r.task.ProtectedBaseline == nil || len(r.task.ProtectedBaseline.Files) != 2 {
+		t.Fatalf("record = %+v; want both files", r.task.ProtectedBaseline)
+	}
 
 	held, err := r.check(t)
 	if err != nil || held {

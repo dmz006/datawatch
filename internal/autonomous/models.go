@@ -1638,6 +1638,9 @@ type Task struct {
 	// captured alongside PreTaskSHA. Used by the foreign-file-drift check
 	// (DetectForeignFileDrift). Empty in worktree mode (nothing pre-dirty to protect).
 	PreTaskDirtyFiles []string `json:"pre_task_dirty_files,omitempty"`
+	// ProtectedBaseline is nil when no record was taken, so the protected-paths
+	// check can tell that from a record of nothing edited.
+	ProtectedBaseline *ProtectedBaseline `json:"protected_baseline,omitempty"`
 	// ForeignFileDrift — the sorted union (across retries) of the exact files this task's own commit(s) swept
 	// in that were already dirty or untracked before its worker session
 	// started and are NOT in FilesPlanned (see DetectForeignFileDrift).

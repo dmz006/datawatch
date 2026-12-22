@@ -1,45 +1,79 @@
 package main
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"strings"
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
+
+	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
+	"github.com/dmz006/datawatch/internal/config"
 )
 
-// 05-F032: the daemon wires the verifier resume hooks (see internal/autonomous/verifier_resume_boot_test.go).
-func TestTheDaemonWiringGivesTheManagerAVerifierReattachWaiterAndResultReader(t *testing.T) {
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { //nolint:staticcheck // the scan wants every non-test file of the package, whatever its build tags
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	called := map[string]bool{}
-	for _, pkg := range pkgs {
-		for _, f := range pkg.Files {
-			ast.Inspect(f, func(n ast.Node) bool {
-				if c, ok := n.(*ast.CallExpr); ok {
-					if s, ok := c.Fun.(*ast.SelectorExpr); ok {
-						called[s.Sel.Name] = true
-					}
-					if id, ok := c.Fun.(*ast.Ident); ok {
-						called[id.Name] = true
-					}
-				}
-				return true
+// Source: docs/datawatch-definitions.md, Verifying restart behavior: "re-attaches a waiter to the live verifier session".
+// Stand-in for runStart's call; the restart matrix row verify-session covers that.
+func TestWiredVerifierHooksApplyAVerdictWhenTheManagerStarts(t *testing.T) {
+	for name, alive := range map[string]bool{"verifier ended": false, "verifier still running": true} {
+		t.Run(name, func(t *testing.T) {
+			useRunCapFastPoll(t)
+			mux := http.NewServeMux()
+			mux.HandleFunc("/api/sessions/st-verify", func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = fmt.Fprint(w, `{"id":"st-verify","state":"running"}`)
 			})
-		}
-	}
-	if !called["wireVerifierResume"] {
-		t.Error("no daemon code calls wireVerifierResume: a verifier that survived a restart is never re-attached")
-	}
-	for _, setter := range []string{"SetVerifierReattachFn", "SetVerifierResultReader"} {
-		if !called[setter] {
-			t.Errorf("no daemon code calls Manager.%s: a verifier that survived a restart is never re-attached", setter)
-		}
+			mux.HandleFunc("/api/sessions/kill", func(http.ResponseWriter, *http.Request) {})
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+			pointLoopbackAt(t, srv.URL)
+
+			// The manager loop may still write after Stop, so a failed removal here is not the test's result.
+			dataDir, err := os.MkdirTemp("", "verifier-resume-*")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(dataDir) })
+			projectDir := t.TempDir()
+			amgr, err := autonomouspkg.NewManager(dataDir, autonomouspkg.Config{Enabled: true}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(amgr.Stop)
+			prd, err := amgr.CreatePRD("spec", projectDir, "", "", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			started := time.Now().Add(-time.Hour)
+			if err := amgr.Store().SetStories(prd.ID, []autonomouspkg.Story{{Title: "s", Tasks: []autonomouspkg.Task{{
+				Title: "t", Status: autonomouspkg.TaskVerifying, SessionID: "worker-dead",
+				VerifierSessionID: "st-verify", StartedAt: &started,
+			}}}}); err != nil {
+				t.Fatal(err)
+			}
+			got, _ := amgr.Store().GetPRD(prd.ID)
+			got.Status = autonomouspkg.PRDRunning
+			if err := amgr.Store().SavePRD(got); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(projectDir, verifierOutputName(got.Story[0].Tasks[0].ID, "0123456789abcdef")), []byte(`{"ok":true,"summary":"fine"}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			amgr.SetSessionAliveFn(func(id string) bool { return alive && id == "st-verify" })
+
+			wireVerifierResume(amgr, &config.Config{DataDir: dataDir})
+			amgr.Start(context.Background())
+
+			for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+				snap, _ := amgr.Store().SnapshotPRD(prd.ID)
+				if snap.Story[0].Tasks[0].Status == autonomouspkg.TaskCompleted {
+					return
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("task is %q, want completed by the saved verdict", snap.Story[0].Tasks[0].Status)
+				}
+			}
+		})
 	}
 }

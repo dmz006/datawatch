@@ -103,6 +103,11 @@ verification ends as an infrastructure result (not a content verdict): a verifie
 so only the verification runs again and the worker is not run again (see
 [infrastructure-retry.md](infrastructure-retry.md#when-the-verifier-is-at-fault)).
 
+A verifier that datawatch re-attached to after a daemon restart is held to the cap
+too, counted from the restart. A cap end seen by that waiter has no retry on
+another backend and writes no `verifier_run_cap` decision; the task can go back to
+`pending` and the worker can run again.
+
 ## Related
 
 - [Verifier throughput in operations](../operations.md#verifier-throughput)

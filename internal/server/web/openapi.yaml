@@ -8853,7 +8853,16 @@ paths:
         A task held because its commit changed protected paths carries
         `protected_path_hold` (shaped as ProtectedPathHold), and a task whose
         protected paths the operator approved carries `approved_protected_paths`,
-        the paths its commit may change. All three are absent when empty.
+        the paths its commit may change. A task launched while the protected-paths check was on carries
+        `protected_baseline`: the protected files that were modified or
+        untracked before its first worker, each with a content hash or link
+        target and the index entry, or an empty object when there were none,
+        with `held` true once the task was blocked by the `block` action or was
+        reset while held.
+        `protected_baseline` is absent when no record was taken (and after a
+        reset of a task that was never held); a task that was held keeps it
+        through every reset until the check passes or the change is approved;
+        the other three are absent when empty.
       operationId: autonomousPRDGet
       tags: [Autonomous]
       parameters:
@@ -8903,6 +8912,12 @@ paths:
         (plus spawned child PRDs). Either way the PRD's worker sessions are
         killed (best-effort) and the response names them so an operator can
         verify no unrelated session was stopped.
+        A permanent delete is refused (400) while work of the Automaton or of a
+        spawned one is not on the default branch and is kept, or when a
+        cancelled one's branch holds commits that are not on the default branch
+        and no clean-up pass has judged them yet: the error names the
+        branch and what is in it. Nothing is removed by the refusal, and an
+        Automaton that never made a work area is not refused.
       operationId: autonomousPRDCancel
       tags: [Autonomous]
       parameters:
@@ -8910,6 +8925,7 @@ paths:
         - {name: decision, in: query, required: false, schema: {type: string, enum: [keep, drop]}, description: "Finished work must never sit unmerged: with autonomous.finished_work on (default) a cancel is refused (400) while the branch holds commits that are not on the default branch, unless a landing decision is passed. keep records that the branch is kept unmerged on purpose (asked again after 14 days); drop records that the work will not be merged."}
         - {name: reason, in: query, required: false, schema: {type: string}, description: "Why; required with decision"}
       responses:
+        "400": {description: "Refused: the Automaton is running, or a permanent delete found work that is not on the default branch and is kept, or a cancelled Automaton's branch holds commits that are not on the default branch (the error names the branch and what is in it)"}
         "200":
           description: OK
           content:
@@ -13607,8 +13623,11 @@ paths:
         with no started task is read from its created time to its completion
         time), a task spans its start to its completion, and an arc spans the
         earliest Automaton start to the latest Automaton end. A shipped
-        Automaton reads `completed` whatever its record says, and `release`
-        carries the release it merged into. Rows inside an arc are ordered by completion, then
+        Automaton reads `completed` whatever its record says (with the one
+        exception below), and `release` carries the release it merged into. A
+        `built_awaiting_proof` Automaton that has not shipped, or that the
+        operator reopened after it shipped,
+        reads `waiting`, with that value in `state`. Rows inside an arc are ordered by completion, then
         adjusted so a dependency sits above its dependent. Task rows carry
         `depends_on`; `level=automata` and `focus` replies carry `edges` taken
         from the Automation's member order and its on-complete, on-blocked and
@@ -17971,10 +17990,8 @@ components:
         model:
           type: string
           description: >-
-            Model the session was launched on, when datawatch records one. A pi or
-            pi-prompt record with no model of its own and none configured reads
-            `unknown`; a pi launch with no model is refused. Omitted when nothing
-            is recorded.
+            Model the session was launched on, when datawatch records one. A pi
+            launch with no model is refused. Omitted when nothing is recorded.
           example: "ollama/qwen3.8:27b"
         tmux_session:
           type: string

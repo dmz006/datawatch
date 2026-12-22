@@ -2,7 +2,8 @@ package delivery
 
 import (
 	"context"
-	"sort"
+	"maps"
+	"slices"
 )
 
 type RuleLayer struct {
@@ -25,32 +26,33 @@ func copyRuleItem(it RuleItem) RuleItem {
 }
 
 func MergeRuleLayers(layers ...RuleLayer) (merged []RuleItem, clashes []LayerClash) {
-	byID := map[string]RuleItem{}
+	byID := map[string][]RuleItem{}
 	owner := map[string]string{}
 	var noID []RuleItem
 
 	for _, layer := range layers {
+		mine := map[string][]RuleItem{}
 		for _, it := range layer.Items {
 			if it.ID == "" {
 				noID = append(noID, copyRuleItem(it))
 				clashes = append(clashes, LayerClash{Higher: layer.Name, Why: "no id"})
 				continue
 			}
-			if old, ok := byID[it.ID]; ok && old.Text != it.Text {
-				clashes = append(clashes, LayerClash{RuleID: it.ID, Lower: owner[it.ID], Higher: layer.Name, Why: "replaced"})
+			mine[it.ID] = append(mine[it.ID], copyRuleItem(it))
+		}
+		for _, id := range slices.Sorted(maps.Keys(mine)) {
+			for _, old := range byID[id] {
+				if !slices.ContainsFunc(mine[id], func(it RuleItem) bool { return it.Text == old.Text }) {
+					clashes = append(clashes, LayerClash{RuleID: id, Lower: owner[id], Higher: layer.Name, Why: "replaced"})
+				}
 			}
-			byID[it.ID] = copyRuleItem(it)
-			owner[it.ID] = layer.Name
+			byID[id] = mine[id]
+			owner[id] = layer.Name
 		}
 	}
 
-	ids := make([]string, 0, len(byID))
-	for id := range byID {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		merged = append(merged, byID[id])
+	for _, id := range slices.Sorted(maps.Keys(byID)) {
+		merged = append(merged, byID[id]...)
 	}
 	return append(merged, noID...), clashes
 }

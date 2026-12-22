@@ -71,3 +71,45 @@ func TestSessionFolderHasARow(t *testing.T) {
 		t.Errorf("row after pruning = %s, %d bytes, want removed with its size", r.State, r.Evidence.Bytes)
 	}
 }
+
+// Source: docs/config-reference.yaml: session_retention_days: 30, the value used when the setting is unset.
+func TestSessionFolderRowUsesTheDefaultRetention(t *testing.T) {
+	l, err := ownership.Open(t.TempDir(), nil, ownership.Options{Machine: "host"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownership.SetDefault(l)
+	prev := rowRetentionDays.Load()
+	rowRetentionDays.Store(0)
+	t.Cleanup(func() { ownership.SetDefault(nil); rowRetentionDays.Store(prev) })
+
+	sess := newTrackerTestSession("0a1c")
+	if _, err := NewTracker(t.TempDir(), sess); err != nil {
+		t.Fatal(err)
+	}
+	rows := l.Under(ownership.LevelSession, sess.FullID)
+	if len(rows) != 1 {
+		t.Fatalf("rows = %d, want 1", len(rows))
+	}
+	if want := (ownership.EndsWhen{Rule: ownership.EndsDaysAfterOwner, Days: defaultSessionRetentionDays}); rows[0].EndsWhen != want {
+		t.Errorf("ends when = %+v, want %+v", rows[0].EndsWhen, want)
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": a removed session folder's row keeps the evidence of what the folder held.
+func TestFolderBytesCountsFilesNotFolders(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), make([]byte, 100), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "b.txt"), make([]byte, 50), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := folderBytes(dir); got != 150 {
+		t.Fatalf("folder bytes = %d, want 150 (the two files, no folder entries)", got)
+	}
+}

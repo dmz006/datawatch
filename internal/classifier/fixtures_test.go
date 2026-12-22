@@ -2,7 +2,6 @@ package classifier_test
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -59,13 +58,6 @@ func TestReplayUnparseableReplyExistingBehaviour(t *testing.T) {
 	}
 	if class, ok := autonomous.ClassifyInfraText(r.Reply); ok {
 		t.Errorf("unparseable reply text classified as infra class %q; existing parser leaves it unclassified", class)
-	}
-	src, err := os.ReadFile("../../cmd/datawatch/main.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(src), `"invalid-response"`) || !strings.Contains(string(src), "its response could not be parsed as a verdict: %v") {
-		t.Error("main.go no longer stamps unparseable verifier replies as invalid-response; revisit this replay test")
 	}
 }
 

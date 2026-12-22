@@ -62,3 +62,17 @@ func TestATaskWorktreeWithTheCopiedVerifyFolderIsStillCleanedUp(t *testing.T) {
 		t.Fatalf("removed %d task worktrees, want 1: %+v", n, prd.TaskWorktreeCleanup)
 	}
 }
+
+// docs/howto/automaton-parallel-tasks.md, "A new task worktree also gets every file directly in the .datawatch/verify/ folder ... so a verification script can use a helper beside it":
+// a task with no script of its own still gets the rest of that folder.
+func TestATaskWorktreeForATaskWithNoScriptStillGetsTheHelpers(t *testing.T) {
+	repo, wtDir, prd := prdWorktreeFixture(t)
+	writeRestoreTestScript(t, savedVerifyScriptsDir(wtDir, prd.ID), "lib.sh", "#!/bin/bash\necho helper\n")
+	path, _, err := EnsureTaskWorktree(prd, &Task{ID: "t1", Title: "No script"}, repo, wtDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(path, ".datawatch", "verify", "lib.sh")); err != nil {
+		t.Errorf("lib.sh missing from the task worktree: %v", err)
+	}
+}

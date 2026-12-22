@@ -22,6 +22,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -47,13 +48,7 @@ func TestJudgedGuardrailCategory_EmptyStaysEmpty(t *testing.T) {
 	}
 }
 
-// invalidResponseWants checks the shape every written-but-unparseable
-// fallback must have: a non-empty, non-infra "invalid-response"
-// Category; a Summary naming the real parse error via %v (not a
-// static suffix); and the truncated raw judge output preserved in
-// Issues. categoryPad is the extra alignment spaces after "Category:"
-// that distinguish the verifier-family verdicts (longer field
-// names) from the guardrail-family ones in main.go.
+// categoryPad is main.go's field alignment after "Category:" in the guardrail blocks.
 func invalidResponseWants(categoryPad string) func(src string) error {
 	return func(src string) error {
 		if !contains(src, `Category:`+categoryPad+`"invalid-response"`) {
@@ -69,22 +64,38 @@ func invalidResponseWants(categoryPad string) func(src string) error {
 	}
 }
 
-// Verifier-family verdicts (VerificationResult) have longer field
-// names than GuardrailVerdict's, so "Category:" is padded with one
-// extra space before the value in the unparseable fallback blocks.
-const (
-	verifierCategoryPad  = "   "
-	guardrailCategoryPad = "  "
-)
+const guardrailCategoryPad = "  "
+
+// Source: docs/datawatch-definitions.md, Verifier fault: a reply that is no verdict. Stand-in for runStart's two calls:
+// restart-matrix states verify-bad-reply (the session call) and verify-bad-reply-ask (the /api/ask call) run them on a sandbox daemon.
+func checkUnreadableVerifierReply(t *testing.T, reply string) {
+	t.Helper()
+	res, ok := verdictFromVerifierReply(reply)
+	_, perr := parseVerifierReply(reply)
+	if ok || perr == nil {
+		t.Fatalf("%.40q was read as a verdict", reply)
+	}
+	if res.OK || res.Category != "invalid-response" || res.VerifierFault {
+		t.Errorf("result = %+v, want a failed invalid-response verdict", res)
+	}
+	if want := fmt.Sprintf("verifier judge returned %d bytes", len(reply)); !contains(res.Summary, want) || !contains(res.Summary, perr.Error()) {
+		t.Errorf("summary = %q, want %q and the parse error %q", res.Summary, want, perr)
+	}
+	want := fmt.Sprintf("raw judge output (%d bytes): %s", len(reply), truncate(reply, 400))
+	if len(res.Issues) != 1 || res.Issues[0] != want {
+		t.Errorf("issues = %q, want the start of the raw reply", res.Issues)
+	}
+	if res.RawJudge != truncate(reply, 16*1024) {
+		t.Errorf("raw judge output not kept: %d bytes", len(res.RawJudge))
+	}
+}
 
 func TestBL410_VerifierSessionUnparseable_TerminalInvalidResponse(t *testing.T) {
 	src := readMainGo(t)
 	if contains(src, `"verifier(session): unparseable response"`) {
 		t.Error(`autonomousVerify: the session-unparseable fallback must no longer return a static "unparseable response" verdict stamped "infra"`)
 	}
-	if err := invalidResponseWants(verifierCategoryPad)(src); err != nil {
-		t.Error(err)
-	}
+	checkUnreadableVerifierReply(t, "I could not check this. "+strings.Repeat("x", 20*1024))
 }
 
 func TestBL410_VerifierAskUnparseable_TerminalInvalidResponse(t *testing.T) {
@@ -92,9 +103,7 @@ func TestBL410_VerifierAskUnparseable_TerminalInvalidResponse(t *testing.T) {
 	if contains(src, `"verifier: unparseable response"`) {
 		t.Error(`autonomousVerify: the ask-unparseable fallback must no longer return a static "unparseable response" verdict stamped "infra"`)
 	}
-	if err := invalidResponseWants(verifierCategoryPad)(src); err != nil {
-		t.Error(err)
-	}
+	checkUnreadableVerifierReply(t, `{"error":"rate limited"}`)
 }
 
 func TestBL410_GuardrailSessionUnparseable_TerminalInvalidResponse(t *testing.T) {

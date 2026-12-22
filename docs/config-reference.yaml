@@ -3923,22 +3923,22 @@ autonomous:
     # profile named "default", shown below. Empty = the shipped default profile.
     profiles:
       default:
-        # Mechanical types: pi-prompt with a local Qwen model.
-        docs_set: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        changelog_entry: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        parity_issue_draft: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        locale_strings: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        formatting_cleanup: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        tests: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        version_note: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        bounded_load_step: {worker_backend: pi-prompt, worker_model: "ollama/qwen3.8:27b"}
-        # Code types: claude-code with Sonnet.
-        ui_code: {worker_backend: claude-code, worker_model: sonnet}
-        daemon_backend_code: {worker_backend: claude-code, worker_model: sonnet}
-        mcp_api_surface: {worker_backend: claude-code, worker_model: sonnet}
-        merge_conflict_repair: {worker_backend: claude-code, worker_model: sonnet}
-        review_repair: {worker_backend: claude-code, worker_model: sonnet}
-        # Empty row: the default LLM applies.
+        # Every shipped row is empty: the task uses the normal worker. Fill in
+        # a row with a backend your LLM registry knows to route that type, e.g.
+        #   docs_set: {worker_backend: <llm-name>, worker_model: <model>}
+        docs_set: {}
+        changelog_entry: {}
+        parity_issue_draft: {}
+        locale_strings: {}
+        formatting_cleanup: {}
+        tests: {}
+        version_note: {}
+        bounded_load_step: {}
+        ui_code: {}
+        daemon_backend_code: {}
+        mcp_api_surface: {}
+        merge_conflict_repair: {}
+        review_repair: {}
         final_gate: {}
         # Every row key below is optional and defaults to empty / false:
         #   worker_backend, worker_model        the task's LLM

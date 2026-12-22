@@ -4,6 +4,7 @@ package autonomous
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -264,10 +265,15 @@ func (m *Manager) recordCleanupRows(ctx context.Context, repo string, res Worktr
 		if !m.cleanupFinishedStatus(status) {
 			continue
 		}
-		for _, r := range ownRows(l, id) {
-			if r.Owner.Level == ownership.LevelAutomaton {
-				markRowKept(l, r, s.Reason+": "+s.Detail)
-			}
+		mine := slices.DeleteFunc(ownRows(l, id), func(r ownership.Row) bool { return r.Owner.Level != ownership.LevelAutomaton })
+		newlyKept := slices.ContainsFunc(mine, func(r ownership.Row) bool {
+			return r.State != ownership.StateKeep && r.State != ownership.StateRemoved
+		})
+		for _, r := range mine {
+			markRowKept(l, r, s.Reason+": "+s.Detail)
+		}
+		if newlyKept && status == PRDCancelled {
+			m.raiseCancelledWorkQuestion(ctx, prd, repo, s)
 		}
 	}
 }
@@ -299,4 +305,93 @@ func recordTaskCleanupRows(ctx context.Context, repo, prdID string, kept []TaskW
 			}
 		}
 	}
+}
+
+func (m *Manager) raiseCancelledWorkQuestion(ctx context.Context, prd *PRD, repo string, s WorktreeCleanupSkipped) {
+	store, enabled := m.operatorQuestionChannel()
+	if !enabled {
+		return
+	}
+	f := FinishedWorkFinding{Automaton: prd.ID, Title: prd.Title, Status: string(PRDCancelled), Cause: FinishedWorkNotMerged, Branch: s.Branch}
+	q := buildFinishedWorkQuestion(prd, f, fwCandidate{id: prd.ID, cause: f.Cause})
+	q.Text = fmt.Sprintf("Nothing is removed yet. Automaton %s (%s) was cancelled and its branch %s holds work that is not on the default branch: %s. What should happen to it?",
+		prd.ID, prd.Title, s.Branch, keptWorkContents(ctx, repo, prd, s))
+	if _, _, err := store.RaiseUnlessOpenSourceLine(q); err != nil {
+		log.Printf("[autonomous] prd=%s cancelled work question: %v", prd.ID, err)
+	}
+}
+
+func keptWorkContents(ctx context.Context, repo string, prd *PRD, s WorktreeCleanupSkipped) string {
+	var parts []string
+	if base := prd.Git.BaseBranch; base != "" {
+		if cmp := CompareBranchToMain(ctx, NewMergeGitRunner(), repo, s.Branch, base); cmp.Ahead > 0 {
+			parts = append(parts, fmt.Sprintf("%d commit(s) are not on %s", cmp.Ahead, base))
+		}
+	}
+	files := s.Files
+	if len(files) == 0 && s.Worktree != "" {
+		if out, err := NewMergeGitRunner().Run(ctx, s.Worktree, "status", "--porcelain"); err == nil {
+			for _, line := range strings.Split(out, "\n") {
+				if len(line) > 3 {
+					files = append(files, strings.TrimSpace(line[3:]))
+				}
+			}
+		}
+	}
+	if n := len(files); n > 0 {
+		shown := files[:min(n, 5)]
+		list := strings.Join(shown, ", ")
+		if n > len(shown) {
+			list += fmt.Sprintf(" and %d more", n-len(shown))
+		}
+		parts = append(parts, "files not committed, or in an ignored folder: "+list)
+	}
+	if s.Detail != "" {
+		parts = append(parts, s.Detail)
+	}
+	if len(parts) == 0 {
+		parts = append(parts, s.Reason)
+	}
+	return strings.Join(parts, "; ")
+}
+
+func keptWork(ctx context.Context, prdID string) string {
+	l := ownership.Default()
+	if l == nil {
+		return ""
+	}
+	var kept []string
+	for _, r := range ownRows(l, prdID) {
+		if r.State == ownership.StateKeep && !rowThingGone(ctx, r.Kind, r.Repository, r.Name) {
+			kept = append(kept, fmt.Sprintf("%s %s (%s)", r.Kind, r.Name, r.Evidence.Reason))
+		}
+	}
+	return strings.Join(kept, "; ")
+}
+
+func keptOrUnlandedWork(ctx context.Context, prd *PRD) string {
+	if kept := keptWork(ctx, prd.ID); kept != "" {
+		return kept
+	}
+	return unlandedWork(ctx, prd)
+}
+
+func unlandedWork(ctx context.Context, prd *PRD) string {
+	l := ownership.Default()
+	base := prd.Git.BaseBranch
+	if l == nil || base == "" || prd.Status != PRDCancelled {
+		return ""
+	}
+	git := NewMergeGitRunner()
+	for _, r := range ownRows(l, prd.ID) {
+		if r.Kind != ownership.KindBranch || r.Owner.Level != ownership.LevelAutomaton {
+			continue
+		}
+		cmp := CompareBranchToMain(ctx, git, r.Repository, r.Name, base)
+		if cmp.State == MergeStateMerged || cmp.State == MergeStateEmpty || cmp.State == MergeStateUnknown && rowThingGone(ctx, r.Kind, r.Repository, r.Name) {
+			continue
+		}
+		return fmt.Sprintf("%s %s (%s)", r.Kind, r.Name, cleanupSkipCommits)
+	}
+	return ""
 }

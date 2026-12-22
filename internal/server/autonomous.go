@@ -1113,32 +1113,38 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 						}
 					}
 				}
-				if (memStrat == "purge" || memStrat == "archive") && s.memoryBackend != nil {
-					// Look up the PRD for projectDir before deleting it.
+				memScope := (memStrat == "purge" || memStrat == "archive") && s.memoryBackend != nil
+				projectDir, hasPRD := "", false
+				if memScope {
 					if prd, ok := s.autonomousMgr.GetPRD(id); ok {
 						if prdMap, isMap := prd.(map[string]any); isMap {
-							projectDir, _ := prdMap["project_dir"].(string)
-							prdRef := memory.ScopeRef{Scope: memory.ScopePRDShared, Project: projectDir, PRDID: id}
-							if memStrat == "archive" {
-								archiveFilter := memory.SeedFilter{}
-								if archiveRoleFilterIn != "" {
-									archiveFilter.RolePrefix = archiveRoleFilterIn
-								}
-								archiveTo := archiveToIn
-								if archiveTo == "" {
-									archiveTo = "project-shared"
-								}
-								toRef := memory.ScopeRef{Scope: memory.Scope(archiveTo), Project: projectDir}
-								_, _, _ = memory.ArchiveScope(s.memoryBackend, prdRef, toRef, archiveFilter, id, 1000)
-							} else { // purge
-								_, _ = memory.PurgeScope(s.memoryBackend, prdRef)
-							}
+							projectDir, _ = prdMap["project_dir"].(string)
+							hasPRD = true
 						}
 					}
 				}
+				// The delete runs before the memory step: a refused delete
+				// must leave the Automaton's memories where they are.
 				if err := s.autonomousMgr.DeletePRD(id); err != nil {
 					http.Error(w, err.Error(), http.StatusBadRequest)
 					return
+				}
+				if hasPRD {
+					prdRef := memory.ScopeRef{Scope: memory.ScopePRDShared, Project: projectDir, PRDID: id}
+					if memStrat == "archive" {
+						archiveFilter := memory.SeedFilter{}
+						if archiveRoleFilterIn != "" {
+							archiveFilter.RolePrefix = archiveRoleFilterIn
+						}
+						archiveTo := archiveToIn
+						if archiveTo == "" {
+							archiveTo = "project-shared"
+						}
+						toRef := memory.ScopeRef{Scope: memory.Scope(archiveTo), Project: projectDir}
+						_, _, _ = memory.ArchiveScope(s.memoryBackend, prdRef, toRef, archiveFilter, id, 1000)
+					} else { // purge
+						_, _ = memory.PurgeScope(s.memoryBackend, prdRef)
+					}
 				}
 				killSessions()
 				s.audit(r.Context(), "delete", "automaton", id, withKillDetail(map[string]any{"hard": true, "memory_strategy": memStrat, "killed_sessions": len(sessionIDs), "killed_live_sessions": liveSessions}))

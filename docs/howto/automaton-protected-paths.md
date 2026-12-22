@@ -138,8 +138,21 @@ task's directory with the **base commit**, so it sees:
 - renames and deletions, which count for both the old and the new path.
 
 A file that was already modified or untracked **before** the task started is
-your own earlier work and is left out, unless a commit made since the base
-touched it.
+your own earlier work. Before it starts the task's first worker, the daemon
+records a SHA-256 of every such file that is on the protected list, and what is
+staged for it. At the end such a file is left out only when both are still what
+was recorded and no commit made since the base touched it. If they differ (the
+worker edited the file further, put it back to the committed text, or deleted
+it) the task is held. The daemon's own sections in a rules file are set aside
+when the record is taken and when it is compared.
+
+The record is kept across retries and daemon restarts. A reset drops it, and the
+next attempt takes a new one. A task that was held on protected paths keeps its
+record through every reset, however many, until the protected check passes for
+it or you approve the change, so what the worker left never becomes the new
+starting point. A task with no record (launched before the record existed, or while the action was
+`off`) leaves out every file that was modified or untracked before it, unless a
+commit made since the base touched it.
 
 The rules file has one more exception, and it applies everywhere the daemon
 reasons about a tree. Earlier versions of datawatch wrote their own marked
@@ -219,7 +232,7 @@ a question that no longer matches the hold.
 | Option | Label you see | What it does |
 |---|---|---|
 | `approve` | **Approve this change** | The task keeps the change; the remaining checks run, and it completes only if they pass. The approval covers only these paths, for this task |
-| `reject` | **Reject it** | The listed paths are put back to their state at the base commit, in a **new** commit, and the task runs again |
+| `reject` | **Reject it** | The listed paths are put back to their state at the base commit, in a **new** commit, and the task runs again. It does nothing when a listed path had uncommitted work before the task |
 | `change_spec` | **Change the spec** | The task stays blocked so you can edit its instructions; then you reset it |
 
 ### What the three answers do
@@ -242,7 +255,13 @@ a question that no longer matches the hold.
   task then runs again with a note telling the worker the paths were put back
   and must not be changed. The rejection uses none of the task's automatic
   retry budget. If any listed path would lie outside the task directory, the
-  restore refuses and touches nothing at all.
+  restore refuses and touches nothing at all. It also restores and removes
+  nothing when any listed path had uncommitted work before the task started:
+  putting that file back to the base commit would destroy your work. The hold
+  stays, the alert *Protected paths not restored* says the file has to be
+  restored by hand, and a fresh question is raised. Once you have restored it,
+  answer **Approve this change** to keep the file as it then is, or **Change the
+  spec** and reset the task.
 - **Change the spec** touches no file. The task stays blocked, marked as
   waiting for its instructions to change. Edit the task (the MCP tool
   `autonomous_prd_edit_task`, or the task editor in the PWA), then reset it
@@ -658,11 +677,17 @@ list. When a search for one finds nothing, try the other.
 - **Direct mode shares the tree.** In direct mode the task works in the project
   directory itself. A change you make by hand, or one a task running in
   parallel makes, in the same tree during the task can be attributed to it.
-  Use worktree mode for an Automaton that must be held to its own changes.
-- **Files that were dirty before the task are not attributed.** A file that
-  was already modified or untracked when the task started is not counted,
-  unless a commit made since the base touched it. An uncommitted edit to a
-  protected file that you made before the task is therefore not a hit.
+  Your own edit of a protected file while a task runs holds that task, also
+  when the file already had your uncommitted work: the daemon cannot tell your
+  edit from the worker's. Use worktree mode for an Automaton that must be held
+  to its own changes.
+- **The record is taken once, before the first worker.** An edit you make
+  between two attempts of a task is counted as the task's. If the file was
+  clean when the record was taken, **Reject it** puts it back to the base
+  commit, your edit included.
+- **The record holds content, not permissions.** A file that had uncommitted
+  work before the task, whose permissions alone change and are not staged, is
+  not a hit.
 - **The base commit can fall back.** When the base cannot be found, the gate
   skips with a warning and the rules review reads the working tree for that
   run (see *When the base commit cannot be found*). Both are recorded; neither
@@ -696,7 +721,7 @@ list. When a search for one finds nothing, try the other.
 | Nothing is ever held | The action may be `off` or `warn`; read `action` in the status. Check the Automaton has a task directory, and look for a `protected_paths_check_skipped` decision |
 | A task is blocked and no question was raised | The action is `block`. Authorise the path or edit the task, then reset it |
 | The question never appears | The operator-question store may be unavailable. The hold still stands and the status shows no question; reset the task once you have dealt with the paths yourself |
-| Reject it did not put the paths back | Read the warning alert *Protected paths not restored* and the reason on the hold; a fresh question was raised, so answer again |
+| Reject it did not put the paths back | Read the warning alert *Protected paths not restored* and the reason on the hold; a fresh question was raised, so answer again. When the reason says a file had uncommitted work before the task, restore it by hand: Reject never overwrites that work |
 | `PUT /api/config` is refused | A word is not allowed or an entry is absolute, has a `..` segment, is over 256 bytes or the list is over 100 entries. The error names it |
 | Authorising paths did not release a held task | It never does: answer the question, or reset the task so the gate runs again |
 | The rules review ignores an edit to the rules file | That is the base-commit read at work. Use `rules_review_source: worktree` only if you want the working-tree copy |

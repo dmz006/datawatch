@@ -118,3 +118,40 @@ func TestStaleCleanupRemovesTheSameNamesAsBefore(t *testing.T) {
 		t.Errorf("an entry datawatch did not make got rows: %v", got)
 	}
 }
+
+// Source: docs/operations.md "Ownership ledger": one entry for each thing datawatch creates, with its owner and state.
+func TestFailedReAddEndsTheOldRow(t *testing.T) {
+	f, l := newFakeClaude(t), testLedger(t)
+	SetRegistrationRecord(t.TempDir())
+	register(t, "host-ee55")
+	if got := rowStates(l, "host-ee55"); len(got) != 1 || got[0] != ownership.StateAlive {
+		t.Fatalf("states after the first registration = %v, want [alive]", got)
+	}
+
+	// The remove succeeds and the add is refused, so the old entry is gone and no new one exists.
+	refuse := f.path("refuse-add")
+	script := "#!/bin/sh\ncase \"$2\" in\nremove) exit 0 ;;\nadd) exit 1 ;;\nesac\n"
+	if err := os.WriteFile(refuse, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	prev := claudeCliBin
+	claudeCliBin = refuse
+	t.Cleanup(func() { claudeCliBin = prev })
+
+	if err := RegisterSessionMCP("host-ee55", "", nil); err == nil {
+		t.Fatal("the add was meant to fail")
+	}
+	if got := rowStates(l, "host-ee55"); len(got) != 1 || got[0] != ownership.StateRemoved {
+		t.Fatalf("states after a failed re-add = %v, want [removed]", got)
+	}
+}
+
+// Source: docs/operations.md "Ownership ledger": each per-session tool server entry datawatch adds is recorded (a foreign name is not one of them).
+func TestNameWithoutDatawatchPrefixGetsNoRow(t *testing.T) {
+	_, l := newFakeClaude(t), testLedger(t)
+	SetRegistrationRecord(t.TempDir())
+	claimRegistration("other-x1")
+	if got := l.Named(ownership.KindMCPRegistration, "", "other-x1"); len(got) != 0 {
+		t.Fatalf("rows for a foreign name = %d, want 0", len(got))
+	}
+}

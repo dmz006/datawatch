@@ -424,6 +424,167 @@ func TestUnattributedListAndCountDropToWhatNoReleasePlanHolds(t *testing.T) {
 	}
 }
 
+func (rr *relRig) automationMember(automaton, automation string) {
+	f := relFact(automaton, "Member "+automaton, "draft")
+	f.Automation = automation
+	rr.facts = append(rr.facts, f)
+}
+
+func (rr *relRig) planHoldingAutomation(t *testing.T, release, automation string) string {
+	t.Helper()
+	id := rr.releasePlan(t, release)
+	if _, err := rr.store.AttachAutomation(id, automation, planrecords.LinkInfo{Title: "Chain", State: "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (rr *relRig) unattributedIDs(t *testing.T) []string {
+	t.Helper()
+	list := rr.must(t, 200, http.MethodGet, "/api/plans/unattributed?project=datawatch", nil)
+	return relIDs(relItems(list, "automata"))
+}
+
+func (rr *relRig) unassignedRow(t *testing.T, ids ...string) int {
+	t.Helper()
+	dir := "/srv/acme"
+	entries := make([]autonomous.SummaryEntry, len(ids))
+	for i, id := range ids {
+		entries[i] = autonomous.SummaryEntry{ID: id, ProjectDir: dir, Status: autonomous.PRDDraft}
+	}
+	tl, err := buildProjectTimeline(timelineInput{Project: "acme", Dir: dir, Entries: entries, Now: timelineNow, ReleaseHeld: rr.s.releaseHeldFunc()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range tl.Rows {
+		if row.Kind == timelineKindUnassigned {
+			return row.ChildrenCount
+		}
+	}
+	return 0
+}
+
+// Source: docs/datawatch-definitions.md, unattributed Automaton: a release plan holds an Automaton when it holds the Automaton itself or an Automation that has the Automaton as a member.
+func TestAutomatonHeldOnlyThroughAnAutomationOfAReleasePlanIsHeld(t *testing.T) {
+	rr := newRelRig(t)
+	rr.automationMember("a-member", "au-1")
+	if n := rr.unattributedCount(t); n != 6 {
+		t.Fatalf("count before the plan = %d, want 6", n)
+	}
+	if n := rr.unassignedRow(t, "a-member", "a-plain"); n != 2 {
+		t.Fatalf("unassigned row before the plan counts %d, want 2", n)
+	}
+	rr.planHoldingAutomation(t, "12.0", "au-1")
+
+	if n := rr.unattributedCount(t); n != 5 {
+		t.Errorf("count = %d, want 5: a-member is held through its Automation", n)
+	}
+	for _, id := range rr.unattributedIDs(t) {
+		if id == "a-member" {
+			t.Errorf("a-member is still in the unattributed list: %v", rr.unattributedIDs(t))
+		}
+	}
+	if n := rr.unassignedRow(t, "a-member", "a-plain"); n != 1 {
+		t.Errorf("unassigned row counts %d, want 1 (only a-plain)", n)
+	}
+	tl := tlBuild(t, timelineInput{
+		Level: "automata", Parent: "r12",
+		Entries:     []autonomous.SummaryEntry{{ID: "a-member", Title: "Member", Status: autonomous.PRDCompleted}},
+		Automations: []*autonomous.Automation{{ID: "au-1", Name: "Chain", Members: []autonomous.AutomationMember{{PRDID: "a-member"}}}},
+		Releases:    []planrecords.Summary{{UID: "u12", ID: "r12", Title: "12.0"}},
+		PlanItems: func(string) (planrecords.ThemesView, error) {
+			return planrecords.ThemesView{Unplaced: []planrecords.ThemeItem{{Kind: planrecords.ItemAutomation, ID: "au-1"}}}, nil
+		},
+	})
+	if len(tl.Rows) != 1 || tl.Rows[0].ChildrenCount != 1 {
+		t.Errorf("the plan's Automation item = %+v, want it to list a-member once", tl.Rows)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, unattributed Automaton: an archived release plan holds nothing, and an Automaton of an Automation that no release plan holds is unattributed.
+func TestAutomatonOfAnAutomationNoLiveReleasePlanHoldsStaysUnattributed(t *testing.T) {
+	rr := newRelRig(t)
+	rr.automationMember("a-member", "au-1")
+	rr.automationMember("a-free", "au-2")
+	plan := rr.planHoldingAutomation(t, "12.0", "au-1")
+	if n := rr.unattributedCount(t); n != 6 {
+		t.Fatalf("count = %d, want 6: a-free stays unattributed", n)
+	}
+
+	rr.must(t, 200, http.MethodPost, "/api/plans/"+plan+"/archive", nil)
+	if n := rr.unattributedCount(t); n != 7 {
+		t.Errorf("count with the plan archived = %d, want 7", n)
+	}
+	rr.must(t, 200, http.MethodPost, "/api/plans/"+plan+"/restore", nil)
+	if n := rr.unattributedCount(t); n != 6 {
+		t.Errorf("count after restore = %d, want 6", n)
+	}
+	if _, err := rr.store.DetachAutomation("au-1"); err != nil {
+		t.Fatal(err)
+	}
+	if n := rr.unattributedCount(t); n != 7 {
+		t.Errorf("count with the Automation detached = %d, want 7", n)
+	}
+	if n := rr.unassignedRow(t, "a-member", "a-free"); n != 2 {
+		t.Errorf("unassigned row counts %d, want 2 once no plan holds either", n)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, Project membership: the link of the Automation holding it.
+func TestReleaseHeldFuncReadsTheAutomationsOfTheAutomataManager(t *testing.T) {
+	r := newPlanRecordsRig(t)
+	_, mgr := newAutomationRESTServer(t, t.TempDir())
+	r.s.autonomousMgr = newTestAPI(mgr)
+	member, err := mgr.Store().CreatePRD("spec", "", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := mgr.Store().CreatePRD("spec", "", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	au, err := mgr.CreateAutomation(autonomous.AutomationInput{Name: "Chain", Members: []autonomous.AutomationMember{{PRDID: member.ID}}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := r.store.Create(planrecords.Record{Kind: planrecords.KindPlan, Project: "datawatch", Title: "Release 12.0",
+		PlanKind: planrecords.PlanKindRelease, Release: "12.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.store.AttachAutomation(plan.ID, au.ID, planrecords.LinkInfo{Title: "Chain", State: "draft"}); err != nil {
+		t.Fatal(err)
+	}
+
+	held := r.s.releaseHeldFunc()
+	if !held(member.ID) || held(other.ID) {
+		t.Errorf("held(member) = %v, held(other) = %v, want true and false", held(member.ID), held(other.ID))
+	}
+	if _, err := r.store.Archive(plan.ID, "shipped", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	if r.s.releaseHeldFunc()(member.ID) {
+		t.Error("an archived release plan still holds the Automaton of its Automation")
+	}
+}
+
+// Source: docs/datawatch-definitions.md, unattributed Automaton: a release plan holds an Automaton when it holds the Automaton itself or an Automation that has the Automaton as a member.
+func TestReleaseHeldFuncWithNoAutomataManagerHoldsOnlyLinkedAutomata(t *testing.T) {
+	r := newPlanRecordsRig(t)
+	plan, err := r.store.Create(planrecords.Record{Kind: planrecords.KindPlan, Project: "datawatch", Title: "Release 12.0",
+		PlanKind: planrecords.PlanKindRelease, Release: "12.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.store.AttachAutomaton(plan.ID, "a-linked", planrecords.LinkInfo{Title: "Linked", State: "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	held := r.s.releaseHeldFunc()
+	if !held("a-linked") || held("a-other") {
+		t.Errorf("held(a-linked) = %v, held(a-other) = %v, want true and false", held("a-linked"), held("a-other"))
+	}
+}
+
 func TestRollupAndTimelineUnassignedLeaveOutReleaseHeld(t *testing.T) {
 	dir := "/srv/acme"
 	mk := func(id string) *autonomous.PRD {

@@ -92,6 +92,32 @@ func TestVerifierResumeWaiterAppliesTheSurvivingSessionsVerdict(t *testing.T) {
 	}
 }
 
+// Source: docs/datawatch-definitions.md, Verifying restart behavior: "uses the verdict it left".
+func TestVerifierResumeWaiterKeepsAVerdictItDidNotApply(t *testing.T) {
+	useRunCapFastPoll(t)
+	amgr, cfg, dir, prdID, taskID := verifierResumeFixture(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/sessions/st-verify", func(w http.ResponseWriter, _ *http.Request) {
+		p, _ := amgr.Store().GetPRD(prdID)
+		amgr.Store().WithLock(func() { p.Story[0].Tasks[0].Status = autonomouspkg.TaskFailed })
+		_, _ = fmt.Fprint(w, `{"id":"st-verify","state":"running"}`)
+	})
+	mux.HandleFunc("/api/sessions/kill", func(http.ResponseWriter, *http.Request) {})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	pointLoopbackAt(t, srv.URL)
+	file := filepath.Join(dir, ".verify-output-"+taskID+"-0123456789abcdef.json")
+	if err := os.WriteFile(file, []byte(`{"ok":true,"summary":"fine"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	reattachVerifierWaiter(amgr, cfg, prdID, taskID, "st-verify")
+
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("a verdict that was not applied was removed: %v", err)
+	}
+}
+
 // docs/datawatch-definitions.md "Verifying restart behavior": boot uses the verdict the task's own verifier left.
 func TestVerifierResumeReaderNeverReturnsAnotherTasksVerdict(t *testing.T) {
 	amgr, _, dir, prdID, _ := verifierResumeFixture(t)

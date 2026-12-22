@@ -596,14 +596,14 @@ field (`GET /api/sessions`):
 
 - the model named for the session, when there is one;
 - otherwise `pi.model` for `pi`, or `pi_prompt.model` for `pi-prompt`;
-- otherwise `unknown`: datawatch had no model to pass. A pi launch with no model
-  is refused (datawatch does not let pi choose its own default), so name a model
-  or configure one and start or restart again.
+- otherwise none is recorded: datawatch had no model to pass. A pi launch with
+  no model is refused (datawatch does not let pi choose its own default), so
+  name a model or configure one and start or restart again.
 
 A restart passes the recorded model again, so changing the configured model does
-not change what a session with a recorded model restarts on. A session recorded as
-`unknown`, or with no model recorded by an earlier version, is restarted on the
-model configured at that time, if any, and records it.
+not change what a session with a recorded model restarts on. A session with no
+model recorded is restarted on the model configured at that time, if any, and
+records it.
 
 ### Which node a pi worker uses
 

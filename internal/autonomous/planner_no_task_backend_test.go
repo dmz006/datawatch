@@ -13,7 +13,7 @@ import (
 // are scripted through a fake decompose function; no LLM is called.
 
 // noBackendPlanJSON is a plan that names no backend anywhere. Both titles
-// classify to rows of the default routing table that name a worker backend.
+// classify to rows that plannerNoBackendManager gives a worker backend.
 const noBackendPlanJSON = `{
   "title": "planned",
   "stories": [
@@ -55,9 +55,8 @@ func plannerNoBackendManager(t *testing.T, plan string, rowEffort string) (*Mana
 	cfg.PlanningModel = "global-m"
 	cfg.TaskRouting = config.DefaultTaskRouting()
 	cfg.TaskRouting.Enabled = true
-	for typ, row := range cfg.TaskRouting.Profiles["default"] {
-		row.Effort = rowEffort
-		cfg.TaskRouting.Profiles["default"][typ] = row
+	for typ := range cfg.TaskRouting.Profiles["default"] {
+		cfg.TaskRouting.Profiles["default"][typ] = config.TaskRoutingRow{WorkerBackend: "claude-code", WorkerModel: "sonnet", Effort: rowEffort}
 	}
 	f := &fakeDecomposer{resp: []string{plan}}
 	m := newRoutingManager(t, cfg, f)
@@ -163,7 +162,7 @@ func TestPlannerNoTaskBackendAutomationBackendIsInherited(t *testing.T) {
 }
 
 func TestPlannerNoTaskBackendRowWithOnlyWorkerChoiceChangesNothing(t *testing.T) {
-	// The shipped rows name only a worker backend and model: with that dropped,
+	// These rows name only a worker backend and model: with that dropped,
 	// the table has nothing left to write, and the task records why.
 	decomposeBothPaths(t, noBackendPlanJSON, "", func(t *testing.T, m *Manager, prdID string) {
 		prd, tasks := plannedTasks(t, m, prdID)

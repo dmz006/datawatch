@@ -20,7 +20,7 @@ An Automaton is a graph of tasks. Tasks that do not depend on each other can run
 the same time. Two settings make that safe: **read-only tasks** skip the write lock,
 and a **worktree per task** gives every other parallel task its own copy of the
 project to write in. When a task is verified its work is **merged back** into the
-Automaton branch, in dependency order. A new task worktree also gets every file directly in the Automaton's `.datawatch/verify/` folder, so a verification script can use a helper beside it. This page shows how to look at the settings,
+Automaton branch, in dependency order. A new task worktree also gets every file directly in the `.datawatch/verify/` folder (the Automaton worktree's, its saved copy and the project's own), so a verification script can use a helper beside it. This page shows how to look at the settings,
 flag a task read only, read what happened and choose what a merge conflict does.
 
 The defaults below are the operator's choice for this installation. Other users may
@@ -43,8 +43,14 @@ All four live under `autonomous.parallel` and are changeable from the web app
 
 An explicit `false` is kept; only an absent key reads the default.
 
-The project's checkout never supplies a file that a task or story of the
-Automaton names as its verification script.
+A new task worktree also gets the files of the `.datawatch/verify/` folder, so a
+verification script finds the helpers it sources (for example `lib.sh`), whether
+or not the task names a script. For each file name the first copy found is used:
+the Automaton worktree, then the scripts datawatch saved for the Automaton, then
+the project's checkout (`autonomous.worktree_base_repo`). A file the worktree
+already has is not overwritten, and subfolders are not copied. The project's
+checkout never supplies a file that a task or story of the Automaton names as its
+verification script.
 
 ## Flag a task read only
 

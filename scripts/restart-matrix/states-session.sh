@@ -9,6 +9,11 @@
 #   planning          decompose or planning is running
 #   worker-running    a short real worker session is writing a counter file
 #   verify-session    the worker finished; a live verifier session is judging it
+#   verify-bad-reply  the worker finished; the verifier answers in prose, not a verdict:
+#                     the task is held after one verifier-only retry, and stays held.
+#   verify-bad-reply-ask
+#                     the same, with a verifier that is no session: an ollama entry on a
+#                     stub compute node, answered through the daemon's own ask call.
 #   verify-script     the worker finished; the daemon is running a verification script
 #   verify-script-mid the same, with the script already half done (start marker
 #                     written, now sleeping)
@@ -38,7 +43,7 @@ SC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$SC_DIR/lib.sh"
 
-SC_ALL_STATES=(planning worker-running verify-session verify-script verify-script-mid restart-during-launch finished-while-down)
+SC_ALL_STATES=(planning worker-running verify-session verify-bad-reply verify-bad-reply-ask verify-script verify-script-mid restart-during-launch finished-while-down)
 
 sc_usage() {
   sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -E 's/^# ?//'
@@ -286,6 +291,79 @@ state_verify_session() {
   rm_check "task_completes" "$(sc_task_status_in "$SC_PRD" completed && echo 0 || echo 1)" "task status: $(rm_task_field "$SC_PRD" status)"
   rm_state_end "$SC_BEFORE" "$SC_FINAL"
 }
+
+# Source: docs/datawatch-definitions.md, "Verifier fault": the reply was not a verdict (not JSON, or no `ok` field); only the verification runs again, and when the tries are used up the task is held with the failure source `verifier-fault-hold`.
+state_verify_bad_reply() {
+  local name=verify-bad-reply
+  rm_state_begin "$name" "worker finished; the verifier answers in prose, so the task is held, and stays held across a restart"
+  RM_FAST_VERIFIER_RETRY=1
+  sc_boot "$name"
+  unset RM_FAST_VERIFIER_RETRY
+  echo 1 >"$RM_CTRL/planner_delay"
+  echo 2 >"$RM_CTRL/worker_ticks"
+  : >"$RM_CTRL/verifier.prose"
+  sc_prd_new || { sc_abort_state "$name" "could not create the PRD"; return; }
+  sc_plan_start
+  sc_approve_and_run || { sc_abort_state "$name" "plan never became runnable (PRD status: $(rm_prd_status "$SC_PRD"))"; return; }
+  if ! rm_wait_until 240 sc_task_hold_is verifier-fault-hold; then
+    sc_abort_state "$name" "the task was never held for a verifier fault (task status: $(rm_task_field "$SC_PRD" status), failure source: $(rm_task_field "$SC_PRD" failure_reason.source))"
+    return
+  fi
+  sc_restart_with_snapshots "$name" || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 20 # a wrong resume would start the verifier or the worker again within this time
+  sc_finish "$name"
+
+  sc_common_criteria "$SC_BEFORE" "$SC_AFTER_RESTART" "$SC_FINAL"
+  sc_redone_flag "$SC_BEFORE" "$SC_FINAL" worker verifier
+  rm_check "reply_read_as_invalid_response" "$([[ "$(rm_task_field "$SC_PRD" verification.category)" == invalid-response ]] && echo 0 || echo 1)" "verdict category: $(rm_task_field "$SC_PRD" verification.category)"
+  rm_check "verifier_asked_once_more" "$([[ "$(sc_json_get "$SC_BEFORE" .counts.verifier_starts)" == 2 ]] && echo 0 || echo 1)" "verifier starts before the restart: $(sc_json_get "$SC_BEFORE" .counts.verifier_starts)"
+  rm_check "worker_run_once" "$([[ "$(sc_json_get "$SC_FINAL" .counts.worker_starts)" == 1 ]] && echo 0 || echo 1)" "worker starts: $(sc_json_get "$SC_FINAL" .counts.worker_starts)"
+  rm_check "verifier_not_redone" "$([[ "$RM_DERIVED_REDONE" == false ]] && echo 0 || echo 1)" "verifier starts $(sc_json_get "$SC_BEFORE" .counts.verifier_starts) -> $(sc_json_get "$SC_FINAL" .counts.verifier_starts)"
+  rm_check "task_still_held" "$(sc_task_hold_is verifier-fault-hold && echo 0 || echo 1)" "failure source after the restart: $(rm_task_field "$SC_PRD" failure_reason.source)"
+  rm_check "task_not_completed" "$(sc_task_status_in "$SC_PRD" completed && echo 1 || echo 0)" "task status: $(rm_task_field "$SC_PRD" status)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL"
+}
+
+# Source: docs/datawatch-definitions.md, "Verifier fault": the reply was not a verdict (not JSON, or no `ok` field); only the verification runs again, and when the tries are used up the task is held with the failure source `verifier-fault-hold`.
+state_verify_bad_reply_ask() {
+  local name=verify-bad-reply-ask
+  rm_state_begin "$name" "worker finished; the verifier is an ollama entry answered through the ask call with prose, so the task is held, and stays held across a restart"
+  RM_FAST_VERIFIER_RETRY=1 RM_VERIFY_BACKEND=ollama RM_VERIFY_MODEL="${RM_PI_MODEL#*/}"
+  rm_sandbox_new "$name"
+  unset RM_FAST_VERIFIER_RETRY RM_VERIFY_BACKEND RM_VERIFY_MODEL
+  rm_pi_nodes_setup
+  if ! rm_daemon_start || ! RM_OLLAMA_USES='["check"]' rm_pi_nodes_register; then
+    sc_abort_state "$name" "sandbox daemon, compute nodes or LLM entries did not come up"
+    return
+  fi
+  echo 1 >"$RM_CTRL/planner_delay"
+  echo 2 >"$RM_CTRL/worker_ticks"
+  sc_prd_new || { sc_abort_state "$name" "could not create the PRD"; return; }
+  sc_plan_start
+  sc_approve_and_run || { sc_abort_state "$name" "plan never became runnable (PRD status: $(rm_prd_status "$SC_PRD"))"; return; }
+  if ! rm_wait_until 240 sc_task_hold_is verifier-fault-hold; then
+    sc_abort_state "$name" "the task was never held for a verifier fault (task status: $(rm_task_field "$SC_PRD" status), failure source: $(rm_task_field "$SC_PRD" failure_reason.source), ask calls: $(rm_ctrl_count ask.requests))"
+    return
+  fi
+  local asks_before
+  asks_before="$(rm_ctrl_count ask.requests)"
+  sc_restart_with_snapshots "$name" || { sc_abort_state "$name" "sandbox daemon did not come back"; return; }
+  sleep 20
+  sc_finish "$name"
+
+  sc_common_criteria "$SC_BEFORE" "$SC_AFTER_RESTART" "$SC_FINAL"
+  sc_redone_flag "$SC_BEFORE" "$SC_FINAL" worker verifier
+  rm_check "reply_read_as_invalid_response" "$([[ "$(rm_task_field "$SC_PRD" verification.category)" == invalid-response ]] && echo 0 || echo 1)" "verdict category: $(rm_task_field "$SC_PRD" verification.category)"
+  rm_check "verifier_asked_once_more" "$([[ "$asks_before" == 2 ]] && echo 0 || echo 1)" "ask calls the stub received before the restart: $asks_before"
+  rm_check "ask_path_taken" "$([[ "$(rm_ctrl_count ask.requests)" == 2 && "$(sc_json_get "$SC_FINAL" .counts.verifier_starts)" == 0 ]] && echo 0 || echo 1)" "ask calls: $(rm_ctrl_count ask.requests), verifier session starts: $(sc_json_get "$SC_FINAL" .counts.verifier_starts)"
+  rm_check "worker_run_once" "$([[ "$(sc_json_get "$SC_FINAL" .counts.worker_starts)" == 1 ]] && echo 0 || echo 1)" "worker starts: $(sc_json_get "$SC_FINAL" .counts.worker_starts)"
+  rm_check "verifier_not_redone" "$([[ "$(rm_ctrl_count ask.requests)" == "$asks_before" ]] && echo 0 || echo 1)" "ask calls $asks_before -> $(rm_ctrl_count ask.requests)"
+  rm_check "task_still_held" "$(sc_task_hold_is verifier-fault-hold && echo 0 || echo 1)" "failure source after the restart: $(rm_task_field "$SC_PRD" failure_reason.source)"
+  rm_check "task_not_completed" "$(sc_task_status_in "$SC_PRD" completed && echo 1 || echo 0)" "task status: $(rm_task_field "$SC_PRD" status)"
+  rm_state_end "$SC_BEFORE" "$SC_FINAL"
+}
+
+sc_task_hold_is() { [[ "$(rm_task_field "$SC_PRD" failure_reason.source)" == "$1" ]]; }
 
 # Shared body of the two script states. GATE_OPEN=1 lets the script past its
 # gate before the restart, so the restart lands after its start marker.

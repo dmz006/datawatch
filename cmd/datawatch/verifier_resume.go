@@ -88,6 +88,7 @@ func readPersistedVerifierVerdict(amgr *autonomouspkg.Manager, prdID, taskID str
 	return &res, true
 }
 
+// Unreadable is not a finding about the work: an empty category would start content auto-fix.
 func verdictFromVerifierReply(content string) (autonomouspkg.VerificationResult, bool) {
 	parsed, err := parseVerifierReply(content)
 	if err != nil {
@@ -98,6 +99,7 @@ func verdictFromVerifierReply(content string) (autonomouspkg.VerificationResult,
 			VerifiedAt: time.Now(),
 			Category:   "invalid-response",
 			RawJudge:   truncate(content, 16*1024),
+			Issues:     []string{fmt.Sprintf("raw judge output (%d bytes): %s", len(content), truncate(content, 400))},
 		}, false
 	}
 	parsed.RawJudge = truncate(content, 16*1024)

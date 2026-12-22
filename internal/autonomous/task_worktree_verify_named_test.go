@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -54,5 +55,48 @@ func TestATaskWorktreeTakesNothingFromAMainCheckoutHoldingOnlyItsScript(t *testi
 	res := CheckVerifierPrestart(path, task.VerificationScript)
 	if res.Outcome != PrestartProblem || !strings.Contains(res.Reason, "does not exist") {
 		t.Errorf("want the missing report, got %s %q", res.Outcome, res.Reason)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, Worktree per task: tasks that run alongside each other each get a worktree.
+// Red under -race without the m.store.WithLock around the t.WorktreePath write in ensureTaskWorktreeFor: the sibling's save encodes it.
+func TestSiblingTaskWorktreesAreSetUpRaceFree(t *testing.T) {
+	for i := 0; i < 5; i++ {
+		repo, wtDir, prd := prdWorktreeFixture(t)
+		m := newTaskWorktreeManager(t, repo, wtDir, true)
+		prd.Story = []Story{{ID: "s1", Tasks: []Task{{ID: "t1", PRDID: prd.ID, Title: "one"}, {ID: "t2", PRDID: prd.ID, Title: "two"}}}}
+		if err := m.Store().SavePRD(prd); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		for j := range prd.Story[0].Tasks {
+			wg.Add(1)
+			go func(tk *Task) {
+				defer wg.Done()
+				if err := m.ensureTaskWorktreeFor(prd, tk); err != nil {
+					t.Error(err)
+				}
+			}(&prd.Story[0].Tasks[j])
+		}
+		wg.Wait()
+		for _, tk := range prd.Story[0].Tasks {
+			if tk.WorktreePath == "" {
+				t.Errorf("task %s has no worktree path", tk.ID)
+			}
+		}
+	}
+}
+
+// Source: docs/howto/automaton-parallel-tasks.md: "For each file name the first copy found is used".
+func TestATaskWorktreePrefersTheAutomatonsOwnHelper(t *testing.T) {
+	repo, wtDir, prd := prdWorktreeFixture(t)
+	writeRestoreTestScript(t, filepath.Join(repo, ".datawatch", "verify"), "lib.sh", "# main checkout\n")
+	writeRestoreTestScript(t, savedVerifyScriptsDir(wtDir, prd.ID), "lib.sh", "# own\n")
+	path, _, err := EnsureTaskWorktree(prd, &Task{ID: "t1", Title: "first"}, repo, wtDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(path, ".datawatch", "verify", "lib.sh")); string(got) != "# own\n" {
+		t.Fatalf("lib.sh = %q, want the Automaton's own", got)
 	}
 }

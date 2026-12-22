@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// 05-F038: task saves are safe under concurrent readers (Store.WithLock). Stand-in for the autonomousVerify closure in package main:
-// its own call sites are covered only by a later -race daemon run of a task through verification.
+// 05-F038: task saves are safe under concurrent readers (Store.WithLock). Stand-in for the autonomousVerify closure
+// in package main: its own call sites are covered only by a later -race daemon run of a task through verification.
 func TestConcurrentTaskSavesAreRaceFree(t *testing.T) {
 	m, prd, task := newStoreRaceFixture(t)
 	id := prd.ID
