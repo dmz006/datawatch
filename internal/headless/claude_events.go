@@ -44,7 +44,10 @@ func ParseClaudeLine(line []byte) ([]Event, error) {
 	raw := append(json.RawMessage(nil), trimmed...)
 	base := Event{Type: cl.Type, Subtype: cl.Subtype, SessionID: cl.SessionID, Raw: raw}
 	with := func(e Event) Event {
-		e.Type, e.Subtype, e.SessionID, e.Raw = base.Type, base.Subtype, base.SessionID, raw
+		e.Type, e.SessionID, e.Raw = base.Type, base.SessionID, raw
+		if e.Subtype == "" {
+			e.Subtype = base.Subtype
+		}
 		return e
 	}
 	switch cl.Type {
@@ -61,6 +64,9 @@ func ParseClaudeLine(line []byte) ([]Event, error) {
 			return Event{Kind: KindOther, Subtype: b.Type, Text: b.Text}
 		}), nil
 	case "user":
+		if isPlainUserText(cl.Message) {
+			return []Event{with(Event{Kind: KindOther, Subtype: "user_text"})}, nil
+		}
 		return parseBlocks(cl.Message, with, func(b claudeBlock) Event {
 			if b.Type == "tool_result" {
 				return Event{Kind: KindToolResult, ToolID: b.ToolUseID, IsError: b.IsError, Text: blockText(b.Content)}
@@ -115,7 +121,7 @@ func resetTime(usage json.RawMessage) time.Time {
 	var u struct {
 		ResetsAt json.RawMessage `json:"resets_at"`
 	}
-	if json.Unmarshal(usage, &u) != nil || len(u.ResetsAt) == 0 {
+	if json.Unmarshal(usage, &u) != nil {
 		return time.Time{}
 	}
 	var s string
@@ -146,4 +152,15 @@ func blockText(content json.RawMessage) string {
 		texts = append(texts, b.Text)
 	}
 	return strings.Join(texts, "\n")
+}
+
+func isPlainUserText(message json.RawMessage) bool {
+	var msg struct {
+		Content json.RawMessage `json:"content"`
+	}
+	if json.Unmarshal(message, &msg) != nil {
+		return false
+	}
+	var text string
+	return json.Unmarshal(msg.Content, &text) == nil
 }

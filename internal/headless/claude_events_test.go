@@ -103,7 +103,7 @@ func TestParseClaudeRetryCarriesTheResetTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(evs) != 1 || !evs[0].ResetsAt.IsZero() {
+	if len(evs) != 1 || evs[0].Kind != KindRetry || !evs[0].ResetsAt.IsZero() {
 		t.Fatalf("retry without a reset time = %+v, want a zero time", evs)
 	}
 }
@@ -184,5 +184,76 @@ func TestParseClaudeRawIsACopy(t *testing.T) {
 	b[0] = 'X'
 	if string(evs[0].Raw) != lineUnknown {
 		t.Fatalf("raw changed with the caller's slice: %s", evs[0].Raw)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "### Headless event": a line of a kind not listed in the definition is kept as an other event that names its subtype.
+func TestParseClaudeOtherKindsKeepTheirSubtype(t *testing.T) {
+	cases := []struct {
+		name, line, subtype string
+	}{
+		{"other block", `{"type":"assistant","message":{"content":[{"type":"thinking","text":"hm"}]},"session_id":"` + sid + `"}`, "thinking"},
+		{"plain user text", `{"type":"user","message":{"content":"hello"},"session_id":"` + sid + `"}`, "user_text"},
+		{"other system subtype", `{"type":"system","subtype":"hook_started","session_id":"` + sid + `"}`, "hook_started"},
+		{"assistant without content", `{"type":"assistant","message":{},"session_id":"` + sid + `"}`, ""},
+	}
+	for _, c := range cases {
+		evs, err := ParseClaudeLine([]byte(c.line))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if len(evs) != 1 || evs[0].Kind != KindOther || evs[0].Subtype != c.subtype {
+			t.Fatalf("%s = %+v, want one other event with subtype %q", c.name, evs, c.subtype)
+		}
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "### Headless event": a permission denial is recognised whether it comes as its own line type or as a system line.
+func TestParseClaudeTopLevelPermissionDenied(t *testing.T) {
+	line := `{"type":"permission_denied","tool_name":"Read","session_id":"` + sid + `"}`
+	evs, err := ParseClaudeLine([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Kind != KindPermissionDenied || evs[0].ToolName != "Read" {
+		t.Fatalf("top-level permission denied = %+v", evs)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "### Headless event": a usage-limit line is a retry even when it names no retry subtype.
+func TestParseClaudeUsageLimitAloneIsARetry(t *testing.T) {
+	line := `{"type":"system","usage_limit":{"resets_at":"2026-12-22T21:00:00Z"},"session_id":"` + sid + `"}`
+	evs, err := ParseClaudeLine([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Kind != KindRetry || evs[0].ResetsAt.IsZero() {
+		t.Fatalf("usage limit alone = %+v, want a retry with its reset time", evs)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "### Headless event": a reset time that cannot be read is left empty, not guessed.
+func TestParseClaudeUnreadableResetTimeIsZero(t *testing.T) {
+	for _, usage := range []string{`{"resets_at":"tomorrow"}`, `{"resets_at":true}`} {
+		line := `{"type":"system","subtype":"api_retry","usage_limit":` + usage + `,"session_id":"` + sid + `"}`
+		evs, err := ParseClaudeLine([]byte(line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(evs) != 1 || evs[0].Kind != KindRetry || !evs[0].ResetsAt.IsZero() {
+			t.Fatalf("usage %s = %+v, want a retry with a zero reset time", usage, evs)
+		}
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "### Headless event": a tool result whose content cannot be read carries no text rather than failing the line.
+func TestParseClaudeUnreadableToolResultTextIsEmpty(t *testing.T) {
+	line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_03","content":42,"is_error":false}]},"session_id":"` + sid + `"}`
+	evs, err := ParseClaudeLine([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Kind != KindToolResult || evs[0].Text != "" {
+		t.Fatalf("unreadable result content = %+v", evs)
 	}
 }
