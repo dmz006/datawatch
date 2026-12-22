@@ -158,6 +158,10 @@ The testing tracker (`docs/testing-tracker.md`) must include **two levels of val
   second number and reset patch — `0.1.3` → `0.2.0`
 - **Major bump** (breaking changes, explicit user request): increment the first number and reset
   minor/patch — `0.2.0` → `1.0.0`
+- **Release manager.** In a supervisor session the supervisor does the patch and minor version
+  bumps and releases; only a major (10.0) is the operator's. The supervisor rules in
+  `docs/plans/2026-10-17-supervisor-rules-and-lessons.md` hold the detail, including that
+  release tags are not pushed by the supervisor.
 - **Pre-tag rule.** `make pre-tag` must pass on the build host before a tag is created. It runs
   every gate in order, stops at the first failure, and replaces `go test` in the CI and release
   workflows. Its result is appended to the gitignored `.datawatch/pre-tag-record`. Never tag
@@ -450,7 +454,7 @@ time.
     history belongs in CHANGELOG.md, not README.md — say so explicitly once near the
     top of the section rather than repeating "see CHANGELOG" on every line.
 - **Backlog refactor each release.** Every release commit also touches
-  `docs/plans/README.md`: clear `## Unclassified` into BL### entries, mark just-shipped
+  `docs/plans/README.md`: mark just-shipped
   items as `✅ Closed in vX.Y.Z` and move them under the closed section, and confirm
   the open table only has actually-open work. Unlike README.md, `docs/plans/README.md`
   is an internal tracking ledger (not a public-facing document) and may legitimately
@@ -1481,8 +1485,8 @@ Every release tag must include a smoke-pass note. PRs that add new operator-faci
 | A3 | Version bumped in BOTH files and strings match: `grep "var Version" cmd/datawatch/main.go internal/server/api.go` | `version: vX.Y.Z (both files)` |
 | A4 | `CHANGELOG.md` entry added under current version | `changelog: added` |
 | A5 | `README.md` current-release line updated: `**Current release: vX.Y.Z (DATE).**` | `readme: updated` |
-| A6 | `docs/plans/README.md` backlog refactor: close shipped items, clear `## Unclassified` | `backlog: refactored` |
-| A7 | No B/BL/F tracker IDs leaked into user-facing docs — grep: `grep -n "B[0-9]\+\|BL[0-9]\+\|F[0-9]\+" CHANGELOG.md README.md` | `id-check: clean` |
+| A6 | `docs/plans/README.md` backlog refactor: close shipped items | `backlog: refactored` |
+| A7 | No B/BL/F tracker IDs leaked into user-facing docs — grep: `grep -n "B[0-9]\+\|BL[0-9]\+\|F[0-9]\+" README.md` (`CHANGELOG.md` is reference material where tracker IDs are expected, see Documentation Rules) | `id-check: clean` |
 | A8 | No local-env leaks — whole-tree check `make check-leaks` (`scripts/check-no-local-leaks.sh`, already run by `make lint` and the release smoke script) clean, plus the complementary last-commit grep for hostname, private IP ranges, personal email in `git diff HEAD~1` | `leak-check: clean` |
 | A9 | `node --check internal/server/web/app.js` passes | `node-check: ok` |
 | A10 | `make build` clean (NOT `go build` — runs `make sync-docs` first so embedded PWA docs match binary) | `make-build: ok` |
@@ -1515,7 +1519,7 @@ Write `N/A` for every row whose trigger did not fire.
 | B16 | New audit-event-emitting code path | JSON-lines round-trip test + CEF format + escape test added | `audit-tests: added` |
 | B17 | New Go module dependency added | Dep noted in CHANGELOG; dependency age rule verified (security patches exempt); `go mod tidy` run | `deps: <module@version>` |
 | B18 | New `case "..."` block added to `internal/server/autonomous.go` (or new autonomous handler) | Federation-Parity Rule: write/run cases have `fedCap` guard; read cases have `CapAutonomousRead` | `fed-parity: verified` |
-| B19 | Flaky-test (deflake) round closed: before/after evidence collected | Evidence lives in the round's report under `docs/plans/reports/` (round five: `docs/plans/reports/deflake-round-five-findings.md`) with the iteration-300 under-load runs before **and** after, a regression test that fails before and passes after, and raw output in the gitignored scratch dir (`DATAWATCH-CONTEXT.md`). Never a tracked result file at the repository root — `tests/ci/repo_root_files_test.go` fails any unknown root file. No B/BL/F ids in the report or the CHANGELOG entry describing it (A7 applies) | `deflake: reported + regressed` |
+| B19 | Flaky-test (deflake) round closed: before/after evidence collected | Evidence lives in the round's report under `docs/plans/reports/` (round five: `docs/plans/reports/deflake-round-five-findings.md`) with the iteration-300 under-load runs before **and** after, a regression test that fails before and passes after, and raw output in a gitignored scratch dir. Never a tracked result file at the repository root — `tests/ci/repo_root_files_test.go` fails any unknown root file. No B/BL/F ids in the report or the CHANGELOG entry describing it (A7 applies) | `deflake: reported + regressed` |
 
 ---
 
@@ -1612,7 +1616,7 @@ Every new feature MUST include monitoring and observability support:
    `stats`/`status` variant is accessible from messaging channels.
 
 6. **Prometheus metrics** — if the feature has numeric counters or gauges, add them to
-   `internal/metrics/metrics.go` and populate in the `SetOnCollect` callback.
+   `internal/metrics/prometheus.go` and populate in the `SetOnCollect` callback.
 
 This ensures every feature is observable from day one — no blind spots in production.
 
@@ -2312,7 +2316,7 @@ Always check memory first with `memory_recall` before answering from training da
 **For sessions launched by the datawatch daemon:**
 
 Every claude-code/aider/opencode session launched from the daemon will:
-1. Have access to `DATAWATCH-CONTEXT.md` in the project root (comprehensive context loader)
+1. Have `DATAWATCH-CONTEXT.md` in the project root (the comprehensive context for how datawatch is built, developed and maintained, and what it does). The planner is given the file when `autonomous.context_file` is set to it; with that setting empty the default injected file is `CONTEXT.md`
 2. Automatically query memory for recent changes at session start
 3. Have full MCP access to memory tools listed above
 
