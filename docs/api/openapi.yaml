@@ -8086,7 +8086,8 @@ paths:
         the paths its commit may change. A task launched while the protected-paths check was on carries
         `protected_baseline`: the protected files that were modified or
         untracked before its first worker, each with a content hash or link
-        target and the index entry, or an empty object when there were none.
+        target and the index entry, or an empty object when there were none,
+        with `held` true once the task has been held.
         `protected_baseline` is absent when no record was taken (and after a
         reset of a task that was never held); a task that was held keeps it
         through every reset until the check passes or the change is approved;
