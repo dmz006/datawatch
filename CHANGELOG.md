@@ -5,11 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## v9.188.29 — a cancelled Automaton keeps unlanded work, protected files you already edited are held, and the task routing table ships empty
+## v9.188.29 — a cancelled Automaton keeps unlanded work and protected files you already edited are held
 
 
 ### Changed
-- The shipped task routing table no longer names a backend or model: every row of the `default` profile is empty, so a task of any type uses the normal worker until you fill a row in. Profiles already saved are not changed, including a `default` profile that your config file already holds.
 - Every daemon reply code is now checked to have a real translation in all five languages, and `docs/architecture.md` lists each code with its English sentence.
 - The count tests for new-code rules now count every daemon-wide repository read: reads through `MergeBaseRepo()` as well as `WorktreeBaseRepo`, and stored paths whose name ends in dirs, paths, folders or repos as well as dir, path, folder, repo. The two committed lists start higher once and can only fall.
 - The restart matrix has two more states, `verify-bad-reply` and `verify-bad-reply-ask`: the verifier replies in prose over the session call and over `/api/ask`, and the task is held for `verifier-fault-hold` with the category `invalid-response`, before and after a daemon restart. Release-smoke section 80 runs them with the other states.

@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.29 (2026-12-22).** A cancelled Automaton keeps work that is not on the default branch, asks about it once and refuses a permanent delete while it is there; a task that changes a protected file you had already edited is held; the shipped task routing table has empty rows; and a pi launch with no model records none. See the [CHANGELOG](CHANGELOG.md).
+**Current release: v9.188.29 (2026-12-22).** A cancelled Automaton keeps work that is not on the default branch, asks about it once and refuses a permanent delete while it is there; a task that changes a protected file you had already edited is held; and a pi launch with no model records none. See the [CHANGELOG](CHANGELOG.md).
 
 Recent changes, newest first:
 

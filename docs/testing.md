@@ -3616,16 +3616,6 @@ Expected: the node tests pass; the story prints one `TS-897 ok:` line with 216 c
 
 `node --test internal/server/web/app-pwa-literals-p3-pins.test.js internal/server/web/app-daemon-reply-all.test.js` and `go test ./internal/server/ -run 'DaemonReply|ReplyCode' -count=1`. The first file draws each function with the English bundle, the German bundle and a one-key-per-line bundle and compares the whole bundle value of every translated line. The reply tests check that every daemon reply code is translated, keeps its placeholders, is listed in `docs/architecture.md`, and that only data replies use `command_output`. They use the real command handler, a real WebSocket test server and the real web app script in a node sandbox, with no real model and no network.
 
-### BUG: task routing switched on with the shipped table refused most rows
-
-| Field | Details |
-|-------|---------|
-| **Description** | The shipped `default` profile named `pi-prompt` with a local Qwen model and `claude-code` with `sonnet`. On an install without those backends, turning routing on recorded `the row's LLM was refused: ... which is not known` on every task except `final_gate`. |
-| **Steps** | `go test ./internal/config ./internal/autonomous -run TestShippedTaskRouting -count=1` |
-| **Expected** | Every shipped row is empty; each task type records `the row names no LLM, so the default applies`. |
-| **Actual** | Unit tests pass; not run against a live daemon. |
-| **Result** | PASS (unit tests only) |
-
 ### BUG: a restart of a pi record with no model stored the word unknown
 
 | Field | Details |
