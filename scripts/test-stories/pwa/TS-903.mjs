@@ -130,6 +130,15 @@ await runStory(async (page) => {
         if (height[w] === undefined) height[w] = m.height;
         if (m.height !== height[w]) bad.push(`the header is ${m.height}px high, not ${height[w]}px at ${w}px`);
         if (bad.length) throw new Error(`${label}: ${bad.join('; ')}`);
+        const forced = await page.evaluate(() => ['headerIdentityBtn', 'headerHelpLink'].filter((id) => {
+          const el = document.getElementById(id);
+          const before = el.style.display;
+          el.style.display = 'inline-flex';
+          const shown = getComputedStyle(el).display !== 'none';
+          el.style.display = before;
+          return shown;
+        }));
+        check(forced.length === 0, `${label}: the stylesheet lets ${JSON.stringify(forced)} back into the row`);
         const btnBox = await page.locator('#headerOverflowBtn').boundingBox();
         check(btnBox && btnBox.width >= 43.5 && btnBox.height >= 43.5, `${label}: the More button box is ${JSON.stringify(btnBox)}`);
         if (where === 'new') {
