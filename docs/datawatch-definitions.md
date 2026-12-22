@@ -3531,6 +3531,16 @@ The report runs one check per setup step, in this order: `backends` (an LLM back
 
 **Disabled checks** (`onboarding_report.disabled_checks`, empty by default) — a list of check ids left out of the report. An id that names no check is ignored. It is for the operator who has chosen not to use a step, such as memory, and does not want it reported as missing.
 
+### Work path
+
+The work path is the route one piece of work takes: build, verify, judge, land, release.
+
+A session's position on the work path is its step.
+
+Phase is not used for this: a phase is one of the seven Algorithm Mode phases, or a phase of a plan document.
+
+A stage is not the work path either: a stage is an optional label on a member of an Automation, and members with the same label are grouped under it.
+
 ### Onboarding report next steps
 
 **Include next steps** (`onboarding_report.include_next_steps`, on by default) — adds the Try next part: one ordered suggestion for each missing check, with a how-to link, the CLI command, the MCP tool and the PWA place that fixes it. Turn it off to see only what is configured and what is missing.
