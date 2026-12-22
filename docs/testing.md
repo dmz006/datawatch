@@ -3609,3 +3609,53 @@ Expected: the node tests pass; the story prints one `TS-897 ok:` line with 216 c
 | **Expected** | A session's own entry is in `<data_dir>/launch/cs-<hostname>-<id>/channel-mcp.json`, passed with `--mcp-config` (not strict); the user config holds no per-session entry; stale `datawatch-<this host>-<id>` entries of sessions that are not live are removed with `claude mcp remove` only; a session whose channel file cannot be written is registered the old way. |
 | **Actual** | PASS in the sandbox (real daemon build, stand-in claude). The live check with the real claude (`channel_ready`, no `datawatch-` name in `claude mcp list`, the launch file present) is the supervisor's after the deploy. |
 | **Result** | PASS (sandbox) |
+
+## Landing 1222a (v9.188.29)
+
+### Translated lines of the Automaton modals and Settings cards, and daemon reply codes
+
+`node --test internal/server/web/app-pwa-literals-p3-pins.test.js internal/server/web/app-daemon-reply-all.test.js` and `go test ./internal/server/ -run 'DaemonReply|ReplyCode' -count=1`. The first file draws each function with the English bundle, the German bundle and a one-key-per-line bundle and compares the whole bundle value of every translated line. The reply tests check that every daemon reply code is translated, keeps its placeholders, is listed in `docs/architecture.md`, and that only data replies use `command_output`. They use the real command handler, a real WebSocket test server and the real web app script in a node sandbox, with no real model and no network.
+
+### BUG: task routing switched on with the shipped table refused most rows
+
+| Field | Details |
+|-------|---------|
+| **Description** | The shipped `default` profile named `pi-prompt` with a local Qwen model and `claude-code` with `sonnet`. On an install without those backends, turning routing on recorded `the row's LLM was refused: ... which is not known` on every task except `final_gate`. |
+| **Steps** | `go test ./internal/config ./internal/autonomous -run TestShippedTaskRouting -count=1` |
+| **Expected** | Every shipped row is empty; each task type records `the row names no LLM, so the default applies`. |
+| **Actual** | Unit tests pass; not run against a live daemon. |
+| **Result** | PASS (unit tests only) |
+
+### BUG: a restart of a pi record with no model stored the word unknown
+
+| Field | Details |
+|-------|---------|
+| **Description** | A restart of a pi or pi-prompt session record with no model left the word "unknown" on the stored session. |
+| **Steps** | `go test ./internal/session -run LaunchWithNoModel -count=1` |
+| **Expected** | The launch is refused with `pi.ErrNoModel` and no model is recorded. |
+| **Actual** | Unit tests pass; no real pi launch on a node. |
+| **Result** | PASS (unit tests only) |
+
+### BUG: a cancelled Automaton with an unlanded branch could be deleted
+
+| Field | Details |
+|-------|---------|
+| **Description** | A permanent delete succeeded when no clean-up pass had judged the branch or `cleanup_mode` was off. |
+| **Steps** | `go test ./internal/autonomous ./internal/server -run 'DeleteRefused|AutonomousDelete' -count=1` |
+| **Expected** | HTTP 400 naming the branch; branch and memories stay. |
+| **Actual** | Unit tests pass; no live daemon. |
+| **Result** | PASS (unit tests only) |
+
+### BUG: a task that changed a protected file you had already edited passed without a hold
+
+| Field | Details |
+|-------|---------|
+| **Description** | A protected file (`AGENT.md`, `CODEOWNERS`, `.github/workflows`) that already had uncommitted text before a task started was not held when the task changed it again, and a restart, a retry or a second reset lost the record. |
+| **Steps** | `go test ./internal/autonomous -run '^(TestProtectedBaseline|TestAsk|TestReleaseFalseProtectedPathHolds)' -count=1 -timeout 30m` |
+| **Expected** | The task is held naming the path, also after a retry, a daemon restart and any number of resets; the release at daemon start does not clear such a hold. |
+| **Actual** | Unit tests pass. A live Automaton on a daemon was not run. |
+| **Result** | PARTLY |
+
+### Restart matrix: a verifier reply that is no verdict
+
+`bash scripts/restart-matrix/states-session.sh --strict --only verify-bad-reply` and `--only verify-bad-reply-ask` run a sandbox daemon whose verifier replies in prose, over the session call and over `/api/ask`. Expected: the task is held for `verifier-fault-hold` with the category `invalid-response`, the worker runs once, and it is still held after a restart.

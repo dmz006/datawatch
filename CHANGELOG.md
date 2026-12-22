@@ -5,6 +5,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The shipped task routing table no longer names a backend or model: every row of the `default` profile is empty, so a task of any type uses the normal worker until you fill a row in. Profiles already saved are not changed, including a `default` profile that your config file already holds.
+- Every daemon reply code is now checked to have a real translation in all five languages, and `docs/architecture.md` lists each code with its English sentence.
+- The count tests for new-code rules now count every daemon-wide repository read: reads through `MergeBaseRepo()` as well as `WorktreeBaseRepo`, and stored paths whose name ends in dirs, paths, folders or repos as well as dir, path, folder, repo. The two committed lists start higher once and can only fall.
+- The restart matrix has two more states, `verify-bad-reply` and `verify-bad-reply-ask`: the verifier replies in prose over the session call and over `/api/ask`, and the task is held for `verifier-fault-hold` with the category `invalid-response`, before and after a daemon restart. Release-smoke section 80 runs them with the other states.
+
+### Fixed
+- A pi or pi-prompt launch with no configured model no longer stores the word "unknown" as the session's model: the backend refuses the launch and no model is recorded.
+- An Automaton that a release plan reaches only through an Automation it holds is now counted as held by that plan: it is no longer also listed in the project timeline's group of Automata with no plan, the unattributed list and the unattributed count.
+- When an Automaton is cancelled and its work is not on the default branch (commits not landed, files not committed, or files in an ignored folder), the ownership ledger now keeps that work and one question asks what should happen to it; answering it does not remove the work. A permanent delete of an Automaton, or of a parent of one, is refused (HTTP 400 over REST) while such work is there: the refusal names the branch and what is in it and removes nothing. The delete judges the branch at delete time, also when no clean-up pass has looked at it or `cleanup_mode` is off.
+- The memory purge or archive of a permanent delete now runs only after the delete succeeds, so a refused delete leaves the memories in place.
+- A task that changes a protected file which already had your uncommitted work before the task started is now held. Before, such a file was left out unless a commit touched it, so a worker could edit an already changed `AGENT.md` and pass. The daemon records the file's content before the task's first worker; a file left as it was is still left out. Your own edit of a protected file while a task runs now holds that task too. **Reject it** restores nothing when a held file had your uncommitted work: restore it by hand.
+- A hold on a protected file that already had your uncommitted work before the task is kept when the daemon starts again: the release at daemon start no longer clears it.
+- A task that was held on protected paths keeps its record of your earlier work through every reset, not only the first. The record ends when the protected check passes for the task or you approve the change. A task that was never held still takes a new record at its next start.
+- An unreadable verifier reply now gives the same task verdict with or without a restart: after a restart the task's issues show the start of the reply too, and the summary of an unreadable verifier session reply says "verifier judge" (it said "decompose judge").
+
 ## v9.188.28 — the server selector shows the connection state, the Automata header has a More menu, and a plan status follows its linked work
 
 
