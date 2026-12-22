@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **The header More menu is on every page and at every width, and holds Identity and Help.** Identity and Help leave the header row. New session shows no Help entry. The alerts, identity, servers and setup guides point at the menu entries.
+- **The header keeps its phone spacing on wide screens**, so the Automata header fits at 1280 px without scrolling sideways.
+- **The Automata tab strip has no Filter button.** The header Search button opens and closes the Automata filter bar. The strip's action buttons are at least 44 by 44 px on touch screens.
+
 ## v9.188.30 — passed attempts are recorded and merges use the default branch
 
 

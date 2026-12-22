@@ -11,6 +11,16 @@ Sections written before November 2026 are in [testing-tracker-archive-2026-10.md
 
 ---
 
+## Landing 1222c: the More menu on every page and the Automata strip without a Filter button — v9.188.31
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The More menu is on every page and width and holds Identity and Help | `app-header-overflow.test.js`, `app-header-phone-width.test.js`, `app-alerts-help-meta.test.js` | `node --test internal/server/web/*.test.js` | Menu entries, their actions and the Help address per page; no Help entry on New session | Unit | Yes | Pass | **No** | No live daemon run |
+| The More menu in a browser, and the header at 1280 px on Automata | TS-903 (new), TS-897 (updated) | `bash scripts/run-tests.sh --stories=TS-903,TS-897` | Widths 320 to 1280 px on five pages | E2E (PWA) | Yes | Pass | **No** | Sandbox daemon only |
+| The Automata strip has no Filter button; header Search toggles the filter bar; 44 px strip buttons on touch | `app-automation-nav.test.js`; TS-908 (new), TS-821 (updated) | `bash scripts/run-tests.sh --stories=TS-908,TS-821` | Five widths, mouse and touch | E2E (PWA) | Yes | Pass | **No** | Sandbox daemon only |
+
+---
+
 ## Landing 1222b: default-branch merges, neutral drafts and the attempt record — v9.188.30
 
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |

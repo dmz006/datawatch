@@ -3675,3 +3675,19 @@ Expected: the node tests pass; the story prints one `TS-897 ok:` line with 216 c
 ### Attempt record: passed attempts, `kind`, `failed_check`, one record per interrupted launch
 
 `go test ./internal/autonomous/ ./internal/server/ ./cmd/datawatch/ -count=1 -run 'Attempt|TestCostFailures|AlreadyLandedFailingScript|TestReadOnlyReportScriptFailure'`. Go tests only, with fake spawn and verify; no live daemon or smoke run of a finished task was made.
+
+### More menu on every page, holding Identity and Help (TS-903, TS-897)
+
+Steps:
+1. `env -u TMUX -u TMUX_TMPDIR node --test internal/server/web/*.test.js`
+2. `bash scripts/run-tests.sh --stories=TS-903,TS-897`
+
+Expected: the node tests pass and both stories pass. TS-903 checks the More button, its menu entries (Identity, and Help except on New session), Identity opening the wizard, the Help address, and closing by Escape or an outside tap, at 320, 360, 400, 480 and 1280 px on Sessions, a session page, Automata, Settings and New session. The header keeps its 2 px gap and 4 px side padding at every width. Sandbox daemon only; no real model, no network.
+
+### Automata strip: no Filter button, header Search opens the filter bar (TS-908, TS-821)
+
+Steps:
+1. `env -u TMUX -u TMUX_TMPDIR node --test internal/server/web/*.test.js`
+2. `bash scripts/run-tests.sh --stories=TS-908,TS-821`
+
+Expected: the node tests pass and both stories pass. TS-908 checks at five widths that the strip has no Filter button, that header Search opens and closes the filter bar, that an open bar survives a reload, and that the strip buttons are at least 44 by 44 px on touch screens. Sandbox daemon only.

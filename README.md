@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.30 (2026-12-22).** A task's attempt list now keeps passed attempts and names the check that refused the work; merges and merge shadows use the project's default branch; and the shipped drafts name no product or branch. See the [CHANGELOG](CHANGELOG.md).
+**Current release: v9.188.31 (2026-12-22).** The header's More menu is on every page and holds Identity and Help, and the Automata tab strip has no Filter button: the header Search button opens its filter bar. See the [CHANGELOG](CHANGELOG.md).
 
 Recent changes, newest first:
 
