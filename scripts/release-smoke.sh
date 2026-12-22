@@ -4676,6 +4676,11 @@ elif ! curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/audit?li
   skip "capacity visibility: GET /api/audit unavailable (audit log not enabled)"
 else
   ok "GET /api/capacity carries tasks, backoff and budgets; GET /api/audit answers"
+  if echo "$UC_CAP0" | python3 -c 'import json,sys;p=json.load(sys.stdin).get("pool_summary");assert isinstance(p,dict) and isinstance(p.get("free_slots"),int) and isinstance(p.get("next_node"),str)' 2>/dev/null; then
+    ok "GET /api/capacity carries pool_summary with a numeric free_slots and a string next_node"
+  else
+    ko "GET /api/capacity pool_summary missing free_slots (number) or next_node (string): ${UC_CAP0:0:120}"
+  fi
 
   # (a) Admission wait and release.
   # A throwaway LLM entry capped at one in-flight session is the throwaway

@@ -339,8 +339,9 @@ func freeSlots(pools []capacity.PoolStatus) int {
 	return free
 }
 
-// nextWorkerNode goes through the admission query, not its own ranking, so the
-// two surfaces cannot name different nodes.
+// nextWorkerNode asks the ledger the way a worker start does (consumer
+// session_spawn, and the node pinned for a one-node entry), so it names only a
+// node a worker would be admitted to now.
 func (s *Server) nextWorkerNode() string {
 	if s.cfg == nil {
 		return ""
@@ -350,6 +351,7 @@ func (s *Server) nextWorkerNode() string {
 		backend = s.cfg.Session.LLMBackend
 	}
 	req, _ := s.admissionRequest(map[string][]string{"backend": {backend}})
+	req.Consumer = "session_spawn"
 	d := s.capacityLedger.Check(req)
 	if d.Kind != capacity.DecisionAdmit {
 		return ""
@@ -364,6 +366,10 @@ func (s *Server) nextWorkerNode() string {
 		}
 	}
 	if len(nodes) != 1 {
+		return ""
+	}
+	req.Node = nodes[0]
+	if s.capacityLedger.Check(req).Kind != capacity.DecisionAdmit {
 		return ""
 	}
 	return nodes[0]

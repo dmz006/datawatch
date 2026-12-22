@@ -177,3 +177,29 @@ func readNextNode(t *testing.T, s *Server) string {
 	}
 	return node
 }
+
+// Source: ledger-intent.tsv 10-F049 item 2, "which node the next worker takes" (a node a worker would be admitted to now).
+func TestCapacityStatusNextNodeHonoursNodeGate(t *testing.T) {
+	cases := []struct{ name, backend, blocked, consumer, want string }{
+		{"drained one-node entry names none", "solo", "big", "", ""},
+		{"node denying session_spawn is not named", "pool", "small", "session_spawn", "big"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := poolSummaryFixture(t)
+			led := capacity.New(capacity.Options{NodeGate: func(n, consumer string) (bool, string) {
+				if n == c.blocked && (c.consumer == "" || consumer == c.consumer) {
+					return false, "blocked"
+				}
+				return true, ""
+			}})
+			led.SetLimit("node:small", 2)
+			led.SetLimit("node:big", 3)
+			s.SetCapacity(led)
+			s.cfg.Session.LLMBackend = c.backend
+			if _, next := readPoolSummary(t, s); next != c.want {
+				t.Fatalf("next_node=%q, want %q", next, c.want)
+			}
+		})
+	}
+}
