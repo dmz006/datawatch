@@ -5,6 +5,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- The Automaton Timeline card on the dashboard has a "Release plans" checkbox, off until you turn it on. It groups each project's Automata under their release plans. The same filter is on the REST route (`release_plans=true`), the command line (`--release-plans`), chat (`release_plans=on`) and MCP (`release_plans`).
+- **The capacity status carries a pool summary.** `GET /api/capacity` (and `capacity_status`) has `pool_summary`: `free_slots`, the free room in the listed `host` and `node:<name>` pools that have a limit, and `next_node`, the node a worker start on the default backend would be admitted to now (empty when it would wait or names no node). `datawatch capacity` and the `capacity` chat command print both as one line.
+
+### Changed
+- The `registry_row` post-ship hook is retired: a ship writes no registry row and no `registry_row` plan record. A hook list that names it still loads and the step is recorded as skipped. `registry_file` and `registry_row_pattern` are not used by a ship, but are still required for an enabled `registry_row` hook.
+- The Pause control shows its word only on screens wider than 600 px on every page; narrower, it is the icon alone, with the same colour, name and tooltip.
+
+### Fixed
+- A base branch that is not a branch name (for example one beginning with `-`) is now refused when you set it, and nothing else in that request is changed. A branch name reported by a cluster worker that is not a branch name is not taken as the Automaton's branch when it has no branch yet, and the daemon log names it. A bad base stored earlier still loads; setting an empty base clears it, and until then the merge comparison answers `unknown` for it.
+- Project timeline: an Automaton that a release plan holds through an Automation is listed once, under the plan. It no longer also appears under "Automata with no plan", in the unattributed list and count, or in the project roll-up's unassigned group.
+- Project timeline: an Automaton that never started has no bar inside a release plan, also when the Automation it sits in is one of the project's plans. The read of an Automation's Automata takes an optional `release_plan` (CLI `--release-plan`, chat `release_plan=`, the `project_timeline` tool); the web app sends it.
+- The MCP tool catalogue at `GET /api/mcp/docs` now lists every registered tool (it listed a fixed, hand-kept subset), in name order, and its HTML page shows the real count instead of 17.
+
 ## v9.188.31 — the More menu is on every page and the Automata strip has no Filter button
 
 

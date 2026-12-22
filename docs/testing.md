@@ -1621,7 +1621,7 @@ default. Recorded as a follow-up in the backlog.
 | `node --check internal/server/web/app.js` | PASS |
 | `make build` | PASS (`bin/datawatch` → `datawatch v9.0.82`) |
 | `make install` + `systemctl --user restart datawatch` | PASS (`datawatch version` → `datawatch v9.0.82`; `/api/info` → `9.0.82`) |
-| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 112 top-level numbered section headers, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in), and the Automaton stale spec save section 98 (a save at an old revision is refused), and the proxy settings section 104 and the pull-request landing settings section 105, and the verifier slots section 107 (the lane utilization route and CLI carry `verifier_slots`, read only) and the scan settings section 108 (a scan switch written through PUT /api/config is in force at once); section 73 covers capabilities, the summary list, alert counts and API gzip) |
+| `bash scripts/release-smoke.sh` (own isolated sandbox daemon, `TMUX` unset) | PASS — `== Summary ==` Pass: 217, Fail: 0, Skip: 35 (109 numbered sections at the time of that run; as of this branch the script carries 113 top-level numbered section headers, incl. the timeline release plans filter section 110, incl. the usage calculator section 85, the stuck-running watchdog bound section 86, the operator questions step 2 section 87 (notification toggles, the answered and withdrawn events through the events read, the return-path record, the polled single GET) and the operator questions step 4 section 88 (the worker marker switch, the question stats read, the REST-raised source and the answer log the decision link opens) and the security failure report section 89 (the REST route and the comm verb, read only) and the supervisor watch section 90 (the REST routes and the comm verb) and the identity backups section 91 (backup on write, the refusal of an empty write, restore and reset; scratch daemon only, skipped against an external daemon), and the Claude Code interstitial prompt section 92, the merge pipeline project_required section 93, and the lane fill eligibility section 94 (originally numbered 92; renumbered to resolve the duplicate section number), and the host load check section 95 (autonomous.host_load_alert: the config round trip, the status block and the stats read; scratch daemon only, skipped against an external daemon), and the restart during task delivery section 96 (its own throwaway daemon with a script standing in for Claude Code), and the Automaton control section 97 (cancel ends the planner, a branch Automaton flags a stray committed file; same kind of stand-in), and the Automaton stale spec save section 98 (a save at an old revision is refused), and the proxy settings section 104 and the pull-request landing settings section 105, and the verifier slots section 107 (the lane utilization route and CLI carry `verifier_slots`, read only) and the scan settings section 108 (a scan switch written through PUT /api/config is in force at once); section 73 covers capabilities, the summary list, alert counts and API gzip) |
 
 ## v9.0.83 — Session-tracker git growth: output.log out of history, no implicit auto-gc (2026-10-14)
 
@@ -3691,3 +3691,28 @@ Steps:
 2. `bash scripts/run-tests.sh --stories=TS-908,TS-821`
 
 Expected: the node tests pass and both stories pass. TS-908 checks at five widths that the strip has no Filter button, that header Search opens and closes the filter bar, that an open bar survives a reload, and that the strip buttons are at least 44 by 44 px on touch screens. Sandbox daemon only.
+
+## Landing 1222d (v9.188.32)
+
+- Release-smoke section 110 reads `GET /api/autonomous/timeline` with the release plans filter off and on; it changes nothing. Sections 77 and 78 gained assertions (the capacity pool summary, the Automation goal). The count of numbered sections is 113.
+- Browser stories on a sandbox daemon built from the landing: TS-873, TS-899 and TS-907 (new), TS-864 and TS-897 (updated).
+
+### Release plan timeline rows
+
+| Field | Details |
+|-------|---------|
+| **Description** | An Automaton held through an Automation was listed twice on the project timeline, and one that never started had a bar inside a release plan. |
+| **Steps** | `go test ./internal/server ./cmd/datawatch ./internal/mcp ./internal/router -run '^TestReleaseRows\|TestPlanTimelineTopLevelReadAtRealSize' -count=1`; `node --test internal/server/web/app-projects-gantt*.test.js`; `bash scripts/run-tests.sh --stories=TS-864`. |
+| **Expected** | The held Automaton is listed once, under the plan; the never-started member draws no bar under the release plan and keeps its bar under the project plan. |
+| **Actual** | Fixed: the named tests and TS-864 pass. |
+| **Result** | PASS |
+
+### Capacity pool summary names a node a worker start would use
+
+| Field | Details |
+|-------|---------|
+| **Description** | `next_node` could name a drained node or a node that denies `session_spawn`. |
+| **Steps** | `go test ./internal/server -run TestCapacityStatusNextNodeHonoursNodeGate -count=1` |
+| **Expected** | A drained one-node entry names none; a node denying `session_spawn` is not named. |
+| **Actual** | Fails without the fix, passes with it (recorded by the piece's review). |
+| **Result** | PASS (unit) |
