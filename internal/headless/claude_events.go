@@ -37,9 +37,21 @@ func ParseClaudeLine(line []byte) ([]Event, error) {
 	if len(trimmed) == 0 {
 		return nil, nil
 	}
-	var cl claudeLine
-	if err := json.Unmarshal(trimmed, &cl); err != nil {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &fields); err != nil || fields == nil {
 		return nil, fmt.Errorf("%w (length %d)", ErrNotJSON, len(trimmed))
+	}
+	cl := claudeLine{
+		Type:      field[string](fields, "type"),
+		Subtype:   field[string](fields, "subtype"),
+		SessionID: field[string](fields, "session_id"),
+		ToolName:  field[string](fields, "tool_name"),
+		Result:    field[string](fields, "result"),
+		CostUSD:   field[float64](fields, "total_cost_usd"),
+		IsError:   field[bool](fields, "is_error"),
+		Message:   fields["message"],
+		Event:     fields["event"],
+		Usage:     fields["usage_limit"],
 	}
 	raw := append(json.RawMessage(nil), trimmed...)
 	base := Event{Type: cl.Type, Subtype: cl.Subtype, SessionID: cl.SessionID, Raw: raw}
@@ -94,7 +106,7 @@ func parseSystem(cl claudeLine, with func(Event) Event) []Event {
 	switch {
 	case cl.Subtype == "init":
 		return []Event{with(Event{Kind: KindInit})}
-	case cl.Subtype == "api_retry" || len(cl.Usage) > 0:
+	case cl.Subtype == "api_retry" || isUsageLimit(cl.Usage):
 		return []Event{with(Event{Kind: KindRetry, ResetsAt: resetTime(cl.Usage)})}
 	case cl.Subtype == "permission_denied":
 		return []Event{with(Event{Kind: KindPermissionDenied, ToolName: cl.ToolName})}
@@ -115,6 +127,18 @@ func parseBlocks(message json.RawMessage, with func(Event) Event, conv func(clau
 		out = append(out, with(conv(b)))
 	}
 	return out
+}
+
+func field[T any](fields map[string]json.RawMessage, key string) T {
+	var v T
+	_ = json.Unmarshal(fields[key], &v)
+	return v
+}
+
+func isUsageLimit(usage json.RawMessage) bool {
+	var obj map[string]json.RawMessage
+	_ = json.Unmarshal(usage, &obj)
+	return obj != nil
 }
 
 func resetTime(usage json.RawMessage) time.Time {

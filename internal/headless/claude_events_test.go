@@ -148,7 +148,7 @@ func TestParseClaudeResultCarriesCostAndOutcome(t *testing.T) {
 	}
 }
 
-// Source: docs/datawatch-definitions.md, "### Headless event": a line of a kind not listed is kept as an other event with its raw text, never an error.
+// Source: docs/datawatch-definitions.md, "### Headless event": a line of a kind the reader does not know is kept as an other event, never an error.
 func TestParseClaudeUnknownTypeIsKeptRawNotAnError(t *testing.T) {
 	evs, err := ParseClaudeLine([]byte(lineUnknown))
 	if err != nil {
@@ -159,7 +159,7 @@ func TestParseClaudeUnknownTypeIsKeptRawNotAnError(t *testing.T) {
 	}
 }
 
-// Source: docs/datawatch-definitions.md, "### Headless event": a blank line is nothing, and a line that is not JSON is an error that does not repeat its text.
+// Source: docs/datawatch-definitions.md, "### Headless event": a blank line is nothing, and a line that is not a JSON object is an error that does not repeat its text, bare null included.
 func TestParseClaudeBlankIsNothingAndGarbageIsNotJSON(t *testing.T) {
 	evs, err := ParseClaudeLine([]byte("   "))
 	if err != nil || evs != nil {
@@ -171,6 +171,10 @@ func TestParseClaudeBlankIsNothingAndGarbageIsNotJSON(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "SECRET-TEXT") {
 		t.Fatalf("error repeats the line: %v", err)
+	}
+	_, err = ParseClaudeLine([]byte("null"))
+	if !errors.Is(err, ErrNotJSON) {
+		t.Fatalf("null error = %v, want ErrNotJSON", err)
 	}
 }
 
@@ -187,7 +191,7 @@ func TestParseClaudeRawIsACopy(t *testing.T) {
 	}
 }
 
-// Source: docs/datawatch-definitions.md, "### Headless event": a line of a kind not listed in the definition is kept as an other event that names its subtype.
+// Source: docs/datawatch-definitions.md, "### Headless event": a line of a kind not listed is kept as an other event that names its subtype.
 func TestParseClaudeOtherKindsKeepTheirSubtype(t *testing.T) {
 	cases := []struct {
 		name, line, subtype string
@@ -257,5 +261,37 @@ func TestParseClaudeUnreadableToolResultTextIsEmpty(t *testing.T) {
 	}
 	if len(evs) != 1 || evs[0].Kind != KindToolResult || evs[0].Text != "" {
 		t.Fatalf("unreadable result content = %+v", evs)
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "### Headless event": a field of the wrong type is left empty and the line is still read, with its raw text kept.
+func TestParseClaudeWrongTypedFieldKeepsTheLine(t *testing.T) {
+	cases := []string{
+		`{"type":"rate_limit_event","result":7}`,
+		`{"type":"result","subtype":"success","total_cost_usd":"0.5"}`,
+		`{"type":"result","subtype":"success","is_error":"false"}`,
+		`{"type":"system","subtype":"init","session_id":5}`,
+		`{"type":7}`,
+	}
+	for _, line := range cases {
+		evs, err := ParseClaudeLine([]byte(line))
+		if err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+		if len(evs) != 1 || string(evs[0].Raw) != line {
+			t.Fatalf("%s = %+v, want one event with the raw line", line, evs)
+		}
+	}
+}
+
+// Source: docs/datawatch-definitions.md, "### Headless event": a system line whose usage limit is not an object is not a retry.
+func TestParseClaudeNullUsageLimitIsNotARetry(t *testing.T) {
+	line := `{"type":"system","subtype":"hook_started","usage_limit":null,"session_id":"` + sid + `"}`
+	evs, err := ParseClaudeLine([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Kind != KindOther {
+		t.Fatalf("null usage limit = %+v, want one other event", evs)
 	}
 }
