@@ -7307,6 +7307,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 				}
 			})
 			amgr.SetProjectRoots(cfg.AllowedProjectRoots)
+			wirePackInputs(amgr, httpServer)
 			// The plan-review judge goes through the same routed, leased and
 			// time-limited judge path as the guardrail judge.
 			amgr.SetPlanReview(planReviewViaJudge(autonomousGuardrail, func(prdID string) string {

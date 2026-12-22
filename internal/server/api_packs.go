@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -118,6 +119,17 @@ func (st *packInputStore) setScope(level, key, pack string, vals map[string]stri
 		}
 		st.Automaton[key][pack] = vals
 	}
+}
+
+func (s *HTTPServer) PackInputValues(automatonID, projectDir string) (automaton, project, global map[string]string) {
+	packsMu.Lock()
+	defer packsMu.Unlock()
+	st, err := s.api.loadPackInputs()
+	if err != nil {
+		log.Printf("[packs] read stored inputs: %v", err)
+		return nil, nil, nil
+	}
+	return st.scopeMap("automaton", automatonID, "builtin"), st.scopeMap("project", projectDir, "builtin"), st.scopeMap("global", "", "builtin")
 }
 
 // installedPacks loads every pack folder under the install root.

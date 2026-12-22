@@ -165,6 +165,7 @@ func (m *Manager) decomposeLintHook(prd *PRD, title, raw string, stories []Story
 		// story's other tasks by id.
 		m.assignPlanIDs(s)
 		s, _ = ApplyTaskTemplatesForSpec(s, templateFeatureName(prd), prd.ProjectDir, prd.Spec, m.decomposeLintTemplateCfg())
+		m.recordStoredTaskInputs(prd, nil, s)
 		return s
 	}
 	if IsMergeOnlySpec(prd.Spec) {
