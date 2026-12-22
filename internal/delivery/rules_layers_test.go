@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -114,5 +115,56 @@ func TestHigherLayerKeepsItemsWithNoIdAtTheEndAndReportsThem(t *testing.T) {
 	}
 	if len(clashes) != 2 || clashes[0].Why != "no id" || clashes[1].Why != "no id" {
 		t.Fatalf("clashes = %+v", clashes)
+	}
+}
+
+// Source: 04-design-pieces.md, "piece 5": layers are merged by rule id, higher wins.
+func TestARepeatedIdInsideOneLayerIsKept(t *testing.T) {
+	ctx := context.Background()
+	forProject := func(project, text string) RuleItem {
+		return RuleItem{ID: "rule-a", Project: project, AllRoles: true, Text: text}
+	}
+	published := RuleLayer{Name: "published", Items: []RuleItem{forProject("p1", "one"), forProject("p2", "two")}}
+
+	for project, want := range map[string]string{"p1": "one", "p2": "two"} {
+		got, err := BuildRulesBundle(ctx, []RuleInput{LayeredInput("in-1", published)}, nil, "r-a", project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Text != "[rule-a]\n"+want+"\n" {
+			t.Fatalf("project %s got %q", project, got.Text)
+		}
+	}
+
+	repeat := RuleLayer{Name: "local", Items: []RuleItem{layerItem("rule-a", "one"), layerItem("rule-a", "two")}}
+	if _, err := BuildRulesBundle(ctx, []RuleInput{LayeredInput("in-1", repeat)}, nil, "r-a", ""); !errors.Is(err, ErrRuleItem) {
+		t.Fatalf("a repeat for one audience: err = %v, want ErrRuleItem", err)
+	}
+
+	local := RuleLayer{Name: "local", Items: []RuleItem{forProject("p1", "one")}}
+	_, clashes := MergeRuleLayers(published, local)
+	wantClash := []LayerClash{{RuleID: "rule-a", Lower: "published", Higher: "local", Why: "replaced"}}
+	if !reflect.DeepEqual(clashes, wantClash) {
+		t.Fatalf("clashes = %+v, want %+v", clashes, wantClash)
+	}
+}
+
+// Source: 04-design-pieces.md, "piece 5": a pack update keeps local changes and reports clashes.
+func TestClashesAreReportedInRuleIdOrder(t *testing.T) {
+	ids := []string{"rule-a", "rule-b", "rule-c", "rule-d", "rule-e", "rule-f", "rule-g", "rule-h"}
+	var published, local RuleLayer
+	for _, id := range ids {
+		published.Items = append(published.Items, layerItem(id, "published"))
+		local.Items = append(local.Items, layerItem(id, "local"))
+	}
+
+	_, clashes := MergeRuleLayers(published, local)
+
+	var got []string
+	for _, c := range clashes {
+		got = append(got, c.RuleID)
+	}
+	if !reflect.DeepEqual(got, ids) {
+		t.Fatalf("clash order = %v", got)
 	}
 }
