@@ -465,6 +465,26 @@ func TestProtectedBaselineRecordEndsWhenTheOnlyHitIsApproved(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (operator decision 2026-12-14: a held task keeps its record through every reset until the check passes or the change is approved).
+func TestProtectedBaselineRecordEndsWhenTheOnlyHitIsAWorkerCheckpointEntry(t *testing.T) {
+	r := newBaselineRig(t)
+	held := r.run(t, func() { r.write(t, "CODEOWNERS", "* @worker\n") })
+	wantHeldFor(t, held, "CODEOWNERS")
+	if _, err := r.m.ResetTask(r.prdID, held.ID, "tester", false); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	task := r.run(t, func() {
+		if err := os.Remove(r.path("CODEOWNERS")); err != nil {
+			t.Fatal(err)
+		}
+		r.write(t, "AGENT.md", "rules v1\n"+workerEntryBody)
+	})
+	wantNotHeld(t, task)
+	if task.ProtectedBaseline != nil {
+		t.Errorf("after the check passed: record = %+v; want it dropped", task.ProtectedBaseline)
+	}
+}
+
 // Source: docs/howto/automaton-protected-paths.md, "What counts as a change" (the daemon's own sections in a rules file are set aside when the record is taken and when it is compared; other protected files are compared as written).
 func TestProtectedBaselineNonRulesFileBlankLineOnlyEditIsHeld(t *testing.T) {
 	r := newBaselineRig(t)
