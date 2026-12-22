@@ -82,7 +82,7 @@ func TestLaunchRecordsModel_PiAndPiPrompt(t *testing.T) {
 	}
 }
 
-// Source: internal/llm/backends/pi/backend.go, ErrNoModel: a pi-family launch with no model configured is refused, so no session records a model for it
+// Source: docs/llm-backends.md, "The model a pi session records": A pi launch with no model is refused (datawatch does not let pi choose its own default)
 func TestLaunchWithNoModelOnRealPiBackendsIsRefusedAndRecordsNoModel(t *testing.T) {
 	for _, tc := range []struct {
 		name string
