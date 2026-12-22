@@ -1,7 +1,7 @@
 // TS-907, source docs/howto/pause-new-work.md "Pause": the Pause control shows its word only on screens wider than 600 px; narrower it is the icon, whose colour and tooltip still say paused.
 import { runStory, connectToPWA, screenshot, env } from './lib.mjs';
 
-const WIDTHS = [320, 360, 400, 480, 600, 601, 1280];
+const WIDTHS = [320, 360, 400, 480, 481, 520, 599, 600, 601, 700, 1280];
 const VIEWS = [{ name: 'sessions', view: 'sessions' }, { name: 'session', view: 'session-detail' }, { name: 'automata', view: 'autonomous' }, { name: 'settings', view: 'settings' }];
 const SHOTS = { 320: '01-paused-320', 400: '02-paused-400', 480: '03-paused-480', 600: '04-paused-600', 601: '05-paused-601', 1280: '06-paused-1280' };
 
