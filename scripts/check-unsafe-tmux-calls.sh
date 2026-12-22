@@ -93,9 +93,12 @@ for t in "${targets[@]}"; do
                \( -name '*.sh' -o -name '*.bash' -o -name '*.ksh' -o -name '*.zsh' \) \
                -not -path "$t/.git/*" \
                -not -path "$t/.datawatch/*" \
-               -not -path "*/node_modules/*" \
-               -not -path "*/vendor/*" \
-               -not -path "*/build/*" \
+               -not -path "$t/*/node_modules/*" \
+               -not -path "$t/node_modules/*" \
+               -not -path "$t/*/vendor/*" \
+               -not -path "$t/vendor/*" \
+               -not -path "$t/*/build/*" \
+               -not -path "$t/build/*" \
                -print0 | sort -z)
   else
     echo "check-unsafe-tmux-calls: FAIL (usage): scan target not found: $t" >&2
