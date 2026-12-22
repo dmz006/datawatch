@@ -1,13 +1,6 @@
-// GAP2-13 — the Capacity card's pool summary line (free worker slots and the
-// next worker node), rendered in a real browser through the production path
-// window.capacityCardHtml -> capacityPoolSummaryHtml.
-//
-// The deterministic unit proof lives in internal/server/web/app-capacity-pool-summary.test.js.
-// This story checks the rendered text of .cap-pool-summary on the card, at a
-// phone width, for a named node, an empty node, and a body without pool_summary.
-//
-// Exit 0 pass / 1 fail / 2 skip (runPerfStory rules).
-//   bash scripts/e2e-pwa.sh gap2-13
+// GAP2-13: the Capacity card's pool summary line, rendered in a real browser.
+// Source: ledger-intent.tsv 10-F049 item 2; unit proof is app-capacity-pool-summary.test.js.
+// Exit 0 pass / 1 fail / 2 skip (runPerfStory rules). Run: bash scripts/e2e-pwa.sh gap2-13
 
 import { runPerfStory, openPWA, check } from './perf-lib.mjs';
 
