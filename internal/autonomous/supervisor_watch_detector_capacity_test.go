@@ -94,6 +94,8 @@ func TestSupervisorWatchDetectorCapacityChecks(t *testing.T) {
 		{"claude_over quiet exactly on the limit", "claude_over", []capWatchPool{{claude, 2, 0}}, capWatchWorkers("claude-code", 2), nil},
 		{"claude_over limit 0 counts as 1", "claude_over", []capWatchPool{{claude, 0, 0}}, capWatchWorkers("claude-code", 2), []string{"claude-code"}},
 		{"claude_over absent pool counts as 1", "claude_over", nil, capWatchWorkers("claude-code", 2), []string{"claude-code"}},
+		{"claude_over limit 0 quiet with one worker", "claude_over", []capWatchPool{{claude, 0, 0}}, capWatchWorkers("claude-code", 1), nil},
+		{"claude_over absent pool quiet with one worker", "claude_over", nil, capWatchWorkers("claude-code", 1), nil},
 		{"claude_over ignores other families and dead sessions", "claude_over", []capWatchPool{{claude, 1, 0}},
 			append(capWatchWorkers("pi-prompt", 2), capWatchWorker{family: "claude-code"}, capWatchWorker{family: "claude-code", alive: true}), nil},
 

@@ -2066,7 +2066,7 @@ autonomous:
       mode: shadow
     # Supervisor watch: the daemon-side version of the supervisor script
     # (scripts/supervisor-watch.py). On each coordinator poll, with no model
-    # call, it runs nineteen checks and keeps one finding per kind and subject:
+    # call, it runs twenty-two checks and keeps one finding per kind and subject:
     # tmux_restart, daemon_inactive, model_not_resident, task_failed,
     # task_review_needed, automaton_not_merged, archived_unmerged,
     # idle_lane_eligible_work, worktree_no_gomod, worktree_not_registered,
@@ -2076,7 +2076,10 @@ autonomous:
     # past the stall threshold), backlog (one finding named after the whole
     # waiting queue) and work_area_fallback (one finding per project whose
     # Automata are still merged in the daemon-wide repository instead of a
-    # folder of the project's own). The read surfaces also carry per-band wait stats: the
+    # folder of the project's own), pool_over (a capacity pool holding more
+    # leases than its limit), claude_over (more live Claude workers than
+    # account:claude allows) and ledger_mismatch (more live workers than the
+    # ledger holds leases for). The read surfaces also carry per-band wait stats: the
     # waiting Automata grouped into the fixed bands high (80 or more), medium
     # (50 through 79) and low (below 50), with the band's waiting count, oldest
     # wait and how many of its waiters satisfy the priority-stall rule.
