@@ -90,21 +90,22 @@ func gitLines(ctx context.Context, repo string, args ...string) ([]string, error
 	return lines, nil
 }
 
-// mainHoldsMore says why main may hold a hand merge that came after commit:
+// mainHoldsMore says why branch main may hold a hand merge that came after commit:
 // "" when neither main here nor its remote-tracking copy holds anything that
 // commit does not. It asks the remote nothing.
-func mainHoldsMore(ctx context.Context, repo, commit string) string {
+func mainHoldsMore(ctx context.Context, repo, main, commit string) string {
 	const cannot = "whether a hand merge that got no shadow is among them cannot be told"
 	if commit == "" || strings.HasPrefix(commit, "-") {
 		return "the commit it recorded is not known, so whether a hand merge with no shadow followed cannot be told"
 	}
-	for _, ref := range []string{"refs/heads/main", "refs/remotes/origin/main"} {
+	local := "refs/heads/" + main
+	for _, ref := range []string{local, "refs/remotes/origin/" + main} {
 		tip, err := gitLines(ctx, repo, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
-		if err != nil && ref != "refs/heads/main" {
+		if err != nil && ref != local {
 			continue
 		}
 		if err != nil || len(tip) != 1 {
-			return "main cannot be read, so whether a hand merge with no shadow followed cannot be told"
+			return main + " cannot be read, so whether a hand merge with no shadow followed cannot be told"
 		}
 		more, err := gitLines(ctx, repo, "rev-list", "--count", commit+".."+tip[0])
 		if err != nil || len(more) != 1 {
@@ -118,10 +119,12 @@ func mainHoldsMore(ctx context.Context, repo, commit string) string {
 }
 
 // streakScope says what the count covers.
-const streakScope = "What the count covers: stored shadows of hand merges only. It runs only where each shadowed merge starts at the very commit " +
-	"the one before it recorded, and only while main here and its remote-tracking copy hold nothing after the newest; anything else on main " +
-	"ends it, because it cannot be told whether that was a hand merge with no shadow. So record each hand merge after its release's last " +
-	"commit on main. Commits on the remote that this checkout has not fetched are not seen. A check that skips itself and exits successfully counts as passed."
+func streakScope(main string) string {
+	return "What the count covers: stored shadows of hand merges only. It runs only where each shadowed merge starts at the very commit " +
+		"the one before it recorded, and only while " + main + " here and its remote-tracking copy hold nothing after the newest; anything else on " + main + " " +
+		"ends it, because it cannot be told whether that was a hand merge with no shadow. So record each hand merge after its release's last " +
+		"commit on " + main + ". Commits on the remote that this checkout has not fetched are not seen. A check that skips itself and exits successfully counts as passed."
+}
 
 // mergeTurnOnReport builds the report for the merge repository; nil when none
 // is configured or the Manager cannot answer.
@@ -163,12 +166,12 @@ func (s *Server) mergeTurnOnReport(ctx context.Context, threshold int) *mergeTur
 		problem("the merge settings in effect cannot be read: %v", serr)
 	}
 	rep.Streak = mergeshadow.ReplayStreak(replays, project, hash, func(files []string) string {
-		h, err := mergepipeline.CheckFilesFingerprint(ctx, repo, "refs/heads/main", files)
+		h, err := mergepipeline.CheckFilesFingerprint(ctx, repo, "refs/heads/"+runner.MainBranch, files)
 		if err != nil {
 			return ""
 		}
 		return h
-	}, func(commit string) string { return mainHoldsMore(ctx, repo, commit) })
+	}, func(commit string) string { return mainHoldsMore(ctx, repo, runner.MainBranch, commit) })
 	rep.Met = rep.Streak.Length >= threshold && len(rep.Problems) == 0
 	var lastPush []mergeshadow.ReplayPushRef
 	for _, r := range replays {
@@ -193,10 +196,10 @@ func (s *Server) mergeTurnOnReport(ctx context.Context, threshold int) *mergeTur
 	} else {
 		def = res.Definition
 	}
-	rep.NextPush = nextPushLines(ctx, repo, def, sel, lastPush)
+	rep.NextPush = nextPushLines(ctx, repo, runner.MainBranch, def, sel, lastPush)
 	rep.Actions = s.turnOnActions(def, cfg, project, runner)
 	rep.StillToApply = turnOnStillToApply(rep, def, cfg, project, runner, replays)
-	rep.Lines = turnOnLines(rep, sel.Note)
+	rep.Lines = turnOnLines(rep, runner.MainBranch, sel.Note)
 	return rep
 }
 
@@ -218,14 +221,14 @@ func shortID(c string) string {
 
 // nextPushLines says what the next runs would push. It reads the
 // remote-tracking copy of main and asks the remote nothing.
-func nextPushLines(ctx context.Context, repo string, def mergepipeline.Definition, sel autonomous.MergeSelection, last []mergeshadow.ReplayPushRef) []string {
+func nextPushLines(ctx context.Context, repo, main string, def mergepipeline.Definition, sel autonomous.MergeSelection, last []mergeshadow.ReplayPushRef) []string {
 	tag := "no tag"
 	if hasTagStep(def) {
 		tag = "and a tag (the pipeline has a tag step)"
 	}
-	base := "refs/remotes/origin/main"
+	base := "refs/remotes/origin/" + main
 	if _, err := gitLines(ctx, repo, "rev-parse", "--verify", "--quiet", base); err != nil {
-		base = "refs/heads/main"
+		base = "refs/heads/" + main
 	}
 	out := []string{}
 	for _, e := range sel.Eligible {
@@ -238,8 +241,8 @@ func nextPushLines(ctx context.Context, repo string, def mergepipeline.Definitio
 		if len(commits) > turnOnListLimit {
 			listed = strings.Join(commits[:turnOnListLimit], " ") + fmt.Sprintf(" and %d more", len(commits)-turnOnListLimit)
 		}
-		out = append(out, fmt.Sprintf("%s (%s): one run would push main only, %s, with %d commit(s) of the branch (%s) and the merge and release commits the run makes",
-			e.AutomatonID, e.Branch, tag, len(commits), listed))
+		out = append(out, fmt.Sprintf("%s (%s): one run would push %s only, %s, with %d commit(s) of the branch (%s) and the merge and release commits the run makes",
+			e.AutomatonID, e.Branch, main, tag, len(commits), listed))
 	}
 	if len(sel.Eligible) == 0 {
 		out = append(out, "nothing: no branch is eligible now")
@@ -257,7 +260,7 @@ func (s *Server) turnOnActions(def mergepipeline.Definition, cfg config.MergePip
 	for _, st := range def.Steps {
 		switch {
 		case st.Action == mergepipeline.ActionPushRelease:
-			add("push main to the project's remote (step %s), after the outgoing check and the secret scan", st.Name)
+			add("push %s to the project's remote (step %s), after the outgoing check and the secret scan", runner.MainBranch, st.Name)
 		case st.Action == mergepipeline.ActionTagRelease:
 			sizes := "every release"
 			if len(st.TagSizes) > 0 {
@@ -271,7 +274,7 @@ func (s *Server) turnOnActions(def mergepipeline.Definition, cfg config.MergePip
 				add("deploy: build, install and restart as autonomous.deploy says (step %s)", st.Name)
 			}
 		case st.Action == mergepipeline.ActionRebaseOntoMain:
-			add("fetch main from the project's remote (step %s)", st.Name)
+			add("fetch %s from the project's remote (step %s)", runner.MainBranch, st.Name)
 		case st.Action != "":
 		case st.Kind == mergepipeline.KindLint || st.Kind == mergepipeline.KindTest:
 			checks = append(checks, st.Name)
@@ -282,7 +285,7 @@ func (s *Server) turnOnActions(def mergepipeline.Definition, cfg config.MergePip
 	if len(checks) > 0 {
 		add("run the checks %s: commands from the work being merged, in a scratch tree, not sandboxed (they can reach what the daemon's user can)", strings.Join(checks, ", "))
 	}
-	add("move local main and the rebased branch to what was pushed, only once the remote shows the commit")
+	add("move local %s and the rebased branch to what was pushed, only once the remote shows the commit", runner.MainBranch)
 	add("record the Automaton landed, completed and shipped once the remote shows the commit")
 	for _, h := range runner.PostShip.Hooks {
 		if runner.PostShip.Enabled && h.Enabled {
@@ -352,7 +355,7 @@ func turnOnStillToApply(rep *mergeTurnOn, def mergepipeline.Definition, cfg conf
 	return out
 }
 
-func turnOnLines(rep *mergeTurnOn, selectionNote string) []string {
+func turnOnLines(rep *mergeTurnOn, main, selectionNote string) []string {
 	var out []string
 	add := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
 	section := func(title string, items []string) {
@@ -379,7 +382,7 @@ func turnOnLines(rep *mergeTurnOn, selectionNote string) []string {
 	if rep.Streak.StoppedBy != "" {
 		add("The count stops at %s.", rep.Streak.StoppedBy)
 	}
-	add("%s", streakScope)
+	add("%s", streakScope(main))
 	add("A shadow starts its commands under: %s. This does not hold everything a command can start: one that finds a service outside it can run work with no such limit while the result still reads matched. Without that limit a shadow runs none of the project's commands.",
 		shadowCommandLimit().Describe())
 	add("One shadow runs at a time. A hand merge's, or a finish-time plan with gates, starts only with a command's limit and %d GiB more of memory available; this is not reserved. Git in a shadow's engine, copy and push checks has in addition %d GiB per process and %d minutes per command.",

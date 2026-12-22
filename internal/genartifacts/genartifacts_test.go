@@ -39,7 +39,7 @@ func TestRenderFullRecordSections(t *testing.T) {
 	want := map[Kind][]string{
 		GateReport:     {"# Gate report abc123", "| Commands run | 2 |", "| Commands passed | 1 |", "| Commands failed | 1 |", "| Files changed | 5 |", "| Packages touched | 2 |", "| Tests added | 1 |", "| Settings added | 1 |", "| Routes added | 1 |", "| Locale keys added | 1 |"},
 		ChangelogDraft: {"## vX.Y.Z — ", "`foo.bar`", "`/api/foo`", "1 new locale keys"},
-		ParityDraft:    {"## What changed", "## Settings to add to the mobile app", "## REST contract from routes added", "## New locale keys with English values", "## Screens", "`foo.bar`", "`/api/foo`", `| ` + "`foo.title`" + ` | Foo \| title |`, "internal/server/web/app.js"},
+		ParityDraft:    {"## What changed", "## Settings added", "## REST contract from routes added", "## New locale keys with English values", "## Screens", "`foo.bar`", "`/api/foo`", `| ` + "`foo.title`" + ` | Foo \| title |`, "internal/server/web/app.js"},
 		TrackerRows:    {"REST API", "MCP", "CLI", "Config", "Web UI", "`TestFoo`", "**Yes**"},
 		RegistryRow:    {"| NNN |", "abc123"},
 	}
@@ -282,11 +282,11 @@ func TestMergeBaseLineInDrafts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(got, "Base: merge base with main (012345678)") {
+		if !strings.Contains(got, "Base: merge base (012345678)") {
 			t.Errorf("%s missing base line:\n%s", k, got)
 		}
 		plain, _, _ := Render(k, fullRecord(), o)
-		if strings.Contains(plain, "merge base with main") {
+		if strings.Contains(plain, "merge base") {
 			t.Errorf("%s prints a base for a record without one", k)
 		}
 	}

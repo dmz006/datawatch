@@ -132,3 +132,15 @@ func TestVerdictForAlreadyLanded(t *testing.T) {
 		})
 	}
 }
+
+// Source: docs/howto/failed-attempt-cost.md, "Which check refused an attempt".
+func TestVerdictForAlreadyLandedFailingScriptNamesTheScriptCheck(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "check.sh"), []byte("#!/usr/bin/env bash\nexit 3\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	res, ok := verdictForAlreadyLanded("check.sh", dir, 1)
+	if !ok || res.OK || res.Check != "verification_script" {
+		t.Fatalf("verdict = %+v ok=%v, want a failing verdict with check verification_script", res, ok)
+	}
+}

@@ -158,6 +158,7 @@ func newMergeRunner(mr mergeRunner, cfg config.MergePipelineConfig, area workare
 	}
 	runner := &mergepipeline.Runner{
 		Dir: repo, Project: project, Resolver: resolver,
+		MainBranch:   mergepipeline.MainBranchFor(context.Background(), repo, area.Branch),
 		VersionFiles: cfg.EffectiveVersionFiles(project),
 		Ship:         ship,
 		Recorder:     mr,

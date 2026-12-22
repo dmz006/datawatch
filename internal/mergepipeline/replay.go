@@ -392,7 +392,8 @@ var copiedSettings = []string{"user.name", "user.email", "commit.gpgsign", "tag.
 // between the two, such as one a check command makes, has nothing to work out.
 func makeShadowCopy(ctx context.Context, src *Merger, work string, rec *mergeshadow.Replay) (*shadowCopy, error) {
 	c := &shadowCopy{git: &Merger{Dir: work}, dir: filepath.Join(work, "project"), bare: filepath.Join(work, "remote.git")}
-	mainRef := "refs/heads/" + DefaultMainBranch
+	main := rec.MainBranch()
+	mainRef := "refs/heads/" + main
 	branchRef := "refs/heads/" + rec.Branch
 	if branchRef == mainRef || strings.HasPrefix(rec.Branch, "-") {
 		return nil, fmt.Errorf("%q cannot be a work branch", rec.Branch)
@@ -405,7 +406,7 @@ func makeShadowCopy(ctx context.Context, src *Merger, work string, rec *mergesha
 	if err != nil {
 		return nil, err
 	}
-	initArgs := []string{"init", "--quiet", "--initial-branch=" + DefaultMainBranch, "--object-format=" + strings.TrimSpace(format)}
+	initArgs := []string{"init", "--quiet", "--initial-branch=" + main, "--object-format=" + strings.TrimSpace(format)}
 	if _, err := run(work, append(initArgs, c.dir)...); err != nil {
 		return nil, err
 	}
@@ -429,7 +430,7 @@ func makeShadowCopy(ctx context.Context, src *Merger, work string, rec *mergesha
 	head := "create " + mainRef + " " + rec.Hand.Base + "\n"
 	if err := c.updateRefs(ctx, c.dir, head+tags+
 		"create "+branchRef+" "+rec.Hand.Tip+"\n"+
-		"create refs/remotes/origin/"+DefaultMainBranch+" "+rec.Hand.Base+"\n"); err != nil {
+		"create refs/remotes/origin/"+main+" "+rec.Hand.Base+"\n"); err != nil {
 		return nil, err
 	}
 	for _, key := range copiedSettings {

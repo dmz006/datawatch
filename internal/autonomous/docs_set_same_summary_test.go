@@ -50,6 +50,10 @@ func TestDocsSetSameEmptyDiffTextStillAsksTheChecker(t *testing.T) {
 			if task.Status != c.want {
 				t.Fatalf("task status = %q, want %q", task.Status, c.want)
 			}
+			// Source: the card's failed_check rule, "verifier" for a verifier judgment.
+			if last := lastTaskAttempt(task); last == nil || last.FailedCheck != "verifier" {
+				t.Fatalf("last failed attempt = %+v, want failed_check verifier", last)
+			}
 			got, _ := m.Store().GetPRD(prd.ID)
 			if c.want == TaskCompleted {
 				if got.Status != PRDCompleted || m.reviewHeldTaskID(got) != "" {

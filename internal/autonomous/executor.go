@@ -1467,7 +1467,7 @@ func (m *Manager) relocateCheckpoint(prd *PRD, t *Task) string {
 // Run cycle the parent went through. Recursion depth is bounded by
 // Config.MaxRecursionDepth so a runaway decomposition can't tank the
 // daemon.
-func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn SpawnFn, verify VerifyFn, retries int, qgCfg pipeline.QualityGateConfig, qgBaselines *qualityGateBaselines) error {
+func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn SpawnFn, verify VerifyFn, retries int, qgCfg pipeline.QualityGateConfig, qgBaselines *qualityGateBaselines) (retErr error) {
 	if t.SpawnPRD {
 		return m.recurseChildPRD(ctx, prd, t, spawn, verify, retries)
 	}
@@ -1568,7 +1568,9 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 	defer func() {
 		if ctx.Err() != nil {
 			m.recordInterruptedAttempt(prd, t, run)
+			return
 		}
+		m.closeLaunch(prd, t, run, retErr)
 	}()
 	// inherited is true only on the first pass: a task that arrives with a
 	// session and an in-flight status was left that way by an earlier daemon
@@ -1819,6 +1821,8 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// above found no live worker. That is an infrastructure retry, not
 			// a failed attempt, and waits no longer than the first delay.
 			if inheritedSession && t.SessionID != "" && (t.Status == TaskInProgress || t.Status == TaskVerifying) {
+				m.recordLostLaunch(t)
+				run.AttemptsBefore = len(t.Attempts)
 				retried, stop := m.retryAfterDaemonRestart(ctx, prd, t)
 				if stop {
 					return nil
@@ -2415,6 +2419,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			// so they do not count as a change; anything else still fails below.
 			m.settleReadOnlyReportFiles(ctx, prd, t, roBaseline)
 			if verr := m.readOnlyViolation(ctx, prd, t, roBaseline); verr != nil {
+				run.Refused = true
 				oldStatus := t.Status
 				m.store.WithLock(func() {
 					t.Status = TaskFailed
@@ -2463,11 +2468,14 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// as it does for a file-drift block.
 		if !m.postCheckDone(t, postCheckProtectedPaths) {
 			if held, perr := m.checkProtectedPaths(ctx, prd, t); perr != nil {
+				run.FailedCheck = failedCheckProtectedPaths
 				return perr
 			} else if held {
+				run.FailedCheck = failedCheckProtectedPaths
 				return nil
 			}
 			if m.protectedPathsBlockedTask(t) {
+				run.FailedCheck = failedCheckProtectedPaths
 				return m.store.SaveTask(t)
 			}
 			if ctx.Err() != nil {
@@ -2482,6 +2490,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// the same way a per-task guardrail block does below.
 		if !m.postCheckDone(t, postCheckFileDrift) {
 			if m.checkForeignFileDrift(ctx, prd, t) {
+				run.FailedCheck = failedCheckFileDrift
 				return m.store.SaveTask(t)
 			}
 			if ctx.Err() != nil {
@@ -2494,6 +2503,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 		// drift block fires first and this is not reached that attempt.
 		if !m.postCheckDone(t, postCheckUndeclared) {
 			if m.checkUndeclaredEdits(ctx, prd, t) {
+				run.FailedCheck = failedCheckFileDrift
 				return m.store.SaveTask(t)
 			}
 			if ctx.Err() != nil {
@@ -2578,6 +2588,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 						// not get to re-pass the verifier with the gate still
 						// red. Run re-reads the stored task and rolls the
 						// Automaton up from the TaskFailed status.
+						run.FailedCheck = failedCheckQualityGate
 						m.recordGateDisagreementDecision(prd.ID, t.ID, policy, "blocked: verifier ok, gate regression — "+cmp.Summary)
 						oldStatus := t.Status
 						m.store.WithLock(func() {
@@ -2609,7 +2620,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 						// knows what broke.
 						hint = "quality gate regression: " + cmp.Summary
 						m.rejectAttempt(t, hint)
-						m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Verification: vr, EndReason: attemptEndVerifierFailed})
+						m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Check: failedCheckQualityGate, Verification: vr, EndReason: attemptEndVerifierFailed})
 						if cp := m.relocateCheckpoint(prd, t); cp != "" {
 							hint += "\n\nCheckpoint from the previous attempt (context only):\n" + cp
 						}
@@ -2631,6 +2642,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				if held, herr := m.checkUncommittedWork(ctx, prd, t); herr != nil {
 					return herr
 				} else if held {
+					run.Refused = true
 					return nil
 				}
 				if ctx.Err() != nil {
@@ -2667,6 +2679,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			if blocked, contentHint, err := m.runPerTaskGuardrails(ctx, prd, t); err != nil {
 				return err
 			} else if blocked {
+				run.FailedCheck = m.guardrailFailedCheck(t, false)
 				m.store.WithLock(func() {
 					t.Status = TaskBlocked
 					t.PostVerify = nil
@@ -2685,7 +2698,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				lastFailureCategory = "" // BL410 Phase 3 — content
 				hint = contentHint
 				m.rejectAttempt(t, hint)
-				m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Verification: vr, EndReason: attemptEndVerifierFailed})
+				m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: hint, Check: m.guardrailFailedCheck(t, true), Verification: vr, EndReason: attemptEndVerifierFailed})
 				m.store.WithLock(func() {
 					t.Error = hint
 				})
@@ -2700,6 +2713,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				t.Status = TaskCompleted
 				t.PostVerify, t.PreWork = nil, nil
 			})
+			m.recordPassedLaunch(prd, t, run)
 			// Build and save the task's change record (never fails the task).
 			m.recordTaskChange(prd, t)
 			// BL386 Phase 2 — harvest session-local memories after task completes.
@@ -2817,7 +2831,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 				if docsSetEmptyDiffFinishable(prd, t, vr.Summary) {
 					if m.checkNothingToDocument(ctx, prd, t, vr.Summary, verify) {
 						if !textCounted {
-							m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: vr.Summary, Verification: vr, EndReason: attemptEndVerifierFailed})
+							m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: vr.Summary, Check: verdictFailedCheck(vr), Verification: vr, EndReason: attemptEndVerifierFailed})
 						}
 						return m.completeDocsSetNothingToDocument(prd, t, vr.Summary)
 					}
@@ -2825,7 +2839,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 						return nil // a stop cut the checker short: not its answer
 					}
 				}
-				return m.holdForNoRetry(ctx, prd, t, run, lastFailureCategory, vr.Summary, reason)
+				return m.holdForNoRetry(ctx, prd, t, run, lastFailureCategory, verdictFailedCheck(vr), vr.Summary, reason)
 			}
 		}
 		if attempt+1 < budget {
@@ -2841,7 +2855,7 @@ func (m *Manager) executeOne(ctx context.Context, prd *PRD, t *Task, spawn Spawn
 			}
 		}
 		if !textCounted {
-			m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: vr.Summary, Verification: vr, EndReason: attemptEndVerifierFailed})
+			m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{Outcome: attemptOutcomeFailed, Category: lastFailureCategory, Summary: vr.Summary, Check: verdictFailedCheck(vr), Verification: vr, EndReason: attemptEndVerifierFailed})
 		}
 		verifierRetryPending = true
 		hint = vr.Summary

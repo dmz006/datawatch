@@ -39,8 +39,8 @@ func TestVerifierIdleDoesNotCountWorkerAttempt(t *testing.T) {
 	if task.EscalationFailures != 0 {
 		t.Errorf("EscalationFailures = %d, want 0", task.EscalationFailures)
 	}
-	if len(task.Attempts) != 0 {
-		t.Errorf("Attempts = %d, want 0 (an idle verifier is not a worker attempt)", len(task.Attempts))
+	if len(bookedAttempts(&task)) != 0 {
+		t.Errorf("Attempts = %d, want 0 (an idle verifier is not a worker attempt)", len(bookedAttempts(&task)))
 	}
 	if n := len(task.VerifierIncidentEvents); n != 2 {
 		t.Errorf("VerifierIncidentEvents = %d, want 2", n)
@@ -67,8 +67,8 @@ func TestEscalationFailuresIgnoreVerifierIdle(t *testing.T) {
 	if task.EscalationFailures != 0 {
 		t.Errorf("EscalationFailures = %d, want 0", task.EscalationFailures)
 	}
-	if len(task.Attempts) != 0 {
-		t.Errorf("Attempts = %d, want 0", len(task.Attempts))
+	if len(bookedAttempts(&task)) != 0 {
+		t.Errorf("Attempts = %d, want 0", len(bookedAttempts(&task)))
 	}
 	if want := maxVerifierIdleRetries + 1; calls() != want {
 		t.Errorf("verify calls = %d, want %d (cap %d retries)", calls(), want, maxVerifierIdleRetries)

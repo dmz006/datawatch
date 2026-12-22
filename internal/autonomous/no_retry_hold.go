@@ -30,7 +30,7 @@ const noRetryHoldSource = "no-retry-hold"
 func (m *Manager) priorFailureSummaries(t *Task) []string {
 	var out []string
 	m.store.WithLock(func() {
-		for _, a := range t.Attempts {
+		for _, a := range bookedAttempts(t) {
 			out = append(out, a.FailureSummary)
 		}
 	})
@@ -54,13 +54,14 @@ func (m *Manager) noRetryFailHold(prd *PRD, t *Task, v VerificationResult) (stri
 // ReviewSummary that leads with the reason and lists the attempt, a
 // review_needed decision, and a learning. Then one alert is raised. It returns
 // the error from saving the task; the other side effects are best effort.
-func (m *Manager) holdForNoRetry(ctx context.Context, prd *PRD, t *Task, run attemptRun, category, summary, reason string) error {
+func (m *Manager) holdForNoRetry(ctx context.Context, prd *PRD, t *Task, run attemptRun, category, check, summary, reason string) error {
 	if reason == "" {
 		reason = "no retry: another attempt cannot change the outcome"
 	}
 	m.recordFailedAttempt(ctx, prd, t, run, attemptFailure{
 		Outcome:       attemptOutcomeFailed,
 		Category:      category,
+		Check:         check,
 		Summary:       summary,
 		Verification:  verificationSummaryOnly(summary),
 		NoRetryReason: reason,

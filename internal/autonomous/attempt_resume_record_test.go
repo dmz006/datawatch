@@ -20,6 +20,7 @@ func TestAttemptRecordsResumeOutcome(t *testing.T) {
 	if run.spawnCalls != 1 {
 		t.Fatalf("spawn calls = %d, want 1 (the retry resumes sess-1)", run.spawnCalls)
 	}
+	run.attempts = bookedAttempts(&Task{Attempts: run.attempts})
 	if len(run.attempts) != 2 {
 		t.Fatalf("attempt records = %d, want 2", len(run.attempts))
 	}

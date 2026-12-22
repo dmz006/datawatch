@@ -20,8 +20,8 @@ const verifierIdleHoldSource = "verifier-idle-hold"
 // verifyRetryingIdle runs verify and, when it fails with a VerifierIdleError,
 // treats the failure as the verifier's own incident: it records the verifier
 // incident and runs verify again (a fresh verifier session each call), up to
-// maxVerifierIdleRetries times. An idle verifier never touches the worker's
-// attempt budget, Task.Attempts or Task.EscalationFailures. When the cap is
+// maxVerifierIdleRetries times. An idle verifier books no failed attempt and
+// never touches the attempt budget or Task.EscalationFailures. When the cap is
 // used up the task is parked for operator review and held is true. Any
 // other result (including a non-idle error) is returned unchanged. When held is true,
 // err is the error from parking the task, not a verify error.

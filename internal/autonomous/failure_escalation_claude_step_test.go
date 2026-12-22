@@ -86,7 +86,7 @@ func TestFailureEscalation_ClaudeStepWithoutModelResolvesSonnet(t *testing.T) {
 	// mechanical one, so the resolved model is sonnet. Attempt 2 is the
 	// failed claude attempt; attempt 3 passed and completes the task.
 	task := escalationTask(t, m, prd.ID)
-	if len(task.Attempts) != 2 {
+	if len(bookedAttempts(task)) != 2 {
 		t.Fatalf("attempts = %d, want 2", len(task.Attempts))
 	}
 	a := task.Attempts[1]
@@ -134,7 +134,7 @@ func TestFailureEscalation_ClaudeStepWithoutModelResolvesHaikuMechanical(t *test
 	}
 
 	task := escalationTask(t, m, prd.ID)
-	if len(task.Attempts) != 2 {
+	if len(bookedAttempts(task)) != 2 {
 		t.Fatalf("attempts = %d, want 2", len(task.Attempts))
 	}
 	if a := task.Attempts[1]; a.Backend != escClaudeBackend || a.Model != "haiku" {
@@ -203,11 +203,10 @@ func TestFailureEscalation_StepOnBackedOffBackendIsSkipped(t *testing.T) {
 
 	// The failed attempts' records carry the skip in their backend reason.
 	task := escalationTask(t, m, prd.ID)
-	if len(task.Attempts) != 2 {
+	if len(bookedAttempts(task)) != 2 {
 		t.Fatalf("attempts = %d, want 2 (fail, fail, pass)", len(task.Attempts))
 	}
-	for i := range task.Attempts {
-		a := task.Attempts[i]
+	for i, a := range bookedAttempts(task) {
 		if a.Backend != "opencode" || a.Escalated {
 			t.Fatalf("attempt %d (backend %q escalated %v), want the normally resolved worker with no escalation", i+1, a.Backend, a.Escalated)
 		}

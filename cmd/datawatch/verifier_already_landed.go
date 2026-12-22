@@ -66,6 +66,7 @@ func verdictForAlreadyLanded(scriptRel string, projectDir string, priorAttempts 
 		return autonomouspkg.VerificationResult{
 			OK:       false,
 			Severity: "medium",
+			Check:    "verification_script",
 			Summary: fmt.Sprintf(
 				"verifier: no new changes were detected, and the task's own verification script %q failed with exit code %d (work did not land). Script output follows in issues.",
 				scriptRel, exitCode),

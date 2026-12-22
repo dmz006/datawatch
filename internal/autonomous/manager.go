@@ -2468,6 +2468,10 @@ func (m *Manager) completeVerifyingTaskFromVerdict(killerFn func(sessionID, tag,
 			log.Printf("[autonomous] boot-resume: kill orphaned session %s: %v", t.SessionID, err)
 		}
 	}
+	// An operator accept completes a held task, whose attempt ended at the hold.
+	if prevStatus != TaskReviewNeeded {
+		m.recordBootLaunchEnd(t, passedAttempt())
+	}
 	now := time.Now()
 	var oldSession string
 	m.store.WithLock(func() {
@@ -2530,6 +2534,7 @@ func (m *Manager) ConsumeVerifierResult(prdID, taskID string, verdict Verificati
 				log.Printf("[autonomous] verifier-resume: kill session %s: %v", t.SessionID, err)
 			}
 		}
+		m.recordBootLaunchEnd(t, refusedByVerdict(verdict))
 		now := time.Now()
 		oldSession := t.SessionID
 		m.releaseCapacity(t.ID)
@@ -3272,6 +3277,7 @@ func (m *Manager) resetInProgressTasksForResume(prd *PRD) {
 					log.Printf("[autonomous] boot-resume: kill orphaned session %s: %v", t.SessionID, err)
 				}
 			}
+			m.recordLostLaunch(t)
 			now := time.Now()
 			oldSession := t.SessionID
 			m.releaseCapacity(t.ID)
@@ -8293,6 +8299,7 @@ func (m *Manager) reconcileStuckTasks() {
 					// The session is gone, so the task's node lease is freed here
 					// rather than left for the periodic reaper.
 					m.releaseCapacity(t.ID)
+					m.recordBootLaunchEnd(t, passedAttempt())
 					m.store.WithLock(func() {
 						reset = append(reset, pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID})
 						t.Status = TaskCompleted
@@ -8305,6 +8312,7 @@ func (m *Manager) reconcileStuckTasks() {
 					log.Printf("[autonomous] boot-reconcile: prd=%s task=%s status=%s session=%s → TaskPending (session gone on daemon restart)",
 						prd.ID, t.ID, t.Status, t.SessionID)
 					m.releaseCapacity(t.ID)
+					m.recordLostLaunch(t)
 					m.store.WithLock(func() {
 						reset = append(reset, pendingTaskEvent{t: t, oldStatus: t.Status, oldSession: t.SessionID})
 						dropRejectedAttempt(t)

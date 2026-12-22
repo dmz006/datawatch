@@ -494,7 +494,7 @@ func TestTaskAttempt_RecordsQueueWaitAndVerifySeconds(t *testing.T) {
 		}
 	}
 	got := taskSnapshot(t, m, taskID)
-	if len(got.Attempts) != 1 {
+	if len(got.Attempts) != 2 || got.Attempts[1].Outcome != AttemptOutcomePassed {
 		t.Fatalf("attempts = %d (%+v)", len(got.Attempts), got.Attempts)
 	}
 	a := got.Attempts[0]

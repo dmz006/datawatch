@@ -102,12 +102,7 @@ func (m *Manager) escalationFailureCount(t *Task) int {
 // attempt or the worker is unchanged.
 func (m *Manager) escalationWorkerChangeNote(t *Task, backend, model string, stepIdx int) string {
 	var last *TaskAttempt
-	m.store.WithLock(func() {
-		if n := len(t.Attempts); n > 0 {
-			a := t.Attempts[n-1]
-			last = &a
-		}
-	})
+	m.store.WithLock(func() { last = lastTaskAttempt(t) })
 	if last == nil || (last.Backend == backend && last.Model == model) {
 		return ""
 	}

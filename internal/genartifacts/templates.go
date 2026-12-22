@@ -102,7 +102,7 @@ func Describe(k Kind) string {
 	case ChangelogDraft:
 		return "CHANGELOG.md-style entry whose heading carries the placeholder vX.Y.Z; the release version is taken at merge time."
 	case ParityDraft:
-		return "Markdown parity issue draft: What changed, Settings to add to the mobile app, REST contract, New locale keys, Screens."
+		return "Markdown parity issue draft: What changed, Settings added, REST contract, New locale keys, Screens."
 	case TrackerRows:
 		return "Rows for the table in docs/testing-tracker.md, one per surface touched."
 	case RegistryRow:

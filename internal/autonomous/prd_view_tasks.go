@@ -125,14 +125,16 @@ func buildTaskEntry(task *Task) TaskEntry {
 		entry.FailureCategory = task.FailureReason.Category
 	}
 	entry.EscalationFailures = task.EscalationFailures
-	entry.AttemptCount = len(task.Attempts)
 	entry.AttemptsTotal, entry.AttemptCapHeld = task.AttemptsTotal, task.AttemptCapHeld
 	if task.AttemptNotBefore != nil {
 		nb := *task.AttemptNotBefore
 		entry.AttemptNotBefore = &nb
 	}
-	if n := len(task.Attempts); n > 0 {
-		a := task.Attempts[n-1]
+	for _, a := range task.Attempts {
+		if a.Outcome == AttemptOutcomePassed {
+			continue
+		}
+		entry.AttemptCount++
 		entry.LastAttemptSessionID, entry.LastAttemptTmuxSession = a.SessionID, a.TmuxSession
 		entry.LastAttemptEndReason, entry.LastAttemptEndDetail = a.EndReason, a.EndDetail
 	}

@@ -72,8 +72,8 @@ type FailureEscalationStep struct {
 	Attempts int `json:"attempts,omitempty"`
 }
 
-// TaskAttempt is the record of one failed, stalled or cancelled attempt of a
-// task, kept in Task.Attempts for the operator's review report.
+// TaskAttempt is the record of one finished attempt of a task, passed or not,
+// kept in Task.Attempts.
 type TaskAttempt struct {
 	Number    int       `json:"number"`
 	Backend   string    `json:"backend,omitempty"`
@@ -90,8 +90,11 @@ type TaskAttempt struct {
 	// verdict; zero when the attempt ended without a verdict. Verification
 	// starts when the task enters verifying, unless the verifier reports a
 	// later start (Manager.NoteVerificationStarted).
-	VerifySeconds int `json:"verify_seconds,omitempty"`
-	// Outcome is "failed", "stalled" or "cancelled".
+	VerifySeconds int    `json:"verify_seconds,omitempty"`
+	Kind          string `json:"kind"`
+	// Empty when no check with a value of its own refused the attempt.
+	FailedCheck string `json:"failed_check"`
+	// Outcome is "passed", "failed", "stalled" or "cancelled".
 	Outcome         string `json:"outcome,omitempty"`
 	FailureCategory string `json:"failure_category,omitempty"`
 	FailureSummary  string `json:"failure_summary,omitempty"`

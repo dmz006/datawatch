@@ -177,9 +177,24 @@ the spec.
 
 ## Reading the attempt record
 
-Every failed attempt of a task is kept in the task's attempt list. It is never
-removed, and its `number` keeps counting up across operator actions. The fields
-that matter for cost and for the next decision are:
+Every finished attempt of a task is kept in the task's attempt list: the ones
+that passed and the ones that failed, stalled or were cancelled. An attempt is
+one launch of a worker for the task, and it gets its record when the daemon
+stops working on it: the task completed, failed, was blocked, was held or was
+cancelled. An entry is never removed, and its `number` keeps counting up across
+operator actions. Accepting a held task later does not rewrite the record of
+the attempt that was held. A task the daemon performs without starting a worker
+(a gate script it runs itself, a child Automaton) gets no record.
+
+A launch a daemon stop interrupted still has one record. The stop records it as
+`cancelled` with `end_reason` `daemon_restart`. When the next start settles that
+launch (the same worker finishes, or is found gone), the final end replaces that
+record: the entry keeps its `number`, its session and the worker facts of the
+launch. The retry reports show it once when that final end booked a failure
+against the task; a final end that books no failure, such as `worker_lost` or a
+pass, is not listed.
+
+The fields that matter for cost and for the next decision are:
 
 | Field | Meaning |
 |---|---|
@@ -187,7 +202,9 @@ that matter for cost and for the next decision are:
 | `backend`, `model`, `effort` | The worker the attempt ran on |
 | `backend_reason` | Why that worker: `first attempt for <kind> tasks`, `escalated after <n> failures`, `escalation ladder step`, `operator pinned` or `default choice` |
 | `escalated` | `true` when the attempt ran on a ladder step rather than the normal worker |
-| `outcome` | `failed`, `stalled` or `cancelled` |
+| `kind` | What the task produces: `implementation`, `docs`, `note` or `final_gate` |
+| `outcome` | `passed`, `failed`, `stalled` or `cancelled`. A `passed` attempt has no failure category or summary, and its `end_reason` is `completed` |
+| `failed_check` | The check that refused the attempt; see [Which check refused an attempt](#which-check-refused-an-attempt). Empty when no named check refused it |
 | `queue_wait_seconds` | How long the attempt's worker lease requests waited to be granted. Absent when they did not wait a full second |
 | `verify_seconds` | Time from the start of verification to the verdict; absent when the attempt ended with no verdict. In the daemon, verification is counted from the end of the wait for the worker, so the time the worker runs is not included |
 | `failure_category`, `failure_summary` | The failure class and the one-line summary the next attempt is given. Every new failed, stalled or cancelled attempt gets a category when it is recorded; see [Failure categories](#failure-categories) |
@@ -199,6 +216,34 @@ that matter for cost and for the next decision are:
 The first attempt makes no retry decision, so `resumed` and `resume_reason` are
 empty on it. A task held for review shows the same reasons for its last attempt in
 its review entry, as `last_resumed`, `last_resume_reason` and `no_retry_reason`.
+
+### Which check refused an attempt
+
+`failed_check` is one of:
+
+| Value | The attempt was refused by |
+|---|---|
+| `verifier` | The verifier's judgment of the work |
+| `verification_script` | The task's own verification script, run in place of the verifier's judgment |
+| `guardrail:<name>` | The named per-task guardrail, whether it blocked the task or sent it back for a fix |
+| `quality_gate` | The quality gate: a regression under `block`, or under the Automaton's block-on-regression setting |
+| `protected_paths` | The protected-paths check, whether it held or blocked the task |
+| `file_drift` | The file checks on the worker's commits: pre-existing uncommitted files it committed, or edits outside its declared files |
+
+It is empty when the attempt passed, stalled, lost its session, was refused at
+launch or was cancelled, and when the verifier itself could not give a verdict.
+It is also empty for the two checks that have no value of their own, the
+uncommitted-work hold and a read-only task that changed its tree; their
+`failure_summary` says what happened.
+
+Some attempts end without booking a failure against the task, for example a
+guardrail block or a protected-paths hold. They are recorded with one of these
+`end_reason` values: `check_refused` (a check refused the work), `setup_fault`
+(the verification could not run here), `task_stopped` (the daemon stopped for
+another reason, named in `end_detail`), `task_cancelled` (the task was
+cancelled) or `worker_lost` (after a restart the worker was gone). These
+entries, like `passed` ones, are left out of the reports a retry is given, the
+review report and every retry decision.
 
 ## Failure categories
 

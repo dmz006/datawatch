@@ -52,16 +52,20 @@ MCP `autonomous_shipped_record` takes `hand_checks`, the comm verb takes
 `hand_checks=lint=pass,build=pass`, and REST takes a `hand_checks` map. Each
 result is `pass`, `fail` or `skip`.
 
+The **default branch** of a shadow and of the report is the one a merge run
+uses: the project record's `default_branch`, else what `origin/HEAD` names,
+else `main`; never the checked-out branch.
+
 The daemon then builds the same merge with **the engine its own merge runs
 use**, in shadow mode:
 
 - from the hand merge's own base and branch tip, read from the recorded commit
-  (along main, the merge commit that brought the branch in; the commit before it
+  (along the default branch, the merge commit that brought the branch in; the commit before it
   is the base). A fast-forwarded merge, or a release that carried a second merge,
   cannot be rebuilt, and the stored shadow says so;
 - in a disposable copy of the project under the data directory, with a bare
   remote of its own. The copy holds the history of the hand merge's base,
-  branch tip and release commit, `main` at the base, the merged branch at the
+  branch tip and release commit, the default branch at the base, the merged branch at the
   tip and the tags the base already had (a tag of a tag is left out); no other
   branch or tag. The copy's git settings name neither your repository nor its
   remote. git over ssh is switched off for its commands;
@@ -205,7 +209,7 @@ repository or its remote is reported; other changes are not seen.
 | 3 | version | same number and size, and neither side made a tag |
 | 4 | checks | the pipeline has a lint and a test step; every one ran in the shadow, and each has your recorded result and agrees with it. A skipped or missing check never matches; neither does a pipeline with a command step the shadow does not run, a step left out for a missing make target, or a built-in check that did not run; a datawatch pass where yours failed is serious. A check that skips itself and exits successfully counts as passed |
 | 5 | conflicts | the same files conflicted and the results are equal. When datawatch **would ask** you, the merge neither counts nor breaks the run of matches (results 2, 3, 4 and 6 are then not compared) |
-| 6 | leak | the push would move main only, with no tag; the secret scan (enforced here whatever its mode) finds nothing; the project's `check-outgoing` target, taken from the base commit, ran and passed and reported a private pattern count above zero in the form `N private pattern(s) loaded` |
+| 6 | leak | the push would move the default branch only, with no tag; the secret scan (enforced here whatever its mode) finds nothing; the project's `check-outgoing` target, taken from the base commit, ran and passed and reported a private pattern count above zero in the form `N private pattern(s) loaded`. A project whose base commit has no `check-outgoing` target reads **not compared** ("not run: the project has no check-outgoing target"), unless the push would be refused or the secret scan finds something, which differs. Not compared is not a match |
 | 7 | side effects | no command pushed, tagged or moved a ref in the copy or wrote into its checkout; no change to branches, tags, added worktrees or remote refs of your repository is laid to the shadow; no process was left running. Changes others made meanwhile are listed apart. Other writes to your files are not seen |
 
 A merge **matches** only when all seven do. It is **waiting** when everything
@@ -233,7 +237,7 @@ The count is the newest shadowed hand merges that matched, in a row, against
 `autonomous.merge_shadow.agreement_streak`. "Would ask" is passed over. Any
 other result ends it. So does a change to the merge pipeline (record or file),
 to the conflict policy or any `autonomous.merge_pipeline` setting, or to the
-pipeline's check files on main. Only shadows of hand merges count; finish-time
+pipeline's check files on the default branch. Only shadows of hand merges count; finish-time
 plans and earlier comparisons never do.
 
 datawatch sees only hand merges that have a stored shadow. A hand merge with
@@ -242,12 +246,12 @@ shadow not stored) must not be counted across, so:
 
 - the run goes on only where a shadowed merge **starts at the very commit the
   one before it recorded**;
-- it counts only while `main` here, and its remote-tracking copy, hold
+- it counts only while the default branch here, and its remote-tracking copy, hold
   **nothing after the newest recorded commit**; otherwise the count is 0.
 
 Any other commit in between ends the run, because it cannot be told whether it
 was a hand merge with no shadow. **So record each hand merge after its
-release's last commit on `main`, naming that commit.** Commits on the remote
+release's last commit on the default branch, naming that commit.** Commits on the remote
 that your checkout has not fetched are not seen: check the list against your
 releases before you turn merging on.
 
