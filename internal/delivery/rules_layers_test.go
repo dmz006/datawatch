@@ -118,7 +118,7 @@ func TestHigherLayerKeepsItemsWithNoIdAtTheEndAndReportsThem(t *testing.T) {
 	}
 }
 
-// Source: 04-design-pieces.md, "piece 5": layers are merged by rule id, higher wins.
+// Source: 04-design-pieces.md, "5. Layers: published, community, local": effective content is published, then community items switched on, then local.
 func TestARepeatedIdInsideOneLayerIsKept(t *testing.T) {
 	ctx := context.Background()
 	forProject := func(project, text string) RuleItem {
@@ -149,7 +149,7 @@ func TestARepeatedIdInsideOneLayerIsKept(t *testing.T) {
 	}
 }
 
-// Source: 04-design-pieces.md, "piece 5": a pack update keeps local changes and reports clashes.
+// Source: 04-design-pieces.md, "5. Layers: published, community, local": a pack update keeps local changes and reports clashes.
 func TestClashesAreReportedInRuleIdOrder(t *testing.T) {
 	ids := []string{"rule-a", "rule-b", "rule-c", "rule-d", "rule-e", "rule-f", "rule-g", "rule-h"}
 	var published, local RuleLayer
