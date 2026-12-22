@@ -339,8 +339,6 @@ func freeSlots(pools []capacity.PoolStatus) int {
 	return free
 }
 
-// nextWorkerNode asks the ledger as a worker start does, so it names only a node
-// a worker would be admitted to now.
 func (s *Server) nextWorkerNode() string {
 	if s.cfg == nil {
 		return ""
