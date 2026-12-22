@@ -244,6 +244,15 @@ func startPair(t *testing.T, full bool) (autonomouspkg.SpawnRequest, sessionfact
 	return old, req
 }
 
+func mapStartBody(t *testing.T, body []byte) map[string]json.RawMessage {
+	t.Helper()
+	posted := map[string]json.RawMessage{}
+	if err := json.Unmarshal(body, &posted); err != nil {
+		t.Fatalf("posted body is not a JSON object: %v\n%s", err, body)
+	}
+	return posted
+}
+
 // Design piece 66: a start still goes through the daemon's own start route, with today's body.
 func TestAdapterStartPostsToTheStartRoute(t *testing.T) {
 	cfg, got := startRoute(t, http.StatusOK,
@@ -285,6 +294,34 @@ func TestAdapterStartPostsToTheStartRoute(t *testing.T) {
 		}
 	}
 
+	// Design piece 66: the effort fields are claude-code-only, so a non-claude start must drop both.
+	cfgNC, gotNC := startRoute(t, http.StatusOK, `{"id":"nc01","full_id":"testhost-nc01","hostname":"testhost","prd_id":"prd1"}`)
+	aNC := &daemonSessions{mgr: mgr, cfg: cfgNC}
+	_, reqNC := startPair(t, true)
+	reqNC.Resource.Backend = "pi"
+	if _, err := aNC.Start(context.Background(), reqNC); err != nil {
+		t.Fatal(err)
+	}
+	posted := mapStartBody(t, (*gotNC)[0].body)
+	if _, ok := posted["claude_effort"]; ok {
+		t.Errorf("non-claude start posts claude_effort: %s", (*gotNC)[0].body)
+	}
+	if _, ok := posted["worker_profile"]; ok {
+		t.Errorf("non-claude start posts worker_profile: %s", (*gotNC)[0].body)
+	}
+	// Design piece 66: an empty effort level must not post a claude_effort key.
+	cfgCE, gotCE := startRoute(t, http.StatusOK, `{"id":"ce01","full_id":"testhost-ce01","hostname":"testhost","prd_id":"prd1"}`)
+	aCE := &daemonSessions{mgr: mgr, cfg: cfgCE}
+	_, reqCE := startPair(t, true)
+	reqCE.Resource.ClaudeEffort = ""
+	if _, err := aCE.Start(context.Background(), reqCE); err != nil {
+		t.Fatal(err)
+	}
+	posted = mapStartBody(t, (*gotCE)[0].body)
+	if _, ok := posted["claude_effort"]; ok {
+		t.Errorf("claude start with no effort posts claude_effort: %s", (*gotCE)[0].body)
+	}
+
 	refused, _ := startRoute(t, http.StatusTooManyRequests, "no free slot")
 	a.cfg = refused
 	_, req := startPair(t, false)
@@ -321,10 +358,18 @@ func TestAdapterEndSendList(t *testing.T) {
 	adapterRecord(t, mgr, "cc02", "", plan)
 	adapterRecord(t, mgr, "cc03", "", session.Session{Name: "autonomous:task:x", PRDID: "prd2", TaskID: "t9", StoryID: "s9",
 		SpendRole: "worker", BackendFamily: "pi", State: session.StateRunning})
+	other := adapterRecord(t, mgr, "cc04", "", session.Session{Name: "autonomous:task:y", PRDID: "prd1", TmuxSession: "cs-cc04",
+		BackendFamily: "claude-code", State: session.StateRunning})
 
 	got, err := a.List(ctx, sessionfacts.Filter{AutomatonID: "prd1", Name: "autonomous:decompose", LiveOnly: true})
 	if err != nil || len(got) != 1 || got[0].ID != live.FullID {
 		t.Errorf("live planning sessions = %+v, %v", got, err)
+	}
+	// Design piece 66: the decompose filter matches by name, so a different prd1 session stays out.
+	for _, h := range got {
+		if h.ID == other.FullID {
+			t.Errorf("decompose filter returned a non-decompose prd1 session: %+v", h)
+		}
 	}
 	got, err = a.List(ctx, sessionfacts.Filter{AutomatonID: "prd2"})
 	want := sessionfacts.Handle{ID: "testhost-cc03", ShortID: "cc03", Machine: "testhost", BackendFamily: "pi", Role: "worker",
@@ -335,7 +380,7 @@ func TestAdapterEndSendList(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0] != want || got[0].StartedAt.IsZero() {
 		t.Errorf("handle from the record = %+v, %v", got, err)
 	}
-	if all, err := a.List(ctx, sessionfacts.Filter{}); err != nil || len(all) != 3 {
+	if all, err := a.List(ctx, sessionfacts.Filter{}); err != nil || len(all) != 4 {
 		t.Errorf("unfiltered list = %d, %v", len(all), err)
 	}
 
