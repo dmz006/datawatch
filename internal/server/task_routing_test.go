@@ -633,8 +633,10 @@ func TestTaskRoutingDuplicateRoutePatternsNotRegistered(t *testing.T) {
 	}
 }
 
-// Rows already in force are not re-checked, so a config carried over from another
-// machine stays usable; a new row naming an unknown backend is still refused.
+// A daemon whose LLM registry has none of the backends the rows already in
+// force name (a config carried over from another machine) must still
+// save, activate, import and delete profiles: rows already in force are not
+// re-checked. A new row naming an unknown backend is still refused.
 func TestTaskRoutingRESTProfilesWorkWhenDefaultBackendsUnknown(t *testing.T) {
 	s, mgr, h := taskRoutingFixture(t)
 	s.inferenceReg = inference.NewRegistry()
