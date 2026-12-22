@@ -127,7 +127,7 @@ func (m *Manager) launchNeedsRecord(t *Task, run attemptRun) (needs bool) {
 	}
 	m.store.WithLock(func() {
 		// An adopted session's record may have been written before the restart.
-		needs = len(t.Attempts) == run.AttemptsBefore && !(run.Adopted && launchRecorded(t, run.SessionID))
+		needs = len(t.Attempts) == run.AttemptsBefore && (!run.Adopted || !launchRecorded(t, run.SessionID))
 	})
 	return needs
 }
