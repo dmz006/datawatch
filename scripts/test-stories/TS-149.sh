@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TS-149 — PWA: fullscreen toggle button present + install prompt wired (BL315)
+# TS-149 — PWA: Expand window entry toggles the width + install prompt wired (BL315)
 # tags: surface:pwa feature:pwa conflict:pwa
 # pwa-script: pwa/TS-149.mjs
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

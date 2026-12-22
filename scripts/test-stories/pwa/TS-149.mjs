@@ -1,21 +1,27 @@
-// TS-149 — PWA: expand-window toggle button present and clickable, install
+// TS-149 — PWA: Expand window entry of the More menu toggles the width, install
 // button wired (BL315, install half reinstated 2026-10-07)
 import { runStory, connectToPWA, assertVisible, screenshot, saveLog } from './lib.mjs';
 
 await runStory(async (page) => {
   await connectToPWA(page);
 
-  // BL315 — headerFullscreenBtn must exist in the header
-  await assertVisible(page, '#headerFullscreenBtn', 'window-expand toggle button');
-  await screenshot(page, '01-fullscreen-btn-present');
+  await page.addStyleTag({ content: '.toast-container { display: none !important; }' });
 
-  // Button click toggles _pwaExpanded; check it doesn't throw
-  await page.click('#headerFullscreenBtn');
-  const expanded = await page.evaluate(() => typeof _pwaExpanded !== 'undefined' && _pwaExpanded);
+  // BL315 — the More menu holds Expand window on a wide screen
+  await page.click('#headerOverflowBtn');
+  await assertVisible(page, '#headerOverflowExpand', 'Expand window entry');
+  await screenshot(page, '01-expand-entry-present');
+
+  await page.click('#headerOverflowExpand');
+  const expanded = await page.evaluate(() => document.documentElement.classList.contains('pwa-expanded'));
+  if (!expanded) throw new Error('choosing Expand window did not expand the app');
   await screenshot(page, '02-after-toggle');
 
   // Toggle back
-  await page.click('#headerFullscreenBtn');
+  await page.click('#headerOverflowBtn');
+  await page.click('#headerOverflowExpand');
+  const still = await page.evaluate(() => document.documentElement.classList.contains('pwa-expanded'));
+  if (still) throw new Error('choosing Restore window size did not restore the width');
   await screenshot(page, '03-restored');
 
   // BL315 — headerInstallBtn exists but starts hidden (display:none) until
