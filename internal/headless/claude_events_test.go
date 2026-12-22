@@ -196,6 +196,8 @@ func TestParseClaudeOtherKindsKeepTheirSubtype(t *testing.T) {
 		{"plain user text", `{"type":"user","message":{"content":"hello"},"session_id":"` + sid + `"}`, "user_text"},
 		{"other system subtype", `{"type":"system","subtype":"hook_started","session_id":"` + sid + `"}`, "hook_started"},
 		{"assistant without content", `{"type":"assistant","message":{},"session_id":"` + sid + `"}`, ""},
+		{"user text block", `{"type":"user","message":{"content":[{"type":"text","text":"hi"}]},"session_id":"` + sid + `"}`, "user_text"},
+		{"user message not an object", `{"type":"user","message":"x","session_id":"` + sid + `"}`, ""},
 	}
 	for _, c := range cases {
 		evs, err := ParseClaudeLine([]byte(c.line))
