@@ -1,38 +1,8 @@
 #!/usr/bin/env node
 /**
- * REL-HQ34-B4-52 — the two retired registry Settings rows say they are retired.
+ * Settings: the two retired post-ship registry rows say they are retired.
  * tags: surface:pwa feature:settings-registry-retired group:settings
- *
- * In REL-HQ34-B4-52 the registry_file and registry_row_pattern rows in the
- * Post-ship hooks card were retired — no ship reads them any more — and the
- * Settings card was reworded to say so:
- *   · both labels carry "(retired: no ship reads it)"
- *       (en.json settings_post_ship_registry_file /
- *        settings_post_ship_registry_row_pattern), and
- *   · both rows show the shared hint "Retired: no ship reads this field."
- *       (en.json settings_post_ship_registry_file_hint /
- *        settings_post_ship_registry_row_pattern_hint).
- *
- * Before the change the labels read "Registry file (the file whose row the
- * registry_row hook marks shipped; …)" / "Registry row pattern (the text that
- * must match exactly one row; …)" and the hints were "Relative to the project
- * root." / "The hook marks the matched row's status cell shipped with the
- * version." — so this story FAILS on the base and PASSES once the retired
- * wording is present.
- *
- * The Post-ship hooks card lives in the **Automata** settings tab (the fields
- * are under autonomous.merge_pipeline.post_ship.*), rendered by GENERAL_CONFIG
- * as one .settings-row per field (label <div class="settings-label"> + the
- * data-cfg-key <input> + a 10px hint <div>). We locate each row by its
- * data-cfg-key and assert on the row's label + hint text. Those texts are in
- * the DOM as soon as the card is rendered, regardless of which settings tab is
- * currently visible, so this story waits for the inputs to be *attached* (not
- * "visible") and, for a clean evidence screenshot, best-effort activates the
- * tab that actually hosts the card.
- *
- * Sandbox only: the base URL + token come from TEST_HTTP / TEST_TOKEN (set by
- * scripts/e2e-pwa.sh); it runs against the runner's isolated daemon, never the
- * production daemon.
+ * Source: HQ-34 — the two registry settings say they are retired.
  */
 import { runStory, connectToPWA, navigateTo, screenshot, saveLog } from './lib.mjs';
 
