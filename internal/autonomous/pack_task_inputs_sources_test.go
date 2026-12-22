@@ -2,13 +2,14 @@ package autonomous
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/packs"
 )
 
-// Source: docs/howto/packs.md, "Resolution takes the first level that defines the input: Automaton, then project, then global".
+// Source: docs/howto/packs.md, "Resolution (`packs.ResolveInputs`) takes the first level that defines the input".
 func TestDaemonTaskInputsReadStoredValuesInOrder(t *testing.T) {
 	pack := &packs.Pack{Inputs: []packs.Input{
 		{Name: "branch", Default: "main"},
@@ -84,5 +85,35 @@ func TestStoredTaskInputsWithoutReaderChangeNothing(t *testing.T) {
 	(&Manager{}).recordStoredTaskInputs(&PRD{ID: "pr-1"}, nil, stories)
 	if got := stories[0].Tasks[0].PackInputs; got["branch"] != "main" {
 		t.Fatalf("pack inputs = %v", got)
+	}
+}
+
+// Source: docs/howto/packs.md, "A required input with no value anywhere is an"
+func TestStoredTaskInputsResolveErrorLeavesTheTask(t *testing.T) {
+	m := &Manager{}
+	m.SetPackInputsReader(func(string, string) (map[string]string, map[string]string, map[string]string) {
+		return nil, nil, nil
+	})
+	pack := &packs.Pack{Inputs: []packs.Input{{Name: "branch", Required: true}}}
+	stories := []Story{{Tasks: []Task{{ID: "d", DaemonRun: true, PackInputs: map[string]string{"old": "v"}}}}}
+	m.recordStoredTaskInputs(&PRD{ID: "pr-1"}, pack, stories)
+	if got := stories[0].Tasks[0].PackInputs; got["old"] != "v" || len(got) != 1 {
+		t.Fatalf("pack inputs = %v", got)
+	}
+}
+
+// Source: pack inputs stay as recorded when the built-in pack cannot be loaded.
+func TestStoredTaskInputsUnloadablePackLeavesTheTask(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	m := &Manager{}
+	read := false
+	m.SetPackInputsReader(func(string, string) (map[string]string, map[string]string, map[string]string) {
+		read = true
+		return nil, nil, nil
+	})
+	stories := []Story{{Tasks: []Task{{ID: "d", DaemonRun: true, PackInputs: map[string]string{"old": "v"}}}}}
+	m.recordStoredTaskInputs(&PRD{ID: "pr-1"}, nil, stories)
+	if got := stories[0].Tasks[0].PackInputs; read || got["old"] != "v" {
+		t.Fatalf("read=%v pack inputs = %v", read, got)
 	}
 }

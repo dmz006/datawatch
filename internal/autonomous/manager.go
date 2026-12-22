@@ -1536,7 +1536,6 @@ type Manager struct {
 	resourceLimits   *config.ResourceLimitsConfig
 	resourceLimitsFn func() config.ResourceLimitsConfig
 
-	// packInputsFn reads stored pack input values. Guarded by mu; nil keeps defaults.
 	packInputsFn PackInputsReader
 
 	// workerProfileFn returns the live worker-profile settings (daemon-wide
