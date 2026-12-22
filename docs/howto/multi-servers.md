@@ -311,14 +311,14 @@ active** badge, and the three-finger swipe still opens the same
 **Servers** window at that width. On the Sessions page and on a session page
 nothing wraps, overlaps or produces a horizontal scrollbar down to 320 px, with
 the alert count at 0, 12, 99, **99+** or **muted**, paused or not. The Automata page
-carries two more buttons (scope and identity), so at 400 px and narrower the
-Identity wizard and the Help (?) link move into a **More** menu (the three-dot
-button, one extra tap; it closes on a tap outside, Escape, a choice or a page
-change), (on every page and width) the alert count shows **99+** above 99 (the tooltip keeps the exact
-number), and the **Paused** word becomes the pause icon alone, still named
+carries two more buttons (scope and identity), so the Identity wizard and the Help (?) link
+sit in a **More** menu (the three-dot button, one extra tap) on every page and width. The menu
+closes on a tap outside, Escape, a choice or a page change; More is hidden only on a page with no
+entry. The alert count shows **99+** above 99 (the tooltip keeps the exact
+number), and on Automata at 400 px and narrower the **Paused** word becomes the pause icon alone, still named
 "Automation work is paused" in its tooltip and accessible name. With those, the Automata page fits
 at every width from 320 px with every count, paused or not, and every control
-keeps a 44 px hit area. Above 400 px the row is unchanged.
+keeps a 44 px hit area.
 - **Unreachable-peer dot.** While connected, the dot colours tell This server /
 peer / All / unreachable apart (green / blue / light-blue / warning). With a peer
 that is not answering selected, the header server button's dot turns to

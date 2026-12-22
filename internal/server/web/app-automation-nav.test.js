@@ -99,10 +99,10 @@ test('the action buttons follow the selected sub-tab', () => {
   sb.switchAutomationSubtab('automations');
   for (const id of ['automationFilterBtn', 'automationHistoryBtn']) assert.ok(shown(out.view, id), id + ' shown on Automations');
   assert.doesNotMatch(out.view, /automationNewBtn/);
-  for (const id of ['automataSelectBtn', 'automataFilterBtn', 'automataHistoryBtn', 'automataWatchFilterBtn']) assert.ok(!shown(out.view, id), id + ' hidden on Automation');
+  for (const id of ['automataSelectBtn', 'automataHistoryBtn', 'automataWatchFilterBtn']) assert.ok(!shown(out.view, id), id + ' hidden on Automation');
   sb.switchAutomataTab('automata');
   for (const id of ['automationFilterBtn', 'automationHistoryBtn']) assert.ok(!shown(out.view, id), id + ' hidden on Automata');
-  for (const id of ['automataSelectBtn', 'automataFilterBtn', 'automataHistoryBtn', 'automataWatchFilterBtn']) assert.ok(shown(out.view, id), id + ' shown on Automata');
+  for (const id of ['automataSelectBtn', 'automataHistoryBtn', 'automataWatchFilterBtn']) assert.ok(shown(out.view, id), id + ' shown on Automata');
 });
 
 test('the floating action button follows the selected sub-tab', () => {
@@ -231,4 +231,23 @@ test('the list renders cards, the empty text and the escaped load failure', asyn
   sb.fetch = () => Promise.resolve({ ok: false, status: 500, statusText: 'x', text: () => Promise.resolve('<b>down</b>') });
   await sb.loadAutomationList();
   assert.match(panel.innerHTML, /Could not load Automations: &lt;b&gt;down&lt;\/b&gt;/);
+});
+
+// Source: docs/howto/automation-tab.md "## Opening it, the remembered sub-tab and saved links": header Search opens and closes the Automata filter bar; the strip has no Filter button.
+test('header Search toggles the Automata filter bar and the strip has no Filter button', () => {
+  const { sb, out, els } = loadView();
+  const bar = els.automataFilterBar = makeStubElement();
+  sb.switchAutomataTab('automata');
+  sb.renderAutonomousView();
+  assert.doesNotMatch(out.view, /id="automataFilterBtn"/, 'the strip has no Filter button');
+  for (const id of ['automataSelectBtn', 'automataHistoryBtn', 'automataWatchFilterBtn']) assert.match(out.view, new RegExp('id="' + id + '"'), id + ' stays in the strip');
+  const oldBtn = els.automataFilterBtn = makeStubElement();
+  oldBtn.style.display = 'none';
+  vm.runInContext("_automataSyncActions('automata')", sb);
+  assert.equal(oldBtn.style.display, 'none', 'the action sync no longer names the Filter button');
+  vm.runInContext("state.activeView = 'autonomous'", sb);
+  vm.runInContext('_toggleAutonomousFilters()', sb);
+  assert.equal(bar.style.display, 'flex', 'the first header Search tap opens the bar');
+  vm.runInContext('_toggleAutonomousFilters()', sb);
+  assert.equal(bar.style.display, 'none', 'the second tap closes it');
 });

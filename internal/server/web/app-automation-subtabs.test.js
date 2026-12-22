@@ -181,7 +181,7 @@ test('creating stays available: the round button opens the Automation form and t
 test('the filter and history buttons show on Automations only; the Automata-only buttons stay hidden everywhere', () => {
   const { sb, out } = loadView();
   const shown = (html, id) => !new RegExp('id="' + id + '"[^>]*style="[^"]*display:none').test(html);
-  const automataOnly = ['automataSelectBtn', 'automataFilterBtn', 'automataHistoryBtn', 'automataWatchFilterBtn'];
+  const automataOnly = ['automataSelectBtn', 'automataHistoryBtn', 'automataWatchFilterBtn'];
   sb.renderAutonomousView();
   assert.equal(subtabOf(sb), 'inbox');
   assert.ok(!shown(out.view, 'automationFilterBtn'), 'filter hidden on Inbox');

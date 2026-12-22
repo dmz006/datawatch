@@ -313,7 +313,6 @@
   "autonomous_fab_new": "New autonomous plan",
   "autonomous_filter_all": "All",
   "autonomous_filter_close": "Close filter",
-  "autonomous_filter_open": "Filter",
   "autonomous_filter_templates": "Templates",
   "autonomous_story_count": "%1$d stories",
   "autonomous_template_label": "template",

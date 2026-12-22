@@ -168,7 +168,7 @@ field examples and structure suggestions inline.
 1. Open the PWA → bottom nav **Settings** → top sub-tab strip
    **Automata**.
 2. Scroll to the **Identity** card. Click **Configure** (or click the
-   🤖 robot icon in the page header — same destination).
+   **Identity** entry in the **More** menu, the ⋯ button in the header — same destination).
 3. The wizard opens as a modal with six steps, one per field. Each
    step has placeholder examples and a short "what is this for?"
    blurb.
@@ -199,8 +199,8 @@ field examples and structure suggestions inline.
 
 Same surface as the PWA: Settings → Automata → Identity card →
 Configure. The wizard renders as a Material-style stepped form.
-Read-write parity is full. The 🤖 robot-icon shortcut isn't on the
-mobile header — open from Settings only.
+Read-write parity is full. The **Identity** entry in the **More** menu is
+the PWA shortcut; it is not on the mobile header — open from Settings only.
 
 ### 5b. REST
 
@@ -528,7 +528,7 @@ recall + L3 deep search), see `architecture-overview.md` § Wake-up.
 - [ ] Identity Wizard modal — Role step (with placeholder text visible)
 - [ ] Identity Wizard modal — Current projects step with 2 entries
 - [ ] Identity Wizard modal — completed example, Save button highlighted
-- [ ] 🤖 robot icon location in Automata page header
+- [ ] Identity entry in the More menu (⋯) in the header, on every page
 - [ ] CLI `datawatch identity get` example output
 - [ ] Verification — fresh session's L0 wake-up log block
 

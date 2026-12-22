@@ -108,16 +108,13 @@ function violations(m, width, pillCase, where, paused, bundles) {
   if (m.hasStatusDot) bad.push('#statusDot exists');
   const ids = controls.map((k) => k.id);
   const narrowAutomata = where === 'automata' && width <= W;
+  if (!ids.includes('headerOverflowBtn')) bad.push('the More button is not in the row');
+  if (ids.includes('headerIdentityBtn') || ids.includes('headerHelpLink')) bad.push('Identity or Help is still in the row');
   if (narrowAutomata) {
-    if (!ids.includes('headerOverflowBtn')) bad.push('the More button is not in the row');
-    if (ids.includes('headerIdentityBtn') || ids.includes('headerHelpLink')) bad.push('Identity or Help is still in the row');
     const pb = controls.find((k) => k.id === 'headerPauseBtn');
     if (!pb || pb.width > 44.5 || pb.height > 44.5) bad.push(`the pause button is not the 44x44 icon (${pb && pb.width.toFixed(1)}x${pb && pb.height.toFixed(1)})`);
     if (m.pause.labelDisplay !== 'none') bad.push('the pause word is still shown');
   } else {
-    if (ids.includes('headerOverflowBtn')) bad.push('a More button outside narrow Automata');
-    if (where === 'automata' && !(ids.includes('headerIdentityBtn') && ids.includes('headerHelpLink'))) bad.push('Identity and Help are not both in the row');
-    if (where !== 'automata' && (!ids.includes('headerHelpLink') || ids.includes('headerIdentityBtn'))) bad.push('the row is not Help without Identity');
     if (paused && (m.pause.labelDisplay === 'none' || m.pause.labelText !== bundles.en.pause_badge_paused)) bad.push(`the Paused word is not shown (${m.pause.labelDisplay}, "${m.pause.labelText}")`);
   }
   if (paused && m.pause.label !== bundles.en.pause_badge_title_paused) bad.push(`the paused button name is "${m.pause.label}"`);
@@ -364,6 +361,14 @@ await runStory(async (page) => {
     check((await menuState()).shown, 'Space on the More button did not open the menu');
     await page.keyboard.press('Escape');
 
+    await goTo(page, 'sessions', sid);
+    await page.click('#headerOverflowBtn');
+    ms = await menuState();
+    check(ms.shown && ms.entries.map((e) => e.text).join('|') === `${bundles.en.header_identity_button_title}|${bundles.en.navigate_open_documentation_for_view}`, `on Sessions the menu entries are ${JSON.stringify(ms.entries)}`);
+    await page.keyboard.press('Escape');
+    check(!(await menuState()).shown, 'Escape did not close the More menu on Sessions');
+    await goTo(page, 'automata', sid);
+
     await page.click('#headerOverflowBtn');
     const rowHelp = await page.evaluate(() => document.getElementById('headerHelpLink').href);
     const menuHelp = await page.evaluate(() => { const a = document.getElementById('headerOverflowHelp'); return { href: a.href, target: a.target, rel: a.rel }; });
@@ -389,8 +394,8 @@ await runStory(async (page) => {
     await goTo(page, 'automata', sid);
     await page.click('#headerOverflowBtn');
     await page.setViewportSize({ width: W + 1, height: 800 });
-    await page.waitForFunction(() => document.getElementById('headerOverflowMenu').hidden === true, null, { timeout: 5000 });
-    check(!(await page.locator('#headerOverflowBtn').isVisible()), 'the More button is still shown at W+1');
+    check(await page.locator('#headerOverflowBtn').isVisible(), 'the More button is hidden at W+1');
+    await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 360, height: 800 });
 
     for (const [where, vw] of [['automata', 320], ['sessions', 320], ['automata', 1280], ['sessions', 1280]]) {
@@ -409,5 +414,5 @@ await runStory(async (page) => {
     await api(page, 'POST', '/api/sessions/delete', { id: sid }).catch(() => {});
   }
   for (const line of open) console.log(`TS-897 open (Automata, waits for the operator): ${line}`);
-  console.log(`TS-897 ok: the selector is the last control and its dot shows connected, reconnecting and offline (chip before the button), a 700 ms hold reconnects without opening the Servers window, a tap opens it with the state line, Reconnect and Diagnostic console rows (also in German), and the header fits ${cases} cases at 320 to 430 px with ${open.length} Automata cases open, and on the Automata page at ${W}px and narrower Identity and Help are in a More menu that opens by tap, Enter and Space and closes by Escape, an outside tap, a choice and a page change, the alert count stops at 99+ and the Paused word is the pause icon`);
+  console.log(`TS-897 ok: the selector is the last control and its dot shows connected, reconnecting and offline (chip before the button), a 700 ms hold reconnects without opening the Servers window, a tap opens it with the state line, Reconnect and Diagnostic console rows (also in German), and the header fits ${cases} cases at 320 to 430 px with ${open.length} Automata cases open, and on every page Identity and Help are in a More menu that opens by tap, Enter and Space and closes by Escape, an outside tap, a choice and a page change, the alert count stops at 99+ and on the Automata page at ${W}px and narrower the Paused word is the pause icon`);
 });

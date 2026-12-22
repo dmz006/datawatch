@@ -187,9 +187,9 @@ async function openAutomataTags(page) {
   await page.waitForFunction(() => document.getElementById('automataHistoryBtn')?.classList.contains('active'), null, { timeout: 5000 });
   await page.waitForSelector(`${PANEL} .tag-view-switch`, { state: 'attached', timeout: 15000 });
   await page.click(`button[onclick*="tagBrowseSetView('automata','tags')"]`);
-  // The filter bar holds the tag facets; the viewer opens it with the header Filter button.
+  // The filter bar holds the tag facets; the viewer opens it with the header Search button.
   const barOpen = await page.evaluate(() => document.getElementById('automataFilterBar')?.style.display === 'flex');
-  if (!barOpen) await page.click('#automataFilterBtn');
+  if (!barOpen) await page.click('#headerSearchBtn');
   await page.waitForSelector(`${PANEL} .tag-sections, ${PANEL} .tag-drill-rows`, { state: 'attached', timeout: 10000 });
 }
 

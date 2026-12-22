@@ -3255,45 +3255,14 @@ function navigate(view, sessionId, fromPopstate) {
   // the relevant section). Other views can opt in by extending the map.
   const helpLink = document.getElementById('headerHelpLink');
   if (helpLink) {
-    // v6.12.1 (BL273) — open the in-app rendered docs viewer
-    // (/diagrams.html — the existing markdown+mermaid renderer) on the
-    // datawatch-definitions.md manual, anchored to the relevant section.
-    // The viewer takes `#<path>#<anchor>` in the URL hash.
-    // v6.12.2 — operator: "in session clicking ? bring you to the root
-    // page of doc not the actual doc". Root cause: the diagrams.html
-    // viewer slugifies headings as `[^alnum]+ → '-'` (collapses em-dashes
-    // + adjacent spaces into a single dash). Previous map used the
-    // GitHub double-dash convention which didn't match. Fixed below.
-    const viewer = '/diagrams.html#docs/datawatch-definitions.md';
-    const anchorMap = {
-      'dashboard':      viewer + '#cost-report',
-      'sessions':       viewer + '#sessions-list',
-      'session-detail': viewer + '#inside-a-session-terminal-area',
-      'autonomous':     viewer + (_automataNormalizeTab() === 'automation' ? '#automation' : '#automata'),
-      'alerts':         '/diagrams.html#docs/howto/alerts-and-notifications.md',
-      'observer':       viewer + '#observer',
-      'settings':       viewer + '#settings',
-    };
-    if (anchorMap[view]) {
-      helpLink.href = anchorMap[view];
-      // Per-view tooltip: Alerts names its own howto; the generic title
-      // (the index.html default) goes back to every other view.
-      helpLink.title = view === 'alerts'
-        ? t('alerts_help_tip')
-        : t('navigate_open_documentation_for_view');
+    const helpTarget = _headerHelpTarget(view);
+    if (helpTarget) {
+      helpLink.href = helpTarget.href;
+      helpLink.title = helpTarget.title;
       helpLink.style.display = 'inline-flex';
     } else {
       helpLink.style.display = 'none';
     }
-  }
-  // BL257 P2 followup v6.11.4 — robot icon only on the Automata page.
-  // Operator: "Identity wizard in header alignment only be on automation
-  // page, not all pages". Settings → Automata → Identity card stays
-  // available everywhere via the Settings tab; the header shortcut is
-  // page-scoped.
-  const headerIdentityBtn = document.getElementById('headerIdentityBtn');
-  if (headerIdentityBtn) {
-    headerIdentityBtn.style.display = view === 'autonomous' ? 'inline-flex' : 'none';
   }
   // The scope button shows only on the Automata view; the remembered scope
   // stays while the button is hidden.
@@ -16596,12 +16565,14 @@ function openNewSessionModal() {
   state._returnView = state.activeView || 'sessions';
   document.body.classList.add('new-session-active');
   _newSessionMountPanel();
+  _headerOverflowSync();
 }
 
 function closeNewSessionModal() {
   document.body.classList.remove('new-session-active');
   const m = document.getElementById('newSessionModal');
   if (m) m.remove();
+  _headerOverflowSync();
 }
 
 function _newSessionMountPanel() {
@@ -37458,7 +37429,6 @@ function _automataSyncFab(tab) {
 function _automataSyncActions(tab) {
   const show = {
     automataSelectBtn: tab === 'automata',
-    automataFilterBtn: tab === 'automata',
     automataHistoryBtn: tab === 'automata',
     automataWatchFilterBtn: tab === 'automata',
     automationFilterBtn: tab === 'automation' && _automationState.subtab === 'automations',
@@ -37495,7 +37465,8 @@ function switchAutomataTab(tab) {
     const headerTitle = document.getElementById('headerTitle');
     if (headerTitle) headerTitle.textContent = _automataHeaderTitle();
     const helpLink = document.getElementById('headerHelpLink');
-    if (helpLink) helpLink.href = '/diagrams.html#docs/datawatch-definitions.md#' + (tab === 'automation' ? 'automation' : 'automata');
+    const helpTarget = _headerHelpTarget('autonomous');
+    if (helpLink && helpTarget) helpLink.href = helpTarget.href;
     _headerOverflowSync();
   }
   _automataSyncFab(tab);
@@ -48785,8 +48756,8 @@ window.scrollToPRD = function(id) {
 
 function renderAutonomousView() {
   // One-line toolbar rule (the Sessions toolbar pattern) — Automata: NOT
-  // applied. The page's search and filter controls exist only inside the ⊞
-  // toggled filter bar (a sheet whose logic stays unchanged), so there is
+  // applied. The page's search and filter controls exist only in the filter
+  // bar the header Search opens (a sheet whose logic stays unchanged), so there is
   // no always-visible page-level search/filter line to put on one
   // non-wrapping line under the header. The tabs + action-button strip
   // stays the page header's controls and the filter bar stays toggle-driven.
@@ -48817,8 +48788,8 @@ function renderAutonomousView() {
            class so they don't pick up the tab-style background. -->
       <!-- GATE alpha.36 (operator 2026-05-10): in-view '?' button removed
            — header banner already exposes Help via headerHelpLink for the
-           'autonomous' view. Action buttons reordered: Select then Filter
-           then History (operator: "filter button to right of select cards").
+           'autonomous' view. Action buttons: Select then History; the filter
+           bar opens from the header Search.
            All action buttons share the .automata-action-btn class for
            consistent sizing + padding (defined in style.css). -->
       <div class="output-tabs automata-tabs-bar">
@@ -48829,7 +48800,6 @@ function renderAutonomousView() {
         <button class="output-tab ${st.tab==='templates'?'active':''}" data-tab="templates" onclick="switchAutomataTab('templates')">${escHtml(t('automata_tab_templates'))}</button>
         <div style="flex:1;"></div>
         <button id="automataSelectBtn" class="automata-action-btn ${st.selectMode?'active':''}" onclick="toggleAutomataSelectMode()" title="${escHtml(t('automata_select_title'))}" style="${st.tab!=='automata'?'display:none;':''}">&#9745;</button>
-        <button id="automataFilterBtn" class="automata-action-btn ${st.filterOpen?'active':''}" onclick="toggleAutomataFilter()" title="${escHtml(t('autonomous_filter_open'))}" style="${st.tab!=='automata'?'display:none;':''}">⊞</button>
         <button id="automataHistoryBtn" class="automata-action-btn ${st.historyOn?'active':''}" onclick="toggleAutomataHistory()" title="${escHtml(st.historyOn ? t('automata_history_on') : t('automata_history_off'))}" style="${st.tab!=='automata'?'display:none;':''}">⏱</button>
         <button id="automataWatchFilterBtn" class="automata-action-btn ${st.watchFilter?'active':''}" onclick="toggleAutomataWatchFilter()" title="${escHtml(t('automata_watch_filter_title'))}" style="${st.tab!=='automata'?'display:none;':''}">👁</button>
         <button id="automataNewTmplBtn" class="btn-primary" style="font-size:12px;padding:5px 12px;display:none;" onclick="openTemplateCreateModal()">＋ ${escHtml(t('automata_tmpl_new_short'))}</button>
@@ -66736,26 +66706,51 @@ function _tagsPlacementMenuHTML() {
 window.toggleTagsMenu = toggleTagsMenu;
 window.closeTagsMenu = closeTagsMenu;
 
-const HEADER_OVERFLOW_MAX_WIDTH = 400;
-const HEADER_OVERFLOW_QUERY = `(max-width: ${HEADER_OVERFLOW_MAX_WIDTH}px)`;
 let _overflowMenuOpen = false;
 let _overflowMenuListening = false;
 
-function _headerOverflowQuery() {
-  return window.matchMedia ? window.matchMedia(HEADER_OVERFLOW_QUERY) : null;
+function _headerHelpTarget(view) {
+  const viewer = '/diagrams.html#docs/datawatch-definitions.md';
+  const anchorMap = {
+    'dashboard':      viewer + '#cost-report',
+    'sessions':       viewer + '#sessions-list',
+    'session-detail': viewer + '#inside-a-session-terminal-area',
+    'autonomous':     viewer + (_automataNormalizeTab() === 'automation' ? '#automation' : '#automata'),
+    'alerts':         '/diagrams.html#docs/howto/alerts-and-notifications.md',
+    'observer':       viewer + '#observer',
+    'settings':       viewer + '#settings',
+  };
+  if (!anchorMap[view]) return null;
+  return {
+    href: anchorMap[view],
+    title: view === 'alerts' ? t('alerts_help_tip') : t('navigate_open_documentation_for_view'),
+  };
 }
 
-function _headerOverflowActive() {
-  const mq = _headerOverflowQuery();
-  return state.activeView === 'autonomous' && !!mq && mq.matches;
+function _headerPageView() {
+  return document.body.classList.contains('new-session-active') ? 'new-session' : state.activeView;
+}
+
+function _headerOverflowEntries() {
+  const entries = [document.getElementById('headerOverflowIdentity')];
+  if (_headerHelpTarget(_headerPageView())) entries.push(document.getElementById('headerOverflowHelp'));
+  return entries.filter(Boolean);
 }
 
 function _headerOverflowSync() {
   const header = document.querySelector('.header');
   if (header) header.classList.toggle('on-automata', state.activeView === 'autonomous');
-  const rowHelp = document.getElementById('headerHelpLink');
+  const target = _headerHelpTarget(_headerPageView());
   const menuHelp = document.getElementById('headerOverflowHelp');
-  if (rowHelp && menuHelp) menuHelp.href = rowHelp.href;
+  if (menuHelp) {
+    menuHelp.hidden = !target;
+    if (target) {
+      menuHelp.href = target.href;
+      menuHelp.title = target.title;
+    }
+  }
+  const btn = document.getElementById('headerOverflowBtn');
+  if (btn) btn.hidden = _headerOverflowEntries().length === 0;
 }
 
 function _headerOverflowListen() {
@@ -66774,8 +66769,6 @@ function _headerOverflowListen() {
     const btn = document.getElementById('headerOverflowBtn');
     if (btn) btn.focus();
   });
-  const mq = _headerOverflowQuery();
-  if (mq.addEventListener) mq.addEventListener('change', () => { if (!_headerOverflowActive()) closeOverflowMenu(); });
 }
 
 function closeOverflowMenu() {
@@ -66788,7 +66781,7 @@ function closeOverflowMenu() {
 
 function toggleOverflowMenu() {
   if (_overflowMenuOpen) { closeOverflowMenu(); return; }
-  if (!_headerOverflowActive()) return;
+  if (!_headerOverflowEntries().length) return;
   _overflowMenuOpen = true;
   _headerOverflowListen();
   const btn = document.getElementById('headerOverflowBtn');

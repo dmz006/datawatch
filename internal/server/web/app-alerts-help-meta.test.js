@@ -18,8 +18,8 @@ const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
 function anchorMapRegion() {
   const m = src.indexOf('const anchorMap = {');
   assert.ok(m >= 0, 'nav anchorMap not found in app.js');
-  const end = src.indexOf('renderServerHeaderLine', m);
-  assert.ok(end > m, 'nav help-link block not found after the anchorMap');
+  const end = src.indexOf('function _headerPageView', m);
+  assert.ok(end > m, 'help-link helper not found after the anchorMap');
   return src.slice(m, end);
 }
 
@@ -42,7 +42,7 @@ test('the header anchorMap carries the alerts view pointing at the Alerts howto'
 
 test('the alerts view gets the alerts_help_tip title, other views keep the generic one', () => {
   const region = anchorMapRegion();
-  assert.ok(region.includes('helpLink.title'), 'nav no longer sets the help link title per view');
+  assert.ok(region.includes('title: view ==='), 'the help target no longer sets a title per view');
   assert.ok(/view === 'alerts'/.test(region) && region.includes("t('alerts_help_tip')"),
     'alerts view does not use the alerts_help_tip tooltip');
   assert.ok(region.includes("t('navigate_open_documentation_for_view')"),
