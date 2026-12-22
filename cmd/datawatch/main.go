@@ -5164,7 +5164,7 @@ func runStart(cmd *cobra.Command, _ []string) error {
 			// Same reader and empty effort/node as runOneShotJSONSession.
 			content, _, err := runOneShotJSONSessionWithSpawnHookAttr(decomposeAttr(req.PRDID), cfg, req.PRDID, req.ProjectDir, backend, req.Model, "",
 				decomposeSessionName, sessionTask, outputFile, "decompose-output.json", timeout,
-				autonomouspkg.RelocateProjectFile, "", launchTagsForDecompose(req.PRDID), onSpawned)
+				autonomouspkg.RelocateProjectFile, "", plannerLaunchTags(autonomousMgrRef, req.PRDID), onSpawned)
 			return content, err
 		}
 		decomposeFn := func(req autonomouspkg.DecomposeRequest) (string, error) {
