@@ -792,8 +792,9 @@ test('style.css: only the icon and dot show on phones; the short name (max about
   }
 });
 
-test('style.css: the expand toggle is hidden at phone width, where it has no effect', () => {
-  assert.match(CSS, /@media \(max-width: 600px\) \{\s*#headerFullscreenBtn \{ display: none !important; \}/);
+// Source: docs/pwa-setup.md "Expand window entry": the More menu holds Expand window, so the header row has no expand button.
+test('style.css: the expand row button is hidden at every width', () => {
+  assert.match(CSS, /^#headerFullscreenBtn \{ display: none !important; \}/m);
 });
 
 test('every locale carries the header button, help and modal-close keys, without tracker ids', () => {

@@ -66757,7 +66757,19 @@ function _headerPageView() {
 function _headerOverflowEntries() {
   const entries = [document.getElementById('headerOverflowIdentity')];
   if (_headerHelpTarget(_headerPageView())) entries.push(document.getElementById('headerOverflowHelp'));
+  if (_expandWindowWide()) entries.push(document.getElementById('headerOverflowExpand'));
   return entries.filter(Boolean);
+}
+
+// At 600px and narrower the screen is already full width, so there is nothing
+// to expand.
+function _expandWindowQuery() {
+  return window.matchMedia && window.matchMedia('(min-width: 601px)');
+}
+
+function _expandWindowWide() {
+  const q = _expandWindowQuery();
+  return !!(q && q.matches);
 }
 
 function _headerOverflowSync() {
@@ -66772,9 +66784,15 @@ function _headerOverflowSync() {
       menuHelp.title = target.title;
     }
   }
+  const expand = document.getElementById('headerOverflowExpand');
+  if (expand) expand.hidden = !_expandWindowWide();
   const btn = document.getElementById('headerOverflowBtn');
   if (btn) btn.hidden = _headerOverflowEntries().length === 0;
 }
+(function _headerOverflowWatchWidth() {
+  const q = _expandWindowQuery();
+  if (q && q.addEventListener) q.addEventListener('change', _headerOverflowSync);
+})();
 
 function _headerOverflowListen() {
   if (_overflowMenuListening) return;
@@ -72008,6 +72026,12 @@ function _applyPwaExpanded() {
     if (btn) { btn.innerHTML = '&#9645;'; btn.title = tOr('apply_pwa_expanded_restore_window_size', 'Restore window size'); btn.style.opacity = '1'; }
   } else {
     if (btn) { btn.innerHTML = '&#9974;'; btn.title = tOr('apply_pwa_expanded_expand_window', 'Expand window'); btn.style.opacity = '0.7'; }
+  }
+  const expandEntry = document.getElementById('headerOverflowExpand');
+  if (expandEntry) {
+    const key = _pwaExpanded ? 'apply_pwa_expanded_restore_window_size' : 'apply_pwa_expanded_expand_window';
+    expandEntry.dataset.i18n = key;
+    expandEntry.textContent = tOr(key, _pwaExpanded ? 'Restore window size' : 'Expand window');
   }
 }
 // Restore on load -- #headerFullscreenBtn is static markup in index.html,

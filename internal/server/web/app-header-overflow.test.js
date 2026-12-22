@@ -15,7 +15,8 @@ const MARKUP = INDEX.slice(INDEX.indexOf('<header class="header">'), INDEX.index
   + INDEX.slice(INDEX.indexOf('<div id="headerOverflowMenu"'), INDEX.indexOf('</div>', INDEX.indexOf('<div id="headerOverflowMenu"')) + '</div>'.length);
 const NO_ENTRIES_MARKUP = MARKUP
   .replace(/<button type="button" id="headerOverflowIdentity"[\s\S]*?<\/button>/, '')
-  .replace(/<a id="headerOverflowHelp"[\s\S]*?<\/a>/, '');
+  .replace(/<a id="headerOverflowHelp"[\s\S]*?<\/a>/, '')
+  .replace(/<button type="button" id="headerOverflowExpand"[\s\S]*?<\/button>/, '');
 
 function load(width, opts) {
   opts = opts || {};
@@ -24,8 +25,9 @@ function load(width, opts) {
   const media = { width, listeners: [] };
   sandbox.matchMedia = (q) => {
     const m = /max-width:\s*(\d+)px/.exec(q);
+    const mn = /min-width:\s*(\d+)px/.exec(q);
     return {
-      get matches() { return !!m && media.width <= Number(m[1]); },
+      get matches() { return mn ? media.width >= Number(mn[1]) : !!m && media.width <= Number(m[1]); },
       addEventListener(type, fn) { media.listeners.push(fn); },
     };
   };
@@ -90,7 +92,7 @@ test('the menu lists Identity first and Help second, and the Automata page is st
   h.sb.navigate('sessions');
   assert.ok(!h.header.classList.contains('on-automata'), 'Sessions is not marked as the Automata page');
   assert.equal(entryIds(h), 'headerOverflowIdentity,headerOverflowHelp', 'Identity and Help are on Sessions too');
-  h.menu.children.forEach(c => assert.ok(c.id === 'headerOverflowIdentity' || c.id === 'headerOverflowHelp'));
+  h.menu.children.forEach(c => assert.ok(c.id === 'headerOverflowIdentity' || c.id === 'headerOverflowHelp' || c.id === 'headerOverflowExpand'));
 });
 
 // Source: docs/howto/multi-servers.md "Phone-width header": the More menu is on every page and width and holds Identity and Help.
@@ -105,7 +107,7 @@ test('menu opens by click and by Enter and Space and moves focus to Identity', (
   open(h);
   assert.ok(isOpen(h));
   assert.equal(h.dom.active(), h.identity, 'focus moved to the first entry, Identity');
-  assert.deepEqual(h.menu.children.map(c => c.id), ['headerOverflowIdentity', 'headerOverflowHelp'], 'two entries, Identity then Help');
+  assert.deepEqual(h.menu.children.map(c => c.id), ['headerOverflowIdentity', 'headerOverflowHelp', 'headerOverflowExpand'], 'Identity, Help, then Expand window');
   tap(h, h.btn);
   assert.ok(!isOpen(h), 'a second tap closes it');
   assert.equal(h.btn.getAttribute('aria-expanded'), 'false');
@@ -390,5 +392,65 @@ test('the row Help link carries the same address as the menu entry on each page 
   ['projects', 'automation'].forEach((tab) => {
     call(h, `switchAutomataTab(${JSON.stringify(tab)})`);
     assert.equal(row.href, h.help.href, `Automata ${tab}: the row and the menu agree`);
+  });
+});
+
+// Source: docs/pwa-setup.md "Expand window entry": the Expand window entry of the More menu widens the app on wide screens.
+test('Expand window is a More entry after Help only above 600 px', () => {
+  const h = load(700);
+  h.sb.navigate('sessions');
+  const entry = h.dom.byId('headerOverflowExpand');
+  assert.equal(entryIds(h), 'headerOverflowIdentity,headerOverflowHelp,headerOverflowExpand');
+  assert.equal(entry.hidden, false);
+  [600, 480, 360, 320].forEach((width) => {
+    h.media.width = width;
+    h.media.listeners.forEach(fn => fn());
+    assert.equal(entryIds(h), 'headerOverflowIdentity,headerOverflowHelp', `no Expand window entry at ${width}px`);
+    assert.equal(entry.hidden, true, `the entry is hidden at ${width}px`);
+  });
+  h.media.width = 601;
+  h.media.listeners.forEach(fn => fn());
+  assert.equal(entry.hidden, false, 'the entry comes back at 601px');
+  assert.equal(entryIds(h), 'headerOverflowIdentity,headerOverflowHelp,headerOverflowExpand');
+});
+
+// Source: docs/pwa-setup.md "Expand window entry": the Expand window entry of the More menu widens the app on wide screens.
+test('choosing Expand window closes the menu and calls toggleFullscreen once', () => {
+  const h = load(700);
+  h.sb.navigate('sessions');
+  call(h, 'globalThis.__fsCalls = 0; toggleFullscreen = function () { globalThis.__fsCalls += 1; };');
+  open(h);
+  tap(h, h.dom.byId('headerOverflowExpand'));
+  assert.ok(!isOpen(h), 'the menu closes');
+  assert.equal(h.sb.__fsCalls, 1, 'toggleFullscreen runs once');
+});
+
+// Source: docs/pwa-setup.md "Expand window entry": the Expand window entry reads Restore window size while the window is expanded.
+test('the Expand window entry label follows the expanded state', () => {
+  const h = load(700);
+  h.sb.navigate('sessions');
+  call(h, '_applyPwaExpanded()');
+  const entry = h.dom.byId('headerOverflowExpand');
+  assert.equal(entry.textContent, bundle('en').apply_pwa_expanded_expand_window);
+  assert.equal(entry.dataset.i18n, 'apply_pwa_expanded_expand_window');
+  open(h);
+  tap(h, entry);
+  assert.equal(entry.textContent, bundle('en').apply_pwa_expanded_restore_window_size);
+  assert.equal(entry.dataset.i18n, 'apply_pwa_expanded_restore_window_size');
+  open(h);
+  tap(h, entry);
+  assert.equal(entry.textContent, bundle('en').apply_pwa_expanded_expand_window);
+});
+
+// Source: docs/pwa-setup.md "Expand window entry": the page still loads on a browser with no width query, one that returns nothing, or one that cannot listen for changes.
+test('app.js loads with no width query, one that returns nothing, or one with no change listener', () => {
+  [undefined, () => undefined, () => ({ matches: true })].forEach((mm) => {
+    const sandbox = buildSandbox();
+    installFakeDom(sandbox, {});
+    sandbox.matchMedia = mm;
+    vm.createContext(sandbox);
+    assert.doesNotThrow(() => loadScript(path.join(WEB, 'app.js'), sandbox));
+    assert.equal(typeof sandbox.toggleFullscreen, 'function');
+    assert.doesNotThrow(() => vm.runInContext('_headerOverflowSync()', sandbox));
   });
 });

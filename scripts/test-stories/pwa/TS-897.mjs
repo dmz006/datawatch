@@ -340,8 +340,8 @@ await runStory(async (page) => {
     await page.click('#headerOverflowBtn');
     let ms = await menuState();
     check(ms.shown && ms.expanded === 'true' && ms.inside, `after a tap: ${JSON.stringify(ms)}`);
-    check(ms.entries.map((e) => e.text).join('|') === `${bundles.en.header_identity_button_title}|${bundles.en.navigate_open_documentation_for_view}`, `the menu entries are ${JSON.stringify(ms.entries)}`);
-    check(ms.entries.every((e) => e.h >= 43.5), `an entry is under 44px high: ${JSON.stringify(ms.entries)}`);
+    check(ms.entries.filter((e) => e.h > 0).map((e) => e.text).join('|') === `${bundles.en.header_identity_button_title}|${bundles.en.navigate_open_documentation_for_view}`, `the menu entries are ${JSON.stringify(ms.entries)}`);
+    check(ms.entries.filter((e) => e.h > 0).every((e) => e.h >= 43.5), `an entry is under 44px high: ${JSON.stringify(ms.entries)}`);
     check(ms.active === 'headerOverflowIdentity', `focus is on ${ms.active}, not the first entry`);
     await screenshot(page, '35-automata-360-more-menu');
     await page.keyboard.press('Escape');
@@ -363,7 +363,7 @@ await runStory(async (page) => {
     await goTo(page, 'sessions', sid);
     await page.click('#headerOverflowBtn');
     ms = await menuState();
-    check(ms.shown && ms.entries.map((e) => e.text).join('|') === `${bundles.en.header_identity_button_title}|${bundles.en.navigate_open_documentation_for_view}`, `on Sessions the menu entries are ${JSON.stringify(ms.entries)}`);
+    check(ms.shown && ms.entries.filter((e) => e.h > 0).map((e) => e.text).join('|') === `${bundles.en.header_identity_button_title}|${bundles.en.navigate_open_documentation_for_view}`, `on Sessions the menu entries are ${JSON.stringify(ms.entries)}`);
     await page.keyboard.press('Escape');
     check(!(await menuState()).shown, 'Escape did not close the More menu on Sessions');
     await goTo(page, 'automata', sid);

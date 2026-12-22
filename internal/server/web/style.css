@@ -7081,10 +7081,10 @@ body:has(.tag-filter-sheet.is-open) .new-session-fab { display: none; }
   pointer-events: none;
 }
 
-/* BL315 — hide the PWA expand button on narrow (phone) displays where
-   window.resizeTo() has no effect and the screen is already full-width. */
+/* The row button is replaced by the Expand window entry of the More menu
+   (app.js _expandWindowWide), at every width. */
+#headerFullscreenBtn { display: none !important; }
 @media (max-width: 600px) {
-  #headerFullscreenBtn { display: none !important; }
   /* MOBILE-FIT — Observer phone-width (≤600px) contract: the per-system
      grid collapses to one full-width column and the local system panel
      may shrink with the viewport. The 40px tap-row floors live in the

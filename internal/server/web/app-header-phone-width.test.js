@@ -466,7 +466,7 @@ test('(d) the extreme-zoom rules still drop the least essential controls so the 
   assert.notEqual(computed(asEl(tags), PHONE).display, 'none', 'headerTagsBtn shows at 320px');
   const expand = child('headerFullscreenBtn');
   assert.equal(computed(asEl(expand), PHONE).display, 'none', 'the expand toggle is hidden on phones, so it takes no row width');
-  assert.notEqual(computed(asEl(expand), WIDE).display, 'none', 'and shows on a wide screen');
+  assert.equal(computed(asEl(expand), WIDE).display, 'none', 'and on a wide screen, where the More menu holds it');
   const scope = child('headerScopeBtn');
   assert.notEqual(computed(asEl(scope), { width: 200, height: 640, coarse: true }).display, 'none', 'the scope button is never hidden by CSS: JS owns its visibility');
 });

@@ -68,7 +68,7 @@ config and is not committed to this repository.)
 
 ## Expand-to-Window Mode (any browser)
 
-The header bar has a window-expand button (⛶ when collapsed, ▮ when expanded) that removes the app's normal 480px card-width cap so it fills the whole browser window. Click it again to restore the normal width. Works in both a regular browser tab and an installed standalone PWA, without installing anything.
+The More menu (⋯ in the header) has an Expand window entry, shown on screens wider than 600 px, that removes the app's normal 480px card-width cap so it fills the whole browser window. While expanded the entry reads Restore window size; choose it again to restore the normal width. Works in both a regular browser tab and an installed standalone PWA, without installing anything.
 
 This is a CSS layout change, not the browser's native fullscreen mode (`requestFullscreen()`) — it doesn't hide the address bar or tabs. An earlier version used true native fullscreen, but that took over the entire browser chrome on top of an already-chromeless installed PWA, which was undesirable; a later version tried `window.resizeTo()` instead, but that's silently blocked in a regular (non-popup) browser tab. The current CSS-toggle approach is the one that actually works everywhere.
 
@@ -96,7 +96,7 @@ When opened in a browser that supports PWA install (Chrome on Android/desktop, E
 2. Tap the **Share** button → **Add to Home Screen**.
 3. Confirm and tap **Add**.
 
-The installed app opens in standalone mode with no browser chrome. The header's window-expand button remains available inside the installed PWA too.
+The installed app opens in standalone mode with no browser chrome. The Expand window entry of the More menu remains available inside the installed PWA too.
 
 ---
 
