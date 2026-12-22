@@ -20,6 +20,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 CODEQL_HOME="${DATAWATCH_CODEQL_HOME:-.datawatch/codeql}"
+. "$ROOT/scripts/lib/tracked_export.sh"
 
 usage() {
   cat <<EOF
@@ -204,6 +205,10 @@ home_abs="$(cd "$CODEQL_HOME" && pwd)"
   echo "  - .datawatch"
 } > "$config_file"
 
+export_dir="$CODEQL_HOME/export"
+trap 'rm -rf "$export_dir"' EXIT
+export_tracked_files "$ROOT" "$export_dir"
+
 run_codeql() {
   env -u TMUX -u TMUX_TMPDIR "$codeql_bin" "$@"
 }
@@ -219,9 +224,9 @@ for lang in $languages; do
   echo "== $lang: database create (build mode $build_mode)"
   t0=$(date +%s)
   if ! run_codeql database create "$db" --language="$lang" --build-mode="$build_mode" \
-      --source-root=. --codescanning-config="$config_file" --overwrite \
+      --source-root="$export_dir" --codescanning-config="$config_file" --overwrite \
       --threads="${DATAWATCH_CODEQL_THREADS:-1}" ${limit_args[@]+"${limit_args[@]}"}; then
-    echo "codeql-local: database create failed for $lang" >&2
+    echo "codeql-local: database create failed for $lang; database kept at $db" >&2
     exit 4
   fi
   t1=$(date +%s)
@@ -229,8 +234,11 @@ for lang in $languages; do
   if ! run_codeql database analyze "$db" "$pack:codeql-suites/$suite" \
       --format=sarifv2.1.0 --output="$sarif" --threads="${DATAWATCH_CODEQL_THREADS:-0}" \
       ${limit_args[@]+"${limit_args[@]}"}; then
-    echo "codeql-local: database analyze failed for $lang" >&2
+    echo "codeql-local: database analyze failed for $lang; database kept at $db" >&2
     exit 4
+  fi
+  if [ -f "$sarif" ]; then
+    rm -rf "$db"
   fi
   t2=$(date +%s)
   echo "== $lang: elapsed create $((t1 - t0))s, analyze $((t2 - t1))s, total $((t2 - t0))s"

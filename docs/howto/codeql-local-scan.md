@@ -63,8 +63,11 @@ alerts already dismissed on GitHub are subtracted (see the `--compare` step).
 - **Network, once**, to fetch the CodeQL bundle. After that the scan runs
   offline because the bundle holds the query packs.
 - **Disk and time.** The bundle is a 664 MB download and 1.4 GB once extracted.
-  The four databases add about 600 to 700 MB and the SARIF output about 10 MB, so
-  plan for about 3 GB under `.datawatch/codeql/` including the download. On a
+  The scan reads a copy of the files git tracks (`.datawatch/codeql/export/`, removed
+  when the run ends), so ignored and untracked folders are never scanned. Each
+  language's database is removed once its SARIF file is written, so the peak is one
+  database plus the bundle, not all four at once; a database that fails is kept and
+  its path is printed. On a
   48-core machine with a warm Go cache a full run took about 2 to 3 minutes
   (Go about 80 s, JavaScript/TypeScript about 30 s, Python and actions under
   a minute each). A cold Go cache or a smaller machine takes longer.
