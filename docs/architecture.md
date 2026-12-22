@@ -303,6 +303,37 @@ By default every server-to-client message is broadcast to every connected client
 
 A `notification` frame carries `code` and `args` and no sentence. The client shows its own translation of `daemon_reply_<code>` filled with `args`. `POST /api/command` answers `code`, `args` and `failed`. A reply that is data, such as the help text or a list of sessions, uses the code `command_output` with the data as its one arg.
 
+This table is how a REST caller or a script maps a code to words: the REST answer carries no English text. The locale key of a code is `daemon_reply_<code>`, and the placeholders are positional: `%1$s` is the first arg, `%2$s` the second. A `\n` in a sentence is a line break.
+
+| code | args in order | English sentence |
+|---|---|---|
+| `command_error` | detail | `Error: %1$s` |
+| `command_output` | text | `%1$s` |
+| `copy_mode_entered` | id | `[%1$s] Copy mode entered` |
+| `copy_mode_full_screen` | id | `[%1$s] Full-screen app: Page Up / Page Down go to the app` |
+| `daemon_restarting` | none | `Daemon restarting…` |
+| `ebpf_cap_missing` | binary | `Warning: eBPF enabled but CAP_BPF missing (a release replaces the binary file and removes its capabilities). Restart will start without eBPF. Run: datawatch setup ebpf — then restart again. %1$s` |
+| `input_sent` | id | `[%1$s] Input sent.` |
+| `key_send_failed` | key, detail | `Error sending key "%1$s": %2$s` |
+| `key_sent` | id, keys | `[%1$s] Key sent: %2$s` |
+| `new_usage` | none | `Usage: new: <task>` |
+| `no_active_sessions` | none | `No active sessions.` |
+| `page_down_sent` | id | `[%1$s] page-down` |
+| `page_up_sent` | id | `[%1$s] page-up` |
+| `peer_lacks_capability` | capability | `federation peer lacks capability: %1$s` |
+| `scroll_mode_left` | id | `[%1$s] scroll mode left` |
+| `scroll_not_active` | id | `[%1$s] not in scroll mode` |
+| `session_killed` | id | `[%1$s] Killed.` |
+| `session_not_found` | id | `Session %1$s not found` |
+| `session_not_found_short` | none | `Session not found.` |
+| `session_started` | host, id, task, tmux | `[%1$s][%2$s] Started: %3$s\nTmux: %4$s` |
+| `unknown_command` | none | `Unknown command. Send 'help' for available commands.` |
+| `update_downloading` | version | `[update] Downloading v%1$s…` |
+| `update_failed` | detail | `[update] Install failed: %1$s` |
+| `update_installed_restarting` | version | `[update] Installed v%1$s. Daemon restarting…` |
+| `update_installing` | version | `Downloading v%1$s… daemon will restart automatically.` |
+| `update_restart_deferred` | version | `[update] Installed v%1$s. Restart deferred: running work would be interrupted. Restart with force to apply.` |
+
 An alert is a `code`, `args` and a `prompt` flag and carries no sentence. The web app shows `daemon_alert_<code>_title` and `daemon_alert_<code>_body` filled with `args`. The chat channels, ntfy, email, the push payload, MCP `get_alerts` and the command line cannot translate, so they print the English of the same catalog. The code `external` carries a title and body that an outside caller wrote.
 
 See [docs/pwa-setup.md](pwa-setup.md) for deployment and usage instructions.
