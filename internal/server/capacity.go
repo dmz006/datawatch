@@ -318,6 +318,58 @@ type capacityResponse struct {
 	// Federation is the cluster view, present when a peer is opted in, in a
 	// peer_window or matched.
 	Federation *CapacityFederation `json:"federation,omitempty"`
+	// PoolSummary covers the pools listed above, so ?prd_id= narrows it too.
+	PoolSummary capacityPoolSummary `json:"pool_summary"`
+}
+
+type capacityPoolSummary struct {
+	FreeSlots int    `json:"free_slots"`
+	NextNode  string `json:"next_node"`
+}
+
+// freeSlots clamps each pool on its own, so one pool over its limit cannot
+// cancel another's free slots.
+func freeSlots(pools []capacity.PoolStatus) int {
+	free := 0
+	for _, p := range pools {
+		if p.Name == "host" || strings.HasPrefix(p.Name, "node:") {
+			free += max(0, p.Limit-p.Held-p.External-p.Overflow)
+		}
+	}
+	return free
+}
+
+func (s *Server) nextWorkerNode() string {
+	if s.cfg == nil {
+		return ""
+	}
+	backend := s.cfg.Autonomous.ExecutionBackend
+	if backend == "" {
+		backend = s.cfg.Session.LLMBackend
+	}
+	req, _ := s.admissionRequest(map[string][]string{"backend": {backend}})
+	req.Consumer = "session_spawn"
+	d := s.capacityLedger.Check(req)
+	if d.Kind != capacity.DecisionAdmit {
+		return ""
+	}
+	if d.Node != "" {
+		return d.Node
+	}
+	var nodes []string
+	for _, p := range req.Pools {
+		if n, ok := strings.CutPrefix(p, "node:"); ok {
+			nodes = append(nodes, n)
+		}
+	}
+	if len(nodes) != 1 {
+		return ""
+	}
+	req.Node = nodes[0]
+	if s.capacityLedger.Check(req).Kind != capacity.DecisionAdmit {
+		return ""
+	}
+	return nodes[0]
 }
 
 // CapacityUnmapped is one subscription backend with no LLM entry and so no pool
@@ -786,6 +838,7 @@ func (s *Server) handleCapacity(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Pools = append(out.Pools, pj)
 	}
+	out.PoolSummary = capacityPoolSummary{FreeSlots: freeSlots(st.Pools), NextNode: s.nextWorkerNode()}
 	if s.capacityUnmapped != nil {
 		out.Unmapped = s.capacityUnmapped()
 	}

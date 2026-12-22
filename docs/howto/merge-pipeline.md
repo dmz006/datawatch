@@ -1124,7 +1124,7 @@ the same way. Keep the major size on `ask` unless a person decides otherwise.
 ## After the ship: post-ship hooks
 
 Once the pipeline's push step succeeds, the daemon can run the post-ship
-hooks a project has configured: mark its registry row shipped, file a parity
+hooks a project has configured: file a parity
 issue, tag the release or send a notification. The hooks are off by default
 and a failed hook never blocks or fails the ship — the ship is already done.
 The operator guide is [How-to: Post-ship hooks](post-ship-hooks.md).

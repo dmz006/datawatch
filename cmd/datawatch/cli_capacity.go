@@ -15,6 +15,7 @@ import (
 
 	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/capacity"
+	"github.com/dmz006/datawatch/internal/router"
 )
 
 func newCapacityCmd() *cobra.Command {
@@ -128,6 +129,6 @@ func renderCapacity(w io.Writer, body []byte, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprint(w, text)
+	_, err = fmt.Fprint(w, text+router.PoolSummaryLine(body))
 	return err
 }

@@ -104,11 +104,11 @@ func projectRecordUsage(verb string) string {
 }
 
 // projectTimelineUsage is the usage line for the timeline verb.
-const projectTimelineUsage = "Usage: project timeline <project-name> [level=arcs|automata|tasks] (arcs lists the plans) [parent=<plan>|none] [automaton=<id>] [focus=<plan>|none] [limit=<n>] [cursor=<c>]. Each row shows its start, end, status and release; a plan's items are grouped under their theme; tasks show what they depend on; an Automaton shows chain edges to the next Automaton."
+const projectTimelineUsage = "Usage: project timeline <project-name> [level=arcs|automata|tasks] (arcs lists the plans) [parent=<plan>|none] [release_plan=<plan>] [automaton=<id>] [focus=<plan>|none] [limit=<n>] [cursor=<c>]. Each row shows its start, end, status and release; a plan's items are grouped under their theme; tasks show what they depend on; an Automaton shows chain edges to the next Automaton."
 
 // projectTimelineOptions are the key=value options the timeline verb passes on.
 var projectTimelineOptions = map[string]bool{
-	"level": true, "parent": true, "automaton": true, "focus": true, "limit": true, "cursor": true,
+	"level": true, "parent": true, "release_plan": true, "automaton": true, "focus": true, "limit": true, "cursor": true,
 }
 
 // projectTimelineQuery turns key=value words into the REST query.
@@ -246,7 +246,7 @@ func formatProjectTimeline(name, rawBody string, q url.Values) string {
 	}
 	if v.HasMore && v.NextCursor != "" {
 		hint := fmt.Sprintf("project timeline %s level=%s", name, v.Level)
-		for _, k := range []string{"parent", "automaton", "focus", "limit"} {
+		for _, k := range []string{"parent", "release_plan", "automaton", "focus", "limit"} {
 			if val := q.Get(k); val != "" {
 				hint += " " + k + "=" + val
 			}

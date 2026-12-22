@@ -315,7 +315,7 @@ carries two more buttons (scope and identity), so the Identity wizard and the He
 sit in a **More** menu (the three-dot button, one extra tap) on every page and width. The menu
 closes on a tap outside, Escape, a choice or a page change; More is hidden only on a page with no
 entry. The alert count shows **99+** above 99 (the tooltip keeps the exact
-number), and on Automata at 400 px and narrower the **Paused** word becomes the pause icon alone, still named
+number), and on every page at 600 px and narrower the **Paused** word becomes the pause icon alone, still named
 "Automation work is paused" in its tooltip and accessible name. With those, the Automata page fits
 at every width from 320 px with every count, paused or not, and every control
 keeps a 44 px hit area.

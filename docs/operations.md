@@ -1473,7 +1473,7 @@ Tests are deterministic; a test that fails and then passes is a defect, not load
 
 ### Post-ship hooks
 
-Post-ship hooks are the small steps a project runs after a merge pipeline's push step succeeds: the built-ins `registry_row` (mark the project's registry row shipped), `parity_issue` (file a parity issue in a companion repository), `tag` (tag the release, skipping when the tag exists), `notify` (send a message through the daemon's notifier) and `mark_completed` (mark the Automaton whose branch just shipped Completed, with the release, merge commit and merge time, and record its landing as `landed` with the merge commit; it needs no target and is safe to repeat), or any shell command, in a list of at most 20 in run order. Off by default at two levels — the block's `enabled` switch and each hook's — and a failed hook never blocks or fails the ship: its failure is recorded on its own step with the detail redacted, the run keeps the result the pipeline's steps set, and the later hooks still run. Every enabled hook is one step of kind `post_ship_hook` in the merge run record (`pipeline_runs` of `GET /api/autonomous/merge`, the PWA's merge status view); when the run belongs to an Automaton each failed hook also appends one triage note (source `post_ship`) to that Automaton's triage record. The block is global, under `autonomous.merge_pipeline.post_ship`, and the daemon never guesses an empty target.
+Post-ship hooks are the small steps a project runs after a merge pipeline's push step succeeds: the built-ins `registry_row` (retired, writes nothing), `parity_issue` (file a parity issue in a companion repository), `tag` (tag the release, skipping when the tag exists), `notify` (send a message through the daemon's notifier) and `mark_completed` (mark the Automaton whose branch just shipped Completed, with the release, merge commit and merge time, and record its landing as `landed` with the merge commit; it needs no target and is safe to repeat), or any shell command, in a list of at most 20 in run order. Off by default at two levels — the block's `enabled` switch and each hook's — and a failed hook never blocks or fails the ship: its failure is recorded on its own step with the detail redacted, the run keeps the result the pipeline's steps set, and the later hooks still run. Every enabled hook is one step of kind `post_ship_hook` in the merge run record (`pipeline_runs` of `GET /api/autonomous/merge`, the PWA's merge status view); when the run belongs to an Automaton each failed hook also appends one triage note (source `post_ship`) to that Automaton's triage record. The block is global, under `autonomous.merge_pipeline.post_ship`, and the daemon never guesses an empty target.
 
 | Method | How |
 |---|---|
@@ -1653,6 +1653,7 @@ signal-cli -u +12125551234 unregister
 | `~/.datawatch/identity.yaml` and `~/.datawatch/identity-backups/` | The operator identity and the daemon's own timestamped copies of it | Important — it is injected into every session; the backups are what bring it back after a bad save |
 | `~/.datawatch/logs/` | Session output logs | Nice to have — historical output |
 | `~/.datawatch/status-history.log` | When statuses changed (see [Status history](#status-history)) | Nice to have — cannot be rebuilt |
+| `~/.datawatch/result_store.json` | Results that agents and jobs stored | Important if your jobs pass results through it |
 
 Autonomous Automata state lives as plain JSONL files under the autonomous data directory: `prds.jsonl` (Automata) and, alongside it, `automations.jsonl` (Automations — named groups of Automata with next-step edges). Both are captured automatically by any backup of that directory.
 
@@ -9500,7 +9501,7 @@ The plans-and-backlog records that used to live as numbered rows in `docs/plans/
 
 **Audit.** Each create and each update writes `plan_record_created` or `plan_record_updated` with the actor; the registry hook writes as `merge-pipeline`.
 
-**Write-through at ship time.** With `autonomous.plan_records.write_through` on and the record store wired, the merge pipeline's `registry_row` post-ship hook marks the matching registry row `shipped` (found by row number, then by title or older title in the project) or creates one, and does not edit the registry README. A write failure fails the hook with a redacted message and does not fall back to the README. With the setting off, the hook edits the README as before. The setting does not mirror hand edits of a record into the plans files. Check the hook result in the merge run when a shipped row is missing.
+**Write-through at ship time.** Retired: the `registry_row` post-ship hook writes no registry row and no plan record, whether `autonomous.plan_records.write_through` is on or off.
 
 **Derived project field.** Automaton and Automation reads carry a read-only `project` field derived from the registered project aliases. It is computed per read and never stored; with no matching alias the field is omitted. Progress counting by project is unchanged: a record with no project still counts under the none key.
 

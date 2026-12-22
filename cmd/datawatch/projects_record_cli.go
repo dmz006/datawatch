@@ -311,7 +311,7 @@ func newProjectsHistoryCmd() *cobra.Command {
 }
 
 func newProjectsTimelineCmd() *cobra.Command {
-	var level, parent, automaton, focus, cursor string
+	var level, parent, releasePlan, automaton, focus, cursor string
 	var limit int
 	cmd := &cobra.Command{
 		Use:   "timeline <name>",
@@ -320,7 +320,7 @@ func newProjectsTimelineCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			q := url.Values{}
-			for k, v := range map[string]string{"level": level, "parent": parent, "automaton": automaton, "focus": focus, "cursor": cursor} {
+			for k, v := range map[string]string{"level": level, "parent": parent, "release_plan": releasePlan, "automaton": automaton, "focus": focus, "cursor": cursor} {
 				if v != "" {
 					q.Set(k, v)
 				}
@@ -337,6 +337,7 @@ func newProjectsTimelineCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&level, "level", "", "rows to show: arcs (the plans, default), automata or tasks")
 	cmd.Flags().StringVar(&parent, "parent", "", "with --level automata: the plan id, or none for Automata no plan holds")
+	cmd.Flags().StringVar(&releasePlan, "release-plan", "", "with --level automata --parent <automation id>: the release plan the Automation was opened in")
 	cmd.Flags().StringVar(&automaton, "automaton", "", "with --level tasks: the Automaton id")
 	cmd.Flags().StringVar(&focus, "focus", "", "one plan id (or none): its Automata and their tasks in one reply")
 	cmd.Flags().IntVar(&limit, "limit", 0, "maximum rows per page (daemon default when unset)")

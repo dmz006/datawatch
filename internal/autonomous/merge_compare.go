@@ -89,6 +89,12 @@ func CompareBranchToMain(ctx context.Context, git MergeGitRunner, repo, branch, 
 		return res
 	}
 
+	// A stored base from before the check must not reach git either.
+	if base != "" && !ValidBranchName(base) {
+		res.Error = fmt.Sprintf("Automaton merge compare: base %q is not a valid branch name", base)
+		return res
+	}
+
 	rng := base + ".." + branch
 
 	out, err := git.Run(ctx, repo, "rev-list", "--count", rng)

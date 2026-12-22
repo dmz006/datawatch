@@ -14,7 +14,7 @@ exec_steps:
 
 Post-ship hooks are the small steps a project runs after the ship is done —
 after merge, version bump, tag, push and deploy have all succeeded. They finish
-what a project does by hand today: updating its plans registry row, filing a
+what a project does by hand today: filing a
 parity issue in its companion repository, tagging the release where the project
 wants it tagged, or notifying people.
 
@@ -59,11 +59,11 @@ built-in or command, a target for an enabled built-in, and the maximum of 20
 hooks — and its error message comes back as a toast if the list is not
 acceptable.
 
-The five built-ins:
+The five built-ins (`registry_row` is retired and writes nothing; see its row):
 
 | Built-in | What it does |
 |---|---|
-| `registry_row` | Finds the project's row in the registry file and marks its status cell shipped, with the version. |
+| `registry_row` | Retired. It writes no registry row and no plan record: the README table and HISTORY.md are generated exports, and shipped work is recorded by release. A hook list that still names it loads, and the step is recorded as skipped, saying the built-in is retired. |
 | `parity_issue` | Opens a parity issue in the companion repository, titled by the title template, with the notify template as its body. Where it is filed: through the ship runner the merge pipeline wired (today `gh issue create`), or — when the daemon resolves the project's remote to a configured [git host](git-hosts.md) and hands that host to the pipeline (the `github` or `gitlab` kinds) — through the host's own issue creation (`gh` / `glab`). A host-filed issue is one of the operations the daemon audit-logs as `host_git_operation`. |
 | `tag` | Tags the release `vVERSION`; skips rather than fails when the tag already exists. |
 | `notify` | Sends the rendered message through the daemon's notifier (its alert channel); the step fails rather than drops the message when no notifier is wired. |
@@ -104,8 +104,8 @@ is left as written.
 
 | Key | Used by | Meaning |
 |---|---|---|
-| `registry_file` | `registry_row` | The registry file, relative to the project, whose row is updated. May contain `{project}`. |
-| `registry_row_pattern` | `registry_row` | The text that must match exactly one row of that file; the row's status cell is what gets updated. May contain `{project}` and `{version}`. |
+| `registry_file` | `registry_row` | Retired with the built-in; kept readable and no longer used by a ship. |
+| `registry_row_pattern` | `registry_row` | Retired with the built-in; kept readable and no longer used by a ship. |
 | `companion_repository` | `parity_issue` | The owner/name the issue is filed in — the companion, never the project that was merged. |
 | `issue_title_template` | `parity_issue` | The issue's title. May contain `{project}` and `{version}`. |
 | `notify_template` | `notify` | The message body. Also the parity issue's body when set — without it the issue gets a default one. May contain `{project}` and `{version}`. |

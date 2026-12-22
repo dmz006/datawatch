@@ -889,7 +889,7 @@ Exactly four words are expected after `autonomous`; anything else is answered wi
 The model routing settings are configuration keys, not commands: `configure autonomous.model_routing.refusal_mode=warn`, and the other `autonomous.model_routing.*` keys. See [howto/model-routing.md](howto/model-routing.md).
 ---
 
-### `timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>]`
+### `timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>] [release_plans=on]`
 
 Draw the Automata interval chart: when each member's work ran, what is
 blocked now, and when the rest is projected to finish. Read-only, and built
@@ -904,6 +904,7 @@ timeline
 timeline project=/srv/projects/gateway
 timeline automaton=<id>
 timeline kind=bug
+timeline release_plans=on
 ```
 
 - `project` narrows to the Automata of one project directory; `automaton` to
@@ -913,6 +914,9 @@ timeline kind=bug
   Automata carrying that tag, by its id or its name (an unknown tag is refused
   with `tag not found`). A mistake in the arguments is answered with the
   usage line and nothing is sent to the daemon.
+- `release_plans=on` (off unless given; `off` is also accepted) groups each
+  project's Automata under a heading per release plan, the others after them.
+  The CLI flag is `--release-plans`.
 
 **What the reply shows:**
 - a header line with the chart date and the counts of projects, Automata,
@@ -1422,6 +1426,17 @@ datawatch schedule spawn --at 23:00 --shell "rsync -avz /data /backup"
 
 `schedule list` shows run history: FIRES / LAST-FIRE / LAST-RESULT columns (values: `spawned`, `skipped`, `failed`).
 
+### `datawatch result [put | get | list | delete]`
+
+The [agent result store](datawatch-definitions.md#agent-result-store): named JSON results that agents pass to each other.
+
+| Subcommand | What it does |
+|---|---|
+| `datawatch result put <name> <json-object> [--ttl <seconds>]` | Store or replace an entry, through the running daemon |
+| `datawatch result get <name>` | Print one entry. Reads the file, so no daemon is needed |
+| `datawatch result list [--prefix <text>]` | List entries. Reads the file |
+| `datawatch result delete <name>` | Delete one entry, through the running daemon |
+
 ### `datawatch schedule-results [list | history | post]`
 
 Read and post the structured result panel for scheduled jobs — the same data the PWA result panel and the MCP `post_result` / `schedule_results_list` tools operate on.
@@ -1636,7 +1651,7 @@ PRD lifecycle — full CRUD parity with the REST + MCP surfaces.
 | `progress-trend [--days <n>] [--tag <id>]... [--tag-match any\|all] [--json]` | How the completion range moved over the saved daily snapshots (1 to 365 days, default 30); `--tag` is repeatable and scopes the tags the reply reports. `GET /api/autonomous/progress/trend`; chat: `progress trend [days] [tag=<id> ...] [tag_match=<any\|all>]` |
 | `progress [--json] [--automation <id>] [--tag <id>] [--since <date>] [--until <date>]` | Automata progress: counts by kind, work left (known and estimated, shown separately), the completion range with its methods, lead time and inactive windows. `--json` prints the `GET /api/autonomous/progress` body untouched; chat: `progress [automation=<id>] [tag=<id>] [since=<date>]` |
 | `progress-trend [--days <n>] [--json]` | How the completion range moved over the saved daily snapshots (1 to 365 days, default 30); `GET /api/autonomous/progress/trend`; chat: `progress trend [days]` |
-| `timeline [--json] [--project <dir>] [--automaton <id>] [--stage <id>] [--kind <kind>] [--tag <id>]` | Draw the Automata timeline as text bars: one line per member, every bar scaled to the same span — `#` work, `X` blocked time, `~` waiting time, `T` the today marker column, `P` the projected finish line; `--json` prints the `GET /api/autonomous/timeline` body untouched; chat: `timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>]`. See [howto/automata-timeline.md](howto/automata-timeline.md) |
+| `timeline [--json] [--project <dir>] [--automaton <id>] [--stage <id>] [--kind <kind>] [--tag <id>] [--release-plans]` | Draw the Automata timeline as text bars: one line per member, every bar scaled to the same span — `#` work, `X` blocked time, `~` waiting time, `T` the today marker column, `P` the projected finish line; `--json` prints the `GET /api/autonomous/timeline` body untouched; `--release-plans` groups each project's Automata under their release plans; chat: `timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>] [release_plans=on]`. See [howto/automata-timeline.md](howto/automata-timeline.md) |
 | `lane-fill [--limit <n>] [--json]` | Lane fill: each GPU and Claude lane with what it is running or why it is idle, a `Lane counts:` line (effective, configured and source for each lane kind, for example `gpu 2 of 2 (config), claude 1 of 3 (LLM caps)`), a `Mode per lane kind:` line when a kind's mode differs from the base mode, the queued eligible counts, a `Waiting with no live work (their lane is left idle for the next eligible work)` block with one line per running Automaton that holds no live work (its reason code is `waiting_review_merge`, `merge_stalled` or `no_task_startable`), and the newest decisions; a decision that refused an Automaton shows its reason code in brackets in front of the reason text, for example `[stale] Automaton last updated 101 hours ago, older than the 72 hour stale limit` (`--limit` 1 to 1000, default 50). `--json` prints the `GET /api/autonomous/lane-fill` body untouched; a bad `--limit` is refused before anything is sent |
 | `lane-utilization [--window <duration>] [--bucket <n>] [--decisions <n>] [--json]` | How the lanes were used over a window ending now: one line per lane with a 20-cell bar of busy share and the percent, an `[idle with eligible work ...]` marker for a lane that sat idle while work it could take was queued, the runs count and the mean queue wait; then the backend mix, a `Verifier slots:` line (total, in use, free) when a verifier pool has a limit, the lane fill mode with its newest decisions, and plan usage in points and tokens (never dollars). `--window` is a duration such as `6h`, `24h` or `7d` from 1h to 30d (default 24h), `--bucket` 1 to 288 (default 24), `--decisions` 1 to 20 (default 20). `--json` prints the `GET /api/autonomous/lane-utilization` body untouched; a bad flag is refused before anything is sent |
 | `merge-shadow status` / `merge-shadow compare <automaton-id>` | Merge shadow (Phase 4, shadow mode): `status` prints the matched / different comparison counts per release size (`patch`, `minor`, `major`, `none`) summed over all projects, plus `agreement streak N of T (met|not met, C compared)` per project that has stored comparisons, or the one line `no merge shadow comparison exists yet`; `compare <automaton-id>` prints that Automaton's comparison — release size, matched / different / not-compared counts, and each difference as `<field> [<severity>]: planned “\<planned\>”, landed “\<landed\>”` — or `no merge shadow comparison exists for Automaton <id>`. Read-only: `GET /api/autonomous/merge/shadow`; chat: `autonomous merge-shadow` (one summary line with a `streak:` part, or `No merge comparisons yet`). Walkthrough: [howto/merge-shadow.md](howto/merge-shadow.md) |
@@ -1702,7 +1717,7 @@ own section above), and
 
 Comm channel for the project link: `automaton project <id> <name|clear>` links an Automaton to a configured project (or clears the link), and `automaton project-backfill [apply]` reports which unlinked Automata belong to the datawatch project (`apply` writes the links). Both also work as `autonomous project ...` and `autonomous project-backfill ...`. See `docs/howto/projects-tab.md`.
 
-Comm channel for the timeline chart: `timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>]`
+Comm channel for the timeline chart: `timeline [project=<dir>] [automaton=<id>] [stage=<id>] [kind=<kind>] [tag=<id>] [release_plans=on]`
 (see its own section above) replies with the summary the CLI draws its text
 bars from: the counts line, then one line per Automaton with its done and
 blocked members and its finished or projected date.
@@ -1843,7 +1858,7 @@ Project + cluster profile CRUD (F10 sprint 2).
 | `set <name> [--owner …] [--repository …] [--default-branch …] [--target …] [--weekly-share N] [--branch-retention-days N] [--major-trigger …]` | Change only the flags given; the other fields — description included — keep their stored value |
 | `arcs <name> [--set id:priority:state,…]` | Print the plans in order, or replace them (`--set ""` clears). Deprecated old name and plan list (arcs): the registry plan records replace it, see `datawatch plans migrate [--apply]` and [howto/plan-records](howto/plan-records.md#building-plans-from-arcs-and-rows) |
 | `history <name> [--limit N] [--cursor …]` | One page of finished Automata, daily progress and Gantt rows |
-| `timeline <name> [--level arcs\|automata\|tasks] [--parent <arc>\|none] [--automaton <id>] [--focus <arc>\|none] [--limit N] [--cursor …]` | One level of the project timeline: start, end and status (completed, running, waiting, blocked, failed or cancelled) per plan, Automaton and task, with task dependencies and Automaton chain edges (the CLI prints the daemon reply unchanged; a release plan's items carry `theme`, and chat groups them under their theme); chat: `project timeline <name> [level=…] [parent=…] [automaton=…] [focus=…] [limit=…] [cursor=…]`. See [howto/projects-tab.md](howto/projects-tab.md#the-project-timeline) |
+| `timeline <name> [--level arcs\|automata\|tasks] [--parent <arc>\|none] [--release-plan <id>] [--automaton <id>] [--focus <arc>\|none] [--limit N] [--cursor …]` | One level of the project timeline: start, end and status (completed, running, waiting, blocked, failed or cancelled) per plan, Automaton and task, with task dependencies and Automaton chain edges (the CLI prints the daemon reply unchanged; a release plan's items carry `theme`, and chat groups them under their theme; `--release-plan <id>` with `--level automata --parent <automation id>` reads the Automata of an Automation item inside that release plan, where one that never started has no bar); chat: `project timeline <name> [level=…] [parent=…] [release_plan=…] [automaton=…] [focus=…] [limit=…] [cursor=…]`. See [howto/projects-tab.md](howto/projects-tab.md#the-project-timeline) |
 
 The target's definition of done and the lane defaults are set through REST or MCP
 (`project_upsert`), not by a flag.

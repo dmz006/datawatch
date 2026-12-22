@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/config"
 )
 
 // 06-F061: a per-task worktree has the verification script library (lib.sh).
@@ -74,5 +76,39 @@ func TestATaskWorktreeForATaskWithNoScriptStillGetsTheHelpers(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(path, ".datawatch", "verify", "lib.sh")); err != nil {
 		t.Errorf("lib.sh missing from the task worktree: %v", err)
+	}
+}
+
+// docs/howto/automaton-worktree-cleanup.md "Task worktrees and task branches": a verification
+// script that still has an identical copy does not keep a task worktree.
+func TestCancelRemovesATaskWorktreeWithAVerifyFileFromTheMainCheckout(t *testing.T) {
+	repo, wtDir, prd := prdWorktreeFixture(t)
+	writeRestoreTestScript(t, filepath.Join(repo, ".datawatch", "verify"), "lib.sh", "have_lib() { return 0; }\n")
+	m, _ := buildManager(t, repo, config.CleanupModeOn, 0)
+	on := true
+	m.mu.Lock()
+	m.cfg.WorktreeDir = wtDir
+	m.cfg.Parallel.WorktreePerTask = &on
+	m.mu.Unlock()
+	prd.Status = PRDRunning
+	prd.Story = []Story{{ID: "s1", PRDID: prd.ID, Title: "story", Tasks: []Task{
+		{ID: "task0001", StoryID: "s1", PRDID: prd.ID, Title: "do it", Status: TaskCompleted},
+	}}}
+	if err := m.Store().SavePRD(prd); err != nil {
+		t.Fatal(err)
+	}
+	task := &prd.Story[0].Tasks[0]
+	if err := m.ensureTaskWorktreeFor(prd, task); err != nil {
+		t.Fatal(err)
+	}
+	path := task.WorktreePath
+	if _, err := os.Stat(filepath.Join(path, ".datawatch", "verify", "lib.sh")); err != nil {
+		t.Fatalf("lib.sh not in the task worktree: %v", err)
+	}
+	if err := NewAPI(m).Cancel(prd.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("task worktree kept although its only extra file is the daemon's copy (stat err=%v)", err)
 	}
 }

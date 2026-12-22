@@ -6205,15 +6205,9 @@ func runStart(cmd *cobra.Command, _ []string) error {
 					// this path, unlike handleWorktreeCompletion's.
 					if s.AgentID != "" {
 						if agent := agentMgr.Get(s.AgentID); agent != nil && agent.Result != nil {
-							if agent.Result.Branch != "" {
-								// Resolved as handleAgentBootstrap built this worker's BootstrapGit:
-								// a cluster worker leaves no local clone to read an origin from.
-								var repoURL, provider, base string
-								if proj := agentMgr.GetProjectFor(s.AgentID); proj != nil {
-									repoURL, provider, base = proj.Git.URL, proj.Git.Provider, proj.Git.Branch
-								}
-								autonomousMgrRef.RecordClusterWorkerBranch(prd, agent.Result.Branch, repoURL, provider, base)
-							}
+							// Resolved as handleAgentBootstrap did for this worker's own
+							// BootstrapGit.
+							takeWorkerBranch(autonomousMgrRef, prd, agent.Result.Branch, agentMgr.GetProjectFor(s.AgentID))
 							if agent.Result.CommitSHA != "" {
 								autonomousMgrRef.RecordClusterWorkerPush(prd, task.ID, agent.Result.Branch, agent.Result.CommitSHA)
 							}

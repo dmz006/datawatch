@@ -95,7 +95,7 @@ extracted learning becomes searchable context for future work.
 
 | Role | Source | Description |
 |------|--------|-------------|
-| `session` | Auto-save on completion | Task + summary of what was accomplished |
+| `session` | Auto-save on completion and on captured responses | The session id (a pointer to the session record), and a completion line or the prompt and response |
 | `manual` | `remember:` command | User-created notes and context |
 | `learning` | Auto-extracted on completion | Key decisions, patterns, and gotchas |
 | `output_chunk` | Auto-indexed on completion | Searchable segments of session output |
@@ -103,7 +103,7 @@ extracted learning becomes searchable context for future work.
 ### How It Works
 
 1. **On session completion** (when `auto_save` is enabled):
-   - The task description and a summary are embedded and stored
+   - The session id and a summary are embedded and stored. The task is not copied into memory; it stays in the session's own record
    - Session output is chunked and each chunk is embedded for granular search
    - If `learnings_enabled`, key decisions are extracted and stored separately
 
@@ -489,7 +489,7 @@ automatically writes `.claude/settings.local.json` in the project dir before
 launching Claude Code. This installs:
 
 - **Save hook**: Every 15 messages, extracts recent exchanges and saves to memory
-- **Pre-compact hook**: Before context compression, saves topic summary (nothing when there are no topics)
+- **Pre-compact hook**: Before context compression, saves a short list of topics taken from your messages. When it finds no topic it saves nothing
 
 The installer writes `.claude/settings.local.json` in the project. It installs
 **nothing**, and says why in the daemon log (`[memory] ... not installed`), for a home

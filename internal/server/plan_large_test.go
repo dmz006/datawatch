@@ -215,3 +215,65 @@ func testTimelineLoadsReleasePlanByLevel(t *testing.T) {
 	}
 	get("?level=automata&parent="+largePlanID, http.StatusNotFound)
 }
+
+// Source: design 2026-11-27 A, "load by level": the top-level read at real size, as a figure with no limit.
+func TestPlanTimelineTopLevelReadAtRealSize(t *testing.T) {
+	const records, planned, chains, perChain = 1200, 900, 10, 10
+	r := newPlanRecordsRig(t)
+	_, mgr := newAutomationRESTServer(t, t.TempDir())
+	r.s.autonomousMgr = newTestAPI(mgr)
+	start := time.Date(2026, 11, 2, 8, 0, 0, 0, time.UTC)
+	end := start.Add(3 * time.Hour)
+	ids := make([]string, records)
+	for i := range ids {
+		p, err := mgr.Store().CreatePRD("spec", r.dir, "", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Status = autonomous.PRDCompleted
+		p.Story = []autonomous.Story{{ID: p.ID + "-s", Tasks: []autonomous.Task{
+			{ID: p.ID + "-k", Title: "task", Status: autonomous.TaskCompleted, StartedAt: &start, CompletedAt: &end}}}}
+		if err := mgr.Store().SavePRD(p); err != nil {
+			t.Fatal(err)
+		}
+		ids[i] = p.ID
+	}
+	direct := planned - chains*perChain
+	st := writeLargePlan(t, t.TempDir(), ids[:direct], 4)
+	for c := 0; c < chains; c++ {
+		var members []autonomous.AutomationMember
+		for _, id := range ids[direct+c*perChain : direct+(c+1)*perChain] {
+			members = append(members, autonomous.AutomationMember{PRDID: id})
+		}
+		a, err := mgr.CreateAutomation(autonomous.AutomationInput{Name: fmt.Sprintf("Chain %d", c), Members: members}, "operator")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.AttachAutomation(largePlanID, a.ID, planrecords.LinkInfo{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.s.SetPlanRecords(st)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/projects/{name}/timeline", r.s.handleProjectTimeline)
+	var out projectTimeline
+	var took time.Duration
+	var size int
+	for range 3 {
+		rec := httptest.NewRecorder()
+		began := time.Now()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/projects/datawatch/timeline", nil))
+		took, size = time.Since(began), rec.Body.Len()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("top level = %d: %s", rec.Code, rec.Body.String())
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("top-level read: %d Automata, a release plan of %d Automata and %d Automations: %s, %d rows, %d bytes",
+			records, direct, chains, took.Round(time.Millisecond), len(out.Rows), size)
+	}
+	if len(out.Rows) != 2 || out.Rows[0].ChildrenCount != direct+chains || out.Rows[1].ChildrenCount != records-planned {
+		t.Fatalf("rows = %+v", out.Rows)
+	}
+}

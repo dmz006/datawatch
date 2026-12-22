@@ -955,3 +955,82 @@ test('the conflict mode and confirm-first-N settings link to their how-to sectio
   assert.equal(docsLink('autonomous.merge_pipeline.conflict_confirm_first_n'), 'howto/merge-pipeline.md#confirm-the-first-n-model-conflicts');
   assert.equal(docsLink('settings_merge_pipeline_conflict_mode'), 'howto/merge-pipeline.md#conflict-mode');
 });
+
+const OLD_REGISTRY_STRINGS = {
+  en: [
+    "Registry file (the file whose row the registry_row hook marks shipped; {project} is substituted at run time)",
+    "Relative to the project root.",
+    "Registry row pattern (the text that must match exactly one row; {project} and {version} are substituted at run time)",
+    "The hook marks the matched row's status cell shipped with the version.",
+  ],
+  de: [
+    "Registry-Datei (Datei, deren Zeile der registry_row-Hook als Shipped markiert; {project} wird zur Laufzeit ersetzt)",
+    "Relativ zum Projekt-Root.",
+    "Registry-Zeilenmuster (Text, der genau eine Zeile treffen muss; {project} und {version} werden zur Laufzeit ersetzt)",
+    "Der Hook markiert die Statuszelle der getroffenen Zeile mit Shipped und der Version.",
+  ],
+  es: [
+    "Archivo de registro (el archivo cuya fila el hook registry_row marca como enviada; {project} se sustituye en tiempo de ejecución)",
+    "Relativo a la raíz del proyecto.",
+    "Patrón de fila de registro (el texto que debe coincidir con una sola fila; {project} y {version} se sustituyen en tiempo de ejecución)",
+    "El hook marca la celda de estado de la fila encontrada como enviada, con la versión.",
+  ],
+  fr: [
+    "Fichier de registre (le fichier dont la ligne est marquée comme livrée par le hook registry_row ; {project} est remplacé à l'exécution)",
+    "Relatif à la racine du projet.",
+    "Modèle de ligne de registre (le texte qui doit correspondre à exactement une ligne ; {project} et {version} sont remplacés à l'exécution)",
+    "Le hook marque la cellule d'état de la ligne correspondante comme livrée, avec la version.",
+  ],
+  ja: [
+    "レジストリファイル(registry_row フックが Shipped とマークする行を持つファイル;{project} は実行時に置き換えられます)",
+    "プロジェクトルートを基準とした相対パスです。",
+    "レジストリの行パターン(ちょうど1行に一致する必要があるテキスト;{project} と {version} は実行時に置き換えられます)",
+    "フックは一致した行のステータスセルをバージョン付きで Shipped とマークします。",
+  ],
+};
+const REGISTRY_KEYS = [
+  'settings_post_ship_registry_file',
+  'settings_post_ship_registry_file_hint',
+  'settings_post_ship_registry_row_pattern',
+  'settings_post_ship_registry_row_pattern_hint',
+];
+const RETIRED_DESCRIPTION = '(retired: no ship reads it)';
+
+// Source: docs/howto/post-ship-hooks.md, "The built-in targets": registry_file and registry_row_pattern are retired with the built-in, kept readable and no longer used by a ship.
+test('the registry file and row pattern labels and hints say the hook is retired in all five bundles', () => {
+  const en = bundle('en');
+  for (const k of REGISTRY_KEYS) assert.match(en[k], /[Rr]etired/, 'en ' + k);
+  for (const lang of LANGS) {
+    const b = bundle(lang);
+    REGISTRY_KEYS.forEach((k, i) => {
+      assert.ok(typeof b[k] === 'string' && b[k].length > 0, lang + ' lacks ' + k);
+      assert.notEqual(b[k], OLD_REGISTRY_STRINGS[lang][i], lang + ' ' + k + ' still has the old text');
+      if (lang !== 'en') assert.notEqual(b[k], en[k], lang + ' ' + k + ' is the English text');
+    });
+  }
+});
+
+// Source: docs/howto/post-ship-hooks.md, "The built-in targets": registry_file and registry_row_pattern are retired with the built-in, kept readable and no longer used by a ship.
+test('the two registry Settings rows carry the retired label as their fallback', () => {
+  const sandbox = loadApp();
+  const fields = vm.runInContext('GENERAL_CONFIG_FIELDS', sandbox);
+  const section = fields.find(s => s.id === 'autonomous');
+  assert.ok(section, 'autonomous section must exist');
+  const en = bundle('en');
+  for (const name of ['registry_file', 'registry_row_pattern']) {
+    const row = section.fields.find(f => f.key === 'autonomous.merge_pipeline.post_ship.' + name);
+    assert.ok(row, 'no Settings row for ' + name);
+    assert.equal(row.label, en['settings_post_ship_' + name]);
+    assert.doesNotMatch(row.label, /marks shipped/);
+  }
+});
+
+// Source: docs/howto/post-ship-hooks.md, "The built-in targets": registry_file and registry_row_pattern are retired and no ship reads them, so both openapi copies say so.
+test('both openapi copies describe the two registry keys as retired', () => {
+  for (const file of [path.join(__dirname, 'openapi.yaml'), path.join(__dirname, '..', '..', '..', 'docs', 'api', 'openapi.yaml')]) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const name of ['registry_file', 'registry_row_pattern']) {
+      assert.ok(text.includes('post_ship.' + name + '` ' + RETIRED_DESCRIPTION), path.basename(path.dirname(file)) + '/openapi.yaml: ' + name);
+    }
+  }
+});

@@ -634,7 +634,9 @@ datawatch projects timeline core-api --focus <arc-id>                 # one arc,
 - **Release plans**: a row of kind `release_plan` for each release plan. Ask
   `--level automata --parent <plan-id>` for its items: each has a `theme`, and the
   reply's `themes` list names them. A held Automation under the plan (kind
-  `automation`) opens the same way with its own id.
+  `automation`) opens the same way with its own id; add
+  `--release-plan <plan-id>` so that an Automaton that never started has no bar
+  there too, also when the Automation is one of the project's plans.
 - **Automata**: the Automata under one plan. **Tasks**: the tasks of one
   Automaton.
 - **Focus**: one plan's Automata and all their tasks in a single reply. It is not
@@ -667,7 +669,9 @@ never signals, stops or ends a session or an Automaton.
 **Which Automata belong to a plan, and to the project.** The explicit project link
 on the Automaton comes first. Matching by project directory is only a fallback,
 used when an Automaton carries no explicit link. An Automaton that no plan holds
-sits in the `unassigned` group.
+sits in the `unassigned` group. A release plan holds an Automaton directly or
+through an Automation it holds (the Automaton's own Automation link, else the
+Automation's member list), and such an Automaton is not in that group.
 
 The same read is available over REST, MCP and chat:
 
@@ -958,7 +962,7 @@ surfaces below.
 | `PUT /api/projects/{name}/arcs` | Replace the ordered plans (a bare array or `{"arcs": [...]}`); 404 for an unknown project |
 | `GET /api/projects/{name}/rollup?window=7` | Roll-up: plans in order, Automata, tasks, points, throughput; `window` 1 to 365 days |
 | `GET /api/projects/{name}/history?limit=50&cursor=…` | History page and Gantt rows |
-| `GET /api/projects/{name}/timeline?level=arcs\|automata\|tasks&parent=…&automaton=…&focus=…&limit=50&cursor=…` | One level of the project timeline: start, end, status and release per plan, Automaton and task, `depends_on` on tasks and `edges` between Automata; 400 for a bad level, limit, cursor or a missing `automaton`; 404 for an unknown project, plan or Automaton |
+| `GET /api/projects/{name}/timeline?level=arcs\|automata\|tasks&parent=…&release_plan=…&automaton=…&focus=…&limit=50&cursor=…` | One level of the project timeline: start, end, status and release per plan, Automaton and task, `depends_on` on tasks and `edges` between Automata; 400 for a bad level, limit, cursor or a missing `automaton`; 404 for an unknown project, plan or Automaton |
 | `GET /api/projects/{name}/policy/effective?automaton=<id>` | Effective policy with the tier of each setting |
 | `DELETE /api/projects/{name}` | Remove the alias; the directory is not touched |
 
@@ -989,7 +993,7 @@ capability; a federated peer is checked against the same two.
 | `project_set_arcs` | `name`, `arcs` (required) | Replace the plans; `[]` clears them |
 | `project_rollup` | `name`; `window` | The roll-up |
 | `project_history` | `name`; `limit`, `cursor` | One history page |
-| `project_timeline` | `name`; `level`, `parent`, `automaton`, `focus`, `limit`, `cursor` | One level of the project timeline (plans by default) |
+| `project_timeline` | `name`; `level`, `parent`, `release_plan`, `automaton`, `focus`, `limit`, `cursor` | One level of the project timeline (plans by default) |
 | `project_policy_effective` | `name`; `automaton` | Effective policy with tiers |
 | `project_alias_delete` | `name` | Remove the alias |
 
@@ -1020,7 +1024,7 @@ Example call, set the plans:
 | `datawatch projects arcs <name>` | Print the plans in order |
 | `datawatch projects arcs <name> --set id:priority:state,…` | Replace the plans; `--set ""` clears them |
 | `datawatch projects history <name> [--limit N] [--cursor …]` | History page |
-| `datawatch projects timeline <name> [--level arcs\|automata\|tasks] [--parent <arc>\|none] [--automaton <id>] [--focus <arc>\|none] [--limit N] [--cursor …]` | One level of the project timeline |
+| `datawatch projects timeline <name> [--level arcs\|automata\|tasks] [--parent <arc>\|none] [--release-plan <id>] [--automaton <id>] [--focus <arc>\|none] [--limit N] [--cursor …]` | One level of the project timeline |
 | `datawatch projects policy …` | Policy verbs; see [project-automation-policy](project-automation-policy.md) |
 | `datawatch projects delete <name>` | Remove the alias; the directory is not touched |
 
@@ -1035,7 +1039,7 @@ Send these from Signal, Telegram or another connected channel:
 | `project show <name>` | Record fields, one per line; `-` for unset |
 | `project arcs <name>` | Plans in order |
 | `project progress <name>` | Roll-up: tasks, points and throughput per plan |
-| `project timeline <name> [level=arcs\|automata\|tasks] [parent=<arc>\|none] [automaton=<id>] [focus=<arc>\|none] [limit=<n>] [cursor=<c>]` | One line per row: kind, title, start and end (`now` while running), then `[status]`, `depends on …` and `release …` when present; Automaton chain edges follow as `from -> to (chain)` lines; a release plan's items are grouped under a `theme <name>` line; says how to continue when more rows exist |
+| `project timeline <name> [level=arcs\|automata\|tasks] [parent=<arc>\|none] [release_plan=<id>] [automaton=<id>] [focus=<arc>\|none] [limit=<n>] [cursor=<c>]` | One line per row: kind, title, start and end (`now` while running), then `[status]`, `depends on …` and `release …` when present; Automaton chain edges follow as `from -> to (chain)` lines; a release plan's items are grouped under a `theme <name>` line; says how to continue when more rows exist |
 | `project set <name> <field> <value>` | Set one field: `owner`, `repository`, `default_branch`, `description`, `default_backend`, `major_trigger`, `weekly_share`, `branch_retention_days` |
 | `project policy <name> [automaton]` | Effective policy (see [project-automation-policy](project-automation-policy.md)) |
 

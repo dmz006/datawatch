@@ -7,6 +7,7 @@ import (
 )
 
 // Source: feature 05-F037 line 3, a panic in one chat router must not end the daemon.
+// Stand-in: a panicking func replaces r.Run; the four call sites in runStart are covered only by a later daemon run.
 func TestRunRouterGuarded_PanicIsContained(t *testing.T) {
 	var err error
 	func() {

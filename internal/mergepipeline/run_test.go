@@ -585,15 +585,15 @@ func TestBuiltInPostShipHooksReachTheirWiring(t *testing.T) {
 	}
 	got := stepResults(res.Run)
 	for name, want := range map[string]string{
-		"row": autonomous.MergeStepOK, "taghook": autonomous.MergeStepOK, "say": autonomous.MergeStepOK,
+		"row": autonomous.MergeStepSkipped, "taghook": autonomous.MergeStepOK, "say": autonomous.MergeStepOK,
 		"warp": autonomous.MergeStepFailed, // unknown built-in: on its step, result unchanged
 	} {
 		if got[name] != want {
 			t.Errorf("steps %v", got)
 		}
 	}
-	if !strings.Contains(getFile(t, dir, "registry.md"), "| p | Shipped 1.2.3 |") {
-		t.Errorf("registry not updated: %q", getFile(t, dir, "registry.md"))
+	if strings.Contains(getFile(t, dir, "registry.md"), "Shipped") {
+		t.Errorf("the retired registry_row hook wrote the registry: %q", getFile(t, dir, "registry.md"))
 	}
 	if strings.Join(ship.calls, "|") != "push main v1.2.3|tag v1.2.3" {
 		t.Errorf("ship calls %v", ship.calls)

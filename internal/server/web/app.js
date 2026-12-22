@@ -5306,6 +5306,7 @@ function _projectsGanttUrl(name, key, row, cursor) {
   if (!key) q += '&level=arcs';
   else if (key === _PROJECTS_GANTT_NONE_KEY) q += '&level=automata&parent=none';
   else if (row && ['arc', 'release_plan', 'automation'].includes(row.kind)) q += '&level=automata&parent=' + encodeURIComponent(row.id);
+  if (row && row.release_plan) q += '&release_plan=' + encodeURIComponent(row.release_plan);
   if (cursor) q += '&cursor=' + encodeURIComponent(cursor);
   return '/api/projects/' + encodeURIComponent(name) + '/timeline' + q;
 }
@@ -5341,6 +5342,8 @@ function _projectsGanttFetch(g, key, append) {
   const readPage = (cur, hops, acc) => apiFetch(_projectsGanttUrl(g.name, key, row, cur)).then(r => {
     if (!live()) return null;
     const b = _projectsGanttBody(r);
+    // An Automation can also be a plan of the project, so its row remembers which release plan it sits in.
+    if (row && row.kind === 'release_plan') b.rows.forEach(x => { x.release_plan = row.id; });
     if (plan) {
       b.rows = b.rows.filter(x => x.kind === 'arc' && x.id === plan);
       b.edges = []; // one row has no edge to another
@@ -28307,8 +28310,8 @@ const GENERAL_CONFIG_FIELDS = [
     { label: 'Post-ship hooks', labelKey: 'post_ship_card_title', docsKey: 'post_ship_card_title', type: 'group' },
     { key: 'autonomous.merge_pipeline.post_ship.enabled', label: 'Post-ship hooks (run the enabled hooks once a merge pipeline succeeds; off by default)', labelKey: 'settings_post_ship_enabled', hintKey: 'settings_post_ship_enabled_hint', docsKey: 'settings_post_ship_enabled', type: 'toggle' },
     { key: 'autonomous.merge_pipeline.post_ship.hooks', label: 'Post-ship hook list (the hooks in run order, each with its own switch)', labelKey: 'settings_post_ship_hooks', hintKey: 'settings_post_ship_hooks_hint', docsKey: 'settings_post_ship_hooks', type: 'post_ship_hooks' },
-    { key: 'autonomous.merge_pipeline.post_ship.registry_file', label: 'Registry file (the file whose row the registry_row hook marks shipped; {project} is substituted at run time)', labelKey: 'settings_post_ship_registry_file', hintKey: 'settings_post_ship_registry_file_hint', docsKey: 'settings_post_ship_registry_file', type: 'text', placeholder: 'docs/registry.md' },
-    { key: 'autonomous.merge_pipeline.post_ship.registry_row_pattern', label: 'Registry row pattern (the text that must match exactly one row; {project} and {version} are substituted at run time)', labelKey: 'settings_post_ship_registry_row_pattern', hintKey: 'settings_post_ship_registry_row_pattern_hint', docsKey: 'settings_post_ship_registry_row_pattern', type: 'text', placeholder: 'myproject' },
+    { key: 'autonomous.merge_pipeline.post_ship.registry_file', label: 'Registry file (retired: no ship reads it)', labelKey: 'settings_post_ship_registry_file', hintKey: 'settings_post_ship_registry_file_hint', docsKey: 'settings_post_ship_registry_file', type: 'text', placeholder: 'docs/registry.md' },
+    { key: 'autonomous.merge_pipeline.post_ship.registry_row_pattern', label: 'Registry row pattern (retired: no ship reads it)', labelKey: 'settings_post_ship_registry_row_pattern', hintKey: 'settings_post_ship_registry_row_pattern_hint', docsKey: 'settings_post_ship_registry_row_pattern', type: 'text', placeholder: 'myproject' },
     { key: 'autonomous.merge_pipeline.post_ship.companion_repository', label: 'Companion repository (repository the parity_issue hook opens the issue in)', labelKey: 'settings_post_ship_companion_repository', hintKey: 'settings_post_ship_companion_repository_hint', docsKey: 'settings_post_ship_companion_repository', type: 'text', placeholder: 'owner/parity-tracker' },
     { key: 'autonomous.merge_pipeline.post_ship.issue_title_template', label: 'Issue title template (the title the parity_issue hook files; {project} and {version} are substituted at run time)', labelKey: 'settings_post_ship_issue_title_template', hintKey: 'settings_post_ship_issue_title_template_hint', docsKey: 'settings_post_ship_issue_title_template', type: 'text', placeholder: 'Parity: {project} {version}' },
     { key: 'autonomous.merge_pipeline.post_ship.notify_template', label: 'Notify template (the message the notify hook sends; {project} and {version} are substituted at run time)', labelKey: 'settings_post_ship_notify_template', hintKey: 'settings_post_ship_notify_template_hint', docsKey: 'settings_post_ship_notify_template', type: 'textarea' },
@@ -46755,7 +46758,7 @@ function _tlTagOptions(data) {
 
 window._timelineCardState = {
   status: 'loading', data: null, error: '', fetchedAt: 0, attemptedAt: 0,
-  inflight: null, filters: { project: '', automation: '', stage: '', kind: '', tag: '' },
+  inflight: null, filters: { project: '', automation: '', stage: '', kind: '', tag: '', release_plans: '' },
 };
 const TL_MIN_REFETCH_MS = 5000;
 
@@ -46775,6 +46778,7 @@ window.loadTimelineCard = function(force) {
   if (st.filters.stage) q.push('stage=' + encodeURIComponent(st.filters.stage));
   if (st.filters.kind) q.push('kind=' + encodeURIComponent(st.filters.kind));
   if (st.filters.tag) q.push('tag=' + encodeURIComponent(st.filters.tag));
+  if (st.filters.release_plans) q.push('release_plans=true');
   const url = '/api/autonomous/timeline' + (q.length ? '?' + q.join('&') : '');
   st.inflight = apiFetch(url).then(d => {
     st.data = (d && typeof d === 'object') ? d : null;
@@ -46844,6 +46848,23 @@ function _tlSelect(which, value, options) {
   return `<select class="timeline-card-filter" data-tl-filter="${which}" aria-label="${escHtml(label)}" title="${escHtml(label)}" onchange="window._timelineCardFilter(this.dataset.tlFilter, this.value)" style="font-size:11px;padding:1px 4px;border:1px solid var(--border,#3a3a44);border-radius:6px;background:var(--bg1,#16161c);color:var(--text,#e5e5ea);">${opts}</select>`;
 }
 
+function _tlProjectBlocks(automata, plans, today) {
+  const block = a => window.timelineAutomatonBlock(a, { today });
+  let rest = automata;
+  const held = plans.map(rp => {
+    const ids = (rp && rp.automaton_ids) || [];
+    const mine = rest.filter(a => ids.includes(a.id));
+    if (!mine.length) return '';
+    rest = rest.filter(a => !ids.includes(a.id));
+    const title = String(rp.title || rp.id || '') + (rp.release ? ' (' + rp.release + ')' : '');
+    return `<div class="timeline-release-plan" data-release-plan="${escHtml(String(rp.id || ''))}" style="border-left:2px solid var(--border,#3a3a44);padding-left:6px;margin:4px 0;">
+      <div style="font-size:10px;font-weight:600;">${escHtml(title)}</div>
+      ${mine.map(block).join('')}
+    </div>`;
+  }).join('');
+  return held + rest.map(block).join('');
+}
+
 // timelineCardHtml — pure: (state, filters) → HTML. State: status
 // 'loading'|'ok'|'stale'|'failed', data, error, fetchedAt.
 window.timelineCardHtml = function(state) {
@@ -46851,9 +46872,10 @@ window.timelineCardHtml = function(state) {
   const f = state.filters || {};
   const automata = _tlVisible(state.data, f);
   const projects = automata.map(a => a.project || '').filter(p => p).filter((p, i, all) => all.indexOf(p) === i);
+  const plans = (f.release_plans && state.data && state.data.release_plans) || [];
   const rows = projects.map(p => `<div class="timeline-card-project" data-project="${escHtml(p)}">
     <div style="font-size:10px;font-weight:600;color:var(--text2,#8b8b96);margin:6px 0 2px;">${escHtml(p)}</div>
-    ${automata.filter(a => (a.project || '') === p).map(a => window.timelineAutomatonBlock(a, { today: state.data && state.data.today })).join('')}
+    ${_tlProjectBlocks(automata.filter(a => (a.project || '') === p), plans, state.data && state.data.today)}
   </div>`).join('');
 
   let body;
@@ -46871,6 +46893,7 @@ window.timelineCardHtml = function(state) {
     ${_tlSelect('stage', f.stage, _tlStageOptions(state.data))}
     ${_tlSelect('kind', f.kind, TL_ACTIVE_KINDS)}
     ${_tlSelect('tag', f.tag, _tlTagOptions(state.data))}
+    <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" class="timeline-card-check" data-tl-filter="release_plans"${f.release_plans ? ' checked' : ''} onchange="window._timelineCardFilter(this.dataset.tlFilter, this.checked ? 'true' : '')">${escHtml(t('timeline_card_filter_release_plans'))}</label>
   </div>`;
 
   return `<div class="timeline-card" data-timeline-status="${escHtml(state.status || 'loading')}" style="font-size:11px;">

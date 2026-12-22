@@ -46,7 +46,8 @@ remember: never use sync.Map for the session store — caused race conditions
 
 ### Auto-save on session completion
 When `memory.auto_save` is true (default), every completed session automatically
-saves its task + summary + output chunks to memory. No action needed.
+saves a summary and its output chunks to memory. The summary holds the session id,
+which points to the session record, and not the task. No action needed.
 
 ### Claude Code hooks — continuous saving
 When `memory.auto_hooks` is true (default), every Claude Code session gets

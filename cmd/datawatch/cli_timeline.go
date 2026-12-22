@@ -1,4 +1,4 @@
-// datawatch autonomous timeline [--json] [--project DIR] [--automaton ID] [--stage ID] [--kind KIND] [--tag ID]
+// datawatch autonomous timeline [--json] [--project DIR] [--automaton ID] [--stage ID] [--kind KIND] [--tag ID] [--release-plans]
 //
 // Draw the Automata timeline as text bars from the daemon: one line per
 // member, every bar scaled to the same chart span, blocked time in 'X', the
@@ -17,7 +17,7 @@ import (
 )
 
 func newAutonomousTimelineCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, releasePlans bool
 	var project, automaton, stage, kind, tag string
 	c := &cobra.Command{
 		Use:   "timeline",
@@ -29,6 +29,9 @@ func newAutonomousTimelineCmd() *cobra.Command {
 				if v != "" {
 					q.Set(k, v)
 				}
+			}
+			if releasePlans {
+				q.Set("release_plans", "true")
 			}
 			body, err := progressGet("/api/autonomous/timeline", q)
 			if err != nil {
@@ -43,6 +46,7 @@ func newAutonomousTimelineCmd() *cobra.Command {
 	c.Flags().StringVar(&stage, "stage", "", "draw only this stage (id or title)")
 	c.Flags().StringVar(&kind, "kind", "", "draw only the Automata of this kind")
 	c.Flags().StringVar(&tag, "tag", "", "draw only the Automata carrying this tag (name or id)")
+	c.Flags().BoolVar(&releasePlans, "release-plans", false, "group each project's Automata under their release plans")
 	return c
 }
 

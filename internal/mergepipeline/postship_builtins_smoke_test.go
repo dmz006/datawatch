@@ -247,9 +247,13 @@ func TestSmokeBuiltinPostShipHooksRunAfterDeploy(t *testing.T) {
 	if texts := nf.delivered(); len(texts) != 1 || texts[0] != "smoke 1.2.3 is live" {
 		t.Errorf("notifications %v: the notify built-in must deliver the rendered template once", texts)
 	}
-	reg := getFile(t, dir, "registry.md")
-	if !strings.Contains(reg, "| smoke | Shipped 1.2.3 |") {
-		t.Errorf("registry not marked shipped: %q", reg)
+	if reg := getFile(t, dir, "registry.md"); strings.Contains(reg, "Shipped") {
+		t.Errorf("the retired registry_row hook wrote the registry: %q", reg)
+	}
+	for _, s := range res.Run.Steps {
+		if s.Step == "registry-row" && !strings.Contains(s.Detail, "retired") {
+			t.Errorf("the registry_row step must say it is retired: %+v", s)
+		}
 	}
 
 	// 4) the fixed clock is what the record carries
@@ -307,7 +311,7 @@ func TestSmokeFailingBuiltinHooksAreRecordedWithoutFailingTheShip(t *testing.T) 
 	if got["say"] != "failed" {
 		t.Errorf("the refused delivery must be recorded as a failed step: %v", got)
 	}
-	if got["registry-row"] != "ok" {
+	if got["registry-row"] != "skipped" {
 		t.Errorf("a hook listed after a failing one must still run: %v", got)
 	}
 	if ship.issueCount() != 0 {
@@ -316,8 +320,8 @@ func TestSmokeFailingBuiltinHooksAreRecordedWithoutFailingTheShip(t *testing.T) 
 	if texts := nf.delivered(); len(texts) != 0 {
 		t.Errorf("a refused notification must not be delivered: %v", texts)
 	}
-	if !strings.Contains(getFile(t, dir, "registry.md"), "Shipped") {
-		t.Errorf("the later hook's work is missing from the registry: %q", getFile(t, dir, "registry.md"))
+	if strings.Contains(getFile(t, dir, "registry.md"), "Shipped") {
+		t.Errorf("the retired registry_row hook wrote the registry: %q", getFile(t, dir, "registry.md"))
 	}
 	// the failed steps carry a detail (redacted) and a finished end
 	for _, s := range res.Run.Steps {
@@ -363,7 +367,7 @@ func TestSmokeDisabledBuiltinHooksDoNothing(t *testing.T) {
 	if _, ran := got["say"]; ran {
 		t.Errorf("a disabled hook must record no step: %v", got)
 	}
-	if got["registry-row"] != "ok" {
+	if got["registry-row"] != "skipped" {
 		t.Errorf("the enabled hook must run: %v", got)
 	}
 	for _, c := range ship.calls {

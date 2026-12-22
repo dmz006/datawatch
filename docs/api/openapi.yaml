@@ -1211,7 +1211,7 @@ paths:
         set for one project as `autonomous.merge_pipeline.projects.<project>.<key>`;
         null clears a key back to its default, and null on
         `autonomous.merge_pipeline.projects.<project>` removes that project's overrides.
-        The post-ship hook keys are global for every project and take no projects.<project> prefix: `autonomous.merge_pipeline.post_ship.enabled` (true|false; default false, and no hook runs while it is false), `autonomous.merge_pipeline.post_ship.registry_file` (the registry_row built-in's registry file, relative to the project) and `autonomous.merge_pipeline.post_ship.registry_row_pattern` (its row line template), `autonomous.merge_pipeline.post_ship.companion_repository` (the owner/name the parity_issue built-in files its issue in) and `autonomous.merge_pipeline.post_ship.issue_title_template` (its issue title), `autonomous.merge_pipeline.post_ship.notify_template` (the notify built-in's message body, and the parity_issue body; may name {project} and {version}) and `autonomous.merge_pipeline.post_ship.hooks` (a JSON array of objects; each has a non-empty unique name, exactly one of a built-in name — registry_row, parity_issue, tag or notify — or a command line, and an optional enabled flag that is false by default; at most 20). An enabled built-in is refused by name when its target is unset in the applied block, so one PUT may set the target and the hook together. 
+        The post-ship hook keys are global for every project and take no projects.<project> prefix: `autonomous.merge_pipeline.post_ship.enabled` (true|false; default false, and no hook runs while it is false), `autonomous.merge_pipeline.post_ship.registry_file` (retired: no ship reads it) and `autonomous.merge_pipeline.post_ship.registry_row_pattern` (retired: no ship reads it), `autonomous.merge_pipeline.post_ship.companion_repository` (the owner/name the parity_issue built-in files its issue in) and `autonomous.merge_pipeline.post_ship.issue_title_template` (its issue title), `autonomous.merge_pipeline.post_ship.notify_template` (the notify built-in's message body, and the parity_issue body; may name {project} and {version}) and `autonomous.merge_pipeline.post_ship.hooks` (a JSON array of objects; each has a non-empty unique name, exactly one of a built-in name — registry_row, parity_issue, tag or notify — or a command line, and an optional enabled flag that is false by default; at most 20). An enabled built-in is refused by name when its target is unset in the applied block, so one PUT may set the target and the hook together. 
         A bad merge pipeline value or an unknown key rejects the whole PUT with 400 and
         nothing is written. GET returns the values in effect under
         `autonomous.merge_pipeline`, with the per-project overrides under `projects`.
@@ -1720,6 +1720,29 @@ paths:
           description: Not found
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/autonomous/timeline:
+    get:
+      summary: Timeline chart
+      description: |
+        Read-only interval chart of the Automata, one project at a time, with
+        their stages, tasks and projected finish. Every query parameter is
+        optional. `release_plans=true` adds the `release_plans` list; without it
+        no plan data is read. The full response shape is in the daemon's served
+        spec. Needs the autonomous read capability when called by a federated peer.
+      tags: [Autonomous]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+        - {name: automaton, in: query, required: false, schema: {type: string}}
+        - {name: stage, in: query, required: false, schema: {type: string}}
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [feature, bug, other]}}
+        - {name: tag, in: query, required: false, schema: {type: string}}
+        - {name: release_plans, in: query, required: false, schema: {type: boolean}}
+      responses:
+        "200":
+          description: "`{today, projects[], counts}`; with `release_plans=true` also `release_plans[] {id, title, release, state, automaton_ids}`, the live release plans with Automata in the chart (absent when plan records are off)."
+        "403": {description: Federated peer lacks the autonomous read capability}
+        "503": {description: Autonomous is disabled}
 
   /api/autonomous/lane-fill:
     get:
@@ -6132,6 +6155,12 @@ paths:
               schema:
                 type: object
                 properties:
+                  pool_summary:
+                    type: object
+                    description: Free worker slots and where the next worker goes.
+                    properties:
+                      free_slots: {type: integer, description: "Free slots summed over the listed host and node:<name> pools that have a limit. A pool over its limit adds 0, a pool with no limit adds nothing"}
+                      next_node: {type: string, description: "The node the admission query picks for a worker start on the default backend (autonomous.execution_backend, else session.llm_backend). Empty when that start would wait or names no node"}
                   pools:
                     type: array
                     description: Pool rows. A pool with a rate ceiling also carries rate_requests, rate_tokens, rate_window_seconds, requests_in_window, tokens_in_window and rate_resets_at; a pool without one serialises as before.
@@ -13104,7 +13133,7 @@ paths:
         Returns one level of the project's timeline at a time so a client does not
         fetch every task up front. `level=arcs` (default) gives one row per arc
         spanning the earliest to the latest activity of its Automata and their
-        tasks, plus a row of kind `unassigned` for Automata no arc and no release plan holds (matched
+        tasks, plus a row of kind `unassigned` for Automata no arc and no release plan holds, directly or through an Automation it holds (matched
         by project directory only as a fallback). It also gives one row of kind
         `release_plan` per release plan, which opens on demand. `level=automata`
         lists Automata under `parent` (an arc id, or `none` for Automata with no arc);
@@ -13137,6 +13166,7 @@ paths:
         - {name: name, in: path, required: true, schema: {type: string}, description: "Project alias"}
         - {name: level, in: query, required: false, schema: {type: string, enum: [arcs, automata, tasks], default: arcs}, description: "Which level to return"}
         - {name: parent, in: query, required: false, schema: {type: string}, description: "level=automata: arc id, release plan id, Automation id, or the value none for Automata with no arc"}
+        - {name: release_plan, in: query, required: false, schema: {type: string}, description: "level=automata with an Automation id as parent: the release plan the Automation was opened in, so an Automaton that never started has no bar. 404 when that release plan does not hold the Automation"}
         - {name: automaton, in: query, required: false, schema: {type: string}, description: "level=tasks: the Automaton id"}
         - {name: focus, in: query, required: false, schema: {type: string}, description: "One arc id (or none): its Automata and tasks in one reply, not paged"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}, description: "Rows per page"}

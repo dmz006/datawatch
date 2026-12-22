@@ -137,3 +137,36 @@ test('an Automation item opens by its own id', async () => {
   await flushAsync();
   assert.ok(calls.some(u => u.includes('level=automata&parent=h1')), 'opening an Automation item reads its Automata');
 });
+
+// Source: docs/datawatch-definitions.md, Project timeline: release_plan says which release plan the Automation was opened in.
+test('TestReleaseRows: an Automation item sends the release plan it was opened in, also for its next page', async () => {
+  const handler = u => {
+    if (u.includes('parent=h1')) return { rows: [taskRow('m1', '')], next_cursor: u.includes('cursor=') ? '' : 'c2' };
+    return planHandler(u);
+  };
+  const { sb, calls } = load(handler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  await sb.projectsGanttToggle('plan:p1');
+  await flushAsync();
+  await sb.projectsGanttToggle('held:h1');
+  await flushAsync();
+  await sb.projectsGanttMore('held:h1');
+  await flushAsync();
+  const held = calls.filter(u => u.includes('parent=h1'));
+  assert.equal(held.length, 2);
+  for (const u of held) assert.match(u, /[?&]release_plan=p1(&|$)/);
+});
+
+// Source: docs/datawatch-definitions.md, Project timeline: only an Automation opened in a release plan names it.
+test('TestReleaseRows: a plan row and a release plan send no release_plan', async () => {
+  const { sb, calls } = load(planHandler);
+  await sb._projectsLoadGantt();
+  await flushAsync();
+  await sb.projectsGanttToggle('plan:p1');
+  await flushAsync();
+  await sb.projectsGanttToggle('arc:a1');
+  await flushAsync();
+  assert.ok(calls.some(u => u.includes('parent=a1')), 'the plan row was opened');
+  assert.deepEqual(calls.filter(u => u.includes('release_plan=')), []);
+});

@@ -603,8 +603,10 @@ See [howto/cost-report.md](howto/cost-report.md).
 ## Post-ship hooks setup (optional)
 
 Post-ship hooks are the steps a project runs after a merge pipeline's push step
-succeeds — marking its registry row shipped, filing a parity issue, tagging the
-release, notifying people, or running any shell line. They are off by default
+succeeds — the built-ins `parity_issue` (files a parity issue), `tag` (tags the
+release), `notify` (notifies people) and `mark_completed` (marks the Automaton
+Completed), or any shell line; the `registry_row` built-in is retired and writes
+nothing. They are off by default
 and a failed hook never blocks or fails the ship; its failure is recorded on the
 merge run record (`pipeline_runs`) and, when the run belongs to an Automaton, as
 a triage note on that Automaton. To turn them on, set the block's `enabled`
@@ -616,10 +618,7 @@ autonomous:
     post_ship:
       enabled: true
       hooks:
-        - {name: registry row, builtin: registry_row, enabled: true}
         - {name: notify, builtin: notify, enabled: true}
-      registry_file: docs/registry.md
-      registry_row_pattern: myproject
       companion_repository: owner/parity-tracker
       issue_title_template: "Parity: {project} {version}"
       notify_template: "Shipped {version} of {project}"

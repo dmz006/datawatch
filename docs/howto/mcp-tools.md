@@ -34,6 +34,7 @@ LLM-to-tool wiring. Datawatch ships an MCP server that:
 - Audit-logs every invocation through the same path as REST + CLI.
 
 Live tool catalogue at `https://localhost:8443/api/mcp/docs`.
+It lists every tool the daemon has registered.
 
 ## Base requirements
 

@@ -519,3 +519,22 @@ test('(e) the stylesheet parsed into the rules this file relies on', () => {
   ['.header', '.header-title', '.header > .header-server-btn', '.header > .header-scope-btn', '.header-server-name', '.header-server-dot'].forEach(s => assert.ok(has(s), 'rule for ' + s));
   assert.ok(RULES.length > 500, 'many rules parsed: ' + RULES.length);
 });
+
+// Source: docs/howto/pause-new-work.md "Pause": the Pause control shows its word only on screens wider than 600 px.
+test('pause word hidden at 600 and narrower on every page, shown at 601 while paused, name and tooltip kept', () => {
+  const label = { id: 'headerPauseLabel', classes: [], tag: 'span' };
+  const btn = { id: 'headerPauseBtn', classes: ['header-pause-btn'], tag: 'button' };
+  [320, 360, 400, 480, 600].forEach(width => {
+    const env = { width, height: 640, coarse: true };
+    assert.equal(computed(label, env).display, 'none', `the word is hidden at ${width} px`);
+  });
+  [601, 1280].forEach(width => {
+    const env = { width, height: 900, coarse: false };
+    assert.notEqual(computed(label, env).display, 'none', `the word is shown at ${width} px`);
+  });
+  [481, 520, 600].forEach(width => {
+    const cs = computed(btn, { width, height: 640, coarse: true });
+    assert.equal(cs['min-width'], '44px', `the icon is 44 px wide at ${width} px`);
+    assert.equal(cs['min-height'], '44px', `the icon is 44 px high at ${width} px`);
+  });
+});

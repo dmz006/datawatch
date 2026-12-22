@@ -5,8 +5,8 @@ import (
 	"runtime/debug"
 )
 
-// runRouterGuarded runs one chat router and turns a panic into an error, so a
-// fault in one backend's callbacks ends that router and not the daemon.
+// A panic on a router's goroutine would end the daemon. A backend that runs its
+// handlers elsewhere has to recover there: recover does not cross goroutines.
 func runRouterGuarded(name string, run func() error) (err error) {
 	defer func() {
 		if p := recover(); p != nil {

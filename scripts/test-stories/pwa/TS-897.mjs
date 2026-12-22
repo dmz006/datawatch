@@ -113,10 +113,9 @@ function violations(m, width, pillCase, where, paused, bundles) {
   if (narrowAutomata) {
     const pb = controls.find((k) => k.id === 'headerPauseBtn');
     if (!pb || pb.width > 44.5 || pb.height > 44.5) bad.push(`the pause button is not the 44x44 icon (${pb && pb.width.toFixed(1)}x${pb && pb.height.toFixed(1)})`);
-    if (m.pause.labelDisplay !== 'none') bad.push('the pause word is still shown');
-  } else {
-    if (paused && (m.pause.labelDisplay === 'none' || m.pause.labelText !== bundles.en.pause_badge_paused)) bad.push(`the Paused word is not shown (${m.pause.labelDisplay}, "${m.pause.labelText}")`);
   }
+  if (width <= 600 && m.pause.labelDisplay !== 'none') bad.push('the pause word is still shown at 600 px or narrower');
+  if (width > 600 && paused && (m.pause.labelDisplay === 'none' || m.pause.labelText !== bundles.en.pause_badge_paused)) bad.push(`the Paused word is not shown (${m.pause.labelDisplay}, "${m.pause.labelText}")`);
   if (paused && m.pause.label !== bundles.en.pause_badge_title_paused) bad.push(`the paused button name is "${m.pause.label}"`);
   if (paused && m.pause.title !== bundles.en.pause_badge_title_paused) bad.push(`the paused button tooltip is "${m.pause.title}"`);
   if (m.pill !== pillText(pillCase)) bad.push(`the pill reads "${m.pill}", want "${pillText(pillCase)}"`);
@@ -414,5 +413,5 @@ await runStory(async (page) => {
     await api(page, 'POST', '/api/sessions/delete', { id: sid }).catch(() => {});
   }
   for (const line of open) console.log(`TS-897 open (Automata, waits for the operator): ${line}`);
-  console.log(`TS-897 ok: the selector is the last control and its dot shows connected, reconnecting and offline (chip before the button), a 700 ms hold reconnects without opening the Servers window, a tap opens it with the state line, Reconnect and Diagnostic console rows (also in German), and the header fits ${cases} cases at 320 to 430 px with ${open.length} Automata cases open, and on every page Identity and Help are in a More menu that opens by tap, Enter and Space and closes by Escape, an outside tap, a choice and a page change, the alert count stops at 99+ and on the Automata page at ${W}px and narrower the Paused word is the pause icon`);
+  console.log(`TS-897 ok: the selector is the last control and its dot shows connected, reconnecting and offline (chip before the button), a 700 ms hold reconnects without opening the Servers window, a tap opens it with the state line, Reconnect and Diagnostic console rows (also in German), and the header fits ${cases} cases at 320 to 430 px with ${open.length} Automata cases open, and on every page Identity and Help are in a More menu that opens by tap, Enter and Space and closes by Escape, an outside tap, a choice and a page change, the alert count stops at 99+ and at 600 px and narrower on every page the Paused word is the pause icon`);
 });

@@ -104,6 +104,37 @@ await runPerfStory(async (page) => {
       await shown(member, `Automaton "${TITLES[key]}" of the Automation item`);
       check((await member.innerText()).includes(TITLES[key]), `the member row shows "${TITLES[key]}"`);
     }
+    // The same Automation is also one of the project's plans, so its Automata
+    // are opened from both places and only the plan's opening names the plan.
+    await api('PUT', `/api/projects/${PROJECT}/arcs`, { arcs: [{ automation_id: automationId }] });
+    await page.reload({ waitUntil: 'load' });
+    await page.evaluate(() => { window.navigate('projects'); });
+    await page.locator(`#projectsPicker option[value="${PROJECT}"]`).waitFor({ state: 'attached', timeout: 60000 });
+    await page.selectOption('#projectsPicker', PROJECT);
+    await page.click('.projects-subtab[data-projects-subtab="gantt"]');
+
+    const planRow2 = row(`plan:${planId}`);
+    await shown(planRow2, 'the release plan row after the reload');
+    const expanded = async (r) => (await r.locator('.project-gantt-toggle').getAttribute('aria-expanded')) === 'true';
+    if (!(await expanded(planRow2))) await planRow2.locator('.project-gantt-toggle').click({ timeout: 10000 });
+    const automationRow2 = row(`held:${automationId}`);
+    await shown(automationRow2, 'the Automation item after the reload');
+    if (!(await expanded(automationRow2))) await automationRow2.locator('.project-gantt-toggle').click({ timeout: 10000 });
+    const memberUnderPlan = row(`auto:${ids.first}`);
+    await shown(memberUnderPlan, 'the never-started member opened under the release plan');
+    check((await memberUnderPlan.locator('.project-gantt-bar').count()) === 0, 'the never-started member draws no bar under the release plan');
+    check((await memberUnderPlan.locator('.project-gantt-planned').count()) === 1, 'the never-started member reads as planned under the release plan');
+    if (await expanded(automationRow2)) {
+      await automationRow2.locator('.project-gantt-toggle').click({ timeout: 10000 });
+      await memberUnderPlan.waitFor({ state: 'hidden', timeout: 10000 });
+    }
+    const arcRow = row(`arc:${automationId}`);
+    await shown(arcRow, 'the same Automation opened as one of the project plans');
+    if (!(await expanded(arcRow))) await arcRow.locator('.project-gantt-toggle').click({ timeout: 10000 });
+    const memberUnderArc = row(`auto:${ids.first}`);
+    await shown(memberUnderArc, 'the never-started member opened under the project plan');
+    check((await memberUnderArc.locator('.project-gantt-bar').count()) === 1, 'the member keeps its created-time bar under the project plan');
+
     await screenshot(page, 'release-plan-timeline');
     check(errors.length === 0, `no page errors (got: ${errors.slice(0, 3).join(' | ')})`);
   } finally {

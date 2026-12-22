@@ -4676,6 +4676,11 @@ elif ! curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/audit?li
   skip "capacity visibility: GET /api/audit unavailable (audit log not enabled)"
 else
   ok "GET /api/capacity carries tasks, backoff and budgets; GET /api/audit answers"
+  if echo "$UC_CAP0" | python3 -c 'import json,sys;p=json.load(sys.stdin).get("pool_summary");assert isinstance(p,dict) and isinstance(p.get("free_slots"),int) and isinstance(p.get("next_node"),str)' 2>/dev/null; then
+    ok "GET /api/capacity carries pool_summary with a numeric free_slots and a string next_node"
+  else
+    ko "GET /api/capacity pool_summary missing free_slots (number) or next_node (string): ${UC_CAP0:0:120}"
+  fi
 
   # (a) Admission wait and release.
   # A throwaway LLM entry capped at one in-flight session is the throwaway
@@ -5083,7 +5088,7 @@ fi
 if [[ -n "$AU_PRD_A" && -n "$AU_PRD_B" ]]; then
   # Members: branches ba and bb, a fork (entry) over them, a join paired to it.
   AU_BODY=$(cat <<JSON
-{"name":"smoke-automation-$AU_TAG","description":"release smoke fork and join","entry_member_id":"aaaa0001",
+{"name":"smoke-automation-$AU_TAG","description":"release smoke fork and join","goal":"release smoke goal","entry_member_id":"aaaa0001",
  "actor":"operator","reason":"release smoke",
  "members":[
   {"id":"aaaa0001","kind":"fork","fork_members":["aaaa0002","aaaa0003"]},
@@ -5110,6 +5115,7 @@ d = json.load(sys.stdin)
 ms = {m["id"]: m for m in d["members"]}
 f = ms["aaaa0001"]; j = ms["aaaa0004"]
 assert d["entry_member_id"] == "aaaa0001"
+assert d.get("goal") == "release smoke goal"
 assert f.get("kind") == "fork" and j.get("kind") == "join"
 assert sorted(f["fork_members"]) == sorted(j["join_members"]) == ["aaaa0002", "aaaa0003"]
 ' 2>/dev/null; then
@@ -8754,6 +8760,25 @@ else
   else
     ko "product create did not return an id (HTTP $PRD_CODE): $(head -c 200 <<<"$PRD_BODY")"
   fi
+fi
+
+H "110. Timeline release plans filter (GET /api/autonomous/timeline?release_plans=true)"
+# Read only: the chart with the filter off has no release_plans key; with it on it has a list,
+# unless plan records are off (the plan routes then answer 404).
+TLF_OFF=$(curl "${curl_args[@]}" "$BASE/api/autonomous/timeline" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);assert isinstance(d["projects"],list) and "release_plans" not in d;print("ok")' 2>/dev/null || echo "")
+if [[ "$TLF_OFF" == "ok" ]]; then
+  ok "timeline release plans: with the filter off the answer has no release_plans"
+  TLF_RECORDS=$(curl "${curl_args[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/plans/unattributed" 2>/dev/null || echo "000")
+  TLF_ON=$(curl "${curl_args[@]}" "$BASE/api/autonomous/timeline?release_plans=true" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d.get("release_plans");print("none" if p is None else "list" if isinstance(p,list) and all(x["id"] and x["automaton_ids"] for x in p) else "bad")' 2>/dev/null || echo "")
+  if [[ "$TLF_RECORDS" == "404" && "$TLF_ON" == "none" ]]; then
+    ok "timeline release plans: with plan records off the filter adds nothing"
+  elif [[ "$TLF_RECORDS" != "404" && "$TLF_ON" == "list" ]]; then
+    ok "timeline release plans: with the filter on the answer lists release_plans"
+  else
+    ko "timeline release plans: filter on answered '$TLF_ON' (plan routes HTTP $TLF_RECORDS)"
+  fi
+else
+  ko "timeline release plans: GET /api/autonomous/timeline failed or carried release_plans with the filter off"
 fi
 
 H "Summary"
