@@ -48756,8 +48756,8 @@ window.scrollToPRD = function(id) {
 
 function renderAutonomousView() {
   // One-line toolbar rule (the Sessions toolbar pattern) — Automata: NOT
-  // applied. The page's search and filter controls exist only inside the ⊞
-  // toggled filter bar (a sheet whose logic stays unchanged), so there is
+  // applied. The page's search and filter controls exist only in the filter
+  // bar the header Search opens (a sheet whose logic stays unchanged), so there is
   // no always-visible page-level search/filter line to put on one
   // non-wrapping line under the header. The tabs + action-button strip
   // stays the page header's controls and the filter bar stays toggle-driven.
@@ -48788,8 +48788,8 @@ function renderAutonomousView() {
            class so they don't pick up the tab-style background. -->
       <!-- GATE alpha.36 (operator 2026-05-10): in-view '?' button removed
            — header banner already exposes Help via headerHelpLink for the
-           'autonomous' view. Action buttons reordered: Select then Filter
-           then History (operator: "filter button to right of select cards").
+           'autonomous' view. Action buttons: Select then History; the filter
+           bar opens from the header Search.
            All action buttons share the .automata-action-btn class for
            consistent sizing + padding (defined in style.css). -->
       <div class="output-tabs automata-tabs-bar">

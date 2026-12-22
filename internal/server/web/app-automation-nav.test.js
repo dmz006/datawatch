@@ -233,7 +233,7 @@ test('the list renders cards, the empty text and the escaped load failure', asyn
   assert.match(panel.innerHTML, /Could not load Automations: &lt;b&gt;down&lt;\/b&gt;/);
 });
 
-// Source: docs/howto/automation-tab.md "### Filtering": header Search opens the Automata filter bar.
+// Source: docs/howto/automation-tab.md "## Opening it, the remembered sub-tab and saved links": header Search opens and closes the Automata filter bar; the strip has no Filter button.
 test('header Search toggles the Automata filter bar and the strip has no Filter button', () => {
   const { sb, out, els } = loadView();
   const bar = els.automataFilterBar = makeStubElement();

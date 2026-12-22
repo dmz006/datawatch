@@ -1,4 +1,4 @@
-// TS-908, source docs/howto/automation-tab.md "### Filtering": header Search opens the Automata filter bar; the Automata tab strip has no Filter button.
+// TS-908, source docs/howto/automation-tab.md "## Opening it, the remembered sub-tab and saved links": header Search opens and closes the Automata filter bar; the Automata tab strip has no Filter button.
 import { runStory, connectToPWA, screenshot, waitForSplash } from './lib.mjs';
 
 const WIDTHS = [320, 360, 400, 480, 1280];

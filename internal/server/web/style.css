@@ -1076,7 +1076,6 @@ body {
 
 @media (pointer: coarse) {
   .automata-tabs-bar .automata-action-btn { min-width: 44px; min-height: 44px; height: 44px; }
-  .automata-tabs-bar .btn-primary { min-height: 44px; }
 }
 
 /* Second row of sub-tabs — sits directly below the first sub-tab bar and

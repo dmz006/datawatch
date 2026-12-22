@@ -73,7 +73,9 @@ one line. See
   Automation** on the empty state, both opening the same form. The action
   buttons at the right of the bar (select, filter, history, watch) change with
   the sub-tab, and so does the round button; on the Automation sub-tab, filter
-  and history show on Automations only, because both act on the list.
+  and history show on Automations only, because both act on the list. On the
+  Automata sub-tab the header **Search** button opens and closes the filter
+  bar; the bar has no filter button of its own there.
 - **Remembered sub-tab.** While the web app stays open, the sub-tab you chose
   stays selected when you leave the Automata tab and come back. The same rule
   holds on the second row: the tab you chose is kept while the page stays
@@ -415,8 +417,8 @@ Automations yet" line without the button.
   Cancelled is on by default.
 - **History toggle.** The clock button shows or hides cancelled Automations
   without touching the badges ("Show cancelled" / "Hide cancelled").
-- **Search.** Open the filter bar with the header **Search** button and type
-  part of a name or ID.
+- **Search.** Open the filter bar with the grid button or the header
+  **Search** button and type part of a name or ID.
 
 ### What a card shows
 
