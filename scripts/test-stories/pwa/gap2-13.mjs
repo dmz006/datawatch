@@ -1,6 +1,4 @@
-// GAP2-13: the Capacity card's pool summary line, rendered in a real browser.
-// Source: ledger-intent.tsv 10-F049 item 2; unit proof is app-capacity-pool-summary.test.js.
-// Exit 0 pass / 1 fail / 2 skip (runPerfStory rules). Run: bash scripts/e2e-pwa.sh gap2-13
+// Source: ledger-intent.tsv 10-F049 item 2 (Capacity card pool summary line).
 
 import { runPerfStory, openPWA, check } from './perf-lib.mjs';
 
