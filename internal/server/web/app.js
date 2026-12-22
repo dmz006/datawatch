@@ -335,7 +335,7 @@ window.setLocaleOverride = setLocaleOverride;
 
 // ── Diagnostic Console ──────────────────────────────────────────────────────
 // Captures JS errors, network failures, and WS events for diagnostics.
-// Access via: triple-tap the status dot, or window._debugLog in the browser console.
+// Access via: the Diagnostic console row in the Servers window, or window._debugLog in the browser console.
 window._debugLog = [];
 window._debugMax = 200;
 function _dbg(type, msg) {
@@ -9669,7 +9669,7 @@ function renderSessionsView() {
   if (state.activeView !== 'sessions') return;
 
   // GH#182 — sessions list error banner when the server is unreachable
-  // (Android already shows this). The header's small status dot is easy
+  // (Android already shows this). The header server selector's dot is easy
   // to miss; this is a visible inline warning on the list itself, so the
   // operator knows the list below may be stale.
   const disconnectedBannerHtml = _sessionsStale()
@@ -9791,8 +9791,8 @@ function renderSessionsView() {
       _safeStored('cs_filters_collapsed', (raw) => (raw === '0' || raw === '1') ? raw : null, '1') === '1';
   }
   const collapsed = !!state._filtersCollapsed;
-  // The search-icon toggle moved to the top header bar (next to the
-  // daemon-status light) — wired in DOMContentLoaded. When collapsed,
+  // The search-icon toggle lives in the top header bar — wired in
+  // DOMContentLoaded. When collapsed,
   // the toolbar row is hidden entirely so the session list takes the
   // full window.
   const filterToggle = '';
@@ -34343,7 +34343,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setTimeout(checkV7MigrationStatus, 3000);
 
   // Header search-icon toggle — moved from the sessions card to the
-  // top header bar (next to the status light) per operator feedback
+  // top header bar per operator feedback
   // so it's reachable without scrolling.
   const searchBtn = document.getElementById('headerSearchBtn');
   if (searchBtn) searchBtn.addEventListener('click', () => {
@@ -34433,7 +34433,7 @@ function installStatusLongPressRefresh() {
 
 function forceRefreshConnection() {
   showToast(t('force_refresh_connection_refreshing_server_connection_checking_for'), 'info', 2500);
-  // GATE alpha.36 (operator 2026-05-10): long-press on the status dot
+  // GATE alpha.36 (operator 2026-05-10): long-press on the header server selector
   // also force-checks the SW for a new app version. If the daemon has
   // shipped a CACHE_NAME bump, the SW activates → controllerchange →
   // auto-reload picks up the new bundle. Falls through to the normal
