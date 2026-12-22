@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.30 — passed attempts are recorded and merges use the default branch
+
+
 ### Added
 - **Every finished task attempt is recorded, passed ones too.** A task's `attempts` list now also holds the attempt that completed it (`outcome: passed`, `end_reason: completed`) and the attempts that ended without booking a failure, such as a guardrail block, a protected-paths hold or a worker that was gone after a restart. Each new entry names the task's `kind` and, when a check refused the work, that check in `failed_check`: `verifier`, `verification_script`, `guardrail:<name>`, `quality_gate`, `protected_paths` or `file_drift`. Recording only: retries, counters, holds, retry prompts and the failure counts do not read the new entries.
 
