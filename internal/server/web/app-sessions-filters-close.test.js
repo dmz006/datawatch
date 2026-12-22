@@ -117,3 +117,13 @@ for (const [when, arrange] of Object.entries(CASES)) {
     });
   }
 }
+
+// Source: docs/howto/sessions-tiles-and-grouping.md, "The Filters sheet": While the sheet is open it is never redrawn out from under you
+test('a list refresh keeps the open sheet as the same node', () => {
+  const app = loadApp();
+  app.tapFilters();
+  const before = app.sb.document.getElementById(BACKDROP);
+  app.sb.renderSessionsView();
+  assert.equal(app.sb.document.getElementById(BACKDROP), before);
+  assert.equal(app.onScreen(), 1);
+});

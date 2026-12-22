@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# TS-940 — PWA Sessions: the Filters sheet closes by every path
 # tags: surface:pwa feature:sessions
 # pwa-script: pwa/TS-940.mjs
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
