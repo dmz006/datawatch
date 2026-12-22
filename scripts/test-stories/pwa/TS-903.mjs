@@ -125,6 +125,7 @@ await runStory(async (page) => {
           await goTo(page, where, sid);
         }
         const label = `${where} at ${w}px`;
+        const expand = w > 600 ? ['headerOverflowExpand'] : [];
         const m = await page.evaluate(measureHeader);
         const bad = rowViolations(m, w);
         if (height[w] === undefined) height[w] = m.height;
@@ -143,17 +144,17 @@ await runStory(async (page) => {
         check(btnBox && btnBox.width >= 43.5 && btnBox.height >= 43.5, `${label}: the More button box is ${JSON.stringify(btnBox)}`);
         if (where === 'new') {
           const shown = await page.evaluate(() => Array.from(document.querySelectorAll('.header-overflow-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id));
-          check(JSON.stringify(shown) === JSON.stringify(['headerOverflowIdentity']), `${label}: the menu entries are ${JSON.stringify(shown)}, want Identity only`);
+          check(JSON.stringify(shown) === JSON.stringify(['headerOverflowIdentity', ...expand]), `${label}: the menu entries are ${JSON.stringify(shown)}, want no Help entry`);
           if (w === 1280) await screenshot(page, '05-more-new-1280');
           await page.evaluate(() => window.closeNewSessionModal());
           const after = await page.evaluate(() => Array.from(document.querySelectorAll('.header-overflow-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id));
-          check(JSON.stringify(after) === JSON.stringify(['headerOverflowIdentity', 'headerOverflowHelp']), `${label}: after closing the panel the menu entries are ${JSON.stringify(after)}, want Identity and Help`);
+          check(JSON.stringify(after) === JSON.stringify(['headerOverflowIdentity', 'headerOverflowHelp', ...expand]), `${label}: after closing the panel the menu entries are ${JSON.stringify(after)}, want Identity and Help back`);
           continue;
         }
 
         await page.click('#headerOverflowBtn');
         let ms = await menuState();
-        const wantIds = ['headerOverflowIdentity', 'headerOverflowHelp'];
+        const wantIds = ['headerOverflowIdentity', 'headerOverflowHelp', ...expand];
         check(ms.shown && JSON.stringify(ms.entries) === JSON.stringify(wantIds), `${label}: the menu shows ${JSON.stringify(ms.entries)} after a tap, want ${JSON.stringify(wantIds)}`);
         check(ms.active === 'headerOverflowIdentity', `${label}: focus is on ${ms.active}`);
         if (where === 'automata' && w === 360) await screenshot(page, '02-more-open-360');
