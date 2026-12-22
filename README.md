@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.28 (2026-12-20).** The server selector at the upper right of the header shows the connection state, a hold of about 600 ms reconnects, and the Servers window shows the state with Reconnect and Diagnostic console rows; on narrow Automata pages Identity and Help move into a More menu, the alert count stops at 99+ and Paused is an icon; a plan's status follows its linked work, and a built Automaton reads "Built, awaiting proof". See [CHANGELOG.md](CHANGELOG.md).
+**Current release: v9.188.29 (2026-12-22).** A cancelled Automaton keeps work that is not on the default branch, asks about it once and refuses a permanent delete while it is there; a task that changes a protected file you had already edited is held; the shipped task routing table has empty rows; and a pi launch with no model records none. See the [CHANGELOG](CHANGELOG.md).
 
 Recent changes, newest first:
 
