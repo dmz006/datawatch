@@ -246,8 +246,10 @@ Attempts that passed are not listed, and neither are attempts that ended
 without booking a failure against the task, such as a guardrail block or a
 protected-paths hold; see
 [Reading the attempt record](failed-attempt-cost.md#reading-the-attempt-record).
-A launch a daemon stop interrupted is listed once, as it finally ended; while it
-has not ended, it is listed as `cancelled` with `daemon_restart`.
+A launch a daemon stop interrupted is listed once, when its final end booked a
+failure; while it has not ended, it is listed as `cancelled` with
+`daemon_restart`, and a final end that booked no failure (such as `worker_lost`)
+is not listed.
 
 The prompt is capped at about 12,000 characters. When the reports would be
 longer, the oldest attempts are shortened to one line each. If that is still

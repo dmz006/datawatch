@@ -190,7 +190,9 @@ A launch a daemon stop interrupted still has one record. The stop records it as
 `cancelled` with `end_reason` `daemon_restart`. When the next start settles that
 launch (the same worker finishes, or is found gone), the final end replaces that
 record: the entry keeps its `number`, its session and the worker facts of the
-launch, and the retry reports show it once, as it finally ended.
+launch. The retry reports show it once when that final end booked a failure
+against the task; a final end that books no failure, such as `worker_lost` or a
+pass, is not listed.
 
 The fields that matter for cost and for the next decision are:
 
