@@ -9741,7 +9741,7 @@ function renderSessionsView() {
         try { root.value = typed; } catch (_) { /* harness: no value */ }
       }
     });
-    if (sheetSnapBefore) _sheetRestore(view, sheetSnapBefore, _sessionsSheetLivePatch);
+    if (sheetSnapBefore && state._sessionsSheetOpen) _sheetRestore(view, sheetSnapBefore, _sessionsSheetLivePatch);
   };
 
   const filterVal = escHtml(state.sessionFilter || '');
