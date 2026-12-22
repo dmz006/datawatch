@@ -7,7 +7,8 @@
 //   - A model the operator explicitly named always passes through
 //     unchanged, with its source recorded as "operator".
 //   - When nothing names one, the daemon default is sonnet for normal
-//     work and haiku for the mechanical task types.
+//     work and haiku for the mechanical task types (the types the default
+//     task-routing table routes to the mechanical row).
 //   - Premium models (Opus/Fable class) are only ever permitted because
 //     the operator explicitly named them; they are never a daemon default
 //     and never a resolver output.
@@ -38,7 +39,9 @@ const (
 // IsMechanicalTaskType reports whether the task type is in the mechanical
 // set (mechanicalTaskTypes, defined in task_routing_classify.go): docs
 // set, changelog entry, parity-issue draft, bounded load step, version
-// note, locale strings, formatting cleanup, tests.
+// note, locale strings, formatting cleanup, tests — the task types the
+// daemon does by itself, routed to the mechanical row of the default
+// task-routing table.
 func IsMechanicalTaskType(taskType string) bool {
 	return mechanicalTaskTypes[taskType]
 }

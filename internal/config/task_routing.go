@@ -35,6 +35,14 @@ const (
 // TaskRoutingDefaultProfile is the name of the shipped profile.
 const TaskRoutingDefaultProfile = "default"
 
+// Backends and models the shipped table uses.
+const (
+	taskRoutingMechanicalBackend = "pi-prompt"
+	taskRoutingMechanicalModel   = "ollama/qwen3.8:27b"
+	taskRoutingCodeBackend       = "claude-code"
+	taskRoutingCodeModel         = "sonnet"
+)
+
 // TaskRoutingTaskTypes lists every known task type in a fixed order.
 func TaskRoutingTaskTypes() []string {
 	return []string{
@@ -94,9 +102,23 @@ type TaskRoutingConfig struct {
 // "default", routing off. No shipped row names an Opus or Fable model
 // and every verification field is empty.
 func DefaultTaskRouting() TaskRoutingConfig {
-	p := TaskRoutingProfile{}
-	for _, taskType := range TaskRoutingTaskTypes() {
-		p[taskType] = TaskRoutingRow{}
+	mech := TaskRoutingRow{WorkerBackend: taskRoutingMechanicalBackend, WorkerModel: taskRoutingMechanicalModel}
+	code := TaskRoutingRow{WorkerBackend: taskRoutingCodeBackend, WorkerModel: taskRoutingCodeModel}
+	p := TaskRoutingProfile{
+		TaskTypeDocsSet:             mech,
+		TaskTypeChangelogEntry:      mech,
+		TaskTypeParityIssueDraft:    mech,
+		TaskTypeLocaleStrings:       mech,
+		TaskTypeFormattingCleanup:   mech,
+		TaskTypeTests:               mech,
+		TaskTypeVersionNote:         mech,
+		TaskTypeBoundedLoadStep:     mech,
+		TaskTypeUICode:              code,
+		TaskTypeDaemonBackendCode:   code,
+		TaskTypeMCPAPISurface:       code,
+		TaskTypeMergeConflictRepair: code,
+		TaskTypeReviewRepair:        code,
+		TaskTypeFinalGate:           TaskRoutingRow{},
 	}
 	return TaskRoutingConfig{
 		ActiveProfile: TaskRoutingDefaultProfile,
@@ -156,7 +178,7 @@ type TaskRoutingChecks struct {
 	// InForce is the routing table already in force, set when a change is
 	// being saved. A row identical to a row of the same task type anywhere
 	// in it skips the BackendKnown and ModelPairs lookups, so unchanged
-	// rows (saved rows naming backends this daemon does not have,
+	// rows (the shipped default rows on a daemon without those backends,
 	// or a copy of them) do not block a change elsewhere. New and changed
 	// rows are always looked up. Nil checks every row.
 	InForce *TaskRoutingConfig

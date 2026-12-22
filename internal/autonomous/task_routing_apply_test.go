@@ -16,13 +16,12 @@ func routingFixture(t *testing.T) (*Manager, *PRD, *Story) {
 	cfg.TaskRouting.Enabled = true
 	// The router writes the row's effort and never a worker backend, so the
 	// rows carry an effort that tells a routed task from an unrouted one.
-	for typ := range cfg.TaskRouting.Profiles["default"] {
-		row := config.TaskRoutingRow{WorkerBackend: "claude-code", WorkerModel: "sonnet", Effort: "medium"}
-		switch {
-		case typ == config.TaskTypeFinalGate:
-			continue
-		case mechanicalTaskTypes[typ]:
-			row = config.TaskRoutingRow{WorkerBackend: "pi-prompt", WorkerModel: "ollama/qwen3.8:27b", Effort: "low"}
+	for typ, row := range cfg.TaskRouting.Profiles["default"] {
+		switch row.WorkerBackend {
+		case "pi-prompt":
+			row.Effort = "low"
+		case "claude-code":
+			row.Effort = "medium"
 		}
 		cfg.TaskRouting.Profiles["default"][typ] = row
 	}

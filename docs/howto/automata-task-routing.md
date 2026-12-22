@@ -47,11 +47,10 @@ backend and model.
 
 The reason: most of the work in an Automaton is of two kinds. Mechanical work
 (documentation, changelog text, locale strings, formatting, tests, version
-notes, bounded load steps) is cheap to get right, so a table can name a small
-or local model for it. Code work (UI code, daemon and backend code, MCP and API
-surface, merge conflict repair, review repair) usually wants a stronger model.
-Which backends and models those are depends on what you have installed, so the
-shipped table names none. Verification follows
+notes, bounded load steps) is cheap to get right, so it can go to
+`pi-prompt` with a local Qwen model. Code work (UI code, daemon and backend
+code, MCP and API surface, merge conflict repair, review repair) needs a
+stronger model, so it goes to `claude-code` with Sonnet. Verification follows
 the **global verifier policy** unless a row names its own verifier. Without a
 table you pick this by hand, task by task.
 
@@ -67,8 +66,8 @@ that names only a worker backend and model therefore changes nothing, and the
 task records that it inherits.
 
 Task routing is **off by default**. Nothing changes for you until you turn it
-on, and the shipped table names no backend or model: turning routing on changes
-nothing either until you fill in rows.
+on. The backends and models in the shipped table are one operator's starting
+choice, not a rule; other users change them freely.
 
 Out of scope: task routing decides the LLM when a task is created. It does not
 move a task that is already waiting to a different backend while the Automaton
@@ -127,24 +126,17 @@ Nothing here adds a setting, an endpoint or a command, so the surfaces in
 
 ## The shipped defaults
 
-Every row of the shipped `default` profile is empty: there is one row for each
-of the 14 task types and none names a backend, a model, an effort or a
-verifier. A task of any type uses the normal worker (its story's setting, then
-the Automaton's, then the global default), verification follows the global
-verifier policy, and the task records "the row names no LLM, so the default
-applies".
+The shipped `default` profile:
 
-A config with no `task_routing` profiles gets this table (routing stays off
-unless the config turns it on). A profile you have saved is not changed, and
-that includes a `default` profile your config file already holds.
+| Task types | Worker backend | Worker model |
+|---|---|---|
+| `docs_set`, `changelog_entry`, `parity_issue_draft`, `locale_strings`, `formatting_cleanup`, `tests`, `version_note`, `bounded_load_step` | `pi-prompt` | `ollama/qwen3.8:27b` |
+| `ui_code`, `daemon_backend_code`, `mcp_api_surface`, `merge_conflict_repair`, `review_repair` | `claude-code` | `sonnet` |
+| `final_gate` | empty row, so the default LLM applies | |
 
-To route a type, fill in its row with a backend your LLM registry knows. An
-example, to adapt rather than copy:
-
-```yaml
-docs_set: {worker_backend: <your-small-llm>, worker_model: <a-model-it-serves>}
-daemon_backend_code: {worker_backend: <your-code-llm>, worker_model: <a-model-it-serves>, effort: high}
-```
+Every verification field is empty, so verification follows the global verifier
+policy. No shipped row names an Opus or Fable model. A config with no
+`task_routing` block gets this table with routing off.
 
 ## How a task is classified
 
@@ -279,7 +271,7 @@ every problem listed and nothing applied:
 
 When you save a change, a row that is identical to a row already in force for
 the same task type is not looked up in the LLM registry again. A server that
-does not have the backends named by rows already in its table can therefore
+does not have the backends named by the shipped default rows can therefore
 still save, switch, import and delete profiles. A new or changed row is always
 looked up, and the other rules still apply to every row. The validation result
 that `GET /api/autonomous/task-routing` returns checks every row, so it can
@@ -362,7 +354,7 @@ permission, like the planning routing routes.
 
 ## For the operator to review
 
-- **Routing is off by default.** Nothing changes for existing Automata until you turn it on. The shipped rows are empty; if your config file already holds rows, check that they fit your installed LLMs before you do.
+- **Routing is off by default.** Nothing changes for existing Automata until you turn it on; check the shipped defaults table above fit your installed LLMs before you do.
 - **Premium models need your approval per row.** A row naming an Opus or Fable model is refused unless that row sets `allow_premium_model`. Review every such row before saving.
 - **Switching the active profile only affects tasks created afterwards.** Tasks already created keep what they were given; re-run decompose or edit the task to change them.
 - **The mobile apps do not show routing yet.** The Settings card and the per-task column are in the web app only; mobile parity is tracked separately.
