@@ -1074,6 +1074,11 @@ body {
   .header-title { font-size: 14px; letter-spacing: -0.2px; }
 }
 
+@media (pointer: coarse) {
+  .automata-tabs-bar .automata-action-btn { min-width: 44px; min-height: 44px; height: 44px; }
+  .automata-tabs-bar .btn-primary { min-height: 44px; }
+}
+
 /* Second row of sub-tabs — sits directly below the first sub-tab bar and
    shares its look: same padding, bottom border and background. The strip now
    scrolls horizontally like the About and Settings strips and never wraps:

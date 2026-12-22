@@ -76,7 +76,7 @@ const PAGES = [
     fn: 'renderAutonomousView',
     headerMarker: 'view.innerHTML',
     reasonWord: 'filter bar',
-    keep: ['automata-tabs-bar', 'automataFilterBtn', 'toggleAutomataFilter',
+    keep: ['automata-tabs-bar',
            'automataFilterBar', 'automataSearch', 'toggleAutomataHistory'],
   },
   {

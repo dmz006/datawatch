@@ -232,7 +232,6 @@ const REUSED = {
  "alerts_refresh_btn": "Refresh",
  "automation_field_id": "ID",
  "automation_member_status_approved": "Approved",
- "autonomous_filter_open": "Filter",
  "autonomous_template_label": "template",
  "btn_response": "Response",
  "btn_stop_session": "Stop session",

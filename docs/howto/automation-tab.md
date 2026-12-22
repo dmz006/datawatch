@@ -57,8 +57,10 @@ On a phone, the top bar (the five sub-tabs and the action buttons) and the secon
 row under the Automation sub-tab each stay on one row and scroll sideways. A soft
 fade on the left or right edge shows that more tabs are hidden on that side, and the
 active tab is scrolled into view when you open the page by link or switch tabs.
-Every tab keeps a 40 px tap target. In the header, the Projects sub-tab is titled
-with its short name so the title fits one line. See
+Every tab keeps a 40 px tap target. On a touch screen the action buttons in the
+top bar are at least 44 by 44 px; with a mouse they keep their smaller size. In
+the header, the Projects sub-tab is titled with its short name so the title fits
+one line. See
 [Tab strips at phone width](navigation-mobile-fit.md#tab-strips-at-phone-width).
 
 ## Opening it, the remembered sub-tab and saved links
@@ -413,8 +415,8 @@ Automations yet" line without the button.
   Cancelled is on by default.
 - **History toggle.** The clock button shows or hides cancelled Automations
   without touching the badges ("Show cancelled" / "Hide cancelled").
-- **Search.** Open the filter bar with the grid button and type part of a name
-  or ID.
+- **Search.** Open the filter bar with the header **Search** button and type
+  part of a name or ID.
 
 ### What a card shows
 

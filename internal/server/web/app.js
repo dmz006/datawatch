@@ -37429,7 +37429,6 @@ function _automataSyncFab(tab) {
 function _automataSyncActions(tab) {
   const show = {
     automataSelectBtn: tab === 'automata',
-    automataFilterBtn: tab === 'automata',
     automataHistoryBtn: tab === 'automata',
     automataWatchFilterBtn: tab === 'automata',
     automationFilterBtn: tab === 'automation' && _automationState.subtab === 'automations',
@@ -48801,7 +48800,6 @@ function renderAutonomousView() {
         <button class="output-tab ${st.tab==='templates'?'active':''}" data-tab="templates" onclick="switchAutomataTab('templates')">${escHtml(t('automata_tab_templates'))}</button>
         <div style="flex:1;"></div>
         <button id="automataSelectBtn" class="automata-action-btn ${st.selectMode?'active':''}" onclick="toggleAutomataSelectMode()" title="${escHtml(t('automata_select_title'))}" style="${st.tab!=='automata'?'display:none;':''}">&#9745;</button>
-        <button id="automataFilterBtn" class="automata-action-btn ${st.filterOpen?'active':''}" onclick="toggleAutomataFilter()" title="${escHtml(t('autonomous_filter_open'))}" style="${st.tab!=='automata'?'display:none;':''}">⊞</button>
         <button id="automataHistoryBtn" class="automata-action-btn ${st.historyOn?'active':''}" onclick="toggleAutomataHistory()" title="${escHtml(st.historyOn ? t('automata_history_on') : t('automata_history_off'))}" style="${st.tab!=='automata'?'display:none;':''}">⏱</button>
         <button id="automataWatchFilterBtn" class="automata-action-btn ${st.watchFilter?'active':''}" onclick="toggleAutomataWatchFilter()" title="${escHtml(t('automata_watch_filter_title'))}" style="${st.tab!=='automata'?'display:none;':''}">👁</button>
         <button id="automataNewTmplBtn" class="btn-primary" style="font-size:12px;padding:5px 12px;display:none;" onclick="openTemplateCreateModal()">＋ ${escHtml(t('automata_tmpl_new_short'))}</button>

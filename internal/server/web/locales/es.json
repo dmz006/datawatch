@@ -307,7 +307,6 @@
   "autonomous_fab_new": "Nuevo plan autónomo",
   "autonomous_filter_all": "Todos",
   "autonomous_filter_close": "Cerrar filtro",
-  "autonomous_filter_open": "Filtrar",
   "autonomous_filter_templates": "Plantillas",
   "autonomous_story_count": "%1$d historias",
   "autonomous_template_label": "plantilla",
