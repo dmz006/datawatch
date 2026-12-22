@@ -441,11 +441,12 @@ test('(d) the title is not counted in the fixed widths and no inline style gives
 });
 
 test('(d) the extreme-zoom rules still drop the least essential controls so the row fits', () => {
-  ['headerHelpLink', 'headerTagsBtn'].forEach(id => {
-    const c = child(id);
-    assert.equal(computed(asEl(c), { width: 200, height: 640, coarse: true }).display, 'none', id + ' is hidden at 200px');
-    assert.notEqual(computed(asEl(c), PHONE).display, 'none', id + ' shows at 320px');
-  });
+  const help = child('headerHelpLink');
+  assert.equal(computed(asEl(help), PHONE).display, 'none', 'Help is in the More menu, not the row, at 320px');
+  assert.equal(computed(asEl(help), WIDE).display, 'none', 'and at a wide width');
+  const tags = child('headerTagsBtn');
+  assert.equal(computed(asEl(tags), { width: 200, height: 640, coarse: true }).display, 'none', 'headerTagsBtn is hidden at 200px');
+  assert.notEqual(computed(asEl(tags), PHONE).display, 'none', 'headerTagsBtn shows at 320px');
   const expand = child('headerFullscreenBtn');
   assert.equal(computed(asEl(expand), PHONE).display, 'none', 'the expand toggle is hidden on phones, so it takes no row width');
   assert.notEqual(computed(asEl(expand), WIDE).display, 'none', 'and shows on a wide screen');

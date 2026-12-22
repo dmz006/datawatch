@@ -180,7 +180,7 @@ body {
 }
 
 /* Phone widths: the full spacing needs more than the screen, so gaps and side padding shrink while every control keeps a 44px hit area.
-   On the Automata page at 400px and narrower Identity and Help sit in the More menu and the pause label hides (rules below). */
+   Identity and Help sit in the More menu at every width; on the Automata page at 400px and narrower the pause label hides (rule below). */
 @media (max-width: 480px) {
   .header { gap: 2px; padding-left: 4px; padding-right: 4px; }
   .header > #headerIdentityBtn,
@@ -199,7 +199,7 @@ body {
 }
 
 .header > #headerOverflowBtn {
-  display: none;
+  display: inline-flex;
   box-sizing: border-box;
   flex: 0 0 auto;
   min-width: 44px;
@@ -213,10 +213,10 @@ body {
   color: inherit;
   cursor: pointer;
 }
+.header > #headerOverflowBtn[hidden] { display: none; }
+.header > #headerIdentityBtn,
+.header > #headerHelpLink { display: none !important; }
 @media (max-width: 400px) {
-  .header.on-automata > #headerOverflowBtn { display: inline-flex; }
-  .header.on-automata > #headerIdentityBtn,
-  .header.on-automata > #headerHelpLink { display: none !important; }
   .header.on-automata #headerPauseLabel { display: none; }
 }
 @media (max-width: 359px) {

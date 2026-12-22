@@ -146,7 +146,7 @@ by every consumer (sessions, Council, Automata, `/api/ask`):
 
 ```sh
 datawatch identity configure   # operator identity / Telos
-#  or open the PWA and click the 🤖 robot icon in the header
+#  or open the PWA and choose Identity in the More menu (the ⋯ button in the header)
 
 datawatch llm list
 datawatch compute node list
