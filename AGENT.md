@@ -49,6 +49,8 @@ generated files and licence headers.
 
 - A test checks behavior that a how-to, `docs/datawatch-definitions.md`, a design document or a recorded decision says datawatch has. The test name or a one-line comment names that source and the step or sentence.
 - No documented behavior, no test. Write the how-to or definition first (a design question for the operator when the behavior itself is undecided), or park the item.
+- Exception: a guard test for a high-consequence area (security, data loss, stuck or lost runs, protocol, migrations, git or worktree safety, a budget) may stay without a document when its name or a one-line comment says what it guards and why that matters.
+- A test never waits by sleeping or polling. It waits for an event, a signal or a condition the code reports. A sleep or a poll loop in a test is a defect and the test is sent back, unless the wait is for a real outside service, and then the test names the wait and its limit.
 - When a test and its source disagree, that is a finding: fix the code or fix the document. Never change a test to match what the code happens to do.
 - A bug-fix test reproduces the real failure shape: the actual input, path and boundary of the report. It fails without the fix and passes with it.
 - Set tests up the way the how-tos set datawatch up. A setting is turned off only where a how-to or definition presents off as a supported choice, and the test name says so.
