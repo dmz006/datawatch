@@ -1202,7 +1202,8 @@ worker start on the default backend (`autonomous.execution_backend`, else
 `session.llm_backend`) would be admitted to now; it is empty when that start
 would wait or its backend names no node. `datawatch capacity` and the
 `capacity` chat command print both as one line, and `capacity_status` returns
-the field with the rest of the body.
+the field with the rest of the body. The web app's Capacity card shows the same
+line above the pools.
 
 ## Why a task is waiting
 

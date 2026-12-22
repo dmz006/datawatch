@@ -3189,6 +3189,8 @@
   "capacity_name_untitled": "(untitled {id})",
   "capacity_name_prd": "Automaton",
   "capacity_card_empty": "No capacity limits, back-offs or budgets to show",
+  "capacity_card_pool_summary": "Free worker slots: %1$s; next worker node: %2$s",
+  "capacity_card_pool_summary_no_node": "Free worker slots: %1$s; next worker node: none",
   "capacity_node_model": "Model",
   "capacity_node_no_model": "No model loaded",
   "capacity_node_in_memory": "{size} in memory",

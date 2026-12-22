@@ -3189,6 +3189,8 @@
   "capacity_name_untitled": "(sans titre {id})",
   "capacity_name_prd": "Automate",
   "capacity_card_empty": "Aucune limite de capacité, attente ni budget à afficher",
+  "capacity_card_pool_summary": "Emplacements de worker libres : %1$s ; nœud du prochain worker : %2$s",
+  "capacity_card_pool_summary_no_node": "Emplacements de worker libres : %1$s ; nœud du prochain worker : aucun",
   "capacity_node_model": "Modèle",
   "capacity_node_no_model": "Aucun modèle chargé",
   "capacity_node_in_memory": "{size} en mémoire",

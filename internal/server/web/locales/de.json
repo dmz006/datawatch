@@ -3189,6 +3189,8 @@
   "capacity_name_untitled": "(ohne Titel {id})",
   "capacity_name_prd": "Automat",
   "capacity_card_empty": "Keine Kapazitätsgrenzen, Backoffs oder Budgets anzuzeigen",
+  "capacity_card_pool_summary": "Freie Worker-Slots: %1$s; Knoten für den nächsten Worker: %2$s",
+  "capacity_card_pool_summary_no_node": "Freie Worker-Slots: %1$s; Knoten für den nächsten Worker: keiner",
   "capacity_node_model": "Modell",
   "capacity_node_no_model": "Kein Modell geladen",
   "capacity_node_in_memory": "{size} im Speicher",

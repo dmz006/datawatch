@@ -39467,6 +39467,14 @@ function capacityFederationHtml(cap) {
   return `<div class="cap-federation" style="margin-top:6px;"><div style="font-weight:600;color:var(--text2);">${escHtml(head)}</div>${rows}</div>`;
 }
 window.capacityFederationHtml = capacityFederationHtml;
+function capacityPoolSummaryHtml(summary) {
+  if (!summary) return '';
+  const free = Number(summary.free_slots) || 0;
+  const line = summary.next_node
+    ? t('capacity_card_pool_summary', [free, summary.next_node])
+    : t('capacity_card_pool_summary_no_node', [free]);
+  return `<div class="cap-title cap-pool-summary">${escHtml(line)}</div>`;
+}
 // capacityCardHtml(cap, opts): cap is the decoded /api/capacity response.
 // opts.now (ms) pins the clock for wait times; opts.showEmpty renders a
 // placeholder instead of an empty string when there is nothing to show.
@@ -39480,7 +39488,7 @@ window.capacityCardHtml = function(cap, opts) {
   if (!pools && !backoff && !budgetLines && !queue && !federation) {
     return opts.showEmpty ? `<div class="prd-capacity-card"><div class="cap-title">${escHtml(t('capacity_card_title'))}</div><div style="color:var(--text2);">${escHtml(t('capacity_card_empty'))}</div></div>` : '';
   }
-  return `<div class="prd-capacity-card"><div class="cap-title">${escHtml(t('capacity_card_title'))}</div>${pools}${federation}${backoff}${budgetLines}${queue}</div>`;
+  return `<div class="prd-capacity-card"><div class="cap-title">${escHtml(t('capacity_card_title'))}</div>${capacityPoolSummaryHtml(cap && cap.pool_summary)}${pools}${federation}${backoff}${budgetLines}${queue}</div>`;
 };
 
 // Polled every 5s; the interval lives on window so re-renders never stack

@@ -3189,6 +3189,8 @@
   "capacity_name_untitled": "(タイトルなし {id})",
   "capacity_name_prd": "オートマトン",
   "capacity_card_empty": "表示する容量上限、バックオフ、予算はありません",
+  "capacity_card_pool_summary": "空きワーカースロット: %1$s、次のワーカーのノード: %2$s",
+  "capacity_card_pool_summary_no_node": "空きワーカースロット: %1$s、次のワーカーのノード: なし",
   "capacity_node_model": "モデル",
   "capacity_node_no_model": "モデル読み込みなし",
   "capacity_node_in_memory": "メモリに {size}",
