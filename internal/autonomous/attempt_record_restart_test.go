@@ -227,3 +227,68 @@ func TestAttemptRecordRetryTextNamesTheInterruptedLaunchOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestAttemptRecordTheFinalEndsOwnFactsWin(t *testing.T) {
+	old, exit := stopRecord(), 1
+	got := finishInterrupted(old, TaskAttempt{TmuxSession: "new", QueueWaitSeconds: 8, VerifySeconds: 9,
+		SnapshotRef: "refs/new", RunnerExitStatus: &exit, RunnerProcesses: []string{"new"},
+		MemoryKilled: true, PeakMemoryMB: 2, CeilingMB: 1, KilledProcess: "ld"})
+	if got.TmuxSession != "new" || got.QueueWaitSeconds != 8 || got.VerifySeconds != 9 {
+		t.Errorf("timing or terminal = %+v", got)
+	}
+	if got.SnapshotRef != "refs/new" || got.ChangedFiles != nil {
+		t.Errorf("snapshot = %q %v", got.SnapshotRef, got.ChangedFiles)
+	}
+	if *got.RunnerExitStatus != 1 || got.RunnerLastOutput != nil || got.RunnerProcesses[0] != "new" {
+		t.Errorf("runner evidence = %+v", got)
+	}
+	if got.PeakMemoryMB != 2 || got.CeilingMB != 1 || got.KilledProcess != "ld" {
+		t.Errorf("memory evidence = %+v", got)
+	}
+	got = finishInterrupted(old, TaskAttempt{RunnerLastOutput: []string{"new"}})
+	if got.RunnerLastOutput[0] != "new" || got.RunnerProcesses != nil {
+		t.Errorf("runner output alone = %v %v", got.RunnerLastOutput, got.RunnerProcesses)
+	}
+}
+
+func TestAttemptRecordOnlyThisLaunchsStopRecordIsRewritten(t *testing.T) {
+	for name, edit := range map[string]func(*TaskAttempt){
+		"another session":          func(a *TaskAttempt) { a.SessionID = "sess-other" },
+		"not a stop of the daemon": func(a *TaskAttempt) { a.EndReason = "stalled" },
+	} {
+		m := restartManager(t)
+		lt := interruptedTask(TaskVerifying)
+		edit(&lt.Attempts[0])
+		prd := storedTask(t, m, lt)
+		task := &prd.Story[0].Tasks[0]
+		m.recordFailedAttempt(context.Background(), prd, task, attemptRun{SessionID: "sess-gone", Adopted: true},
+			attemptFailure{Outcome: "failed", EndReason: "check_refused"})
+		if len(task.Attempts) != 2 || task.Attempts[1].Number != 2 {
+			t.Errorf("%s: records = %+v", name, task.Attempts)
+		}
+	}
+}
+
+func TestAttemptRecordNothingIsWrittenWithoutAnOpenLaunch(t *testing.T) {
+	for name, edit := range map[string]func(*Task){
+		"no session":        func(tk *Task) { tk.SessionID = "" },
+		"never started":     func(tk *Task) { tk.StartedAt = nil },
+		"a child Automaton": func(tk *Task) { tk.SpawnPRD = true },
+	} {
+		m := restartManager(t)
+		lt := launchedTask(TaskInProgress)
+		edit(&lt)
+		prd := storedTask(t, m, lt)
+		m.recordLostLaunch(&prd.Story[0].Tasks[0])
+		if got := prd.Story[0].Tasks[0].Attempts; len(got) != 0 {
+			t.Errorf("%s: records = %+v", name, got)
+		}
+	}
+	m := restartManager(t)
+	prd := storedTask(t, m, launchedTask(TaskCompleted))
+	task := &prd.Story[0].Tasks[0]
+	m.recordInterruptedAttempt(prd, task, attemptRun{SessionID: "sess-gone"})
+	if len(task.Attempts) != 0 {
+		t.Errorf("a completed task was recorded as interrupted: %+v", task.Attempts)
+	}
+}

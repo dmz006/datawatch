@@ -76,7 +76,6 @@ func (m *Manager) guardrailFailedCheck(t *Task, fixing bool) string {
 	return failedCheckGuardrailPrefix + name
 }
 
-// Callers hold the store lock.
 func sameLaunch(t *Task, a TaskAttempt, sid string) bool {
 	return a.SessionID == sid && (t.StartedAt == nil || !a.EndedAt.Before(*t.StartedAt))
 }
@@ -89,7 +88,6 @@ func launchRecorded(t *Task, sid string) bool {
 	})
 }
 
-// Callers hold the store lock.
 func interruptedRecord(t *Task, sid string) int {
 	return slices.IndexFunc(t.Attempts, func(a TaskAttempt) bool {
 		return sameLaunch(t, a, sid) && a.EndReason == attemptEndDaemonRestart
