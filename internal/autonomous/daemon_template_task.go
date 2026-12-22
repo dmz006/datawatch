@@ -187,3 +187,44 @@ func recordDaemonTaskInputs(t *Task) {
 		log.Printf("[autonomous] task %s: record pack inputs: %v", t.ID, err)
 	}
 }
+
+// PackInputsReader returns the stored pack input values of one Automaton, its project and all projects.
+type PackInputsReader func(automatonID, projectDir string) (automaton, project, global map[string]string)
+
+// SetPackInputsReader wires the live reader of stored pack input values.
+func (m *Manager) SetPackInputsReader(fn PackInputsReader) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.packInputsFn = fn
+}
+
+// recordStoredTaskInputs replaces the defaults on each daemon-run task of a new
+// plan: only the caller knows the Automaton. A nil pack is the built-in one.
+func (m *Manager) recordStoredTaskInputs(prd *PRD, pack *packs.Pack, stories []Story) {
+	m.mu.Lock()
+	read := m.packInputsFn
+	m.mu.Unlock()
+	if read == nil || prd == nil {
+		return
+	}
+	if pack == nil {
+		builtin, err := packs.LoadBuiltin()
+		if err != nil {
+			log.Printf("[autonomous] %s: load pack for inputs: %v", prd.ID, err)
+			return
+		}
+		pack = builtin
+	}
+	automaton, project, global := read(prd.ID, prd.ProjectDir)
+	for i := range stories {
+		for j := range stories[i].Tasks {
+			t := &stories[i].Tasks[j]
+			if !t.DaemonRun {
+				continue
+			}
+			if err := RecordPackTaskInputs(t, pack, automaton, project, global); err != nil {
+				log.Printf("[autonomous] %s: record pack inputs of %q: %v", prd.ID, t.Title, err)
+			}
+		}
+	}
+}
