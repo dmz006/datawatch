@@ -220,14 +220,7 @@ func (s *Server) automationOfAutomaton() map[string]string {
 	if mgr == nil {
 		return out
 	}
-	for _, a := range mgr.ListAutomations() {
-		for _, m := range a.Members {
-			if _, ok := out[m.PRDID]; !ok {
-				out[m.PRDID] = a.ID
-			}
-		}
-	}
-	return out
+	return newProjectMembership(nil, mgr.ListAutomations(), "").memberOf
 }
 
 // unattributedAutomata counts the project's Automata that no release plan
