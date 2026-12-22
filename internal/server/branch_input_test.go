@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// docs/datawatch-definitions.md, "PRD git worktree": a base or reported branch
-// that is not a branch name is refused.
+// docs/datawatch-definitions.md, "PRD git worktree": a base that is not a branch name
+// is refused; a reported one is not taken as the Automaton's branch.
 
 func TestBranchInputSetGitRefusesABadBaseBeforeAnyWrite(t *testing.T) {
 	for _, body := range []string{

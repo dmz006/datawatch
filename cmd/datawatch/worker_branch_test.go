@@ -11,8 +11,8 @@ import (
 	profilepkg "github.com/dmz006/datawatch/internal/profile"
 )
 
-// docs/datawatch-definitions.md, "PRD git worktree": a base or reported branch
-// that is not a branch name is refused.
+// docs/datawatch-definitions.md, "PRD git worktree": a base that is not a branch name
+// is refused; a reported one is not taken as the Automaton's branch.
 
 func workerProject() *profilepkg.ProjectProfile {
 	return &profilepkg.ProjectProfile{Git: profilepkg.GitSpec{
