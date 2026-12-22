@@ -31,7 +31,10 @@ func runningUnderSystemd() bool {
 // (e.g. daemonize() refusing to start because of a stale PID file) leaves a
 // trace an operator can actually read afterward.
 func restartLogPath() string {
-	cfg, _ := loadConfig()
+	cfg, err := loadConfig()
+	if err != nil || cfg == nil {
+		return ""
+	}
 	return filepath.Join(expandHome(cfg.DataDir), "restart-attempt.log")
 }
 

@@ -4,7 +4,10 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/dmz006/datawatch/internal/config"
 )
 
 // TestRunningUnderSystemd is a regression test for an incident found live
@@ -31,5 +34,37 @@ func TestRunningUnderSystemd(t *testing.T) {
 	_ = os.Setenv("INVOCATION_ID", "deadbeefdeadbeefdeadbeefdeadbeef")
 	if !runningUnderSystemd() {
 		t.Error("want true with INVOCATION_ID set, matching how systemd marks every managed invocation")
+	}
+}
+
+// Source: stored defect batch spec, "Secure mode: a requested restart can crash datawatch and leave it stopped": a secure-mode restart without systemd must not panic.
+func TestRestartLogEncryptedConfigDoesNotPanic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.SaveSecure(config.DefaultConfig(), path, []byte("restart-test-password")); err != nil {
+		t.Fatalf("write encrypted config: %v", err)
+	}
+	prev := cfgPath
+	cfgPath = path
+	t.Cleanup(func() { cfgPath = prev })
+	if got := restartLogPath(); got != "" {
+		t.Errorf("restartLogPath() = %q; want empty so the restart output goes to /dev/null", got)
+	}
+}
+
+// Source: stored defect batch spec, "Secure mode: a requested restart can crash datawatch and leave it stopped": a readable config still names the restart log in the data dir.
+func TestRestartLogPlainConfigNamesTheLog(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	cfg := config.DefaultConfig()
+	cfg.DataDir = dir
+	if err := config.Save(cfg, path); err != nil {
+		t.Fatalf("write plain config: %v", err)
+	}
+	prev := cfgPath
+	cfgPath = path
+	t.Cleanup(func() { cfgPath = prev })
+	want := filepath.Join(dir, "restart-attempt.log")
+	if got := restartLogPath(); got != want {
+		t.Errorf("restartLogPath() = %q; want %q", got, want)
 	}
 }
