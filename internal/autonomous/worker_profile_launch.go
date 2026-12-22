@@ -134,6 +134,8 @@ func (m *Manager) sessionLaunchInput(role string, prd *PRD, t *Task) workerprofi
 	if t != nil {
 		in.Kind = t.Kind
 		in.TaskName = t.WorkerProfile
+	} else if role == "planner" {
+		in.Kind = workerprofile.KindPlanner
 	}
 	if prd != nil {
 		in.AutomatonName = prd.WorkerProfile
