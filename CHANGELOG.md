@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.31 — the More menu is on every page and the Automata strip has no Filter button
+
+
 ### Changed
 - **The header More menu is on every page and at every width, and holds Identity and Help.** Identity and Help leave the header row. New session shows no Help entry. The alerts, identity, servers and setup guides point at the menu entries.
 - **The header keeps its phone spacing on wide screens**, so the Automata header fits at 1280 px without scrolling sideways.
