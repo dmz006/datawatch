@@ -23,7 +23,9 @@ func TestToolDocsListEveryRegisteredTool(t *testing.T) {
 	s := New("testhost", mgr, &config.MCPConfig{Enabled: true}, dir, Options{Version: "test"})
 
 	docs := map[string]ToolDoc{}
+	var order []string
 	for _, d := range s.ToolDocs() {
+		order = append(order, d.Name)
 		if d.Name == "" {
 			t.Errorf("an entry has no name: %q", d.Description)
 		}
@@ -31,6 +33,9 @@ func TestToolDocsListEveryRegisteredTool(t *testing.T) {
 			t.Errorf("%s is listed twice", d.Name)
 		}
 		docs[d.Name] = d
+	}
+	if !sort.StringsAreSorted(order) {
+		t.Error("the entries are not in name order")
 	}
 	for _, name := range readNameLines(t, registeredToolNamesGolden) {
 		if _, ok := docs[name]; !ok {

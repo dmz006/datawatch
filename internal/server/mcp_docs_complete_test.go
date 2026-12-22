@@ -76,4 +76,7 @@ func TestMCPDocsRouteListsEveryRegisteredTool(t *testing.T) {
 	if want := fmt.Sprintf("<p>%d tools available", len(names)); !strings.Contains(page, want) {
 		t.Errorf("page does not say %q", want)
 	}
+	if got := strings.Count(page, `class="tool-name"`); got != len(names) {
+		t.Errorf("page shows %d entries, %d tools are registered", got, len(names))
+	}
 }
