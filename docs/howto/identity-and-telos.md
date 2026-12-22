@@ -528,7 +528,7 @@ recall + L3 deep search), see `architecture-overview.md` § Wake-up.
 - [ ] Identity Wizard modal — Role step (with placeholder text visible)
 - [ ] Identity Wizard modal — Current projects step with 2 entries
 - [ ] Identity Wizard modal — completed example, Save button highlighted
-- [ ] 🤖 robot icon location in Automata page header
+- [ ] Identity entry in the More menu (⋯) in the header, on every page
 - [ ] CLI `datawatch identity get` example output
 - [ ] Verification — fresh session's L0 wake-up log block
 

@@ -254,6 +254,7 @@ body {
 }
 .header-overflow-item:hover,
 .header-overflow-item:focus-visible { background: var(--bg); }
+.header-overflow-item[hidden] { display: none; }
 
 /* Header server button: icon + status dot + short name, opens the server
    picker modal. The header stays on one non-wrapping line at every width:

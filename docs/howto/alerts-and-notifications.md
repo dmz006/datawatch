@@ -115,8 +115,8 @@ datawatch alerts --mark-all-read
 
 4. **Alerts tab.** Navigate to the **Alerts** page from the sidebar.
    This is the full-screen alert manager:
-   - **Help** — the shared header's `?` link (next to the search
-     icon), like every other view. On the Alerts tab it points at this
+   - **Help** — the **Help** entry in the header's More menu (⋯),
+     like every other view. On the Alerts tab it points at this
      howto and opens it in a new tab, with the tooltip "Open the
      Alerts howto — explains alert rules, quick replies, and
      notifications"; on other views it keeps its generic "Open
@@ -493,7 +493,7 @@ tool, and Settings > Detection timing in the PWA.
   the daemon binary, so a rebuilt daemon is needed for the new layout
   to be served: `go build -o bin/datawatch ./cmd/datawatch/`, restart,
   then hard-refresh the PWA tab. After the fix the help link is the
-  shared header's `?` (next to the search icon) and the state row
+  **Help** entry in the header's More menu (⋯) and the state row
   shows only `Cached`, `Loading…`, and `Data may be out of date`.
 
 ## Linked references
@@ -520,7 +520,7 @@ tool, and Settings > Detection timing in the PWA.
 - [ ] Dock panel open with mixed error/warn/info cards (expanded, showing ×N coalesce and ▸ more toggle)
 - [ ] Alerts tab — Active sessions sub-tab with prompt card highlighted yellow and quick-reply dropdown
 - [ ] Alerts tab — System alerts sub-tab with pipeline failure alert
-- [ ] Alerts tab at a 390 px phone viewport: header `?` help link present (no help link inside the list), state row a single line when shown, long session names and alert messages wrapping inside their cards with no horizontal overflow (add a screenshot of the post-tidy view)
+- [ ] Alerts tab at a 390 px phone viewport: the Help entry in the header More menu (⋯) present (no help link inside the list), state row a single line when shown, long session names and alert messages wrapping inside their cards with no horizontal overflow (add a screenshot of the post-tidy view)
 - [ ] Failed-refresh state on the phone: cached rows kept, failure banner with `Retry` visible (optional — needs a dropped network connection to trigger)
 - [ ] Mobile app Alerts screen (Android) — Active tab with waiting_input push badge
 

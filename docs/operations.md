@@ -3484,7 +3484,7 @@ post-change state:
 - **Help link.** The `?` help link no longer lives in the Alerts tab
   itself — the standalone row at the top-right first, then the list's
   meta row, both mis-rendered on narrow touch viewports. It is now the
-  shared header's `?` (next to the search icon), like every other view:
+  **Help** entry in the header's More menu (⋯), like every other view:
   on the Alerts tab it points at
   [`howto/alerts-and-notifications.md`](howto/alerts-and-notifications.md)
   (opened in a new tab) with the tooltip "Open the Alerts howto —

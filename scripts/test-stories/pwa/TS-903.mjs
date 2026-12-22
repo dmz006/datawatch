@@ -108,7 +108,7 @@ await runStory(async (page) => {
     return {
       shown: !menu.hidden && getComputedStyle(menu).display !== 'none',
       expanded: btn.getAttribute('aria-expanded'),
-      entries: Array.from(menu.querySelectorAll('.header-overflow-item')).filter((e) => !e.hidden).map((e) => e.id),
+      entries: Array.from(menu.querySelectorAll('.header-overflow-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id),
       active: document.activeElement && document.activeElement.id,
     };
   });
@@ -142,18 +142,18 @@ await runStory(async (page) => {
         const btnBox = await page.locator('#headerOverflowBtn').boundingBox();
         check(btnBox && btnBox.width >= 43.5 && btnBox.height >= 43.5, `${label}: the More button box is ${JSON.stringify(btnBox)}`);
         if (where === 'new') {
-          const shown = await page.evaluate(() => Array.from(document.querySelectorAll('.header-overflow-item')).filter((e) => !e.hidden).map((e) => e.id));
+          const shown = await page.evaluate(() => Array.from(document.querySelectorAll('.header-overflow-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id));
           check(JSON.stringify(shown) === JSON.stringify(['headerOverflowIdentity']), `${label}: the menu entries are ${JSON.stringify(shown)}, want Identity only`);
           if (w === 1280) await screenshot(page, '05-more-new-1280');
           await page.evaluate(() => window.closeNewSessionModal());
-          const after = await page.evaluate(() => Array.from(document.querySelectorAll('.header-overflow-item')).filter((e) => !e.hidden).map((e) => e.id));
+          const after = await page.evaluate(() => Array.from(document.querySelectorAll('.header-overflow-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id));
           check(JSON.stringify(after) === JSON.stringify(['headerOverflowIdentity', 'headerOverflowHelp']), `${label}: after closing the panel the menu entries are ${JSON.stringify(after)}, want Identity and Help`);
           continue;
         }
 
         await page.click('#headerOverflowBtn');
         let ms = await menuState();
-        const wantIds = where === 'new' ? ['headerOverflowIdentity'] : ['headerOverflowIdentity', 'headerOverflowHelp'];
+        const wantIds = ['headerOverflowIdentity', 'headerOverflowHelp'];
         check(ms.shown && JSON.stringify(ms.entries) === JSON.stringify(wantIds), `${label}: the menu shows ${JSON.stringify(ms.entries)} after a tap, want ${JSON.stringify(wantIds)}`);
         check(ms.active === 'headerOverflowIdentity', `${label}: focus is on ${ms.active}`);
         if (where === 'automata' && w === 360) await screenshot(page, '02-more-open-360');
@@ -161,13 +161,11 @@ await runStory(async (page) => {
         if (where === 'settings' && w === NARROW) await screenshot(page, '04-more-settings-480');
         if (where === 'automata' && w === 400) await screenshot(page, '03-more-automata-400');
 
-        if (where !== 'new') {
-          const attrs = await page.evaluate(() => {
-            const a = document.getElementById('headerOverflowHelp');
-            return { href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') };
-          });
-          check(attrs.target === '_blank' && attrs.rel === 'noopener' && attrs.href && attrs.href.startsWith('/diagrams.html#'), `${label}: the Help entry is ${JSON.stringify(attrs)}`);
-        }
+        const attrs = await page.evaluate(() => {
+          const a = document.getElementById('headerOverflowHelp');
+          return { href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') };
+        });
+        check(attrs.target === '_blank' && attrs.rel === 'noopener' && attrs.href && attrs.href.startsWith('/diagrams.html#'), `${label}: the Help entry is ${JSON.stringify(attrs)}`);
 
         await page.keyboard.press('Escape');
         ms = await menuState();
@@ -187,7 +185,6 @@ await runStory(async (page) => {
         await page.waitForSelector('#identityWizardModal', { state: 'visible', timeout: 10000 });
         check(!(await menuState()).shown, `${label}: choosing Identity left the menu open`);
         await page.evaluate(() => document.getElementById('identityWizardModal').remove());
-        if (where === 'new') await page.evaluate(() => window.closeNewSessionModal());
       }
     }
   } finally {
