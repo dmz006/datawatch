@@ -178,7 +178,7 @@ func readNextNode(t *testing.T, s *Server) string {
 	return node
 }
 
-// Source: ledger-intent.tsv 10-F049 item 2, "which node the next worker takes" (a node a worker would be admitted to now).
+// Source: docs/howto/automata-capacity.md pool summary (next_node is a node a worker would be admitted to now).
 func TestCapacityStatusNextNodeHonoursNodeGate(t *testing.T) {
 	cases := []struct{ name, backend, blocked, consumer, want string }{
 		{"drained one-node entry names none", "solo", "big", "", ""},
