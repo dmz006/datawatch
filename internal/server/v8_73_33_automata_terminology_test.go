@@ -348,3 +348,29 @@ func TestLocales_PRDNeverUserFacing(t *testing.T) {
 		}
 	}
 }
+
+// Source: AGENT.md, "Localization Rule": a key may stay English in de/es/fr/ja only until its translation lands, so a listed key that is translated in every one of those languages is stale.
+func TestLocales_PendingTranslationKeysAreNotStale(t *testing.T) {
+	en := loadLocaleBundle(t, "en")
+	langs := []string{"de", "es", "fr", "ja"}
+	bundles := map[string]map[string]string{}
+	for _, lang := range langs {
+		bundles[lang] = loadLocaleBundle(t, lang)
+	}
+	for key := range pendingTranslationKeys {
+		enVal, ok := en[key]
+		if !ok {
+			t.Errorf("pending translation key %q is not in the en locale", key)
+			continue
+		}
+		var english []string
+		for _, lang := range langs {
+			if bundles[lang][key] == enVal {
+				english = append(english, lang)
+			}
+		}
+		if len(english) == 0 {
+			t.Errorf("pending translation key %q is translated in de, es, fr and ja; remove it from pendingTranslationKeys", key)
+		}
+	}
+}
