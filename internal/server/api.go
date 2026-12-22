@@ -1819,6 +1819,7 @@ func (s *Server) handleMCPDocs(w http.ResponseWriter, r *http.Request) {
 	// If Accept header prefers HTML, return a rendered page
 	accept := r.Header.Get("Accept")
 	if strings.Contains(accept, "text/html") {
+		toolDocs, ok := docs.([]interface{})
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><title>datawatch MCP Tools</title>
 <style>body{font-family:system-ui;max-width:800px;margin:40px auto;padding:0 20px;background:#1a1d27;color:#e2e8f0}
@@ -1829,8 +1830,8 @@ h1{color:#a855f7}h2{color:#7c3aed;border-bottom:1px solid #2d3148;padding-bottom
 .required{color:#f59e0b;font-size:11px}
 code{background:#2d3148;padding:2px 6px;border-radius:4px;font-size:13px}
 </style></head><body><h1>datawatch MCP Tools</h1>
-<p>%d tools available via MCP stdio and SSE transports.</p>`, 17)
-		if toolDocs, ok := docs.([]interface{}); ok {
+<p>%d tools available via MCP stdio and SSE transports.</p>`, len(toolDocs))
+		if ok {
 			for _, td := range toolDocs {
 				if m, ok := td.(map[string]interface{}); ok {
 					_, _ = fmt.Fprintf(w, `<div class="tool"><div class="tool-name">%v</div><p>%v</p>`, m["name"], m["description"])

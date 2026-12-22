@@ -1652,150 +1652,16 @@ func (s *Server) ElicitationDispatcher() *ElicitationDispatcher {
 
 // ToolDocs returns structured documentation for all registered MCP tools.
 func (s *Server) ToolDocs() []ToolDoc {
-	type toolDef struct {
-		fn   func() mcpsdk.Tool
-		name string
+	registered := s.srv.ListTools()
+	names := make([]string, 0, len(registered))
+	for name := range registered {
+		names = append(names, name)
 	}
-	defs := []toolDef{
-		{s.toolListSessions, "list_sessions"},
-		{s.toolStartSession, "start_session"},
-		{s.toolSessionChildren, "session_children"},
-		{s.toolReplyToParent, "reply_to_parent"},
-		{s.toolSessionOutput, "session_output"},
-		{s.toolSessionTimeline, "session_timeline"},
-		{s.toolTelemetryGet, "telemetry_get"},
-		{s.toolTelemetryList, "telemetry_list"},
-		{s.toolSendInput, "send_input"},
-		{s.toolVisionDescribe, "vision_describe"},
-		{s.toolKillSession, "kill_session"},
-		{s.toolRenameSession, "rename_session"},
-		{s.toolSetSessionPriority, "set_session_priority"},
-		{s.toolStopAllSessions, "stop_all_sessions"},
-		{s.toolSessionReconcile, "session_reconcile"},
-		{s.toolSessionImport, "session_import"},
-		{s.toolSessionSummarize, "session_summarize"},
-		{s.toolAgentAudit, "agent_audit"},
-		{s.toolSelfConfigAudit, "self_config_audit"},
-		{s.toolGetAlerts, "get_alerts"},
-		{s.toolCreateAlert, "create_alert"},
-		{s.toolMarkAlertRead, "mark_alert_read"},
-		{s.toolRestartDaemon, "restart_daemon"},
-		{s.toolAcmeStatus, "acme_status"},
-		{s.toolAcmeRenew, "acme_renew"},
-		{s.toolAcmeIssuerLog, "acme_issuer_log"},
-		{s.toolGetVersion, "get_version"},
-		{s.toolListSavedCommands, "list_saved_commands"},
-		{s.toolSendSavedCommand, "send_saved_command"},
-		{s.toolScheduleAdd, "schedule_add"},
-		{s.toolScheduleList, "schedule_list"},
-		{s.toolScheduleCancel, "schedule_cancel"},
-		{s.toolExitHookList, "exit_hook_list"},
-		{s.toolExitHookAdd, "exit_hook_add"},
-		{s.toolExitHookDelete, "exit_hook_delete"},
-		{s.toolExitHookEnable, "exit_hook_enable"},
-		{s.toolExitHookDisable, "exit_hook_disable"},
-		{s.toolMemoryImport, "memory_import"},
-		{s.toolMemoryLearnings, "memory_learnings"},
-		{s.toolMemoryRemember, "memory_remember"},
-		{s.toolMemoryRecall, "memory_recall"},
-		{s.toolMemoryList, "memory_list"},
-		{s.toolMemoryForget, "memory_forget"},
-		{s.toolMemoryStats, "memory_stats"},
-		{s.toolMemoryPin, "memory_pin"},
-		{s.toolMemorySweep, "memory_sweep_stale"},
-		{s.toolMemorySpellCheck, "memory_spellcheck"},
-		{s.toolMemoryExtractFacts, "memory_extract_facts"},
-		{s.toolMemorySchemaVersion, "memory_schema_version"},
-		{s.toolConfigSet, "config_set"},
-		{s.toolProfileList, "profile_list"},
-		{s.toolProfileGet, "profile_get"},
-		{s.toolProfileCreate, "profile_create"},
-		{s.toolProfileUpdate, "profile_update"},
-		{s.toolProfileDelete, "profile_delete"},
-		{s.toolProfileSmoke, "profile_smoke"},
-		{s.toolAgentSpawn, "agent_spawn"},
-		{s.toolAgentList, "agent_list"},
-		{s.toolAgentGet, "agent_get"},
-		{s.toolAgentLogs, "agent_logs"},
-		{s.toolAgentTerminate, "agent_terminate"},
-		{s.toolSessionBindAgent, "session_bind_agent"},
-		{s.toolPipelineStart, "pipeline_start"},
-		{s.toolPipelineStatus, "pipeline_status"},
-		{s.toolPipelineCancel, "pipeline_cancel"},
-		{s.toolPipelineList, "pipeline_list"},
-		// BL303 S2 — guardrail library + profiles
-		{s.toolGuardrailLibraryList, "guardrail_library_list"},
-		{s.toolGuardrailProfileList, "guardrail_profile_list"},
-		{s.toolGuardrailProfileCreate, "guardrail_profile_create"},
-		{s.toolGuardrailProfileGet, "guardrail_profile_get"},
-		{s.toolGuardrailProfileUpdate, "guardrail_profile_update"},
-		{s.toolGuardrailProfileDelete, "guardrail_profile_delete"},
-		{s.toolPerAutomatonGuardrailsSet, "per_automaton_guardrails_set"},
-		{s.toolSessionGuardrailRun, "session_guardrail_run"},
-		{s.toolSessionGuardrailApprove, "session_guardrail_approve"},
-		// BL410 Phase 1 — retry profiles + per-Automaton retry policy.
-		{s.toolRetryProfileList, "retry_profile_list"},
-		{s.toolRetryProfileCreate, "retry_profile_create"},
-		{s.toolRetryProfileGet, "retry_profile_get"},
-		{s.toolRetryProfileUpdate, "retry_profile_update"},
-		{s.toolRetryProfileDelete, "retry_profile_delete"},
-		{s.toolPerAutomatonRetryPolicySet, "per_automaton_retry_policy_set"},
-		// Automation orchestration
-		{s.toolAutomationList, "automation_list"},
-		{s.toolAutomationGet, "automation_get"},
-		{s.toolAutomationMergedMembers, "automation_merged_members"},
-		{s.toolAutomationCreate, "automation_create"},
-		{s.toolAutomationUpdate, "automation_update"},
-		{s.toolAutomationDelete, "automation_delete"},
-		{s.toolAutomationActivate, "automation_activate"},
-		{s.toolAutomationReturnToDraft, "automation_return_to_draft"},
-		{s.toolAutomationImportGraph, "automation_import_graph"},
-		{s.toolDeliveryStatus, "delivery_status"},
-		{s.toolDeliveryCheck, "delivery_check"},
-		{s.toolDeliveryAck, "delivery_ack"},
-		{s.toolDeliveryAccept, "delivery_accept"},
-		{s.toolDeliveryDrop, "delivery_drop"},
-		{s.toolDeliveryTestMessage, "delivery_test_message"},
-		{s.toolAutomationPause, "automation_pause"},
-		{s.toolAutomationResume, "automation_resume"},
-		{s.toolAutomationCancel, "automation_cancel"},
-		{s.toolAutomationSkipMember, "automation_skip_member"},
-		{s.toolAutomationRenameStage, "automation_rename_stage"},
-		{s.toolAutomationInsertMember, "automation_insert_member"},
-		{s.toolAutomationRemoveMember, "automation_remove_member"},
-		{s.toolAutomationReorderEdges, "automation_reorder_edges"},
-		{s.toolAutomationApproveInsert, "automation_approve_insert"},
-		{s.toolAutomationSetLLM, "automation_set_llm"},
-		{s.toolAutomationSetVerificationLLM, "automation_set_verification_llm"},
-		{s.toolAutomationSetBudget, "automation_set_budget"},
-		{s.toolAutomationSetEffortCeiling, "automation_set_effort_ceiling"},
-		{s.toolAutomationSetDecisionAssistant, "automation_set_decision_assistant"},
-		{s.toolAutomationSetMaxParallel, "automation_set_max_parallel"},
-		{s.toolAutomationSetStageGate, "automation_set_stage_gate"},
-		// BL349 — self-session discovery
-		{s.toolGetMySessionID, "get_my_session_id"},
-		{s.toolGetMyScope, "get_my_scope"},
-		// BL350 — orphan lineage listing
-		{s.toolListOrphanedSessions, "list_orphaned_sessions"},
-	}
-	for _, def := range requestToolDefs() {
-		defs = append(defs, toolDef{def, def().Name})
-	}
-
-	if s.acceptanceTools { // listed only while they are registered
-		defs = append(defs,
-			toolDef{s.toolAcceptanceView, "acceptance_view"},
-			toolDef{s.toolAcceptanceEdit, "acceptance_edit"},
-			toolDef{s.toolAcceptanceConfirm, "acceptance_confirm"},
-			toolDef{s.toolAcceptanceAccept, "acceptance_accept"},
-			toolDef{s.toolAcceptanceReport, "acceptance_report"},
-			toolDef{s.toolAcceptanceCatalog, "acceptance_catalog"},
-		)
-	}
+	sort.Strings(names)
 
 	var docs []ToolDoc
-	for _, d := range defs {
-		tool := d.fn()
+	for _, name := range names {
+		tool := registered[name].Tool
 		doc := ToolDoc{
 			Name:        tool.Name,
 			Description: tool.Description,
