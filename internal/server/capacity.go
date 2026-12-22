@@ -332,7 +332,7 @@ type capacityPoolSummary struct {
 func freeSlots(pools []capacity.PoolStatus) int {
 	free := 0
 	for _, p := range pools {
-		if p.Limit > 0 && (p.Name == "host" || strings.HasPrefix(p.Name, "node:")) {
+		if p.Name == "host" || strings.HasPrefix(p.Name, "node:") {
 			free += max(0, p.Limit-p.Held-p.External-p.Overflow)
 		}
 	}
@@ -349,10 +349,7 @@ func (s *Server) nextWorkerNode() string {
 	if backend == "" {
 		backend = s.cfg.Session.LLMBackend
 	}
-	req, msg := s.admissionRequest(map[string][]string{"backend": {backend}})
-	if msg != "" {
-		return ""
-	}
+	req, _ := s.admissionRequest(map[string][]string{"backend": {backend}})
 	d := s.capacityLedger.Check(req)
 	if d.Kind != capacity.DecisionAdmit {
 		return ""
