@@ -181,7 +181,7 @@ body {
 }
 
 /* The header is at most 480px wide even on wide screens, so its tight spacing has no width condition; every control keeps a 44px hit area.
-   Identity and Help sit in the More menu at every width; on the Automata page at 400px and narrower the pause label hides (rule below). */
+   Identity and Help sit in the More menu at every width; the Pause word hides at 600px and narrower on every page (rule below). */
 .header > #headerIdentityBtn,
 .header > #headerSearchBtn,
 .header > #headerPauseBtn {
@@ -214,8 +214,8 @@ body {
 .header > #headerOverflowBtn[hidden] { display: none; }
 .header > #headerIdentityBtn,
 .header > #headerHelpLink { display: none !important; }
-@media (max-width: 400px) {
-  .header.on-automata #headerPauseLabel { display: none; }
+@media (max-width: 600px) {
+  #headerPauseLabel { display: none; }
 }
 @media (max-width: 359px) {
   .header.on-automata { gap: 0; padding-left: 0; padding-right: 0; }

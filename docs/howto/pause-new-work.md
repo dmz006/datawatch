@@ -58,7 +58,7 @@ and written to the audit log with who and when.
 | REST | `POST /api/pause` `{scope, project?, reason}` | `POST /api/pause/resume` `{scope, project?}` or `{all: true}` | `GET /api/pause` |
 | MCP | `pause_set` | `pause_resume` | `pause_status` |
 | Chat | `pause <reason> [project=<p>]` | `resume [all] [project=<p>]` | `pause status` |
-| PWA | Header pause button (**Pause automation work**), **Pause** | The same dialog, **Resume** or **Resume all** | The button turns amber and shows *Paused* |
+| PWA | Header pause button (**Pause automation work**), **Pause** | The same dialog, **Resume** or **Resume all** | The button turns amber and shows *Paused*. The Pause control shows its word only on screens wider than 600 px; narrower it is the icon, whose colour and tooltip still say paused. |
 
 **Pause all** is the global pause. **Resume all** (`--all`, `all=true`, `resume all`)
 clears the global pause and every project pause in one action.
