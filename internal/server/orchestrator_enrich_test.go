@@ -158,6 +158,7 @@ func (f *fakeOrchAutonomous) EditPRDFieldsIfRev(string, string, string, string, 
 
 // v5.26.19 — F10 profile attachment stub.
 func (f *fakeOrchAutonomous) SetPRDProfiles(string, string, string) error { return nil }
+func (f *fakeOrchAutonomous) SetPRDOwnerPeer(string, string) error        { return nil }
 
 // BL221 (v6.2.0) — TemplateStore CRUD stubs.
 func (f *fakeOrchAutonomous) ListTemplates() []any { return nil }

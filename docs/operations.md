@@ -5810,7 +5810,7 @@ autonomous:
 
 **Data-boundary tags** — regardless of the guard flag, all three LLM call sites (PRD decomposition, task verification, guardrail invocation) always wrap user-supplied content in `<user_data>` XML tags and prefix prompts with a security preamble that instructs the model to treat the content as data, not instructions.
 
-**Federation trust notice** — when a PRD was submitted by a remote federation peer (`autonomous.owner_peer` is set), both the verifier and guardrail prompts include an explicit untrusted-origin notice. This applies automatically; no additional configuration is needed.
+**Federation trust notice** — when a PRD was submitted by a remote federation peer (`autonomous.owner_peer` is set), both the verifier and guardrail prompts include an explicit untrusted-origin notice. This applies automatically; no additional configuration is needed. When a federation peer creates an Automaton (`POST /api/autonomous/prds`, with or without a parent), the daemon records the authenticated peer name in `owner_peer`, never a name from the request body; a create with the operator token or a session credential leaves it empty, and if the name cannot be recorded the create is refused. `GET /api/autonomous/prds/{id}` returns the field.
 
 **Prometheus metric** — `datawatch_injection_guard_hits_total` counts all scanner hits (raised whether blocking or warn-only) for dashboarding and alerting.
 

@@ -8616,6 +8616,21 @@ func (m *Manager) RegisterType(t AutomatonType) error {
 	return nil
 }
 
+func (m *Manager) SetPRDOwnerPeer(prdID, peer string) error {
+	prd, ok := m.store.GetPRD(prdID)
+	if !ok {
+		return fmt.Errorf("prd %q not found", prdID)
+	}
+	if peer == "" {
+		return nil
+	}
+	m.store.WithLock(func() {
+		prd.OwnerPeer = peer
+		prd.UpdatedAt = time.Now()
+	})
+	return m.store.SavePRD(prd)
+}
+
 // SetPRDType updates the Type field on a PRD (hot-path, no executor needed).
 func (m *Manager) SetPRDType(prdID, typ string) error {
 	prd, ok := m.store.GetPRD(prdID)

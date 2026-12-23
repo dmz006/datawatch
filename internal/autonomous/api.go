@@ -876,6 +876,10 @@ func (a *API) CreatePRDWithParent(spec, projectDir, backend, model, effort, pare
 	return prd, err
 }
 
+func (a *API) SetPRDOwnerPeer(prdID, peer string) error {
+	return a.M.SetPRDOwnerPeer(prdID, peer)
+}
+
 func (a *API) GetPRD(id string) (any, bool) {
 	p, ok := a.M.Store().GetPRD(id)
 	if !ok {

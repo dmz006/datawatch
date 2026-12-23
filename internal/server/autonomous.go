@@ -861,6 +861,13 @@ func (s *Server) handleAutonomousPRDs(w http.ResponseWriter, r *http.Request) {
 				}
 				prdID = idH.ID
 			}
+			if peer := peerFromContext(r.Context()); peer != nil {
+				if err := s.autonomousMgr.SetPRDOwnerPeer(prdID, peer.Name); err != nil {
+					_ = s.autonomousMgr.DeletePRD(prdID)
+					http.Error(w, "owner-peer-set: "+err.Error(), http.StatusInternalServerError)
+					return
+				}
+			}
 			if req.ProjectProfile != "" || req.ClusterProfile != "" {
 				if prdID == "" {
 					http.Error(w, "profile-set: could not extract id from new PRD", http.StatusInternalServerError)

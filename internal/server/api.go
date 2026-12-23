@@ -943,6 +943,7 @@ type AutonomousAPI interface {
 	// CreatePRDWithParent is CreatePRD for an Automaton with a parent id; the
 	// child inherits from the parent and explicit values win.
 	CreatePRDWithParent(spec, projectDir, backend, model, effort, parentPRDID string) (any, error)
+	SetPRDOwnerPeer(prdID, peer string) error
 	GetPRD(id string) (any, bool)
 	ListPRDs() []any
 	Decompose(id string) (any, error)
