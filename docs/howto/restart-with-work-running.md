@@ -304,6 +304,10 @@ again, and for a later attempt of a task whose earlier attempt committed.
 | **It did not happen**: datawatch had not begun to type the task into the worker | The task is run again as a fresh run that is told so. The Automaton's decision history records it and one alert, **Automaton task run again: its worker was cut off before it did anything**, says why. |
 | **The records cannot say** (anything else; a commit alone does not show the work finished) | The task pauses (`review_needed`, failure source `restart-cut-off-hold`). One alert, **Automaton task paused: its worker lost its terminal**, says what was recorded. With [`autonomous.questions.enabled`](decision-queue.md) on, one question is raised at once with the same facts and the three actions below. |
 
+A task datawatch types into a Claude Code worker and has not seen arrive is never
+counted done, also with the completion auto-commit on: a completion line or a
+commit does not stand in for it, and only your own word does.
+
 For a paused task you have three actions. Read the session's output and the
 project's changes, then choose by answering the question, with the buttons on the
 task in the web app, or from a command:
