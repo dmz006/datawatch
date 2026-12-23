@@ -5,6 +5,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.40 — the planner session uses its own worker profile, the headless Claude reader and a secure-mode restart fix
+
+### Added
+- **A reader for one line of a headless Claude Code run.** Each line becomes a typed event: text, tool call, tool result, partial, retry, permission denied, result, settled or other. A field of the wrong type keeps the line as an other event with its raw text; a line that is not a JSON object, including a bare null, is an error that does not repeat the line. Nothing calls the reader yet.
+
+### Changed
+- **The planner session starts with the Automaton's own worker profile.** The session that decomposes an Automaton now resolves its profile in the same order as the worker, verifier and judge, so an Automaton that names a worker profile gets it for planning too.
+- **A planner session with no Automaton worker profile starts with the planner default.** The default for the planner kind now comes ahead of a configured role default, as the worker-profile how-to orders it, and the how-to now lists the planner among the launches that resolve a profile.
+
+### Fixed
+- **A requested restart in secure mode no longer panics.** A restart through `POST /api/restart` with an encrypted config no longer crashes the parent process or the respawned start, which now reports that the config cannot be read. A secure-mode daemon that systemd does not manage still does not come back after such a restart, and the restart output goes to `/dev/null`, as it already did when the log file cannot be opened.
+- **The served API description lists the routes it was missing.** The description at `/api/openapi.yaml` now documents the 35 routes and 12 component schemas that only the older copy had, and the two pack routes `GET`/`PUT /api/packs/config` and `GET`/`PUT /api/packs/inputs`. Routes the older copy named that have no handler are not copied, and the route text says Automaton where it said PRD.
+
+
 ## v9.188.39 — an adopted worker's start check runs in the daemon
 
 ### Changed

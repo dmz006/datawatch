@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.39 (2026-12-22).** An adopted worker's start check runs in the daemon.
+**Current release: v9.188.40 (2026-12-22).** The planner session uses its own worker profile, the headless Claude reader and a secure-mode restart fix.
 
 Recent changes, newest first:
 

@@ -3754,3 +3754,22 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Actual** | Pass in the landing card; the live adopted-worker check is pending. |
 | **Result** | PASS (unit); live run pending |
 
+### Requested restart with an encrypted config
+
+| Field | Details |
+|-------|---------|
+| **Description** | A restart requested through the API in secure mode with an encrypted config used to panic in the parent and in the respawned start. |
+| **Steps** | go test ./cmd/datawatch -run 'RestartLog|RunningUnderSystemd' -count=1 |
+| **Expected** | No panic in the parent or in the respawned start, and an error that says the config cannot be read. |
+| **Actual** | The four named tests passed at landing; before the fix the parent and the respawn both panicked, per the writer's run. Not run: a real restart of a secure-mode daemon, a restart under systemd, and a restart on Windows (it has the same pattern and is not changed here). |
+| **Result** | PASS (unit); real restart not run |
+
+### Served API description lists the pack routes and the older routes
+
+| Field | Details |
+|-------|---------|
+| **Description** | The description served at /api/openapi.yaml was missing the pack config and inputs routes and 35 routes that only the older copy had. |
+| **Steps** | go test ./internal/server (the OpenAPI tests of internal/server/openapi_specs_parse_test.go) |
+| **Expected** | The served copy lists every route that has a handler, including the four pack routes, and both copies parse as YAML. |
+| **Actual** | Red before the change and green after it in the writer's run, and two break runs each turned a test red. At landing the five focused server tests passed. A live daemon was not asked for /api/openapi.yaml. |
+| **Result** | PASS (unit); live daemon not run |
