@@ -335,9 +335,9 @@ declare is refused. The built-in pack declares no inputs, so saving an input for
 (the project directory) and the `automaton` level (the Automaton id); the `global`
 level takes no key.
 
-**Status of inputs:** values can be saved and read on every surface today, but task
-creation does not read the stored values yet, and the built-in pack declares none — so
-a saved value changes nothing until the wiring lands. When a daemon-run standard task
+**Status of inputs:** values can be saved and read on every surface today. Task creation reads only the
+built-in pack's saved values, and that pack declares no inputs, so a saved value still
+changes nothing. When a daemon-run standard task
 is created, the resolved inputs are redacted and stored on the task as `pack_inputs`;
 a task keeps the values it was created with, and a later change to an input does not
 alter it.
@@ -417,8 +417,8 @@ writer ships, treat the reporting rows as empty by design, not as an error.
 - **`input … must be name=value` / `--key is required`** — the `project` and
   `automaton` levels need the key (project directory or Automaton id); the `global`
   level takes none.
-- **A saved input changes nothing** — expected today: task creation does not read
-  stored inputs yet, and the built-in pack declares none.
+- **A saved input changes nothing** — expected today: task creation reads only the
+  built-in pack's saved values, and that pack declares no inputs.
 - **The usage table shows an error** — the route is not registered yet; the usage
   summary is computed from the trace files, which remain the source of truth.
 
@@ -430,7 +430,8 @@ Open items that this how-to describes but the operator must still decide or chec
   or change tasks until that wiring ships; confirm the timing before relying on a pack.
 - **No web list, install, accept or remove** — the Packs sub-tab is a shell today;
   use REST, MCP, CLI or the chat command for those actions.
-- **Pack inputs are saved but not read** — task creation ignores stored inputs.
+- **Only the built-in pack's saved inputs are read** — task creation reads no other
+  pack's stored inputs, and the built-in pack declares none.
 - **The usage route and the derived index are not live** — the trace files stay the
   source of truth until the later Automaton lands.
 - **Trust is the operator's call** — review each pack's digest and version diff

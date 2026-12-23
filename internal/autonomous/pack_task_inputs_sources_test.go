@@ -79,7 +79,7 @@ func TestStoredTaskInputsDefaultToTheBuiltInPack(t *testing.T) {
 	}
 }
 
-// Source: pack inputs keep the declared defaults when no reader of stored values is wired.
+// Source: docs/datawatch-definitions.md, "Pack input": a daemon-run standard task records its redacted inputs as pack_inputs at creation and keeps them.
 func TestStoredTaskInputsWithoutReaderChangeNothing(t *testing.T) {
 	stories := []Story{{Tasks: []Task{{ID: "d", DaemonRun: true, PackInputs: map[string]string{"branch": "main"}}}}}
 	(&Manager{}).recordStoredTaskInputs(&PRD{ID: "pr-1"}, nil, stories)
@@ -102,7 +102,7 @@ func TestStoredTaskInputsResolveErrorLeavesTheTask(t *testing.T) {
 	}
 }
 
-// Source: pack inputs stay as recorded when the built-in pack cannot be loaded.
+// Source: docs/datawatch-definitions.md, "Pack input": a daemon-run standard task records its redacted inputs as pack_inputs at creation and keeps them.
 func TestStoredTaskInputsUnloadablePackLeavesTheTask(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 	m := &Manager{}

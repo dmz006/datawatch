@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	autonomouspkg "github.com/dmz006/datawatch/internal/autonomous"
@@ -65,8 +68,18 @@ func TestDaemonWiresPackInputValuesIntoTheAutomataManager(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePRD: %v", err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "packs", "inputs.json"), []byte("{ not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	prevLog := log.Writer()
+	log.SetOutput(&logged)
+	defer log.SetOutput(prevLog)
 	if _, err := m.Decompose(prd.ID); err != nil {
 		t.Fatalf("Decompose: %v", err)
+	}
+	if !strings.Contains(logged.String(), "[packs] read stored inputs") {
+		t.Fatal("planning did not read the server's stored inputs")
 	}
 	if got := taskInputs(t, m, prd.ID); got == nil {
 		t.Fatal("the daemon-run task carries no pack_inputs, want the manager's reader to have applied the stored values")

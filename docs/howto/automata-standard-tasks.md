@@ -564,11 +564,11 @@ created with. If resolving fails, the error is logged and the task is created wi
 
 Limits today, flagged for review:
 
-- **Inputs can be saved but are not read.** REST, MCP, CLI, chat and the web settings
-  fields write inputs to `inputs.json` at any level (the web at global and project
-  level), but the daemon still creates tasks with no Automaton, project or global values
-  (`RecordPackTaskInputs` is called with empty maps), so only declared defaults apply
-  and a saved value changes nothing yet.
+- **Only the built-in pack's saved inputs are read.** REST, MCP, CLI, chat and the web
+  settings fields write inputs to `inputs.json` at any level (the web at global and
+  project level). Task creation reads only the built-in pack's saved values, and that
+  pack declares no inputs, so only declared defaults apply and a saved value still
+  changes nothing.
 - **The built-in pack declares no inputs**, so saving an input for `builtin` is refused
   (the pack declares no input of that name) and `pack_inputs` is empty on every task the
   daemon creates today.
@@ -663,8 +663,9 @@ yet:
 - **The trace `pack` filter is not honoured over REST.** The MCP `trace_session` and
   `trace_rollup` tools send `?pack=`, and the REST trace routes ignore it. Operator review
   needed: wire the parameter on the REST routes, or drop it from the MCP tools.
-- **Saved pack inputs are not read.** Inputs can be set at the Automaton, project and
-  global levels, but task creation passes empty maps, and the built-in pack declares none.
+- **Saved pack inputs are read only for the built-in pack.** Inputs can be set at the
+  Automaton, project and global levels, but task creation reads only the built-in pack's
+  saved values, and that pack declares none.
   Operator review needed: decide when the daemon reads `inputs.json` when it creates a
   task, and whether `pack_inputs` should be shown on the task in the web UI and the REST
   task read.
