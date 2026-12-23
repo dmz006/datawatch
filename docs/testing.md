@@ -3733,3 +3733,24 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | The sheet closes by every path (five paths, six situations) and a session card can be tapped afterwards at 320, 400 and 1280 px. |
 | **Actual** | Reproduced by TS-940 on the base (sheet still on screen); passes after the fix on a sandbox daemon, per the piece's review. |
 | **Result** | PASS (unit); story reported by the review, not rerun at landing |
+
+### Dependency update switch in Settings (TS-898)
+
+| Field | Details |
+|-------|---------|
+| **Description** | The browser story for the Settings switch that turns the dependency update off by default: the story sends a flat key, matches the en label and opens with the key unset. |
+| **Steps** | `bash scripts/e2e-pwa.sh TS-898` |
+| **Expected** | The switch shows off when the key is unset, and turning it on and off writes the flat key. |
+| **Actual** | Reported by the piece's review; the landing card did not run it. |
+| **Result** | Not run at landing |
+
+### Start check of an adopted worker runs in the daemon
+
+| Field | Details |
+|-------|---------|
+| **Description** | After a daemon restart the start check of an adopted worker session runs in the daemon: the engine receives the verdict and no longer reads the session screen. |
+| **Steps** | `go test ./internal/autonomous ./cmd/datawatch -run 'StartCheck'` |
+| **Expected** | The screen is read only while waiting; an empty or failed read judges nothing; the start bound and failure lines hold. |
+| **Actual** | Pass in the landing card; the live adopted-worker check is pending. |
+| **Result** | PASS (unit); live run pending |
+

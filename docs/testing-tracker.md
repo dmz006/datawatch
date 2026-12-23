@@ -2386,3 +2386,12 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | The clean-tree guard wiring | `tests/test-clean-tree.sh` | `bash tests/test-clean-tree.sh` | Seven cases: untracked file, git-ignored file, clean run, own exit code, missing `--`, pre-tag go-test step, make test wiring | Script | Yes | Pass | **No** | The whole `go test ./...` was never run through the guard; if it leaves a file, `make test` fails and names it |
+
+## Screen start check, one copy; Settings dependency update story — v9.188.39
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Start check of an adopted session | `TestScreenStartCheck*`, `TestStartCheckJudgesTheScreen` | `go test ./internal/autonomous ./cmd/datawatch -run 'StartCheck'` | Screen read only while waiting; empty or failed read judges nothing; start bound and failure lines | Go unit | **Yes** (`internal/autonomous/screen_start_check_test.go`, `cmd/datawatch/session_start_check_test.go`) | Pass | **No** | Test screen and fake tmux stand in; live adopted-worker check pending |
+| Engine session hooks are wired in the daemon: the one `wireSessionSetters(amgr, engineSessions)` call | No unit test covers this line; live runs `scripts/restart-matrix.sh --only worker-running` and `--only restart-during-launch` | Sandbox daemon, one run each | Not verified: `TestEngineIsWiredToTheAdapterMethods` stays green with this call deleted | Live (sandbox) | **No** | Not run | **No** | Open |
+| Settings dependency update switch | TS-898 | `bash scripts/e2e-pwa.sh TS-898` | Flat key sent, en label matched, opens with the key unset | E2E (PWA) | No | Not run | **No** | Reported by the review; not run at landing |
+

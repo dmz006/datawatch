@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.39 — an adopted worker's start check runs in the daemon
+
+### Changed
+- **After a daemon restart, the start check of an adopted worker session runs in the daemon:** the engine receives the verdict and no longer reads the session screen. The start limit and what counts as a started agent are unchanged.
+
+### Added
+- **A browser story for the Settings dependency update switch** (TS-898).
+
+
 ## v9.188.38 — a test run that leaves a file behind fails, and the definitions page names the work path
 
 ### Added
