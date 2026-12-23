@@ -76,6 +76,7 @@ func TestCEF_SignatureSeverityTriples(t *testing.T) {
 		{"autonomous_usage_backoff_set", 31, "AutonomousUsageBackoffSet", 4},
 		{"autonomous_usage_backoff_cleared", 32, "AutonomousUsageBackoffCleared", 3},
 		{"autonomous_usage_backoff_auto_cleared", 33, "AutonomousUsageBackoffAutoCleared", 2},
+		{"host_git_operation", 107, "HostGitOperation", 3},
 		{"some_unmapped_future_action", 0, "AuditEvent", 3},
 	}
 	for _, c := range cases {
@@ -434,5 +435,37 @@ func TestAutomationCreate_JSONLinesRoundTrip(t *testing.T) {
 		if got := out.Details[k]; got != want {
 			t.Errorf("Details[%q] = %v, want %v", k, got, want)
 		}
+	}
+}
+
+// Source: AGENT.md, "Audit Logging Rule": SignatureID + Name + Severity per event class
+func TestCEF_HostGitOperationLine(t *testing.T) {
+	dir := t.TempDir()
+	l, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	if err := l.EnableCEFMirror(); err != nil {
+		t.Fatalf("EnableCEFMirror: %v", err)
+	}
+	if err := l.Write(Entry{
+		Timestamp: time.Now(),
+		Actor:     "daemon",
+		Action:    ActionHostGitOperation,
+		Details:   map[string]any{"host": "h1", "kind": "github", "operation": "mr", "repo": "o/r", "ref": "main"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "audit.log.cef"))
+	if err != nil {
+		t.Fatalf("read .cef mirror: %v", err)
+	}
+	line := string(raw)
+	if !strings.Contains(line, "|107|HostGitOperation|3|") {
+		t.Errorf("CEF line lacks the host git operation signature: %q", line)
+	}
+	if strings.Contains(line, "AuditEvent") {
+		t.Errorf("CEF line still uses the unmapped name: %q", line)
 	}
 }

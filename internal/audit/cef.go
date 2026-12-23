@@ -314,6 +314,8 @@ func cefSignature(action string) (int, string, int) {
 		return 105, "OwnershipRowCreated", 3
 	case ActionOwnershipRowUpdated:
 		return 106, "OwnershipRowUpdated", 3
+	case ActionHostGitOperation:
+		return 107, "HostGitOperation", 3
 	default:
 		return 0, "AuditEvent", 3
 	}
