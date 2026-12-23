@@ -255,13 +255,18 @@ func TestGateReportCostSection(t *testing.T) {
 	rec.Cost = &changerecord.CostSummary{Sessions: 4, SessionIDs: []string{"s-aa", "s-bb"}, TokensIn: 1000, TokensOut: 200, CacheRead: 5000,
 		CacheCreation: 300, ToolCalls: 42, SpanSeconds: 3725, APIEquivalentUSD: &usd,
 		WindowNote: "partial window", UnknownNote: "spend before the ledger horizon is unknown"}
+	host, err := os.Hostname()
+	if err != nil || len(host) < 3 {
+		t.Fatalf("hostname %q: %v", host, err)
+	}
+	rec.Cost.WindowNote += " on " + host
 	got, _, err := Render(GateReport, rec, Options{Root: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"## Cost", "Sessions: aa, bb", "| Sessions | 4 |", "| Tokens in | 1000 |", "| Tokens out | 200 |",
 		"| Cache read | 5000 |", "| Cache creation | 300 |", "| Tool calls | 42 |", "| Span | 1h2m5s |",
-		"| API-equivalent estimate, not billed | $12.35 |", "Window: partial window",
+		"| API-equivalent estimate, not billed | $12.35 |", "Window: partial window on host",
 		"Unknown spend: spend before the ledger horizon is unknown"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("missing %q in:\n%s", w, got)
