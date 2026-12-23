@@ -3874,3 +3874,33 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | All pass. |
 | **Actual** | Focused tests run at landing preparation on 2026-12-23: ok in both packages. Unit level only; not run at landing against a live daemon with a registered peer. |
 | **Result** | PASS |
+
+### Subprocess env tests and health binary build
+
+| Field | Details |
+|-------|---------|
+| **Description** | The session environment tests and the health command tests pass when DATAWATCH_* variables are already set and in any test order. |
+| **Steps** | go test ./internal/session; go test -run on the 12 test functions of the changed cmd/datawatch test files |
+| **Expected** | all pass |
+| **Actual** | At landing: whole internal/session package ok (950.652s); the 12 focused cmd/datawatch tests ok (20.940s). The whole cmd/datawatch package, a shuffled order and the red-before runs were not run at landing. |
+| **Result** | PASS |
+
+### Gate report command table
+
+| Field | Details |
+|-------|---------|
+| **Description** | The gate report showed command counts but not the commands. |
+| **Steps** | go test ./internal/genartifacts ./internal/autonomous -run 'GateReport|NoteTaskCommand|GeneratedArtefact' |
+| **Expected** | Each recorded command with its exit code appears in the report. |
+| **Actual** | At landing: the whole internal/genartifacts package and the focused internal/autonomous tests passed. No live daemon run at landing. |
+| **Result** | PASS |
+
+### Hung live-check tasks
+
+| Field | Details |
+|-------|---------|
+| **Description** | A planned live-test task had no instruction about starting daemons detached, so a check could hang on an open pipe. |
+| **Steps** | `go test ./internal/autonomous -run 'LiveCheckHint'` |
+| **Expected** | The task spec carries the detached-daemon line once and both planner prompts name the rule. |
+| **Actual** | The four named tests ran at landing and passed. A live planned task with a real planner model was not run at landing. |
+| **Result** | PASS |

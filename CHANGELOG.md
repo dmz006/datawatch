@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.46 — the gate report lists each command with its exit code, live-test tasks start sandbox daemons detached, and session env tests pass inside a session
+
+### Changed
+- **The gate report lists the recorded commands.** When commands were recorded, the report has a Commands table with each command, its exit code and its pass and fail counts. Only the first line of a command is printed, absolute paths are shortened, the machine name is masked and no command output is included.
+
+### Fixed
+- **Session environment and health command tests.** They now pass inside a datawatch session and in any test order: the subprocess tests keep the last value of a repeated variable, as exec does, and the health tests build the datawatch binary once into a folder that stays until the package's tests end.
+- **Live-check tasks start sandbox daemons detached.** A planned live-test task (kind `smoke`, or a title naming a live check) now tells its worker to start any sandbox daemon detached with its output redirected to a file, and to stop it when the check ends.
+
+
 ## v9.188.45 — two more groups of container findings are traced as not reachable
 
 ### Changed

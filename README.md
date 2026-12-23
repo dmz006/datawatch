@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.45 (2026-12-23).** Two more groups of container findings are traced as not reachable.
+**Current release: v9.188.46 (2026-12-23).** The gate report lists each command with its exit code, live-test tasks start sandbox daemons detached, and session env tests pass inside a session.
 
 Recent changes, newest first:
 
