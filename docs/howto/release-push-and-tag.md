@@ -170,7 +170,7 @@ project. It is read-only and answers:
 
 In the web view the same record appears as a `Last release: <tag>` line in the
 release settings block, and only when a release record exists. In this build
-there is no record store, so the line is not shown.
+`GET /api/config` carries no release record, so the line is not shown.
 
 ## Settings per surface
 
