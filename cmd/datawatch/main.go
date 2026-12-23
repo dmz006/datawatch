@@ -7248,6 +7248,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			// autonomous.ship — install the configured push/tag/ci_watch modes so
 			// the ship step honours off and shadow instead of the built-in default.
 			autonomouspkg.SetShipConfig(cfg.Autonomous.Ship)
+			_ = installReleaseRecordStore(expandHome(cfg.DataDir))
 			autonomouspkg.SetChecksConfig(cfg.Autonomous.Checks)
 			// autonomous.rules_context — install the per-project rules/context
 			// file names + digest settings so the decomposer's pointer (and the

@@ -34,8 +34,8 @@ called by the daemon's release run in this build:
 
 - Turning `autonomous.push_and_tag` on stores the setting. It does not, by
   itself, push or tag anything yet.
-- No release record store is installed in this build, so `release_push_status`
-  reports `last_release` as `null` for every project.
+- The release record store is installed at start, and `release_push_status`
+  shows the last recorded release.
 - The CI window fall-back is built but no release run calls it, so a red CI
   outcome does not change the release approval mode yet.
 - Even once a release run calls it, the fall-back to `ask` is held only in
