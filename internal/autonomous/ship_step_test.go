@@ -2,6 +2,7 @@ package autonomous
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -189,5 +190,100 @@ func TestRunShipStep_RecordsFailureInTriage(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("failure not recorded: %+v", snap.Triage.Notes)
+	}
+}
+
+func shipNoteManager(t *testing.T) (*Manager, *PRD) {
+	t.Helper()
+	m, err := NewManager(t.TempDir(), DefaultConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prd, err := m.CreatePRD("spec", t.TempDir(), "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, prd
+}
+
+func shipNoteTexts(t *testing.T, m *Manager, prdID string) []string {
+	t.Helper()
+	snap, ok := m.store.SnapshotPRD(prdID)
+	if !ok || snap.Triage == nil {
+		t.Fatal("triage record missing")
+	}
+	var texts []string
+	for _, n := range snap.Triage.Notes {
+		if n.Source == shipTriageSource {
+			texts = append(texts, n.Text)
+		}
+	}
+	return texts
+}
+
+// Source: docs/howto/automata-checks-and-ship.md, "The ship steps": "The modes are the same three. In `shadow` the exact git commands are recorded and not run."
+func TestShipStep_NoteNamesEachStepsMode(t *testing.T) {
+	modes := []string{config.ChecksModeOn, config.ChecksModeShadow, config.ChecksModeOff}
+	for _, push := range modes {
+		for _, tag := range modes {
+			t.Run("push_"+push+"_tag_"+tag, func(t *testing.T) {
+				m, prd := shipNoteManager(t)
+				m.recordShipStep(prd, ShipPolicy{Push: push, Tag: tag}, ShipResult{Commands: []string{"git push origin main"}})
+				texts := shipNoteTexts(t, m, prd.ID)
+				want := fmt.Sprintf("ship step (push %s, tag %s): ", push, tag)
+				if len(texts) != 1 || !strings.HasPrefix(texts[0], want) {
+					t.Fatalf("want a note starting %q, got %q", want, texts)
+				}
+			})
+		}
+	}
+}
+
+// Source: docs/howto/automata-checks-and-ship.md, "The checks": "`shadow`: The check runs and records its findings, with no alert and no block."
+func TestShipStep_FailureAlertsOnlyWhenAnOnStepFailed(t *testing.T) {
+	cases := []struct {
+		push, tag string
+		alert     bool
+	}{
+		{config.ChecksModeOn, config.ChecksModeOff, true},
+		{config.ChecksModeOff, config.ChecksModeOn, true},
+		{config.ChecksModeShadow, config.ChecksModeOn, true},
+		{config.ChecksModeShadow, config.ChecksModeOff, false},
+		{config.ChecksModeOff, config.ChecksModeShadow, false},
+		{config.ChecksModeShadow, config.ChecksModeShadow, false},
+	}
+	for _, c := range cases {
+		t.Run("push_"+c.push+"_tag_"+c.tag, func(t *testing.T) {
+			m, prd := shipNoteManager(t)
+			m.recordShipStep(prd, ShipPolicy{Push: c.push, Tag: c.tag}, ShipResult{Err: fmt.Errorf("ship: refusing to run, the working tree is dirty")})
+			texts := shipNoteTexts(t, m, prd.ID)
+			want := fmt.Sprintf("ship step failed (push %s, tag %s): ", c.push, c.tag)
+			if len(texts) != 1 || !strings.HasPrefix(texts[0], want) {
+				t.Fatalf("want a failed note starting %q, got %q", want, texts)
+			}
+			snap, _ := m.store.SnapshotPRD(prd.ID)
+			if got := snap.Triage.AlertedAt != nil; got != c.alert {
+				t.Errorf("alerted = %v, want %v", got, c.alert)
+			}
+		})
+	}
+}
+
+// Source: docs/howto/automata-checks-and-ship.md, "The checks": "`on`: The default. The check runs, records and alerts; the pre-start verifier also blocks a task start."
+func TestCheckFindings_OtherCallersKeepTheirNote(t *testing.T) {
+	m, prd := shipNoteManager(t)
+	m.recordCheckFindings(prd, config.ChecksModeShadow, afterDoneTriageSource, "after-done checklist", []string{"tests: pass (ran)"}, false)
+	snap, ok := m.store.SnapshotPRD(prd.ID)
+	if !ok || snap.Triage == nil {
+		t.Fatal("triage record missing")
+	}
+	var got []string
+	for _, n := range snap.Triage.Notes {
+		if n.Source == afterDoneTriageSource {
+			got = append(got, n.Text)
+		}
+	}
+	if len(got) != 1 || got[0] != "after-done checklist (shadow): tests: pass (ran)" {
+		t.Fatalf("after-done note changed: %q", got)
 	}
 }

@@ -213,11 +213,11 @@ func (m *Manager) recordShipStep(prd *PRD, p ShipPolicy, r ShipResult) {
 	if p.Push == config.ChecksModeOn || p.Tag == config.ChecksModeOn {
 		mode = config.ChecksModeOn
 	}
-	label := "ship step"
+	heading := fmt.Sprintf("ship step (push %s, tag %s)", p.Push, p.Tag)
 	if r.Err != nil {
 		log.Printf("[autonomous] prd=%s ship step failed: %v", prd.ID, r.Err)
 		lines = append(lines, "FAILED: "+r.Err.Error())
-		label = "ship step failed"
+		heading = fmt.Sprintf("ship step failed (push %s, tag %s)", p.Push, p.Tag)
 	}
-	m.recordCheckFindings(prd, mode, shipTriageSource, label, lines, r.Err != nil)
+	m.recordCheckFindingsWithHeading(prd, mode, shipTriageSource, heading, lines, r.Err != nil)
 }

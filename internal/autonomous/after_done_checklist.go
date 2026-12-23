@@ -192,6 +192,10 @@ func formatChecklist(items []ChecklistItem) []string {
 // record, creating the record in its existing shape when absent. When alert is
 // true and mode is on, the record is also marked alerted.
 func (m *Manager) recordCheckFindings(prd *PRD, mode, source, label string, lines []string, alert bool) {
+	m.recordCheckFindingsWithHeading(prd, mode, source, label+" ("+mode+")", lines, alert)
+}
+
+func (m *Manager) recordCheckFindingsWithHeading(prd *PRD, mode, source, heading string, lines []string, alert bool) {
 	if m == nil || m.store == nil || prd == nil {
 		return
 	}
@@ -203,7 +207,7 @@ func (m *Manager) recordCheckFindings(prd *PRD, mode, source, label string, line
 			return
 		}
 	}
-	text := label + " (" + mode + "): " + strings.Join(lines, "; ")
+	text := heading + ": " + strings.Join(lines, "; ")
 	_ = m.AppendTriageNote(prd.ID, source, text)
 	if alert && mode == config.ChecksModeOn {
 		now := time.Now()
