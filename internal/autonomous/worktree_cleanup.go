@@ -285,7 +285,7 @@ type WorktreeCleanupOptions struct {
 	// Needed names an Automaton that has not finished and still points at the
 	// work tree or the branch; the entry is then kept. The daemon always sets
 	// it (worktreeCleanupRun).
-	Needed func(branch, worktree string) string
+	Needed       func(branch, worktree string) string
 	DetachedHead func(ctx context.Context, branch string) (worktree, head string, err error)
 }
 
@@ -459,7 +459,7 @@ func CleanupWorktrees(opts WorktreeCleanupOptions) WorktreeCleanupResult {
 			continue
 		}
 
-		if e.Worktree == "" && opts.DetachedHead != nil {
+		if opts.DetachedHead != nil {
 			folder, head, herr := opts.DetachedHead(ctx, e.Branch)
 			if herr != nil {
 				failed(cleanupStageStatus, "reading the worktree list: %v", herr)
@@ -999,12 +999,12 @@ func (m *Manager) worktreeCleanupRun(opts WorktreeCleanupOptions) WorktreeCleanu
 		return m.worktreeNeededBy(owner, worktree, branch)
 	}
 	opts.DetachedHead = func(ctx context.Context, branch string) (string, string, error) {
-		prd := (&managerWorktreeProbe{m: m}).prdFor(branch)
-		if prd == nil || prd.ProjectDir == "" {
-			return "", "", nil
+		dir := ""
+		if prd := (&managerWorktreeProbe{m: m}).prdFor(branch); prd != nil {
+			dir = prd.ProjectDir
 		}
-		wt, listed, err := findLinkedWorktree(ctx, opts.Repo, prd.ProjectDir)
-		if err != nil || !listed || wt.primary || !wt.detached {
+		wt, _, err := findLinkedWorktree(ctx, opts.Repo, dir)
+		if wt.primary || !wt.detached {
 			return "", "", err
 		}
 		return wt.path, wt.head, nil

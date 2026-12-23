@@ -293,3 +293,42 @@ func TestBranchRemovalPathsKeepBranchWhenWorktreeListUnreadable(t *testing.T) {
 		t.Fatalf("removed=%+v failed=%+v skipped=%+v", res.Removed, res.Failed, res.Skipped)
 	}
 }
+
+// Source: docs/howto/automaton-worktree-cleanup.md, "What is never touched": the work branch is then kept, the folder stays, and the entry is held as `commits_not_on_base`
+func TestBranchRemovalPathsDetachedHeadEntryNamesFolderAndRelease(t *testing.T) {
+	cases := []struct {
+		name   string
+		change func(t *testing.T, f *keepFixture)
+	}{
+		{"branch checked out nowhere", func(*testing.T, *keepFixture) {}},
+		{"branch checked out in another folder", func(t *testing.T, f *keepFixture) {
+			gitRun(t, f.repo, "worktree", "add", "-q", filepath.Join(t.TempDir(), "other"), f.prd.Git.Branch)
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := removalFixture(t, config.CleanupModeOn)
+			folder, branch := f.prd.ProjectDir, f.prd.Git.Branch
+			gitRun(t, folder, "checkout", "-q", "--detach")
+			removalCommit(t, folder, "detached.txt")
+			c.change(t, f)
+			removalSetStatus(t, f, PRDCompleted)
+			f.prd.UpdatedAt = old48h()
+
+			res := f.m.CleanupWorktreesPass()
+
+			if !branchExists(t, f.repo, branch) {
+				t.Errorf("branch %s was removed", branch)
+			}
+			var got WorktreeCleanupSkipped
+			for _, s := range res.Skipped {
+				if s.Branch == branch {
+					got = s
+				}
+			}
+			if got.Reason != cleanupSkipCommits || !sameDirectory(got.Worktree, folder) || got.ReleaseAction != detachedHeadReleaseAction {
+				t.Errorf("entry = %+v, want %s for %s with the release action", got, cleanupSkipCommits, folder)
+			}
+		})
+	}
+}
