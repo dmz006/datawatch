@@ -44,6 +44,9 @@ function loadApp(stored = {}) {
 const run = (h, code) => vm.runInContext(code, h.sb);
 
 // Source: docs/datawatch-definitions.md "Server selector": the server selector is the last control at the upper right of the header
+// Remove HTML comments until none is left, so a nested opener cannot survive one pass.
+const stripComments = (s) => { let prev; do { prev = s; s = s.replace(/<!--[\s\S]*?-->/g, ''); } while (s !== prev); return s; };
+
 test('the Tags button sits after the install button and before the server selector, which is the last header control', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const btn = html.indexOf('id="headerTagsBtn"');
@@ -51,7 +54,7 @@ test('the Tags button sits after the install button and before the server select
   const install = html.indexOf('id="headerInstallBtn"');
   assert.ok(btn > install && btn < selector, 'button is after the install button and before the server selector');
   const afterSelector = html.slice(html.indexOf('</button>', selector) + '</button>'.length, html.indexOf('</header>'));
-  assert.equal(afterSelector.replace(/<!--[\s\S]*?-->/g, '').trim(), '', 'nothing follows the selector in the header');
+  assert.equal(stripComments(afterSelector).trim(), '', 'nothing follows the selector in the header');
   const tag = html.slice(html.lastIndexOf('<button', btn), html.indexOf('</button>', btn));
   for (const needle of ['type="button"', 'aria-haspopup="dialog"', 'aria-expanded="false"', 'aria-controls="headerTagsMenu"', 'class="header-tags-btn"']) {
     assert.ok(tag.includes(needle), needle);

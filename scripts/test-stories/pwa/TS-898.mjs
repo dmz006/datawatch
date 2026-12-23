@@ -1,25 +1,13 @@
 // Source: docs/howto/automation-dependency-update.md, "How to turn it on".
 import { runStory, connectToPWA, navigateTo, screenshot, saveLog, env } from './lib.mjs';
-import https from 'node:https';
+import { request } from 'playwright';
 
-const sandboxAgent = new https.Agent({ rejectUnauthorized: false });
-const API = env.tls;
+// The sandbox daemon uses a self-signed certificate.
+const context = await request.newContext({ baseURL: env.tls, ignoreHTTPSErrors: true });
 
-function api(path, { method = 'GET', headers: h = {}, body } = {}) {
-  return new Promise((resolve, reject) => {
-    if (body) h = { ...h, 'Content-Length': Buffer.byteLength(body) };
-    const req = https.request(new URL(path, API), { method, headers: h, agent: sandboxAgent }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
-        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => JSON.parse(text || '{}'), text: async () => text });
-      });
-    });
-    req.on('error', reject);
-    if (body) req.write(body);
-    req.end();
-  });
+async function api(path, { method = 'GET', headers: h = {}, body } = {}) {
+  const res = await context.fetch(path, { method, headers: h, data: body });
+  return { ok: res.ok(), status: res.status(), json: async () => JSON.parse((await res.text()) || '{}') };
 }
 
 const KEY = 'autonomous.automation.dependency_update.enabled';

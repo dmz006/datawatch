@@ -10,7 +10,9 @@ const WEB = __dirname;
 const W = 400;
 const LANGS = ['en', 'de', 'es', 'fr', 'ja'];
 const bundle = (lang) => JSON.parse(fs.readFileSync(path.join(WEB, 'locales', lang + '.json'), 'utf8'));
-const INDEX = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+// Remove HTML comments until none is left, so a nested opener cannot survive one pass.
+const stripComments = (s) => { let prev; do { prev = s; s = s.replace(/<!--[\s\S]*?-->/g, ''); } while (s !== prev); return s; };
+const INDEX = stripComments(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'));
 const MARKUP = INDEX.slice(INDEX.indexOf('<header class="header">'), INDEX.indexOf('</header>') + '</header>'.length)
   + INDEX.slice(INDEX.indexOf('<div id="headerOverflowMenu"'), INDEX.indexOf('</div>', INDEX.indexOf('<div id="headerOverflowMenu"')) + '</div>'.length);
 const NO_ENTRIES_MARKUP = MARKUP
