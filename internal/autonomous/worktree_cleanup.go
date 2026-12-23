@@ -98,6 +98,9 @@ const parkedWorkReleaseAction = "copy what you need from the listed files elsewh
 // neededReleaseAction releases a hold on a folder or branch a later run needs.
 const neededReleaseAction = "finish or close the Automaton that points at it; the next worktree cleanup pass then resolves the entry"
 
+// detachedHeadReleaseAction releases a hold on a detached HEAD's commits.
+const detachedHeadReleaseAction = "land the detached HEAD's commits on the base branch, or check out the work branch in that folder; the next worktree cleanup pass then resolves the entry"
+
 // Skip reasons reported by CleanupWorktrees. Each one is a single fact
 // about why an entry was not removed.
 const (
@@ -284,6 +287,9 @@ type WorktreeCleanupOptions struct {
 	// work tree or the branch; the entry is then kept. The daemon always sets
 	// it (worktreeCleanupRun).
 	Needed func(branch, worktree string) string
+	// DetachedHead names the Automaton's own worktree and its commit when its
+	// HEAD is detached: the branch then has no worktree in the report.
+	DetachedHead func(ctx context.Context, branch string) (worktree, head string, err error)
 }
 
 // CleanupWorktrees acts on one safe-to-delete report under the
@@ -454,6 +460,20 @@ func CleanupWorktrees(opts WorktreeCleanupOptions) WorktreeCleanupResult {
 			}
 			skip(cleanupSkipCommits, detail)
 			continue
+		}
+
+		if e.Worktree == "" && opts.DetachedHead != nil {
+			folder, head, herr := opts.DetachedHead(ctx, e.Branch)
+			if herr != nil {
+				failed(cleanupStageStatus, "reading the worktree list: %v", herr)
+				continue
+			}
+			if folder != "" && !commitsAllOn(ctx, opts.Repo, base, head) {
+				res.Skipped = append(res.Skipped, WorktreeCleanupSkipped{Branch: e.Branch, Worktree: folder, Reason: cleanupSkipCommits,
+					Detail:        "the work tree has a detached HEAD " + head + " with commits that are not on the base branch " + base,
+					ReleaseAction: detachedHeadReleaseAction})
+				continue
+			}
 		}
 
 		// resolved is everything uncommitted that goes with the tree: the
@@ -980,6 +1000,17 @@ func (m *Manager) worktreeCleanupRun(opts WorktreeCleanupOptions) WorktreeCleanu
 			owner = prd.ID
 		}
 		return m.worktreeNeededBy(owner, worktree, branch)
+	}
+	opts.DetachedHead = func(ctx context.Context, branch string) (string, string, error) {
+		prd := (&managerWorktreeProbe{m: m}).prdFor(branch)
+		if prd == nil || prd.ProjectDir == "" {
+			return "", "", nil
+		}
+		wt, listed, err := findLinkedWorktree(ctx, opts.Repo, prd.ProjectDir)
+		if err != nil || !listed || wt.primary || !wt.detached {
+			return "", "", err
+		}
+		return wt.path, wt.head, nil
 	}
 	opts.Now = func() time.Time { return time.Now().UTC() }
 	res := CleanupWorktrees(opts)

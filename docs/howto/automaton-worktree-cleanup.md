@@ -107,6 +107,9 @@ one does not, the entry is left exactly as it is and the reason is recorded.
   never touched.
 - **No live session** is working in the worktree or bound to the Automaton, and
   no live lease holds the worktree.
+- The Automaton's own worktree has **no detached HEAD holding commits** that
+  are not on the base branch. The work branch is then kept, the folder stays,
+  and the entry is held as `commits_not_on_base`.
 - The worktree has **no uncommitted changes the cleanup cannot explain**,
   re-checked at the moment of removal, not trusted from an earlier look. The
   one kind of uncommitted content the cleanup does understand: harness files
