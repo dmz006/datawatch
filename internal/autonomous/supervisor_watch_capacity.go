@@ -10,10 +10,8 @@ import (
 // SupervisorWatchClaudeOverSubject is the fixed subject: there is one Claude pool.
 const SupervisorWatchClaudeOverSubject = "claude-code"
 
-// supervisorWatchHostPool is the pool pool_over never flags.
 const supervisorWatchHostPool = "host"
 
-// DefaultSupervisorWatchClaudeLimitFallback is the detector's limit for an absent or 0-limit Claude pool.
 const DefaultSupervisorWatchClaudeLimitFallback = 1
 
 // supervisorWatchLedgerPools pairs each checked pool with the family whose workers must hold its leases.
@@ -27,7 +25,6 @@ const (
 	supervisorWatchClaudeFamily = "claude-code"
 )
 
-// SupervisorWatchCapacitySource is what the checks read: ledger pools and live worker families.
 type SupervisorWatchCapacitySource interface {
 	CapacityPools() []capacity.PoolStatus
 	LiveWorkerFamilies() []string
@@ -122,7 +119,6 @@ func supervisorWatchCountFamily(families []string, want string) int {
 	return n
 }
 
-// supervisorWatchCapacityView reads the manager's ledger and sessions; an unnamed family is "".
 type supervisorWatchCapacityView struct{ m *Manager }
 
 func (v supervisorWatchCapacityView) CapacityPools() []capacity.PoolStatus {

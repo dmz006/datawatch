@@ -21,7 +21,6 @@ type capWatchWorker struct {
 	operator bool
 }
 
-// capWatchFindings runs the real pass over a ledger and a session list and returns the subjects found per kind.
 func capWatchFindings(t *testing.T, pools []capWatchPool, workers []capWatchWorker) map[string][]string {
 	t.Helper()
 	m := newEmitManager(t, DefaultConfig(), nil)
@@ -119,5 +118,18 @@ func TestSupervisorWatchDetectorCapacityChecks(t *testing.T) {
 				t.Fatalf("%s subjects = %v, want %v", tc.kind, got, tc.want)
 			}
 		})
+	}
+}
+
+// K-D1 POOL_OVER and CLAUDE_OVER, design piece 14: the finding text carries the counts in order.
+func TestSupervisorWatchDetectorCapacityTexts(t *testing.T) {
+	for _, tc := range []struct{ got, want string }{
+		{SupervisorWatchPoolOverText("llm:pi-prompt", 3, 2, []string{"w1", "w2"}), "Pool over its limit: llm:pi-prompt 3 of 2 (holders: w1, w2)"},
+		{SupervisorWatchClaudeOverText(3, 2), "Claude workers 3 over the pool limit 2: relaunch paths do not take a lease"},
+		{SupervisorWatchLedgerMismatchText("llm:pi-prompt", 1, 2), "Ledger shows llm:pi-prompt 1 held but 2 workers are live: workers started by relaunch, route or adopt paths hold no lease"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("text = %q, want %q", tc.got, tc.want)
+		}
 	}
 }
