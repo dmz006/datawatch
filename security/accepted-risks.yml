@@ -1419,9 +1419,10 @@ entries:
       - parent-full
       - stats-cluster
     impact:
-      traced: false
-      reachable: "unknown"
-      analysis: "DTLS retransmission logic flaw in OpenSSL. DTLS is TLS over UDP (WebRTC, CoAP, some VPNs); datawatch's containers serve and call only regular TCP-based TLS/HTTPS, never originating or accepting a DTLS connection -- the flawed code path is never reached. Phase 1's live rescan found this spans all 5 images, not only stats-cluster as originally scoped when it blocked v8.35.0's release CI."
+      traced: true
+      reachable: "no"
+      method: "Searched cmd, internal, docker, charts, scripts, go.mod and go.sum for DTLS (no hit), and read the CGO_ENABLED=0 build steps in Dockerfile.agent-base and Dockerfile.stats-cluster, docker/entrypoint.sh and what the five images' Dockerfiles install."
+      analysis: "DTLS retransmission logic flaw in OpenSSL; only a program that speaks DTLS (TLS over UDP) runs the flawed code. datawatch's binaries are built with CGO_ENABLED=0 and use Go's own TLS, so they do not call libssl3, and nothing datawatch ships asks another program for DTLS. In stats-cluster the Dockerfile adds only datawatch-stats to the distroless base. The other four images use TLS over TCP through tools such as curl, wget and git. The installed openssl command can speak DTLS if a person or agent in the container runs it that way by hand (openssl s_client -dtls); no image script or datawatch code does. No image was inspected."
     first_added: "2026-09-29"
     added: "2026-09-29"
     expires: "2026-10-29"
@@ -3959,10 +3960,10 @@ entries:
       - agent-aider
       - parent-full
     impact:
-      traced: false
+      traced: true
       reachable: "no"
-      method: "No new scan was run for this entry. The reachability of the library is the one recorded for CVE-2025-7458 (same package and version): a networkless container scan of which binaries link libsqlite3-0 and a source grep of how datawatch uses SQLite. This entry relies on that recorded trace and on the CVE description in the Trivy report of the failed image build for the 9.58.0 release."
-      analysis: "The finding is a denial of service through a heap based buffer problem in SQLite, which needs attacker supplied SQL text or a crafted database file handed to the library. The recorded trace of this library shows that in agent-base the only binary linking libsqlite3-0 is gpg (its trust database), nothing in datawatch invokes gpg at runtime, git, apt, curl, tmux and openssh do not link it, datawatch itself uses the pure Go modernc.org/sqlite driver built without cgo so it never loads the system library, agent-aider adds python3 whose sqlite3 module runs fixed SQL only, and agent-gemini and parent-full add no other consumer. No path gives an attacker control of SQL text or a database file for the system library. This is reasoning from the earlier trace, not a new trace, so it expires in 30 days."
+      method: "Searched cmd, internal, docker and charts for gpg and sqlite3 calls (none), read go.mod, the CGO_ENABLED=0 build steps and the four images' Dockerfiles, and used the link scan recorded on cve/CVE-2025-7458 (same package and version); no new image scan."
+      analysis: "Denial of service through a heap based buffer problem in SQLite, which needs attacker supplied SQL text or a crafted database file handed to the system library. datawatch uses the pure Go modernc.org/sqlite driver and is built with CGO_ENABLED=0, so it never loads libsqlite3-0, and no datawatch code, script or entrypoint runs gpg or sqlite3. The recorded scan of a built agent-base image found gpg to be the only program there that links the library. agent-aider now installs its own Python 3.12 with uv, so aider does not run on the Debian python3. Which other packages in agent-gemini, agent-aider and parent-full link the library cannot be read from the repository; datawatch hands none of them SQL text or a database file. A person or agent who runs gpg or another system tool on a crafted database inside the container stops only that process of their own."
     first_added: "2026-11-01"
     added: "2026-11-01"
     expires: "2026-12-01"
