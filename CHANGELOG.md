@@ -5,6 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.41 — a config reload applies the ship settings, the browser story runner and Go version check are more reliable, and pool tests hold
+
+### Added
+- **Tests for the capacity pool.** They hold that ten tasks never exceed a pool of three, and that operator sessions count against a pool for Automata workers while an operator start is never refused.
+
+### Fixed
+- **The browser story runner no longer stops a working app's story on a failed third-party script.** A failed request is reported only when it comes from the app's own host. Each address is counted separately for the navigation limit, and a story that throws while loading the app reports `app did not load:` with the address.
+- **The Dockerfile Go-version check reads every tracked Dockerfile.** It read only `docker/dockerfiles/`, so the dev image pinned to a Go older than go.mod went unseen and the browser end-to-end image build failed. The dev image is now pinned to 1.26.12, the version go.mod asks for.
+- **A config reload applies the ship settings to the running daemon.** `datawatch reload`, `POST /api/reload`, the MCP `reload` tool, the chat verb and SIGHUP now apply the `autonomous.ship` settings. Before, the file and `GET /api/config` showed the new modes while completion still used the old ones. The reload reply lists `autonomous.ship` under `applied` when it changed.
+
+
 ## v9.188.40 — the planner session uses its own worker profile, the headless Claude reader and a secure-mode restart fix
 
 ### Added

@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.40 (2026-12-22).** The planner session uses its own worker profile, the headless Claude reader and a secure-mode restart fix.
+**Current release: v9.188.41 (2026-12-23).** A config reload applies the ship settings, the browser story runner and Go version check are more reliable, and pool tests hold.
 
 Recent changes, newest first:
 

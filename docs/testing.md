@@ -3773,3 +3773,33 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | The served copy lists every route that has a handler, including the four pack routes, and both copies parse as YAML. |
 | **Actual** | Red before the change and green after it in the writer's run, and two break runs each turned a test red. At landing the five focused server tests passed. A live daemon was not asked for /api/openapi.yaml. |
 | **Result** | PASS (unit); live daemon not run |
+
+### Browser story runner and a failed third-party script
+
+| Field | Details |
+|-------|---------|
+| **Description** | A browser story failed on a working app because a failed third-party script (a QR-code script from a CDN) stopped it on a second connect, and the navigation count compared only the exact base address, so the plain HTTP base never tripped the loop rule. |
+| **Steps** | node --test scripts/test-stories/pwa/load-guard.test.mjs |
+| **Expected** | A failed script from another host is ignored, each address is counted on its own, and a story that throws while loading reports `app did not load:` with the address. |
+| **Actual** | 12 of 12 cases passed in the writer's run, and four mutants (host filter removed, limit forced true, limit changed, zero default removed) each turned a named test red. At landing only the docs index test ran: the node test was not rerun, and neither the live browser story nor the smoke sections were run. |
+| **Result** | PASS (unit); not rerun at landing; live story not run |
+
+### Dockerfile Go-version check and the dev image pin
+
+| Field | Details |
+|-------|---------|
+| **Description** | The dev image was pinned to a Go older than go.mod asks for and the check did not see it, because it read only docker/dockerfiles/. |
+| **Steps** | bash scripts/tests/check-dockerfile-go-versions_test.sh and bash scripts/check-dockerfile-go-versions.sh |
+| **Expected** | A pin below go.mod fails in any tracked Dockerfile; pins at or above go.mod pass; the repository's own Dockerfiles pass. |
+| **Actual** | Red before the change in the writer's run (3 of 6 cases) and green after; three mutants each turned a case or the real check red. At landing the test script printed all cases passed and the real check passed. The browser end-to-end image build was not run. |
+| **Result** | PASS |
+
+### A config reload applies the ship settings
+
+| Field | Details |
+|-------|---------|
+| **Description** | With the ship tag step on in the running daemon, editing the file to shadow and reloading answered ok, but completion still created and pushed a tag. |
+| **Steps** | go test ./internal/server -run ReloadShip -count=1 |
+| **Expected** | After a reload the running daemon uses the new ship settings on every reload route, an unchanged section applies nothing, and a per-project override takes effect. |
+| **Actual** | Two of the tests failed on the old code and pass now in the writer's run; a narrowed comparison turned the override test red. At landing the three named tests passed. A live reload of a running daemon was not run. |
+| **Result** | PASS (unit); live reload not run |
