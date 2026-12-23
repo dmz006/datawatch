@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.36 (2026-12-22).** Stored pack input values reach the tasks an Automaton plans.
+**Current release: v9.188.37 (2026-12-22).** The Sessions Filters sheet closes again.
 
 Recent changes, newest first:
 

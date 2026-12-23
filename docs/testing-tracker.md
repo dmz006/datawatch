@@ -2373,3 +2373,10 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Stored pack inputs reach a daemon-run task at planning | `TestPackInputValuesReturnsEachLevelForOneAutomaton`, `TestPackInputValuesReadFailureReturnsNothing` (internal/server); `TestPlanHookRecordsStoredInputsWithTheAutomatonID` (internal/autonomous); `TestDaemonWiresPackInputValuesIntoTheAutomataManager` (cmd/datawatch) | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR go test ./internal/server/ ./internal/autonomous/ ./cmd/datawatch/ -count=1` | Reader returns the three levels; the plan hook asks for the Automaton's values and sets them on the task; the daemon wiring makes the manager call the server's reader (asserted by the "[packs] read stored inputs" log line on an unreadable file). | Unit / Integration | Yes | Pass | **No** | Not run against a live daemon; the built-in pack declares no inputs so no live task shows a value yet |
+
+## The Sessions Filters sheet closes by every path — v9.188.37
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Every close path removes the sheet | `app-sessions-filters-close.test.js` | `node --test internal/server/web/app-sessions-filters-close.test.js` | Five paths, six situations | Unit | Yes | Pass | **No** | Stand-in DOM |
+| The sheet closes and a session card can be tapped | TS-940 (new) | `bash scripts/e2e-pwa.sh TS-940` | 320, 400 and 1280 px | E2E (PWA) | Yes | Pass | **No** | Sandbox daemon only; the landing card did not run it |

@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.37 — the Sessions Filters sheet closes again
+
+### Fixed
+- **The Sessions Filters sheet closes again.** The redraw after closing put the open sheet back on screen, so only a page reload removed it.
+
+
 ## v9.188.36 — stored pack input values reach the tasks an Automaton plans
 
 ### Changed

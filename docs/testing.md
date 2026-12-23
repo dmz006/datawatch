@@ -3721,3 +3721,13 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 1. Node tests: `node --test internal/server/web/app-header-overflow.test.js internal/server/web/app-header-phone-width.test.js internal/server/web/app-header-server-dropdown.test.js internal/server/web/app-pwa-expand-persist.test.js` (the real app.js in the node sandbox).
 2. Browser story: `bash scripts/e2e-pwa.sh TS-904` (real browser, sandbox daemon, no real model, no network). Widths 1280, 601, 600, 480, 360 and 320.
 3. Expected: all node tests pass; the entry is present at 1280 and 601 and absent at 600 and narrower; choosing it widens the app and the entry reads Restore window size, also after a reload; the header is one row with no sideways scroll at 320 to 480.
+
+### Sessions Filters sheet could not be closed
+
+| Field | Details |
+|-------|---------|
+| **Description** | The Sessions Filters sheet could not be closed (operator 2026-11-21 and 2026-12-22); only a page reload removed it, because the redraw after closing put it back on screen. |
+| **Steps** | `node --test internal/server/web/app-sessions-filters-close.test.js` and `bash scripts/e2e-pwa.sh TS-940` |
+| **Expected** | The sheet closes by every path (five paths, six situations) and a session card can be tapped afterwards at 320, 400 and 1280 px. |
+| **Actual** | Reproduced by TS-940 on the base (sheet still on screen); passes after the fix on a sandbox daemon, per the piece's review. |
+| **Result** | PASS (unit); story reported by the review, not rerun at landing |
