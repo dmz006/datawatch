@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.41 (2026-12-23).** A config reload applies the ship settings, the browser story runner and Go version check are more reliable, and pool tests hold.
+**Current release: v9.188.42 (2026-12-23).** The daemon installs the release record store at start, git host operations have their own audit event, and the local CodeQL scan reads tracked files only.
 
 Recent changes, newest first:
 

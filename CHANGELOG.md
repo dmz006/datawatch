@@ -5,6 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.42 — the daemon installs the release record store at start, git host operations have their own audit event, and the local CodeQL scan reads tracked files only
+
+### Fixed
+- **Local CodeQL scan uses far less disk.** `make codeql-local` run from the top of a git checkout now scans a copy of the files git tracks, and removes each language's database once its results are written. A failed database is kept and its path printed, and a failed listing of the tracked files stops the run with exit 4.
+- **Last release can be read.** The daemon now installs the release record store at start, so `release_push_status` shows the last release recorded in `release_records.jsonl` in the data folder. Before, it always reported none. Nothing records a release yet in this build.
+- **The audit export gives git host operations their own event.** The CEF line for `host_git_operation` now carries event number 107 and the name `HostGitOperation`, at severity 3, instead of the unmapped `0` / `AuditEvent`.
+
+
 ## v9.188.41 — a config reload applies the ship settings, the browser story runner and Go version check are more reliable, and pool tests hold
 
 ### Added

@@ -3803,3 +3803,33 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | After a reload the running daemon uses the new ship settings on every reload route, an unchanged section applies nothing, and a per-project override takes effect. |
 | **Actual** | Two of the tests failed on the old code and pass now in the writer's run; a narrowed comparison turned the override test red. At landing the three named tests passed. A live reload of a running daemon was not run. |
 | **Result** | PASS (unit); live reload not run |
+
+### Local CodeQL scan reads a copy of the tracked files
+
+| Field | Details |
+|-------|---------|
+| **Description** | Database size defect f4059e83afca: the scan reads .datawatch/codeql/export/ (tracked files only) and removes each database after its SARIF file is written. |
+| **Steps** | bash scripts/codeql-local-export_test.sh |
+| **Expected** | codeql-local-export_test: OK |
+| **Actual** | Run at landing preparation on the picked branch: codeql-local-export_test: OK (stand-in codeql CLI). No real CodeQL run was made at landing, so the database size was not measured. |
+| **Result** | PASS (export test); real scan not run |
+
+### Release record store is installed at daemon start
+
+| Field | Details |
+|-------|---------|
+| **Description** | release_push_status always reported last_release null because no release record store was installed. |
+| **Steps** | go test ./cmd/datawatch -run '^(TestReleaseRecordStoreInstall|TestReleaseRecordStoreServesTheStartedDaemon)$' |
+| **Expected** | the last recorded release is returned |
+| **Actual** | both tests run at landing preparation on the picked branch: ok (46 s); no live release was recorded or read |
+| **Result** | PASS |
+
+### Git host operations were exported as an unmapped audit event
+
+| Field | Details |
+|-------|---------|
+| **Description** | `host_git_operation` had no case in the CEF export, so it carried event number 0 and name `AuditEvent`. |
+| **Steps** | `go test ./internal/audit -run CEF` |
+| **Expected** | The mirrored line carries 107 and `HostGitOperation`. |
+| **Actual** | Writer: red before the change, green after. At landing: the whole internal/audit package passed. No live SIEM check, not run at landing. |
+| **Result** | PASS (unit) |
