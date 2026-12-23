@@ -94,6 +94,7 @@ func TestReloadShip_ProjectOverrideTakesEffect(t *testing.T) {
 	s := bl90Server(t)
 	dir := t.TempDir()
 	installShipConfig(t, config.AutonomousShipConfig{Tag: "on"})
+	s.cfg.Autonomous.Ship = config.AutonomousShipConfig{Tag: "on"}
 	saveShipConfig(t, s, config.AutonomousShipConfig{
 		Tag:      "on",
 		Projects: map[string]config.AutonomousShipOverride{dir: {Tag: "off"}},
