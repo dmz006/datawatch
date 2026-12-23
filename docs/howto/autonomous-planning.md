@@ -325,6 +325,12 @@ These are exempt without a marker:
   title is matched, never the spec, so a doc task that mentions a test suite in
   its body is still checked.
 
+The spec of a live-test task in a planned Automaton (kind `smoke`, or a title
+containing `live check`, `live-check` or `live_check`) carries one more line, added
+once: it tells the worker to start any sandbox daemon detached with its output
+redirected to a file, so the check cannot hang on an open pipe, and to stop the
+daemon when the check ends.
+
 ## Closing tasks from the task-template pack
 
 The task-template pack appends closing tasks to every story that the

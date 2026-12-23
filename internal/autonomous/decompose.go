@@ -144,6 +144,7 @@ Rules:
 - "kind" (optional): tag a task that is a live smoke test with "smoke",
   and the task that verifies the whole feature end-to-end as a final gate
   with "final_gate". Ordinary tasks should omit the field (or use "").
+  A live smoke-test task is told to start any sandbox daemon detached.
 - "files" (Phase 4, v5.26.67): list repo-relative paths each story or
   task is expected to touch. Include both code and docs/test files.
   Empty array is valid when paths are unknown ahead of time. Do NOT
@@ -237,6 +238,7 @@ Rules:
 - "kind" (optional): tag a task that is a live smoke test with "smoke",
   and the task that verifies the whole feature end-to-end as a final gate
   with "final_gate". Ordinary tasks should omit the field (or use "").
+  A live smoke-test task is told to start any sandbox daemon detached.
 - verification_script / files_generated (B124/BL416): these two fields are
   part of this schema, not optional extras — fill them in per any
   "Verification scripts" instructions appended below. An empty string for
@@ -592,6 +594,7 @@ func ParsePlanning(raw string) (title string, stories []Story, err error) {
 			t := &stories[si].Tasks[ti]
 			t.RulesApplied = normalizeRulesApplied(t.RulesApplied)
 			t.DaemonAdded = false
+			applyLiveCheckHint(t)
 		}
 	}
 	applyWorkerProfileLines(stories)
