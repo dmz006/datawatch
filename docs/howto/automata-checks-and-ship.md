@@ -127,5 +127,8 @@ autonomous:
     tag_format: v{version}
 ```
 
+A reload (`datawatch reload`, `POST /api/reload`, the MCP `reload` tool or
+SIGHUP) applies the `autonomous.ship` settings to the running daemon.
+
 A value other than `off`, `shadow` or `on`, or a `tag_format` without
 `{version}`, is refused and nothing is changed.

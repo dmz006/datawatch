@@ -21,8 +21,10 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 
+	"github.com/dmz006/datawatch/internal/autonomous"
 	"github.com/dmz006/datawatch/internal/config"
 	"github.com/dmz006/datawatch/internal/federation"
 )
@@ -168,6 +170,11 @@ func (s *Server) reload() ReloadResult {
 			s.councilOrch.SetLLMConfig(llmRef, newCfg.Council.Backends, maxPar)
 			res.Applied = append(res.Applied, "council.llm_ref", "council.backends", "council.max_parallel")
 		}
+	}
+
+	if !reflect.DeepEqual(newCfg.Autonomous.Ship, s.cfg.Autonomous.Ship) {
+		autonomous.SetShipConfig(newCfg.Autonomous.Ship)
+		res.Applied = append(res.Applied, "autonomous.ship")
 	}
 
 	// Swap config pointer contents — a shallow copy of the loaded
