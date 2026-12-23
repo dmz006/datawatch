@@ -3716,3 +3716,8 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | A drained one-node entry names none; a node denying `session_spawn` is not named. |
 | **Actual** | Fails without the fix, passes with it (recorded by the piece's review). |
 | **Result** | PASS (unit) |
+
+### Expand window in the More menu
+1. Node tests: `node --test internal/server/web/app-header-overflow.test.js internal/server/web/app-header-phone-width.test.js internal/server/web/app-header-server-dropdown.test.js internal/server/web/app-pwa-expand-persist.test.js` (the real app.js in the node sandbox).
+2. Browser story: `bash scripts/e2e-pwa.sh TS-904` (real browser, sandbox daemon, no real model, no network). Widths 1280, 601, 600, 480, 360 and 320.
+3. Expected: all node tests pass; the entry is present at 1280 and 601 and absent at 600 and narrower; choosing it widens the app and the entry reads Restore window size, also after a reload; the header is one row with no sideways scroll at 320 to 480.

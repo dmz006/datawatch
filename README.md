@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.33 (2026-12-22).** The Automata planning routing settings are translated, and the install guide says what Council and decompose do when no model is reachable.
+**Current release: v9.188.34 (2026-12-22).** Expand window is an entry of the More menu above 600 px; the header row no longer has its own expand button.
 
 Recent changes, newest first:
 

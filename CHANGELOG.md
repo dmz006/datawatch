@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.34 — Expand window is an entry of the More menu
+
+### Changed
+- Expand window is now an entry of the More menu on screens wider than 600 px, and the header row no longer has its own expand button.
+
+
 ## v9.188.33 — the planning routing text is translated, the install guide says what Council and decompose do with no model, and a reset task's finished work is tested
 
 ### Fixed
