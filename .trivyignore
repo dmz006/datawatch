@@ -464,7 +464,7 @@ CVE-2026-15308
 # release cycle (BL398 Phase 1's live rescan baseline).
 CVE-2026-53613
 
-# rsync -- CVE-2026-53783, CVE-2026-53784, CVE-2026-53785, CVE-2026-53789, CVE-2026-53790, CVE-2026-53791, CVE-2026-53793, CVE-2026-53795, CVE-2026-53802, CVE-2026-53803, CVE-2026-70452, CVE-2026-70455, CVE-2026-70456, CVE-2026-70457, CVE-2026-70458, CVE-2026-70460, CVE-2026-70461, CVE-2026-70463, CVE-2026-70464
+# rsync -- CVE-2026-53783, CVE-2026-53784, CVE-2026-53785, CVE-2026-53789, CVE-2026-53790
 # severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
 # rsync included in agent-base for file-sync use by autonomous agent tasks. All
 # 19 CVEs require a malicious rsync server, local privilege escalation paths, or
@@ -479,14 +479,115 @@ CVE-2026-53784
 CVE-2026-53785
 CVE-2026-53789
 CVE-2026-53790
+
+# rsync -- CVE-2026-53791
+# severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
+# Daemon IP spoofing via the PROXY protocol: the flaw is in rsync daemon mode.
+# The images install openssh-client but no ssh server, write no rsyncd.conf,
+# expose no port 873 and start only datawatch, and no datawatch Go code runs
+# rsync, so no remote peer can reach an rsync server process here.
+# By far the largest single block (19 of 70 entries). No fix available in Debian
+# bookworm. BL398 Phase 3's top removal candidate -- is rsync genuinely used by
+# autonomous agent tasks, or legacy-unused? Removing it would close all 19 at
+# once.
+# TRACED: Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for
+# rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell
+# sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full
+# and docker/entrypoint.sh.
 CVE-2026-53791
+
+# rsync -- CVE-2026-53793, CVE-2026-53795, CVE-2026-53802
+# severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
+# rsync included in agent-base for file-sync use by autonomous agent tasks. All
+# 19 CVEs require a malicious rsync server, local privilege escalation paths, or
+# daemon mode -- none configured in this image; the container runs rsync as a
+# client only, connecting to operator-controlled remotes.
+# By far the largest single block (19 of 70 entries). No fix available in Debian
+# bookworm. BL398 Phase 3's top removal candidate -- is rsync genuinely used by
+# autonomous agent tasks, or legacy-unused? Removing it would close all 19 at
+# once.
 CVE-2026-53793
 CVE-2026-53795
 CVE-2026-53802
+
+# rsync -- CVE-2026-53803
+# severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
+# Local privilege escalation via symlink: it needs rsync running with more
+# privilege than the attacker who plants the link. All four images end as the
+# non-root user datawatch, which is in no sudo group and has no sudoers rule,
+# and nothing in the images or the worker start code runs rsync as root or on a
+# timer. A root shell added to the container by an operator is outside the
+# images' own use.
+# By far the largest single block (19 of 70 entries). No fix available in Debian
+# bookworm. BL398 Phase 3's top removal candidate -- is rsync genuinely used by
+# autonomous agent tasks, or legacy-unused? Removing it would close all 19 at
+# once.
+# TRACED: Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for
+# rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell
+# sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full
+# and docker/entrypoint.sh; git grep for sudoers, NOPASSWD, setuid and cron over
+# docker/ and charts/ (no hit) and a read of the worker pod and container run
+# code.
 CVE-2026-53803
+
+# rsync -- CVE-2026-70452
+# severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
+# Access control bypass via DNS: host name based access control is applied by an
+# rsync daemon to connecting clients. The images install openssh-client but no
+# ssh server, write no rsyncd.conf, expose no port 873 and start only datawatch,
+# and no datawatch Go code runs rsync, so no remote peer can reach an rsync
+# server process here.
+# By far the largest single block (19 of 70 entries). No fix available in Debian
+# bookworm. BL398 Phase 3's top removal candidate -- is rsync genuinely used by
+# autonomous agent tasks, or legacy-unused? Removing it would close all 19 at
+# once.
+# TRACED: Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for
+# rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell
+# sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full
+# and docker/entrypoint.sh.
 CVE-2026-70452
+
+# rsync -- CVE-2026-70455
+# severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
+# rsync included in agent-base for file-sync use by autonomous agent tasks. All
+# 19 CVEs require a malicious rsync server, local privilege escalation paths, or
+# daemon mode -- none configured in this image; the container runs rsync as a
+# client only, connecting to operator-controlled remotes.
+# By far the largest single block (19 of 70 entries). No fix available in Debian
+# bookworm. BL398 Phase 3's top removal candidate -- is rsync genuinely used by
+# autonomous agent tasks, or legacy-unused? Removing it would close all 19 at
+# once.
 CVE-2026-70455
+
+# rsync -- CVE-2026-70456
+# severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
+# Heap out-of-bounds write via a crafted argument: rsync arguments come from the
+# local caller or are sent by a client to a server, never by a server to the
+# client. The images install openssh-client but no ssh server, write no
+# rsyncd.conf, expose no port 873 and start only datawatch, and no datawatch Go
+# code runs rsync, so no remote peer can reach an rsync server process here. A
+# local caller who can pass an argument already runs commands as the same
+# non-root user, so the write crosses no privilege boundary.
+# By far the largest single block (19 of 70 entries). No fix available in Debian
+# bookworm. BL398 Phase 3's top removal candidate -- is rsync genuinely used by
+# autonomous agent tasks, or legacy-unused? Removing it would close all 19 at
+# once.
+# TRACED: Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for
+# rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell
+# sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full
+# and docker/entrypoint.sh.
 CVE-2026-70456
+
+# rsync -- CVE-2026-70457, CVE-2026-70458, CVE-2026-70460, CVE-2026-70461, CVE-2026-70463, CVE-2026-70464
+# severity: high; images: agent-aider, agent-base, agent-gemini, parent-full
+# rsync included in agent-base for file-sync use by autonomous agent tasks. All
+# 19 CVEs require a malicious rsync server, local privilege escalation paths, or
+# daemon mode -- none configured in this image; the container runs rsync as a
+# client only, connecting to operator-controlled remotes.
+# By far the largest single block (19 of 70 entries). No fix available in Debian
+# bookworm. BL398 Phase 3's top removal candidate -- is rsync genuinely used by
+# autonomous agent tasks, or legacy-unused? Removing it would close all 19 at
+# once.
 CVE-2026-70457
 CVE-2026-70458
 CVE-2026-70460

@@ -994,9 +994,10 @@ entries:
       - agent-aider
       - parent-full
     impact:
-      traced: false
-      reachable: "unknown"
-      analysis: "rsync included in agent-base for file-sync use by autonomous agent tasks. All 19 CVEs require a malicious rsync server, local privilege escalation paths, or daemon mode -- none configured in this image; the container runs rsync as a client only, connecting to operator-controlled remotes."
+      traced: true
+      reachable: "no"
+      method: "Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full and docker/entrypoint.sh."
+      analysis: "Daemon IP spoofing via the PROXY protocol: the flaw is in rsync daemon mode. The images install openssh-client but no ssh server, write no rsyncd.conf, expose no port 873 and start only datawatch, and no datawatch Go code runs rsync, so no remote peer can reach an rsync server process here."
     first_added: "2026-08-31"
     added: "2026-08-31"
     expires: "2026-09-30"
@@ -1074,9 +1075,10 @@ entries:
       - agent-aider
       - parent-full
     impact:
-      traced: false
-      reachable: "unknown"
-      analysis: "rsync included in agent-base for file-sync use by autonomous agent tasks. All 19 CVEs require a malicious rsync server, local privilege escalation paths, or daemon mode -- none configured in this image; the container runs rsync as a client only, connecting to operator-controlled remotes."
+      traced: true
+      reachable: "no"
+      method: "Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full and docker/entrypoint.sh; git grep for sudoers, NOPASSWD, setuid and cron over docker/ and charts/ (no hit) and a read of the worker pod and container run code."
+      analysis: "Local privilege escalation via symlink: it needs rsync running with more privilege than the attacker who plants the link. All four images end as the non-root user datawatch, which is in no sudo group and has no sudoers rule, and nothing in the images or the worker start code runs rsync as root or on a timer. A root shell added to the container by an operator is outside the images' own use."
     first_added: "2026-08-31"
     added: "2026-08-31"
     expires: "2026-09-30"
@@ -1094,9 +1096,10 @@ entries:
       - agent-aider
       - parent-full
     impact:
-      traced: false
-      reachable: "unknown"
-      analysis: "rsync included in agent-base for file-sync use by autonomous agent tasks. All 19 CVEs require a malicious rsync server, local privilege escalation paths, or daemon mode -- none configured in this image; the container runs rsync as a client only, connecting to operator-controlled remotes."
+      traced: true
+      reachable: "no"
+      method: "Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full and docker/entrypoint.sh."
+      analysis: "Access control bypass via DNS: host name based access control is applied by an rsync daemon to connecting clients. The images install openssh-client but no ssh server, write no rsyncd.conf, expose no port 873 and start only datawatch, and no datawatch Go code runs rsync, so no remote peer can reach an rsync server process here."
     first_added: "2026-08-31"
     added: "2026-08-31"
     expires: "2026-09-30"
@@ -1134,9 +1137,10 @@ entries:
       - agent-aider
       - parent-full
     impact:
-      traced: false
-      reachable: "unknown"
-      analysis: "rsync included in agent-base for file-sync use by autonomous agent tasks. All 19 CVEs require a malicious rsync server, local privilege escalation paths, or daemon mode -- none configured in this image; the container runs rsync as a client only, connecting to operator-controlled remotes."
+      traced: true
+      reachable: "no"
+      method: "Flaw title read in the .trivyignore of commit 3ee2a761ca; git grep for rsync, rsyncd, port 873 and sshd over docker/, charts/ and the Go and shell sources; read Dockerfile.agent-base, agent-gemini, agent-aider, parent-full and docker/entrypoint.sh."
+      analysis: "Heap out-of-bounds write via a crafted argument: rsync arguments come from the local caller or are sent by a client to a server, never by a server to the client. The images install openssh-client but no ssh server, write no rsyncd.conf, expose no port 873 and start only datawatch, and no datawatch Go code runs rsync, so no remote peer can reach an rsync server process here. A local caller who can pass an argument already runs commands as the same non-root user, so the write crosses no privilege boundary."
     first_added: "2026-08-31"
     added: "2026-08-31"
     expires: "2026-09-30"
