@@ -87,7 +87,6 @@ exit 0
 STUB
 chmod +x "$stub/codeql"
 
-# A checkout holding the script under test, one tracked file and one ignored folder.
 make_checkout() {
   local dir="$1"
   mkdir -p "$dir/scripts/lib"
@@ -100,8 +99,6 @@ make_checkout() {
   (cd "$dir" && git init -q && git add -A && git -c user.name=t -c user.email=t@example.invalid commit -q -m init)
 }
 
-# Runs the script of the checkout at $1 with CodeQL home $2; sets rc, and the
-# stand-in's record of the create step goes to $2.rec.
 run_codeql_local() {
   local dir="$1" home="$2"
   rc=0

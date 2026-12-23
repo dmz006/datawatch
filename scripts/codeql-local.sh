@@ -214,11 +214,9 @@ if [ "$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)" = "$root_
     echo "codeql-local: could not list the tracked files of $ROOT; nothing scanned" >&2
     exit 4
   }
-  # Same placeholder scripts/validate_change.py writes: //go:embed needs it.
   mkdir -p "$export_dir/internal/docsindex/assets"
   printf '{}' > "$export_dir/internal/docsindex/assets/docs-bm25-index.json"
 else
-  # Not a git checkout top (a snapshot already copied): scan it in place.
   src_root="$ROOT"
 fi
 
