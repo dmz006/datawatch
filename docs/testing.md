@@ -3904,3 +3904,13 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | The task spec carries the detached-daemon line once and both planner prompts name the rule. |
 | **Actual** | The four named tests ran at landing and passed. A live planned task with a real planner model was not run at landing. |
 | **Result** | PASS |
+
+### Start-up responders typed after start-up was over
+
+| Field | Details |
+|-------|---------|
+| **Description** | The log-line and state-change responders watched for start-up dialogs in any claude-code session, also one past start-up. |
+| **Steps** | `go test ./cmd/datawatch -run '^TestStartupAnswers' -count=1 -v` |
+| **Expected** | No key once start-up is over; a real dialog of a starting session is answered once. |
+| **Actual** | At landing the three tests passed with the fix; the run without the fix (red) was made by the writer and reviewer, not run at landing. Stand-in tmux; no real Claude Code run. |
+| **Result** | PASS (unit) |

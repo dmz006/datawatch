@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.46 (2026-12-23).** The gate report lists each command with its exit code, live-test tasks start sandbox daemons detached, and session env tests pass inside a session.
+**Current release: v9.188.47 (2026-12-23).** Start-up dialog answers stop when start-up is over, and the pack inputs page and the peer owner note are accurate.
 
 Recent changes, newest first:
 

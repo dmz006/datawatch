@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.47 — start-up dialog answers stop when start-up is over, and the pack inputs page and the peer owner note are accurate
+
+### Fixed
+- **Which Automata record a peer owner.** The API description now says `owner_peer` is absent on Automata not created with `POST /api/autonomous/prds`. Automata a peer creates from a template, or through MCP or chat, do not record an owner yet.
+- **Start-up dialog answers stop when start-up is over.** The start poller and the output-line and state-change responders answer a start-up dialog only while a Claude Code session is still starting: not once it shows its main prompt or a turn in progress, its task has arrived, or it has ended. In a one-shot worker session the session's own screen watcher can still answer a dialog on the live screen; that path is not changed by this entry.
+
+
 ## v9.188.46 — the gate report lists each command with its exit code, live-test tasks start sandbox daemons detached, and session env tests pass inside a session
 
 ### Changed

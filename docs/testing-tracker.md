@@ -2450,3 +2450,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Gate report command table | `TestGateReportWithoutCommandsHasNoCommandTable` | `go test ./internal/genartifacts -run 'TestGateReportWithoutCommandsHasNoCommandTable'` | no table when no command was recorded | Go unit | **Yes** | Pass | **No** | not run on a live daemon |
 | Gate report command table | `TestGeneratedArtefactGateReportShowsTaskCommand` | `go test ./internal/autonomous -run 'TestGeneratedArtefactGateReportShowsTaskCommand'` | a task's recorded command reaches the written report | Go unit | **Yes** | Pass | **No** | not run on a live daemon |
 | A planned live-test task's spec carries the detached-daemon line once; other tasks are unchanged; both planner prompts name the rule | `TestPlannedTaskLiveCheckHint`, `TestPlannedTaskLiveCheckHintAddedOnce`, `TestApplyLiveCheckHintToEmptySpec`, `TestPlanningPromptsCarryLiveCheckHintRule` | `go test ./internal/autonomous -count=1 -run 'LiveCheckHint'` | Written plan text in place of a planner model | Unit | **Yes** | Pass | **No** | No planner model was called; no new route or command, so no smoke section |
+
+## Start-up dialog answers stop when start-up is over, and the pack inputs page and the peer owner note are accurate — v9.188.47
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Start-up dialog answers only while the session is still starting | `TestStartupAnswersNoneInAWorkingSession`, `TestStartupAnswersTheDialogOfAStartingSession`, `TestStartupAnswersStopOnceTheTaskHasArrived` (`cmd/datawatch/startup_dialog_gate_test.go`) | `go test ./cmd/datawatch -run '^TestStartupAnswers' -count=1` | No key in a working session or after the task arrived, also mid-watch; a real trust dialog is still answered once | Go unit | **Yes** | Pass | **No** | Stand-in tmux; no real Claude Code run |
