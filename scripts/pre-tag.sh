@@ -39,7 +39,7 @@ s_golangci_lint() { golangci-lint run; }
 s_build() { go build ./...; }
 s_mod_tidy() { go mod tidy && git diff --exit-code go.mod go.sum; }
 s_release_workflow_go_test() { bash scripts/release-workflow-go-test_test.sh; }
-s_go_test() { env -u TMUX -u TMUX_TMPDIR go test ./...; }
+s_go_test() { env -u TMUX -u TMUX_TMPDIR bash scripts/check-clean-tree.sh -- go test ./...; }
 s_pwa_tests() { node --test internal/server/web/*.test.js; }
 s_docs_sync() {
   make sync-docs || return 1

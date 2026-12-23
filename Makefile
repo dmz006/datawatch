@@ -411,7 +411,7 @@ test-plans-tidy-daily:
 	bash tests/test-plans-tidy-daily.sh
 
 test:
-	go test -timeout 20m ./...
+	bash scripts/check-clean-tree.sh -- go test -timeout 20m ./...
 	python3 -I -m unittest discover -s scripts/tests -p 'test_validate_change.py'
 	bash tests/test-check-no-local-leaks.sh
 	bash tests/test-seed-leak-patterns.sh
@@ -425,6 +425,7 @@ test:
 	bash tests/test-plans-registry-archive.sh
 	bash tests/test-plans-tidy-daily.sh
 	bash tests/test-pre-tag.sh
+	bash tests/test-clean-tree.sh
 	bash scripts/pre-tag-gosec_test.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/test-restart-matrix-sandbox-config.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/test-restart-matrix-node-stub.sh
