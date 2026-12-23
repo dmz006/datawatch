@@ -1376,9 +1376,10 @@ entries:
       - agent-gemini
       - agent-aider
     impact:
-      traced: false
-      reachable: "unknown"
-      analysis: "FTP connection redirection through ftplib's ftpcp(). Affects agent-gemini and agent-aider. These agent containers never use ftplib or FTP; all network access is HTTPS to operator-configured endpoints."
+      traced: true
+      reachable: "no"
+      method: "Searched docker/, charts and the Go, Python and shell sources for ftplib, ftpcp, FTP and FTP_TLS (no match), and read the python3 calls the Go sources and Dockerfiles make and the package install steps of agent-aider and agent-gemini."
+      analysis: "FTP connection redirection through ftplib's ftpcp(). Nothing in datawatch or in the image recipes imports ftplib or calls ftpcp(), and aider runs on its own uv-managed Python 3.12 instead of Debian's 3.11. Not covered: code an agent writes itself in a session, and installed third-party packages, which are not in the repository."
     first_added: "2026-09-26"
     added: "2026-09-26"
     expires: "2026-10-26"
@@ -1396,9 +1397,10 @@ entries:
       - agent-aider
       - parent-full
     impact:
-      traced: false
-      reachable: "unknown"
-      analysis: "TZ-based bypass of sudoers NOTBEFORE/NOTAFTER time restrictions. The containers configure no time-restricted sudoers rules and run a single trusted agent user. Present in every agent image via the base."
+      traced: true
+      reachable: "no"
+      method: "Searched the repository outside docs, the changelog and the registry files for NOTBEFORE and NOTAFTER, and docker/, charts and deploy for sudoers, /etc/sudo, usermod, adduser and gpasswd (no match), read the useradd line in Dockerfile.agent-base, and read the one sudoers rule datawatch can write (internal/ebpfsetup)."
+      analysis: "TZ-based bypass of sudoers NOTBEFORE/NOTAFTER time restrictions. No image recipe or chart adds a sudoers rule or puts the datawatch user in a sudo group, and the rule datawatch can write carries no time restriction, so there is no restriction to bypass. Not covered: the base image's own sudoers file, which was not inspected, and rules an operator adds."
     first_added: "2026-09-26"
     added: "2026-09-26"
     expires: "2026-10-26"
