@@ -109,7 +109,7 @@ for dir in "" "$WORK/absent" "$HOME/.datawatch/tmux" "$HOME/.datawatch/tmux/belo
 done
 report "(6) unsafe folders are refused before tmux is called"
 
-# Source: docs/testing.md, "tmux Safety Rules for Tests and Scripts": only against an explicit throwaway socket.
+# Guard: a call with no session name stops before tmux, so a stop never acts on a session nobody named.
 expect_refused "start without a session" "usage: sandbox_tmux_start <dir> <session>" sandbox_tmux_start "$A"
 expect_refused "stop session without a session" "usage: sandbox_tmux_stop_session <dir> <session>" sandbox_tmux_stop_session "$A"
 report "(7) a missing session name is refused before tmux is called"
