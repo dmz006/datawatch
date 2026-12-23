@@ -79,7 +79,6 @@ fi
 rm -rf "$WORK/build" "$WORK/other"
 mkdir -p "$WORK/other"
 if git clone -q --local "$ROOT" "$WORK/build/repo" && git clone -q --local "$ROOT" "$WORK/other/repo"; then
-    # Plant one violation in each clone, so a script that checks nothing cannot pass both runs.
     for r in "$WORK/build/repo" "$WORK/other/repo"; do
         printf '# planted\n' >"$r/docs/howto/zz-planted.md"
         printf 'planted BL1\n' >>"$r/README.md"
