@@ -173,10 +173,7 @@ func (m *Manager) failDaemonTemplateTask(prd *PRD, t *Task, cause error) {
 	m.emitTaskStatus(prd, t, old, nil, nil)
 }
 
-// recordDaemonTaskInputs stores the built-in pack's resolved, redacted inputs
-// on a daemon-run task when it is created. No Automaton, project or global
-// input source is wired yet, so declared defaults apply. A resolve error is
-// logged and leaves the task without stored inputs.
+// Declared defaults only: the Automaton is not known here, so the plan hook applies stored values.
 func recordDaemonTaskInputs(t *Task) {
 	pack, err := packs.LoadBuiltin()
 	if err != nil {

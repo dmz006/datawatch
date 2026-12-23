@@ -9636,8 +9636,9 @@ an error. A secret input accepts only a `${secret:NAME}` vault reference
 `***`. A daemon-run standard task stores its redacted inputs as `pack_inputs` when it is
 created and keeps them for life. Inputs can now be saved at the global, project and
 Automaton levels (replacing that scope; names must be declared by the pack; a secret input
-accepts only `${secret:NAME}`), but task creation passes no stored values, the built-in
-pack declares none, so `pack_inputs` is empty today and a saved value changes nothing yet.
+accepts only `${secret:NAME}`), but task creation reads only the built-in pack's saved
+values, and that pack declares no inputs, so `pack_inputs` is empty today and a saved
+value changes nothing yet.
 No secret value is ever stored on a task. Flag before relying on it. See
 [howto/automata-standard-tasks.md](howto/automata-standard-tasks.md#pack-inputs-how-values-resolve-secrets-and-what-a-task-records).
 
