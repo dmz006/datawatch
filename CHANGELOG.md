@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.38 — a test run that leaves a file behind fails, and the definitions page names the work path
+
+### Added
+- **The definitions page names the work path** and says what a step, a phase and a stage are.
+
+### Changed
+- **`make test` and the pre-tag go-test step run `go test` through `scripts/check-clean-tree.sh`,** so a test that leaves a new file in the repository tree fails the run.
+
+
 ## v9.188.37 — the Sessions Filters sheet closes again
 
 ### Fixed

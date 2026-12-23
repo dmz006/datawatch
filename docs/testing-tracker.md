@@ -2380,3 +2380,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 |---|---|---|---|---|---|---|---|---|
 | Every close path removes the sheet | `app-sessions-filters-close.test.js` | `node --test internal/server/web/app-sessions-filters-close.test.js` | Five paths, six situations | Unit | Yes | Pass | **No** | Stand-in DOM |
 | The sheet closes and a session card can be tapped | TS-940 (new) | `bash scripts/e2e-pwa.sh TS-940` | 320, 400 and 1280 px | E2E (PWA) | Yes | Pass | **No** | Sandbox daemon only; the landing card did not run it |
+
+## A test run that leaves a file behind fails — v9.188.38
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The clean-tree guard wiring | `tests/test-clean-tree.sh` | `bash tests/test-clean-tree.sh` | Seven cases: untracked file, git-ignored file, clean run, own exit code, missing `--`, pre-tag go-test step, make test wiring | Script | Yes | Pass | **No** | The whole `go test ./...` was never run through the guard; if it leaves a file, `make test` fails and names it |
