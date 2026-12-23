@@ -274,7 +274,7 @@ test('an empty saved-command or filter list shows the seed hint as code, not as 
   await settle();
   for (const id of ['savedCmdsList', 'filtersList']) {
     const html = sb.window.__els[id].innerHTML;
-    assert.ok(html.includes('<code>datawatch seed</code>') || html.includes('No filters.'), id + ': ' + html);
+    assert.ok(html.includes('<code>datawatch seed</code>'), id + ': ' + html);
     assert.ok(!html.includes('&lt;code&gt;'), id + ' shows escaped markup: ' + html);
   }
 });
