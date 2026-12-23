@@ -337,6 +337,12 @@ datawatch mcp status
   callers (e.g. an autonomous executor that legitimately needs to
   fire many calls per minute).
 
+Before a Claude session starts, the daemon removes its own stale `datawatch`
+entry from the user-level MCP file (`~/.mcp.json`). An entry is stale when it
+runs a `.js` bridge whose file no longer exists. The daemon does this only when
+it runs with the default data folder (`~/.datawatch`); it never writes that
+file otherwise and never touches other servers.
+
 ## Linked references
 
 - See also: [`secrets-manager.md`](secrets-manager.md) — secrets ACL syntax.

@@ -305,3 +305,30 @@ func TestLaunch_IdleCheckKnowsThePlainSessionsChannelServer(t *testing.T) {
 	}
 	t.Fatalf("idle check does not know the session's own bridge %+v", want)
 }
+
+// Source: docs/howto/mcp-tools.md, "Common pitfalls": before a Claude session starts the daemon removes its own stale entry, only with the default data folder
+func TestLaunch_ClaudeSessionSweepsAStaleUserEntryOnlyForTheOwnDaemon(t *testing.T) {
+	actAsDaemonBinary(t)
+	for name, tc := range map[string]struct {
+		backend string
+		ownData bool
+		swept   bool
+	}{
+		"claude, own data folder":     {"claude-code", true, true},
+		"claude, sandbox data folder": {"claude-code", false, false},
+		"other backend":               {"opencode", true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newLaunchMCPFixture(t)
+			home := os.Getenv("HOME")
+			if tc.ownData {
+				f.dataDir = filepath.Join(home, ".datawatch")
+			}
+			writeProjectMCP(t, home, staleUserMCP)
+			f.preLaunch(t, launchMCPSession("ffff", tc.backend, t.TempDir(), false), "new-token", nil)
+			if _, kept := projectMCPServers(t, home)["datawatch"]; kept == tc.swept {
+				t.Errorf("stale user entry kept = %v, want %v", kept, !tc.swept)
+			}
+		})
+	}
+}

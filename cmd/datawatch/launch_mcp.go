@@ -41,6 +41,9 @@ func wireSessionMCPFiles(sess *session.Session, in launchMCPInput) {
 	}
 
 	claude := sess.BackendFamily == "claude-code"
+	if claude {
+		sweepStaleUserMCPEntry(in.DataDir)
+	}
 	// A profiled claude-code launch selecting datawatch starts with
 	// --strict-mcp-config, so it needs this session's entry in its file. A
 	// session whose profile already fell back launches profile-less.
