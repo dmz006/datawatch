@@ -5,6 +5,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.43 — empty saved-command and filter lists show the seed hint as code again, and tests hold that a restarted worker whose task never arrived is never done
+
+### Added
+- **Tests for the restart cut-off.** They hold that a task datawatch typed into a Claude Code worker and has not seen arrive is never counted done after a restart, also with the completion auto-commit on, and that only a named person's override settles it. Nothing about how a restart behaves changes.
+
+### Changed
+- **Two dashboard messages reuse the shared texts.** The heatmap fetch failure on a remote server and the empty guardrail verdicts message now read the existing shared failed-to-load and no-verdicts texts, which match the English they had before; the two keys they used are removed from all five language bundles.
+- **The restart how-to says the same.** The section on a worker a restart cut off now states that such a task is never counted done, and that only your own word does.
+
+### Fixed
+- **The empty saved-command and filter hints show the command as code.** The two hints had drawn the `datawatch seed` code tags as literal text; they now draw the markup, in English and in the translated languages.
+
+
 ## v9.188.42 — the daemon installs the release record store at start, git host operations have their own audit event, and the local CodeQL scan reads tracked files only
 
 ### Fixed

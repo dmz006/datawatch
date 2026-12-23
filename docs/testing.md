@@ -3833,3 +3833,14 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | The mirrored line carries 107 and `HostGitOperation`. |
 | **Actual** | Writer: red before the change, green after. At landing: the whole internal/audit package passed. No live SIEM check, not run at landing. |
 | **Result** | PASS (unit) |
+
+### A restarted worker whose task never arrived is never counted done
+
+| Field | Details |
+|-------|---------|
+| **Description** | The restart how-to says a task datawatch has not seen arrive is never counted done after a restart, also with the completion auto-commit on. The new tests hold it. The behaviour was already in place, so the tests passed on the unchanged code and were shown able to fail by breaking the guard in a copy. |
+| **Steps** | 1. Run `go test ./internal/session -run '^TestRestartUndelivered' -count=1`.
+2. Make the undelivered-task guard in the completion code return false and run it again. |
+| **Expected** | Step 1 passes. Step 2 fails the gone-terminal and the clean-tree rows, which then read the task as complete. |
+| **Actual** | At landing the whole `internal/session` package passed (about 18 minutes under heavy host load), and the docs index tests passed. The guard break in step 2 was done by the writer and the fix author in copies, not at landing. No live daemon run. |
+| **Result** | PASS (fake terminal; guard break not repeated at landing) |

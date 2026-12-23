@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.42 (2026-12-23).** The daemon installs the release record store at start, git host operations have their own audit event, and the local CodeQL scan reads tracked files only.
+**Current release: v9.188.43 (2026-12-23).** Empty saved-command and filter lists show the seed hint as code again, and tests hold that a restarted worker whose task never arrived is never done.
 
 Recent changes, newest first:
 
