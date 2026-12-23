@@ -431,6 +431,7 @@ test:
 	env -u TMUX -u TMUX_TMPDIR bash tests/test-restart-matrix-sandbox-config.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/test-restart-matrix-node-stub.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/integration/tmux_scoped_kill_regression.sh
+	env -u TMUX -u TMUX_TMPDIR bash tests/integration/sandbox_helpers_scoped_regression.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/integration/unsafe_tmux_call_check_negative.sh
 	env -u TMUX -u TMUX_TMPDIR bash tests/integration/check_scripts_under_build_folder.sh
 	bash tests/test-trivy-scan-image.sh
