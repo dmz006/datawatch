@@ -3490,7 +3490,7 @@ that is not a boolean is rejected by the YAML loader and by `PUT /api/config` (4
 | Field | Effect when off |
 |-------|-----------------|
 | `autonomous.generated_artefacts.change_record` | No per-task or merged change record is built or stored. |
-| `autonomous.generated_artefacts.gate_report` | The gate report (counts only) is not generated. |
+| `autonomous.generated_artefacts.gate_report` | The gate report (counts and the command table) is not generated. |
 | `autonomous.generated_artefacts.changelog_draft` | The changelog draft is not generated. |
 | `autonomous.generated_artefacts.parity_draft` | The parity issue draft is not generated. |
 | `autonomous.generated_artefacts.tracker_rows` | The testing tracker rows are not generated. |

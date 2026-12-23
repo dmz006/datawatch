@@ -98,7 +98,7 @@ func parseTemplate(name, text string) (*template.Template, error) {
 func Describe(k Kind) string {
 	switch k {
 	case GateReport:
-		return "Markdown report of counts only: commands run, passed, failed, files changed, packages touched, tests added, settings, routes and locale keys."
+		return "Markdown report of counts (commands run, passed, failed, files changed, packages touched, tests added, settings, routes and locale keys), plus a Commands table when commands were recorded."
 	case ChangelogDraft:
 		return "CHANGELOG.md-style entry whose heading carries the placeholder vX.Y.Z; the release version is taken at merge time."
 	case ParityDraft:

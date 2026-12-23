@@ -11,9 +11,9 @@
 //
 // Formats:
 //
-//   - GateReport: counts only (commands run, passed, failed, files changed,
-//     packages touched, tests added, settings, routes, locale keys). No
-//     prose and no command output.
+//   - GateReport: counts (commands run, passed, failed, files changed,
+//     packages touched, tests added, settings, routes, locale keys) and the
+//     recorded commands with their exit codes. No prose and no command output.
 //   - ChangelogDraft: an entry in the style of the top entries of
 //     CHANGELOG.md. The heading carries the placeholder vX.Y.Z, never a fixed
 //     version: the release version is taken at merge time as the next patch
