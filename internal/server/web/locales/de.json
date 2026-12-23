@@ -5196,7 +5196,7 @@
   "checks_ship_help_link": "Über die Prüfungen und Ship-Schritte",
   "checks_ship_read_only": "Nur Lesen. Ändere die Modi in den Automaten-Einstellungen.",
   "checks_ship_mode_off": "aus",
-  "checks_ship_mode_shadow": "Schattenmodus (nur Aufnahme)",
+  "checks_ship_mode_shadow": "Schattenmodus (nur Aufzeichnung)",
   "checks_ship_mode_on": "an",
   "checks_ship_yes": "ja",
   "checks_ship_no": "nein",
