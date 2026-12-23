@@ -7213,14 +7213,7 @@ issues must be an array of plain strings, one sentence each, never objects.`,
 			amgr.SetMergeShadowConfig(cfg.Autonomous.MergeShadow)
 			// Repo CI watch: the configured git.hosts, so a watched repository
 			// whose origin resolves to one is polled through the host facade.
-			hostsForCI := make([]gitpkg.GitHostConfig, 0, len(cfg.Git.Hosts))
-			for _, h := range cfg.Git.Hosts {
-				hostsForCI = append(hostsForCI, gitpkg.GitHostConfig{
-					Name: h.Name, Kind: h.Kind, BaseURL: h.BaseURL,
-					CredentialSource: h.CredentialSource, VaultSecret: h.VaultSecret,
-				})
-			}
-			amgr.SetRepoCIGitHosts(hostsForCI)
+			amgr.SetRepoCIGitHosts(gitHostsFromConfig(cfg.Git.Hosts))
 			// autonomous.shipped.backfill_on_start (default off) — now that the
 			// stores have loaded, run the shipped-state backfill pass in a
 			// goroutine: it is logged and never blocks or fails startup.
