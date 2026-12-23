@@ -26,7 +26,8 @@ killed session's save push, a container worker's push, the worker pull-request
 hook or a merge run's push — it
 scans what the push would send and, per the configured **mode**, either records
 the findings (shadow) or refuses the push (enforce). It is part of
-[the outgoing check](#the-outgoing-check).
+[the outgoing check](#the-outgoing-check). A merge run's push always scans in
+enforce mode, whatever the mode is set to.
 
 It is on by default, in **shadow** mode: a fresh install scans, records and
 alerts on findings, and does not refuse a push because of one.

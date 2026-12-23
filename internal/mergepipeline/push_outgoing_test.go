@@ -69,3 +69,52 @@ func TestMergePushRunsTheProjectCheck(t *testing.T) {
 		t.Fatalf("remote main moved to %s", got)
 	}
 }
+
+// Source: docs/howto/secret-scan-push-gate.md, "Secret scan push gate": a merge run's push always scans in enforce mode, whatever the mode is set to.
+func TestMergePushScansInEnforceModeWhateverTheSettingIs(t *testing.T) {
+	for name, policy := range map[string]func() git.SecretScanPolicy{
+		"off":       func() git.SecretScanPolicy { return git.SecretScanPolicy{Mode: git.ScanOff} },
+		"shadow":    func() git.SecretScanPolicy { return git.SecretScanPolicy{Mode: git.ScanShadow} },
+		"no policy": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			git.SetDaemonScanPolicy(policy)
+			t.Cleanup(func() { git.SetDaemonScanPolicy(nil) })
+			f := newPushGuardFixture(t)
+			before := f.remoteMain(t)
+			commitFile(t, f.local, "env", "GITHUB_TOKEN=\""+plantedToken()+"\"\n")
+			pushGuardGit(t, f.local, "tag", "-a", "v0.0.1", "-m", "Release v0.0.1")
+
+			err := (ExecShipRunner{}).Push(context.Background(), f.local, "main", "v0.0.1")
+
+			if err == nil || strings.Contains(err.Error(), plantedToken()) {
+				t.Fatalf("want a redacted refusal, got %v", err)
+			}
+			if got := f.remoteMain(t); got != before {
+				t.Fatalf("remote main moved to %s", got)
+			}
+			if got := pushGuardGit(t, f.bare, "tag", "-l"); got != "" {
+				t.Fatalf("tag pushed: %s", got)
+			}
+		})
+	}
+}
+
+// Source: docs/howto/secret-scan-push-gate.md, "Secret scan push gate": a merge run's push always scans in enforce mode, whatever the mode is set to.
+func TestMergePushCommitScansInEnforceMode(t *testing.T) {
+	git.SetDaemonScanPolicy(func() git.SecretScanPolicy { return git.SecretScanPolicy{Mode: git.ScanShadow} })
+	t.Cleanup(func() { git.SetDaemonScanPolicy(nil) })
+	f := newPushGuardFixture(t)
+	before := f.remoteMain(t)
+	commitFile(t, f.local, "env", "GITHUB_TOKEN=\""+plantedToken()+"\"\n")
+	commit := pushGuardGit(t, f.local, "rev-parse", "HEAD")
+
+	err := (ExecShipRunner{}).PushCommit(context.Background(), f.local, commit, "main", "")
+
+	if err == nil || strings.Contains(err.Error(), plantedToken()) {
+		t.Fatalf("want a redacted refusal, got %v", err)
+	}
+	if got := f.remoteMain(t); got != before {
+		t.Fatalf("remote main moved to %s", got)
+	}
+}

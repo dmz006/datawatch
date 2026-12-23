@@ -2120,7 +2120,7 @@ func (e ExecShipRunner) push(ctx context.Context, dir, src, headRev, branch, tag
 	if tag != "" {
 		refs = append(refs, git.OutgoingRef{Src: "refs/tags/" + tag, Dst: "refs/tags/" + tag})
 	}
-	if res := git.PushCheckedRefs(ctx, dir, remote, refs); res.Kind != "" {
+	if res := git.PushCheckedRefs(ctx, dir, remote, refs, git.EnforcedScanPolicy()); res.Kind != "" {
 		return fmt.Errorf("push %s to %s: %s: %s", branch, remote, res.Kind, redact(res.Reason))
 	}
 	return nil
