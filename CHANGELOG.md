@@ -5,6 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.33 — the planning routing text is translated, the install guide says what Council and decompose do with no model, and a reset task's finished work is tested
+
+### Fixed
+- The Automata planning routing settings are translated in German, Spanish, French and Japanese.
+- The install guide's degraded-mode table now says what a Council run and Autonomous decompose do when no model is reachable.
+- A test proves that work finished after resetting a task of a blocked or cancelled Automaton reaches the Automaton branch.
+
+
 ## v9.188.32 — release plans filter the timeline, the capacity status has a pool summary and the registry hook is retired
 
 

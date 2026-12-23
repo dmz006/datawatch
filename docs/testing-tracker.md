@@ -2349,3 +2349,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Pause word hidden at 600 px and narrower on every page; icon 44 x 44 | `app-header-phone-width.test.js`, `app-header-overflow.test.js`, `app-pause.test.js`; TS-907 (new), TS-897 (updated) | `node --test internal/server/web/*.test.js`; `bash scripts/run-tests.sh --stories=TS-907,TS-897` | Sessions, a session page, Automata and Settings at 320 to 1280 px, paused and idle | node, E2E (PWA) | **Yes** | Pass | **No** | Sandbox daemon only |
+
+## Planning routing settings in German, Spanish, French and Japanese — v9.188.33
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The planning routing settings text is translated | `locale_translated_groups_test.go` | `go test ./internal/server -run '^TestLocalesPlanningRouting'` | No English value left; placeholders match English | Unit | Yes | Pass | **No** | Not seen in a browser |
