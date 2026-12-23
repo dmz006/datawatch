@@ -1,4 +1,4 @@
-// Source: ledger-intent.tsv 10-F049 item 2 (Capacity card pool summary line).
+// Source: ledger-intent.tsv 10-F049 item 2 (Capacity card pool summary line), story TS-952.
 
 import { runPerfStory, openPWA, check } from './perf-lib.mjs';
 
@@ -50,5 +50,5 @@ runPerfStory(async (page) => {
     check((r.overflow || 0) <= 2, `${r.label}: no horizontal overflow at 360px (overflow=${r.overflow})`);
   }
 
-  console.log(`gap2-13: ${cases.length} cases OK → PASS`);
+  console.log(`TS-952: ${cases.length} cases OK → PASS`);
 });
