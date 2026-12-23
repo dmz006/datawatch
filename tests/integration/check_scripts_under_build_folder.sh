@@ -79,12 +79,17 @@ fi
 rm -rf "$WORK/build" "$WORK/other"
 mkdir -p "$WORK/other"
 if git clone -q --local "$ROOT" "$WORK/build/repo" && git clone -q --local "$ROOT" "$WORK/other/repo"; then
+    # Plant one violation in each clone, so a script that checks nothing cannot pass both runs.
+    for r in "$WORK/build/repo" "$WORK/other/repo"; do
+        printf '# planted\n' >"$r/docs/howto/zz-planted.md"
+        printf 'planted BL1\n' >>"$r/README.md"
+    done
     for s in check-howto-coverage.sh check-no-internal-refs.sh; do
         rc_b=0
         (cd "$WORK/build/repo" && bash "scripts/$s" >/dev/null 2>&1) || rc_b=$?
         rc_o=0
         (cd "$WORK/other/repo" && bash "scripts/$s" >/dev/null 2>&1) || rc_o=$?
-        if [[ $rc_b -eq $rc_o ]]; then
+        if [[ $rc_b -eq 1 && $rc_o -eq 1 ]]; then
             pass "(d) $s: exit $rc_b under a build folder and under another folder"
         else
             fail "(d) $s: exit $rc_b under a build folder, $rc_o under another folder"
