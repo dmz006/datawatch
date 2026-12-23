@@ -329,7 +329,8 @@ The spec of a live-test task in a planned Automaton (kind `smoke`, or a title
 containing `live check`, `live-check` or `live_check`) carries one more line, added
 once: it tells the worker to start any sandbox daemon detached with its output
 redirected to a file, so the check cannot hang on an open pipe, and to stop the
-daemon when the check ends.
+daemon when the check ends. The planner is told the same
+in its prompt.
 
 ## Closing tasks from the task-template pack
 

@@ -2,6 +2,7 @@ package autonomous
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -74,5 +75,18 @@ func TestApplyLiveCheckHintToEmptySpec(t *testing.T) {
 	applyLiveCheckHint(&task)
 	if task.Spec != wantLiveCheckHint {
 		t.Errorf("spec = %q, want only the hint", task.Spec)
+	}
+}
+
+// Source: docs/howto/autonomous-planning.md, "Declaring files for write tasks": the planner is told that a live-test task starts its sandbox daemons detached
+func TestPlanningPromptsCarryLiveCheckHintRule(t *testing.T) {
+	const rule = "A live smoke-test task is told to start any sandbox daemon detached."
+	for name, prompt := range map[string]string{
+		"direct":  fmt.Sprintf(PlanningPrompt, "spec"),
+		"session": fmt.Sprintf(PlanningPromptSession, "scope", "out.json", "spec"),
+	} {
+		if !strings.Contains(prompt, rule) {
+			t.Errorf("%s prompt is missing %q", name, rule)
+		}
 	}
 }
