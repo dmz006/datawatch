@@ -2367,3 +2367,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | The Automata checks card and the Config Viewer text are translated | `locale_translated_groups_test.go` | `go test ./internal/server -run '^TestLocalesChecksAndConfigViewer'` | No English value left; placeholders match English | Unit | Yes | Pass | **No** | Not seen in a browser |
+
+## Stored pack inputs reach planned tasks — v9.188.36
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Stored pack inputs reach a daemon-run task at planning | `TestPackInputValuesReturnsEachLevelForOneAutomaton`, `TestPackInputValuesReadFailureReturnsNothing` (internal/server); `TestPlanHookRecordsStoredInputsWithTheAutomatonID` (internal/autonomous); `TestDaemonWiresPackInputValuesIntoTheAutomataManager` (cmd/datawatch) | `env -u TMUX -u TMUX_PANE TMUX_TMPDIR go test ./internal/server/ ./internal/autonomous/ ./cmd/datawatch/ -count=1` | Reader returns the three levels; the plan hook asks for the Automaton's values and sets them on the task; the daemon wiring makes the manager call the server's reader (asserted by the "[packs] read stored inputs" log line on an unreadable file). | Unit / Integration | Yes | Pass | **No** | Not run against a live daemon; the built-in pack declares no inputs so no live task shows a value yet |

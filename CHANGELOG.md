@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.36 — stored pack input values reach the tasks an Automaton plans
+
+### Changed
+- **Stored pack input values reach the daemon-run tasks an Automaton plans.** When a plan hook runs, each daemon-run task's inputs are replaced by the stored values for that Automaton — the Automaton-level value wins over the project's, then the global one, then the declared default — with secret inputs redacted and a private copy kept. The daemon sets the reader it reads from (`cmd/datawatch` main wiring). Only the built-in pack's saved values are read, and it declares no inputs, so no task shows a value yet.
+
+
 ## v9.188.35 — the tmux call check skips build folders, the checks card and Config Viewer are translated, and a planner retry test
 
 ### Fixed
