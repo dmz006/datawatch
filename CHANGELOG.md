@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.48 — a dead datawatch entry in the user-level MCP file is removed before a Claude session, the ship step note names its push and tag modes, and a test holds the sandbox tmux helpers to their own socket
+
+### Changed
+- **A test for the sandbox tmux helpers.** `make test` now checks, against a stand-in that only records calls, that the helpers in `scripts/lib/sandbox.sh` address only the socket of their own scratch folder and refuse the production socket folder and the system temp folder.
+- **The ship step note names the mode of each step.** A push-and-tag run was headed `ship step (on)`, so a shadowed tag step read as `on`. It now reads `ship step (push on, tag shadow)`, and a failed run reads `ship step failed (push ..., tag ...)`. The alert rule is unchanged: a failure alerts only when a step is set to `on`.
+
+### Fixed
+- **A dead `datawatch` entry in your user-level MCP file is cleaned up.** Before a Claude session starts, the daemon removes its own `datawatch` entry from `~/.mcp.json` when it runs a `.js` bridge whose file no longer exists. It does this only when it runs with the default data folder. It never writes an entry there and never touches other servers.
+
+
 ## v9.188.47 — start-up dialog answers stop when start-up is over, and the pack inputs page and the peer owner note are accurate
 
 ### Fixed

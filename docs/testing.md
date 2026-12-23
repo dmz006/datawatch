@@ -3914,3 +3914,23 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | No key once start-up is over; a real dialog of a starting session is answered once. |
 | **Actual** | At landing the three tests passed with the fix; the run without the fix (red) was made by the writer and reviewer, not run at landing. Stand-in tmux; no real Claude Code run. |
 | **Result** | PASS (unit) |
+
+### Sandbox tmux helpers had no test
+
+| Field | Details |
+|-------|---------|
+| **Description** | No test showed that the helpers in `scripts/lib/sandbox.sh` reach only the server of their own scratch folder. |
+| **Steps** | `env -u TMUX -u TMUX_TMPDIR bash tests/integration/sandbox_helpers_scoped_regression.sh` |
+| **Expected** | Seven `ok` lines and exit 0; a broken copy of the helper (given in `SANDBOX_LIB`) makes it exit 1. |
+| **Actual** | On the writer's and reviewer's clones: seven `ok` lines, exit 0; the writer's notes say nine broken copies each exited 1. Stand-in tmux; no real tmux was run. The script was not run at landing. |
+| **Result** | PASS on the piece branch (unit); not run at landing |
+
+### Stale user-level MCP entry is swept before a Claude session
+
+| Field | Details |
+|-------|---------|
+| **Description** | Nothing removed a `datawatch` entry in `~/.mcp.json` that pointed at a missing `channel.js`. |
+| **Steps** | `go test ./internal/channel -run '^TestRemoveStaleUserEntry_'` and `go test ./cmd/datawatch -run '^(TestSweepStaleUserMCPEntry_.*|TestLaunch_ClaudeSessionSweeps.*)$'` |
+| **Expected** | The stale own entry is removed by a default-folder daemon only; other entries and other daemons leave the file as it is. |
+| **Actual** | Run at landing: the whole internal/channel package and the changed test files of cmd/datawatch passed, with temporary home folders. No live daemon or real Claude launch was run at landing. |
+| **Result** | PASS |

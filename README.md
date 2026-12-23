@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.47 (2026-12-23).** Start-up dialog answers stop when start-up is over, and the pack inputs page and the peer owner note are accurate.
+**Current release: v9.188.48 (2026-12-23).** A dead datawatch entry in the user-level MCP file is removed before a Claude session, the ship step note names its push and tag modes, and a test holds the sandbox tmux helpers to their own socket.
 
 Recent changes, newest first:
 
