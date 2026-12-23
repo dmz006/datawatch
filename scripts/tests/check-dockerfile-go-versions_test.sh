@@ -40,7 +40,7 @@ expect() {
   pass "$name"
 }
 
-# Source: AGENT.md, "Section D — GH releases only": every docker/dockerfiles/Dockerfile.*'s exact-pinned ARG GO_VERSION is >= go.mod's go directive
+# Source: scripts/check-dockerfile-go-versions.sh, header: "catches any tracked Dockerfile's exact-pinned `ARG GO_VERSION=X.Y.Z` falling behind go.mod's `go` directive"
 r=$(new_repo)
 write_dockerfile "$r" Dockerfile.dev 1.26.6
 git -C "$r" add -A
@@ -59,25 +59,33 @@ write_dockerfile "$r" docker/dockerfiles/Dockerfile.x 1.26.13
 git -C "$r" add -A
 expect pass "pins at or above go.mod pass" "$r"
 
-# Source: AGENT.md, "Section D — GH releases only": every docker/dockerfiles/Dockerfile.*'s exact-pinned ARG GO_VERSION is >= go.mod's go directive
+# Source: scripts/check-dockerfile-go-versions.sh, header: "only exact three-component pins are checked here"
 r=$(new_repo)
 write_dockerfile "$r" Dockerfile.dev 1.26
 git -C "$r" add -A
 expect pass "two-part floating pin is skipped" "$r"
 
-# Source: AGENT.md, "Section D — GH releases only": every docker/dockerfiles/Dockerfile.*'s exact-pinned ARG GO_VERSION is >= go.mod's go directive
+# Source: scripts/check-dockerfile-go-versions.sh, header: "catches any tracked Dockerfile's exact-pinned `ARG GO_VERSION=X.Y.Z` falling behind go.mod's `go` directive"
 r=$(new_repo)
 write_dockerfile "$r" Dockerfile.dev 1.26.12
 git -C "$r" add -A
 write_dockerfile "$r" Dockerfile.untracked 1.26.6
 expect pass "a Dockerfile that is not tracked is not read" "$r"
 
-# Source: AGENT.md, "Section D — GH releases only": every docker/dockerfiles/Dockerfile.*'s exact-pinned ARG GO_VERSION is >= go.mod's go directive
+# Source: scripts/check-dockerfile-go-versions.sh, list_dockerfiles: "not a git checkout; scanning every Dockerfile under"
 r="$TMPROOT/plain"
 mkdir -p "$r"
 printf 'module example.test\n\ngo 1.26.12\n' > "$r/go.mod"
 write_dockerfile "$r" Dockerfile.dev 1.26.6
 expect fail "outside a git checkout the whole tree is scanned" "$r" "not a git checkout"
+
+# Source: scripts/check-dockerfile-go-versions.sh, header: "catches any tracked Dockerfile's exact-pinned `ARG GO_VERSION=X.Y.Z` falling behind go.mod's `go` directive"
+for p in Dockerfile sub/Dockerfile; do
+  r=$(new_repo)
+  write_dockerfile "$r" "$p" 1.26.6
+  git -C "$r" add -A
+  expect fail "$p pinned below go.mod fails and is named" "$r" "$p pins"
+done
 
 if [[ $FAILURES -gt 0 ]]; then
   echo "$FAILURES case(s) failed" >&2
