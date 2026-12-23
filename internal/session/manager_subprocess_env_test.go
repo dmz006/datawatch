@@ -189,7 +189,7 @@ func TestSubprocessResultChildActuallyReceivesToken(t *testing.T) {
 	}
 }
 
-// Source: docs/testing.md, "Tests stay in their own folders": a child started with a repeated variable gets the last value, as exec does, so the envMap view must too.
+// Source: docs/howto/result-panel.md, "1. Spawn your job as a subprocess session": injects three variables into the child's environment.
 func TestEnvMapLastValueWins(t *testing.T) {
 	cases := []struct {
 		name string
@@ -213,7 +213,7 @@ func TestEnvMapLastValueWins(t *testing.T) {
 	}
 }
 
-// Source: docs/testing.md, "Tests stay in their own folders": inside a datawatch session the DATAWATCH_* variables are already set, and the subprocess child must still carry the session's own identity, base URL and token.
+// Source: docs/howto/result-panel.md, "1. Spawn your job as a subprocess session": injects three variables into the child's environment; the token is minted for exactly this session.
 func TestSubprocessResultEnvInsideADatawatchSession(t *testing.T) {
 	t.Setenv("DATAWATCH_SESSION_ID", "foreign-session")
 	t.Setenv("DATAWATCH_BASE_URL", "http://foreign.invalid")
