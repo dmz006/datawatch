@@ -1076,8 +1076,10 @@ land on the next screen. The second title means the poller stopped watching with
 a dialog still up; it may have answered it once or not at all. Other parts of
 datawatch that watch the session are not limited by this and may still answer
 it, so look at the screen before you type. Once the session shows its main prompt
-or a turn in progress, its task has arrived, or it has ended, datawatch answers
-no more start-up dialogs.
+or a turn in progress, its task has arrived, or it has ended, the start poller
+and the responders that follow its output and state answer no more start-up
+dialogs. In a one-shot worker session datawatch can still answer a start-up
+dialog that is on the live screen.
 
 **What to do.** Look at the session and answer the dialog yourself:
 

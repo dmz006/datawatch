@@ -7,7 +7,7 @@ import (
 	"github.com/dmz006/datawatch/internal/session"
 )
 
-// Source: docs/datawatch-definitions.md, "One answer per start-up screen": the responders answer only while the session is still starting
+// Source: docs/datawatch-definitions.md, "One answer per start-up screen": the start poller and the output-line and state-change responders answer only while the session is still starting
 func TestStartupAnswersNoneInAWorkingSession(t *testing.T) {
 	m, fake := newStartupWiringManager(t, "trust-folder.txt")
 	rule := "────────────────────────────────"
@@ -19,7 +19,7 @@ func TestStartupAnswersNoneInAWorkingSession(t *testing.T) {
 	}
 }
 
-// Source: docs/datawatch-definitions.md, "One answer per start-up screen": the responders answer only while the session is still starting
+// Source: docs/datawatch-definitions.md, "One answer per start-up screen": the start poller and the output-line and state-change responders answer only while the session is still starting
 func TestStartupAnswersTheDialogOfAStartingSession(t *testing.T) {
 	state, keys := stubTmuxDialog(t, "trust", 150)
 	m := stubManager(t)
@@ -29,7 +29,7 @@ func TestStartupAnswersTheDialogOfAStartingSession(t *testing.T) {
 	}
 }
 
-// Source: docs/datawatch-definitions.md, "One answer per start-up screen": the responders answer only while the session is still starting
+// Source: docs/datawatch-definitions.md, "One answer per start-up screen": the start poller and the output-line and state-change responders answer only while the session is still starting
 func TestStartupAnswersStopOnceTheTaskHasArrived(t *testing.T) {
 	deliver := func(t *testing.T, m *session.Manager) {
 		if !m.ClaimTaskDelivery(startupTestFullID) {
