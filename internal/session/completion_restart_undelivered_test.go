@@ -122,6 +122,7 @@ func TestRestartUndeliveredControlArrivedTaskIsCommittedAndComplete(t *testing.T
 // Source: docs/howto/restart-with-work-running.md, "A worker a restart cut off": a task datawatch has not seen arrive is never counted done, and only your own word does
 func TestRestartUndeliveredGoneTerminalIsNotComplete(t *testing.T) {
 	e, _ := ruBoot(t, "p1", ".mcp.json", false)
+	writeAgentLog(t, e.sess, "DATAWATCH_COMPLETE: startup check finished\n")
 	if err := e.fake.KillSession(e.sess.TmuxSession); err != nil {
 		t.Fatal(err)
 	}
