@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.44 (2026-12-23).** The Capacity card shows free worker slots, the supervisor watch checks capacity, federation peers own the Automata they create, cleanup keeps work on a detached head, and image findings are traced.
+**Current release: v9.188.45 (2026-12-23).** Two more groups of container findings are traced as not reachable.
 
 Recent changes, newest first:
 

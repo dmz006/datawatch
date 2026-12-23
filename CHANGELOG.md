@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.45 — two more groups of container findings are traced as not reachable
+
+### Changed
+- **Two accepted container findings are traced.** CVE-2026-8328 (Python ftplib) and CVE-2026-96512 (sudo) are now recorded as not reachable, each with the searches made and what they do not cover. Expiry and renewal are unchanged.
+- **Two more image vulnerabilities traced.** The accepted-risk register now records a reachability trace for the OpenSSL DTLS entry (CVE-2026-84782) and the SQLite entry (CVE-2026-119373), both not reachable.
+
+
 ## v9.188.44 — the Capacity card shows free worker slots, the supervisor watch checks capacity, federation peers own the Automata they create, cleanup keeps work on a detached head, and image findings are traced
 
 ### Added
