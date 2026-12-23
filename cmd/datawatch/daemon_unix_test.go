@@ -68,3 +68,17 @@ func TestRestartLogPlainConfigNamesTheLog(t *testing.T) {
 		t.Errorf("restartLogPath() = %q; want %q", got, want)
 	}
 }
+
+// Source: stored defect batch spec, "Secure mode: a requested restart can crash datawatch and leave it stopped": the respawned start must report an unreadable encrypted config, not panic.
+func TestRestartLogRespawnEncryptedConfigDoesNotPanic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.SaveSecure(config.DefaultConfig(), path, []byte("restart-test-password")); err != nil {
+		t.Fatalf("write encrypted config: %v", err)
+	}
+	prev := cfgPath
+	cfgPath = path
+	t.Cleanup(func() { cfgPath = prev })
+	if err := daemonize(); err == nil {
+		t.Error("daemonize() = nil; want an error naming the unreadable config")
+	}
+}

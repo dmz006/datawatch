@@ -68,7 +68,10 @@ func selfRestart(exe string, pid int) {
 // it from the terminal (new session via Setsid), and writes its PID to
 // ~/.datawatch/daemon.pid.
 func daemonize() error {
-	cfg, _ := loadConfig()
+	cfg, err := loadConfig()
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
 	dataDir := expandHome(cfg.DataDir)
 	if err := os.MkdirAll(dataDir, 0755); err != nil {
 		return fmt.Errorf("create data dir: %w", err)
