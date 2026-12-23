@@ -58,7 +58,6 @@ if export_tracked_files "$empty" "$work/empty-export" 2>/dev/null; then
   fail "an export of a checkout that tracks nothing reported success"
 fi
 
-# Stand-in CodeQL CLI: records what it was asked to scan and writes a SARIF file.
 stub="$work/bin"
 mkdir -p "$stub"
 cat > "$stub/codeql" <<'STUB'
@@ -142,6 +141,30 @@ unset STUB_FAIL_ANALYZE
 [ "$rc" -eq 4 ] || fail "a failed analyze exited $rc, not 4"
 [ -d "$c/home/db/go" ] || fail "a database whose analyze failed was removed"
 [ ! -e "$c/home/export" ] || fail "the export copy survived a failed run"
+
+# Source: docs/howto/codeql-local-scan.md, "Prerequisites": "The scan reads a copy of the files git tracks" (ignored and untracked folders are never scanned)
+ln -s "$a/repo" "$work/link"
+run_codeql_local "$work/link" "$work/link-home"
+[ "$rc" -eq 0 ] || fail "codeql-local.sh through a linked path exited $rc"
+[ "$(cat "$work/link-home.rec/source-root")" = "$work/link-home/export" ] || fail "a linked checkout path was scanned in place"
+
+# Source: docs/howto/codeql-local-scan.md, "Prerequisites": "The scan reads a copy of the files git tracks"
+n="$work/n"
+mkdir -p "$n/repo/scripts/lib"
+cp "$ROOT/scripts/codeql-local.sh" "$ROOT/scripts/codeql_local_report.py" "$n/repo/scripts/"
+cp "$ROOT/scripts/lib/tracked_export.sh" "$n/repo/scripts/lib/"
+git -C "$n/repo" init -q
+run_codeql_local "$n/repo" "$n/home"
+[ "$rc" -eq 4 ] || fail "codeql-local.sh on a checkout that tracks nothing exited $rc, not 4"
+[ ! -e "$n/home.rec/source-root" ] || fail "a checkout that tracks nothing was scanned"
+
+# Source: docs/howto/codeql-local-scan.md, "Prerequisites": "The scan reads a copy of the files git tracks"
+mkdir -p "$work/badgit"
+printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 1\n' "$(command -v git)" > "$work/badgit/git"
+chmod +x "$work/badgit/git"
+if PATH="$work/badgit:$PATH" export_tracked_files "$repo" "$work/bad-export" 2>/dev/null; then
+  fail "a failed git listing reported success"
+fi
 
 cd "$ROOT"
 bash -n scripts/codeql-local.sh || fail "scripts/codeql-local.sh has a syntax error"
