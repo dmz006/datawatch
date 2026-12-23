@@ -18,6 +18,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { attachLoadGuard } from './load-guard.mjs';
 
 const DEFAULT_CHROME_EXECUTABLE = '/usr/bin/google-chrome';
 
@@ -70,17 +71,29 @@ export async function launchBrowser({ headless = true } = {}) {
 // Navigate to the PWA, inject auth token into localStorage, reload so the app
 // picks it up, then wait for the splash to resolve (WS connected).
 export async function connectToPWA(page, { base = env.http, token = env.token, timeout = 20000 } = {}) {
-  // First load — may show splash, 401, or unstyled page. Just need the origin.
-  await page.goto(base, { waitUntil: 'domcontentloaded', timeout });
+  const guard = attachLoadGuard(page, { base });
+  try {
+    // First load — may show splash, 401, or unstyled page. Just need the origin.
+    await page.goto(base, { waitUntil: 'domcontentloaded', timeout });
+    guard.check();
 
-  // Inject token — the PWA reads from localStorage key 'cs_token'.
-  await page.evaluate((t) => localStorage.setItem('cs_token', t), token);
+    // Inject token — the PWA reads from localStorage key 'cs_token'.
+    await page.evaluate((t) => localStorage.setItem('cs_token', t), token);
 
-  // Reload with token in place.
-  await page.reload({ waitUntil: 'domcontentloaded', timeout });
+    // Reload with token in place.
+    await page.reload({ waitUntil: 'domcontentloaded', timeout });
+    guard.check();
 
-  // Wait for splash overlay to hide — indicates WebSocket connected + sessions loaded.
-  await waitForSplash(page, timeout);
+    // Wait for splash overlay to hide — indicates WebSocket connected + sessions loaded.
+    try {
+      await waitForSplash(page, timeout);
+    } catch (err) {
+      guard.check();
+      throw err;
+    }
+  } finally {
+    guard.detach();
+  }
 }
 
 export async function waitForSplash(page, timeout = 20000) {
