@@ -207,7 +207,20 @@ home_abs="$(cd "$CODEQL_HOME" && pwd)"
 
 export_dir="$CODEQL_HOME/export"
 trap 'rm -rf "$export_dir"' EXIT
-export_tracked_files "$ROOT" "$export_dir"
+src_root="$export_dir"
+root_phys="$(pwd -P)"
+if [ "$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)" = "$root_phys" ]; then
+  export_tracked_files "$ROOT" "$export_dir" || {
+    echo "codeql-local: could not list the tracked files of $ROOT; nothing scanned" >&2
+    exit 4
+  }
+  # Same placeholder scripts/validate_change.py writes: //go:embed needs it.
+  mkdir -p "$export_dir/internal/docsindex/assets"
+  printf '{}' > "$export_dir/internal/docsindex/assets/docs-bm25-index.json"
+else
+  # Not a git checkout top (a snapshot already copied): scan it in place.
+  src_root="$ROOT"
+fi
 
 run_codeql() {
   env -u TMUX -u TMUX_TMPDIR "$codeql_bin" "$@"
@@ -224,7 +237,7 @@ for lang in $languages; do
   echo "== $lang: database create (build mode $build_mode)"
   t0=$(date +%s)
   if ! run_codeql database create "$db" --language="$lang" --build-mode="$build_mode" \
-      --source-root="$export_dir" --codescanning-config="$config_file" --overwrite \
+      --source-root="$src_root" --codescanning-config="$config_file" --overwrite \
       --threads="${DATAWATCH_CODEQL_THREADS:-1}" ${limit_args[@]+"${limit_args[@]}"}; then
     echo "codeql-local: database create failed for $lang; database kept at $db" >&2
     exit 4

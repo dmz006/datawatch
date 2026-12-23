@@ -66,7 +66,7 @@ alerts already dismissed on GitHub are subtracted (see the `--compare` step).
   The scan reads a copy of the files git tracks (`.datawatch/codeql/export/`, removed
   when the run ends), so ignored and untracked folders are never scanned. Each
   language's database is removed once its SARIF file is written, so the peak is one
-  database plus the bundle, not all four at once; a database that fails is kept and
+  database plus the bundle and the copy of the tracked files, not all four at once; a database that fails is kept and
   its path is printed. On a
   48-core machine with a warm Go cache a full run took about 2 to 3 minutes
   (Go about 80 s, JavaScript/TypeScript about 30 s, Python and actions under
