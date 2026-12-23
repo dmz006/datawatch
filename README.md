@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.50 (2026-12-23).** A weekly dependency update contract script.
+**Current release: v9.188.51 (2026-12-23).** Three test files no longer raise CodeQL alerts.
 
 Recent changes, newest first:
 

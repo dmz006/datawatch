@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.51 — three test files no longer raise CodeQL alerts
+
+### Fixed
+- **Three test files no longer raise high-severity CodeQL alerts.** Two page tests strip HTML comments until none is left, and one browser story uses the browser library's own handling of the sandbox certificate instead of turning verification off.
+
+
 ## v9.188.50 — the engine runs a fixed-command script step
 
 ### Added
