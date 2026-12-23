@@ -42,20 +42,29 @@ else
     fail "(b) clean script in a checkout under a build folder: exit $rc, output: $out"
 fi
 
-# Source: scripts/check-unsafe-tmux-calls.sh, "SCAN_TARGET": a build folder inside the scanned directory is not scanned.
+# Source: recorded defect decision, "Needed": the path exclusion applies to the repository's own build output folder, not to any parent path.
 rm -rf "$R"
 make_repo "$R"
 printf '#!/usr/bin/env bash\ntmux list-sessions\n' >"$R/scripts/ok.sh"
-mkdir -p "$R/scripts/build"
-printf '#!/usr/bin/env bash\ntmux %s\n' "$KS" >"$R/scripts/build/bad.sh"
+for d in build vendor node_modules sub/build sub/vendor sub/node_modules; do
+    mkdir -p "$R/scripts/$d"
+    printf '#!/usr/bin/env bash\ntmux %s\n' "$KS" >"$R/scripts/$d/bad.sh"
+done
 run_checker "$R"
 if [[ $rc -eq 0 && "$out" == *"in 1 shell file(s)"* ]]; then
-    pass "(c) build folder below the scan target is skipped"
+    pass "(c) build, vendor and node_modules folders below the scan target are skipped"
 else
-    fail "(c) build folder below the scan target: exit $rc, output: $out"
+    fail "(c) build, vendor and node_modules folders below the scan target: exit $rc, output: $out"
+fi
+rc=0
+out="$(cd "$R" && bash scripts/check-unsafe-tmux-calls.sh scripts/ 2>&1)" || rc=$?
+if [[ $rc -eq 0 && "$out" == *"in 1 shell file(s)"* ]]; then
+    pass "(c) the same folders are skipped when the scan target has a trailing slash"
+else
+    fail "(c) the same folders with a trailing-slash scan target: exit $rc, output: $out"
 fi
 
-# Source: scripts/check-unsafe-tmux-calls.sh, "SCAN_TARGET": a directory is scanned recursively; the docs checks give the same exit code wherever the checkout sits.
+# Source: recorded defect decision, "Needed": the path exclusion applies to the repository's own build output folder, not to any parent path.
 rm -rf "$WORK/build" "$WORK/other"
 mkdir -p "$WORK/other"
 if git clone -q --local "$ROOT" "$WORK/build/repo" && git clone -q --local "$ROOT" "$WORK/other/repo"; then

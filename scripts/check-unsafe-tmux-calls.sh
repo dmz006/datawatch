@@ -80,6 +80,7 @@ for t in "${targets[@]}"; do
     seen[$rp]=1
     files+=("$t")
   elif [ -d "$t" ]; then
+    while [[ $t == */ && $t != / ]]; do t="${t%/}"; done
     # Exclusions are anchored to the scan target ($t) so they only prune
     # that target's own scratch/VCS dirs — the checkout path itself may
     # legitimately contain components like .datawatch or target.
