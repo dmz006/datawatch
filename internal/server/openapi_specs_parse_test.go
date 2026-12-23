@@ -158,3 +158,12 @@ func TestOpenAPISpecsParseAsYAML(t *testing.T) {
 		})
 	}
 }
+
+// Source: AGENT.md:272 (each surface documents its functions in its own reference, REST in docs/api and the openapi files); the served copy is what the daemon serves.
+func TestOpenAPIWebCopyHasThePackRoutes(t *testing.T) {
+	served := loadSpec(t, "internal/server/web/openapi.yaml")
+	for _, method := range []string{"get", "put"} {
+		specOperation(t, served, "/api/packs/config", method)
+		specOperation(t, served, "/api/packs/inputs", method)
+	}
+}

@@ -1862,6 +1862,76 @@ paths:
         "405": {description: Method not allowed}
         "503": {description: "Autonomous is disabled, or the question store is not available"}
 
+  /api/packs/config:
+    get:
+      summary: "The pack settings: packs.enabled and packs.active. Needs config:read"
+      operationId: packsConfigGet
+      tags: [Singletons]
+      responses:
+        "200": {description: OK. Carries the packs settings object}
+        "403": {description: The caller lacks config:read}
+        "503": {description: The config service is not available}
+    put:
+      summary: "Set packs.enabled, packs.active or both; a field left out keeps its value. Every active name must be an installed pack, and turning packs on checks that a connected registry source is available (409 otherwise). Needs config:write"
+      operationId: packsConfigSet
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: {type: boolean}
+                active: {type: array, items: {type: string}}
+      responses:
+        "200": {description: OK. Carries the new packs settings object}
+        "400": {description: A bad body, or an active name that is not installed}
+        "403": {description: The caller lacks config:write}
+        "409": {description: Packs cannot be enabled because no registry source is connected}
+        "500": {description: The change could not be saved; the previous settings are kept}
+        "503": {description: The config service is not available}
+  /api/packs/inputs:
+    get:
+      summary: "Read the stored input values of one pack in one scope. Secret inputs are redacted: the response shows the secret reference, never the value. Needs config:read"
+      operationId: packsInputsGet
+      tags: [Singletons]
+      parameters:
+        - {name: level, in: query, required: true, schema: {type: string, enum: [global, project, automaton]}, description: The scope of the values}
+        - {name: pack, in: query, required: true, schema: {type: string}, description: The pack name, or builtin for the built-in pack}
+        - {name: key, in: query, required: false, schema: {type: string}, description: The project directory for level project or the Automaton id for level automaton; required for those two levels and not used for global}
+      responses:
+        "200": {description: OK. Carries level, key, pack and the redacted inputs map}
+        "400": {description: An unknown level, a missing key for project or automaton, or a missing pack}
+        "403": {description: The caller lacks config:read}
+        "404": {description: The pack is not installed and is not the built-in pack}
+        "500": {description: The stored inputs could not be read}
+    put:
+      summary: "Replace the stored input values of one pack in one scope with the inputs body. Each name must be an input the pack declares, and a secret value is checked before it is saved. The response redacts secrets as the GET does. Needs config:write"
+      operationId: packsInputsSet
+      tags: [Singletons]
+      parameters:
+        - {name: level, in: query, required: true, schema: {type: string, enum: [global, project, automaton]}, description: The scope of the values}
+        - {name: pack, in: query, required: true, schema: {type: string}, description: The pack name, or builtin for the built-in pack}
+        - {name: key, in: query, required: false, schema: {type: string}, description: The project directory for level project or the Automaton id for level automaton; required for those two levels and not used for global}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inputs]
+              properties:
+                inputs:
+                  type: object
+                  description: Input name to value; an empty object clears the scope
+                  additionalProperties: {type: string}
+      responses:
+        "200": {description: OK. Carries level, key, pack and the redacted inputs map}
+        "400": {description: A bad body, an input name the pack does not declare, a secret value that fails its check, or a bad level, key or pack}
+        "403": {description: The caller lacks config:write}
+        "404": {description: The pack is not installed and is not the built-in pack}
+        "500": {description: The stored inputs could not be saved}
   /api/plan-records/registry-rows:
     get:
       summary: List registry rows
@@ -4129,6 +4199,45 @@ paths:
         "404": {description: The project has no directory on this daemon}
         "405": {description: Method not allowed}
         "503": {description: The daemon configuration is not available}
+  /api/autonomous/priority-stalls:
+    get:
+      summary: Current priority stalls
+      description: |
+        The Automata at or above the priority floor that have waited past the stall
+        threshold, high priority first. Each row names the Automaton
+        (`automaton_id`), its `priority`, `waiting_minutes`, the blocker code
+        (`blocker_code`), the blocker text (`blocker_text`) and the one `action`
+        that clears it. An empty `stalls` array means nothing is stalled. Read-only:
+        it never wakes the supervisor and never approves, runs or acknowledges an
+        Automaton; the wake itself is switched by
+        `autonomous.automation.supervisor_watch.stall_wake`. Needs the autonomous
+        read capability when called by a federated peer.
+      operationId: autonomousPriorityStalls
+      tags: [Autonomous]
+      responses:
+        "200":
+          description: Current priority stalls
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stalls:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        automaton_id: {type: string}
+                        priority: {type: integer}
+                        waiting_minutes: {type: integer}
+                        blocker_code: {type: string}
+                        blocker_text: {type: string}
+                        action: {type: string}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous read capability}
+        "405": {description: Method not allowed}
+        "503": {description: Autonomous is disabled}
 
   /api/autonomous/release-readiness:
     get:
@@ -4560,6 +4669,219 @@ paths:
         "403": {description: Federated peer lacks the autonomous read capability}
         "405": {description: Method not allowed}
         "503": {description: Autonomous is disabled}
+  /api/autonomous/unlanded-work:
+    get:
+      summary: Unlanded Automaton branches
+      description: |
+        The Housekeeping action list: archived Automata whose branch carries
+        commits that are not on the default branch, each with a recommendation
+        (`landed`, `superseded` or `needs_decision`) and the reason. A hand
+        port is `landed` when the Automaton's shipped record names a commit on
+        the default branch or the branch's files have the same content there.
+        Branches the operator chose to keep, and branches whose landing record
+        says kept or dropped, are left out until the branch moves past the tip
+        recorded with the decision; they are then listed with the reason
+        "new commits after the decision". `branches` is an empty list,
+        never null, when nothing is unlanded or no base repository is
+        configured. Read-only; a federated peer needs the autonomous read
+        capability.
+      operationId: autonomousUnlandedWork
+      tags: [Autonomous]
+      responses:
+        "200":
+          description: The unlanded branches
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [branches]
+                properties:
+                  counts:
+                    type: object
+                    description: Per landing state and per last-commit age band; every key present, 0 when empty. pending = superseded, unlanded = needs_decision, live = no settled recommendation.
+                    properties:
+                      total: {type: integer}
+                      by_state:
+                        type: object
+                        properties:
+                          landed: {type: integer}
+                          pending: {type: integer}
+                          live: {type: integer}
+                          unlanded: {type: integer}
+                      by_age:
+                        type: object
+                        properties:
+                          under_one_day: {type: integer}
+                          under_one_week: {type: integer}
+                          older: {type: integer}
+                      oldest_pending:
+                        type: object
+                        description: Absent when nothing is pending.
+                        properties:
+                          branch: {type: string}
+                          title: {type: string}
+                          age: {type: string, description: "Plain words, such as 3d 4h"}
+                          age_ns: {type: integer, format: int64}
+                  branches:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        automaton_id: {type: string}
+                        branch: {type: string}
+                        title: {type: string}
+                        commits: {type: integer}
+                        last_activity: {type: string, format: date-time}
+                        recommendation: {type: string, enum: [landed, superseded, needs_decision]}
+                        reason: {type: string}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous read capability}
+        "405": {description: Method not allowed}
+        "503": {description: Autonomous is disabled}
+  /api/autonomous/unlanded-work/keep:
+    post:
+      summary: Keep an unlanded branch
+      description: Records that the branch is to be left alone; it drops off the unlanded list. The branch must be on the list.
+      operationId: autonomousUnlandedKeep
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch]
+              properties:
+                branch: {type: string}
+                note: {type: string}
+      responses:
+        "200": {description: "Kept: {branch, kept}"}
+        "400": {description: Branch missing, or no base repository configured}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous write capability}
+        "404": {description: The branch is not on the unlanded list}
+        "405": {description: Method not allowed}
+        "503": {description: Autonomous is disabled}
+  /api/autonomous/unlanded-work/archive-branch:
+    post:
+      summary: Archive an unlanded branch
+      description: Moves the branch under the archive refs (`refs/archive/<branch>`) and removes the branch name. The commits stay reachable. The branch must be on the unlanded list.
+      operationId: autonomousUnlandedArchiveBranch
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch]
+              properties:
+                branch: {type: string}
+      responses:
+        "200": {description: "Archived: {branch, archive_ref}"}
+        "400": {description: Branch missing, or no base repository configured}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous write capability}
+        "404": {description: The branch is not on the unlanded list}
+        "405": {description: Method not allowed}
+        "409": {description: Git refused the archive}
+        "503": {description: Autonomous is disabled}
+  /api/autonomous/unlanded-work/delete-worktree:
+    post:
+      summary: Delete an unlanded worktree and branch
+      description: Writes and verifies a git bundle backup of the branch, copies the untracked reports, moved-aside files and other files in the worktree's work folders under .datawatch/ and in docs/plans/reports/ beside it, then removes its worktree and branch. Nothing is removed if either backup fails. `confirm` must be true. The branch must be on the unlanded list.
+      operationId: autonomousUnlandedDeleteWorktree
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch, confirm]
+              properties:
+                branch: {type: string}
+                confirm: {type: boolean}
+      responses:
+        "200": {description: "Deleted: {branch, bundle_path, worktree_path}, plus files_backup_path and backed_up_files when files were copied"}
+        "400": {description: Branch missing, confirm not true, or no base repository configured}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous write capability}
+        "404": {description: The branch is not on the unlanded list}
+        "405": {description: Method not allowed}
+        "409": {description: The backup or removal failed}
+        "503": {description: Autonomous is disabled}
+  /api/autonomous/uncommitted-work/diff:
+    get:
+      summary: Diff of a worktree's uncommitted files
+      description: What a commit would record for one Automaton worktree, as a diff. The worktree must be inside the Automaton worktree base. `clean` is true and `diff` empty when nothing is uncommitted.
+      operationId: autonomousUncommittedWorkDiff
+      tags: [Autonomous]
+      parameters:
+        - name: worktree
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: "{worktree, diff, clean}"}
+        "400": {description: Worktree missing or outside the worktree base}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous read capability}
+        "405": {description: Method not allowed}
+        "409": {description: Git failed}
+        "503": {description: Autonomous is disabled}
+  /api/autonomous/uncommitted-work/commit:
+    post:
+      summary: Commit a worktree's uncommitted files
+      description: Stages and commits exactly the files the uncommitted-work check lists, with the given message, and returns the new commit. An empty message, a worktree outside the worktree base and a clean worktree are rejected before anything is staged.
+      operationId: autonomousUncommittedWorkCommit
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [worktree, message]
+              properties:
+                worktree: {type: string}
+                message: {type: string}
+      responses:
+        "200": {description: "Committed: {worktree, commit}"}
+        "400": {description: Worktree or message missing, outside the worktree base, or nothing to commit}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous write capability}
+        "405": {description: Method not allowed}
+        "409": {description: The commit failed}
+        "503": {description: Autonomous is disabled}
+  /api/autonomous/cleanup/fix-permissions:
+    post:
+      summary: Fix cleanup permission errors
+      description: Restores owner write permission (and owner read and search on folders) on the given paths and everything under them. Without `paths` it covers each folder directly under the worktree base. Only paths inside the worktree base are touched; links are never followed.
+      operationId: autonomousCleanupFixPermissions
+      tags: [Autonomous]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paths: {type: array, items: {type: string}}
+      responses:
+        "200": {description: "{changed}: the number of entries changed"}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous write capability}
+        "405": {description: Method not allowed}
+        "409": {description: A path was outside the worktree base or could not be changed}
+        "503": {description: Autonomous is disabled}
 
   /api/autonomous/uncommitted-work:
     get:
@@ -4888,6 +5210,56 @@ paths:
                   findings: {type: array, items: {type: object}}
         "400": {description: "run is not sweep or audit"}
         "405": {description: Method not allowed; only POST is served}
+        "503": {description: Autonomous is disabled}
+  /api/autonomous/dormant-features:
+    get:
+      summary: List the dormant Automata settings
+      description: |
+        The Automata settings whose current value is off or in shadow mode, so
+        an operator can see which shipped features are not doing anything yet.
+        Each row gives the setting `key`, a plain `name`, its `default`, its
+        `current` value, `state` (off or shadow), a one-sentence `purpose`,
+        `ever_exercised` (whether a record of the feature running exists),
+        `last_exercised` (the time of the latest record, empty when none) and
+        `evidence` (a short description of the record, or why none exists).
+        Read-only: the route reads the config the daemon runs with, runs no
+        Automaton and never writes a setting; only GET is served. A federated
+        peer needs the autonomous read capability.
+      operationId: autonomousDormantFeatures
+      tags: [Autonomous]
+      responses:
+        "200":
+          description: Dormant Automata settings, possibly an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [features]
+                properties:
+                  features:
+                    type: array
+                    description: Never null; an empty list when every setting is on or exercised.
+                    items:
+                      type: object
+                      required: [key, name, default, current, state, purpose, ever_exercised, last_exercised, evidence]
+                      properties:
+                        key: {type: string, example: "autonomous.scan.fix_loop_enabled"}
+                        name: {type: string, example: "Scan fix loop"}
+                        default: {type: string, example: "off"}
+                        current: {type: string, example: "off"}
+                        state: {type: string, enum: [off, shadow]}
+                        purpose: {type: string}
+                        ever_exercised: {type: boolean}
+                        last_exercised: {type: string, description: "Time of the latest record; empty when none"}
+                        evidence: {type: string}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403": {description: Federated peer lacks the autonomous read capability}
+        "405":
+          description: Method not allowed; only GET is served
+          headers:
+            Allow:
+              schema: {type: string, example: GET}
         "503": {description: Autonomous is disabled}
   /api/autonomous/housekeeping-repairs:
     get:
@@ -7305,6 +7677,38 @@ paths:
         "404": {description: "No such note on this daemon (kind note_not_found)"}
         "405": {description: "POST only"}
         "503": {description: "Tag registry is not wired into this server"}
+  /api/autonomous/tags/sweep:
+    post:
+      summary: Re-derive the system tags of every existing Automata object and session
+      description: |
+        Applies the `tags.placement` settings in effect now to what already exists:
+        re-derives the system tags of every existing Automata object (Automaton,
+        Automation, task, template, decision record, held question) and every
+        Automata-owned session, replacing each object's derived set with the newly
+        derived one. Turning a placement axis off removes the axis's tag from
+        everything the sweep re-derives; turning it on adds the tag where the fact
+        exists. The operator's own tags are a separate list the sweep never touches,
+        and a second run is a no-op (it changes zero objects and writes nothing).
+        `?dry_run=true` runs the full re-derivation and reports the objects whose
+        system tags would be changed without writing any.
+      operationId: autonomousTagSweep
+      tags: [Autonomous]
+      parameters:
+        - name: dry_run
+          in: query
+          required: false
+          schema: {type: boolean}
+          description: "true: report the would-be counts without writing; default false (the sweep writes)"
+      responses:
+        "200":
+          description: |
+            Per-kind tally: each of `sessions`, `automata`, `automations`, `tasks`,
+            `templates`, `decision_records`, `questions` carries
+            `examined`, `changed`, `unchanged`, `failed`
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: "Federated peer lacks the autonomous write capability"}
+        "405": {description: "POST only"}
+        "503": {description: "Tag sweep is not wired into this server"}
 
   /api/autonomous/tags/repair:
     post:
@@ -8317,6 +8721,148 @@ paths:
                         shared_terms: {type: array, items: {type: string}, description: "At most five shared terms"}
                         reason: {type: string, description: "One sentence of operator copy"}
                         read_hint: {type: string, description: "How to read the underlying item"}
+  /api/autonomous/prds/{id}/tasks:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    get:
+      summary: One page of an Automaton's task rows
+      description: "Reads only that Automaton. Rows carry id, title, status, story, timestamps, session ids and a short error; never the spec or history. It is never part of the list. Requires the autonomous read capability."
+      operationId: autonomousPRDTasks
+      tags: [Autonomous]
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 50}}
+        - {name: cursor, in: query, required: false, schema: {type: string}, description: "Opaque next_cursor from the previous page"}
+        - {name: story, in: query, required: false, schema: {type: string}, description: "Only tasks of this story id"}
+        - {name: status, in: query, required: false, schema: {type: string}, description: "Comma-separated task statuses"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prd_id: {type: string}
+                  tasks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        status: {type: string}
+                        story: {type: string}
+                        story_title: {type: string}
+                        created_at: {type: string, format: date-time}
+                        updated_at: {type: string, format: date-time}
+                        started_at: {type: string, format: date-time}
+                        completed_at: {type: string, format: date-time}
+                        session_id: {type: string}
+                        verifier_session_id: {type: string}
+                        judge_session_ids: {type: array, items: {type: string}}
+                        error: {type: string, description: "Shortened to 240 characters"}
+                  total: {type: integer, description: "Tasks matching the filters, ignoring the cursor"}
+                  next_cursor: {type: string}
+        "400": {description: Bad limit or cursor}
+        "404": {description: Unknown Automaton}
+  /api/autonomous/prds/{id}/archive:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    get:
+      summary: Read the archive of one finished Automaton
+      description: "Read on ask. Returns the parts that were moved out of the live record when the Automaton was archived: the decision log, every task's session history (history notes, session decisions, attempts, events, infra retries, runner evidence), long task errors and the raw judge text of every verdict. Reads only that Automaton's archive file. Requires the autonomous read capability."
+      operationId: autonomousPRDArchive
+      tags: [Autonomous]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: integer}
+                  id: {type: string}
+                  decisions: {type: array, items: {type: object}}
+                  memory_report: {type: string}
+                  verdict_raw_judge: {type: array, items: {type: string}}
+                  stories: {type: array, items: {type: object}, description: "Raw judge text of each story's verdicts, by story index"}
+                  tasks: {type: array, items: {type: object}, description: "The parts moved out of each task, by story and task index"}
+        "404": {description: Unknown Automaton, or an Automaton that is not archived}
+        "500": {description: The archive file is missing or does not match its marker}
+    post:
+      summary: Archive one finished Automaton (the status change)
+      description: "Moves a completed, rejected or cancelled Automaton to archived. Finished work must never sit unmerged: with autonomous.finished_work on (the default) the archive is refused (400) while the Automaton's branch holds commits that are not on the default branch, or cannot be compared, unless the body carries a landing decision. decision keep records that the branch is kept unmerged on purpose (asked again after 14 days); drop records that the work will not be merged; both need a reason. A record whose shipped record names its work, or whose landing is already landed, kept or dropped, archives as before."
+      operationId: autonomousPRDArchiveStatus
+      tags: [Autonomous]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome: {type: string, enum: [delivered, superseded, dropped, held], description: "The outcome class recorded in the same step; empty derives it from the record, and the archive is refused when that is not possible"}
+                delivered_via: {type: string, description: "The twin that delivered the work, or the Automaton that replaced it"}
+                note: {type: string}
+                decision: {type: string, enum: [keep, drop], description: "The landing decision for a branch with commits not on the default branch"}
+                reason: {type: string, description: "Required with decision"}
+      responses:
+        "200": {description: "The archived Automaton. When it had task worktrees or branches, task_worktree_cleanup (TaskWorktreeCleanup) says how many are kept and why; archiving removes none of them."}
+        "400": {description: "Not terminal, branch not landed (the message says how to record a decision), or a bad decision"}
+  /api/autonomous/archive:
+    post:
+      summary: Archive finished Automata (dry run by default)
+      description: "A finished Automaton is completed, shipped or cancelled and older than autonomous.archive.retention_days. The default is a dry run: the report names which Automata would be archived, with the bytes before and after, and writes nothing. With dry_run false the run first copies each touched record to a backup directory and verifies every copy by size and SHA-256, stopping without any change when one does not verify. It then archives one Automaton at a time and verifies each archive before rewriting the live record. An Automaton with a running task, an open session or an unmerged branch it still needs is skipped, never forced. No data is deleted, counts and lists read the same afterwards, and a second run archives nothing more. Requires the autonomous write capability."
+      operationId: autonomousArchive
+      tags: [Autonomous]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dry_run: {type: boolean, default: true, description: "true or absent: report only. false: take the verified backup and archive."}
+      responses:
+        "200":
+          description: The dry-run plan, or the run report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dry_run: {type: boolean}
+                  retention_days: {type: integer}
+                  eligible:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        status: {type: string}
+                        bytes_before: {type: integer}
+                        bytes_after: {type: integer}
+                        archive_bytes: {type: integer}
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        reason: {type: string}
+                  not_finished: {type: integer}
+                  already_archived: {type: integer}
+                  bytes_before: {type: integer}
+                  bytes_after: {type: integer}
+                  archive_bytes: {type: integer}
+                  archived: {type: array, items: {type: object}, description: "Run only: the Automata archived"}
+                  failed: {type: array, items: {type: object}, description: "Run only: the Automata whose archive failed, with the reason"}
+                  backup_dir: {type: string, description: "Run only: where the verified backup sits"}
+                  backup_files: {type: integer}
+                  backup_bytes: {type: integer}
+        "400": {description: Unreadable body}
+        "409": {description: The run was refused or stopped before any change (a backup copy did not verify, or the daemon cannot yet tell whether a session is open)}
   /api/autonomous/prds/{id}/shipped:
     parameters: [{name: id, in: path, required: true, schema: {type: string}}]
     post:
@@ -8444,6 +8990,37 @@ paths:
         "400": {description: "Missing id, title or project, or invalid JSON"}
         "409": {description: "Defect queue disabled for the project"}
         "503": {description: "Defect queue unavailable"}
+  /api/autonomous/prds/{id}/request_revision:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    post:
+      summary: Ask for a fresh planning run; status moves back to revisions_asked
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actor: {type: string}
+                note: {type: string, description: "What is wrong with the current plan"}
+      responses:
+        "200":
+          description: "OK. The Automaton, plus spec_check: the findings of the spec lint over the stored spec and the note. Always present; an empty list when clean. A finding never blocks the revision."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spec_check:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        rule: {type: string, enum: [release-version-fixed, names_tracker_id, system-binary-path, private-address, worktree-path]}
+                        phrase: {type: string}
+                        severity: {type: string, enum: [warning, error]}
+                        correctable: {type: boolean}
+                        suggestion: {type: string}
+        "400": {description: "The Automaton's status does not accept revisions"}
   /api/autonomous/defects/batches:
     get:
       summary: List open defect batches
@@ -9141,6 +9718,149 @@ paths:
                   warnings: {type: array, items: {type: string}}
         "404": {description: Unknown id or kind}
         "405": {description: Method not allowed}
+  /api/autonomous/prds/{id}/decompose-lint:
+    get:
+      summary: Read an Automaton's stored decompose-lint record
+      description: |
+        Read-only view of the decompose-lint record captured when the
+        Automaton was last decomposed (`autonomous.decompose_lint` / the
+        decompose-time hook). `decompose_lint` is the stored record — mode
+        that ran (`shadow` or `enforce`; an `off` run records nothing), the
+        `attempts` (1 = no retry, or 1 + the retries consumed, at most
+        1 + `max_retries`), the final pass timestamp `linted_at`, and the
+        final `decompose_lint_findings` — or `null` when the check was off
+        when this Automaton was decomposed (no record stored). Findings are
+        recorded, never fatal: a decomposition is never failed because of
+        this check. Only GET is served here (POST is the read-only dry run
+        below), and a federated peer needs the autonomous read capability.
+      operationId: autonomousPRDGetDecomposeLint
+      tags: [Autonomous]
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200":
+          description: The stored decompose-lint record, or null when nothing was stored
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prd_id, decompose_lint]
+                properties:
+                  prd_id: {type: string, description: "Automaton id"}
+                  decompose_lint:
+                    nullable: true
+                    description: "The stored record; null when no record was captured (off run, or decomposed before the feature)"
+                    allOf: [{$ref: "#/components/schemas/DecomposeLintRecord"}]
+        "400": {description: Missing or malformed id}
+        "404": {description: Automaton not found}
+        "405": {description: Method not allowed}
+        "503": {description: Autonomous disabled}
+    post:
+      summary: Dry-run the decompose-lint check over an Automaton's stored plan
+      description: |
+        Read-only dry run of the decompose-lint rule engine over the
+        Automaton's STORED stories — the same engine the decompose-time
+        hook runs (`EffectiveRules` + `LintTasks`) — reporting what the
+        check would record right now, in whatever mode is configured. It
+        never mutates the Automaton, never resolves templates, and never
+        calls the planner: the report is the current config's view of an
+        existing plan, not a fresh decomposition. The report is the mode,
+        the number of active (effective) rules used, the findings in plan
+        order (empty when clean) and their block/warn tally. A federated
+        peer needs the autonomous read capability.
+      operationId: autonomousPRDDryRunDecomposeLint
+      tags: [Autonomous]
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200":
+          description: The decompose-lint report for the current configuration
+          content:
+            application/json:
+              schema: {allOf: [{$ref: "#/components/schemas/DecomposeLintReport"}]}
+        "400": {description: Missing or malformed id}
+        "404": {description: Automaton not found}
+        "405": {description: Method not allowed}
+        "503": {description: Autonomous disabled}
+  /api/autonomous/decompose-lint/config:
+    get:
+      summary: Read the live decompose-lint, task-templates and decompose-guidance config
+      description: |
+        Live config object for the decompose-lint feature: `decompose_lint`
+        (`autonomous.decompose_lint`: mode, max_retries, rules, disabled_rules),
+        `task_templates` (`autonomous.task_templates`: enabled, templates,
+        per-project overrides, mode) and `decompose_guidance`
+        (`autonomous.decompose_guidance`: the literal text or file path), as one
+        object. A federated peer needs the autonomous read capability.
+      operationId: autonomousDecomposeLintConfigGet
+      tags: [Autonomous]
+      responses:
+        "200":
+          description: The live decompose-lint config object
+          content:
+            application/json:
+              schema: {allOf: [{$ref: "#/components/schemas/DecomposeLintConfigView"}]}
+        "503": {description: Autonomous disabled}
+    put:
+      summary: Replace the decompose-lint, task-templates or decompose-guidance block(s)
+      description: |
+        Validated partial replace of the decompose-lint config. The body may
+        contain any of `decompose_lint` (a full
+        `{mode, max_retries, rules, disabled_rules}` object), `task_templates`
+        (a full `{enabled, templates, projects, mode}` object) and
+        `decompose_guidance` (a string); each present key replaces its whole
+        block, omitted keys are left untouched. Every supplied block is
+        validated before any of them is applied (legal mode from off|shadow|
+        enforce, well-shaped unique rule ids, legal severities, non-empty rule
+        messages, compiling regexes, well-shaped unique template ids), so a bad
+        value never leaves a half-updated config. 200 returns the new full
+        config object; 400 returns the first rejection. A federated peer needs
+        the autonomous write capability.
+      operationId: autonomousDecomposeLintConfigPut
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {allOf: [{$ref: "#/components/schemas/DecomposeLintConfigPatch"}]}
+      responses:
+        "200":
+          description: The new full decompose-lint config object
+          content:
+            application/json:
+              schema: {allOf: [{$ref: "#/components/schemas/DecomposeLintConfigView"}]}
+        "400": {description: A supplied block failed validation (nothing was applied)}
+        "405": {description: Method not allowed}
+        "503": {description: Autonomous disabled}
+  /api/autonomous/standard-tasks:
+    get:
+      summary: List the standard tasks the decomposer adds to each story
+      description: |
+        Read-only listing of the standard tasks (the task-template pack,
+        operator-facing name "standard tasks") the decomposer appends to a
+        story when the planner left a task out, resolved for one project:
+        the built-in pack with any operator overlay applied at its position or appended,
+        in the same order `EffectiveTaskTemplates` returns. The optional
+        `project` query parameter names a project directory or alias and
+        selects that project's `enabled` override the same way the
+        decomposer does; with no `project`, every row reports the global
+        `enabled`. `enabled` in the body is the global
+        `autonomous.task_templates.enabled` (default true); each row's
+        `enabled` is the effective switch for the requested project and
+        `project_override` is nil when the project has no override. Every
+        row's `mode` is the effective mode (`llm`, `daemon` or `off`) and its
+        `runner` names what carries the task out. `405` for any other method. A
+        federated peer needs the autonomous read capability.
+      operationId: autonomousStandardTasksList
+      tags: [Autonomous]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}, description: Project directory or alias whose override decides the per-row `enabled` and `project_override`}
+      responses:
+        "200":
+          description: The standard-task list
+          content:
+            application/json:
+              schema: {allOf: [{$ref: "#/components/schemas/StandardTaskList"}]}
+        "405": {description: Method not allowed}
+        "503": {description: Autonomous disabled}
   /api/autonomous/prds/{id}/decompose:
     post:
       summary: Run LLM decomposition for a PRD
@@ -9579,6 +10299,68 @@ paths:
         "200": {description: Updated Automaton}
         "400": {description: "Missing story_id or title, report_path without read_only, invalid report path, unknown dependency, or locked Automaton"}
         "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
+  /api/autonomous/prds/{id}/edit_story:
+    post:
+      summary: Edit a story's title and/or description
+      description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
+        Rewrites a story's `new_title` and/or `new_description`. At least one is
+        required; an omitted field is left unchanged. Accepted while the
+        Automaton is needs_review, revisions_asked or cancelled. A
+        `new_description` that carries the capped-view truncation marker — a copy
+        pasted from a capped view, even one edited after the cut — is refused
+        with 400. Read the full text (`?full=1` or `GET …/prds/{id}/outputs`)
+        and edit that.
+      operationId: autonomousPRDEditStory
+      tags: [Autonomous]
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [story_id]
+              properties:
+                story_id: {type: string, description: Story to edit}
+                new_title: {type: string, description: "New title; omit to keep the current title"}
+                new_description: {type: string, description: "New description; omit to keep the current description"}
+                actor: {type: string, description: "Defaults to operator"}
+      responses:
+        "200": {description: Updated Automaton}
+        "400": {description: "Missing story_id, neither new_title nor new_description given, a description carrying the truncation marker (a capped copy), or a locked Automaton"}
+        "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
+  /api/autonomous/prds/{id}/add_story:
+    post:
+      summary: Add a story to a PRD
+      description: |
+        A stored plan coverage report is recomputed when this changes anything the check reads.
+
+        Appends a story (title plus optional description) without re-running
+        decompose. Allowed while the Automaton is needs_review, revisions_asked
+        or cancelled. A `description` that carries the capped-view truncation
+        marker — a copy pasted from a capped view, even one edited after the cut
+        — is refused with 400. Read the full text (`?full=1` or
+        `GET …/prds/{id}/outputs`) and edit that.
+      operationId: autonomousPRDAddStory
+      tags: [Autonomous]
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string}
+                description: {type: string, description: "Optional description"}
+                actor: {type: string, description: "Defaults to operator"}
+      responses:
+        "200": {description: Updated Automaton}
+        "400": {description: "Missing title, a description carrying the truncation marker (a capped copy), or a locked Automaton"}
+        "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
   /api/autonomous/prds/{id}/set_failure_escalation:
     post:
       summary: Set or clear the failure escalation override on an Automaton or one task
@@ -9725,6 +10507,62 @@ paths:
         "404": {description: "No Automaton, or no task with that ID in it"}
         "409": {description: "The task is not held for review"}
         "501": {description: "The daemon does not offer failure escalation operations"}
+  /api/autonomous/templates:
+    post:
+      summary: Create a PRD template
+      description: |
+        Saves a reusable PRD definition (title plus spec) that operators can
+        instantiate later into a draft Automaton. A `spec` that carries the
+        capped-view truncation marker — a copy pasted from a capped view, even
+        one edited after the cut — is refused with 400. Read the full text
+        (`?full=1` or `GET …/prds/{id}/outputs`) and edit that.
+      operationId: autonomousTemplateCreate
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, spec]
+              properties:
+                title: {type: string}
+                spec: {type: string}
+      responses:
+        "200": {description: Created template}
+        "400": {description: "Missing title or spec, or a spec carrying the truncation marker (a capped copy)"}
+  /api/autonomous/templates/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    get:
+      summary: Fetch one PRD template
+      operationId: autonomousTemplateGet
+      tags: [Autonomous]
+      responses:
+        "200": {description: Template}
+        "404": {description: Unknown template}
+    put:
+      summary: Update a PRD template's title and/or spec
+      description: |
+        Updates the template's `title` and/or `spec`; an omitted field is left
+        unchanged. A `spec` that carries the capped-view truncation marker — a
+        copy pasted from a capped view, even one edited after the cut — is
+        refused with 400. Read the full text (`?full=1` or
+        `GET …/prds/{id}/outputs`) and edit that.
+      operationId: autonomousTemplateUpdate
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string, description: "New title; omit to keep the current title"}
+                spec: {type: string, description: "New spec; omit to keep the current spec"}
+      responses:
+        "200": {description: Updated template}
+        "400": {description: "Neither title nor spec given, or a spec carrying the truncation marker (a capped copy)"}
+        "404": {description: Unknown template}
   /api/autonomous/learnings:
     get:
       summary: List extracted post-task learnings
@@ -9968,6 +10806,85 @@ paths:
         "400": {description: "Bad body or missing peer"}
         "403": {description: "Caller lacks the autonomous:write capability"}
         "503": {description: "Peer event subscriber not wired"}
+  /api/autonomous/event-kinds:
+    get:
+      summary: List every lifecycle event kind, grouped
+      description: |
+        Returns every registered lifecycle event kind (built in and registered by
+        extensions) grouped by group, each with its description and whether the
+        kind is in the default set that wakes the supervisor. Requires the
+        `autonomous:read` capability.
+      operationId: autonomousEventKinds
+      tags: [Autonomous]
+      responses:
+        "200":
+          description: Event kinds by group
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        group: {type: string}
+                        kinds:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              kind: {type: string}
+                              description: {type: string}
+                              wake_default: {type: boolean}
+        "403": {description: "Caller lacks the autonomous:read capability"}
+        "405": {description: "Method not allowed"}
+  /api/autonomous/subscriptions/preview:
+    post:
+      summary: Preview what a filter would have matched in the last day
+      description: |
+        Counts what a filter matches in the last 24 hours and returns the newest
+        matches. Reads only; nothing is stored. `kinds` may be Events log kinds
+        (`watch`, `decision`, `retry`, `check`, `cleanup`, `alert`, `error`), counted
+        from the Events log, or lifecycle kinds listed by
+        `GET /api/autonomous/event-kinds`, counted from the lifecycle events this
+        daemon recorded since it started (`lifecycle_since` says when recording
+        began); an empty list matches every Events log kind and any other kind is a
+        400. `project` and `owner` match exactly (an empty value matches all);
+        `project` narrows the Events log kinds only. The notify set is not applied.
+        Requires the `autonomous:read` capability.
+      operationId: autonomousSubscriptionPreview
+      tags: [Autonomous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kinds: {type: array, items: {type: string}}
+                project: {type: string}
+                owner: {type: string}
+      responses:
+        "200":
+          description: Match count and newest matches
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: {type: integer}
+                  window_hours: {type: integer}
+                  lifecycle_since: {type: string, format: date-time, description: "When lifecycle recording began; present when the request named a lifecycle kind"}
+                  sample:
+                    type: array
+                    maxItems: 20
+                    items: {type: object}
+        "400": {description: "Malformed body, or an unknown kind"}
+        "403": {description: "Caller lacks the autonomous:read capability"}
+        "405": {description: "Method not allowed"}
+        "503": {description: "Autonomous is disabled"}
 
   # ─── Plugin framework (BL33, v3.11.0) ──────────────────────────
   /api/plugins:
@@ -10489,6 +11406,45 @@ paths:
         "400": {description: "The Automation cannot be activated (for example it has no entry member)"}
         "404": {description: Automation not found}
         "409": {description: "The Automation is not a draft, or changed while it was being activated"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "503": {description: "autonomous disabled"}
+  /api/automations/{id}/stages/rename:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}, description: "Automation ID (8-hex)"}
+    post:
+      summary: Rename a member stage in place
+      description: |
+        Renames every member stage named `from` to `to` (the Automation's manager
+        state: draft, active, paused or blocked), the operator's cosmetic grouping
+        label. When auto tagging is on for the Automation, the stage tag of the
+        recorded members is migrated to the new name in place; the operator tags
+        of other Automations are never touched. Body:
+        `{expected_version, from, to, actor?, reason?}`.
+      operationId: automationsRenameStage
+      tags: [Automations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version, from, to]
+              properties:
+                expected_version: {type: integer, format: int64, description: "The Automation version the caller read; a different current version is a 409"}
+                from: {type: string, description: "The stage name to rename; must exist on at least one member"}
+                to: {type: string, description: "The new stage name; at most 64 runes (1-64), no other member may already use it"}
+                actor: {type: string, description: "Who is acting (audit log); defaults to operator"}
+                reason: {type: string, description: "Why (audit log)"}
+      responses:
+        "200":
+          description: The Automation, now carrying the renamed stage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Automation"
+        "400": {description: "Malformed body, an empty `from` or `to`, a `to` longer than 64 runes, or a `to` already used by another member"}
+        "404": {description: "Automation not found, or no member carries the stage `from`"}
+        "409": {description: "Stale expected_version (the Automation changed since it was read), or the Automation is in a state this operation does not allow"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "503": {description: "autonomous disabled"}
 
@@ -11926,6 +12882,117 @@ paths:
         - {name: since, in: query, required: false, schema: {type: string, format: date-time}}
         - {name: backend, in: query, required: false, schema: {type: string}}
       responses: {"200": {description: OK}}
+  /api/cost/report:
+    get:
+      summary: Grouped token and cost report over the spend ledger
+      operationId: costReport
+      tags: [Cost]
+      description: |
+        Rows are grouped by `group_by`. Each row carries sessions, tokens in
+        and out, `cache_read`, `cache_creation`, `tool_calls`,
+        `first_activity`, `last_activity`, `span_seconds` (first to last
+        activity) and `active_seconds` (time a session was working). A row
+        whose window starts after the first spend, or before the ledger
+        horizon, carries `window_partial` and a `window_note`; the top-level
+        `window_note` says the same for the report. `unknown_spend_note` and
+        `unknown_before` name spend the ledger cannot see, and a row with
+        `spend_unknown` says so in `spend_unknown_note`.
+        `attribution` is the attribution check over the window:
+        `automaton_launched`, `unattributed`, `session_ids`, `ok`, `note`.
+
+        Each row says how to read its money. `billing_mode` is `bundled_plan`
+        (an `allowance` LLM entry), `api_metered` (an `api` entry),
+        `free_local` (a `local` entry) or `mixed`; it comes from each
+        backend's LLM entry `billing_mode`, then the provider's
+        `usage.billing` profile, then the kind default. `billing_label` is the
+        one line every UI shows. Dollars and points are never added together:
+        a row that spans billing units is `mixed`, has no `usd_estimate`, and
+        carries `unit_totals`, one entry per unit in the order `dollars`,
+        `points`, `none` (each with `unit`, `billing_mode`, `sessions`,
+        `tokens_in`, `tokens_out`, `active_seconds` and the figure for its
+        unit: `dollars`, or `points` and `percent`). `totals_by_unit` repeats
+        the per-unit totals across all rows. A bundled-plan row carries
+        `api_equivalent_usd`, `estimated_usage_points` and
+        `share_of_monthly_price` instead of a `usd_estimate`.
+      parameters:
+        - {name: group_by, in: query, required: false, schema: {type: string, enum: [automaton, automation, backend, release, week]}}
+        - {name: since, in: query, required: false, schema: {type: string}, description: RFC 3339 or YYYY-MM-DD}
+        - {name: until, in: query, required: false, schema: {type: string}, description: RFC 3339 or YYYY-MM-DD}
+      responses:
+        "200": {description: OK}
+        "400": {description: Bad group_by or bound}
+        "503": {description: Manager not available}
+  /api/cost/series:
+    get:
+      summary: Tokens and per-unit money over time, bucketed by hour or day
+      operationId: costSeries
+      tags: [Cost]
+      description: |
+        The cost report's time dimension over the spend ledger. One line per
+        Automaton, project (the Automaton's project tag, or its project
+        directory's name) or model (the backend the session ran on). Every
+        point carries `tokens_in`, `tokens_out` and their sum `tokens`; money
+        is carried in `units`, one entry per billing unit the bucket spans
+        (`dollars` for metered API spend, `points` for bundled plans, `none`
+        for free local inference) and is never summed across units. Each
+        line has one point per bucket in `buckets`, zero-filled. A line with
+        no spend in the window is omitted, so an empty window returns an
+        empty `groups` list. `unknown_spend_note` and `unknown_before` name
+        spend the ledger cannot see when the window reaches past its horizon.
+      parameters:
+        - {name: group_by, in: query, required: false, schema: {type: string, enum: [automaton, project, model], default: automaton}}
+        - {name: window, in: query, required: false, schema: {type: string}, description: "How far back from now: a duration such as 36h, 7d or 2w. Default is cost_report.default_window_days."}
+        - {name: bucket, in: query, required: false, schema: {type: string, enum: [hour, day]}, description: "Point width. Default is hour for windows up to 48 hours and day beyond. A window and bucket that need more than 1000 points are rejected."}
+      responses:
+        "200": {description: OK}
+        "400": {description: Bad group_by, window or bucket}
+        "503": {description: Manager not available}
+  /api/cost/tool-usage:
+    get:
+      summary: Tool-call counts over time, bucketed by hour or day
+      operationId: costToolUsage
+      tags: [Cost]
+      description: |
+        Tool calls from the spend ledger, one line per Automaton, project or
+        model, with one zero-filled point per bucket in `buckets`. The ledger
+        records a tool-call count and the total time spent inside tools per
+        session (`tool_seconds`, `total_tool_seconds`; parallel calls overlap)
+        and never a tool name, so there
+        is no per-tool-name breakdown; `tool_names_note` says so on every
+        response. A line with no sessions in the window is omitted, so an
+        empty window returns an empty `groups` list. `unknown_spend_note` and
+        `unknown_before` name activity the ledger cannot see when the window
+        reaches past its horizon.
+      parameters:
+        - {name: group_by, in: query, required: false, schema: {type: string, enum: [automaton, project, model], default: automaton}}
+        - {name: window, in: query, required: false, schema: {type: string}, description: "How far back from now: a duration such as 36h, 7d or 2w. Default is cost_report.default_window_days."}
+        - {name: bucket, in: query, required: false, schema: {type: string, enum: [hour, day]}, description: "Point width. Default is hour for windows up to 48 hours and day beyond. A window and bucket that need more than 1000 points are rejected."}
+      responses:
+        "200": {description: OK}
+        "400": {description: Bad group_by, window or bucket}
+        "503": {description: Manager not available}
+  /api/cost/failures:
+    get:
+      summary: Failed attempts and retries per category and week
+      operationId: costFailures
+      tags: [Cost]
+      description: |
+        Failed, stalled and cancelled task attempts counted per failure
+        category and per week (Monday 00:00 UTC to Sunday), one line per
+        project, Automation or Automaton. Each line carries its attempts,
+        distinct tasks, per-category counts, a zero-filled `weeks` list that
+        lines up with the top-level `weeks`, its most frequent failure
+        summaries, and `retries`: the sum of each task's current automatic
+        retry count, counted once per task. An attempt with no time is counted
+        in `undated_attempts` and left out of the weeks. A line with no
+        attempts in the window is omitted.
+      parameters:
+        - {name: group_by, in: query, required: false, schema: {type: string, enum: [project, automation, automaton], default: project}}
+        - {name: window, in: query, required: false, schema: {type: string}, description: "How far back from now: a duration such as 30d or 12w. Default is 12 weeks."}
+      responses:
+        "200": {description: OK}
+        "400": {description: Bad group_by or window}
+        "503": {description: Automaton manager not available}
   /api/cost/usage:
     get:
       summary: Per-session usage + cost detail
@@ -12672,6 +13739,45 @@ paths:
         - {name: until, in: query, required: false, schema: {type: string, format: date-time}}
         - {name: limit, in: query, required: false, schema: {type: integer}}
       responses: {"200": {description: OK}, "400": {description: since or until is not RFC 3339}}
+  /api/audit/self-config:
+    get:
+      summary: Query the self-config audit log
+      description: |
+        One record per attempt through the self-config path on this daemon — a
+        config-write MCP tool (surface `mcp`), a session- or peer-origin REST config
+        PUT (surface `rest`), or a comm `configure` command (surface `comm`). Allowed
+        attempts are logged by default; denied attempts too, unless `mcp.
+        self_config_audit_denied` is explicitly false. Secret values are redacted, the tool/route,
+        the changed key(s) with their new values, and the deny reason are kept (denies
+        may not have a key set). Read-only.
+      operationId: selfConfigAuditQuery
+      tags: [Singletons]
+      parameters:
+        - {name: limit, in: query, required: false, description: "Max number of entries, most recent first (default 100, max 1000)", schema: {type: integer, minimum: 1, maximum: 1000}}
+      responses:
+        "200":
+          description: Self-config audit entries, most recent first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: {type: integer, description: Number of entries returned}
+                  path: {type: string, description: The file the trail is being written to (empty when the daemon is not configured to audit)}
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        time: {type: string, format: date-time}
+                        surface: {type: string, enum: [mcp, rest, comm]}
+                        tool: {type: string, description: MCP tool name, REST route and method, or the configure key}
+                        keys: {type: array, items: {type: string}, description: Dot-path of the changed key}
+                        caller: {type: string, description: Session id, peer host, or comm channel}
+                        allowed: {type: boolean}
+                        reason: {type: string, description: Reason for refusal when denied}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/cooldown:
     get:
       summary: Current global rate-limit cooldown state
@@ -13149,6 +14255,69 @@ paths:
                       what_if_lanes: {type: integer, description: Present only when the call set the lanes parameter; never saved}
         "400": {description: Unknown variant or policy, or a malformed lanes / cost value}
         "503": {description: The calculator is not wired on this daemon}
+  /api/llm/classifier:
+    get:
+      summary: Classification judge status — verification mode per LLM, capability probes, calibration records and the publisher allowlist
+      operationId: classifierStatus
+      tags: [Singletons]
+      responses:
+        "200":
+          description: The status; wired is false until the daemon installs the status source
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verification_modes: {type: array, items: {type: object, properties: {llm: {type: string}, verification_mode: {type: string, enum: [classify, generate]}}}}
+                  probes: {type: array, description: "Cached capability probe results: node, model, path (native or logprobs), state (supported, unsupported) and expires_at; unknown results are never cached", items: {type: object}}
+                  calibrations: {type: array, description: "Calibration records: model, quantization, node, fingerprint_hash, threshold, test metrics and created_at", items: {type: object}}
+                  calibration_error: {type: string, description: Present only when the calibration store could not be read}
+                  publisher_allowlist: {type: array, items: {type: string}}
+                  wired: {type: boolean}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/llm/classifier/publishers:
+    get:
+      summary: The publisher allowlist for classify-mode judge models
+      operationId: classifierPublishersList
+      tags: [Singletons]
+      responses:
+        "200": {description: "The allowlist (publisher_allowlist); empty by default, so no publisher is trusted until the operator adds one"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    post:
+      summary: Add a publisher to the allowlist; refused without confirm=true and audited
+      operationId: classifierPublishersAdd
+      tags: [Singletons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publisher, confirm]
+              properties:
+                publisher: {type: string, description: "Publisher name; trimmed and lower-cased"}
+                confirm: {type: boolean, description: "Must be true: adding a publisher widens which models may judge"}
+                actor: {type: string, description: "Who confirmed; recorded in the audit entry, default operator"}
+      responses:
+        "200": {description: "added is false when the publisher was already listed; the new allowlist is returned. Each real addition writes a classifier_publisher_add audit entry"}
+        "400": {description: Publisher missing, or confirm not true; nothing is changed}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "503": {description: No config file is available to save the change}
+  /api/llm/classifier/verdicts:
+    get:
+      summary: An Automaton's verdict records — mode, score vector, route, outcome and category
+      operationId: classifierVerdicts
+      tags: [Singletons]
+      parameters:
+        - {name: automaton, in: query, required: true, schema: {type: string}}
+        - {name: task, in: query, required: false, schema: {type: string}, description: Narrow to one task}
+        - {name: low_confidence, in: query, required: false, schema: {type: boolean}, description: Keep only blocks reached for low confidence}
+      responses:
+        "200": {description: "verdicts: scope, story_id, task_id, guardrail, outcome, category, mode, scores, route, summary, at and low_confidence. Decide a low-confidence block with POST /api/autonomous/prds/{id}/resolve_task_review"}
+        "400": {description: automaton missing}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {description: Automaton not found}
+        "503": {description: Autonomous is disabled}
   /api/usage/autolanes:
     get:
       summary: Auto-lanes status (the lane count is taken at the points used and the week average since the reset, over at least 3 hours, from the burn guard while it is on and its last tick belongs to the current week, else from the usage advice) — the usage.calculator.auto_lanes settings, the cap the daemon currently enforces, the auto-lanes decision for the current advice (same rule as the hourly loop), special items, the last change and the daemon's auto-lanes decisions newest first
@@ -13329,6 +14498,14 @@ paths:
       operationId: diagnose
       tags: [Singletons]
       responses: {"200": {description: OK}}
+  /api/dashboard/arc:
+    get:
+      summary: Plan summary (older name arc) — stages in order (bugs, features, final) with progress, the maintenance lane, any blocked stage, shared lane usage and plan usage in points and tokens (needs dashboard:read)
+      operationId: dashboardArc
+      tags: [Singletons]
+      parameters:
+        - {name: arc, in: query, required: false, schema: {type: string}, description: Plan (Automation) id; default is the first plan with staged work}
+      responses: {"200": {description: "OK; a part this daemon cannot read reports available=false with a reason, never a 5xx. A stage or the maintenance lane counts built, not landed work in built_awaiting_proof (absent when none), not in done or running"}}
   /api/analytics:
     get:
       summary: Aggregate analytics — session counts, backend distribution, cost summary
@@ -13953,6 +15130,40 @@ paths:
                   last_success_at: {type: string, format: date-time}
         "403": {description: Caller lacks the analytics-read capability}
         "405": {description: Method not allowed (GET only)}
+  /api/git/hosts/{name}/test:
+    post:
+      summary: Test the connection to one configured git host
+      description: |
+        Runs `git.TestHostConnection` for the named host: the readiness
+        check first, then one read-only probe — `gh api user` (github),
+        `glab api user` (gitlab), `git ls-remote` (the other kinds) — and
+        reports the account it is connected as. The response body is
+        `{"host": "<name>", "ok": bool, "account": str, "message": str,
+        "fix_command": str}`; `message` is plain-language and free of
+        tokens. An unknown host name is a 404 with the text `git host not
+        found`; any other path under the prefix 404s; GET is 405.
+        Authenticates with the config-read capability (403 without it).
+      operationId: gitHostTest
+      tags: [Singletons]
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}, description: "The host's `name` field in git.hosts"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [host, ok, message]
+                properties:
+                  host: {type: string, description: The configured host name}
+                  ok: {type: boolean}
+                  account: {type: string}
+                  message: {type: string, description: "Plain-language outcome; never carries a token"}
+                  fix_command: {type: string}
+        "403": {description: Caller lacks the config-read capability}
+        "404": {description: "The host name is not in git.hosts (body text `git host not found`)", content: {"text/plain": {schema: {type: string}}}}
+        "405": {description: Method not allowed (POST only)}
 
   /api/git/secret-scan/stats:
     get:
@@ -13969,6 +15180,70 @@ paths:
       responses:
         "200": {description: OK}
         "403": {description: Caller lacks the health capability}
+        "405": {description: Method not allowed (GET only)}
+  /api/git/hosts:
+    get:
+      summary: List the configured git hosts, each with a live readiness check
+      description: |
+        Every `git.hosts` entry — `name`, `kind` (github, gitlab, gitea,
+        bitbucket or git), `base_url` (empty for github.com / gitlab.com),
+        `credential_source` (`host_login`, `vault`, or `broker`) and, for a
+        `vault` source, the vault entry's NAME `vault_secret` — plus a
+        live-computed `readiness` object per host: `logged_in`, `account`,
+        `scopes`, the scope flags for the kind (`has_repo_scope` /
+        `has_workflow_scope` for github, `has_api_scope` for gitlab), and
+        when the host is not usable a plain-language `problem` and a
+        `fix_command`.
+
+        Readiness is computed on every call, not cached: `gh auth status`
+        (github), `glab auth status` (gitlab), or `git ls-remote` (the other
+        kinds), each bounded by a 15-second deadline, with the host's
+        configured base URL (`--hostname` for the CLIs). A missing CLI, an
+        expired login or a missing scope is reported in `problem` — never an
+        error status.
+
+        Neither response nor any other surface reads or returns a token:
+        `vault_secret` is the entry name, and anything token-shaped that
+        reaches an answer is written out as `[redacted]`. Authenticates with
+        the config-read capability; a federated peer without it is refused
+        with 403.
+      operationId: gitHostsList
+      tags: [Singletons]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hosts]
+                properties:
+                  hosts:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, credential_source, readiness]
+                      properties:
+                        name: {type: string}
+                        kind: {type: string, enum: [github, gitlab, gitea, bitbucket, git]}
+                        base_url: {type: string, description: Empty for github.com / gitlab.com}
+                        credential_source: {type: string, enum: [host_login, vault, broker]}
+                        vault_secret: {type: string, description: The vault entry NAME for a `vault` source; never the secret value}
+                        readiness:
+                          type: object
+                          required: [host, kind, logged_in]
+                          properties:
+                            host: {type: string}
+                            kind: {type: string}
+                            logged_in: {type: boolean}
+                            account: {type: string}
+                            scopes: {type: array, items: {type: string}}
+                            has_repo_scope: {type: boolean, description: github only}
+                            has_workflow_scope: {type: boolean, description: github only}
+                            has_api_scope: {type: boolean, description: gitlab only}
+                            problem: {type: string, description: Plain-language; absent when the host is usable}
+                            fix_command: {type: string}
+        "403": {description: Caller lacks the config-read capability}
         "405": {description: Method not allowed (GET only)}
 
   /api/questions/quality:
@@ -15777,6 +17052,36 @@ components:
             flagged: {type: array, items: {type: object}}
             failed: {type: array, items: {type: object}}
             files: {type: array, items: {type: string}}
+    ProjectRollupGroup:
+      type: object
+      description: "One arc, the unassigned bucket, or the whole-project total. Arc fields are set only on arc groups."
+      properties:
+        automation_id: {type: string}
+        priority: {type: integer}
+        state: {type: string, enum: [planned, active, done]}
+        automata:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              title: {type: string}
+              status: {type: string}
+              automation_id: {type: string}
+              finished: {type: boolean}
+              tasks: {type: object, properties: {done: {type: integer}, total: {type: integer}}}
+              points: {type: number}
+              session_ids: {type: array, items: {type: string}}
+        tasks: {type: object, properties: {done: {type: integer}, total: {type: integer}}}
+        points: {type: number}
+        built_awaiting_proof: {type: integer, description: "Automata built and not landed; absent when none"}
+        throughput:
+          type: object
+          properties:
+            automata_finished: {type: integer}
+            tasks_finished: {type: integer}
+            automata_per_day: {type: number}
+            tasks_per_day: {type: number}
     TraceEvent:
       type: object
       properties:
@@ -17622,6 +18927,169 @@ components:
         scoped_requirements: {type: boolean, description: "Only count requirement wording inside the configured spec sections (default true)"}
         requirement_sections: {type: array, items: {type: string}, description: "Spec section names to scope requirements to (default scope,constraints)"}
         min_requirement_chars: {type: integer, description: "Shortest requirement sentence, in characters, that counts (default 30)"}
+    DecomposeLintRule:
+      type: object
+      description: |
+        One decompose-lint rule. Operator rules with a built-in rule's `id`
+        replace that built-in at its position; new `id`s add to the pack.
+        `match` ANDs together its present conditions; `any_of` / `all_of`
+        compose sub-conditions. The regexes are deliberately generic — they
+        describe the shape of a dangerous task spec.
+      required: [id, severity, message]
+      properties:
+        id: {type: string, pattern: "^[a-z0-9_.-]+$", description: "Rule id findings reference; unique within the pack. Built-ins: edits_version_variable, runs_hosting_cli, starts_daemon_outside_sandbox, reads_operator_data_or_config_folders, read_only_but_writes_files, read_only_unverifiable (block) and no_verification_script, names_tracker_id, unbounded_load_step (warn)"}
+        severity: {type: string, enum: [block, warn], description: "`block` stops decomposition in enforce mode and is fed back to the decomposer; `warn` is reported only"}
+        message: {type: string, description: "Finding text shown when the rule fires (non-empty)"}
+        match:
+          type: object
+          description: "AND of its present conditions; each condition is optional"
+          properties:
+            spec_regex: {type: string, description: "Regex a task's spec must match (RE2)"}
+            title_regex: {type: string, description: "Regex a task's title must match (RE2)"}
+            read_only: {type: boolean, description: "Assert the task is flagged read-only"}
+            verification_script_empty: {type: boolean, description: "Assert the task has no verification script"}
+            report_path_empty: {type: boolean, description: "Assert the task has no usable report path (empty, or not a clean path under .datawatch/reports/)"}
+            verification_script_unexecutable: {type: boolean, description: "Assert the task's verification script is a command string or not a runnable script file"}
+            verification_script_reason_empty: {type: boolean, description: "Assert the task states no reason for lacking a verification script"}
+            verification_script_task_files_only: {type: boolean, description: "Assert the verification script compares only against the task's own files and never the merge base"}
+            verification_script_docs_without_sync: {type: boolean, description: "Assert the verification script checks docs without running make sync-docs"}
+            verification_script_rejects_own_files: {type: boolean, description: "Assert the verification script's literal allowed-file list omits the task's own files or the standard allowed set"}
+            verification_script_needs_later_task_output: {type: boolean, description: "Assert the verification script requires a file or phrase only a task it does not depend on creates"}
+            verification_script_sh_for_bash: {type: boolean, description: "Assert the verification script uses bash-only syntax under an sh shebang, or a bash script is run with sh"}
+            verification_script_pipe_grep_q: {type: boolean, description: "Assert the verification script pipes into grep -q"}
+            verification_script_hex_pattern: {type: boolean, description: "Assert a grep pattern in the verification script matches CSS hex colours as tracker ids"}
+            read_only_writes_outside_report: {type: boolean, description: "Assert the task is read-only and a spec line tells it to write, create or edit a file other than its report path"}
+            spec_absolute_path_outside_project: {type: boolean, description: "Assert a spec line names an absolute system path outside the project directory"}
+            kind: {type: string, description: "Assert the task kind (for example final_gate), case-insensitive"}
+            files_regex: {type: string, description: "Regex a task's declared files must match (RE2)"}
+            any_of: {type: array, items: {type: object}, description: "Matches when at least one sub-condition matches"}
+            all_of: {type: array, items: {type: object}, description: "Matches when every sub-condition matches"}
+        disabled: {type: boolean, description: "Per-rule disable flag (equivalent to a `disabled_rules` entry)"}
+    DecomposeLintConfig:
+      type: object
+      description: |
+        `autonomous.decompose_lint`. Defaults when unset: `mode: shadow`,
+        `max_retries: 2`, the thirty-rule built-in pack (twenty-four block, six warn), and an empty
+        `disabled_rules`. `mode` empty normalizes to `shadow`; a typo is a
+        validation error. `max_retries` clamps negatives to 0 (0 = valid,
+        lint-and-record without retrying) and above the cap (5) to the cap.
+      properties:
+        mode: {type: string, enum: [off, shadow, enforce], description: "off records nothing; shadow lints and records without retrying; enforce feeds block findings back to the decomposer up to max_retries times"}
+        max_retries: {type: integer, minimum: 0, description: "Retries an enforce run may spend over block findings (0 = no retry; negative → 0; above the cap → the cap)"}
+        rules: {type: array, items: {allOf: [{$ref: "#/components/schemas/DecomposeLintRule"}]}, description: "Operator rule additions / same-id replacements of the built-in pack (validated for unique well-formed ids, legal severities, non-empty messages, compiling regexes)"}
+        disabled_rules: {type: array, items: {type: string}, description: "Built-in (or operator) rule ids to drop from the effective pack"}
+    TaskTemplateDef:
+      type: object
+      description: One standard task definition (the config key is still `task_templates`; the operator-facing name is "standard task"). A same-`id` operator entry replaces the built-in one at its position; new ids append. `spec` may use the slots `{{feature}}`, `{{files}}` and `{{files_list}}`.
+      required: [id]
+      properties:
+        id: {type: string, pattern: "^[a-z0-9_.-]+$", description: "Template id; unique within the pack. Built-ins: changelog_entry, parity_issue_draft, docs_set, bounded_load_step, final_gate, version_bump_left_to_merge"}
+        title: {type: string}
+        spec: {type: string, description: "Task body; supports the slots {{feature}}, {{files}} and {{files_list}}"}
+        files: {type: string, description: "Files the generated task declares"}
+        kind: {type: string, description: "Task kind the generated task carries"}
+        read_only: {type: boolean, description: "Flag the generated task read-only"}
+        verification_script: {type: string, description: "Copied verbatim onto the generated task, once. It must name one repo-relative script file that already exists in the project as an executable (for example scripts/verify.sh) — a command string such as 'go build ./... && go test ./...' is refused at config write with a 400 naming the template id, and a template that still carries one is skipped when the templates are applied so it never becomes a task the pre-start verifier cannot start. The built-in final_gate ships without one: it is read-only and verified through its report_path instead"}
+        report_path: {type: string, description: "For a read-only template, the one repo-relative file under .datawatch/reports/ the generated task may write its verdict to (slots supported; {{feature}} is slugged into a file-name-safe form). Absent = the task writes nothing. Only honored on a read-only template. Required for the final-gate pack member, whose built-in template ships with it pointing at .datawatch/reports/<feature>-final-gate.txt"}
+        depends_on: {type: array, items: {type: string}, description: "Other template ids (or task ids) this one depends on; wired into a real depends_on edge at apply time"}
+        applies_when: {type: string, description: "Scope guard; the built-in pack applies to every feature"}
+    TaskTemplatesConfig:
+      type: object
+      description: |
+        `autonomous.task_templates`. Default when unset: `enabled: true` and
+        the built-in pack (applied to every feature). `enabled: false` turns
+        apply off globally; a per-project `projects[<key>].enabled` override
+        resolves over the global for that project.
+      properties:
+        enabled: {type: boolean, description: "Apply the pack at decompose time (default true)"}
+        templates: {type: array, items: {allOf: [{$ref: "#/components/schemas/TaskTemplateDef"}]}, description: "Operator template additions / same-id replacements of the built-in pack"}
+        projects: {type: object, additionalProperties: {type: object, properties: {enabled: {type: boolean, description: "Per-project apply switch; null (absent) inherits the global `enabled`"}}}, description: "Per-project enable/disable overrides keyed by project key"}
+    StandardTaskList:
+      type: object
+      description: |
+        `GET /api/autonomous/standard-tasks` body. `enabled` is the global
+        `autonomous.task_templates.enabled` (default true). `tasks` holds one
+        row per effective task template (the operator-facing name for the
+        task-template pack: "standard tasks"), in the same order the
+        decomposer applies them. Each row's `mode` is the template's effective
+        mode (`llm`, `daemon` or `off`) and its `runner` names what carries the
+        task out.
+      required: [enabled, tasks]
+      properties:
+        enabled: {type: boolean, description: "Global apply switch (`autonomous.task_templates.enabled`)"}
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [id, title, summary, enabled, mode]
+            properties:
+              id: {type: string, description: "Template id (built-in or operator)"}
+              title: {type: string, description: "Definition title, slots left unrendered"}
+              kind: {type: string, description: "Task kind tag the generated task carries (free text, may be empty)"}
+              summary: {type: string, description: "One-line description; an operator template with no entry falls back to its title"}
+              offered_when: {type: string, description: "Definition's applies-when condition"}
+              enabled: {type: boolean, description: "Effective apply switch for the requested project"}
+              project_override: {type: boolean, nullable: true, description: "The project's own override, or null when the project has no override"}
+              mode: {type: string, enum: [llm, daemon, off], description: "Effective mode from autonomous.task_templates.mode: llm (a model session), daemon (the daemon performs it) or off (not appended)"}
+              runner: {type: string, enum: ["session", "script gate", "daemon", "none"], description: "What carries the task out: session (mode llm), script gate (final_gate on llm), daemon (mode daemon) or none (mode off)"}
+    LintFinding:
+      type: object
+      required: [rule_id, severity, message, story, task]
+      properties:
+        rule_id: {type: string, description: "Rule that fired (findings and docs reference rules by this id)"}
+        severity: {type: string, enum: [block, warn]}
+        message: {type: string, description: "The rule's finding text"}
+        story: {type: string, description: 'Story the offending task belongs to (may be "-" for plan-level findings)'}
+        task: {type: string, description: 'Offending task id (may be "-" for story-/plan-level findings)'}
+        matched: {type: string, description: "The offending line: the whole spec line a spec rule fired on (clipped around the hit), the script line a script-content rule fired on, or a short description of an asserted field state for predicate-only rules"}
+        script: {type: string, description: "For a verification-script rule, the repo-relative path of the script the finding is about"}
+    LintSummary:
+      type: object
+      required: [block, warn]
+      properties:
+        block: {type: integer, description: "Findings from block-severity rules"}
+        warn: {type: integer, description: "Findings from warn-severity rules"}
+    DecomposeLintRecord:
+      type: object
+      description: |
+        The decompose-lint record captured at decompose time (all modes
+        except off — off records nothing) and read from the PRD GET surface.
+      required: [decompose_lint_findings, mode, attempts, linted_at]
+      properties:
+        decompose_lint_findings: {type: array, items: {allOf: [{$ref: "#/components/schemas/LintFinding"}]}, description: "Final finding set in plan order (shadow: the single pass; enforce: what remained after the retry budget); empty when clean. Recorded, never fatal"}
+        mode: {type: string, enum: [shadow, enforce], description: "Mode that ran (off is never stored)"}
+        attempts: {type: integer, description: "1 when no retry ran, or 1 + the retries consumed (at most 1 + max_retries)"}
+        linted_at: {type: string, format: date-time, description: "When the final pass ran"}
+    DecomposeLintReport:
+      type: object
+      description: |
+        The dry-run report the PRD POST surface returns: mode in effect,
+        active rule count, findings over the stored plan (empty when clean)
+        and their block/warn tally.
+      required: [prd, mode, rule_count, findings, summary]
+      properties:
+        prd: {type: string, description: "Automaton id the report covers"}
+        mode: {type: string, enum: [off, shadow, enforce], description: "Mode in effect when the report was computed; the report itself is mode-agnostic"}
+        rule_count: {type: integer, description: "Number of active (effective) rules the run used"}
+        findings: {type: array, items: {allOf: [{$ref: "#/components/schemas/LintFinding"}]}, description: "Finding set in plan order; empty when clean"}
+        summary: {allOf: [{$ref: "#/components/schemas/LintSummary"}]}
+    DecomposeLintConfigView:
+      type: object
+      description: The live decompose-lint config object returned by the config GET/PUT.
+      properties:
+        decompose_lint: {allOf: [{$ref: "#/components/schemas/DecomposeLintConfig"}]}
+        task_templates: {allOf: [{$ref: "#/components/schemas/TaskTemplatesConfig"}]}
+        decompose_guidance: {type: string, description: "autonomous.decompose_guidance: literal text, or a path to a readable guidance file; unset generates one line per active rule"}
+    DecomposeLintConfigPatch:
+      type: object
+      description: |
+        Partial-replace body for the config PUT: supply at least one of the
+        three keys; each present key replaces its whole block, omitted keys
+        are untouched. All supplied blocks are validated before any is applied.
+      properties:
+        decompose_lint: {allOf: [{$ref: "#/components/schemas/DecomposeLintConfig"}]}
+        task_templates: {allOf: [{$ref: "#/components/schemas/TaskTemplatesConfig"}]}
+        decompose_guidance: {type: string, description: "Literal guidance text (replaces the previous value)"}
     PlanReviewVerdict:
       type: object
       description: |
