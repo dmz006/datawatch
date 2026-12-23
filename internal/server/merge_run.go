@@ -253,7 +253,7 @@ func withGitHosts(hosts []config.GitHostConfig) mergeRunnerOption {
 		}
 		mirror := make([]git.GitHostConfig, 0, len(hosts))
 		for _, h := range hosts {
-			mirror = append(mirror, toGitHostCheckConfig(h))
+			mirror = append(mirror, ToGitHostCheckConfig(h))
 		}
 		r.Hosts = mirror
 		r.RemoteURL = remote

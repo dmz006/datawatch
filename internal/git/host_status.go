@@ -16,9 +16,7 @@ const hostCheckTimeout = 15 * time.Second
 // GitHostConfig is the subset of config.GitHostConfig the readiness check and
 // the host command environment read. It is mirrored here because package config
 // imports trace, which imports this package, so importing config would be an
-// import cycle. Callers convert with
-// GitHostConfig{Name: h.Name, Kind: h.Kind, BaseURL: h.BaseURL,
-// CredentialSource: h.CredentialSource, VaultSecret: h.VaultSecret}.
+// import cycle. Callers convert with server.ToGitHostCheckConfig.
 type GitHostConfig struct {
 	Name    string
 	Kind    string

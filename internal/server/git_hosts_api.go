@@ -48,10 +48,10 @@ func (s *Server) configuredGitHosts() []config.GitHostConfig {
 	return s.cfg.Git.Hosts
 }
 
-// toGitHostCheckConfig converts a config entry into the mirror type the git
+// ToGitHostCheckConfig converts a config entry into the mirror type the git
 // package reads. Every field is copied, including the tag-signing policy, so
 // the same value serves the readiness check and the merge pipeline.
-func toGitHostCheckConfig(h config.GitHostConfig) git.GitHostConfig {
+func ToGitHostCheckConfig(h config.GitHostConfig) git.GitHostConfig {
 	return git.GitHostConfig{
 		Name:             h.Name,
 		Kind:             h.Kind,
@@ -81,7 +81,7 @@ func (s *Server) handleGitHosts(w http.ResponseWriter, r *http.Request) {
 			BaseURL:          h.BaseURL,
 			CredentialSource: h.CredentialSource,
 			VaultSecret:      h.VaultSecret,
-			Readiness:        git.CheckHostReadiness(r.Context(), toGitHostCheckConfig(h)),
+			Readiness:        git.CheckHostReadiness(r.Context(), ToGitHostCheckConfig(h)),
 		})
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -116,7 +116,7 @@ func (s *Server) handleGitHostAction(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotFound, "git host not found")
 		return
 	}
-	res := git.TestHostConnection(r.Context(), toGitHostCheckConfig(*target))
+	res := git.TestHostConnection(r.Context(), ToGitHostCheckConfig(*target))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(gitHostTestResponse{Host: name, ConnectionResult: res})
