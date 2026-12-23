@@ -5,6 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.35 — the tmux call check skips build folders, the checks card and Config Viewer are translated, and a planner retry test
+
+### Fixed
+- The Automata checks card and the Config Viewer are translated in German, Spanish, French and Japanese.
+- The tmux call check scans a checkout that sits under a build folder and still skips build, vendor and node_modules folders inside it, also with a trailing slash on the scan target.
+- A test pins that four broken planner reply shapes are retried with the parse error.
+
+
 ## v9.188.34 — Expand window is an entry of the More menu
 
 ### Changed

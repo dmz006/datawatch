@@ -2361,3 +2361,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 | Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Header More menu: Expand window entry | node tests in internal/server/web + TS-904 | entry only above 600 px; row button hidden at every width; state survives reload | The entry reads Restore window size while expanded, also after a reload | Unit and story | Yes | Pass | **No** | Tested in sandbox; not run against a live install |
+
+## Automata checks card and Config Viewer translated — v9.188.35
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| The Automata checks card and the Config Viewer text are translated | `locale_translated_groups_test.go` | `go test ./internal/server -run '^TestLocalesChecksAndConfigViewer'` | No English value left; placeholders match English | Unit | Yes | Pass | **No** | Not seen in a browser |

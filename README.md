@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.34 (2026-12-22).** Expand window is an entry of the More menu above 600 px; the header row no longer has its own expand button.
+**Current release: v9.188.35 (2026-12-22).** The Automata checks card and the Config Viewer are translated, and the tmux call check skips build folders.
 
 Recent changes, newest first:
 
