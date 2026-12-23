@@ -85,12 +85,10 @@ export async function connectToPWA(page, { base = env.http, token = env.token, t
     guard.check();
 
     // Wait for splash overlay to hide — indicates WebSocket connected + sessions loaded.
-    try {
-      await waitForSplash(page, timeout);
-    } catch (err) {
-      guard.check();
-      throw err;
-    }
+    await waitForSplash(page, timeout);
+  } catch (err) {
+    guard.check();
+    throw err;
   } finally {
     guard.detach();
   }

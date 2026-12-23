@@ -65,7 +65,7 @@ suite does not depend on host ports.
 mounts that directory at `/tests/pwa` in the compose file, so the mount itself
 does not follow `PWA_SUITE_DIR`.
 
-A story that cannot load the app stops with `app did not load:` and the failing address instead of waiting for the splash screen. The check covers a main-document response with status 400 or above, a failed document or script request, and more than four main-frame navigations to the same address in one load.
+A story that cannot load the app stops with `app did not load:` and the failing address instead of waiting for the splash screen. The check covers a main-document response with status 400 or above, a failed document or script request from the app's host, and more than four main-frame navigations to the same address in one load.
 
 ---
 

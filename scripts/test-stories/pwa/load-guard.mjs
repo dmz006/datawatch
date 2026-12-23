@@ -2,17 +2,9 @@ const LOAD_FAILURE_PREFIX = 'app did not load:';
 const FAILED_STATUS_FROM = 400;
 const MAX_SAME_ADDRESS_NAVIGATIONS = 4;
 
-function sameAddress(a, b) {
-  try {
-    return new URL(a).href === new URL(b).href;
-  } catch {
-    return a === b;
-  }
-}
-
 export function attachLoadGuard(page, { base }) {
   let failure = null;
-  let navigations = 0;
+  const navigations = new Map();
 
   const fail = (message) => {
     if (!failure) failure = message;
@@ -29,13 +21,14 @@ export function attachLoadGuard(page, { base }) {
   const onRequestFailed = (request) => {
     const type = request.resourceType();
     if (type !== 'document' && type !== 'script') return;
+    if (new URL(request.url()).hostname !== new URL(base).hostname) return;
     const errorText = request.failure()?.errorText || 'unknown error';
     fail(`${LOAD_FAILURE_PREFIX} ${request.url()} failed: ${errorText}`);
   };
 
   const onFrameNavigated = (frame) => {
     if (frame.parentFrame() !== null) return;
-    if (sameAddress(frame.url(), base)) navigations += 1;
+    navigations.set(frame.url(), (navigations.get(frame.url()) || 0) + 1);
   };
 
   page.on('response', onResponse);
@@ -45,8 +38,10 @@ export function attachLoadGuard(page, { base }) {
   return {
     check() {
       if (failure) throw new Error(failure);
-      if (navigations > MAX_SAME_ADDRESS_NAVIGATIONS) {
-        throw new Error(`${LOAD_FAILURE_PREFIX} ${base} was opened ${navigations} times in one load (limit ${MAX_SAME_ADDRESS_NAVIGATIONS})`);
+      for (const [address, count] of navigations) {
+        if (count > MAX_SAME_ADDRESS_NAVIGATIONS) {
+          throw new Error(`${LOAD_FAILURE_PREFIX} ${address} was opened ${count} times in one load (limit ${MAX_SAME_ADDRESS_NAVIGATIONS})`);
+        }
       }
     },
     detach() {
