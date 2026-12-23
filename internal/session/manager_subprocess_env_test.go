@@ -15,15 +15,13 @@ import (
 	"github.com/dmz006/datawatch/internal/federation"
 )
 
-// envMap turns a KEY=VALUE list into a map (first occurrence wins per key,
+// envMap turns a KEY=VALUE list into a map (last occurrence wins per key,
 // matching how exec.Cmd de-duplicates).
 func envMap(env []string) map[string]string {
 	m := map[string]string{}
 	for _, kv := range env {
-		if k, _, ok := strings.Cut(kv, "="); ok {
-			if _, exists := m[k]; !exists {
-				m[k] = kv[strings.Index(kv, "=")+1:]
-			}
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			m[k] = v
 		}
 	}
 	return m
@@ -188,5 +186,62 @@ func TestSubprocessResultChildActuallyReceivesToken(t *testing.T) {
 	caps, ok := tokenStore.CapsForToken(tok)
 	if !ok || len(caps) != 1 || caps[0] != federation.CapSessionsResultWrite {
 		t.Errorf("child's token caps = %v (ok=%v), want exactly [%s]", caps, ok, federation.CapSessionsResultWrite)
+	}
+}
+
+// Source: docs/testing.md, "Tests stay in their own folders": a child started with a repeated variable gets the last value, as exec does, so the envMap view must too.
+func TestEnvMapLastValueWins(t *testing.T) {
+	cases := []struct {
+		name string
+		env  []string
+		key  string
+		want string
+		has  bool
+	}{
+		{"repeated key keeps the last value", []string{"A=1", "A=2"}, "A", "2", true},
+		{"single key", []string{"B=x"}, "B", "x", true},
+		{"value containing an equals sign", []string{"C=a=b"}, "C", "a=b", true},
+		{"entry without an equals sign is skipped", []string{"D", "E=1"}, "D", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := envMap(tc.env)[tc.key]
+			if ok != tc.has || got != tc.want {
+				t.Errorf("envMap(%q)[%q] = %q (present %v), want %q (present %v)", tc.env, tc.key, got, ok, tc.want, tc.has)
+			}
+		})
+	}
+}
+
+// Source: docs/testing.md, "Tests stay in their own folders": inside a datawatch session the DATAWATCH_* variables are already set, and the subprocess child must still carry the session's own identity, base URL and token.
+func TestSubprocessResultEnvInsideADatawatchSession(t *testing.T) {
+	t.Setenv("DATAWATCH_SESSION_ID", "foreign-session")
+	t.Setenv("DATAWATCH_BASE_URL", "http://foreign.invalid")
+	t.Setenv("DATAWATCH_RESULT_TOKEN", "foreign-token")
+	mgr, err := NewManager("testhost", t.TempDir(), "/bin/echo", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mgr.Close() })
+	allowTestTemp(mgr)
+	tokenStore, err := auth.NewSessionTokenStore("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr.SetSessionTokenMinter(tokenStore)
+	mgr.SetSubprocessBaseURL("http://127.0.0.1:18177")
+
+	sess := &Session{FullID: "testhost-cd34ef"}
+	env := envMap(mgr.subprocessEnv(sess))
+
+	if env["DATAWATCH_SESSION_ID"] != "testhost-cd34ef" {
+		t.Errorf("DATAWATCH_SESSION_ID = %q, want testhost-cd34ef", env["DATAWATCH_SESSION_ID"])
+	}
+	if env["DATAWATCH_BASE_URL"] != "http://127.0.0.1:18177" {
+		t.Errorf("DATAWATCH_BASE_URL = %q, want http://127.0.0.1:18177", env["DATAWATCH_BASE_URL"])
+	}
+	tok := env["DATAWATCH_RESULT_TOKEN"]
+	if got := tokenStore.SessionIDForToken(tok); got != "testhost-cd34ef" {
+		t.Errorf("token resolves to session %q, want testhost-cd34ef", got)
 	}
 }

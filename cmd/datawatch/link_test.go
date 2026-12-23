@@ -22,7 +22,9 @@ func TestMain(m *testing.M) {
 	}
 	// Private HOME, temp folder and tmux folder: no test may read the real
 	// ~/.datawatch/config.yaml (scripts/check-test-isolation.sh).
-	os.Exit(testhome.RunPrivateTmp(m))
+	code := testhome.RunPrivateTmp(m)
+	removeBuiltDatawatchBinary()
+	os.Exit(code)
 }
 
 func runFakeSignalCLI(mode string) int {

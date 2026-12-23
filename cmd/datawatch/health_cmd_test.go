@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -86,22 +87,52 @@ func TestHealthCmd_ExitsNonZeroOnUnreachable(t *testing.T) {
 	}
 }
 
-// buildDatawatchBinary compiles cmd/datawatch into a tmp dir once per
-// test session. Cached so repeated subtests don't recompile.
-var compiledBinary string
+var (
+	buildOnce      sync.Once
+	compiledBinary string
+	compiledDir    string
+	compiledOut    []byte
+	compiledErr    error
+)
 
 func buildDatawatchBinary(t *testing.T) string {
 	t.Helper()
-	if compiledBinary != "" {
-		return compiledBinary
+	buildOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "datawatch-bin-")
+		if err != nil {
+			compiledErr = err
+			return
+		}
+		compiledDir = dir
+		bin := filepath.Join(dir, "datawatch")
+		cmd := exec.Command("go", "build", "-o", bin, ".")
+		cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			compiledErr, compiledOut = err, out
+			return
+		}
+		compiledBinary = bin
+	})
+	if compiledBinary == "" {
+		t.Skipf("cannot build datawatch binary (env may not have go): %v\n%s", compiledErr, compiledOut)
 	}
-	tmp := t.TempDir()
-	bin := filepath.Join(tmp, "datawatch")
-	cmd := exec.Command("go", "build", "-o", bin, ".")
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Skipf("cannot build datawatch binary (env may not have go): %v\n%s", err, out)
+	return compiledBinary
+}
+
+func removeBuiltDatawatchBinary() {
+	if compiledDir != "" {
+		_ = os.RemoveAll(compiledDir)
 	}
-	compiledBinary = bin
-	return bin
+}
+
+// Source: docs/testing.md, "Tests stay in their own folders": a test may use only its own temporary folders, so a binary one test built for the others must outlive that test.
+func TestBuildDatawatchBinarySurvivesTheFirstTestsCleanup(t *testing.T) {
+	t.Run("first caller", func(t *testing.T) {
+		buildDatawatchBinary(t)
+	})
+	bin := buildDatawatchBinary(t)
+	if out, err := exec.Command(bin, "--help").CombinedOutput(); err != nil {
+		t.Fatalf("built binary did not run after the first caller ended: %v\n%s", err, out)
+	}
 }
