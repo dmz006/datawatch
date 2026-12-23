@@ -5,6 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.44 — the Capacity card shows free worker slots, the supervisor watch checks capacity, federation peers own the Automata they create, cleanup keeps work on a detached head, and image findings are traced
+
+### Added
+- **Capacity card pool summary.** The web Capacity card shows one line above the pools with the free worker slots and the node the next worker takes ("none" when no node is named).
+- **The supervisor watch checks capacity.** It now reports a pool holding more leases than its limit (`pool_over`), more Claude workers of Automata than the Claude pool allows (`claude_over`), and more live workers than the ledger holds leases for (`ledger_mismatch`). Report-only, like the other findings.
+
+### Changed
+- **Four rsync findings traced.** Four rsync findings in the accepted-risk registry are now traced as not reachable in the container images; eight others in the same batch remain untraced.
+
+### Fixed
+- **Worktree cleanup keeps work on a detached HEAD.** The cleanup now keeps an Automaton's work branch while the Automaton's own worktree has a detached HEAD with commits that are not on the base branch, and tells you to land them or save them on a branch first. Before, a merged branch was deleted and the folder was left with no reason recorded.
+- **Git host signing settings reach the release code.** The git host list the daemon hands its release code now carries each host's `sign_tags` and `signing_key`; before, both were dropped. No shipping path creates signed tags yet.
+- **Peer-created Automata record their owner.** An Automaton created over REST by a federation peer now stores that peer's authenticated name (`owner_peer`), so the untrusted-origin notice in the verifier and guardrail prompts applies to it. A create with the operator token or a session credential records no owner.
+
+
 ## v9.188.43 — empty saved-command and filter lists show the seed hint as code again, and tests hold that a restarted worker whose task never arrived is never done
 
 ### Added

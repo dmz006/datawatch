@@ -3844,3 +3844,33 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | Step 1 passes. Step 2 fails the gone-terminal and the clean-tree rows, which then read the task as complete. |
 | **Actual** | At landing the whole `internal/session` package passed (about 18 minutes under heavy host load), and the docs index tests passed. The guard break in step 2 was done by the writer and the fix author in copies, not at landing. No live daemon run. |
 | **Result** | PASS (fake terminal; guard break not repeated at landing) |
+
+### Story TS-952: Capacity card pool summary line
+
+| Field | Details |
+|-------|---------|
+| **Description** | scripts/test-stories/TS-952.sh and scripts/test-stories/pwa/TS-952.mjs (tags surface:pwa feature:capacity-pool-summary conflict:pwa). Adds one PWA story to the story count. |
+| **Steps** | bash scripts/run-tests.sh --stories=TS-952 |
+| **Expected** | The card shows the summary line for a named node and for an empty node ("none"), shows none without pool_summary, and does not overflow at 360px. |
+| **Actual** | Not run at landing. The accepting review ran it on the writer branch: 1 passed, and it failed with the summary call removed. At landing the node tests ran: 5925 pass, 0 fail. |
+| **Result** | Not run at landing |
+
+### Cleanup keeps the work branch while a detached HEAD holds commits
+
+| Field | Details |
+|-------|---------|
+| **Description** | A detached HEAD with commits in an Automaton's own worktree let the cleanup delete the work branch and leave the folder unrecorded, on all three paths. |
+| **Steps** | go test ./internal/autonomous -run 'BranchRemovalPaths' |
+| **Expected** | The branch is kept and the entry is held as commits_not_on_base; the release action says to save the commits on a branch. |
+| **Actual** | At landing the 7 BranchRemovalPaths tests passed. That the detached cases failed before the fix is the writer's record, not run at landing. No live daemon run. |
+| **Result** | PASS |
+
+### Federation peer owner on Automaton create
+
+| Field | Details |
+|-------|---------|
+| **Description** | A REST create by a federation peer stores the authenticated peer name in owner_peer. |
+| **Steps** | Run the focused OwnerPeer tests in internal/server and internal/autonomous. |
+| **Expected** | All pass. |
+| **Actual** | Focused tests run at landing preparation on 2026-12-23: ok in both packages. Unit level only; not run at landing against a live daemon with a registered peer. |
+| **Result** | PASS |

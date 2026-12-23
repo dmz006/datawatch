@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.43 (2026-12-23).** Empty saved-command and filter lists show the seed hint as code again, and tests hold that a restarted worker whose task never arrived is never done.
+**Current release: v9.188.44 (2026-12-23).** The Capacity card shows free worker slots, the supervisor watch checks capacity, federation peers own the Automata they create, cleanup keeps work on a detached head, and image findings are traced.
 
 Recent changes, newest first:
 
