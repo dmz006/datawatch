@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/check-dockerfile-go-versions.sh — catches a Dockerfile's
+# scripts/check-dockerfile-go-versions.sh — catches any tracked Dockerfile's
 # exact-pinned `ARG GO_VERSION=X.Y.Z` falling behind go.mod's `go`
 # directive.
 #
@@ -23,7 +23,7 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="${DOCKERFILE_CHECK_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$ROOT"
 
 GOMOD_VERSION=$(grep -E '^go [0-9]+\.[0-9]+\.[0-9]+$' go.mod | head -1 | awk '{print $2}')
@@ -41,6 +41,15 @@ version_lt() {
     [[ "$lower" == "$1" ]]
 }
 
+list_dockerfiles() {
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        git ls-files -z -- 'Dockerfile' 'Dockerfile.*' '*/Dockerfile' '*/Dockerfile.*'
+    else
+        echo "note: not a git checkout; scanning every Dockerfile under $ROOT" >&2
+        find . \( -name Dockerfile -o -name 'Dockerfile.*' \) -type f -print0
+    fi
+}
+
 FAIL=0
 while IFS= read -r -d '' file; do
     while IFS= read -r pinned; do
@@ -50,7 +59,7 @@ while IFS= read -r -d '' file; do
             FAIL=1
         fi
     done < <(grep -oE '^ARG GO_VERSION=[0-9]+\.[0-9]+(\.[0-9]+)?' "$file" | sed -E 's/^ARG GO_VERSION=//')
-done < <(find docker/dockerfiles -maxdepth 1 -type f -print0)
+done < <(list_dockerfiles)
 
 if [[ $FAIL -ne 0 ]]; then
     echo "  Fix: bump the ARG GO_VERSION pin to >= $GOMOD_VERSION (confirm the" >&2
