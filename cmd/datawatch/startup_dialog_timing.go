@@ -17,11 +17,13 @@ const (
 )
 
 // respondToStartupScreens answers the start-up dialogs of session sessID until
-// one has been answered and no dialog is left on the live screen, or the window
-// ends. A dialog whose keys did not take is still there, and is tried again.
+// start-up is over, no answered dialog is left on screen, or the window ends.
 func respondToStartupScreens(m *session.Manager, sessID string, respond func(*session.Manager, string) bool, window, pause time.Duration) {
 	answered := false
 	for end := time.Now().Add(window); time.Now().Before(end); time.Sleep(pause) {
+		if m.StartupOver(sessID) {
+			return
+		}
 		if respond(m, sessID) {
 			answered = true
 		}

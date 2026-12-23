@@ -1075,7 +1075,9 @@ attempts on one screen: more keys to a Claude Code that acts on them late could
 land on the next screen. The second title means the poller stopped watching with
 a dialog still up; it may have answered it once or not at all. Other parts of
 datawatch that watch the session are not limited by this and may still answer
-it, so look at the screen before you type.
+it, so look at the screen before you type. Once the session shows its main prompt
+or a turn in progress, its task has arrived, or it has ended, datawatch answers
+no more start-up dialogs.
 
 **What to do.** Look at the session and answer the dialog yourself:
 
