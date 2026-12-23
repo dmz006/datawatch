@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.49 (2026-12-23).** A merge run's push always scans for secrets in enforce mode, and tests pin the count order in the supervisor watch capacity texts.
+**Current release: v9.188.50 (2026-12-23).** A weekly dependency update contract script.
 
 Recent changes, newest first:
 

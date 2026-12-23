@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.50 — the engine runs a fixed-command script step
+
+### Added
+- **Fixed-command script step in the engine.** It waits while the operator has paused the project, returns done, a model may fix, or could not run together with the output, and writes no task status. Nothing starts it yet.
+
+
 ## v9.188.49 — a merge run's push always scans for secrets in enforce mode, and tests pin the count order in the supervisor watch capacity texts
 
 ### Fixed

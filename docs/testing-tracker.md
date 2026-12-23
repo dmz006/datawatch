@@ -2474,3 +2474,9 @@ An Automation's limit on members running at once, its stage gate and its decisio
 |---|---|---|---|---|---|---|---|---|
 | pool_over, claude_over and ledger_mismatch texts | `TestSupervisorWatchDetectorCapacityTexts` | `go test ./internal/autonomous -run '^TestSupervisorWatchDetectorCapacityTexts$' -count=1` | Each of the three finding texts puts its two counts in the right order | Go unit | **Yes** | Pass | **No** | Test and comments only, no behaviour change |
 | Merge run push scans in enforce mode whatever the secret scan mode | `TestMergePushScansInEnforceModeWhateverTheSettingIs`, `TestMergePushCommitScansInEnforceMode` | `go test ./internal/mergepipeline -run 'TestMergePush' -count=1` | Refuses a planted token with mode off, shadow and no policy; remote main and tags unchanged | Go unit | **Yes** | Pass | **No** | No live daemon run |
+
+## A weekly dependency update contract script — v9.188.50
+
+| Feature | Test Name | Test Conditions | Description | Test Type | Tested? | Pass/Fail? | Validated? | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Engine script step (pause wait, exit class, report) | `TestScriptStepExitClasses`, `TestScriptStepStartsNothingWhilePaused`, `TestScriptStepWaitsOnTheRealPause`, `TestScriptStepWritesNoTaskStatus` | `go test ./internal/autonomous -run '^TestScriptStep'` | The step starts nothing while paused, maps the exit code to a class with the report, and writes no task status | Go unit | **Yes** (`internal/autonomous/script_step_test.go`) | Pass | **No** | Not wired into the executor yet; no live run |
