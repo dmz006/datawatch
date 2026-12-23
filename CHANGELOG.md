@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.49 — a merge run's push always scans for secrets in enforce mode, and tests pin the count order in the supervisor watch capacity texts
+
+### Fixed
+- **A merge run's push always scans for secrets in enforce mode.** It used the daemon's secret scan mode, so with the default shadow mode it recorded findings and still pushed. It now refuses a push with a planted secret whatever `git.secret_scan.mode` is set to. Other pushes keep the configured mode.
+
+
 ## v9.188.48 — a dead datawatch entry in the user-level MCP file is removed before a Claude session, the ship step note names its push and tag modes, and a test holds the sandbox tmux helpers to their own socket
 
 ### Changed

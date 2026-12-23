@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.48 (2026-12-23).** A dead datawatch entry in the user-level MCP file is removed before a Claude session, the ship step note names its push and tag modes, and a test holds the sandbox tmux helpers to their own socket.
+**Current release: v9.188.49 (2026-12-23).** A merge run's push always scans for secrets in enforce mode, and tests pin the count order in the supervisor watch capacity texts.
 
 Recent changes, newest first:
 

@@ -3934,3 +3934,13 @@ Expected: the node tests pass and both stories pass. TS-908 checks at five width
 | **Expected** | The stale own entry is removed by a default-folder daemon only; other entries and other daemons leave the file as it is. |
 | **Actual** | Run at landing: the whole internal/channel package and the changed test files of cmd/datawatch passed, with temporary home folders. No live daemon or real Claude launch was run at landing. |
 | **Result** | PASS |
+
+### Merge run push scans for secrets in enforce mode
+
+| Field | Details |
+|-------|---------|
+| **Description** | A merge run push with a planted token must be refused whatever the secret scan mode is. |
+| **Steps** | go test ./internal/mergepipeline -run 'TestMergePush' -count=1 |
+| **Expected** | All pass; remote main and tags unchanged after each refused push. |
+| **Actual** | Whole package go test ./internal/mergepipeline run at landing: ok. No live daemon or real merge run. |
+| **Result** | PASS |
