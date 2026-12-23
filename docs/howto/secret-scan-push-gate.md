@@ -30,7 +30,7 @@ the findings (shadow) or refuses the push (enforce). It is part of
 enforce mode, whatever the mode is set to.
 
 It is on by default, in **shadow** mode: a fresh install scans, records and
-alerts on findings, and does not refuse a push because of one.
+alerts on findings, and does not refuse a push because of one, except a merge run's push.
 
 ## What is scanned
 
@@ -73,7 +73,7 @@ Every push datawatch makes goes through one check, in this order:
    of the remote's default branch — in a temporary copy of that commit, so a
    branch that edits or removes the check is still judged by the base copy. It
    runs whatever the secret scan mode is.
-2. **The secret scan**, per `git.secret_scan.mode`.
+2. **The secret scan**, per `git.secret_scan.mode` (a merge run's push: always enforce).
 3. **The push**, of the checked object ids only. A branch that moved during the
    check, `push.followTags` and submodule recursion add nothing.
 
@@ -133,7 +133,7 @@ make outgoing-check REF=HEAD DEST=refs/heads/my-branch
 
 ## Modes, and the shadow-first rollout
 
-`git.secret_scan.mode` decides what a push does with a finding:
+`git.secret_scan.mode` decides what a push does with a finding (a merge run's push always scans in enforce mode):
 
 | Mode | Behaviour |
 |---|---|

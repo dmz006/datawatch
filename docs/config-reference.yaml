@@ -361,6 +361,7 @@ git:
   # the secret itself is never stored, logged, alerted or printed.
   secret_scan:
     # What a finding does with the push.
+    # A merge run's push always scans in enforce mode, whatever the mode is set to.
     #   shadow — (default; unset/empty reads shadow) scan, log, record the
     #            findings on the PRD/session and raise one warn alert; the
     #            push proceeds.
