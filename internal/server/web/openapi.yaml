@@ -10333,7 +10333,7 @@ paths:
         "403": {description: "Federation peer or scoped session token lacks the autonomous-write capability"}
   /api/autonomous/prds/{id}/add_story:
     post:
-      summary: Add a story to a PRD
+      summary: Add a story to an Automaton
       description: |
         A stored plan coverage report is recomputed when this changes anything the check reads.
 
@@ -10509,9 +10509,9 @@ paths:
         "501": {description: "The daemon does not offer failure escalation operations"}
   /api/autonomous/templates:
     post:
-      summary: Create a PRD template
+      summary: Create an Automaton template
       description: |
-        Saves a reusable PRD definition (title plus spec) that operators can
+        Saves a reusable Automaton definition (title plus spec) that operators can
         instantiate later into a draft Automaton. A `spec` that carries the
         capped-view truncation marker — a copy pasted from a capped view, even
         one edited after the cut — is refused with 400. Read the full text
@@ -10534,14 +10534,14 @@ paths:
   /api/autonomous/templates/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string}}]
     get:
-      summary: Fetch one PRD template
+      summary: Fetch one Automaton template
       operationId: autonomousTemplateGet
       tags: [Autonomous]
       responses:
         "200": {description: Template}
         "404": {description: Unknown template}
     put:
-      summary: Update a PRD template's title and/or spec
+      summary: Update an Automaton template's title and/or spec
       description: |
         Updates the template's `title` and/or `spec`; an omitted field is left
         unchanged. A `spec` that carries the capped-view truncation marker — a
@@ -19053,7 +19053,7 @@ components:
       type: object
       description: |
         The decompose-lint record captured at decompose time (all modes
-        except off — off records nothing) and read from the PRD GET surface.
+        except off — off records nothing) and read from the Automaton GET surface.
       required: [decompose_lint_findings, mode, attempts, linted_at]
       properties:
         decompose_lint_findings: {type: array, items: {allOf: [{$ref: "#/components/schemas/LintFinding"}]}, description: "Final finding set in plan order (shadow: the single pass; enforce: what remained after the retry budget); empty when clean. Recorded, never fatal"}
@@ -19063,7 +19063,7 @@ components:
     DecomposeLintReport:
       type: object
       description: |
-        The dry-run report the PRD POST surface returns: mode in effect,
+        The dry-run report the Automaton POST surface returns: mode in effect,
         active rule count, findings over the stored plan (empty when clean)
         and their block/warn tally.
       required: [prd, mode, rule_count, findings, summary]
