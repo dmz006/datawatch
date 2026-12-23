@@ -101,33 +101,53 @@ func TestScriptStepStartsNothingWhenThePauseWaitFails(t *testing.T) {
 
 func noWait(context.Context, string) error { return nil }
 
+func setRunRoot(t *testing.T, root string) {
+	t.Helper()
+	prev := verificationRunRoot()
+	SetVerificationRunRoot(root)
+	t.Cleanup(func() { SetVerificationRunRoot(prev) })
+}
+
 // Source: weekly update split plan, "3.1 Can start now": exit codes 0 done, 1 a model may fix, 2 could not run
 func TestScriptStepExitClasses(t *testing.T) {
 	command := func(c string) GateCheck { return GateCheck{Kind: GateCheckCommand, Command: c} }
-	for _, tc := range []struct {
+	type exitCase struct {
 		name   string
 		check  GateCheck
 		class  ScriptStepClass
 		code   int
 		reason string
-	}{
+	}
+	shared := []exitCase{
 		{"exit 0", command("exit 0"), ScriptStepDone, 0, ""},
 		{"exit 1", command("exit 1"), ScriptStepModelMayFix, 1, "code 1"},
 		{"exit 2", command("exit 2"), ScriptStepCouldNotRun, 2, "code 2"},
 		{"exit 3", command("exit 3"), ScriptStepCouldNotRun, 3, "code 3"},
-		{"killed by a signal", command("kill -9 $$"), ScriptStepCouldNotRun, -1, "signal"},
 		{"never started", GateCheck{Kind: GateCheckKind("none")}, ScriptStepCouldNotRun, -1, "unknown gate check kind"},
+	}
+	for _, mode := range []struct {
+		name   string
+		root   string
+		killed exitCase
+	}{
+		{"direct", "", exitCase{"killed by a signal", command("kill -9 $$"), ScriptStepCouldNotRun, -1, "signal"}},
+		{"durable", filepath.Join(t.TempDir(), "runs"), exitCase{"killed by a signal", command("kill -9 $$"), ScriptStepCouldNotRun, 137, "code 137"}},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			res, err := runScriptStepWith(context.Background(), noWait, t.TempDir(), tc.check, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if res.Class != tc.class || res.ExitCode != tc.code || res.Interrupted {
-				t.Fatalf("got %+v, want class %q exit %d", res, tc.class, tc.code)
-			}
-			if tc.reason == "" && res.Reason != "" || !strings.Contains(res.Reason, tc.reason) {
-				t.Fatalf("reason %q, want %q", res.Reason, tc.reason)
+		t.Run(mode.name, func(t *testing.T) {
+			setRunRoot(t, mode.root)
+			for _, tc := range append([]exitCase{mode.killed}, shared...) {
+				t.Run(tc.name, func(t *testing.T) {
+					res, err := runScriptStepWith(context.Background(), noWait, t.TempDir(), tc.check, 0)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if res.Class != tc.class || res.ExitCode != tc.code || res.Interrupted {
+						t.Fatalf("got %+v, want class %q exit %d", res, tc.class, tc.code)
+					}
+					if tc.reason == "" && res.Reason != "" || !strings.Contains(res.Reason, tc.reason) {
+						t.Fatalf("reason %q, want %q", res.Reason, tc.reason)
+					}
+				})
 			}
 		})
 	}
@@ -159,9 +179,7 @@ func TestScriptStepReportIsTheOutput(t *testing.T) {
 
 // Source: weekly update split plan, "3.1 Can start now": exit codes 0 done, 1 a model may fix, 2 could not run
 func TestScriptStepInterruptedRunIsCouldNotRun(t *testing.T) {
-	prevRoot := verificationRunRoot()
-	SetVerificationRunRoot(filepath.Join(t.TempDir(), "runs"))
-	t.Cleanup(func() { SetVerificationRunRoot(prevRoot) })
+	setRunRoot(t, filepath.Join(t.TempDir(), "runs"))
 
 	dir := t.TempDir()
 	started, release := filepath.Join(dir, "started"), filepath.Join(dir, "release")
