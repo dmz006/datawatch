@@ -81,21 +81,22 @@ func TestRenderEmptyRecord(t *testing.T) {
 	}
 }
 
-func TestGateReportIsNumbersOnly(t *testing.T) {
+// Source: docs/howto/generated-artefacts.md, "Gate report: the counts, the commands, and the cost the ledger knows about": no settings, routes or command output reach the gate report
+func TestGateReportCarriesNoFreeTextButCommands(t *testing.T) {
 	rec := fullRecord()
-	rec.Commands[1].Command = "SECRET-COMMAND-OUTPUT"
 	got, _, err := Render(GateReport, rec, Options{Root: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, "SECRET-COMMAND-OUTPUT") || strings.Contains(got, "foo.bar") || strings.Contains(got, "/api/foo") {
+	if strings.Contains(got, "foo.bar") || strings.Contains(got, "/api/foo") {
 		t.Errorf("gate report carries free text:\n%s", got)
 	}
 	re := regexp.MustCompile(`^\| [A-Za-z ]+ \| \d+ \|$`)
 	if strings.Contains(got, "## Cost") {
 		t.Errorf("record without cost renders a cost section:\n%s", got)
 	}
-	for _, l := range strings.Split(got, "\n") {
+	counts, _, _ := strings.Cut(got, "## Commands")
+	for _, l := range strings.Split(counts, "\n") {
 		if !strings.HasPrefix(l, "| ") || strings.HasPrefix(l, "| Count") {
 			continue
 		}
@@ -288,6 +289,65 @@ func TestMergeBaseLineInDrafts(t *testing.T) {
 		plain, _, _ := Render(k, fullRecord(), o)
 		if strings.Contains(plain, "merge base") {
 			t.Errorf("%s prints a base for a record without one", k)
+		}
+	}
+}
+
+// Source: docs/howto/generated-artefacts.md, "Gate report: the counts, the commands, and the cost the ledger knows about": each recorded command with its exit code and pass and fail counts, in the order they ran
+func TestGateReportListsCommands(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "srv", "someone", "proj")
+	host, err := os.Hostname()
+	if err != nil || len(host) < 3 {
+		t.Fatalf("hostname %q: %v", host, err)
+	}
+	cases := []struct {
+		name string
+		cmds []changerecord.CommandRun
+		want []string
+	}{
+		{"two commands in run order", []changerecord.CommandRun{
+			{Command: "scripts/ci/verify.sh", ExitCode: 0, Pass: 3},
+			{Command: "go test ./...", ExitCode: 1, Pass: 7, Fail: 2},
+		}, []string{"| `scripts/ci/verify.sh` | 0 | 3 | 0 |", "| `go test ./...` | 1 | 7 | 2 |"}},
+		{"only the first line of a command", []changerecord.CommandRun{
+			{Command: "\n  make check  \nsecond line", ExitCode: 2},
+		}, []string{"| `make check` | 2 | 0 | 0 |"}},
+		{"a pipe stays inside its cell", []changerecord.CommandRun{
+			{Command: "go vet | tee log", ExitCode: 0},
+		}, []string{"| `go vet \\| tee log` | 0 | 0 | 0 |"}},
+		{"an absolute path keeps its last element", []changerecord.CommandRun{
+			{Command: "bash " + filepath.ToSlash(root) + "/run.sh --dir=" + filepath.ToSlash(root) + "/out", ExitCode: 0},
+		}, []string{"| `bash run.sh --dir=out` | 0 | 0 | 0 |"}},
+		{"a relative path and a URL stay whole", []changerecord.CommandRun{
+			{Command: "a/b/c.sh https://example.invalid/x/y", ExitCode: 0},
+		}, []string{"| `a/b/c.sh https://example.invalid/x/y` | 0 | 0 | 0 |"}},
+		{"the machine name is masked", []changerecord.CommandRun{
+			{Command: "ping " + host, ExitCode: 0},
+		}, []string{"| `ping host` | 0 | 0 | 0 |"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, _, err := Render(GateReport, &changerecord.ChangeRecord{AutomatonID: "a", Commands: c.cmds}, Options{Root: t.TempDir()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "## Commands\n\n| Command | Exit code | Passed | Failed |\n|---|---|---|---|\n" + strings.Join(c.want, "\n") + "\n"
+			if !strings.Contains(got, want) {
+				t.Errorf("want:\n%s\ngot:\n%s", want, got)
+			}
+		})
+	}
+}
+
+// Source: docs/howto/generated-artefacts.md, "Gate report: the counts, the commands, and the cost the ledger knows about": a record with no commands has no Commands table
+func TestGateReportWithoutCommandsHasNoCommandTable(t *testing.T) {
+	for _, rec := range []*changerecord.ChangeRecord{nil, {}, {AutomatonID: "a", Commands: []changerecord.CommandRun{}}} {
+		got, _, err := Render(GateReport, rec, Options{Root: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(got, "## Commands") {
+			t.Errorf("command table without commands:\n%s", got)
 		}
 	}
 }

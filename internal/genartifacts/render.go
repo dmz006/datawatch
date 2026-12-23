@@ -187,6 +187,7 @@ type view struct {
 	Screens    []string
 	Bullets    []string
 	Surfaces   []surface
+	Commands   []changerecord.CommandRun
 
 	// Cost is the ledger-backed cost section; nil renders no section.
 	Cost *costView
@@ -233,10 +234,21 @@ var notePathRe = regexp.MustCompile(`/(?:[^\s/"'` + "`" + `,;()]+/)+([^\s/"'` + 
 // local host name, so a note cannot carry machine-specific names.
 func scrubNote(s string) string {
 	s = notePathRe.ReplaceAllString(s, "$1")
+	return maskHost(s)
+}
+
+func maskHost(s string) string {
 	if h, err := os.Hostname(); err == nil && len(h) >= 3 {
 		s = strings.ReplaceAll(s, h, "host")
 	}
 	return s
+}
+
+var commandPathRe = regexp.MustCompile(`(^|[\s"'` + "`" + `,;()=<>|&:]|\s-[A-Za-z])/(?:[^\s/"'` + "`" + `,;()=<>|&:]+/)+([^\s/"'` + "`" + `,;()=<>|&:]+)`)
+
+func commandLine(s string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	return maskHost(commandPathRe.ReplaceAllString(strings.TrimSpace(line), "${1}${2}"))
 }
 
 func costOf(c *changerecord.CostSummary) *costView {
@@ -275,6 +287,8 @@ func buildData(kind Kind, rec *changerecord.ChangeRecord, o Options) view {
 		}
 		v.TestsPassed += c.Pass
 		v.TestsFailed += c.Fail
+		c.Command = commandLine(c.Command)
+		v.Commands = append(v.Commands, c)
 	}
 	v.FilesChanged = len(rec.Files)
 	v.PackagesTouched = len(rec.Packages)

@@ -263,6 +263,25 @@ func TestNoteTaskStart_KeepsFirstBaseAndIgnoresEmpty(t *testing.T) {
 	}
 }
 
+// Source: docs/howto/generated-artefacts.md, "Gate report: the counts, the commands, and the cost the ledger knows about": a task's verification script run shows in the report with its exit code
+func TestGeneratedArtefactGateReportShowsTaskCommand(t *testing.T) {
+	m, prd, task := genArtHarness(t, allOn(), fakeDiff{})
+	m.noteTaskStart(context.Background(), prd, task)
+	m.noteTaskCommand(task.ID, "scripts/v.sh", 3, "--- FAIL: TestBaz\n")
+	if err := m.buildAndSaveRecord(prd, task); err != nil {
+		t.Fatal(err)
+	}
+	m.writeGeneratedArtefacts(prd)
+	rec := &changerecord.ChangeRecord{AutomatonID: prd.ID}
+	b, err := os.ReadFile(filepath.Join(prd.ProjectDir, genartifacts.TrackedPath(genartifacts.GateReport, rec, genartifacts.Options{})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "| `scripts/v.sh` | 3 | 0 | 1 |"; !strings.Contains(string(b), want) {
+		t.Errorf("want %q in:\n%s", want, b)
+	}
+}
+
 func mbGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	c := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)

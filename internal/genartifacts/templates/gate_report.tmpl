@@ -13,6 +13,16 @@
 | Settings added | {{.SettingsAdded}} |
 | Routes added | {{.RoutesAdded}} |
 | Locale keys added | {{.LocaleKeysAdded}} |
+{{- if .Commands}}
+
+## Commands
+
+| Command | Exit code | Passed | Failed |
+|---|---|---|---|
+{{- range .Commands}}
+| `{{cell .Command}}` | {{.ExitCode}} | {{.Pass}} | {{.Fail}} |
+{{- end}}
+{{- end}}
 {{- if .Cost}}
 
 ## Cost

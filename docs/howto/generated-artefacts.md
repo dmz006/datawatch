@@ -94,7 +94,7 @@ Every generated file starts with this marker line:
 
 | Kind | Default tracked path | Format |
 |---|---|---|
-| `gate_report` | `docs/plans/reports/<automaton-id>-gate.md` | The counts table; plus the ledger-backed cost section when the record carries one |
+| `gate_report` | `docs/plans/reports/<automaton-id>-gate.md` | The counts table; a Commands table when commands were recorded; plus the ledger-backed cost section when the record carries one |
 | `changelog_draft` | `docs/plans/drafts/<automaton-id>-changelog.md` | Changelog entry draft |
 | `parity_draft` | `docs/plans/parity-issues/<automaton-id>.md` | Mobile app parity issue draft |
 | `tracker_rows` | `docs/plans/drafts/<automaton-id>-tracker-rows.md` | Table rows |
@@ -103,11 +103,16 @@ Every generated file starts with this marker line:
 `<automaton-id>` is replaced with the Automaton id. The paths are relative to
 the project directory, and the daemon creates the folders.
 
-### Gate report: the counts, and the cost the ledger knows about
+### Gate report: the counts, the commands, and the cost the ledger knows about
 
 The first section is a table of numbers and nothing else, so a reader can see the size of the
-change at a glance and no judgment hides in it. When the record carries a ledger-backed cost
-summary, a second `## Cost` section follows with the same discipline — numbers, and the ledger's caveats as the ledger states them (already scrubbed):
+change at a glance and no judgment hides in it. When commands were recorded, a `## Commands` table follows
+with each command, its exit code and the tests it passed and failed, in the order they ran (task by task).
+The recorded command is a task's verification script run. Only the first line of a command is printed and
+never its output; an absolute path in it is reduced to its final element and the local hostname is
+replaced by the word `host`. With no recorded command there is no table. When the record carries a
+ledger-backed cost summary, a `## Cost` section comes last — numbers, and the ledger's caveats as the
+ledger states them (already scrubbed):
 
 ```
 # Gate report <id>
@@ -125,6 +130,17 @@ summary, a second `## Cost` section follows with the same discipline — numbers
 | Settings added | 7 |
 | Routes added | 4 |
 | Locale keys added | 35 |
+
+## Commands
+
+| Command | Exit code | Passed | Failed |
+|---|---|---|---|
+| `scripts/verify-api.sh` | 0 | 29 | 0 |
+| `scripts/verify-web.sh` | 0 | 12 | 0 |
+| `scripts/verify-docs.sh` | 0 | 0 | 0 |
+| `scripts/verify-cli.sh` | 0 | 0 | 0 |
+| `scripts/verify-mcp.sh` | 0 | 0 | 0 |
+| `scripts/verify-config.sh` | 0 | 0 | 0 |
 
 ## Cost
 
@@ -424,7 +440,8 @@ Template placeholders (all kinds): `.ID`, `.Title`, `.Summary`,
 lists `.Settings`, `.Routes`, `.Screens`, `.Bullets`, the locale list
 `.LocaleKeys` (each with `.Key` and `.Value`) and the surface list
 `.Surfaces` (each with `.Feature`, `.Tests`, `.Conditions`, `.Description`,
-`.TestType`, `.Tested`), and — when the record carries a cost summary — the
+`.TestType`, `.Tested`), the command list `.Commands` (each with `.Command`,
+`.ExitCode`, `.Pass` and `.Fail`), and — when the record carries a cost summary — the
 `.Cost` block: `.Sessions`, `.TokensIn`, `.TokensOut`, `.CacheRead`,
 `.CacheCreation`, `.ToolCalls`, `.Span`, `.Estimate`, `.Label`, `.SessionIDs`
 (already bare — host prefixes are stripped before templating) and the scrubbed
