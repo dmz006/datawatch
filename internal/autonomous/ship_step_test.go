@@ -239,7 +239,7 @@ func TestShipStep_NoteNamesEachStepsMode(t *testing.T) {
 	}
 }
 
-// Source: docs/howto/automata-checks-and-ship.md, "The checks": "`shadow`: The check runs and records its findings, with no alert and no block."
+// Source: docs/howto/automata-checks-and-ship.md, "The checks": "The check runs and records its findings, with no alert and no block."
 func TestShipStep_FailureAlertsOnlyWhenAnOnStepFailed(t *testing.T) {
 	cases := []struct {
 		push, tag string
@@ -269,7 +269,7 @@ func TestShipStep_FailureAlertsOnlyWhenAnOnStepFailed(t *testing.T) {
 	}
 }
 
-// Source: docs/howto/automata-checks-and-ship.md, "The checks": "`on`: The default. The check runs, records and alerts; the pre-start verifier also blocks a task start."
+// Source: docs/howto/automata-checks-and-ship.md, "The checks": "The default. The check runs, records and alerts; the pre-start verifier also blocks a task start."
 func TestCheckFindings_OtherCallersKeepTheirNote(t *testing.T) {
 	m, prd := shipNoteManager(t)
 	m.recordCheckFindings(prd, config.ChecksModeShadow, afterDoneTriageSource, "after-done checklist", []string{"tests: pass (ran)"}, false)
