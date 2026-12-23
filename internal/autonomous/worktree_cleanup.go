@@ -98,7 +98,7 @@ const parkedWorkReleaseAction = "copy what you need from the listed files elsewh
 // neededReleaseAction releases a hold on a folder or branch a later run needs.
 const neededReleaseAction = "finish or close the Automaton that points at it; the next worktree cleanup pass then resolves the entry"
 
-const detachedHeadReleaseAction = "land the detached HEAD's commits on the base branch, or check out the work branch in that folder; the next worktree cleanup pass then resolves the entry"
+const detachedHeadReleaseAction = "land the detached HEAD's commits on the base branch, or first save them on a branch of your own (git branch <name> HEAD in that folder) and then check out the work branch there; the next worktree cleanup pass then resolves the entry"
 
 // Skip reasons reported by CleanupWorktrees. Each one is a single fact
 // about why an entry was not removed.

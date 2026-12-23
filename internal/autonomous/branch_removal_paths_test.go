@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dmz006/datawatch/internal/config"
@@ -328,6 +329,9 @@ func TestBranchRemovalPathsDetachedHeadEntryNamesFolderAndRelease(t *testing.T) 
 			}
 			if got.Reason != cleanupSkipCommits || !sameDirectory(got.Worktree, folder) || got.ReleaseAction != detachedHeadReleaseAction {
 				t.Errorf("entry = %+v, want %s for %s with the release action", got, cleanupSkipCommits, folder)
+			}
+			if !strings.Contains(got.ReleaseAction, "save them on a branch") {
+				t.Errorf("release action %q does not say to save the commits on a branch first", got.ReleaseAction)
 			}
 		})
 	}
