@@ -57,11 +57,22 @@ else
     fail "(c) build, vendor and node_modules folders below the scan target: exit $rc, output: $out"
 fi
 rc=0
-out="$(cd "$R" && bash scripts/check-unsafe-tmux-calls.sh scripts/ 2>&1)" || rc=$?
+out="$(cd "$R" && bash scripts/check-unsafe-tmux-calls.sh scripts// 2>&1)" || rc=$?
 if [[ $rc -eq 0 && "$out" == *"in 1 shell file(s)"* ]]; then
     pass "(c) the same folders are skipped when the scan target has a trailing slash"
 else
     fail "(c) the same folders with a trailing-slash scan target: exit $rc, output: $out"
+fi
+
+# Source: scripts/check-unsafe-tmux-calls.sh, "SCAN_TARGET": a directory is scanned recursively.
+mkdir -p "$WORK/stub"
+printf '#!/usr/bin/env bash\nprintf %%s "$1" >"$FIND_ARG"\n' >"$WORK/stub/find"
+chmod +x "$WORK/stub/find"
+out="$(cd "$R" && FIND_ARG="$WORK/find.arg" PATH="$WORK/stub:$PATH" bash scripts/check-unsafe-tmux-calls.sh / 2>&1)"
+if [[ "$(cat "$WORK/find.arg" 2>/dev/null)" == "/" ]]; then
+    pass "(e) the scan target / is searched as /"
+else
+    fail "(e) the scan target /: find was given '$(cat "$WORK/find.arg" 2>/dev/null)', output: $out"
 fi
 
 # Source: recorded defect decision, "Needed": the path exclusion applies to the repository's own build output folder, not to any parent path.
