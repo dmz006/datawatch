@@ -98,7 +98,6 @@ const parkedWorkReleaseAction = "copy what you need from the listed files elsewh
 // neededReleaseAction releases a hold on a folder or branch a later run needs.
 const neededReleaseAction = "finish or close the Automaton that points at it; the next worktree cleanup pass then resolves the entry"
 
-// detachedHeadReleaseAction releases a hold on a detached HEAD's commits.
 const detachedHeadReleaseAction = "land the detached HEAD's commits on the base branch, or check out the work branch in that folder; the next worktree cleanup pass then resolves the entry"
 
 // Skip reasons reported by CleanupWorktrees. Each one is a single fact
@@ -287,8 +286,6 @@ type WorktreeCleanupOptions struct {
 	// work tree or the branch; the entry is then kept. The daemon always sets
 	// it (worktreeCleanupRun).
 	Needed func(branch, worktree string) string
-	// DetachedHead names the Automaton's own worktree and its commit when its
-	// HEAD is detached: the branch then has no worktree in the report.
 	DetachedHead func(ctx context.Context, branch string) (worktree, head string, err error)
 }
 
