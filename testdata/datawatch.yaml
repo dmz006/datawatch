@@ -78,7 +78,7 @@ llms:
 openwebui:
   enabled: true
   url: http://datawatch:3000
-  api_key: sk-11ef286387204367945339a85728622f
+  api_key: "replace-with-your-openwebui-api-key"
   model: qwen3:1.7b
 
 shell_backend:

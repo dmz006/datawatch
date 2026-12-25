@@ -29,7 +29,7 @@ It began as a way to answer an AI coding session from Signal or Telegram. It now
 
 ## Current release
 
-**Current release: v9.188.51 (2026-12-23).** Three test files no longer raise CodeQL alerts.
+**Current release: v9.188.82 (2026-12-25).** The secret scan detects secrets again and the test config no longer carries an API key.
 
 Recent changes, newest first:
 

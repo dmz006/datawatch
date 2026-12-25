@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## v9.188.82 — the secret scan detects secrets again
+
+### Security
+- **The secret scan now loads the default rules.** `.gitleaks.toml` replaced them with none, so the CI scan passed whatever was committed. `testdata/` is scanned too, and earlier findings are listed one by one with reasons in `.gitleaksignore`.
+- **The test config no longer carries an API key.** `testdata/datawatch.yaml` holds a placeholder. The old value is still in the git history and must be changed where it was issued.
+
 ## v9.188.51 — three test files no longer raise CodeQL alerts
 
 ### Fixed
